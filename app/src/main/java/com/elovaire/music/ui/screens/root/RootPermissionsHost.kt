@@ -286,16 +286,22 @@ internal fun FirstLaunchPermissionLoadingScreen(
                                 textAlign = TextAlign.Center,
                             )
                         }
-                        Spacer(modifier = Modifier.height(22.dp))
+                        Spacer(
+                            modifier = Modifier.height(
+                                if (targetStep == InitialConfigurationStep.EnjoyMusic) 22.dp else 32.dp,
+                            ),
+                        )
                         ConfigurationEntry(entryDelayMillis = CONFIGURATION_ENTRY_STAGGER_MS * 2) {
                             when (targetStep) {
                                 InitialConfigurationStep.StorageAccess -> ConfigurationButton(
                                     label = permissionCopy.firstLaunchPermissionButton,
                                     onClick = onRequestPermission,
-                                    horizontalContentPadding = 14.dp,
+                                    horizontalContentPadding = 19.dp,
                                 )
                                 InitialConfigurationStep.OnlineServices -> Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                                 ) {
                                     ConfigurationButton(

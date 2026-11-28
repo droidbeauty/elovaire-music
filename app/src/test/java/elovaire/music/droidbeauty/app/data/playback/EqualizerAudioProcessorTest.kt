@@ -495,6 +495,53 @@ class EqualizerAudioProcessorTest {
         assertTrue(processor.debugSnapshot().limiterEvents > 0)
     }
 
+    @Test
+    fun limiterIsIndependentOfStereoChannelOrder() {
+        fun process(reverse: Boolean): ShortArray {
+            val processor = EqualizerAudioProcessor()
+            processor.updateSettings(EqSettings(preampDb = 6f))
+            processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            val input = ByteBuffer.allocateDirect(2_048 * 4).order(ByteOrder.nativeOrder())
+            repeat(2_048) {
+                input.putShort(if (reverse) 4_000 else 30_000)
+                input.putShort(if (reverse) 30_000 else 4_000)
+            }
+            input.flip()
+            processor.queueInput(input)
+            val output = processor.output.order(ByteOrder.nativeOrder())
+            return ShortArray(output.remaining() / 2) { output.short }
+        }
+        val original = process(false)
+        val reversed = process(true)
+        for (frame in 0 until original.size / 2) {
+            assertEquals("left frame $frame", original[frame * 2], reversed[frame * 2 + 1])
+            assertEquals("right frame $frame", original[frame * 2 + 1], reversed[frame * 2])
+        }
+    }
+
+    @Test
+    fun limiterKeepsMultichannelBalanceAtThePeak() {
+        val processor = EqualizerAudioProcessor()
+        processor.updateSettings(EqSettings(preampDb = 6f))
+        processor.configure(AudioProcessor.AudioFormat(48_000, 6, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val input = ByteBuffer.allocateDirect(2_048 * 6 * 2).order(ByteOrder.nativeOrder())
+        repeat(2_048) {
+            repeat(6) { channel -> input.putShort(if (channel == 0) 30_000 else 5_000) }
+        }
+        input.flip()
+        processor.queueInput(input)
+        val output = processor.output.order(ByteOrder.nativeOrder())
+        repeat(2_048) {
+            val loud = output.short.toInt()
+            repeat(5) {
+                val quiet = output.short.toInt()
+                assertTrue("limiter changed channel balance: $loud vs $quiet", kotlin.math.abs(loud - 6 * quiet) <= 6)
+            }
+        }
+    }
+
     private fun pcmBuffer(): ByteBuffer = ByteBuffer.allocateDirect(16)
         .order(ByteOrder.nativeOrder())
         .putShort(8_000.toShort())

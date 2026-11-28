@@ -6,6 +6,11 @@ internal enum class InitialConfigurationStep {
     EnjoyMusic,
 }
 
+internal fun shouldAnimateColdStartWordmarkUp(
+    initialConfigurationPending: Boolean?,
+    hasAudioPermission: Boolean,
+): Boolean = initialConfigurationPending ?: !hasAudioPermission
+
 internal fun shouldShowFirstLaunchPermissionOverlay(
     firstLaunchPermissionExperienceActive: Boolean,
     hasAudioPermission: Boolean,

@@ -590,9 +590,22 @@ internal class EqualizerAudioProcessor(
                 }
                 spaciousnessProcessor.processFrame(scratchWetFrame, channelCount)
                 reverbProcessor.processFrame(scratchWetFrame, channelCount)
+                var peak = 0f
                 for (channelIndex in 0 until channelCount) {
                     val mixed = mixDryWet(scratchDryFrame[channelIndex], scratchWetFrame[channelIndex], currentWetMix)
-                    writeSample(outputBuffer, encoding, transparentSafetyLimit(mixed))
+                    scratchWetFrame[channelIndex] = mixed
+                    peak = max(peak, abs(mixed))
+                }
+                val frameGain = safetyLimiterGain(peak)
+                for (channelIndex in 0 until channelCount) {
+                    val mixed = scratchWetFrame[channelIndex]
+                    val limited = mixed * frameGain
+                    val reduction = abs(mixed) - abs(limited)
+                    if (reduction > 0.00001f) {
+                        limiterPeakReduction = max(limiterPeakReduction, reduction)
+                        limiterEvents += 1
+                    }
+                    writeSample(outputBuffer, encoding, limited)
                 }
             }
             processedFrames += blockFrames
@@ -1069,10 +1082,9 @@ internal class EqualizerAudioProcessor(
         return 10f.pow(db / 20f)
     }
 
-    private fun transparentSafetyLimit(sample: Float): Float {
+    private fun safetyLimiterGain(sampleAbs: Float): Float {
         val threshold = safeConfig.limiterThreshold
         val knee = safeConfig.limiterKnee
-        val sampleAbs = abs(sample)
         val targetGain = if (sampleAbs <= threshold) {
             1f
         } else {
@@ -1086,13 +1098,8 @@ internal class EqualizerAudioProcessor(
         } else {
             limiterGain + ((targetGain - limiterGain) * limiterReleaseAlpha)
         }.coerceIn(0f, 1f)
-        val limited = (sample * limiterGain).coerceIn(-threshold, threshold)
-        val reduction = sampleAbs - abs(limited)
-        if (reduction > 0.00001f) {
-            limiterPeakReduction = max(limiterPeakReduction, reduction)
-            limiterEvents += 1
-        }
-        return limited
+        // Link channels to the frame peak so their relative levels do not depend on channel order.
+        return min(limiterGain, targetGain)
     }
 
     internal fun debugSnapshot(): EqualizerDiagnosticsSnapshot {

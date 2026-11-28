@@ -567,7 +567,7 @@ internal class PlaybackManager internal constructor(
             if (released.get()) return
             bitPerfectUsbManager.updateCurrentAudioTrackConfig(audioTrackConfig)
             scheduleAudioPathReevaluation("audio-track-initialized")
-            player.volume = effectivePlayerGain()
+            player.volume = targetPlayerOutputGain()
             syncFromObservedSystemVolume()
         }
 

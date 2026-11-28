@@ -2,12 +2,15 @@ package elovaire.music.droidbeauty.app.data.playback
 
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -31,12 +34,135 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import android.net.Uri
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import java.util.Collections
 
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class PlaybackPlayerSwitcherRecoveryTest {
+    @Test
+    fun sinkReconfigurationDoesNotInterruptAnActivePauseFade() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val frames = 48_000 * 3
+        val wav = ByteBuffer.allocate(44 + frames * 6).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 6)
+        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 6).putShort(6).putShort(24)
+        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 6)
+        val file = File.createTempFile("pause-fade-", ".wav", context.cacheDir)
+        file.writeBytes(wav.array())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val secondTrack = CountDownLatch(1)
+        val reconfiguredGain = AtomicReference<Float?>()
+        val fadeGains = Collections.synchronizedList(mutableListOf<Float>())
+        val effects = PlaybackEffectsController()
+        var manager: PlaybackManager? = null
+        try {
+            instrumentation.runOnMainSync {
+                manager = PlaybackManager(
+                    context, scope,
+                    audioProcessorsProvider = effects::audioProcessors,
+                    hasSignalAlteringEffects = effects::hasSignalAlteringEffects,
+                )
+                val playback = checkNotNull(manager)
+                val song = Song(
+                    id = 986301, title = "Fade fixture", artist = "Elovaire Test", album = "Elovaire Test",
+                    isExplicit = false, releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
+                    fileName = file.name, albumId = 986302, durationMs = 3_000, trackNumber = 1, discNumber = 1,
+                    dateAddedSeconds = 0, uri = Uri.fromFile(file), artUri = null,
+                )
+                playback.stageExternalQueue(listOf(song), 0, null, null)
+                val player = (playback.playerInstance as ForwardingPlayer).wrappedPlayer as ExoPlayer
+                var initialized = 0
+                var trackingFade = false
+                player.addListener(object : Player.Listener {
+                    override fun onVolumeChanged(volume: Float) {
+                        if (trackingFade) fadeGains.add(volume)
+                    }
+                })
+                player.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                        when (++initialized) {
+                            1 -> {
+                                trackingFade = true
+                                playback.togglePlayback()
+                                player.playbackParameters = PlaybackParameters(1.5f)
+                            }
+                            2 -> {
+                                reconfiguredGain.set(player.volume)
+                                secondTrack.countDown()
+                            }
+                        }
+                    }
+                })
+                player.setMediaItem(song.toPlaybackMediaItem())
+                player.prepare()
+                player.play()
+            }
+            assertTrue("Audio output was not reconfigured during the fade", secondTrack.await(10, TimeUnit.SECONDS))
+            val gain = checkNotNull(reconfiguredGain.get())
+            assertTrue("Pause fade was reset to $gain", gain < 0.99f)
+            val capturedGains = AtomicReference<List<Float>>()
+            instrumentation.runOnMainSync { capturedGains.set(fadeGains.toList()) }
+            assertTrue("Pause fade gain increased: ${capturedGains.get()}", capturedGains.get().zipWithNext().all { (a, b) -> b <= a })
+        } finally {
+            instrumentation.runOnMainSync { manager?.release() }
+            scope.cancel()
+            file.delete()
+        }
+    }
+
+    @Test
+    fun timestampResynchronizationDoesNotRebuildThePlayingPlayer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = File.createTempFile("timestamp-gap-", ".mka", context.cacheDir)
+        // The silent PCM fixture contains a 400 ms timestamp jump without changing device volume.
+        instrumentation.context.assets.open("media-metadata/silent-timestamp-gap.mka").use { input ->
+            file.outputStream().use(input::copyTo)
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val diagnostic = CountDownLatch(1)
+        var manager: PlaybackManager? = null
+        var original: Player? = null
+        try {
+            instrumentation.runOnMainSync {
+                manager = PlaybackManager(context, scope)
+                val playback = checkNotNull(manager)
+                val song = Song(
+                    id = 986201, title = "Timestamp fixture", artist = "Elovaire Test", album = "Elovaire Test",
+                    isExplicit = false, releaseYear = null, genre = "", audioFormat = "MKA", audioQuality = null,
+                    fileName = file.name, albumId = 986202, durationMs = 750, trackNumber = 1, discNumber = 1,
+                    dateAddedSeconds = 0, uri = Uri.fromFile(file), artUri = null,
+                )
+                playback.stageExternalQueue(listOf(song), 0, null, null)
+                original = playback.playerInstance
+                val player = (playback.playerInstance as ForwardingPlayer).wrappedPlayer as ExoPlayer
+                player.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
+                        if (audioSinkError is AudioSink.UnexpectedDiscontinuityException) diagnostic.countDown()
+                    }
+                })
+                player.setMediaItem(song.toPlaybackMediaItem())
+                player.prepare()
+                player.play()
+            }
+            assertTrue("Timestamp discontinuity was not observed", diagnostic.await(10, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertSame(original, checkNotNull(manager).playerInstance)
+                assertEquals(0L, checkNotNull(manager).playerInstanceVersion.value)
+            }
+        } finally {
+            instrumentation.runOnMainSync { manager?.release() }
+            scope.cancel()
+            file.delete()
+        }
+    }
+
     @Test
     fun fatalSinkConfigurationFailureRebuildsThePausedPlayer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

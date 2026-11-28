@@ -31,12 +31,13 @@ fun MotionVisibilityHost(
     surfaceId: String,
     enter: EnterTransition,
     exit: ExitTransition,
+    initialVisible: Boolean = false,
     label: String = surfaceId,
     modifier: Modifier = Modifier,
     onExitFinished: (() -> Unit)? = null,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
-    val state = remember { MutableTransitionState(false) }
+    val state = remember { MutableTransitionState(initialVisible) }
     val exitCallbackGate = remember { MotionExitCallbackGate() }
     val motionObservation = remember(surfaceId) {
         if (BuildConfig.DEBUG) MotionVisibilityObservation(surfaceId) else null
@@ -164,6 +165,7 @@ fun ElovaireAnimatedVisibility(
     modifier: Modifier = Modifier,
     enter: EnterTransition,
     exit: ExitTransition,
+    initialVisible: Boolean = false,
     label: String,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
@@ -172,6 +174,7 @@ fun ElovaireAnimatedVisibility(
         modifier = modifier,
         enter = enter,
         exit = exit,
+        initialVisible = initialVisible,
         surfaceId = label,
         label = label,
         content = content,

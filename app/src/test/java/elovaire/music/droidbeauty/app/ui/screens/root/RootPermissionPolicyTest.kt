@@ -6,6 +6,14 @@ import org.junit.Test
 
 class RootPermissionPolicyTest {
     @Test
+    fun splashWordmarkMovesUpOnlyForInitialConfiguration() {
+        assertTrue(shouldAnimateColdStartWordmarkUp(initialConfigurationPending = true, hasAudioPermission = true))
+        assertTrue(shouldAnimateColdStartWordmarkUp(initialConfigurationPending = null, hasAudioPermission = false))
+        assertFalse(shouldAnimateColdStartWordmarkUp(initialConfigurationPending = null, hasAudioPermission = true))
+        assertFalse(shouldAnimateColdStartWordmarkUp(initialConfigurationPending = false, hasAudioPermission = false))
+    }
+
+    @Test
     fun overlay_stays_visible_without_audio_permission() {
         assertTrue(shouldShowFirstLaunchPermissionOverlay(true, false, true))
     }

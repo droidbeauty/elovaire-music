@@ -6,11 +6,9 @@
       2. Edit the bullet points inside that release.
       3. Add newer releases above older ones.
     -->
-    <release version="3.2.3">
-        <item>Redesigned splash screen and initial configuration sequence</item>
-        <item>UI tweaks in about artist card module</item>
-        <item>Improved technical EQ quality for better efficiency while its active</item>
-        <item>Further improved technical quality of audio upscaler</item>
+    <release version="3.2.4">
+        <item>Technical upgrades to bit perfect playback framework</item>
+        <item>UI tweaks in splash screen</item>
         <item>General bug fixes</item>
     </release>
 </changelog>

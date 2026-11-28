@@ -22,12 +22,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.core.AppContainer
+import elovaire.music.droidbeauty.app.core.hasAudioReadPermission
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
@@ -36,6 +38,7 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRuntime
 import elovaire.music.droidbeauty.app.ui.screens.ElovaireRoot
 import elovaire.music.droidbeauty.app.ui.screens.ElovaireWordmark
+import elovaire.music.droidbeauty.app.ui.screens.shouldAnimateColdStartWordmarkUp
 import elovaire.music.droidbeauty.app.ui.screens.statusBarInsetDp
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import elovaire.music.droidbeauty.app.ui.theme.themeBackgroundForMode
@@ -61,6 +64,16 @@ internal fun ElovaireAppShell(
         val rootSettings = container.rootSettingsReader
         val themeMode = rootSettings.themeMode.collectAsStateWithLifecycle()
         val textSizePreset = rootSettings.textSizePreset.collectAsStateWithLifecycle()
+        val initialConfigurationPending = container.settingsActionDependencies
+            .initialConfigurationSettings
+            .initialConfigurationPending
+            .value
+        val context = LocalContext.current
+        val hasAudioPermission = remember(context) { context.hasAudioReadPermission() }
+        val shouldAnimateSplashWordmarkUp = shouldAnimateColdStartWordmarkUp(
+            initialConfigurationPending = initialConfigurationPending,
+            hasAudioPermission = hasAudioPermission,
+        )
         val systemDark = isSystemInDarkTheme()
         var previousThemeMode by remember { mutableStateOf(themeMode.value) }
         var overlayColor by remember {
@@ -97,7 +110,9 @@ internal fun ElovaireAppShell(
         LaunchedEffect(showSplash) {
             if (showSplash) {
                 delay(COLD_START_SPLASH_CENTER_HOLD_MS)
-                moveSplashWordmarkUp = true
+                if (shouldAnimateSplashWordmarkUp) {
+                    moveSplashWordmarkUp = true
+                }
                 val exitDuration = if (motionRuntime.reduceMotion) {
                     0L
                 } else {
@@ -141,6 +156,7 @@ internal fun ElovaireAppShell(
                 }
                 ElovaireAnimatedVisibility(
                     visible = showSplash,
+                    initialVisible = shouldShowColdStartSplash,
                     enter = androidx.compose.animation.fadeIn(
                         animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade),
                     ),
