@@ -535,6 +535,10 @@ internal class PlaybackManager internal constructor(
         override fun onPlayerError(error: PlaybackException) {
             if (released.get()) return
             crossfadeController.cancel()
+            val sinkFailure = error.audioSinkFailure()
+            if (sinkFailure != null && hasActiveQueue() && runtimeTransition is PlaybackRuntimeTransition.Idle &&
+                recoverFromAudioSinkError(sinkFailure)
+            ) return
             if (error.isUnsupportedFormatError() && handleUnsupportedPlaybackFormat(error)) {
                 return
             }
@@ -572,15 +576,7 @@ internal class PlaybackManager internal constructor(
             audioSinkError: Exception,
         ) {
             if (released.get()) return
-            if (
-                hasActiveQueue() &&
-                (player.isPlaying || player.playWhenReady) &&
-                runtimeTransition is PlaybackRuntimeTransition.Idle
-            ) {
-                recoverFromAudioSinkError(audioSinkError)
-            }
-            player.volume = effectivePlayerGain()
-            scheduleStatePublish()
+            logDebug("Audio sink diagnostic category=${audioSinkError::class.java.simpleName}")
         }
     }
     private val systemVolumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -1702,16 +1698,16 @@ internal class PlaybackManager internal constructor(
         }
     }
 
-    private fun recoverFromAudioSinkError(audioSinkError: Exception) {
+    private fun recoverFromAudioSinkError(audioSinkError: Exception): Boolean {
         val routeGeneration = currentAudioRouteSnapshot.generation
-        if (audioSinkRecoveryGuard.isSoftwareFallbackActive(routeGeneration)) return
+        if (audioSinkRecoveryGuard.isSoftwareFallbackActive(routeGeneration)) return false
         val status = bitPerfectUsbManager.status.value
         val key = AudioSinkRecoveryKey(
             playbackRevision = playbackOperationRevision,
             routeGeneration = routeGeneration,
             failureCategory = audioSinkError::class.java.name,
         )
-        if (!audioSinkRecoveryGuard.claim(key)) return
+        if (!audioSinkRecoveryGuard.claim(key, audioSinkError)) return false
         audioSinkRecoveryGuard.activateSoftwareFallback(routeGeneration)
         logDebug("Audio sink error; rebuilding with offload disabled, category=${audioSinkError::class.java.simpleName}")
         bitPerfectUsbManager.clearPlaybackFormat()
@@ -1729,6 +1725,7 @@ internal class PlaybackManager internal constructor(
                 outputCapabilitySignature = outputCapabilities.routeSignature,
             ),
         )
+        return true
     }
 
     private fun setQueue(

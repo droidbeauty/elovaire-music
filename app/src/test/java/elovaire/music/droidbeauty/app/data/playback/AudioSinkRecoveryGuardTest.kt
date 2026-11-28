@@ -1,6 +1,10 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.common.Format
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,12 +13,42 @@ class AudioSinkRecoveryGuardTest {
     fun sameFailureGenerationIsRecoveredAtMostOnce() {
         val guard = AudioSinkRecoveryGuard()
         val first = AudioSinkRecoveryKey(1L, 2L, "sink")
+        val error = IllegalStateException("sink failure")
 
-        assertTrue(guard.claim(first))
-        assertFalse(guard.claim(first))
-        assertTrue(guard.claim(first.copy(routeGeneration = 3L)))
+        assertTrue(guard.claim(first, error))
+        assertFalse(guard.claim(first, error))
+        assertTrue(guard.claim(first.copy(routeGeneration = 3L), error))
         guard.reset()
-        assertTrue(guard.claim(first))
+        assertTrue(guard.claim(first, error))
+    }
+
+    @Test
+    fun timestampResynchronizationDoesNotConsumeTheRecoveryAttempt() {
+        val guard = AudioSinkRecoveryGuard()
+        val key = AudioSinkRecoveryKey(1L, 2L, "sink")
+
+        assertFalse(guard.claim(key, AudioSink.UnexpectedDiscontinuityException(250_000L, 0L)))
+        assertFalse(guard.isSoftwareFallbackActive(2L))
+        assertTrue(guard.claim(key, IllegalStateException("sink failure")))
+    }
+
+    @Test
+    fun fatalPlaybackFailuresExposeOnlyActionableSinkCauses() {
+        val format = Format.Builder().build()
+        val errors = listOf(
+            AudioSink.InitializationException("init", 0, format, false, null),
+            AudioSink.WriteException(-6, format, true),
+            AudioSink.ConfigurationException("config", format),
+        )
+        errors.forEach { error ->
+            assertSame(error, IllegalStateException("renderer", error).audioSinkFailure())
+        }
+        assertNull(IllegalStateException("unrelated").audioSinkFailure())
+        assertNull(AudioSink.UnexpectedDiscontinuityException(250_000L, 0L).audioSinkFailure())
+        val first = IllegalStateException("first")
+        val second = IllegalStateException("second", first)
+        first.initCause(second)
+        assertNull(first.audioSinkFailure())
     }
 
     @Test

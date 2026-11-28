@@ -8,6 +8,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,12 +24,66 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import elovaire.music.droidbeauty.app.domain.model.Song
+import android.net.Uri
+import java.io.File
+import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class PlaybackPlayerSwitcherRecoveryTest {
+    @Test
+    fun fatalSinkConfigurationFailureRebuildsThePausedPlayer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = File.createTempFile("sink-recovery-", ".wav", context.cacheDir)
+        instrumentation.context.assets.open("media-metadata/playback-fixture.wav").use { input ->
+            file.outputStream().use(input::copyTo)
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        var creations = 0
+        var manager: PlaybackManager? = null
+        try {
+            instrumentation.runOnMainSync {
+                manager = PlaybackManager(context, scope, audioProcessorsProvider = {
+                    if (creations++ == 0) arrayOf(object : BaseAudioProcessor() {
+                        override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+                            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+                        }
+                        override fun queueInput(inputBuffer: ByteBuffer) = Unit
+                    }) else emptyArray()
+                })
+                val playback = checkNotNull(manager)
+                val song = Song(
+                    id = 986101, title = "Recovery fixture", artist = "Elovaire Test", album = "Elovaire Test",
+                    isExplicit = false, releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
+                    fileName = file.name, albumId = 986102, durationMs = 3_000, trackNumber = 1, discNumber = 1,
+                    dateAddedSeconds = 0, uri = Uri.fromFile(file), artUri = null,
+                )
+                playback.stageExternalQueue(listOf(song), 0, null, null)
+                playback.playerInstance.setMediaItem(song.toPlaybackMediaItem())
+                playback.playerInstance.prepare()
+            }
+            val playback = checkNotNull(manager)
+            runBlocking { withTimeout(10_000) { playback.playerInstanceVersion.first { it > 0 } } }
+            instrumentation.runOnMainSync {
+                assertEquals(1, playback.state.value.queue.size)
+                assertEquals(0, playback.playerInstance.currentMediaItemIndex)
+                assertTrue(!playback.playerInstance.playWhenReady)
+                assertTrue(creations >= 2)
+            }
+        } finally {
+            instrumentation.runOnMainSync { manager?.release() }
+            scope.cancel()
+            file.delete()
+        }
+    }
+
     @Test
     fun capabilityReselectionRemainsEnabledWhenOffloadPreferencesChange() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
