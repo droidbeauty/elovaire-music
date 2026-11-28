@@ -107,6 +107,25 @@ class ArtistImageRepositoryTest {
     }
 
     @Test
+    fun disabledOnlineServicesKeepLocalArtworkWithoutRequestingRemoteArtwork() = runBlocking {
+        val calls = AtomicInteger()
+        val localUri = TestUri("content://art/local")
+        val repository = newRepository(
+            client = ArtistImageClient {
+                calls.incrementAndGet()
+                ArtistImageLookup.NotFound
+            },
+            onlineServicesEnabled = { false },
+        )
+
+        val state = repository.imageState("Artist", localUri).last() as ArtistBackdropState.Fallback
+
+        assertSame(localUri, state.localArtworkUri)
+        assertNull(state.remoteArtworkUri)
+        assertEquals(0, calls.get())
+    }
+
+    @Test
     fun transientRemoteFailureIsNotNegativeCached() = runBlocking {
         val calls = AtomicInteger()
         val repository = newRepository(
@@ -268,11 +287,13 @@ class ArtistImageRepositoryTest {
     private fun newRepository(
         client: ArtistImageClient = ArtistImageClient { ArtistImageLookup.NotFound },
         clock: AppClock = MutableClock(0L),
+        onlineServicesEnabled: () -> Boolean = { true },
         onUnexpectedFailure: (RuntimeException) -> Unit = {},
     ): ArtistImageRepository = ArtistImageRepository(
         client = client,
         scope = requestScope,
         clock = clock,
+        onlineServicesEnabled = onlineServicesEnabled,
         onUnexpectedFailure = onUnexpectedFailure,
     ).also(repositories::add)
 

@@ -72,7 +72,7 @@ internal object UrduTranslations {
     const val home_albumOfDayTitle_1 = "آج کا البم"
     const val home_firstLaunchPermissionButton_1 = "اسٹوریج تک رسائی دیں"
     const val home_firstLaunchPermissionMessage_1 = "ایپ ڈیفالٹ طور پر آلے میں موسیقی تلاش کرنے کے لیے Music فولڈر اسکین کرتی ہے"
-    const val home_firstLaunchPermissionTitle_1 = "شروع کرنے کے لیے اسٹوریج تک رسائی درکار ہے"
+    const val home_firstLaunchPermissionTitle_1 = "Elovaire میں خوش آمدید"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "لائبریری کی فہرست بنائی جا رہی ہے",
         indexingMessage = "فہرست سازی مکمل ہونے پر گانے اور البمز یہاں دکھائی دیں گے",

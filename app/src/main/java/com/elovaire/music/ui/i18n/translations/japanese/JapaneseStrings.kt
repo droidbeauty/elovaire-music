@@ -71,7 +71,7 @@ internal object JapaneseTranslations {
     const val home_albumOfDayTitle_1 = "今日のアルバム"
     const val home_firstLaunchPermissionButton_1 = "ストレージアクセスを許可"
     const val home_firstLaunchPermissionMessage_1 = "アプリは既定で Music フォルダをスキャンし、端末上の音楽を探します"
-    const val home_firstLaunchPermissionTitle_1 = "開始するにはストレージアクセスが必要です"
+    const val home_firstLaunchPermissionTitle_1 = "Elovaire へようこそ"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "ライブラリを索引中です",
         indexingMessage = "索引が完了すると、曲とアルバムがここに表示されます",

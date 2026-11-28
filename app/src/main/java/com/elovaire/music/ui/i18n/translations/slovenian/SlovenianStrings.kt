@@ -80,7 +80,7 @@ internal object SlovenianTranslations {
     const val home_availableReleasesLabel_plural_4 = "izdaj na voljo"
     const val home_firstLaunchPermissionButton_1 = "Dovoli dostop"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacija privzeto išče glasbo v mapi Music v napravi"
-    const val home_firstLaunchPermissionTitle_1 = "Za začetek je potreben dostop do shrambe"
+    const val home_firstLaunchPermissionTitle_1 = "Dobrodošli v Elovaire"
     val home_homeCopy_1 get() = HomeUiCopy("Indeksiranje knjižnice", "Skladbe in albumi bodo prikazani, ko bo indeksiranje končano", "Glasba ni bila najdena", "Skladbe in albumi bodo prikazani tukaj, ko dodate glasbo v privzeto mapo Music v napravi", "Še ni nedavnih dodatkov", "Dodajte albume v mapo Music v napravi in najnovejši bodo samodejno prikazani tukaj", "Nedavno predvajano", "Skladbe bodo kmalu prikazane tukaj", "Vaši priljubljeni albumi", "Glasba, h kateri se pogosto vračate", "Noben album še ni bil odprt", "Odprite ali predvajajte album in prikazan bo tukaj z naslovnico v ospredju")
     const val home_localizedComplexCountLabel_plural_1 = "skladba"
     const val home_localizedComplexCountLabel_plural_10 = "izvajalec"

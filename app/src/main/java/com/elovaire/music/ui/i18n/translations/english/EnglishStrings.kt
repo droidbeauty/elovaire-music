@@ -69,7 +69,7 @@ internal object EnglishTranslations {
     const val home_availableReleasesLabel_variant_2 = "available releases"
     const val home_firstLaunchPermissionButton_1 = "Allow storage access"
     const val home_firstLaunchPermissionMessage_1 = "The app scans the Music folder by default to find music on your device"
-    const val home_firstLaunchPermissionTitle_1 = "Storage access required to start"
+    const val home_firstLaunchPermissionTitle_1 = "Welcome to Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Indexing library",
         indexingMessage = "Songs and albums will show when indexing is done",

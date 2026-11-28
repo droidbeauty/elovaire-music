@@ -71,7 +71,7 @@ internal object HindiTranslations {
     const val home_albumOfDayTitle_1 = "आज का एल्बम"
     const val home_firstLaunchPermissionButton_1 = "स्टोरेज एक्सेस दें"
     const val home_firstLaunchPermissionMessage_1 = "ऐप डिवाइस पर संगीत खोजने के लिए डिफ़ॉल्ट रूप से Music फ़ोल्डर स्कैन करता है"
-    const val home_firstLaunchPermissionTitle_1 = "शुरू करने के लिए स्टोरेज एक्सेस चाहिए"
+    const val home_firstLaunchPermissionTitle_1 = "Elovaire में आपका स्वागत है"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "लाइब्रेरी इंडेक्स की जा रही है",
         indexingMessage = "इंडेक्स पूरा होने पर गाने और एल्बम यहाँ दिखेंगे",

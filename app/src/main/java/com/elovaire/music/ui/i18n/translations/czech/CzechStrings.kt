@@ -78,7 +78,7 @@ internal object CzechTranslations {
     const val home_availableReleasesLabel_plural_3 = "dostupných vydání"
     const val home_firstLaunchPermissionButton_1 = "Povolit přístup k úložišti"
     const val home_firstLaunchPermissionMessage_1 = "Aplikace ve výchozím nastavení skenuje složku Music a hledá hudbu v zařízení"
-    const val home_firstLaunchPermissionTitle_1 = "Pro spuštění je potřeba přístup k úložišti"
+    const val home_firstLaunchPermissionTitle_1 = "Vítejte v Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Indexuje se knihovna",
         indexingMessage = "Skladby a alba se zobrazí po dokončení indexace",

@@ -34,8 +34,6 @@ internal fun BoxScope.RootOverlayHost(
     showPlaylistCreateDialog: Boolean,
     onDismissPlaylistCreateDialog: () -> Unit,
     onCreatePlaylist: PlaylistCreateAction,
-    permissionState: RootPermissionState,
-    onRequestAudioPermission: () -> Unit,
     updateController: UpdateController,
     updateState: AppUpdateUiState,
     artistInfoArtist: String?,
@@ -103,20 +101,6 @@ internal fun BoxScope.RootOverlayHost(
                 )
             }
         }
-    }
-    ElovaireAnimatedVisibility(
-        visible = permissionState.showFirstLaunchPermissionOverlay,
-        modifier = Modifier
-            .fillMaxSize()
-            .zIndex(RootLayerZ.PermissionOverlay),
-        enter = motionTransitions.overlayFadeEnter(initialAlpha = 0.82f),
-        exit = motionTransitions.overlayFadeExit(targetAlpha = 0.96f),
-        label = "FirstLaunchPermissionOverlayVisibility",
-    ) {
-        FirstLaunchPermissionLoadingScreen(
-            showLoading = permissionState.hasAudioPermission,
-            onRequestPermission = onRequestAudioPermission,
-        )
     }
     ArtistDiscographyPopup(
         artistName = artistInfoArtist.orEmpty(),

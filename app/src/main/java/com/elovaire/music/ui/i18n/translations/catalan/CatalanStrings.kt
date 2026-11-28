@@ -76,7 +76,7 @@ internal object CatalanTranslations {
     const val home_availableReleasesLabel_variant_2 = "publicacions disponibles"
     const val home_firstLaunchPermissionButton_1 = "Permet l’accés"
     const val home_firstLaunchPermissionMessage_1 = "L’aplicació cerca música per defecte a la carpeta Music del dispositiu"
-    const val home_firstLaunchPermissionTitle_1 = "Cal accedir a l’emmagatzematge per començar"
+    const val home_firstLaunchPermissionTitle_1 = "Et donem la benvinguda a Elovaire"
     val home_homeCopy_1 get() = HomeUiCopy("S’està indexant la biblioteca", "Les cançons i els àlbums apareixeran quan acabi la indexació", "No s’ha trobat música", "Les cançons i els àlbums apareixeran aquí quan afegeixis música a la carpeta Music predeterminada del dispositiu", "Encara no hi ha novetats", "Afegeix àlbums a la carpeta Music del dispositiu i els més nous apareixeran aquí automàticament", "Escoltades recentment", "Les cançons apareixeran aquí aviat", "Els teus àlbums preferits", "La música a la qual tornes sovint", "Encara no has obert cap àlbum", "Obre o reprodueix qualsevol àlbum i apareixerà aquí amb la portada en primer pla")
     const val home_localizedCountLabel_plural_1 = "cançó"
     const val home_localizedCountLabel_plural_10 = "gèneres"

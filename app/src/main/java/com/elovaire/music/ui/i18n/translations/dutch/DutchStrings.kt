@@ -76,7 +76,7 @@ internal object DutchTranslations {
     const val home_availableReleasesLabel_variant_2 = "uitgaven beschikbaar"
     const val home_firstLaunchPermissionButton_1 = "Opslagtoegang toestaan"
     const val home_firstLaunchPermissionMessage_1 = "De app scant standaard de map Music om muziek op het apparaat te vinden"
-    const val home_firstLaunchPermissionTitle_1 = "Opslagtoegang vereist om te beginnen"
+    const val home_firstLaunchPermissionTitle_1 = "Welkom bij Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Bibliotheek wordt geïndexeerd",
         indexingMessage = "Nummers en albums verschijnen zodra het indexeren klaar is",

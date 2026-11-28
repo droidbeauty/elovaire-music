@@ -117,6 +117,7 @@ internal class FakeRootSettingsReader : AppearanceSettingsStore, CollectionSetti
     override val songCollectionSortMode = MutableStateFlow("Title")
     override val volumeNormalizationEnabled = MutableStateFlow(false)
     override val onlineLyricsEnabled = MutableStateFlow(true)
+    override val onlineServicesEnabled = MutableStateFlow(true)
     override val nowPlayingBarStyle = MutableStateFlow(NowPlayingBarStyle.Floating)
     override val crossfadeDurationMs = MutableStateFlow(0L)
     override val crossfadeSilenceThresholdDb = MutableStateFlow(-60f)

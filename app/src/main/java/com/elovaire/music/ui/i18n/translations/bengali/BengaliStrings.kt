@@ -73,7 +73,7 @@ internal object BengaliTranslations {
     const val home_albumOfDayTitle_1 = "আজকের অ্যালবাম"
     const val home_firstLaunchPermissionButton_1 = "স্টোরেজ অ্যাক্সেস দিন"
     const val home_firstLaunchPermissionMessage_1 = "অ্যাপটি ডিভাইসে গান খুঁজতে ডিফল্টভাবে Music ফোল্ডার স্ক্যান করে"
-    const val home_firstLaunchPermissionTitle_1 = "শুরু করতে স্টোরেজ অ্যাক্সেস প্রয়োজন"
+    const val home_firstLaunchPermissionTitle_1 = "Elovaire-এ স্বাগতম"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "লাইব্রেরি ইনডেক্স করা হচ্ছে",
         indexingMessage = "ইনডেক্সিং শেষ হলে গান ও অ্যালবাম এখানে দেখা যাবে",

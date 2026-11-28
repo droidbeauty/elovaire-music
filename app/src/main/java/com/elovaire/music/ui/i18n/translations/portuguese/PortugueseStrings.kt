@@ -74,7 +74,7 @@ internal object PortugueseTranslations {
     const val home_availableReleasesLabel_variant_2 = "edições disponíveis"
     const val home_firstLaunchPermissionButton_1 = "Permitir acesso ao armazenamento"
     const val home_firstLaunchPermissionMessage_1 = "A app analisa por predefinição a pasta Music para encontrar música no dispositivo"
-    const val home_firstLaunchPermissionTitle_1 = "É necessário acesso ao armazenamento para começar"
+    const val home_firstLaunchPermissionTitle_1 = "Boas-vindas ao Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "A indexar biblioteca",
         indexingMessage = "As músicas e os álbuns aparecerão quando a indexação terminar",

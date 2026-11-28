@@ -256,6 +256,7 @@ internal class PlaybackManager internal constructor(
         clock = clock,
     )
     private val audioSinkRecoveryGuard = AudioSinkRecoveryGuard()
+    @Volatile private var encodedProcessingRequired = false
     private val playerFactory = PlaybackPlayerFactory(
         context = appContext,
         dataSourceFactory = dataSourceFactory,
@@ -270,6 +271,7 @@ internal class PlaybackManager internal constructor(
         preferredOutputDevice = bitPerfectUsbManager::preferredOutputDevice,
         offloadPolicyProvider = ::currentOffloadPolicy,
         processingRequired = hasSignalAlteringEffects,
+        encodedProcessingRequired = { encodedProcessingRequired },
         allowHighResolutionOutput = {
             !audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)
         },
@@ -455,7 +457,7 @@ internal class PlaybackManager internal constructor(
             progressMediaItemOccurrence += 1L
             resetUnexpectedIdleRecoveryGuard()
             crossfadeController.cancel()
-            bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+            updateSignalProcessingRequirements()
             scheduleAudioPathReevaluation("media-item-transition", audioPathReevaluationDelayForTransition())
             sleepTimerController.updateEndOfSongTarget(currentSong()?.id)
             applyPlaybackSpeedForCurrentSong()
@@ -546,7 +548,7 @@ internal class PlaybackManager internal constructor(
         override fun onEvents(player: Player, events: Player.Events) {
             if (released.get()) return
             if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
-                bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+                updateSignalProcessingRequirements()
                 updateOffloadPreferences()
                 scheduleAudioPathReevaluation("playback-parameters-changed")
             }
@@ -794,7 +796,7 @@ internal class PlaybackManager internal constructor(
     )
 
     init {
-        bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+        updateSignalProcessingRequirements()
         refreshUsbAudioOutputState()
         applyPreferredAudioDeviceIfNeeded(force = true)
         attachPlayerObservers(player)
@@ -806,7 +808,7 @@ internal class PlaybackManager internal constructor(
 
     override fun reevaluateAudioOutputPath() {
         if (released.get()) return
-        bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+        updateSignalProcessingRequirements()
         if (!hasActiveQueue() && !shouldReconfigureUpscaler()) {
             updateOffloadPreferences()
             return
@@ -1356,7 +1358,7 @@ internal class PlaybackManager internal constructor(
         if (shouldBypassSystemStreamVolume()) {
             userVolume = requestedVolume
             volumeFineGain = userVolume
-            bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+            updateSignalProcessingRequirements()
             scheduleAudioPathReevaluation("volume-changed")
             player.volume = effectivePlayerGain()
             updateState()
@@ -1444,7 +1446,7 @@ internal class PlaybackManager internal constructor(
         if (released.get()) return
         queueController.refreshQueuedLibraryMetadataIfNeeded(updatedSongs, authoritative)
         if (released.get()) return
-        bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+        updateSignalProcessingRequirements()
         scheduleAudioPathReevaluation("queue-metadata-refreshed", AUDIO_PATH_REEVALUATION_DELAY_MS)
         player.volume = targetPlayerOutputGain()
     }
@@ -1453,7 +1455,7 @@ internal class PlaybackManager internal constructor(
         if (released.get()) return
         if (crossfadeEnabled == enabled) return
         crossfadeEnabled = enabled
-        bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+        updateSignalProcessingRequirements()
         updateOffloadPreferences()
         if (!enabled) crossfadeController.cancel()
         if (enabled) prepareCrossfadeIfPossible()
@@ -1494,7 +1496,7 @@ internal class PlaybackManager internal constructor(
         if (released.get()) return
         if (volumeNormalizationEnabled == enabled) return
         volumeNormalizationEnabled = enabled
-        bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+        updateSignalProcessingRequirements()
         updateOffloadPreferences()
         scheduleAudioPathReevaluation("volume-normalization-updated", AUDIO_PATH_REEVALUATION_DELAY_MS)
         player.volume = targetPlayerOutputGain()
@@ -1560,7 +1562,7 @@ internal class PlaybackManager internal constructor(
                 attributes = platformPlaybackAudioAttributes,
             )
             currentAudioRouteSnapshot = resolveAudioRouteSnapshot()
-            bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+            updateSignalProcessingRequirements()
             bitPerfectUsbManager.refreshConnectedDevices(currentAudioRouteSnapshot)
         }.onFailure {
             outputCapabilities = AudioOutputCapabilitySnapshot.Unknown
@@ -1988,7 +1990,7 @@ internal class PlaybackManager internal constructor(
         }
 
         cancelPauseFade(resetVolume = false)
-        bitPerfectUsbManager.updateEffectsActive(hasActiveSignalAlteringEffects())
+        updateSignalProcessingRequirements()
         refreshUsbAudioOutputState()
         scheduleAudioPathReevaluation(
             when (reason) {
@@ -2483,6 +2485,12 @@ internal class PlaybackManager internal constructor(
             softwareGainActive = shouldBypassSystemStreamVolume() && userVolume < 1f,
             playbackParametersActive = player.playbackParameters != PlaybackParameters.DEFAULT,
         )
+    }
+
+    private fun updateSignalProcessingRequirements() {
+        val active = hasActiveSignalAlteringEffects()
+        encodedProcessingRequired = active
+        bitPerfectUsbManager.updateEffectsActive(active)
     }
 
     private fun effectiveDspState(

@@ -307,6 +307,10 @@ internal class SettingsRouteActions(
         settingsDependencies.playbackSettings.setOnlineLyricsEnabled(enabled)
     }
 
+    fun setOnlineServicesEnabled(enabled: Boolean) {
+        settingsDependencies.playbackSettings.setOnlineServicesEnabled(enabled)
+    }
+
     fun setUpscalerSettings(value: UpscalerSettings) {
         settingsDependencies.playbackSettings.setUpscalerSettings(value)
     }

@@ -6,6 +6,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioOffloadSupport
 import java.io.ByteArrayOutputStream
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
@@ -23,6 +24,7 @@ class PrecisionSwitchingAudioSinkTest {
         val configs = mutableListOf<AudioSink.AudioSinkConfig>()
         val bytes = ByteArrayOutputStream()
         var shortWrite = false
+        var writeLimit = Int.MAX_VALUE
         var floatSupported = true
         var pcm16Supported = true
         var failConfiguration = false
@@ -42,9 +44,11 @@ class PrecisionSwitchingAudioSinkTest {
                         AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
                     } else AudioSink.SINK_FORMAT_UNSUPPORTED
                 }
+                "getFormatOffloadSupport" -> AudioOffloadSupport.Builder().setIsFormatSupported(true).build()
                 "handleBuffer" -> {
                     val input = args!![0] as ByteBuffer
-                    val count = if (shortWrite) input.remaining() / 2 else input.remaining()
+                    val available = if (shortWrite) input.remaining() / 2 else input.remaining()
+                    val count = minOf(available, writeLimit)
                     val data = ByteArray(count)
                     input.get(data)
                     bytes.write(data)
@@ -110,11 +114,53 @@ class PrecisionSwitchingAudioSinkTest {
         assertEquals(1, target.configs.size)
     }
 
+    @Test fun partialWritesAdvanceOnlyCompleteConvertedSamplesFromTheInitialPosition() {
+        val target = Target().apply { writeLimit = 1 }
+        val sink = PrecisionSwitchingAudioSink(target.sink, { true }, { true })
+        sink.configure(config())
+        val input = ByteBuffer.allocateDirect(10).order(ByteOrder.LITTLE_ENDIAN)
+        input.put(byteArrayOf(99, 98, 1, 2, 3, 4, 5, 6, 97, 96)).position(2).limit(8)
+        assertFalse(sink.handleBuffer(input, 0, 1))
+        assertEquals(2, input.position())
+        assertFalse(sink.handleBuffer(input, 0, 1))
+        assertEquals(5, input.position())
+        assertFalse(sink.handleBuffer(input, 0, 1))
+        assertEquals(5, input.position())
+        assertTrue(sink.handleBuffer(input, 0, 1))
+        assertEquals(8, input.position())
+        assertArrayEquals(byteArrayOf(2, 3, 5, 6), target.bytes.toByteArray())
+    }
+
     @Test fun speedRequiresProcessing() {
         val target = Target()
         val sink = PrecisionSwitchingAudioSink(target.sink, { false }, { true })
         sink.configure(config())
         sink.setPlaybackParameters(PlaybackParameters(1.5f))
+        assertTrue(sink.handleBuffer(pcm(), 0, 1))
+        assertEquals(C.ENCODING_PCM_16BIT, target.configs.last().format.pcmEncoding)
+    }
+
+    @Test fun speedChangeWaitsForTheCurrentFloatBufferToDrain() {
+        val target = Target().apply { shortWrite = true }
+        val sink = PrecisionSwitchingAudioSink(target.sink, { false }, { true })
+        sink.configure(config())
+        val input = pcm()
+        assertFalse(sink.handleBuffer(input, 0, 1))
+        assertEquals(3, input.position())
+        sink.setPlaybackParameters(PlaybackParameters(1.5f))
+        target.shortWrite = false
+        assertTrue(sink.handleBuffer(input, 0, 1))
+        assertEquals(1, target.configs.size)
+        assertTrue(sink.handleBuffer(pcm(), 1000, 1))
+        assertEquals(C.ENCODING_PCM_16BIT, target.configs.last().format.pcmEncoding)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5, 6, 2, 3, 5, 6), target.bytes.toByteArray())
+    }
+
+    @Test fun silenceSkippingRequiresTheProcessingChain() {
+        val target = Target()
+        val sink = PrecisionSwitchingAudioSink(target.sink, { false }, { true })
+        sink.configure(config())
+        sink.setSkipSilenceEnabled(true)
         assertTrue(sink.handleBuffer(pcm(), 0, 1))
         assertEquals(C.ENCODING_PCM_16BIT, target.configs.last().format.pcmEncoding)
     }
@@ -135,6 +181,101 @@ class PrecisionSwitchingAudioSinkTest {
         val sink = PrecisionSwitchingAudioSink(target.sink, { true }, { true })
         val format = config().format.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT).build()
         assertEquals(AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING, sink.getFormatSupport(format))
+    }
+
+    @Test fun requestedProcessingDoesNotAdvertiseEncodedBypassOrOffload() {
+        val target = Target()
+        var active = false
+        val sink = PrecisionSwitchingAudioSink(target.sink, { active }, { true })
+        val encoded = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AC3).build()
+        assertTrue(sink.supportsFormat(encoded))
+        assertTrue(sink.getFormatOffloadSupport(encoded).isFormatSupported)
+        active = true
+        assertFalse(sink.supportsFormat(encoded))
+        assertFalse(sink.getFormatOffloadSupport(encoded).isFormatSupported)
+        active = false
+        sink.setPlaybackParameters(PlaybackParameters(1.5f))
+        assertFalse(sink.supportsFormat(encoded))
+        assertFalse(sink.getFormatOffloadSupport(encoded).isFormatSupported)
+    }
+
+    @Test fun encodedOnlyGainRequirementDoesNotForcePcm16ForRawAudio() {
+        val target = Target()
+        val sink = PrecisionSwitchingAudioSink(target.sink, { false }, { true }, { true })
+        val encoded = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AC3).build()
+        assertFalse(sink.supportsFormat(encoded))
+        assertFalse(sink.getFormatOffloadSupport(encoded).isFormatSupported)
+        sink.configure(config())
+        assertEquals(C.ENCODING_PCM_24BIT, target.configs.last().format.pcmEncoding)
+    }
+
+    @Test fun regularOutputStillRejectsEncodedBypassWhenProcessingIsRequested() {
+        val target = Target()
+        val sink = PrecisionSwitchingAudioSink(target.sink, { true }, { true }, floatOutputEnabled = false)
+        val encoded = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AC3).build()
+        assertFalse(sink.supportsFormat(encoded))
+        sink.configure(config())
+        assertEquals(C.ENCODING_PCM_24BIT, target.configs.last().format.pcmEncoding)
+        assertTrue(sink.handleBuffer(pcm(), 0, 1))
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5, 6), target.bytes.toByteArray())
+    }
+
+    @Test fun enablingProcessingOnAnEncodedStreamRequestsReselectionOnce() {
+        val target = Target()
+        var active = false
+        var changes = 0
+        val sink = PrecisionSwitchingAudioSink(target.sink, { active }, { true })
+        sink.setListener(object : AudioSink.Listener {
+            override fun onPositionDiscontinuity() = Unit
+            override fun onUnderrun(bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) = Unit
+            override fun onSkipSilenceEnabledChanged(skipSilenceEnabled: Boolean) = Unit
+            override fun onAudioCapabilitiesChanged() { changes++ }
+        })
+        val encoded = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AC3).build()
+        sink.configure(AudioSink.AudioSinkConfig.Builder(encoded).build())
+        assertTrue(sink.handleBuffer(pcm(), 0, 1))
+        assertEquals(0, changes)
+        active = true
+        val pending = pcm()
+        assertFalse(sink.handleBuffer(pending, 1000, 1))
+        assertEquals(0, pending.position())
+        assertEquals(1, changes)
+        active = false
+        assertTrue(sink.handleBuffer(pending, 1000, 1))
+        active = true
+        assertFalse(sink.handleBuffer(pcm(), 2000, 1))
+        assertEquals(2, changes)
+    }
+
+    @Test fun encodedReselectionFailureDoesNotSilentlyBypassProcessing() {
+        val target = Target()
+        var active = false
+        val sink = PrecisionSwitchingAudioSink(target.sink, { active }, { true })
+        val encoded = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AC3).build()
+        sink.configure(AudioSink.AudioSinkConfig.Builder(encoded).build())
+        active = true
+        val pending = pcm()
+        assertFalse(sink.handleBuffer(pending, 0, 1))
+        val failure = assertThrows(AudioSink.InitializationException::class.java) {
+            sink.handleBuffer(pending, 0, 1)
+        }
+        assertTrue(failure.isRecoverable)
+        assertEquals(0, pending.position())
+        assertEquals(0, target.bytes.size())
+    }
+
+    @Test fun flushDiscardsABlockedEncodedBuffer() {
+        val target = Target()
+        var active = true
+        val sink = PrecisionSwitchingAudioSink(target.sink, { active }, { true })
+        val encoded = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AC3).build()
+        sink.configure(AudioSink.AudioSinkConfig.Builder(encoded).build())
+        assertFalse(sink.handleBuffer(pcm(), 0, 1))
+        sink.flush()
+        active = false
+        val replacement = pcm()
+        assertTrue(sink.handleBuffer(replacement, 1000, 1))
+        assertEquals(replacement.limit(), replacement.position())
     }
 
     @Test fun unsupportedPcm16IsNotReportedAsAValidFallback() {

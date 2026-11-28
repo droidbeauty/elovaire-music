@@ -4,6 +4,7 @@ import elovaire.music.droidbeauty.app.core.SettingsActionDependencies
 import elovaire.music.droidbeauty.app.data.library.LibraryFolderSelection
 import elovaire.music.droidbeauty.app.data.settings.AppearanceSettingsStore
 import elovaire.music.droidbeauty.app.data.settings.AppearanceSettingsWriter
+import elovaire.music.droidbeauty.app.data.settings.InitialConfigurationSettings
 import elovaire.music.droidbeauty.app.data.settings.FavoritesStore
 import elovaire.music.droidbeauty.app.data.settings.LibrarySettingsWriter
 import elovaire.music.droidbeauty.app.data.settings.PlaybackSettingsWriter
@@ -55,6 +56,13 @@ class RootActionsTest {
                 override val appearanceSettingsReader = FakeAppearanceSettingsStore()
                 override val librarySettings = FakeLibrarySettingsWriter()
                 override val playbackSettings = playback
+                override val initialConfigurationSettings = object : InitialConfigurationSettings {
+                    override val initialConfigurationPending = MutableStateFlow<Boolean?>(null)
+                    override val initialConfigurationOnlineChoiceMade = MutableStateFlow(false)
+                    override fun beginInitialConfiguration() = Unit
+                    override fun chooseOnlineServices(enabled: Boolean) = Unit
+                    override fun finishInitialConfiguration() = Unit
+                }
             },
         )
 
@@ -133,6 +141,7 @@ private class FakeAppearanceSettingsStore : AppearanceSettingsStore {
     override val songCollectionSortMode = MutableStateFlow("Title")
     override val volumeNormalizationEnabled = MutableStateFlow(false)
     override val onlineLyricsEnabled = MutableStateFlow(false)
+    override val onlineServicesEnabled = MutableStateFlow(true)
     override val nowPlayingBarStyle = MutableStateFlow(NowPlayingBarStyle.Compact)
     override val crossfadeDurationMs = MutableStateFlow(2_500L)
     override val crossfadeSilenceThresholdDb = MutableStateFlow(-80f)
@@ -167,6 +176,7 @@ private class FakePlaybackSettingsWriter : PlaybackSettingsWriter {
     override fun setCrossfadeSilenceThresholdDb(value: Float) = Unit
     override fun setVolumeNormalizationEnabled(enabled: Boolean) = Unit
     override fun setOnlineLyricsEnabled(enabled: Boolean) = Unit
+    override fun setOnlineServicesEnabled(enabled: Boolean) = Unit
     override fun setAudiobookRewindSeconds(value: Int) = Unit
     override fun setAudiobookForwardSeconds(value: Int) = Unit
     override fun setAudiobookResumePlayback(enabled: Boolean) = Unit

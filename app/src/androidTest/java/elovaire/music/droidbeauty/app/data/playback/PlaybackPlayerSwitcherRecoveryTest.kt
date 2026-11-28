@@ -1,6 +1,10 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -24,6 +28,28 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class PlaybackPlayerSwitcherRecoveryTest {
+    @Test
+    fun capabilityReselectionRemainsEnabledWhenOffloadPreferencesChange() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val player = PlaybackPlayerFactory(
+                context = context,
+                dataSourceFactory = DefaultDataSource.Factory(context),
+                extractorsFactory = DefaultExtractorsFactory(),
+                playbackAudioAttributes = AudioAttributes.DEFAULT,
+                audioProcessorsProvider = { emptyArray() },
+                preferredOutputDevice = { null },
+            ).create(enableSignalProcessing = true)
+            try {
+                assertTrue((player.trackSelectionParameters as DefaultTrackSelector.Parameters).allowInvalidateSelectionsOnRendererCapabilitiesChange)
+                player.applyAudioOffloadPreferences(PlaybackOffloadPolicy(enabled = true).toAudioOffloadPreferences())
+                assertTrue((player.trackSelectionParameters as DefaultTrackSelector.Parameters).allowInvalidateSelectionsOnRendererCapabilitiesChange)
+            } finally {
+                player.release()
+            }
+        }
+    }
+
     @Test
     fun externalSpeedChangeDisablesOffload() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -72,6 +72,7 @@ internal class AppDependencies(
         override val appearanceSettingsReader get() = services.preferenceStore
         override val librarySettings get() = services.preferenceStore
         override val playbackSettings get() = services.preferenceStore
+        override val initialConfigurationSettings get() = services.preferenceStore
     }
     val viewModelDependencies: ElovaireViewModelDependencies = object : ElovaireViewModelDependencies {
         override val dispatchers = appDispatchers

@@ -71,7 +71,7 @@ internal object KoreanTranslations {
     const val home_albumOfDayTitle_1 = "오늘의 앨범"
     const val home_firstLaunchPermissionButton_1 = "저장소 접근 허용"
     const val home_firstLaunchPermissionMessage_1 = "앱은 기본적으로 기기의 음악을 찾기 위해 Music 폴더를 스캔합니다"
-    const val home_firstLaunchPermissionTitle_1 = "시작하려면 저장소 접근 권한이 필요합니다"
+    const val home_firstLaunchPermissionTitle_1 = "Elovaire에 오신 것을 환영합니다"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "라이브러리를 인덱싱하는 중입니다",
         indexingMessage = "인덱싱이 끝나면 곡과 앨범이 여기에 표시됩니다",

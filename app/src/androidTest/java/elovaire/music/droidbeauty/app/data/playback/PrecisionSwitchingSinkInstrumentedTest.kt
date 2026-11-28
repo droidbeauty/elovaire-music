@@ -38,6 +38,88 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class PrecisionSwitchingSinkInstrumentedTest {
+    @Test fun enablingSpeedDuringFloatPlaybackChangesTheRemainingDuration() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val frames = 96_000
+        val wav = ByteBuffer.allocate(44 + frames * 6).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 6)
+        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 6).putShort(6).putShort(24)
+        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 6)
+        repeat(frames * 2) { index ->
+            val value = if ((index / 2) % 100 < 50) 1_000_000 else -1_000_000
+            wav.put(value.toByte()).put((value shr 8).toByte()).put((value shr 16).toByte())
+        }
+        val file = java.io.File.createTempFile("precision-speed-change-", ".wav", context.cacheDir)
+        file.writeBytes(wav.array())
+        val inputBytes = AtomicInteger()
+        val framesAtSpeedChange = AtomicInteger(-1)
+        val writtenFrames = AtomicInteger()
+        val encodings = Collections.synchronizedList(mutableListOf<Int>())
+        val ended = CountDownLatch(1)
+        val failure = AtomicReference<PlaybackException?>()
+        var player: ExoPlayer? = null
+        try {
+            instrumentation.runOnMainSync {
+                val provider = object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+                    override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
+                        encodings.add(config.encoding)
+                        return object : ForwardingAudioOutput(super.getAudioOutput(config)) {
+                            override fun write(buffer: ByteBuffer, encodedAccessUnitCount: Int, presentationTimeUs: Long): Boolean {
+                                val before = buffer.position()
+                                val result = super.write(buffer, encodedAccessUnitCount, presentationTimeUs)
+                                val frameSize = if (config.encoding == C.ENCODING_PCM_FLOAT) 8 else 4
+                                writtenFrames.addAndGet((buffer.position() - before) / frameSize)
+                                return result
+                            }
+                        }
+                    }
+                }
+                val renderers = object : DefaultRenderersFactory(context) {
+                    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink {
+                        val stock = DefaultAudioSink.Builder(context).setAudioOutputProvider(provider)
+                            .setEnableFloatOutput(enableFloatOutput).build()
+                        val switching = PrecisionSwitchingAudioSink(stock, { false }, { true })
+                        return object : ForwardingAudioSink(switching) {
+                            override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+                                val before = buffer.position()
+                                val result = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+                                val completed = inputBytes.addAndGet(buffer.position() - before) / 6
+                                if (result && completed >= 12_000 && framesAtSpeedChange.compareAndSet(-1, completed)) {
+                                    switching.setPlaybackParameters(PlaybackParameters(1.5f))
+                                }
+                                return result
+                            }
+                        }
+                    }
+                }.setEnableAudioFloatOutput(true)
+                player = ExoPlayer.Builder(context).setRenderersFactory(renderers).build().apply {
+                    volume = 0f
+                    addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(playbackState: Int) { if (playbackState == Player.STATE_ENDED) ended.countDown() }
+                        override fun onPlayerError(error: PlaybackException) { failure.set(error); ended.countDown() }
+                    })
+                    setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                    prepare()
+                    play()
+                }
+            }
+            assertTrue("Speed-change fixture did not finish", ended.await(10, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertEquals(frames * 6, inputBytes.get())
+            assertEquals(listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT), encodings)
+            val before = framesAtSpeedChange.get()
+            assertTrue(before in 1 until frames)
+            val expected = before + ((frames - before) / 1.5).toInt()
+            Log.i("PrecisionSinkTest", "speedChangeFrame=$before inputFrames=$frames outputFrames=${writtenFrames.get()} expected=$expected")
+            assertTrue("Live speed was not applied: ${writtenFrames.get()} vs $expected", kotlin.math.abs(writtenFrames.get() - expected) <= 2_000)
+        } finally {
+            instrumentation.runOnMainSync { player?.release() }
+            file.delete()
+        }
+    }
+
     @Test fun nonUnitySpeedChangesTheNumberOfSubmittedFrames() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

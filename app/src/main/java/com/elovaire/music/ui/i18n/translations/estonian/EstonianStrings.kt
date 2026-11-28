@@ -75,7 +75,7 @@ internal object EstonianTranslations {
     const val home_availableReleasesLabel_variant_2 = "väljaannet saadaval"
     const val home_firstLaunchPermissionButton_1 = "Luba juurdepääs salvestusruumile"
     const val home_firstLaunchPermissionMessage_1 = "Rakendus skannib vaikimisi kausta Music, et leida seadmest muusikat"
-    const val home_firstLaunchPermissionTitle_1 = "Alustamiseks on vaja juurdepääsu salvestusruumile"
+    const val home_firstLaunchPermissionTitle_1 = "Tere tulemast Elovaire'i"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Teeki indekseeritakse",
         indexingMessage = "Lood ja albumid kuvatakse pärast indekseerimise lõppu",

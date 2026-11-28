@@ -23,6 +23,9 @@ fun ElovaireRoot(
         RootPermissionGate(
             permissionState = composition.permissionController.state,
             onRequestAudioPermission = composition.permissionController::requestAudioPermission,
+            onChooseOnlineServices = composition.permissionController::chooseOnlineServices,
+            onEnjoySequenceComplete = composition.permissionController::markEnjoySequenceComplete,
+            motionTransitions = composition.motionTransitions,
         ) {
             ElovaireRootReadyHost(
                 composition = composition,

@@ -73,7 +73,7 @@ internal object PunjabiTranslations {
     const val home_availableReleasesLabel_variant_2 = "ਉਪਲਬਧ ਰਿਲੀਜ਼ਾਂ"
     const val home_firstLaunchPermissionButton_1 = "ਸਟੋਰੇਜ ਤੱਕ ਪਹੁੰਚ ਦਿਓ"
     const val home_firstLaunchPermissionMessage_1 = "ਐਪ ਮੂਲ ਰੂਪ ਵਿੱਚ ਡਿਵਾਈਸ ਦੇ Music ਫੋਲਡਰ ਵਿੱਚ ਸੰਗੀਤ ਲੱਭਦੀ ਹੈ"
-    const val home_firstLaunchPermissionTitle_1 = "ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਸਟੋਰੇਜ ਤੱਕ ਪਹੁੰਚ ਲੋੜੀਂਦੀ ਹੈ"
+    const val home_firstLaunchPermissionTitle_1 = "Elovaire ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ"
     val home_homeCopy_1 get() = HomeUiCopy("ਲਾਇਬ੍ਰੇਰੀ ਦੀ ਸੂਚੀ ਬਣ ਰਹੀ ਹੈ", "ਸੂਚੀ ਬਣਨ ਤੋਂ ਬਾਅਦ ਗੀਤ ਅਤੇ ਐਲਬਮਾਂ ਦਿਖਣਗੀਆਂ", "ਕੋਈ ਸੰਗੀਤ ਨਹੀਂ ਮਿਲਿਆ", "ਜਦੋਂ ਤੁਸੀਂ ਡਿਵਾਈਸ ਦੇ ਮੂਲ Music ਫੋਲਡਰ ਵਿੱਚ ਸੰਗੀਤ ਜੋੜੋਗੇ ਤਾਂ ਗੀਤ ਅਤੇ ਐਲਬਮਾਂ ਇੱਥੇ ਦਿਖਣਗੀਆਂ", "ਹਾਲੇ ਹਾਲ ਹੀ ਵਿੱਚ ਕੁਝ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ", "ਡਿਵਾਈਸ ਦੇ Music ਫੋਲਡਰ ਵਿੱਚ ਐਲਬਮਾਂ ਜੋੜੋ ਅਤੇ ਸਭ ਤੋਂ ਨਵੀਆਂ ਇੱਥੇ ਆਪਣੇ ਆਪ ਦਿਖਣਗੀਆਂ", "ਹਾਲ ਹੀ ਵਿੱਚ ਚੱਲੇ", "ਗੀਤ ਜਲਦੀ ਇੱਥੇ ਦਿਖਣਗੇ", "ਤੁਹਾਡੀਆਂ ਮਨਪਸੰਦ ਐਲਬਮਾਂ", "ਸੰਗੀਤ ਜਿਸ ਨੂੰ ਤੁਸੀਂ ਅਕਸਰ ਮੁੜ ਸੁਣਦੇ ਹੋ", "ਹਾਲੇ ਕੋਈ ਐਲਬਮ ਨਹੀਂ ਖੋਲ੍ਹੀ ਗਈ", "ਕੋਈ ਵੀ ਐਲਬਮ ਖੋਲ੍ਹੋ ਜਾਂ ਚਲਾਓ ਅਤੇ ਉਹ ਆਪਣੀ ਤਸਵੀਰ ਨਾਲ ਇੱਥੇ ਦਿਖੇਗੀ")
     const val home_localizedCountLabel_plural_1 = "ਗੀਤ"
     const val home_localizedCountLabel_plural_10 = "ਸ਼ੈਲੀਆਂ"

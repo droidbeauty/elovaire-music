@@ -7,99 +7,48 @@ import org.junit.Test
 class RootPermissionPolicyTest {
     @Test
     fun overlay_stays_visible_without_audio_permission() {
-        assertTrue(
-            shouldShowFirstLaunchPermissionOverlay(
+        assertTrue(shouldShowFirstLaunchPermissionOverlay(true, false, true))
+    }
+
+    @Test
+    fun overlay_stays_until_home_reveal_begins() {
+        assertTrue(shouldShowFirstLaunchPermissionOverlay(true, true, false))
+        assertFalse(shouldShowFirstLaunchPermissionOverlay(true, true, true))
+        assertFalse(shouldShowFirstLaunchPermissionOverlay(false, true, false))
+    }
+
+    @Test
+    fun home_reveal_waits_for_choice_minimum_duration_and_completed_scan() {
+        assertFalse(revealHome(scanLoading = false, progress = 1f, minDurationComplete = false))
+        assertFalse(revealHome(scanLoading = true, progress = 0.5f, minDurationComplete = true))
+        assertFalse(revealHome(scanLoading = false, progress = 0f, minDurationComplete = true))
+        assertTrue(revealHome(scanLoading = false, progress = 1f, minDurationComplete = true))
+        assertTrue(revealHome(scanLoading = false, error = "scan failed", minDurationComplete = true))
+        assertFalse(
+            shouldRevealFirstLaunchHome(
                 firstLaunchPermissionExperienceActive = true,
                 hasAudioPermission = false,
+                onlineServicesChoiceMade = true,
+                minimumEnjoySequenceComplete = true,
                 isLibraryLoading = false,
-                songsCount = 4,
-                albumsCount = 1,
                 errorMessage = null,
-                playFirstLaunchHomeReveal = true,
+                scanProgress = 1f,
             ),
         )
     }
 
-    @Test
-    fun overlay_stays_visible_while_library_is_loading() {
-        assertTrue(
-            shouldShowFirstLaunchPermissionOverlay(
-                firstLaunchPermissionExperienceActive = true,
-                hasAudioPermission = true,
-                isLibraryLoading = true,
-                songsCount = 0,
-                albumsCount = 0,
-                errorMessage = null,
-                playFirstLaunchHomeReveal = false,
-            ),
-        )
-    }
-
-    @Test
-    fun empty_successful_library_waits_for_reveal() {
-        assertTrue(
-            shouldShowFirstLaunchPermissionOverlay(
-                firstLaunchPermissionExperienceActive = true,
-                hasAudioPermission = true,
-                isLibraryLoading = false,
-                songsCount = 0,
-                albumsCount = 0,
-                errorMessage = null,
-                playFirstLaunchHomeReveal = false,
-            ),
-        )
-        assertFalse(
-            shouldShowFirstLaunchPermissionOverlay(
-                firstLaunchPermissionExperienceActive = true,
-                hasAudioPermission = true,
-                isLibraryLoading = false,
-                songsCount = 0,
-                albumsCount = 0,
-                errorMessage = null,
-                playFirstLaunchHomeReveal = true,
-            ),
-        )
-    }
-
-    @Test
-    fun reveal_waits_for_loaded_content_or_error() {
-        assertFalse(
-            shouldRevealFirstLaunchHome(
-                firstLaunchPermissionExperienceActive = true,
-                hasAudioPermission = true,
-                isLibraryLoading = true,
-                songsCount = 1,
-                albumsCount = 1,
-                errorMessage = null,
-                scanProgress = 0.5f,
-                initialWaitTimedOut = false,
-            ),
-        )
-        assertTrue(
-            shouldRevealFirstLaunchHome(
-                firstLaunchPermissionExperienceActive = true,
-                hasAudioPermission = true,
-                isLibraryLoading = false,
-                songsCount = 0,
-                albumsCount = 0,
-                errorMessage = "scan failed",
-                scanProgress = 0f,
-                initialWaitTimedOut = false,
-            ),
-        )
-    }
-
-    @Test
-    fun completedEmptyLibraryRevealsHome() {
-        assertFalse(shouldRevealFirstLaunchHome(true, true, false, 0, 0, null, 0f, false))
-        assertTrue(shouldRevealFirstLaunchHome(true, true, false, 0, 0, null, 1f, false))
-    }
-
-    @Test
-    fun prolongedScanDoesNotKeepPermissionOverlayBlockingHome() {
-        assertFalse(shouldRevealFirstLaunchHome(true, true, true, 0, 0, null, 0f, false))
-        assertTrue(shouldRevealFirstLaunchHome(true, true, true, 0, 0, null, 0f, true))
-        assertFalse(shouldShowFirstLaunchPermissionOverlay(true, true, true, 0, 0, null, true))
-        assertFalse(shouldRevealFirstLaunchHome(true, false, true, 0, 0, null, 0f, true))
-    }
+    private fun revealHome(
+        scanLoading: Boolean,
+        progress: Float = 0f,
+        error: String? = null,
+        minDurationComplete: Boolean,
+    ) = shouldRevealFirstLaunchHome(
+        firstLaunchPermissionExperienceActive = true,
+        hasAudioPermission = true,
+        onlineServicesChoiceMade = true,
+        minimumEnjoySequenceComplete = minDurationComplete,
+        isLibraryLoading = scanLoading,
+        errorMessage = error,
+        scanProgress = progress,
+    )
 }

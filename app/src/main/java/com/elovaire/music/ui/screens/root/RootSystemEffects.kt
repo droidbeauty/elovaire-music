@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.core.LibraryActionDependencies
 import elovaire.music.droidbeauty.app.core.AndroidCapabilities
+import elovaire.music.droidbeauty.app.data.settings.InitialConfigurationSettings
 import elovaire.music.droidbeauty.app.core.hasAudioReadPermission
 import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
 import elovaire.music.droidbeauty.app.core.requiredAudioPermission
@@ -33,12 +34,13 @@ import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.platform.mediaStoreDeleteRequest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 
 internal data class RootPermissionState(
     val hasAudioPermission: Boolean,
     val hasLocalNetworkPermission: Boolean,
     val firstLaunchPermissionExperienceActive: Boolean,
+    val configurationStep: InitialConfigurationStep,
+    val onlineServicesChoiceMade: Boolean,
     val playFirstLaunchHomeReveal: Boolean,
     val showFirstLaunchPermissionOverlay: Boolean,
 )
@@ -47,33 +49,46 @@ internal class RootPermissionController internal constructor(
     val state: RootPermissionState,
     private val requestAudioPermissionAction: () -> Unit,
     private val requestLocalNetworkPermissionAction: () -> Unit,
+    private val chooseOnlineServicesAction: (Boolean) -> Unit,
+    private val markEnjoySequenceCompleteAction: () -> Unit,
     private val setPlayFirstLaunchHomeRevealAction: (Boolean) -> Unit,
     private val setFirstLaunchPermissionExperienceActiveAction: (Boolean) -> Unit,
+    private val finishInitialConfigurationAction: () -> Unit,
 ) {
     fun requestAudioPermission() = requestAudioPermissionAction()
 
     fun requestLocalNetworkPermission() = requestLocalNetworkPermissionAction()
 
+    fun chooseOnlineServices(enabled: Boolean) = chooseOnlineServicesAction(enabled)
+
+    fun markEnjoySequenceComplete() = markEnjoySequenceCompleteAction()
+
     fun onInitialRevealFinished() {
         setPlayFirstLaunchHomeRevealAction(false)
         setFirstLaunchPermissionExperienceActiveAction(false)
+        finishInitialConfigurationAction()
     }
 }
 
 @Composable
 internal fun rememberRootPermissionController(
     libraryActionDependencies: LibraryActionDependencies,
+    initialConfigurationSettings: InitialConfigurationSettings,
     libraryState: LibraryUiState,
 ): RootPermissionController {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val networkSources by libraryActionDependencies.networkSources.collectAsStateWithLifecycle()
+    val initialConfigurationPending by initialConfigurationSettings.initialConfigurationPending.collectAsStateWithLifecycle()
+    val onlineServicesChoiceMade by initialConfigurationSettings.initialConfigurationOnlineChoiceMade.collectAsStateWithLifecycle()
     var hasPermission by remember { mutableStateOf(context.hasAudioReadPermission()) }
     var hasLocalPermission by remember { mutableStateOf(context.hasLocalNetworkPermission()) }
     var localPermissionRequested by rememberSaveable { mutableStateOf(false) }
-    var firstLaunchPermissionExperienceActive by rememberSaveable { mutableStateOf(!hasPermission) }
+    var firstLaunchPermissionExperienceActive by rememberSaveable {
+        mutableStateOf(initialConfigurationPending ?: !hasPermission)
+    }
     var playFirstLaunchHomeReveal by rememberSaveable { mutableStateOf(false) }
-    var initialLibraryWaitTimedOut by rememberSaveable { mutableStateOf(false) }
+    var minimumEnjoySequenceComplete by rememberSaveable { mutableStateOf(false) }
     var syncedAudioPermission by remember { mutableStateOf<Boolean?>(null) }
 
     fun syncAudioPermission(granted: Boolean) {
@@ -108,6 +123,19 @@ internal fun rememberRootPermissionController(
         syncAudioPermission(hasPermission)
     }
 
+    LaunchedEffect(hasPermission, initialConfigurationPending) {
+        if (!hasPermission) {
+            firstLaunchPermissionExperienceActive = true
+            if (initialConfigurationPending != true) {
+                initialConfigurationSettings.beginInitialConfiguration()
+            }
+        } else if (initialConfigurationPending == true) {
+            firstLaunchPermissionExperienceActive = true
+        } else {
+            firstLaunchPermissionExperienceActive = false
+        }
+    }
+
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -140,44 +168,34 @@ internal fun rememberRootPermissionController(
             localNetworkPermissionLauncher.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION)
         }
     }
-    LaunchedEffect(firstLaunchPermissionExperienceActive, hasPermission) {
-        if (!hasPermission) {
-            initialLibraryWaitTimedOut = false
-        } else if (firstLaunchPermissionExperienceActive && !initialLibraryWaitTimedOut) {
-            delay(INITIAL_LIBRARY_WAIT_TIMEOUT_MS)
-            initialLibraryWaitTimedOut = true
-        }
+    val configurationStep = when {
+        !hasPermission -> InitialConfigurationStep.StorageAccess
+        !onlineServicesChoiceMade -> InitialConfigurationStep.OnlineServices
+        else -> InitialConfigurationStep.EnjoyMusic
     }
     val showFirstLaunchPermissionOverlay = shouldShowFirstLaunchPermissionOverlay(
         firstLaunchPermissionExperienceActive = firstLaunchPermissionExperienceActive,
         hasAudioPermission = hasPermission,
-        isLibraryLoading = libraryState.isLoading,
-        songsCount = libraryState.songs.size,
-        albumsCount = libraryState.albums.size,
-        errorMessage = libraryState.errorMessage,
         playFirstLaunchHomeReveal = playFirstLaunchHomeReveal,
     )
 
     LaunchedEffect(
         firstLaunchPermissionExperienceActive,
         hasPermission,
-        hasLocalPermission,
+        onlineServicesChoiceMade,
+        minimumEnjoySequenceComplete,
         libraryState.isLoading,
-        libraryState.songs.size,
-        libraryState.albums.size,
         libraryState.errorMessage,
         libraryState.scanProgress,
-        initialLibraryWaitTimedOut,
     ) {
         if (shouldRevealFirstLaunchHome(
                 firstLaunchPermissionExperienceActive = firstLaunchPermissionExperienceActive,
                 hasAudioPermission = hasPermission,
+                onlineServicesChoiceMade = onlineServicesChoiceMade,
+                minimumEnjoySequenceComplete = minimumEnjoySequenceComplete,
                 isLibraryLoading = libraryState.isLoading,
-                songsCount = libraryState.songs.size,
-                albumsCount = libraryState.albums.size,
                 errorMessage = libraryState.errorMessage,
                 scanProgress = libraryState.scanProgress,
-                initialWaitTimedOut = initialLibraryWaitTimedOut,
             )
         ) {
             playFirstLaunchHomeReveal = true
@@ -188,6 +206,8 @@ internal fun rememberRootPermissionController(
         hasPermission,
         hasLocalPermission,
         firstLaunchPermissionExperienceActive,
+        configurationStep,
+        onlineServicesChoiceMade,
         playFirstLaunchHomeReveal,
         showFirstLaunchPermissionOverlay,
     ) {
@@ -195,6 +215,8 @@ internal fun rememberRootPermissionController(
             hasAudioPermission = hasPermission,
             hasLocalNetworkPermission = hasLocalPermission,
             firstLaunchPermissionExperienceActive = firstLaunchPermissionExperienceActive,
+            configurationStep = configurationStep,
+            onlineServicesChoiceMade = onlineServicesChoiceMade,
             playFirstLaunchHomeReveal = playFirstLaunchHomeReveal,
             showFirstLaunchPermissionOverlay = showFirstLaunchPermissionOverlay,
         )
@@ -209,13 +231,17 @@ internal fun rememberRootPermissionController(
                 localPermissionRequested = false
                 localNetworkPermissionLauncher.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION)
             },
+            chooseOnlineServicesAction = { enabled ->
+                minimumEnjoySequenceComplete = false
+                initialConfigurationSettings.chooseOnlineServices(enabled)
+            },
+            markEnjoySequenceCompleteAction = { minimumEnjoySequenceComplete = true },
             setPlayFirstLaunchHomeRevealAction = { playFirstLaunchHomeReveal = it },
             setFirstLaunchPermissionExperienceActiveAction = { firstLaunchPermissionExperienceActive = it },
+            finishInitialConfigurationAction = initialConfigurationSettings::finishInitialConfiguration,
         )
     }
 }
-
-private const val INITIAL_LIBRARY_WAIT_TIMEOUT_MS = 10_000L
 
 private fun requestPermissionReconciliation(controller: LibraryActionController) {
     controller.refresh(

@@ -73,7 +73,7 @@ internal object AlbanianTranslations {
     const val home_availableReleasesLabel_variant_2 = "publikime të disponueshme"
     const val home_firstLaunchPermissionButton_1 = "Lejo qasjen në hapësirën ruajtëse"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacioni skanon si parazgjedhje dosjen Music për të gjetur muzikë në pajisje"
-    const val home_firstLaunchPermissionTitle_1 = "Për të filluar kërkohet qasje në hapësirën ruajtëse"
+    const val home_firstLaunchPermissionTitle_1 = "Mirë se vini në Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Biblioteka po indeksohet",
         indexingMessage = "Këngët dhe albumet do të shfaqen pasi të përfundojë indeksimi",

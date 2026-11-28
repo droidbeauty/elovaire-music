@@ -29,6 +29,7 @@ internal interface AppearanceSettingsStore {
     val songCollectionSortMode: StateFlow<String>
     val volumeNormalizationEnabled: StateFlow<Boolean>
     val onlineLyricsEnabled: StateFlow<Boolean>
+    val onlineServicesEnabled: StateFlow<Boolean>
     val nowPlayingBarStyle: StateFlow<NowPlayingBarStyle>
     val crossfadeDurationMs: StateFlow<Long>
     val crossfadeSilenceThresholdDb: StateFlow<Float>
@@ -121,6 +122,7 @@ internal interface PlaybackSettingsWriter {
     fun setCrossfadeSilenceThresholdDb(value: Float)
     fun setVolumeNormalizationEnabled(enabled: Boolean)
     fun setOnlineLyricsEnabled(enabled: Boolean)
+    fun setOnlineServicesEnabled(enabled: Boolean)
     fun updateBass(value: Float)
     fun updateMidrange(value: Float)
     fun updateTreble(value: Float)
@@ -130,6 +132,15 @@ internal interface PlaybackSettingsWriter {
     fun setAudiobookRewindOnResume(enabled: Boolean)
     fun setSmartPlaylistEnabled(type: BuiltInSmartPlaylistType, enabled: Boolean)
     fun setSmartPlaylistMaxSongs(value: Int)
+}
+
+/** Persistent choices that coordinate the first-run configuration sequence. */
+internal interface InitialConfigurationSettings {
+    val initialConfigurationPending: StateFlow<Boolean?>
+    val initialConfigurationOnlineChoiceMade: StateFlow<Boolean>
+    fun beginInitialConfiguration()
+    fun chooseOnlineServices(enabled: Boolean)
+    fun finishInitialConfiguration()
 }
 
 internal interface PlaylistStore {

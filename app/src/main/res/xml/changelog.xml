@@ -7,9 +7,10 @@
       3. Add newer releases above older ones.
     -->
     <release version="3.2.3">
-        <item>UI tweaks in search screen</item>
+        <item>Redesigned splash screen and initial configuration sequence</item>
         <item>UI tweaks in about artist card module</item>
         <item>Improved technical EQ quality for better efficiency while its active</item>
+        <item>Further improved technical quality of audio upscaler</item>
         <item>General bug fixes</item>
     </release>
 </changelog>

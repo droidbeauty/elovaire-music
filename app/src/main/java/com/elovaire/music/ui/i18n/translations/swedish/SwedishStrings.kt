@@ -74,7 +74,7 @@ internal object SwedishTranslations {
     const val home_availableReleasesLabel_variant_2 = "utgåvor tillgängliga"
     const val home_firstLaunchPermissionButton_1 = "Tillåt lagringsåtkomst"
     const val home_firstLaunchPermissionMessage_1 = "Appen skannar som standard Music-mappen för att hitta musik på enheten"
-    const val home_firstLaunchPermissionTitle_1 = "Lagringsåtkomst krävs för att börja"
+    const val home_firstLaunchPermissionTitle_1 = "Välkommen till Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Biblioteket indexeras",
         indexingMessage = "Låtar och album visas när indexeringen är klar",

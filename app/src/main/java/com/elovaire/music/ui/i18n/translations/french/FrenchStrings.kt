@@ -76,7 +76,7 @@ internal object FrenchTranslations {
     const val home_availableReleasesLabel_variant_2 = "publications disponibles"
     const val home_firstLaunchPermissionButton_1 = "Autoriser l’accès au stockage"
     const val home_firstLaunchPermissionMessage_1 = "L’application analyse par défaut le dossier Music pour trouver la musique sur l’appareil"
-    const val home_firstLaunchPermissionTitle_1 = "Accès au stockage requis pour commencer"
+    const val home_firstLaunchPermissionTitle_1 = "Bienvenue sur Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Indexation de la bibliothèque",
         indexingMessage = "Les morceaux et les albums apparaîtront une fois l’indexation terminée",

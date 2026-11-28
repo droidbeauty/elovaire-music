@@ -71,7 +71,7 @@ internal object MalayTranslations {
     const val home_albumOfDayTitle_1 = "Album hari ini"
     const val home_firstLaunchPermissionButton_1 = "Benarkan akses storan"
     const val home_firstLaunchPermissionMessage_1 = "Aplikasi mengimbas folder Music secara lalai untuk mencari muzik pada peranti"
-    const val home_firstLaunchPermissionTitle_1 = "Akses storan diperlukan untuk bermula"
+    const val home_firstLaunchPermissionTitle_1 = "Selamat datang ke Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Pustaka sedang diindeks",
         indexingMessage = "Lagu dan album akan muncul apabila pengindeksan selesai",

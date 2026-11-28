@@ -78,7 +78,7 @@ internal object RomanianTranslations {
     const val home_availableReleasesLabel_plural_3 = "lansări disponibile"
     const val home_firstLaunchPermissionButton_1 = "Permite accesul"
     const val home_firstLaunchPermissionMessage_1 = "Aplicația caută în mod implicit muzică în folderul Music al dispozitivului"
-    const val home_firstLaunchPermissionTitle_1 = "Este necesar accesul la stocare pentru a începe"
+    const val home_firstLaunchPermissionTitle_1 = "Bun venit la Elovaire"
     val home_homeCopy_1 get() = HomeUiCopy("Se indexează biblioteca", "Melodiile și albumele vor apărea după încheierea indexării", "Nu a fost găsită muzică", "Melodiile și albumele vor apărea aici când adaugi muzică în folderul implicit Music al dispozitivului", "Nu există încă adăugări recente", "Adaugă albume în folderul Music al dispozitivului, iar cele mai noi vor apărea aici automat", "Redate recent", "Melodiile vor apărea aici în curând", "Albumele tale preferate", "Muzica la care revii des", "Nu ai deschis încă niciun album", "Deschide sau redă orice album și va apărea aici cu coperta în prim-plan")
     const val home_localizedCountLabel_plural_1 = "melodie"
     const val home_localizedCountLabel_plural_10 = "genuri"

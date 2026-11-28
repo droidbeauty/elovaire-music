@@ -74,7 +74,7 @@ internal object NorwegianTranslations {
     const val home_availableReleasesLabel_variant_2 = "utgivelser tilgjengelig"
     const val home_firstLaunchPermissionButton_1 = "Tillat lagringstilgang"
     const val home_firstLaunchPermissionMessage_1 = "Appen skanner Music-mappen som standard for å finne musikk på enheten"
-    const val home_firstLaunchPermissionTitle_1 = "Lagringstilgang kreves for å starte"
+    const val home_firstLaunchPermissionTitle_1 = "Velkommen til Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Biblioteket indekseres",
         indexingMessage = "Sanger og album vises når indekseringen er ferdig",

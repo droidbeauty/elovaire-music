@@ -74,7 +74,7 @@ internal object GreekTranslations {
     const val home_availableReleasesLabel_variant_2 = "διαθέσιμες κυκλοφορίες"
     const val home_firstLaunchPermissionButton_1 = "Να επιτραπεί η πρόσβαση στον χώρο αποθήκευσης"
     const val home_firstLaunchPermissionMessage_1 = "Η εφαρμογή σαρώνει από προεπιλογή τον φάκελο Music για να βρει μουσική στη συσκευή"
-    const val home_firstLaunchPermissionTitle_1 = "Απαιτείται πρόσβαση στον χώρο αποθήκευσης για να ξεκινήσετε"
+    const val home_firstLaunchPermissionTitle_1 = "Καλώς ήρθατε στο Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Γίνεται ευρετηρίαση της βιβλιοθήκης",
         indexingMessage = "Τα τραγούδια και τα άλμπουμ θα εμφανιστούν όταν ολοκληρωθεί η ευρετηρίαση",

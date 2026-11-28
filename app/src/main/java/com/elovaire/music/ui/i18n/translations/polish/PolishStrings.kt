@@ -93,7 +93,7 @@ internal object PolishTranslations {
     const val home_availableReleasesLabel_plural_3 = "dostępnych wydań"
     const val home_firstLaunchPermissionButton_1 = "Zezwól na dostęp do pamięci"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacja domyślnie skanuje folder Music w poszukiwaniu muzyki na urządzeniu"
-    const val home_firstLaunchPermissionTitle_1 = "Dostęp do pamięci jest wymagany, aby rozpocząć"
+    const val home_firstLaunchPermissionTitle_1 = "Witamy w Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Trwa indeksowanie biblioteki",
         indexingMessage = "Utwory i albumy pojawią się po zakończeniu indeksowania",

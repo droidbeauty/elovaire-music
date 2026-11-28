@@ -71,7 +71,7 @@ internal object ChineseSimplifiedTranslations {
     const val home_albumOfDayTitle_1 = "每日专辑"
     const val home_firstLaunchPermissionButton_1 = "允许存储访问"
     const val home_firstLaunchPermissionMessage_1 = "应用默认扫描 Music 文件夹，以查找设备上的音乐"
-    const val home_firstLaunchPermissionTitle_1 = "需要存储访问权限才能开始"
+    const val home_firstLaunchPermissionTitle_1 = "欢迎来到 Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "正在索引媒体库",
         indexingMessage = "索引完成后，这里会显示歌曲和专辑",

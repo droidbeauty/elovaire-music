@@ -206,6 +206,7 @@ internal class AppServices(
             appContext = applicationContext,
             scope = optionalScope,
             ioDispatcher = appDispatchers.io,
+            onlineServicesEnabled = { preferenceStore.onlineServicesEnabled.value },
         )
     }
     val artistImageRepository get() = artistImageRepositoryDelegate.value
@@ -337,7 +338,9 @@ internal class AppServices(
             mediaMutationJournal = mediaMutationJournal,
             mediaMutationRuntime = mediaMutationRuntime,
             resourceTracker = backendDiagnostics.resources,
-            onlineLyricsEnabled = { preferenceStore.onlineLyricsEnabled.value },
+            onlineLyricsEnabled = {
+                preferenceStore.onlineServicesEnabled.value && preferenceStore.onlineLyricsEnabled.value
+            },
         )
     }
     val lyricsService get() = lyricsServiceDelegate.value

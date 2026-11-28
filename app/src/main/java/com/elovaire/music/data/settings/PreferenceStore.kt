@@ -74,7 +74,8 @@ class PreferenceStore internal constructor(
     EqualizerSettingsStore,
     NowPlayingSettingsStore,
     UpdatePreferencesStore,
-    PlaybackIntegrationSettings {
+    PlaybackIntegrationSettings,
+    InitialConfigurationSettings {
     private val appContext = context.applicationContext
     private val settingsDataStore = appContext.elovaireSettingsDataStore()
     private var currentSettings = initialSettings
@@ -176,6 +177,21 @@ class PreferenceStore internal constructor(
 
     private val _onlineLyricsEnabled = MutableStateFlow(preferences.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true))
     override val onlineLyricsEnabled: StateFlow<Boolean> = _onlineLyricsEnabled.asStateFlow()
+    private val _onlineServicesEnabled = MutableStateFlow(preferences.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true))
+    override val onlineServicesEnabled: StateFlow<Boolean> = _onlineServicesEnabled.asStateFlow()
+    private val _initialConfigurationPending = MutableStateFlow(
+        if (preferences.contains(KEY_INITIAL_CONFIGURATION_PENDING)) {
+            preferences.getBoolean(KEY_INITIAL_CONFIGURATION_PENDING, false)
+        } else {
+            null
+        },
+    )
+    override val initialConfigurationPending: StateFlow<Boolean?> = _initialConfigurationPending.asStateFlow()
+    private val _initialConfigurationOnlineChoiceMade = MutableStateFlow(
+        preferences.getBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, false),
+    )
+    override val initialConfigurationOnlineChoiceMade: StateFlow<Boolean> =
+        _initialConfigurationOnlineChoiceMade.asStateFlow()
 
     private val _nowPlayingBarStyle = MutableStateFlow(loadNowPlayingBarStyle())
     override val nowPlayingBarStyle: StateFlow<NowPlayingBarStyle> = _nowPlayingBarStyle.asStateFlow()
@@ -466,6 +482,52 @@ class PreferenceStore internal constructor(
         }
     }
 
+    override fun setOnlineServicesEnabled(enabled: Boolean) {
+        updateStateAndPreference(_onlineServicesEnabled, enabled, KEY_ONLINE_SERVICES_ENABLED to enabled) {
+            putBoolean(KEY_ONLINE_SERVICES_ENABLED, enabled)
+        }
+    }
+
+    override fun beginInitialConfiguration() {
+        if (_initialConfigurationPending.value == true) return
+        _initialConfigurationPending.value = true
+        _initialConfigurationOnlineChoiceMade.value = false
+        checkpointBootSettings(
+            KEY_INITIAL_CONFIGURATION_PENDING to true,
+            KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE to false,
+        )
+        enqueueSettingsWrite {
+            settingsDataStore.editSettings {
+                putBoolean(KEY_INITIAL_CONFIGURATION_PENDING, true)
+                putBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, false)
+            }
+        }
+    }
+
+    override fun chooseOnlineServices(enabled: Boolean) {
+        _onlineServicesEnabled.value = enabled
+        _initialConfigurationOnlineChoiceMade.value = true
+        checkpointBootSettings(
+            KEY_ONLINE_SERVICES_ENABLED to enabled,
+            KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE to true,
+        )
+        enqueueSettingsWrite {
+            settingsDataStore.editSettings {
+                putBoolean(KEY_ONLINE_SERVICES_ENABLED, enabled)
+                putBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, true)
+            }
+        }
+    }
+
+    override fun finishInitialConfiguration() {
+        if (_initialConfigurationPending.value == false) return
+        _initialConfigurationPending.value = false
+        checkpointBootSettings(KEY_INITIAL_CONFIGURATION_PENDING to false)
+        enqueueSettingsWrite {
+            settingsDataStore.editSettings { putBoolean(KEY_INITIAL_CONFIGURATION_PENDING, false) }
+        }
+    }
+
     override fun setAlbumCollectionLayoutMode(mode: String) {
         val normalizedMode = mode.trim().ifBlank { DEFAULT_ALBUM_COLLECTION_LAYOUT_MODE }
         if (_albumCollectionLayoutMode.value == normalizedMode) return
@@ -717,6 +779,14 @@ class PreferenceStore internal constructor(
         _smartPlaylistMaxSongs.value = loadSmartPlaylistMaxSongs()
         _volumeNormalizationEnabled.value = loadVolumeNormalizationEnabled()
         _onlineLyricsEnabled.value = nextSettings.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true)
+        _onlineServicesEnabled.value = nextSettings.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true)
+        _initialConfigurationPending.value = if (nextSettings.contains(KEY_INITIAL_CONFIGURATION_PENDING)) {
+            nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_PENDING, false)
+        } else {
+            null
+        }
+        _initialConfigurationOnlineChoiceMade.value =
+            nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, false)
         _nowPlayingBarStyle.value = loadNowPlayingBarStyle()
         _albumCollectionLayoutMode.value = loadAlbumCollectionLayoutMode()
         _songCollectionGridEnabled.value = loadSongCollectionGridEnabled()
@@ -777,6 +847,11 @@ class PreferenceStore internal constructor(
             this[KEY_SMART_PLAYLIST_MAX_SONGS] = _smartPlaylistMaxSongs.value
             this[KEY_VOLUME_NORMALIZATION_ENABLED] = _volumeNormalizationEnabled.value
             this[KEY_ONLINE_LYRICS_ENABLED] = _onlineLyricsEnabled.value
+            this[KEY_ONLINE_SERVICES_ENABLED] = _onlineServicesEnabled.value
+            _initialConfigurationPending.value?.let { this[KEY_INITIAL_CONFIGURATION_PENDING] = it }
+                ?: remove(KEY_INITIAL_CONFIGURATION_PENDING)
+            this[KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE] =
+                _initialConfigurationOnlineChoiceMade.value
             this[KEY_NOW_PLAYING_BAR_STYLE] = _nowPlayingBarStyle.value.name
             this[KEY_ALBUM_COLLECTION_LAYOUT_MODE] = _albumCollectionLayoutMode.value
             this[KEY_SONG_COLLECTION_GRID_ENABLED] = _songCollectionGridEnabled.value
@@ -1227,6 +1302,9 @@ class PreferenceStore internal constructor(
         const val KEY_GAPLESS_PLAYBACK_ENABLED = "gapless_playback_enabled"
         const val KEY_VOLUME_NORMALIZATION_ENABLED = "volume_normalization_enabled"
         const val KEY_ONLINE_LYRICS_ENABLED = "online_lyrics_enabled"
+        const val KEY_ONLINE_SERVICES_ENABLED = "online_services_enabled"
+        const val KEY_INITIAL_CONFIGURATION_PENDING = "initial_configuration_pending"
+        const val KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE = "initial_configuration_online_choice_made"
         const val KEY_NOW_PLAYING_BAR_STYLE = "now_playing_bar_style"
         const val KEY_ALBUM_COLLECTION_GRID_ENABLED = "album_collection_grid_enabled"
         const val KEY_ALBUM_COLLECTION_LAYOUT_MODE = "album_collection_layout_mode"

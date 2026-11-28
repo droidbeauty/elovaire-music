@@ -76,6 +76,7 @@ internal class ArtistImageRepository(
     private val appContext: Context? = null,
     private val clock: AppClock = AndroidAppClock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val onlineServicesEnabled: () -> Boolean = { true },
     private val onUnexpectedFailure: (RuntimeException) -> Unit = { Log.w(TAG, "Artist artwork request failed", it) },
 ) : ArtistImageReader {
     private data class CachedImage(
@@ -165,7 +166,7 @@ internal class ArtistImageRepository(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun resolveRemoteArtwork(artistName: String, artistKey: String): Uri? {
-        if (artistKey.isBlank() || artistKey == UNKNOWN_ARTIST_KEY) return null
+        if (!onlineServicesEnabled() || artistKey.isBlank() || artistKey == UNKNOWN_ARTIST_KEY) return null
         val claim = synchronized(cacheLock) {
             val now = clock.wallTimeMs()
             remoteArtworkCache[artistKey]?.let { cached ->

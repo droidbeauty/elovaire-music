@@ -10,6 +10,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioOffloadSupport
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
 
@@ -19,26 +20,40 @@ internal class PrecisionSwitchingAudioSink(
     sink: AudioSink,
     private val processingRequired: () -> Boolean,
     private val processorsSettled: () -> Boolean,
+    private val encodedProcessingRequired: () -> Boolean = processingRequired,
+    private val floatOutputEnabled: Boolean = true,
 ) : ForwardingAudioSink(sink) {
     private val converter = ToInt16PcmAudioProcessor()
     private var originalConfig: AudioSink.AudioSinkConfig? = null
     private var highResolution = false
     private var maySwitch = false
     private var converted = false
-    private var playbackParameters = PlaybackParameters.DEFAULT
-    private var skipSilence = false
+    @Volatile private var playbackParameters = PlaybackParameters.DEFAULT
+    @Volatile private var skipSilence = false
     private var pendingInput: ByteBuffer? = null
     private var pendingOutput = AudioProcessor.EMPTY_BUFFER
     private var pendingInputStart = 0
     private var inputBytesPerSample = 0
+    private var sinkListener: AudioSink.Listener? = null
+    private var encodedReselectionRequested = false
+    private var blockedEncodedInput: ByteBuffer? = null
+
+    override fun setListener(listener: AudioSink.Listener) {
+        sinkListener = listener
+        super.setListener(listener)
+    }
 
     override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
 
     override fun getFormatSupport(format: Format): Int {
+        if (format.sampleMimeType != MimeTypes.AUDIO_RAW && needsDecodedOutput()) {
+            return AudioSink.SINK_FORMAT_UNSUPPORTED
+        }
         val originalSupport = super.getFormatSupport(format)
         if (format.sampleMimeType != MimeTypes.AUDIO_RAW || !Util.isEncodingHighResolutionPcm(format.pcmEncoding)) {
             return originalSupport
         }
+        if (!floatOutputEnabled) return originalSupport
         val requiresConversion = originalSupport == AudioSink.SINK_FORMAT_UNSUPPORTED ||
             format.encoderDelay != 0 || format.encoderPadding != 0 || needsProcessing()
         if (!requiresConversion) return originalSupport
@@ -50,16 +65,21 @@ internal class PrecisionSwitchingAudioSink(
         }
     }
 
+    override fun getFormatOffloadSupport(format: Format): AudioOffloadSupport =
+        if (needsDecodedOutput()) AudioOffloadSupport.DEFAULT_UNSUPPORTED else super.getFormatOffloadSupport(format)
+
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         originalConfig = audioSinkConfig
         val format = audioSinkConfig.format
-        highResolution = format.sampleMimeType == MimeTypes.AUDIO_RAW &&
+        highResolution = floatOutputEnabled && format.sampleMimeType == MimeTypes.AUDIO_RAW &&
             Util.isEncodingHighResolutionPcm(format.pcmEncoding)
         // Reconfiguring Media3's trimming processor mid-stream would discard its held padding.
         maySwitch = highResolution && format.encoderDelay == 0 && format.encoderPadding == 0 &&
             super.getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
         pendingInput = null
         pendingOutput = AudioProcessor.EMPTY_BUFFER
+        encodedReselectionRequested = false
+        blockedEncodedInput = null
         converted = highResolution && (!maySwitch || needsProcessing())
         configureDelegate(audioSinkConfig, converted)
     }
@@ -77,6 +97,27 @@ internal class PrecisionSwitchingAudioSink(
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (pendingInput == null) {
             val config = checkNotNull(originalConfig)
+            if (config.format.sampleMimeType != MimeTypes.AUDIO_RAW) {
+                if (needsDecodedOutput()) {
+                    if (encodedReselectionRequested) {
+                        check(blockedEncodedInput === buffer) { "Encoded input buffer changed before it was consumed" }
+                        throw AudioSink.InitializationException(
+                            "Encoded playback cannot satisfy requested processing", AudioTrack.STATE_UNINITIALIZED,
+                            config.format, true, null,
+                        )
+                    }
+                    encodedReselectionRequested = true
+                    blockedEncodedInput = buffer
+                    sinkListener?.onAudioCapabilitiesChanged()
+                    return false
+                } else {
+                    check(!encodedReselectionRequested || blockedEncodedInput === buffer) {
+                        "Encoded input buffer changed before it was consumed"
+                    }
+                    encodedReselectionRequested = false
+                    blockedEncodedInput = null
+                }
+            }
             val nextConverted = highResolution && (!maySwitch || needsProcessing())
             if (nextConverted != converted) {
                 try {
@@ -97,7 +138,11 @@ internal class PrecisionSwitchingAudioSink(
                 }
                 pendingInputStart = buffer.position()
                 inputBytesPerSample = bytesPerFrame / config.format.channelCount
-                converter.queueInput(buffer.duplicate().order(buffer.order()))
+                try {
+                    converter.queueInput(buffer)
+                } finally {
+                    buffer.position(pendingInputStart)
+                }
                 pendingOutput = converter.output
             }
         } else {
@@ -120,6 +165,8 @@ internal class PrecisionSwitchingAudioSink(
     override fun flush() {
         pendingInput = null
         pendingOutput = AudioProcessor.EMPTY_BUFFER
+        encodedReselectionRequested = false
+        blockedEncodedInput = null
         if (converted) converter.flush(AudioProcessor.StreamMetadata.DEFAULT)
         super.flush()
     }
@@ -131,12 +178,16 @@ internal class PrecisionSwitchingAudioSink(
         highResolution = false
         maySwitch = false
         converted = false
+        encodedReselectionRequested = false
+        blockedEncodedInput = null
         converter.reset()
         super.reset()
     }
 
     private fun needsProcessing(): Boolean =
         playbackParameters != PlaybackParameters.DEFAULT || skipSilence || processingRequired() || !processorsSettled()
+
+    private fun needsDecodedOutput(): Boolean = needsProcessing() || encodedProcessingRequired()
 
     @Suppress("DEPRECATION")
     private fun configureDelegate(config: AudioSink.AudioSinkConfig, convert: Boolean) {

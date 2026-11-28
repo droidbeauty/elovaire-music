@@ -76,7 +76,7 @@ internal object UkrainianTranslations {
     const val home_availableReleasesLabel_plural_3 = "доступних релізів"
     const val home_firstLaunchPermissionButton_1 = "Дозволити доступ до сховища"
     const val home_firstLaunchPermissionMessage_1 = "Застосунок типово сканує папку Music, щоб знайти музику на пристрої"
-    const val home_firstLaunchPermissionTitle_1 = "Для початку потрібен доступ до сховища"
+    const val home_firstLaunchPermissionTitle_1 = "Ласкаво просимо до Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Бібліотека індексується",
         indexingMessage = "Пісні та альбоми з’являться після завершення індексації",

@@ -13,6 +13,8 @@ class PortableSettingsBackupTest {
         assertTrue(isPortableSettingKey("home_module_order"))
         assertTrue(isPortableSettingKey("audiobook_playback_speed"))
         assertTrue(isPortableSettingKey("audiobook_rewind_on_resume"))
+        assertTrue(isPortableSettingKey("online_services_enabled"))
+        assertTrue("online_services_enabled" in settingsPreferenceKeys)
         listOf("upscaler_enabled", "upscaler_multiplier", "upscaler_high_precision", "upscaler_headroom_db").forEach {
             assertTrue(isPortableSettingKey(it))
             assertTrue(it in settingsPreferenceKeys)

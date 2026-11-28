@@ -74,7 +74,7 @@ internal object MacedonianTranslations {
     const val home_availableReleasesLabel_variant_2 = "достапни изданија"
     const val home_firstLaunchPermissionButton_1 = "Дозволи пристап до складиште"
     const val home_firstLaunchPermissionMessage_1 = "Апликацијата стандардно ја скенира папката Music за да најде музика на уредот"
-    const val home_firstLaunchPermissionTitle_1 = "За почеток е потребен пристап до складиштето"
+    const val home_firstLaunchPermissionTitle_1 = "Добредојдовте во Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Библиотеката се индексира",
         indexingMessage = "Песните и албумите ќе се појават кога индексирањето ќе заврши",

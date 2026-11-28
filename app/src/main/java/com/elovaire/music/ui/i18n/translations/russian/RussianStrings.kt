@@ -76,7 +76,7 @@ internal object RussianTranslations {
     const val home_availableReleasesLabel_plural_3 = "доступных релизов"
     const val home_firstLaunchPermissionButton_1 = "Разрешить доступ к хранилищу"
     const val home_firstLaunchPermissionMessage_1 = "Приложение по умолчанию сканирует папку Music, чтобы найти музыку на устройстве"
-    const val home_firstLaunchPermissionTitle_1 = "Для начала нужен доступ к хранилищу"
+    const val home_firstLaunchPermissionTitle_1 = "Добро пожаловать в Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Идёт индексирование библиотеки",
         indexingMessage = "Песни и альбомы появятся после завершения индексирования",

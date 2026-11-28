@@ -76,7 +76,7 @@ internal object SerbianTranslations {
     const val home_availableReleasesLabel_plural_3 = "доступних издања"
     const val home_firstLaunchPermissionButton_1 = "Дозволи приступ складишту"
     const val home_firstLaunchPermissionMessage_1 = "Апликација подразумевано скенира фасциклу Music да пронађе музику на уређају"
-    const val home_firstLaunchPermissionTitle_1 = "За почетак је потребан приступ складишту"
+    const val home_firstLaunchPermissionTitle_1 = "Добро дошли у Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Библиотека се индексира",
         indexingMessage = "Песме и албуми ће се појавити када се индексирање заврши",

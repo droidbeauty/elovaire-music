@@ -460,6 +460,7 @@ internal fun SettingsRouteHost(
     val eqSettings by settings.eqSettings.collectAsStateWithLifecycle()
     val volumeNormalizationEnabled by settings.volumeNormalizationEnabled.collectAsStateWithLifecycle()
     val onlineLyricsEnabled by settings.onlineLyricsEnabled.collectAsStateWithLifecycle()
+    val onlineServicesEnabled by settings.onlineServicesEnabled.collectAsStateWithLifecycle()
     val upscalerSettings by settings.upscalerSettings.collectAsStateWithLifecycle()
     val crossfadeDurationMs by settings.crossfadeDurationMs.collectAsStateWithLifecycle()
     val crossfadeSilenceThresholdDb by settings.crossfadeSilenceThresholdDb.collectAsStateWithLifecycle()
@@ -475,6 +476,7 @@ internal fun SettingsRouteHost(
         libraryContentRevision = routeState.appState.library.contentRevision,
         volumeNormalizationEnabled = volumeNormalizationEnabled,
         onlineLyricsEnabled = onlineLyricsEnabled,
+        onlineServicesEnabled = onlineServicesEnabled,
         crossfadeDurationMs = crossfadeDurationMs,
         crossfadeSilenceThresholdDb = crossfadeSilenceThresholdDb,
         bottomPadding = padding.detailBottom,
@@ -484,6 +486,7 @@ internal fun SettingsRouteHost(
         onAppLanguageSelected = routeActions.settings::setAppLanguage,
         onVolumeNormalizationChanged = routeActions.settings::setVolumeNormalizationEnabled,
         onOnlineLyricsChanged = routeActions.settings::setOnlineLyricsEnabled,
+        onOnlineServicesChanged = routeActions.settings::setOnlineServicesEnabled,
         onOpenEqualizer = routeActions::openEqualizer,
         onOpenCrossfade = routeActions::openCrossfade,
         onOpenUpscaler = routeActions::openUpscaler,

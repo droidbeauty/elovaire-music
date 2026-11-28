@@ -59,6 +59,7 @@ internal fun rememberRootComposition(container: AppContainer): RootComposition {
     val libraryState by rootViewModel.libraryState.collectAsStateWithLifecycle()
     val permissionController = rememberRootPermissionController(
         libraryActionDependencies = container.libraryActionDependencies,
+        initialConfigurationSettings = container.settingsActionDependencies.initialConfigurationSettings,
         libraryState = libraryState,
     )
     val deleteController = rememberRootDeleteController(container.rootDeleteDependencies.deleteHandler)

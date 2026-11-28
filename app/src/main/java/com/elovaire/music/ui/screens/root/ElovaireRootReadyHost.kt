@@ -104,7 +104,6 @@ internal fun ElovaireRootReadyHost(
                 overlayState = uiRuntime.overlayState,
                 topBarMenuActions = uiRuntime.topBarMenuActions,
                 playlistActions = actionRuntime.playlistActions,
-                permissionController = composition.permissionController,
                 updateController = composition.updateController,
                 artistInfoReader = composition.artistImageRepository,
                 motionTransitions = composition.motionTransitions,

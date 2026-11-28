@@ -71,7 +71,7 @@ internal object IndonesianTranslations {
     const val home_albumOfDayTitle_1 = "Album hari ini"
     const val home_firstLaunchPermissionButton_1 = "Izinkan akses penyimpanan"
     const val home_firstLaunchPermissionMessage_1 = "Secara default, aplikasi memindai folder Music untuk mencari musik di perangkat"
-    const val home_firstLaunchPermissionTitle_1 = "Akses penyimpanan diperlukan untuk memulai"
+    const val home_firstLaunchPermissionTitle_1 = "Selamat datang di Elovaire"
     val home_homeCopy_1 get() = HomeUiCopy("Mengindeks pustaka", "Lagu dan album akan muncul setelah pengindeksan selesai", "Musik tidak ditemukan", "Lagu dan album akan muncul di sini saat Anda menambahkan musik ke folder Music bawaan perangkat", "Belum ada tambahan terbaru", "Tambahkan album ke folder Music di perangkat dan yang terbaru akan muncul di sini secara otomatis", "Baru diputar", "Lagu akan segera muncul di sini", "Album favorit Anda", "Musik yang sering Anda putar kembali", "Belum ada album yang dibuka", "Buka atau putar album dan album itu akan muncul di sini dengan sampulnya di bagian depan")
     const val home_localizedCountLabel_plural_1 = "lagu"
     const val home_localizedCountLabel_plural_10 = "genre"

@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
@@ -113,33 +114,39 @@ internal fun Modifier.horizontalGestureSafe(): Modifier = this.systemGestureExcl
 
 @OptIn(FlowPreview::class)
 @Composable
-internal fun rememberElovaireLazyListState(vararg inputs: Any?): LazyListState {
+internal fun rememberElovaireLazyListState(
+    vararg inputs: Any?,
+    resetAtStart: Boolean = false,
+): LazyListState {
     val cacheKey = remember(*inputs) {
         inputs.joinToString(separator = "|") { it?.toString().orEmpty() }
     }
-    val cachedPosition = remember(cacheKey) {
-        lazyListPositionCache[cacheKey] ?: (0 to 0)
-    }
-    val state = rememberSaveable(cacheKey, saver = LazyListState.Saver) {
-        LazyListState(
-            firstVisibleItemIndex = cachedPosition.first,
-            firstVisibleItemScrollOffset = cachedPosition.second,
-        )
-    }
-    LaunchedEffect(state, cacheKey) {
-        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
-            .distinctUntilChanged()
-            .sample(SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS)
-            .collect { position ->
-                lazyListPositionCache[cacheKey] = position
-            }
-    }
-    androidx.compose.runtime.DisposableEffect(state, cacheKey) {
-        onDispose {
-            lazyListPositionCache[cacheKey] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+    val resetProcessKey = if (resetAtStart) android.os.Process.myPid() else 0
+    return key(cacheKey, resetProcessKey) {
+        val cachedPosition = remember(cacheKey, resetAtStart) {
+            if (resetAtStart) 0 to 0 else lazyListPositionCache[cacheKey] ?: (0 to 0)
         }
+        val state = rememberSaveable(cacheKey, saver = LazyListState.Saver) {
+            LazyListState(
+                firstVisibleItemIndex = cachedPosition.first,
+                firstVisibleItemScrollOffset = cachedPosition.second,
+            )
+        }
+        LaunchedEffect(state, cacheKey) {
+            snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+                .distinctUntilChanged()
+                .sample(SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS)
+                .collect { position ->
+                    lazyListPositionCache[cacheKey] = position
+                }
+        }
+        androidx.compose.runtime.DisposableEffect(state, cacheKey) {
+            onDispose {
+                lazyListPositionCache[cacheKey] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+            }
+        }
+        state
     }
-    return state
 }
 
 @OptIn(FlowPreview::class)

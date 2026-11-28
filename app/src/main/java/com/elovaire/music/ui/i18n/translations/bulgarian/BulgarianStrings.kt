@@ -74,7 +74,7 @@ internal object BulgarianTranslations {
     const val home_availableReleasesLabel_variant_2 = "налични издания"
     const val home_firstLaunchPermissionButton_1 = "Разреши достъп"
     const val home_firstLaunchPermissionMessage_1 = "Приложението по подразбиране търси музика в папката Music на устройството"
-    const val home_firstLaunchPermissionTitle_1 = "За да започнете, е необходим достъп до хранилището"
+    const val home_firstLaunchPermissionTitle_1 = "Добре дошли в Elovaire"
     val home_homeCopy_1 get() = HomeUiCopy("Индексиране на библиотеката", "Песните и албумите ще се появят след завършване на индексирането", "Не е намерена музика", "Песните и албумите ще се появят тук, когато добавите музика в стандартната папка Music на устройството", "Все още няма нови попълнения", "Добавете албуми в папката Music на устройството и най-новите ще се появят тук автоматично", "Последно слушани", "Песните скоро ще се появят тук", "Вашите любими албуми", "Музиката, към която се връщате често", "Все още няма отворени албуми", "Отворете или пуснете албум и той ще се появи тук с обложката си на преден план")
     const val home_localizedCountLabel_plural_1 = "песен"
     const val home_localizedCountLabel_plural_10 = "жанра"

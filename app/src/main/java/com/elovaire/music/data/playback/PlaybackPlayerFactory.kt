@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.common.util.UnstableApi
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
@@ -25,6 +26,7 @@ internal class PlaybackPlayerFactory(
     private val preferredOutputDevice: () -> AudioDeviceInfo?,
     private val offloadPolicyProvider: () -> PlaybackOffloadPolicy = { PlaybackOffloadPolicy.Disabled },
     private val processingRequired: () -> Boolean = { true },
+    private val encodedProcessingRequired: () -> Boolean = processingRequired,
     private val allowHighResolutionOutput: () -> Boolean = { true },
 ) {
     fun create(enableSignalProcessing: Boolean): ExoPlayer {
@@ -47,11 +49,13 @@ internal class PlaybackPlayerFactory(
         val offloadPreferences = resolveOffloadPreferences(enableSignalProcessing)
         val audioProcessors = if (enableSignalProcessing) audioProcessorsProvider() else emptyArray()
         val configuredPlayer = ExoPlayer.Builder(context)
+            .setTrackSelector(createTrackSelector())
             .setRenderersFactory(
                 ElovaireRenderersFactory(
                     context,
                     audioProcessors,
                     processingRequired,
+                    encodedProcessingRequired,
                 )
                     .setEnableAudioFloatOutput(allowHighResolutionOutput())
                     .setEnableDecoderFallback(true)
@@ -80,8 +84,9 @@ internal class PlaybackPlayerFactory(
 
     private fun createFallbackPlayer(): ExoPlayer {
         val fallbackPlayer = ExoPlayer.Builder(context)
+            .setTrackSelector(createTrackSelector())
             .setRenderersFactory(
-                ElovaireRenderersFactory(context, audioProcessorsProvider(), processingRequired)
+                ElovaireRenderersFactory(context, audioProcessorsProvider(), processingRequired, encodedProcessingRequired)
                     .setEnableAudioFloatOutput(allowHighResolutionOutput())
                     .setEnableDecoderFallback(true),
             )
@@ -115,6 +120,10 @@ internal class PlaybackPlayerFactory(
                 PlaybackOffloadPolicy.Disabled.toAudioOffloadPreferences()
             }
         }.getOrDefault(PlaybackOffloadPolicy.Disabled.toAudioOffloadPreferences())
+    }
+
+    private fun createTrackSelector(): DefaultTrackSelector = DefaultTrackSelector(context).apply {
+        setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
     }
 
     private fun applyPreferredOutputDevice(player: ExoPlayer) {

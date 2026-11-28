@@ -78,7 +78,7 @@ internal object LithuanianTranslations {
     const val home_availableReleasesLabel_plural_3 = "galimi leidiniai"
     const val home_firstLaunchPermissionButton_1 = "Leisti saugyklos prieigą"
     const val home_firstLaunchPermissionMessage_1 = "Programa pagal numatymą skenuoja Music aplanką, kad rastų muziką įrenginyje"
-    const val home_firstLaunchPermissionTitle_1 = "Norint pradėti reikia saugyklos prieigos"
+    const val home_firstLaunchPermissionTitle_1 = "Sveiki atvykę į Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Indeksuojama biblioteka",
         indexingMessage = "Dainos ir albumai čia pasirodys, kai indeksavimas bus baigtas",

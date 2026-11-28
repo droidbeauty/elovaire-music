@@ -1,20 +1,16 @@
 package elovaire.music.droidbeauty.app
 
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -25,8 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.core.AppContainer
@@ -37,12 +35,19 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionRuntimeProvider
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRuntime
 import elovaire.music.droidbeauty.app.ui.screens.ElovaireRoot
+import elovaire.music.droidbeauty.app.ui.screens.ElovaireWordmark
+import elovaire.music.droidbeauty.app.ui.screens.statusBarInsetDp
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import elovaire.music.droidbeauty.app.ui.theme.themeBackgroundForMode
 import kotlinx.coroutines.delay
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import elovaire.music.droidbeauty.app.ui.LocalBackendResourceTracker
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
+import kotlin.math.roundToInt
+
+private const val COLD_START_SPLASH_DURATION_MS = 1_250L
+private const val COLD_START_SPLASH_EXIT_DURATION_MS = 320L
+private const val COLD_START_SPLASH_CENTER_HOLD_MS = 100L
 
 @Composable
 internal fun ElovaireAppShell(
@@ -63,6 +68,7 @@ internal fun ElovaireAppShell(
         }
         val themeOverlayAlpha = remember { Animatable(0f) }
         var showSplash by remember { mutableStateOf(shouldShowColdStartSplash) }
+        var moveSplashWordmarkUp by remember { mutableStateOf(false) }
         val libraryReader = container.rootLibraryReader
         val libraryContentState by libraryReader.contentState.collectAsStateWithLifecycle()
         val libraryScanState by libraryReader.scanState.collectAsStateWithLifecycle()
@@ -88,9 +94,24 @@ internal fun ElovaireAppShell(
             }
         }
 
-        LaunchedEffect(showSplash, motionRuntime.reduceMotion) {
+        LaunchedEffect(showSplash) {
             if (showSplash) {
-                delay(motionRuntime.duration(1_000L))
+                delay(COLD_START_SPLASH_CENTER_HOLD_MS)
+                moveSplashWordmarkUp = true
+                val exitDuration = if (motionRuntime.reduceMotion) {
+                    0L
+                } else {
+                    (COLD_START_SPLASH_EXIT_DURATION_MS * motionRuntime.durationScale)
+                        .roundToInt()
+                        .toLong()
+                }
+                delay(
+                    (
+                        COLD_START_SPLASH_DURATION_MS -
+                            COLD_START_SPLASH_CENTER_HOLD_MS -
+                            exitDuration
+                        ).coerceAtLeast(0L),
+                )
                 showSplash = false
             }
         }
@@ -125,44 +146,65 @@ internal fun ElovaireAppShell(
                     ),
                     exit = fadeOut(
                         animationSpec = motionSpecs.tween(
-                            durationMillis = 320,
-                            easing = MotionEasing.SoftOut,
-                        ),
-                    ) + scaleOut(
-                        targetScale = 1.02f,
-                        animationSpec = motionSpecs.tween(
-                            durationMillis = 320,
+                            durationMillis = COLD_START_SPLASH_EXIT_DURATION_MS.toInt(),
                             easing = MotionEasing.SoftOut,
                         ),
                     ),
                     label = "ColdStartSplashVisibility",
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                                contentDescription = null,
-                                modifier = Modifier.size(92.dp),
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = "Elovaire",
-                                style = MaterialTheme.typography.displayLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                    }
+                    ColdStartWordmark(
+                        moveToTop = moveSplashWordmarkUp,
+                        reduceMotion = motionRuntime.reduceMotion,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ColdStartWordmark(
+    moveToTop: Boolean,
+    reduceMotion: Boolean,
+) {
+    val density = LocalDensity.current
+    val motionSpecs = rememberMotionSpecs()
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        val statusBarInset = statusBarInsetDp()
+        val centeredOffset = with(density) {
+            (maxHeight / 2f - statusBarInset - 40.dp - 14.sp.toDp())
+                .coerceAtLeast(0.dp)
+                .toPx()
+        }
+        val wordmarkOffset = remember(centeredOffset) { Animatable(centeredOffset) }
+        LaunchedEffect(wordmarkOffset, moveToTop, reduceMotion) {
+            if (moveToTop) {
+                if (reduceMotion) {
+                    wordmarkOffset.snapTo(0f)
+                } else {
+                    wordmarkOffset.animateTo(
+                        targetValue = 0f,
+                        animationSpec = motionSpecs.tween(
+                            durationMillis = 680,
+                            easing = MotionEasing.RefinedDecelerate,
+                        ),
+                    )
+                }
+            } else {
+                wordmarkOffset.snapTo(centeredOffset)
+            }
+        }
+        ElovaireWordmark(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 40.dp)
+                .offset { IntOffset(0, wordmarkOffset.value.roundToInt()) },
+        )
     }
 }
 

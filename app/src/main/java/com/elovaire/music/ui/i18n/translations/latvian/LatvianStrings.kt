@@ -78,7 +78,7 @@ internal object LatvianTranslations {
     const val home_availableReleasesLabel_plural_3 = "pieejami izdevumi"
     const val home_firstLaunchPermissionButton_1 = "Atļaut piekļuvi krātuvei"
     const val home_firstLaunchPermissionMessage_1 = "Lietotne pēc noklusējuma skenē mapi Music, lai ierīcē atrastu mūziku"
-    const val home_firstLaunchPermissionTitle_1 = "Lai sāktu, vajadzīga piekļuve krātuvei"
+    const val home_firstLaunchPermissionTitle_1 = "Laipni lūdzam Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Bibliotēka tiek indeksēta",
         indexingMessage = "Dziesmas un albumi parādīsies, kad indeksēšana būs pabeigta",

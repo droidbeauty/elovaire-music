@@ -70,7 +70,7 @@ internal object CroatianTranslations {
     const val home_albumOfDayTitle_1 = "Album dana"
     const val home_firstLaunchPermissionButton_1 = "Dopusti pristup pohrani"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacija prema zadanim postavkama skenira mapu Music kako bi pronašla glazbu na uređaju"
-    const val home_firstLaunchPermissionTitle_1 = "Za početak je potreban pristup pohrani"
+    const val home_firstLaunchPermissionTitle_1 = "Dobro došli u Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Indeksiranje biblioteke",
         indexingMessage = "Pjesme i albumi pojavit će se kada indeksiranje završi",

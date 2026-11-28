@@ -141,6 +141,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -415,7 +416,10 @@ internal fun HomeScreen(
     albumOfDay: Album? = null,
     homeLayout: List<HomeModule> = defaultHomeLayout,
 ) {
-    val listState = rememberElovaireLazyListState("home_screen")
+    val listState = rememberElovaireLazyListState(
+        "home_screen",
+        resetAtStart = resetScrollOnColdStart,
+    )
     val language = LocalAppLanguage.current
     val homeCopy = remember(language) { homeCopy(language) }
     val motionRuntime = LocalMotionRuntime.current
@@ -423,11 +427,15 @@ internal fun HomeScreen(
     val motionTransitions = rememberMotionTransitions()
     val recentAlbumColumns = adaptiveGridColumnCount(2, LocalRootWindowSizeClass.current.width).coerceAtMost(4)
     var revealModules by rememberSaveable(playInitialReveal) { mutableStateOf(!playInitialReveal) }
-    LaunchedEffect(resetScrollOnColdStart) {
-        if (resetScrollOnColdStart) {
+    var coldStartResetApplied by key(android.os.Process.myPid()) {
+        rememberSaveable { mutableStateOf(false) }
+    }
+    LaunchedEffect(resetScrollOnColdStart, coldStartResetApplied) {
+        if (resetScrollOnColdStart && !coldStartResetApplied) {
             lazyListPositionCache["home_screen"] = 0 to 0
             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
             listState.scrollToItem(0, 0)
+            coldStartResetApplied = true
         }
     }
     LaunchedEffect(scrollToTopRequestVersion) {

@@ -71,7 +71,7 @@ internal object HungarianTranslations {
     const val home_albumOfDayTitle_1 = "A nap albuma"
     const val home_firstLaunchPermissionButton_1 = "Tárhely-hozzáférés engedélyezése"
     const val home_firstLaunchPermissionMessage_1 = "Az app alapértelmezés szerint a Music mappát olvassa be, hogy zenét találjon az eszközön"
-    const val home_firstLaunchPermissionTitle_1 = "A kezdéshez tárhely-hozzáférés szükséges"
+    const val home_firstLaunchPermissionTitle_1 = "Üdvözlünk az Elovaire-ben"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "A könyvtár indexelése folyamatban",
         indexingMessage = "A dalok és albumok az indexelés befejezése után jelennek meg",

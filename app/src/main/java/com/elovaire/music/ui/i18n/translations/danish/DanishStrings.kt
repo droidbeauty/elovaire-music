@@ -74,7 +74,7 @@ internal object DanishTranslations {
     const val home_availableReleasesLabel_variant_2 = "tilgængelige udgivelser"
     const val home_firstLaunchPermissionButton_1 = "Tillad lageradgang"
     const val home_firstLaunchPermissionMessage_1 = "Appen scanner som standard Music-mappen for at finde musik på enheden"
-    const val home_firstLaunchPermissionTitle_1 = "Lageradgang kræves for at starte"
+    const val home_firstLaunchPermissionTitle_1 = "Velkommen til Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Indekserer bibliotek",
         indexingMessage = "Sange og album vises, når indekseringen er færdig",

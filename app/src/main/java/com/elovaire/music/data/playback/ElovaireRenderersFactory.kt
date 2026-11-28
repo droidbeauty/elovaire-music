@@ -12,6 +12,7 @@ internal class ElovaireRenderersFactory(
     context: Context,
     private val audioProcessors: Array<AudioProcessor>,
     private val processingRequired: () -> Boolean = { true },
+    private val encodedProcessingRequired: () -> Boolean = processingRequired,
 ) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
         context: Context,
@@ -25,14 +26,14 @@ internal class ElovaireRenderersFactory(
                 enableAudioOutputPlaybackParameters && audioProcessors.isNotEmpty(),
             )
             .build()
-        return if (enableFloatOutput) {
-            PrecisionSwitchingAudioSink(
-                sink = sink,
-                processingRequired = processingRequired,
-                processorsSettled = {
-                    audioProcessors.all { it is EqualizerAudioProcessor && it.isSettledForBypass }
-                },
-            )
-        } else sink
+        return PrecisionSwitchingAudioSink(
+            sink = sink,
+            processingRequired = processingRequired,
+            encodedProcessingRequired = encodedProcessingRequired,
+            floatOutputEnabled = enableFloatOutput,
+            processorsSettled = {
+                audioProcessors.all { it is EqualizerAudioProcessor && it.isSettledForBypass }
+            },
+        )
     }
 }

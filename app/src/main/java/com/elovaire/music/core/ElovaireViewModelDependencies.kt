@@ -14,6 +14,7 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackReader
 import elovaire.music.droidbeauty.app.data.playback.PlaybackUiState
 import elovaire.music.droidbeauty.app.data.settings.AppearanceSettingsStore
 import elovaire.music.droidbeauty.app.data.settings.AppearanceSettingsWriter
+import elovaire.music.droidbeauty.app.data.settings.InitialConfigurationSettings
 import elovaire.music.droidbeauty.app.data.settings.CollectionSettingsStore
 import elovaire.music.droidbeauty.app.data.settings.EqualizerSettingsStore
 import elovaire.music.droidbeauty.app.data.settings.LibrarySettingsWriter
@@ -90,4 +91,5 @@ internal interface SettingsActionDependencies {
     val appearanceSettingsReader: AppearanceSettingsStore
     val librarySettings: LibrarySettingsWriter
     val playbackSettings: PlaybackSettingsWriter
+    val initialConfigurationSettings: InitialConfigurationSettings
 }

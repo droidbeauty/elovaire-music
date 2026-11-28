@@ -78,7 +78,7 @@ internal object SlovakTranslations {
     const val home_availableReleasesLabel_plural_3 = "dostupných vydaní"
     const val home_firstLaunchPermissionButton_1 = "Povoliť prístup k úložisku"
     const val home_firstLaunchPermissionMessage_1 = "Aplikácia predvolene prehľadáva priečinok Music a hľadá hudbu v zariadení"
-    const val home_firstLaunchPermissionTitle_1 = "Na spustenie je potrebný prístup k úložisku"
+    const val home_firstLaunchPermissionTitle_1 = "Vitajte v Elovaire"
     val home_homeUiCopy_multiline_1 get() = HomeUiCopy(
         indexingTitle = "Prebieha indexovanie knižnice",
         indexingMessage = "Skladby a albumy sa zobrazia po dokončení indexovania",
