@@ -526,10 +526,18 @@ internal fun SectionTitleRow(
 }
 
 @Composable
+internal fun homeModuleTitleStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
+    fontWeight = FontWeight.Medium,
+    letterSpacing = elovaireScaledSp(1f),
+)
+
+@Composable
 internal fun MutedSectionHeader(
     title: String,
     iconResId: Int,
     onClick: (() -> Unit)? = null,
+    titleStyle: TextStyle? = null,
+    uppercaseTitle: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -549,8 +557,8 @@ internal fun MutedSectionHeader(
                 modifier = Modifier.size(15.dp),
             )
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                text = if (uppercaseTitle) title.uppercase() else title,
+                style = titleStyle ?: MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }

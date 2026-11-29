@@ -6,9 +6,12 @@
       2. Edit the bullet points inside that release.
       3. Add newer releases above older ones.
     -->
-    <release version="3.2.4">
-        <item>Technical upgrades to bit perfect playback framework</item>
-        <item>UI tweaks in splash screen</item>
+    <release version="3.3">
+        <item>UI tweaks for foldable devices</item>
+        <item>UI tweaks in search screen</item>
+        <item>Performance tweaks targeted for older devices</item>
+        <item>Reduced resources usage within EQ and entire DSP framework without audible quality loss</item>
+        <item>Improved indexing, search and duplicate detection within NAS support</item>
         <item>General bug fixes</item>
     </release>
 </changelog>

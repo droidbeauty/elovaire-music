@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import android.net.Uri
 import java.io.File
 import java.nio.ByteBuffer
@@ -38,6 +39,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.Collections
 
 @RunWith(AndroidJUnit4::class)
@@ -202,6 +204,184 @@ class PlaybackPlayerSwitcherRecoveryTest {
                 assertEquals(0, playback.playerInstance.currentMediaItemIndex)
                 assertTrue(!playback.playerInstance.playWhenReady)
                 assertTrue(creations >= 2)
+            }
+        } finally {
+            instrumentation.runOnMainSync { manager?.release() }
+            scope.cancel()
+            file.delete()
+        }
+    }
+
+    @Test
+    fun firstSinkRecoveryPreservesRequestedUpsampling() {
+        checkSinkRecoveryWithUpsampling(failFirstRecovery = false)
+    }
+
+    @Test
+    fun repeatedSinkFailureFallsBackWithoutUnboundedRebuilds() {
+        checkSinkRecoveryWithUpsampling(failFirstRecovery = true)
+    }
+
+    @Test
+    fun unsupportedUpsamplingReportsUnchangedFactor() {
+        checkSinkRecoveryWithUpsampling(failFirstRecovery = false, maximumRate = 48_000)
+    }
+
+    @Test
+    fun appliedUpsamplingFactorFollowsTrackFormatChanges() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        fun silentWav(rate: Int): File {
+            val frames = rate * 3
+            val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
+            wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
+            wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+            wav.putShort(1).putShort(2).putInt(rate).putInt(rate * 4).putShort(4).putShort(16)
+            wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 4)
+            return File.createTempFile("factor-transition-", ".wav", context.cacheDir).also { it.writeBytes(wav.array()) }
+        }
+        val files = listOf(silentWav(48_000), silentWav(96_000))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val settings = UpscalerSettings(enabled = true, multiplier = 4)
+        val outputEncoding = AtomicInteger(-1)
+        val outputInitialized = CountDownLatch(1)
+        var manager: PlaybackManager? = null
+        try {
+            val songs = files.mapIndexed { index, file ->
+                Song(
+                    id = 986501L + index, title = "Factor fixture", artist = "Elovaire Test", album = "Elovaire Test",
+                    isExplicit = false, releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
+                    fileName = file.name, albumId = 986503, durationMs = 3_000, trackNumber = index + 1, discNumber = 1,
+                    dateAddedSeconds = 0, uri = Uri.fromFile(file), artUri = null,
+                )
+            }
+            instrumentation.runOnMainSync {
+                manager = PlaybackManager(
+                    context, scope,
+                    audioProcessorsProvider = {
+                        arrayOf(UpscalerAudioProcessor(settings) { rate, _ -> rate <= 96_000 }.apply {
+                            supportsFloatOutput = { rate, _ -> rate <= 96_000 }
+                        })
+                    },
+                    hasSignalAlteringEffects = { true }, upscalerSettingsProvider = { settings },
+                )
+                val playback = checkNotNull(manager)
+                playback.stageExternalQueue(songs, 0, null, null)
+                (playback.playerInstance as ForwardingPlayer).wrappedPlayer.let { it as ExoPlayer }.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                        outputEncoding.compareAndSet(-1, audioTrackConfig.encoding)
+                        outputInitialized.countDown()
+                    }
+                })
+                playback.playerInstance.setMediaItems(songs.map { it.toPlaybackMediaItem() })
+                playback.playerInstance.prepare()
+                playback.playerInstance.play()
+            }
+            val playback = checkNotNull(manager)
+            runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.currentSong?.id == songs[0].id && it.effectiveUpscalerFactor == 2 } } }
+            assertTrue("Upsampled output was not initialized", outputInitialized.await(10, TimeUnit.SECONDS))
+            assertEquals(androidx.media3.common.C.ENCODING_PCM_FLOAT, outputEncoding.get())
+            instrumentation.runOnMainSync { playback.playerInstance.seekToNextMediaItem() }
+            runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.currentSong?.id == songs[1].id && it.effectiveUpscalerFactor == 1 } } }
+        } finally {
+            instrumentation.runOnMainSync { manager?.release() }
+            scope.cancel()
+            files.forEach(File::delete)
+        }
+    }
+
+    private fun checkSinkRecoveryWithUpsampling(failFirstRecovery: Boolean, maximumRate: Int = 96_000) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val frames = 48_000
+        val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
+        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 4).putShort(4).putShort(16)
+        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 4)
+        val file = File.createTempFile("sink-recovery-src-", ".wav", context.cacheDir)
+        file.writeBytes(wav.array())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        var settings = UpscalerSettings(enabled = true, multiplier = 4)
+        val initialized = CountDownLatch(1)
+        val outputRate = AtomicReference<Int>()
+        var creations = 0
+        var manager: PlaybackManager? = null
+        try {
+            instrumentation.runOnMainSync {
+                manager = PlaybackManager(
+                    context, scope,
+                    audioProcessorsProvider = {
+                        val creation = creations++
+                        if (creation == 0 || (creation == 1 && failFirstRecovery)) arrayOf(object : BaseAudioProcessor() {
+                            override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+                                throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+                            }
+                            override fun queueInput(inputBuffer: ByteBuffer) = Unit
+                        }) else arrayOf(UpscalerAudioProcessor(settings) { rate, _ -> rate <= maximumRate }.apply {
+                            supportsFloatOutput = { rate, _ -> rate <= maximumRate }
+                        })
+                    },
+                    hasSignalAlteringEffects = { true },
+                    upscalerSettingsProvider = { settings },
+                )
+                val playback = checkNotNull(manager)
+                val song = Song(
+                    id = 986401, title = "Recovery SRC fixture", artist = "Elovaire Test", album = "Elovaire Test",
+                    isExplicit = false, releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
+                    fileName = file.name, albumId = 986402, durationMs = 1_000, trackNumber = 1, discNumber = 1,
+                    dateAddedSeconds = 0, uri = Uri.fromFile(file), artUri = null,
+                )
+                playback.stageExternalQueue(listOf(song), 0, null, null)
+                playback.playerInstance.setMediaItem(song.toPlaybackMediaItem())
+                playback.playerInstance.prepare()
+            }
+            val playback = checkNotNull(manager)
+            val expectedRebuilds = if (failFirstRecovery) 2L else 1L
+            runBlocking { withTimeout(10_000) { playback.playerInstanceVersion.first { it >= expectedRebuilds } } }
+            instrumentation.runOnMainSync {
+                val player = (playback.playerInstance as ForwardingPlayer).wrappedPlayer as ExoPlayer
+                player.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                        outputRate.set(audioTrackConfig.sampleRate)
+                        initialized.countDown()
+                    }
+                })
+                player.play()
+            }
+            assertTrue("Recovered audio output was not initialized", initialized.await(10, TimeUnit.SECONDS))
+            val appliedFactor = if (maximumRate >= 96_000) 2 else 1
+            assertEquals(if (failFirstRecovery) 48_000 else 48_000 * appliedFactor, outputRate.get())
+            assertEquals(expectedRebuilds, playback.playerInstanceVersion.value)
+            if (!failFirstRecovery) {
+                runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.effectiveUpscalerFactor == appliedFactor } } }
+            }
+            if (failFirstRecovery) {
+                runBlocking { withTimeout(10_000) { playback.state.first { it.upscalerUnavailableAfterSinkError } } }
+                runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.upscalerUnavailableAfterSinkError } } }
+                val retried = CountDownLatch(1)
+                val retriedRate = AtomicReference<Int>()
+                instrumentation.runOnMainSync {
+                    (playback.playerInstance as ForwardingPlayer).wrappedPlayer.pause()
+                    settings = settings.copy(headroomDb = settings.headroomDb + 1)
+                    playback.reevaluateAudioOutputPath()
+                }
+                runBlocking { withTimeout(10_000) { playback.playerInstanceVersion.first { it > expectedRebuilds } } }
+                runBlocking { withTimeout(10_000) { playback.state.first { !it.upscalerUnavailableAfterSinkError } } }
+                runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { !it.upscalerUnavailableAfterSinkError } } }
+                instrumentation.runOnMainSync {
+                    val player = (playback.playerInstance as ForwardingPlayer).wrappedPlayer as ExoPlayer
+                    player.addAnalyticsListener(object : AnalyticsListener {
+                        override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                            retriedRate.set(audioTrackConfig.sampleRate)
+                            retried.countDown()
+                        }
+                    })
+                    player.play()
+                }
+                assertTrue("Upsampling was not retried after settings changed", retried.await(10, TimeUnit.SECONDS))
+                assertEquals(96_000, retriedRate.get())
+                runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.effectiveUpscalerFactor == 2 } } }
             }
         } finally {
             instrumentation.runOnMainSync { manager?.release() }

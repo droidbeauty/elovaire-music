@@ -66,6 +66,21 @@ class UpscalerAudioProcessorTest {
     }
 
     @Test
+    fun fragmentedFramesMatchContiguousInputWithFloatOutput() {
+        for ((encoding, bytesPerSample) in listOf(
+            C.ENCODING_PCM_16BIT to 2, C.ENCODING_PCM_24BIT to 3,
+            C.ENCODING_PCM_32BIT to 4, C.ENCODING_PCM_FLOAT to 4,
+        )) for (channels in listOf(1, 2, 6, 8)) for (factor in listOf(2, 4, 8)) {
+            val data = ByteArray(129 * channels * bytesPerSample)
+            java.util.Random(encoding * 137L + channels * 11L + factor).nextBytes(data)
+            val expected = processBytes(data, encoding, channels, factor, false, fragmented = false, floatOutput = true)
+            assertEquals(129 * channels * factor * 4, expected.size)
+            val actual = processBytes(data, encoding, channels, factor, false, fragmented = true, floatOutput = true)
+            assertArrayEquals("encoding=$encoding channels=$channels factor=$factor", expected, actual)
+        }
+    }
+
+    @Test
     fun incompleteFinalFrameIsReportedAndFlushDropsTheFragment() {
         val processor = UpscalerAudioProcessor(UpscalerSettings(true, 2, headroomDb = 0)) { _, _ -> true }
         processor.configure(format(channels = 2))
@@ -146,6 +161,51 @@ class UpscalerAudioProcessorTest {
     }
 
     @Test
+    fun appliedFactorReportsConfiguredFallbackAndReset() {
+        val processor = UpscalerAudioProcessor(UpscalerSettings(enabled = true, multiplier = 4)) { rate, _ -> rate <= 96_000 }
+        val observed = mutableListOf<Pair<Int?, Long>>()
+        processor.onEffectiveFactorChanged = { factor, generation -> observed += factor to generation }
+        processor.configure(format())
+        assertEquals(null, processor.effectiveFactor)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertEquals(2, processor.effectiveFactor)
+        val firstGeneration = observed.last().second
+        assertTrue(processor.isConfigurationCurrent(firstGeneration))
+        processor.configure(format(rate = 96_000))
+        assertFalse(processor.isConfigurationCurrent(firstGeneration))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertEquals(1, processor.effectiveFactor)
+        processor.reset()
+        assertEquals(null, processor.effectiveFactor)
+        assertEquals(listOf(2, 1, null), observed.map { it.first })
+    }
+
+    @Test
+    fun floatOutputPreservesInterpolatedFractionsAndFallsBackToPcm16() {
+        val processor = UpscalerAudioProcessor(UpscalerSettings(enabled = true, multiplier = 2, headroomDb = 0)) { _, _ -> true }
+        processor.preferFloatOutput = true
+        processor.supportsFloatOutput = { _, _ -> true }
+        assertEquals(C.ENCODING_PCM_FLOAT, processor.configure(format()).encoding)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val input = ShortArray(128) { if (it == 64) 1_000 else 0 }
+        processor.queueInput(pcm(input))
+        val first = processor.output
+        val bytes = ByteArrayOutputStream().apply { write(ByteArray(first.remaining()).also(first::get)) }
+        processor.queueEndOfStream()
+        val tail = processor.output
+        bytes.write(ByteArray(tail.remaining()).also(tail::get))
+        assertTrue(processor.isEnded)
+        val output = ByteBuffer.wrap(bytes.toByteArray()).order(ByteOrder.nativeOrder())
+        assertEquals(input.size * 2 * 4, output.remaining())
+        val floats = FloatArray(output.remaining() / 4) { output.float }
+        assertEquals(1_000 / 32768f, floats[128], 0f)
+        assertTrue(floats.any { sample -> kotlin.math.abs(sample * 32768f - (sample * 32768f).roundToInt()) > 0.01f })
+        processor.supportsFloatOutput = { _, _ -> false }
+        assertEquals(C.ENCODING_PCM_16BIT, processor.configure(format()).encoding)
+        processor.reset()
+    }
+
+    @Test
     fun chunkBoundariesDoNotChangeSamplesAndEveryChannelRetainsExactDuration() {
         for (factor in listOf(2, 4, 8)) for (channels in listOf(1, 2, 6, 7, 8)) {
             for (frames in listOf(0, 1, 17, 33, 257, 1001)) {
@@ -196,6 +256,32 @@ class UpscalerAudioProcessorTest {
             assertEquals(8000.0, amplitude(frequency), 8.0)
             assertTrue("Interpolation image must be below -60 dB", amplitude(inputRate - frequency) < 8.0)
         }
+    }
+
+    @Test
+    fun highPrecisionImprovesResponseNearSourceNyquist() {
+        val inputRate = 48_000
+        val frequency = 21_600.0
+        val input = ShortArray(4_800) { (12_000 * sin(2 * PI * frequency * it / inputRate)).roundToInt().toShort() }
+        fun response(highPrecision: Boolean): Pair<Double, Double> {
+            val output = process(input, 1, UpscalerSettings(true, 2, highPrecision, 0), 37)
+            val steady = output.sliceArray(240 until output.size - 240)
+            fun amplitude(hz: Double): Double {
+                var real = 0.0
+                var imaginary = 0.0
+                steady.forEachIndexed { i, sample ->
+                    real += sample * cos(2 * PI * hz * i / 96_000)
+                    imaginary += sample * sin(2 * PI * hz * i / 96_000)
+                }
+                return 2 * sqrt(real * real + imaginary * imaginary) / steady.size
+            }
+            return amplitude(frequency) to amplitude(inputRate - frequency)
+        }
+        val balanced = response(false)
+        val precise = response(true)
+        assertTrue("Balanced transition band should attenuate the tone", balanced.first in 11_400.0..11_650.0)
+        assertTrue("High precision should retain the tone", precise.first in 11_980.0..12_020.0)
+        assertTrue("High precision should suppress the image", precise.second < balanced.second / 100.0)
     }
 
     @Test
@@ -359,9 +445,12 @@ class UpscalerAudioProcessorTest {
         factor: Int,
         precision: Boolean,
         fragmented: Boolean,
+        floatOutput: Boolean = false,
     ): ByteArray {
         val settings = UpscalerSettings(true, factor, highPrecision = precision, headroomDb = 0)
         val processor = UpscalerAudioProcessor(settings) { _, _ -> true }
+        processor.preferFloatOutput = floatOutput
+        processor.supportsFloatOutput = { _, _ -> true }
         processor.configure(format(channels = channels, encoding = encoding))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val result = ByteArrayOutputStream()

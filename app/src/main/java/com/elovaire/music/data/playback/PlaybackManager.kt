@@ -144,6 +144,8 @@ data class PlaybackUiState(
     val sourcePlaylistId: Long? = null,
     val lastPlayedCollectionKind: PlaybackCollectionKind? = null,
     val lastPlayedCollectionId: Long? = null,
+    val upscalerUnavailableAfterSinkError: Boolean = false,
+    val effectiveUpscalerFactor: Int? = null,
 ) {
     val currentSong: Song?
         get() = queue.getOrNull(currentIndex)
@@ -154,6 +156,8 @@ data class PlaybackNowPlayingState(
     val sourceLabel: String? = null,
     val audioSessionId: Int = 0,
     val hasDolbyAtmosContent: Boolean = false,
+    val upscalerUnavailableAfterSinkError: Boolean = false,
+    val effectiveUpscalerFactor: Int? = null,
 )
 
 data class PlaybackTransportState(
@@ -220,6 +224,7 @@ internal class PlaybackManager internal constructor(
     private val audioProcessorsProvider = audioProcessorsProvider
     private val hasSignalAlteringEffects = hasSignalAlteringEffects
     private var appliedUpscalerSettings = upscalerSettingsProvider()
+    private var observedUpscalerSettings = appliedUpscalerSettings
     private val onRecentPlaybackChanged = onRecentPlaybackChanged
     private var audiobookPlaybackSpeed = audiobookPlaybackSpeedPreferences.value.coerceIn(0.5f, 2.5f)
     @Volatile
@@ -256,6 +261,9 @@ internal class PlaybackManager internal constructor(
         clock = clock,
     )
     private val audioSinkRecoveryGuard = AudioSinkRecoveryGuard()
+    // Player construction is main-thread owned; the factory may invoke the provider again on retry.
+    private var upscalerForPlayerBeingCreated: UpscalerAudioProcessor? = null
+    private val playerUpscalers = IdentityHashMap<ExoPlayer, UpscalerAudioProcessor>()
     @Volatile private var encodedProcessingRequired = false
     private val playerFactory = PlaybackPlayerFactory(
         context = appContext,
@@ -264,9 +272,14 @@ internal class PlaybackManager internal constructor(
         playbackAudioAttributes = playbackAudioAttributes,
         audioProcessorsProvider = {
             val processors = audioProcessorsProvider()
-            if (audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)) {
+            val selected = if (audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation)) {
                 processors.filterNot { it is UpscalerAudioProcessor }.toTypedArray()
             } else processors
+            selected.filterIsInstance<UpscalerAudioProcessor>().forEach {
+                it.preferFloatOutput = !audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)
+            }
+            upscalerForPlayerBeingCreated = selected.filterIsInstance<UpscalerAudioProcessor>().singleOrNull()
+            selected
         },
         preferredOutputDevice = bitPerfectUsbManager::preferredOutputDevice,
         offloadPolicyProvider = ::currentOffloadPolicy,
@@ -620,6 +633,8 @@ internal class PlaybackManager internal constructor(
                 sourceLabel = snapshot.sourceLabel,
                 audioSessionId = snapshot.audioSessionId,
                 hasDolbyAtmosContent = snapshot.hasDolbyAtmosContent,
+                upscalerUnavailableAfterSinkError = snapshot.upscalerUnavailableAfterSinkError,
+                effectiveUpscalerFactor = snapshot.effectiveUpscalerFactor,
             )
         }
         .distinctUntilChanged()
@@ -631,6 +646,8 @@ internal class PlaybackManager internal constructor(
                 sourceLabel = _state.value.sourceLabel,
                 audioSessionId = _state.value.audioSessionId,
                 hasDolbyAtmosContent = _state.value.hasDolbyAtmosContent,
+                upscalerUnavailableAfterSinkError = _state.value.upscalerUnavailableAfterSinkError,
+                effectiveUpscalerFactor = _state.value.effectiveUpscalerFactor,
             ),
         )
     override val transportState: StateFlow<PlaybackTransportState> = state
@@ -737,6 +754,7 @@ internal class PlaybackManager internal constructor(
             )
             sessionOwner.setPlayer(commandGatewayPlayer)
             _playerInstanceVersion.value += 1L
+            scheduleStatePublish()
         },
         applyPreferredAudioDevice = ::applyPreferredAudioDeviceIfNeeded,
         targetPlayerOutputGain = { direct -> targetPlayerOutputGain(direct) },
@@ -804,6 +822,12 @@ internal class PlaybackManager internal constructor(
 
     override fun reevaluateAudioOutputPath() {
         if (released.get()) return
+        val requestedUpscalerSettings = upscalerSettingsProvider()
+        if (requestedUpscalerSettings != observedUpscalerSettings) {
+            observedUpscalerSettings = requestedUpscalerSettings
+            audioSinkRecoveryGuard.retryAfterSettingsChange(currentAudioRouteSnapshot.generation)
+            scheduleStatePublish()
+        }
         updateSignalProcessingRequirements()
         if (!hasActiveQueue() && !shouldReconfigureUpscaler()) {
             updateOffloadPreferences()
@@ -1074,12 +1098,30 @@ internal class PlaybackManager internal constructor(
     }
 
     private fun createPlayer(enableSignalProcessing: Boolean): ExoPlayer {
-        return playerFactory.create(enableSignalProcessing).also { created ->
-            playerResourceLeases[created] = resourceTracker.acquire(BackendResourceKind.ActivePlayer)
+        upscalerForPlayerBeingCreated = null
+        return try {
+            playerFactory.create(enableSignalProcessing).also { created ->
+                playerResourceLeases[created] = resourceTracker.acquire(BackendResourceKind.ActivePlayer)
+                upscalerForPlayerBeingCreated?.let { upscaler ->
+                    playerUpscalers[created] = upscaler
+                    upscaler.onEffectiveFactorChanged = { _, generation ->
+                        playbackHandler.post {
+                            if (!released.get() && playerUpscalers[player] === upscaler &&
+                                upscaler.isConfigurationCurrent(generation)
+                            ) {
+                                scheduleStatePublish()
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            upscalerForPlayerBeingCreated = null
         }
     }
 
     private fun releasePlayer(target: ExoPlayer) {
+        playerUpscalers.remove(target)?.onEffectiveFactorChanged = null
         playerResourceLeases.remove(target)?.close()
         runCatching { target.release() }
     }
@@ -1558,6 +1600,7 @@ internal class PlaybackManager internal constructor(
                 attributes = platformPlaybackAudioAttributes,
             )
             currentAudioRouteSnapshot = resolveAudioRouteSnapshot()
+            scheduleStatePublish()
             updateSignalProcessingRequirements()
             bitPerfectUsbManager.refreshConnectedDevices(currentAudioRouteSnapshot)
         }.onFailure {
@@ -1584,7 +1627,7 @@ internal class PlaybackManager internal constructor(
 
     private fun effectiveUpscalerSettings(): UpscalerSettings {
         val requested = upscalerSettingsProvider()
-        return if (audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)) {
+        return if (audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation)) {
             requested.copy(enabled = false)
         } else requested
     }
@@ -1700,7 +1743,10 @@ internal class PlaybackManager internal constructor(
 
     private fun recoverFromAudioSinkError(audioSinkError: Exception): Boolean {
         val routeGeneration = currentAudioRouteSnapshot.generation
-        if (audioSinkRecoveryGuard.isSoftwareFallbackActive(routeGeneration)) return false
+        val softwareFallback = audioSinkRecoveryGuard.isSoftwareFallbackActive(routeGeneration)
+        if (softwareFallback && (audioSinkRecoveryGuard.isUpscalerFallbackActive(routeGeneration) ||
+                !upscalerSettingsProvider().enabled)
+        ) return false
         val status = bitPerfectUsbManager.status.value
         val key = AudioSinkRecoveryKey(
             playbackRevision = playbackOperationRevision,
@@ -1708,8 +1754,12 @@ internal class PlaybackManager internal constructor(
             failureCategory = audioSinkError::class.java.name,
         )
         if (!audioSinkRecoveryGuard.claim(key, audioSinkError)) return false
-        audioSinkRecoveryGuard.activateSoftwareFallback(routeGeneration)
-        logDebug("Audio sink error; rebuilding with offload disabled, category=${audioSinkError::class.java.simpleName}")
+        if (softwareFallback) {
+            audioSinkRecoveryGuard.activateUpscalerFallback(routeGeneration)
+        } else {
+            audioSinkRecoveryGuard.activateSoftwareFallback(routeGeneration)
+        }
+        logDebug("Audio sink error; rebuilding with offload disabled, upscalerFallback=$softwareFallback, category=${audioSinkError::class.java.simpleName}")
         bitPerfectUsbManager.clearPlaybackFormat()
         lastAppliedAudioPathDecisionKey = null
         switchPlayerAudioPath(
@@ -1725,6 +1775,7 @@ internal class PlaybackManager internal constructor(
                 outputCapabilitySignature = outputCapabilities.routeSignature,
             ),
         )
+        scheduleStatePublish()
         return true
     }
 
@@ -1822,6 +1873,10 @@ internal class PlaybackManager internal constructor(
             isPauseTransitioningToStopped = isPauseTransitioningToStopped,
             resolvedQueueIndex = currentIndex,
             displayedVolume = displayedVolume,
+        ).copy(
+            upscalerUnavailableAfterSinkError = upscalerSettingsProvider().enabled &&
+                audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation),
+            effectiveUpscalerFactor = playerUpscalers[player]?.effectiveFactor.takeIf { currentSong != null },
         )
         if (BuildConfig.DEBUG) {
             assertPlaybackInvariants(updatedState)

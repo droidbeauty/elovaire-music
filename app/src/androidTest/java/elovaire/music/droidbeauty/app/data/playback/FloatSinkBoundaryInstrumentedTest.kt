@@ -6,6 +6,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
+import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,6 +27,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,6 +38,93 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class FloatSinkBoundaryInstrumentedTest {
+    @Test
+    fun productionChainSubmitsFloatWithSpeedAndSilenceSkipping() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val frames = 48_000
+        val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
+        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 4).putShort(4).putShort(16)
+        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 4)
+        repeat(frames * 2) { index -> wav.putShort(if (index / 2 in 9_600 until 38_400) 0 else 1_000) }
+        val file = java.io.File.createTempFile("float-processed-", ".wav", context.cacheDir)
+        file.writeBytes(wav.array())
+        try {
+            for ((speed, skipSilence) in listOf(1f to false, 1.5f to false, 1f to true)) {
+                val outputEncoding = AtomicInteger()
+                val capture = ByteArrayOutputStream()
+                val ended = CountDownLatch(1)
+                val failure = AtomicReference<PlaybackException?>()
+                var player: ExoPlayer? = null
+                try {
+                    instrumentation.runOnMainSync {
+                        val upscaler = UpscalerAudioProcessor(UpscalerSettings(enabled = true, multiplier = 2, headroomDb = 0)) { _, _ -> true }.apply {
+                            preferFloatOutput = true
+                            supportsFloatOutput = { _, _ -> true }
+                        }
+                        val chain = FloatCompatibleAudioProcessorChain(arrayOf(upscaler))
+                        val provider = object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+                            override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
+                                outputEncoding.set(config.encoding)
+                                return object : ForwardingAudioOutput(super.getAudioOutput(config)) {
+                                    override fun write(buffer: ByteBuffer, encodedAccessUnitCount: Int, presentationTimeUs: Long): Boolean {
+                                        val before = buffer.position()
+                                        val copy = ByteArray(buffer.remaining()).also { buffer.duplicate().get(it) }
+                                        val result = super.write(buffer, encodedAccessUnitCount, presentationTimeUs)
+                                        capture.write(copy, 0, buffer.position() - before)
+                                        return result
+                                    }
+                                }
+                            }
+                        }
+                        val renderers = object : DefaultRenderersFactory(context) {
+                            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink =
+                                DefaultAudioSink.Builder(context).setAudioOutputProvider(provider).setAudioProcessorChain(chain).build()
+                        }
+                        player = ExoPlayer.Builder(context).setRenderersFactory(renderers).build().apply {
+                            volume = 0f
+                            playbackParameters = PlaybackParameters(speed)
+                            setSkipSilenceEnabled(skipSilence)
+                            addListener(object : Player.Listener {
+                                override fun onPlaybackStateChanged(playbackState: Int) { if (playbackState == Player.STATE_ENDED) ended.countDown() }
+                                override fun onPlayerError(error: PlaybackException) { failure.set(error); ended.countDown() }
+                            })
+                            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                            prepare()
+                            play()
+                        }
+                    }
+                    assertTrue("Float processor fixture did not finish", ended.await(10, TimeUnit.SECONDS))
+                    assertNull(failure.get())
+                    assertEquals(C.ENCODING_PCM_FLOAT, outputEncoding.get())
+                    val outputFrames = capture.size() / 8
+                    if (skipSilence) {
+                        assertTrue("Silence was not shortened: $outputFrames", outputFrames < 80_000)
+                    } else if (speed == 1f) {
+                        assertEquals(frames * 2, outputFrames)
+                        val bytes = ByteBuffer.wrap(capture.toByteArray()).order(ByteOrder.nativeOrder())
+                        bytes.position(1_920 * 8)
+                        assertEquals(1_000 / 32768f, bytes.float, 0f)
+                        var hasFractionalPcm16Step = false
+                        while (bytes.hasRemaining()) {
+                            val sample = bytes.float * 32_768f
+                            if (kotlin.math.abs(sample - kotlin.math.round(sample)) > 0.01f) hasFractionalPcm16Step = true
+                        }
+                        assertTrue("Float output lost interpolated detail", hasFractionalPcm16Step)
+                    } else {
+                        assertTrue("Speed was not applied to float output: $outputFrames", outputFrames in 62_000..66_000)
+                    }
+                } finally {
+                    instrumentation.runOnMainSync { player?.release() }
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun pcm24LowBitsReachAudioTrackAfterMedia3StartupRamp() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

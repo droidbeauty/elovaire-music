@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.MutedSectionHeader
+import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionTitleRow
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
@@ -643,6 +644,8 @@ internal fun HomeScreen(
                                             title = miscPhrase(LocalAppLanguage.current, MiscPhrase.RecentlyAdded),
                                             iconResId = R.drawable.ic_lucide_gallery_vertical_end,
                                             onClick = onOpenRecentlyAdded,
+                                            titleStyle = homeModuleTitleStyle(),
+                                            uppercaseTitle = true,
                                         )
                                         recentlyAddedAlbums.take(4).chunked(recentAlbumColumns).forEach { rowAlbums ->
                                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -678,8 +681,8 @@ internal fun HomeScreen(
                                     modifier = Modifier.size(15.dp),
                                 )
                                 Text(
-                                    text = homeCopy.recentlyPlayedSongsTitle,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                                    text = homeCopy.recentlyPlayedSongsTitle.uppercase(),
+                                    style = homeModuleTitleStyle(),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -1981,6 +1984,8 @@ internal fun LibraryHubScreen(
                                 title = miscPhrase(LocalAppLanguage.current, MiscPhrase.RecentlyAdded),
                                 iconResId = R.drawable.ic_lucide_gallery_vertical_end,
                                 onClick = onOpenRecentlyAdded,
+                                titleStyle = homeModuleTitleStyle(),
+                                uppercaseTitle = true,
                             )
                             recentlyAddedAlbums.chunked(recentAlbumColumns).take(4).forEach { rowAlbums ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

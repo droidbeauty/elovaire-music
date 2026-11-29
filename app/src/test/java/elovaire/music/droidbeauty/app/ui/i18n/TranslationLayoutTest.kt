@@ -19,4 +19,15 @@ class TranslationLayoutTest {
             assertTrue("Missing translation values for $language", values.isFile && values.length() > 0)
         }
     }
+
+    @Test
+    fun audioOutputFallbackIsLocalizedForEveryLanguage() {
+        val english = upscalerOutputErrorCopy(AppLanguage.English)
+        assertTrue(english.isNotBlank() && !english.endsWith('.'))
+        AppLanguage.entries.filter { it != AppLanguage.English }.forEach { language ->
+            val translation = upscalerOutputErrorCopy(language)
+            assertTrue("Missing audio output fallback copy for $language", translation.isNotBlank() && translation != english)
+            assertTrue("Missing applied upsampling factor copy for $language", upscalerAppliedFactorCopy(language).isNotBlank())
+        }
+    }
 }

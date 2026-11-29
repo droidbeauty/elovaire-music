@@ -59,6 +59,30 @@ class AudioSinkRecoveryGuardTest {
         guard.activateSoftwareFallback(routeGeneration = 4L)
 
         assertTrue(guard.isSoftwareFallbackActive(routeGeneration = 4L))
+        assertFalse(guard.isUpscalerFallbackActive(routeGeneration = 4L))
         assertFalse(guard.isSoftwareFallbackActive(routeGeneration = 5L))
+    }
+
+    @Test
+    fun upscalerFallbackIsASeparateBoundedRecoveryStage() {
+        val guard = AudioSinkRecoveryGuard()
+        val key = AudioSinkRecoveryKey(1L, 4L, "sink")
+        val error = IllegalStateException("sink failure")
+        assertTrue(guard.claim(key, error))
+        guard.activateSoftwareFallback(4L)
+        assertTrue(guard.claim(key, error))
+        guard.activateUpscalerFallback(4L)
+        assertTrue(guard.isSoftwareFallbackActive(4L))
+        assertTrue(guard.isUpscalerFallbackActive(4L))
+        assertFalse(guard.claim(key, error))
+        assertFalse(guard.isUpscalerFallbackActive(5L))
+        guard.retryAfterSettingsChange(5L)
+        assertTrue(guard.isUpscalerFallbackActive(4L))
+        guard.retryAfterSettingsChange(4L)
+        assertFalse(guard.isUpscalerFallbackActive(4L))
+        assertFalse(guard.isSoftwareFallbackActive(4L))
+        assertTrue(guard.claim(key, error))
+        guard.activateSoftwareFallback(5L)
+        assertFalse(guard.isUpscalerFallbackActive(5L))
     }
 }

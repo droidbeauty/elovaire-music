@@ -123,4 +123,48 @@ class SettingsSliderLayoutTest {
         rule.runOnIdle { assertEquals(UpscalerSettings(), settings) }
     }
 
+    @Test
+    fun upscalerShowsOutputErrorOnlyWhileRequestedAndUnavailable() {
+        var settings by mutableStateOf(UpscalerSettings(enabled = true))
+        var unavailable by mutableStateOf(true)
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    UpscalerScreen(settings, 0.dp, {}, { settings = it }, unavailableAfterSinkError = unavailable)
+                }
+            }
+        }
+        val message = "Upsampling is unavailable after an audio output error"
+        rule.onNodeWithText(message).assertIsDisplayed()
+        rule.runOnIdle { unavailable = false }
+        rule.onNodeWithText(message).assertDoesNotExist()
+        rule.runOnIdle { unavailable = true; settings = settings.copy(enabled = false) }
+        rule.onNodeWithText(message).assertDoesNotExist()
+    }
+
+    @Test
+    fun upscalerOutputErrorIsVisibleInPolishWithLargeText() {
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Polish) {
+                ElovaireTheme(ThemeMode.Light, TextSizePreset.ExtraLarge) {
+                    UpscalerScreen(UpscalerSettings(enabled = true), 0.dp, {}, {}, unavailableAfterSinkError = true)
+                }
+            }
+        }
+        rule.onNodeWithText("Upsampling jest niedostępny po błędzie wyjścia audio").assertIsDisplayed()
+    }
+
+    @Test
+    fun upscalerDistinguishesRequestedAndAppliedFactors() {
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    UpscalerScreen(UpscalerSettings(enabled = true, multiplier = 4), 0.dp, {}, {}, appliedFactor = 2)
+                }
+            }
+        }
+        rule.onNodeWithText("Applied factor · 2×").assertIsDisplayed()
+        rule.onNodeWithText("4×").assertIsDisplayed()
+    }
+
 }

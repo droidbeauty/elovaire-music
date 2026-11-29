@@ -462,6 +462,7 @@ internal fun SettingsRouteHost(
     val onlineLyricsEnabled by settings.onlineLyricsEnabled.collectAsStateWithLifecycle()
     val onlineServicesEnabled by settings.onlineServicesEnabled.collectAsStateWithLifecycle()
     val upscalerSettings by settings.upscalerSettings.collectAsStateWithLifecycle()
+    val playbackOutput by routeActions.playback.nowPlayingState.collectAsStateWithLifecycle()
     val crossfadeDurationMs by settings.crossfadeDurationMs.collectAsStateWithLifecycle()
     val crossfadeSilenceThresholdDb by settings.crossfadeSilenceThresholdDb.collectAsStateWithLifecycle()
     SettingsScreen(
@@ -491,6 +492,8 @@ internal fun SettingsRouteHost(
         onOpenCrossfade = routeActions::openCrossfade,
         onOpenUpscaler = routeActions::openUpscaler,
         upscalerSettings = upscalerSettings,
+        upscalerUnavailableAfterSinkError = playbackOutput.upscalerUnavailableAfterSinkError,
+        effectiveUpscalerFactor = playbackOutput.effectiveUpscalerFactor,
         onOpenAudiobookSettings = routeActions::openAudiobookSettings,
         onOpenLibraryFolders = routeActions::openLibraryFolders,
         onOpenManagePlaylists = routeActions::openManagePlaylists,
@@ -541,7 +544,12 @@ internal fun CrossfadeRouteHost(
 @Composable
 internal fun UpscalerRouteHost(routeActions: RootRouteActions, padding: RootRoutePadding) {
     val settings by routeActions.settings.appearanceSettings.upscalerSettings.collectAsStateWithLifecycle()
-    UpscalerScreen(settings, padding.detailBottom, routeActions::navigateUp, routeActions.settings::setUpscalerSettings)
+    val playbackOutput by routeActions.playback.nowPlayingState.collectAsStateWithLifecycle()
+    UpscalerScreen(
+        settings, padding.detailBottom, routeActions::navigateUp, routeActions.settings::setUpscalerSettings,
+        unavailableAfterSinkError = playbackOutput.upscalerUnavailableAfterSinkError,
+        appliedFactor = playbackOutput.effectiveUpscalerFactor,
+    )
 }
 
 @Composable

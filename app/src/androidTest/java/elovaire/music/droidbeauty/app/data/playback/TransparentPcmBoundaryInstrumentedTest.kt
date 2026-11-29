@@ -4,7 +4,9 @@ import android.net.Uri
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
@@ -12,6 +14,8 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,12 +31,33 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class TransparentPcmBoundaryInstrumentedTest {
+    @Test
+    fun stockSinkRejectsFloatProducedInsideItsStandardProcessorChain() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(object : BaseAudioProcessor() {
+            override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
+                AudioProcessor.AudioFormat(inputAudioFormat.sampleRate, inputAudioFormat.channelCount, C.ENCODING_PCM_FLOAT)
+            override fun queueInput(inputBuffer: ByteBuffer) = Unit
+        })).build()
+        try {
+            val format = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW)
+                .setSampleRate(48_000).setChannelCount(2).setPcmEncoding(C.ENCODING_PCM_16BIT).build()
+            val failure = assertThrows(AudioSink.ConfigurationException::class.java) {
+                sink.configure(AudioSink.AudioSinkConfig.Builder(format).build())
+            }
+            assertTrue(failure.cause is AudioProcessor.UnhandledAudioFormatException)
+        } finally {
+            sink.reset()
+        }
+    }
+
     @Test
     fun neutralAppProcessorPreservesDecodedPcm16AtTheSinkChainBoundary() {
         val pcm = ByteArray(4 * 2_400) { index -> ((index * 97 + 31) and 0xff).toByte() }

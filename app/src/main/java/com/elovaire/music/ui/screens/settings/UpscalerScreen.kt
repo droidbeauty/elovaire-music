@@ -41,6 +41,8 @@ import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.upscalerCopy
+import elovaire.music.droidbeauty.app.ui.i18n.upscalerAppliedFactorCopy
+import elovaire.music.droidbeauty.app.ui.i18n.upscalerOutputErrorCopy
 import elovaire.music.droidbeauty.app.ui.i18n.upscalerSetToDefault
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
@@ -53,6 +55,8 @@ internal fun UpscalerScreen(
     bottomPadding: Dp,
     onBack: () -> Unit,
     onSettingsChanged: (UpscalerSettings) -> Unit,
+    unavailableAfterSinkError: Boolean = false,
+    appliedFactor: Int? = null,
 ) {
     val copy = upscalerCopy(LocalAppLanguage.current)
     val value = settings.sanitized()
@@ -80,6 +84,19 @@ internal fun UpscalerScreen(
                         checked = value.enabled,
                         onChanged = { onSettingsChanged(value.copy(enabled = it)) },
                     )
+                    if (value.enabled && unavailableAfterSinkError) {
+                        Text(
+                            text = upscalerOutputErrorCopy(LocalAppLanguage.current),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (value.enabled && appliedFactor != null) {
+                        Text(
+                            text = "${upscalerAppliedFactorCopy(LocalAppLanguage.current)} · ${appliedFactor}×",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(copy.multiplier, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,

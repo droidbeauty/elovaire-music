@@ -42,6 +42,7 @@ internal class RootPlaybackActions internal constructor(
     private val openNowPlaying: (NowPlayingTransitionSnapshot?) -> Unit,
 ) {
     val progressState get() = playbackManager.progressState
+    val nowPlayingState get() = playbackManager.nowPlayingState
     val sleepTimerState get() = playbackManager.sleepTimerState
     val audiobookProgressRevision get() = playbackManager.audiobookProgressRevision
 

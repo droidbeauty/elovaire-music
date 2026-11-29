@@ -71,6 +71,7 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
 import elovaire.music.droidbeauty.app.ui.screens.common.MutedSectionHeader
+import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
@@ -165,6 +166,8 @@ internal fun AlbumOfDayModule(
             MutedSectionHeader(
                 title = albumOfDayTitle(language),
                 iconResId = R.drawable.ic_lucide_disc_3,
+                titleStyle = homeModuleTitleStyle(),
+                uppercaseTitle = true,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

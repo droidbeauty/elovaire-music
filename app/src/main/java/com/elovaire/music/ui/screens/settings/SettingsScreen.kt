@@ -140,6 +140,8 @@ internal fun SettingsScreen(
     crossfadeDurationMs: Long,
     crossfadeSilenceThresholdDb: Float,
     upscalerSettings: UpscalerSettings,
+    upscalerUnavailableAfterSinkError: Boolean = false,
+    effectiveUpscalerFactor: Int? = null,
     bottomPadding: Dp,
     onBack: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
@@ -355,8 +357,12 @@ internal fun SettingsScreen(
                             )
                             SettingNavigationRow(
                                 title = upscalerCopy.title,
-                                subtitle = if (upscalerSettings.enabled) {
-                                    "${upscalerStatusCopy.enabled} · ${upscalerSettings.multiplier}x"
+                                subtitle = if (upscalerSettings.enabled && upscalerUnavailableAfterSinkError) {
+                                    elovaire.music.droidbeauty.app.ui.i18n.upscalerOutputErrorCopy(appLanguage)
+                                } else if (upscalerSettings.enabled) {
+                                    effectiveUpscalerFactor?.let {
+                                        "${elovaire.music.droidbeauty.app.ui.i18n.upscalerAppliedFactorCopy(appLanguage)} · ${it}×"
+                                    } ?: upscalerStatusCopy.enabled
                                 } else {
                                     upscalerStatusCopy.disabled
                                 },

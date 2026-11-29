@@ -27,8 +27,17 @@ internal class UpscalerAudioProcessor(
     private val settings = settings.sanitized()
     private val radius = if (settings.highPrecision) 32 else 16
     private val gain = 10.0.pow(-this.settings.headroomDb / 20.0).toFloat()
+    internal var preferFloatOutput: Boolean = false
+    internal var supportsFloatOutput: (Int, Int) -> Boolean = { rate, channels ->
+        val mask = Util.getAudioTrackChannelConfig(channels)
+        mask != 0 && AudioTrack.getMinBufferSize(rate, mask, C.ENCODING_PCM_FLOAT) > 0
+    }
     private var factor = 1
     private var pendingFactor = 1
+    @Volatile private var configurationGeneration = 0L
+    @Volatile internal var effectiveFactor: Int? = null
+        private set
+    @Volatile internal var onEffectiveFactorChanged: ((Int?, Long) -> Unit)? = null
     private var kernels = emptyArray<FloatArray>()
     private var history = emptyArray<FloatArray>()
     private var inputFrames = 0L
@@ -38,6 +47,7 @@ internal class UpscalerAudioProcessor(
     private val capacity = radius * 2 + 1
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        configurationGeneration++
         pendingFactor = 1
         if (!settings.enabled || inputAudioFormat.channelCount !in 1..8 ||
             inputAudioFormat.sampleRate <= 0 ||
@@ -48,9 +58,13 @@ internal class UpscalerAudioProcessor(
         var candidate = settings.multiplier
         while (candidate >= 2) {
             val rate = inputAudioFormat.sampleRate.toLong() * candidate
-            if (rate <= MAX_OUTPUT_RATE && supportsOutput(rate.toInt(), inputAudioFormat.channelCount)) {
-                pendingFactor = candidate
-                return AudioProcessor.AudioFormat(rate.toInt(), inputAudioFormat.channelCount, C.ENCODING_PCM_16BIT)
+            if (rate <= MAX_OUTPUT_RATE) {
+                val floatSupported = preferFloatOutput && supportsFloatOutput(rate.toInt(), inputAudioFormat.channelCount)
+                if (floatSupported || supportsOutput(rate.toInt(), inputAudioFormat.channelCount)) {
+                    pendingFactor = candidate
+                    val encoding = if (floatSupported) C.ENCODING_PCM_FLOAT else C.ENCODING_PCM_16BIT
+                    return AudioProcessor.AudioFormat(rate.toInt(), inputAudioFormat.channelCount, encoding)
+                }
             }
             candidate /= 2
         }
@@ -75,7 +89,11 @@ internal class UpscalerAudioProcessor(
             kernels.size == factor -> kernels
             else -> Array(factor) { phase -> kernel(phase.toDouble() / factor) }
         }
+        effectiveFactor = factor
+        onEffectiveFactorChanged?.invoke(factor, configurationGeneration)
     }
+
+    internal fun isConfigurationCurrent(generation: Long): Boolean = configurationGeneration == generation
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val channels = inputAudioFormat.channelCount
@@ -87,7 +105,7 @@ internal class UpscalerAudioProcessor(
         }
         val frames = ((partialFrame.position().toLong() + inputBuffer.remaining()) / frameSize)
             .coerceAtMost(BLOCK_FRAMES.toLong()).toInt()
-        val output = replaceOutputBuffer(frames * factor * channels * 2)
+        val output = replaceOutputBuffer(frames * factor * channels * outputBytesPerSample())
         if (frames == 0) {
             partialFrame.put(inputBuffer)
             output.flip()
@@ -125,7 +143,7 @@ internal class UpscalerAudioProcessor(
     private fun queueAlignedInput(inputBuffer: ByteBuffer, channels: Int, frameSize: Int) {
         val frames = (inputBuffer.remaining() / frameSize).coerceAtMost(BLOCK_FRAMES)
         if (frames == 0) return
-        val output = replaceOutputBuffer(frames * factor * channels * 2)
+        val output = replaceOutputBuffer(frames * factor * channels * outputBytesPerSample())
         var slot = (inputFrames % capacity).toInt()
         repeat(frames) {
             repeat(channels) { channel ->
@@ -173,7 +191,7 @@ internal class UpscalerAudioProcessor(
         // Lookahead is zero-padded; exactly N * factor frames are emitted, without an added tail.
         val remaining = (inputFrames - nextCenter) * factor
         // Keep the tail separate: the caller may still hold the previous output buffer.
-        tailOutput = ByteBuffer.allocateDirect((remaining * inputAudioFormat.channelCount * 2).toInt())
+        tailOutput = ByteBuffer.allocateDirect((remaining * inputAudioFormat.channelCount * outputBytesPerSample()).toInt())
             .order(ByteOrder.nativeOrder())
         while (nextCenter < inputFrames) writeInterpolatedFrames(tailOutput)
         tailOutput.flip()
@@ -204,11 +222,18 @@ internal class UpscalerAudioProcessor(
                     sample += channel[slot++] * coefficients[tap++]
                 }
                 while (tap < lastTap) sample += channel[slot++] * coefficients[tap++]
-                output.putShort((sample * gain * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
+                val scaled = sample * gain
+                if (outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
+                    output.putFloat(scaled.coerceIn(-1f, 1f))
+                } else {
+                    output.putShort((scaled * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
+                }
             }
         }
         nextCenter++
     }
+
+    private fun outputBytesPerSample(): Int = if (outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) 4 else 2
 
     private fun kernel(fraction: Double): FloatArray {
         val weights = DoubleArray(radius * 2) { tap ->
@@ -222,6 +247,7 @@ internal class UpscalerAudioProcessor(
     }
 
     override fun onReset() {
+        configurationGeneration++
         history = emptyArray()
         kernels = emptyArray()
         inputFrames = 0
@@ -230,6 +256,8 @@ internal class UpscalerAudioProcessor(
         pendingFactor = 1
         tailOutput = AudioProcessor.EMPTY_BUFFER
         partialFrame = AudioProcessor.EMPTY_BUFFER
+        effectiveFactor = null
+        onEffectiveFactorChanged?.invoke(null, configurationGeneration)
     }
 
     private companion object {
