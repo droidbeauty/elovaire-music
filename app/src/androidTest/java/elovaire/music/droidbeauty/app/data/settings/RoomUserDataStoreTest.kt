@@ -235,6 +235,22 @@ class RoomUserDataStoreTest {
     }
 
     @Test
+    fun smartPlaylistDeleteRollsBackAllChunksWhenReadbackFails() = runBlocking {
+        val dao = database.userDataDao()
+        val ids = (1L..501L).toSet()
+        dao.insertSmartPlaylists(ids.map { UserSmartPlaylistEntity(it, "{}") })
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER preserve_smart_playlist BEFORE DELETE ON user_smart_playlists " +
+                "WHEN OLD.playlistId = 501 BEGIN SELECT RAISE(IGNORE); END",
+        )
+
+        val failure = runCatching { dao.deleteSmartPlaylistsAndVerify(ids) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(ids, dao.smartPlaylists().map(UserSmartPlaylistEntity::playlistId).toSet())
+    }
+
+    @Test
     fun audiobookProgressIsCoalescedDrainedAndRelocatedWithUserReferences() = runBlocking {
         val store = RoomUserDataStore(context, database.userDataDao(), FixedClock, database = database)
         withTimeout(10_000L) {

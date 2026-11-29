@@ -181,11 +181,16 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Query("DELETE FROM user_smart_playlists WHERE playlistId IN (:playlistIds)")
     suspend fun deleteSmartPlaylists(playlistIds: Set<Long>)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM user_smart_playlists WHERE playlistId IN (:playlistIds))")
+    suspend fun smartPlaylistsExist(playlistIds: List<Long>): Boolean
+
     @Transaction
     suspend fun deleteSmartPlaylistsAndVerify(playlistIds: Set<Long>) {
-        playlistIds.chunked(500).forEach { deleteSmartPlaylists(it.toSet()) }
-        check(playlistIds.all { this.smartPlaylist(it) == null }) {
-            "Smart playlist delete readback failed."
+        playlistIds.chunked(500).forEach { ids ->
+            deleteSmartPlaylists(ids.toSet())
+            check(!smartPlaylistsExist(ids)) {
+                "Smart playlist delete readback failed."
+            }
         }
     }
 
