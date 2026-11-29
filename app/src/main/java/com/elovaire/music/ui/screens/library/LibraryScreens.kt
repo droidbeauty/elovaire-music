@@ -109,6 +109,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -2743,6 +2744,7 @@ internal fun ArtistDiscographyPopup(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .widthIn(max = 560.dp)
                     .fillMaxHeight(0.72f),
             ) {
                 DynamicBackdropSurface(
@@ -2968,7 +2970,11 @@ internal fun ArtistDiscographyPopup(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = when {
-                                (result as? ArtistDiscographyResult.Found)?.descriptionSourceUrl != null -> "Wikipedia · MusicBrainz"
+                                (result as? ArtistDiscographyResult.Found)?.let {
+                                    it.descriptionSourceUrl != null &&
+                                        (it.albums.isNotEmpty() || it.genres.isNotEmpty())
+                                } == true -> "Wikipedia · MusicBrainz"
+                                (result as? ArtistDiscographyResult.Found)?.descriptionSourceUrl != null -> "Wikipedia"
                                 else -> "MusicBrainz"
                             },
                             modifier = Modifier

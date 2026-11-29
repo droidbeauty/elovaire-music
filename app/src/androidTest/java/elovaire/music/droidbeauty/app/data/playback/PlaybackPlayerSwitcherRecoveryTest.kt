@@ -228,6 +228,11 @@ class PlaybackPlayerSwitcherRecoveryTest {
     }
 
     @Test
+    fun floatOutputFailureFallsBackToPcm16WithoutDisablingUpsampling() {
+        checkSinkRecoveryWithUpsampling(failFirstRecovery = false, rejectFloatOutput = true)
+    }
+
+    @Test
     fun appliedUpsamplingFactorFollowsTrackFormatChanges() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -290,7 +295,11 @@ class PlaybackPlayerSwitcherRecoveryTest {
         }
     }
 
-    private fun checkSinkRecoveryWithUpsampling(failFirstRecovery: Boolean, maximumRate: Int = 96_000) {
+    private fun checkSinkRecoveryWithUpsampling(
+        failFirstRecovery: Boolean,
+        maximumRate: Int = 96_000,
+        rejectFloatOutput: Boolean = false,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val frames = 48_000
@@ -305,6 +314,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
         var settings = UpscalerSettings(enabled = true, multiplier = 4)
         val initialized = CountDownLatch(1)
         val outputRate = AtomicReference<Int>()
+        val outputEncoding = AtomicInteger(-1)
         var creations = 0
         var manager: PlaybackManager? = null
         try {
@@ -313,14 +323,23 @@ class PlaybackPlayerSwitcherRecoveryTest {
                     context, scope,
                     audioProcessorsProvider = {
                         val creation = creations++
-                        if (creation == 0 || (creation == 1 && failFirstRecovery)) arrayOf(object : BaseAudioProcessor() {
+                        val upscaler = UpscalerAudioProcessor(settings) { rate, _ -> rate <= maximumRate }.apply {
+                            supportsFloatOutput = { rate, _ -> rate <= maximumRate }
+                        }
+                        if (rejectFloatOutput) arrayOf(upscaler, object : BaseAudioProcessor() {
+                            override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+                                if (inputAudioFormat.encoding == androidx.media3.common.C.ENCODING_PCM_FLOAT) {
+                                    throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+                                }
+                                return AudioProcessor.AudioFormat.NOT_SET
+                            }
+                            override fun queueInput(inputBuffer: ByteBuffer) = Unit
+                        }) else if (creation == 0 || (creation == 1 && failFirstRecovery)) arrayOf(object : BaseAudioProcessor() {
                             override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
                                 throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
                             }
                             override fun queueInput(inputBuffer: ByteBuffer) = Unit
-                        }) else arrayOf(UpscalerAudioProcessor(settings) { rate, _ -> rate <= maximumRate }.apply {
-                            supportsFloatOutput = { rate, _ -> rate <= maximumRate }
-                        })
+                        }) else arrayOf(upscaler)
                     },
                     hasSignalAlteringEffects = { true },
                     upscalerSettingsProvider = { settings },
@@ -344,6 +363,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
                 player.addAnalyticsListener(object : AnalyticsListener {
                     override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
                         outputRate.set(audioTrackConfig.sampleRate)
+                        outputEncoding.set(audioTrackConfig.encoding)
                         initialized.countDown()
                     }
                 })
@@ -352,6 +372,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
             assertTrue("Recovered audio output was not initialized", initialized.await(10, TimeUnit.SECONDS))
             val appliedFactor = if (maximumRate >= 96_000) 2 else 1
             assertEquals(if (failFirstRecovery) 48_000 else 48_000 * appliedFactor, outputRate.get())
+            assertEquals(androidx.media3.common.C.ENCODING_PCM_16BIT, outputEncoding.get())
             assertEquals(expectedRebuilds, playback.playerInstanceVersion.value)
             if (!failFirstRecovery) {
                 runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.effectiveUpscalerFactor == appliedFactor } } }
@@ -361,6 +382,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
                 runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.upscalerUnavailableAfterSinkError } } }
                 val retried = CountDownLatch(1)
                 val retriedRate = AtomicReference<Int>()
+                val retriedEncoding = AtomicInteger(-1)
                 instrumentation.runOnMainSync {
                     (playback.playerInstance as ForwardingPlayer).wrappedPlayer.pause()
                     settings = settings.copy(headroomDb = settings.headroomDb + 1)
@@ -374,6 +396,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
                     player.addAnalyticsListener(object : AnalyticsListener {
                         override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
                             retriedRate.set(audioTrackConfig.sampleRate)
+                            retriedEncoding.set(audioTrackConfig.encoding)
                             retried.countDown()
                         }
                     })
@@ -381,6 +404,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
                 }
                 assertTrue("Upsampling was not retried after settings changed", retried.await(10, TimeUnit.SECONDS))
                 assertEquals(96_000, retriedRate.get())
+                assertEquals(androidx.media3.common.C.ENCODING_PCM_FLOAT, retriedEncoding.get())
                 runBlocking { withTimeout(10_000) { playback.nowPlayingState.first { it.effectiveUpscalerFactor == 2 } } }
             }
         } finally {

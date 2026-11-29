@@ -253,6 +253,7 @@ internal class MusicBrainzArtistDiscographyClient(
             val wikipediaSummary = artistMetadata?.wikipediaUrl?.let { lookupWikipediaSummary(it) }
                 ?: artistMetadata?.wikidataId?.let { lookupWikidataWikipediaUrl(it) }
                     ?.let { lookupWikipediaSummary(it) }
+                ?: lookupWikipediaSummaryFromSearch(safeArtistName)
             val albums = try {
                 lookupAlbums(safeArtistName)
             } catch (cancelled: CancellationException) {
@@ -379,6 +380,29 @@ internal class MusicBrainzArtistDiscographyClient(
             ?.takeIf(::isWikipediaArticleUrl)
             ?: articleUrl
         return WikipediaSummary(description, sourceUrl)
+    }
+
+    private suspend fun lookupWikipediaSummaryFromSearch(artistName: String): WikipediaSummary? {
+        val payload = json(
+            "https://en.wikipedia.org/w/rest.php/v1/search/page?q=${artistName.encodeQuery()}&limit=5",
+            headers = mapOf(
+                "Accept" to "application/json",
+                "User-Agent" to "Elovaire/1.0 (https://github.com/droidbeauty/elovaire-music)",
+            ),
+        ) ?: return null
+        val pages = payload.optJSONArray("pages") ?: return null
+        val artistPage = (0 until pages.length())
+            .asSequence()
+            .mapNotNull(pages::optJSONObject)
+            .firstOrNull { page ->
+                normalizeArtistName(page.optString("title")) == normalizeArtistName(artistName)
+            }
+            ?: return null
+        val pageKey = artistPage.optString("key")
+            .takeIf(String::isNotBlank)
+            ?: artistPage.optString("title").replace(' ', '_')
+        if (pageKey.isBlank()) return null
+        return lookupWikipediaSummary("https://en.wikipedia.org/wiki/${pageKey.encodeQuery()}")
     }
 
     private suspend fun lookupAlbums(artistName: String): List<ArtistDiscographyAlbum>? {

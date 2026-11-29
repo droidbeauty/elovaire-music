@@ -99,6 +99,7 @@ class ArtistInformationUiTest {
         }
         rule.onNodeWithText("An example artist biography with a clear description").assertIsDisplayed()
         rule.onNodeWithText("Rock").assertIsDisplayed()
+        rule.onNodeWithText("Wikipedia · MusicBrainz").assertIsDisplayed()
         capture("artist-info-test.png")
         rule.onNodeWithText("Discography").performClick()
         rule.onNodeWithText("Example album").assertIsDisplayed()

@@ -17,6 +17,47 @@ import org.junit.runner.RunWith
 @UnstableApi
 class UpscalerPerformanceInstrumentedTest {
     @Test
+    fun comparesPcm16AndFloatOutputForStereoAndMultichannel() {
+        val frames = 256
+        val iterations = 1_000
+        for ((channels, factor) in listOf(2 to 4, 8 to 8)) {
+            for (floatOutput in listOf(false, true)) {
+                val processor = UpscalerAudioProcessor(UpscalerSettings(true, factor, highPrecision = true)) { _, _ -> true }.apply {
+                    preferFloatOutput = floatOutput
+                    supportsFloatOutput = { _, _ -> true }
+                }
+                processor.configure(AudioProcessor.AudioFormat(48_000, channels, C.ENCODING_PCM_16BIT))
+                processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+                val buffer = ByteBuffer.allocateDirect(frames * channels * 2).order(ByteOrder.nativeOrder())
+                repeat(frames * channels) { buffer.putShort(((it * 23) % 16_000 - 8_000).toShort()) }
+                val timings = LongArray(iterations)
+                var bytes = 0L
+                repeat(iterations + 200) { index ->
+                    buffer.position(0)
+                    val started = SystemClock.elapsedRealtimeNanos()
+                    processor.queueInput(buffer)
+                    val outputBytes = processor.output.remaining()
+                    if (index >= 200) {
+                        timings[index - 200] = SystemClock.elapsedRealtimeNanos() - started
+                    }
+                    bytes += outputBytes
+                }
+                processor.queueEndOfStream()
+                bytes += processor.output.remaining()
+                assertEquals((iterations + 200L) * frames * factor * channels * if (floatOutput) 4 else 2, bytes)
+                timings.sort()
+                Log.i(
+                    "UpscalerPerformance",
+                    "channels=$channels factor=$factor float=$floatOutput rate=48000 frames=$frames iterations=$iterations " +
+                        "deadlineNs=${frames * 1_000_000_000L / 48_000} p50Ns=${timings[499]} " +
+                        "p95Ns=${timings[949]} p99Ns=${timings[989]} maxNs=${timings.last()}",
+                )
+                processor.reset()
+            }
+        }
+    }
+
+    @Test
     fun reportsPerBufferProcessingTimesForStereoAndMultichannel() {
         val bufferFrames = 256
         val iterations = 1_000

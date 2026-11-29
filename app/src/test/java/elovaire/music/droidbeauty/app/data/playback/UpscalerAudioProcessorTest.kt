@@ -206,6 +206,39 @@ class UpscalerAudioProcessorTest {
     }
 
     @Test
+    fun floatOutputReducesQuantizationErrorAgainstDoublePrecisionReference() {
+        val factor = 4
+        val radius = 32
+        val samples = ShortArray(257) { ((it * 7_919 % 10_001) - 5_000).toShort() }
+        val kernels = Array(factor) { phase ->
+            val weights = DoubleArray(radius * 2) { tap ->
+                val distance = tap - radius + 1 - phase.toDouble() / factor
+                val sinc = if (distance == 0.0) 1.0 else sin(PI * distance) / (PI * distance)
+                sinc * (0.42 + 0.5 * cos(PI * distance / radius) + 0.08 * cos(2 * PI * distance / radius))
+            }
+            val total = weights.sum()
+            DoubleArray(weights.size) { weights[it] / total }
+        }
+        val input = pcm16Bytes(samples)
+        val pcm = ByteBuffer.wrap(processBytes(input, C.ENCODING_PCM_16BIT, 1, factor, true, false)).order(ByteOrder.nativeOrder())
+        val floating = ByteBuffer.wrap(processBytes(input, C.ENCODING_PCM_16BIT, 1, factor, true, false, floatOutput = true)).order(ByteOrder.nativeOrder())
+        var pcmSquaredError = 0.0
+        var floatSquaredError = 0.0
+        repeat(samples.size * factor) { index ->
+            val center = index / factor
+            val reference = kernels[index % factor].indices.sumOf { tap ->
+                val source = center + tap - radius + 1
+                if (source in samples.indices) samples[source] / 32768.0 * kernels[index % factor][tap] else 0.0
+            }.coerceIn(-1.0, 1.0)
+            val pcmError = pcm.short / 32768.0 - reference
+            val floatError = floating.float.toDouble() - reference
+            pcmSquaredError += pcmError * pcmError
+            floatSquaredError += floatError * floatError
+        }
+        assertTrue("Float interpolation should reduce output quantization error", floatSquaredError * 10_000 < pcmSquaredError)
+    }
+
+    @Test
     fun chunkBoundariesDoNotChangeSamplesAndEveryChannelRetainsExactDuration() {
         for (factor in listOf(2, 4, 8)) for (channels in listOf(1, 2, 6, 7, 8)) {
             for (frames in listOf(0, 1, 17, 33, 257, 1001)) {
@@ -391,6 +424,29 @@ class UpscalerAudioProcessorTest {
     }
 
     @Test
+    fun pendingPcm16ConfigurationDoesNotChangeFloatStreamBeingDrained() {
+        val processor = UpscalerAudioProcessor(UpscalerSettings(true, 2, headroomDb = 0)) { _, _ -> true }
+        processor.preferFloatOutput = true
+        processor.supportsFloatOutput = { _, _ -> true }
+        processor.configure(format())
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(pcm(ShortArray(50) { 1_000 }))
+        val before = processor.output.remaining()
+        processor.preferFloatOutput = false
+        assertEquals(C.ENCODING_PCM_16BIT, processor.configure(format()).encoding)
+        processor.queueEndOfStream()
+        assertEquals(50 * 2 * 4, before + processor.output.remaining())
+        assertTrue(processor.isEnded)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(pcm(ShortArray(50) { 1_000 }))
+        val next = processor.output.remaining()
+        processor.queueEndOfStream()
+        assertEquals(50 * 2 * 2, next + processor.output.remaining())
+        assertTrue(processor.isEnded)
+        processor.reset()
+    }
+
+    @Test
     fun pendingFormatDoesNotChangeAnIncompleteFrameInTheActiveStream() {
         val processor = activeProcessor(2, UpscalerSettings(true, 8, headroomDb = 0))
         val samples = shortArrayOf(1000, -1000)
@@ -496,6 +552,9 @@ class UpscalerAudioProcessorTest {
             samples.forEach(::putShort)
             flip()
         }
+
+    private fun pcm16Bytes(samples: ShortArray): ByteArray =
+        ByteBuffer.allocate(samples.size * 2).order(ByteOrder.nativeOrder()).also { buffer -> samples.forEach(buffer::putShort) }.array()
 
     private fun format(channels: Int = 1, rate: Int = 48_000, encoding: Int = C.ENCODING_PCM_16BIT) =
         AudioProcessor.AudioFormat(rate, channels, encoding)

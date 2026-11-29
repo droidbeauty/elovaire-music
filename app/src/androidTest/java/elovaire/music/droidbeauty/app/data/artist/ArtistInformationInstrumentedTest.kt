@@ -1,9 +1,11 @@
 package elovaire.music.droidbeauty.app.data.artist
 
+import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
@@ -56,5 +58,85 @@ class ArtistInformationInstrumentedTest {
         assertEquals(listOf(ArtistDiscographyAlbum("First album", "2020")), result.albums)
         assertEquals("https://en.wikipedia.org/wiki/Example", result.descriptionSourceUrl)
         assertEquals(2, artistSearchAttempts.get())
+    }
+
+    @Test
+    fun wikipediaSearchProvidesBiographyWhenMusicBrainzIsUnavailable() = runBlocking {
+        val requestedUrls = mutableListOf<String>()
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            requestedUrls += url.toString()
+            val response = when {
+                url.host == "musicbrainz.org" -> 500 to "{}"
+                url.path == "/w/rest.php/v1/search/page" ->
+                    200 to """{"pages":[{"title":"Example Artist","key":"Example_Artist"}]}"""
+                url.path == "/api/rest_v1/page/summary/Example_Artist" ->
+                    200 to """{"extract":"An artist biography found through Wikipedia search","content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/Example_Artist"}}}"""
+                else -> error("Unexpected metadata URL: $url")
+            }
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = response.first
+                override fun getInputStream() = ByteArrayInputStream(response.second.toByteArray())
+                override fun getHeaderField(name: String?): String? = null
+            }
+        })
+
+        val result = MusicBrainzArtistDiscographyClient(transport) {}.lookup("Example Artist")
+
+        assertTrue(result is ArtistDiscographyResult.Found)
+        result as ArtistDiscographyResult.Found
+        assertEquals("An artist biography found through Wikipedia search", result.description)
+        assertEquals("https://en.wikipedia.org/wiki/Example_Artist", result.descriptionSourceUrl)
+        assertTrue(requestedUrls.any { it.contains("/w/rest.php/v1/search/page") })
+    }
+
+    @Test
+    fun artistInformationIsReadFromDiskCacheForLaterReaders() = runBlocking {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val isolatedCache = File(targetContext.cacheDir, "artist-info-test-${System.nanoTime()}")
+        val cacheContext = object : ContextWrapper(targetContext) {
+            override fun getCacheDir(): File = isolatedCache
+        }
+        val requestCount = AtomicInteger()
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            requestCount.incrementAndGet()
+            val body = when {
+                url.host == "en.wikipedia.org" ->
+                    """{"extract":"A cached artist biography","content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/Cache_Artist"}}}"""
+                url.path.contains("release-group") ->
+                    """{"release-groups":[{"title":"Cache album","primary-type":"Album","first-release-date":"2020","artist-credit":[{"name":"Cache Artist"}]}]}"""
+                url.path.endsWith("/12345678-1234-1234-1234-123456789abc") ->
+                    """{"genres":[{"name":"rock"}],"relations":[{"type":"wikipedia","url":{"resource":"https://en.wikipedia.org/wiki/Cache_Artist"}}]}"""
+                url.query?.contains("query=") == true ->
+                    """{"artists":[{"name":"Cache Artist","id":"12345678-1234-1234-1234-123456789abc"}]}"""
+                else -> error("Unexpected metadata URL: $url")
+            }
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = 200
+                override fun getInputStream() = ByteArrayInputStream(body.toByteArray())
+                override fun getHeaderField(name: String?): String? = null
+            }
+        })
+
+        try {
+            val firstResult = CachedArtistDiscographyReader(cacheContext, transport)
+                .discography("Cache Artist")
+            assertTrue(firstResult is ArtistDiscographyResult.Found)
+            val requestCountAfterFirstRead = requestCount.get()
+
+            val secondResult = CachedArtistDiscographyReader(cacheContext, transport)
+                .discography("Cache Artist")
+
+            assertEquals(firstResult, secondResult)
+            assertEquals(requestCountAfterFirstRead, requestCount.get())
+            assertEquals(listOf("rock"), (secondResult as ArtistDiscographyResult.Found).genres)
+        } finally {
+            isolatedCache.deleteRecursively()
+        }
     }
 }
