@@ -65,6 +65,7 @@ internal object EqValuePolicy {
             spaciousness = if (spaciousnessMode == SpaciousnessMode.Off) 0f else spaciousness,
             spaciousnessMode = spaciousnessMode,
             reverbDurationMs = normalizeReverbDurationMs(settings.reverbDurationMs),
+            harmonicAmount = clampPositiveMacro(settings.harmonicAmount),
         )
     }
 
@@ -78,6 +79,7 @@ internal object EqValuePolicy {
             abs(sanitized.midrange) >= EFFECT_BYPASS_EPSILON ||
             abs(sanitized.treble) >= EFFECT_BYPASS_EPSILON ||
             sanitized.reverbDurationMs > 0 ||
+            (sanitized.harmonicEnabled && sanitized.harmonicAmount >= EFFECT_BYPASS_EPSILON) ||
             (sanitized.spaciousnessMode != SpaciousnessMode.Off &&
                 abs(sanitized.spaciousness) >= EFFECT_BYPASS_EPSILON)
     }

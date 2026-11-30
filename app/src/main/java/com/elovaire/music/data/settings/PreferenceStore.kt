@@ -641,6 +641,8 @@ class PreferenceStore internal constructor(
             KEY_SPACIOUSNESS_MODE to normalizedSettings.spaciousnessMode.name,
             KEY_REVERB_DURATION_MS to normalizedSettings.reverbDurationMs,
             KEY_REVERB_PROFILE to normalizedSettings.reverbProfile.name,
+            KEY_HARMONIC_ENABLED to normalizedSettings.harmonicEnabled,
+            KEY_HARMONIC_AMOUNT to normalizedSettings.harmonicAmount,
         )
         check(
             settingsWriteSequencer.replaceLatest("equalizer", write = { writeEqSettings(normalizedSettings) }) ==
@@ -659,6 +661,8 @@ class PreferenceStore internal constructor(
             putString(KEY_SPACIOUSNESS_MODE, settings.spaciousnessMode.name)
             putInt(KEY_REVERB_DURATION_MS, settings.reverbDurationMs)
             putString(KEY_REVERB_PROFILE, settings.reverbProfile.name)
+            putBoolean(KEY_HARMONIC_ENABLED, settings.harmonicEnabled)
+            putFloat(KEY_HARMONIC_AMOUNT, settings.harmonicAmount)
         }
     }
 
@@ -829,6 +833,8 @@ class PreferenceStore internal constructor(
             this[KEY_SPACIOUSNESS_MODE] = _eqSettings.value.spaciousnessMode.name
             this[KEY_REVERB_DURATION_MS] = _eqSettings.value.reverbDurationMs
             this[KEY_REVERB_PROFILE] = _eqSettings.value.reverbProfile.name
+            this[KEY_HARMONIC_ENABLED] = _eqSettings.value.harmonicEnabled
+            this[KEY_HARMONIC_AMOUNT] = _eqSettings.value.harmonicAmount
             this[KEY_EQ_CUSTOM_PRESETS] = serializeEqCustomPresets(_eqCustomPresets.value)
             this[KEY_PLAYBACK_VOLUME] = _playbackVolume.value
             this[KEY_AUDIOBOOK_PLAYBACK_SPEED] = _audiobookPlaybackSpeed.value
@@ -932,6 +938,8 @@ class PreferenceStore internal constructor(
             reverbProfile = preferences.getString(KEY_REVERB_PROFILE, ReverbProfile.Dry.name)
                 ?.let { saved -> ReverbProfile.entries.firstOrNull { it.name == saved } }
                 ?: ReverbProfile.Dry,
+            harmonicEnabled = preferences.getBoolean(KEY_HARMONIC_ENABLED, false),
+            harmonicAmount = preferences.getFloat(KEY_HARMONIC_AMOUNT, 0.5f),
         ))
     }
 
@@ -969,6 +977,8 @@ class PreferenceStore internal constructor(
                                 reverbProfile = settings.optString("reverbProfile", ReverbProfile.Dry.name)
                                     .let { saved -> ReverbProfile.entries.firstOrNull { it.name == saved } }
                                     ?: ReverbProfile.Dry,
+                                harmonicEnabled = settings.optBoolean("harmonicEnabled", false),
+                                harmonicAmount = settings.optDouble("harmonicAmount", 0.5).toFloat(),
                             ),
                         ),
                     ),
@@ -998,6 +1008,8 @@ class PreferenceStore internal constructor(
                                 put("spaciousnessMode", settings.spaciousnessMode.name)
                                 put("reverbDurationMs", settings.reverbDurationMs)
                                 put("reverbProfile", settings.reverbProfile.name)
+                                put("harmonicEnabled", settings.harmonicEnabled)
+                                put("harmonicAmount", settings.harmonicAmount)
                             },
                         )
                     },
@@ -1325,6 +1337,8 @@ class PreferenceStore internal constructor(
         const val KEY_SPACIOUSNESS_MODE = "eq_spaciousness_mode"
         const val KEY_REVERB_DURATION_MS = "eq_reverb_duration_ms"
         const val KEY_REVERB_PROFILE = "eq_reverb_profile"
+        const val KEY_HARMONIC_ENABLED = "eq_harmonic_enabled"
+        const val KEY_HARMONIC_AMOUNT = "eq_harmonic_amount"
         const val KEY_EQ_CUSTOM_PRESETS = "eq_custom_presets"
         const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
         const val KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS = "last_automatic_update_check_at_ms"

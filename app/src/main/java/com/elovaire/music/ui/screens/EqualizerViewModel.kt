@@ -45,6 +45,8 @@ internal data class EqualizerUiState(
     val reverbProfile: ReverbProfile = ReverbProfile.Dry,
     val spaciousness: Float = 0f,
     val spaciousnessMode: SpaciousnessMode = SpaciousnessMode.Off,
+    val harmonicEnabled: Boolean = false,
+    val harmonicAmount: Float = 0.5f,
     val presetName: String? = null,
     val isDirty: Boolean = false,
     val isBitPerfectBlocked: Boolean = false,
@@ -60,6 +62,8 @@ internal data class EqualizerUiState(
             spaciousnessMode = spaciousnessMode,
             reverbDurationMs = reverbDurationMs,
             reverbProfile = reverbProfile,
+            harmonicEnabled = harmonicEnabled,
+            harmonicAmount = harmonicAmount,
         ),
     )
 }
@@ -117,6 +121,12 @@ internal class EqualizerViewModel(
     fun updateMidrange(value: Float) = updateState { it.copy(midrange = EqValuePolicy.clampMacro(value)) }
 
     fun updateTreble(value: Float) = updateState { it.copy(treble = EqValuePolicy.clampMacro(value)) }
+
+    fun updateHarmonicEnabled(enabled: Boolean) = updateState { it.copy(harmonicEnabled = enabled) }
+
+    fun updateHarmonicAmount(value: Float) = updateState {
+        it.copy(harmonicAmount = EqValuePolicy.clampPositiveMacro(value))
+    }
 
     fun updateSpaciousness(value: Float) = updateState {
         it.copy(spaciousness = EqValuePolicy.clampPositiveMacro(value))
@@ -220,6 +230,8 @@ private fun EqSettings.toEqualizerUiState(
         reverbProfile = sanitized.reverbProfile,
         spaciousness = sanitized.spaciousness,
         spaciousnessMode = sanitized.spaciousnessMode,
+        harmonicEnabled = sanitized.harmonicEnabled,
+        harmonicAmount = sanitized.harmonicAmount,
         presetName = presetName,
         isDirty = isDirty,
         isBitPerfectBlocked = effectsActive,

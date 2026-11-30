@@ -361,5 +361,7 @@ private val portableSettingKeys = setOf(
             "eq_spaciousness_mode",
             "eq_reverb_duration_ms",
             "eq_reverb_profile",
+            "eq_harmonic_enabled",
+            "eq_harmonic_amount",
             "eq_custom_presets",
 )

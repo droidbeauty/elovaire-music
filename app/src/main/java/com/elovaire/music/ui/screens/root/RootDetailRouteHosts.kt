@@ -435,6 +435,8 @@ internal fun EqualizerRouteHost(
         onBassChanged = equalizerViewModel::updateBass,
         onMidrangeChanged = equalizerViewModel::updateMidrange,
         onTrebleChanged = equalizerViewModel::updateTreble,
+        onHarmonicEnabledChanged = equalizerViewModel::updateHarmonicEnabled,
+        onHarmonicAmountChanged = equalizerViewModel::updateHarmonicAmount,
         onSpaciousnessChanged = equalizerViewModel::updateSpaciousness,
         onSpaciousnessModeChanged = equalizerViewModel::updateSpaciousnessMode,
         onReverbDurationChanged = equalizerViewModel::updateReverbDuration,

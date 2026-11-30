@@ -210,9 +210,15 @@ internal class SpaciousnessProcessor {
             effectGain = 0f
             currentAmount = 0f
             targetAmount = 0f
-            activeConfig = pendingConfig
-            activeMode = activeConfig.mode
             reset()
+            val next = pendingConfig
+            appliedConfig = next
+            if (SpaciousnessProcessorModel.isBypassed(next)) {
+                activeConfig = next
+                activeMode = next.mode
+            } else {
+                activateConfig(next)
+            }
             return
         }
         currentAmount = smooth(currentAmount, targetAmount, smoothingAlpha)
@@ -274,6 +280,14 @@ internal class SpaciousnessProcessor {
             targetEffectGain = 0f
             return
         }
+        if (next.mode != activeMode && effectGain > 0f) {
+            targetEffectGain = 0f
+            return
+        }
+        activateConfig(next)
+    }
+
+    private fun activateConfig(next: SpaciousnessConfig) {
         val previousMode = activeMode
         activeConfig = next
         activeMode = activeConfig.mode

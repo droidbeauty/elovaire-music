@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.rotate
@@ -1072,6 +1073,7 @@ internal fun SettingToggleRow(
         SettingsToggle(
             checked = enabled,
             onCheckedChange = onEnabledChanged,
+            label = title,
         )
     }
 }
@@ -1255,6 +1257,7 @@ private fun updateActionLabel(state: AppUpdateUiState, language: AppLanguage): S
 private fun SettingsToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    label: String,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val knobColor by animateColorAsState(targetValue = if (checked) {
@@ -1281,7 +1284,10 @@ private fun SettingsToggle(
     Surface(
         modifier = Modifier
             .elovaireClickable(role = androidx.compose.ui.semantics.Role.Switch) { onCheckedChange(!checked) }
-            .semantics { toggleableState = androidx.compose.ui.state.ToggleableState(checked) },
+            .semantics {
+                toggleableState = androidx.compose.ui.state.ToggleableState(checked)
+                contentDescription = label
+            },
         shape = RoundedCornerShape(percent = 50),
         color = trackColor,
         contentColor = knobColor,

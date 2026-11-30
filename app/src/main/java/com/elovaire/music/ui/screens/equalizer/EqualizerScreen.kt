@@ -117,6 +117,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.displayLabel
 import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.i18n.equalizerCopy
+import elovaire.music.droidbeauty.app.ui.i18n.harmonicEnhancerLabel
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePillActionMotion
@@ -150,6 +151,8 @@ internal fun EqualizerScreen(
     onBassChanged: (Float) -> Unit,
     onMidrangeChanged: (Float) -> Unit,
     onTrebleChanged: (Float) -> Unit,
+    onHarmonicEnabledChanged: (Boolean) -> Unit,
+    onHarmonicAmountChanged: (Float) -> Unit,
     onSpaciousnessChanged: (Float) -> Unit,
     onSpaciousnessModeChanged: (SpaciousnessMode) -> Unit,
     onReverbDurationChanged: (Int) -> Unit,
@@ -332,6 +335,34 @@ internal fun EqualizerScreen(
                             valueRange = -1f..1f,
                             onValueChange = onTrebleChanged,
                             modifier = Modifier.testTag("eq_treble"),
+                        )
+                    }
+                }
+            }
+            item(key = "harmonic", contentType = "effects") {
+                ModuleCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        SettingToggleRow(
+                            title = harmonicEnhancerLabel(language),
+                            subtitle = if (settings.harmonicEnabled) {
+                                "${(settings.harmonicAmount * 100f).roundToInt()}%"
+                            } else {
+                                uiPhrase(language, UiPhrase.Off)
+                            },
+                            enabled = settings.harmonicEnabled,
+                            onEnabledChanged = onHarmonicEnabledChanged,
+                            modifier = Modifier.fillMaxWidth().testTag("eq_harmonic_toggle"),
+                        )
+                        EqMacroSliderRow(
+                            title = uiPhrase(language, UiPhrase.EffectStrength),
+                            value = settings.harmonicAmount.coerceIn(0f, 1f),
+                            valueText = "${(settings.harmonicAmount.coerceIn(0f, 1f) * 100f).roundToInt()}%",
+                            onValueChange = onHarmonicAmountChanged,
+                            valueRange = 0f..1f,
+                            enabled = settings.harmonicEnabled,
+                            fullOpacityKnob = true,
+                            accessibilityLabel = "${harmonicEnhancerLabel(language)}, ${uiPhrase(language, UiPhrase.EffectStrength)}",
+                            modifier = Modifier.testTag("eq_harmonic_amount"),
                         )
                     }
                 }
@@ -983,6 +1014,7 @@ private fun EqMacroSliderRow(
     modifier: Modifier = Modifier,
     centerValue: Float? = null,
     visualStepSize: Float? = null,
+    accessibilityLabel: String = title,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -1011,7 +1043,7 @@ private fun EqMacroSliderRow(
             visualStepSize = visualStepSize,
             enabled = enabled,
             fullOpacityKnob = fullOpacityKnob,
-            modifier = modifier.semantics { contentDescription = title },
+            modifier = modifier.semantics { contentDescription = accessibilityLabel },
         )
     }
 }

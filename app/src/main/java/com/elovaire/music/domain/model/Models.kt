@@ -183,6 +183,8 @@ data class EqSettings(
     val spaciousnessMode: SpaciousnessMode = SpaciousnessMode.StereoWidth,
     val reverbDurationMs: Int = 0,
     val reverbProfile: ReverbProfile = ReverbProfile.Dry,
+    val harmonicEnabled: Boolean = false,
+    val harmonicAmount: Float = 0.5f,
 )
 
 data class EqCustomPreset(

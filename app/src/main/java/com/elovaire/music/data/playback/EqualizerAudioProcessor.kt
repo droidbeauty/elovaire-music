@@ -200,6 +200,7 @@ internal object EqualizerDspModel {
             abs(settings.treble) <= FLAT_EPSILON &&
             settings.bass.coerceAtLeast(0f) <= FLAT_EPSILON &&
             settings.spaciousness.coerceAtLeast(0f) <= FLAT_EPSILON &&
+            (!settings.harmonicEnabled || settings.harmonicAmount <= FLAT_EPSILON) &&
             settings.reverbDurationMs <= 0
     }
 
@@ -467,6 +468,7 @@ internal class EqualizerAudioProcessor(
     private var trebleFilters: Array<BiquadFilterState> = emptyArray()
     private val spaciousnessProcessor = SpaciousnessProcessor()
     private val reverbProcessor = ReverbProcessor()
+    private val harmonicEnhancer = HarmonicEnhancer()
     private var smoothingAlpha = 1f
     private var configInitialized = false
     private var limiterPeakReduction = 0f
@@ -501,6 +503,7 @@ internal class EqualizerAudioProcessor(
             spaciousnessMode = settings.spaciousnessMode,
             reverbDurationMs = normalizeReverbDurationMs(settings.reverbDurationMs),
             reverbProfile = settings.reverbProfile,
+            harmonicAmount = settings.harmonicAmount.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
         )
         if (normalized != currentSettings) {
             isSettledForBypass = false
@@ -590,6 +593,7 @@ internal class EqualizerAudioProcessor(
                 }
                 spaciousnessProcessor.processFrame(scratchWetFrame, channelCount)
                 reverbProcessor.processFrame(scratchWetFrame, channelCount)
+                harmonicEnhancer.processFrame(scratchWetFrame, channelCount)
                 var peak = 0f
                 for (channelIndex in 0 until channelCount) {
                     val mixed = mixDryWet(scratchDryFrame[channelIndex], scratchWetFrame[channelIndex], currentWetMix)
@@ -685,6 +689,7 @@ internal class EqualizerAudioProcessor(
         scratchDryFrame = FloatArray(channelCount)
         scratchWetFrame = FloatArray(channelCount)
         spaciousnessProcessor.configure(sampleRateHz = sampleRateHz, channelCount = channelCount)
+        harmonicEnhancer.configure(sampleRateHz, channelCount)
         reverbProcessor.configure(sampleRateHz = sampleRateHz, channelCount = channelCount)
         resetRuntimeStates()
         framesSinceCoefficientUpdate = COEFFICIENT_UPDATE_STRIDE_FRAMES
@@ -736,6 +741,7 @@ internal class EqualizerAudioProcessor(
         midrangeFilters.forEach(BiquadFilterState::reset)
         trebleFilters.forEach(BiquadFilterState::reset)
         spaciousnessProcessor.reset()
+        harmonicEnhancer.reset()
         reverbProcessor.reset()
     }
 
@@ -750,6 +756,7 @@ internal class EqualizerAudioProcessor(
         }
         manualPreampDb = settingsSnapshot.preampDb.coerceIn(safeConfig.minPreampDb, safeConfig.maxPreampDb)
         settingsHaveSignalAlteringEffects = EqValuePolicy.hasSignalAlteringEffects(settingsSnapshot)
+        harmonicEnhancer.setAmount(if (settingsSnapshot.harmonicEnabled) settingsSnapshot.harmonicAmount else 0f)
         val flat = EqualizerDspModel.isFlat(settingsSnapshot)
         targetWetMix = if (flat) 0f else 1f
         var hasActiveTargetBand = false
@@ -843,6 +850,7 @@ internal class EqualizerAudioProcessor(
             !currentBandGainsActive &&
             !targetBandGainsActive &&
             reverbProcessor.isBypassed() &&
+            harmonicEnhancer.isBypassed() &&
             spaciousnessProcessor.isBypassed()
     }
 
