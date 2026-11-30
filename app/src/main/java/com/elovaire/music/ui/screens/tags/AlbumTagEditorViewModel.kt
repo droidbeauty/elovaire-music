@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.OperationIdGenerator
 import elovaire.music.droidbeauty.app.core.UuidOperationIdGenerator
 import elovaire.music.droidbeauty.app.data.library.LibraryReader
@@ -391,7 +392,7 @@ internal class AlbumTagEditorViewModel(
                     ),
                 )
             } else {
-                Log.w("AlbumTagEditor", "Unable to save tags", throwable)
+                Log.w("AlbumTagEditor", safePrivacyFailureMessage("Unable to save tags", throwable))
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     statusMessage = "Unable to save tags",

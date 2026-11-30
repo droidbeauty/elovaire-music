@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.artist
 
 import android.net.Uri
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
+import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.util.Locale
@@ -57,6 +58,7 @@ internal class YouTubeMusicArtistImageClient(
                     "User-Agent" to USER_AGENT,
                 ),
                 maxBytes = MAX_RESPONSE_BYTES,
+                urlPolicy = PublicServiceUrlPolicy::youtubeMusicSearch,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled

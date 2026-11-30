@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import android.util.Log
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
@@ -386,7 +387,7 @@ internal fun PlaylistCreateFullScreenLayer(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                Log.w("PlaylistCreation", "Unable to create playlist", failure)
+                Log.w("PlaylistCreation", safePrivacyFailureMessage("Unable to create playlist", failure))
                 errorMessage = "User-data operation failed."
             } finally {
                 isCreating = false

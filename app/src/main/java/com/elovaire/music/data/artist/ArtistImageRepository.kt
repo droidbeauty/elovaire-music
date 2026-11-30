@@ -3,8 +3,10 @@ package elovaire.music.droidbeauty.app.data.artist
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.data.artwork.isArtworkFileDecodable
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
+import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
@@ -15,6 +17,7 @@ import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.io.File
 import java.io.IOException
+import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 import java.nio.file.AtomicMoveNotSupportedException
@@ -77,7 +80,9 @@ internal class ArtistImageRepository(
     private val clock: AppClock = AndroidAppClock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val onlineServicesEnabled: () -> Boolean = { true },
-    private val onUnexpectedFailure: (RuntimeException) -> Unit = { Log.w(TAG, "Artist artwork request failed", it) },
+    private val onUnexpectedFailure: (RuntimeException) -> Unit = {
+        Log.w(TAG, safePrivacyFailureMessage("Artist artwork request failed", it))
+    },
 ) : ArtistImageReader {
     private data class CachedImage(
         val uri: Uri?,
@@ -104,6 +109,7 @@ internal class ArtistImageRepository(
         transport = artworkTransport,
         clock = clock,
         ioDispatcher = ioDispatcher,
+        onlineServicesEnabled = onlineServicesEnabled,
     )
 
     init {
@@ -231,16 +237,24 @@ internal class ArtistImageRepository(
         try {
             when (val lookup = client.findArtistImage(artistName)) {
                 is ArtistImageLookup.Found -> {
+                    if (!onlineServicesEnabled()) {
+                        completeRemoteArtwork(artistKey, deferred, null, cacheResult = false)
+                        return
+                    }
                     val uri = lookup.uri
                     if (!isSecureArtistImageUri(uri)) {
                         completeRemoteArtwork(artistKey, deferred, null, cacheResult = false)
                         return
                     }
-                    val resolvedUri = persistArtwork(uri, artistKey) ?: uri
+                    val persistedUri = persistArtwork(uri, artistKey)
+                    if (!onlineServicesEnabled()) {
+                        completeRemoteArtwork(artistKey, deferred, null, cacheResult = false)
+                        return
+                    }
                     completeRemoteArtwork(
                         artistKey,
                         deferred,
-                        resolvedUri,
+                        persistedUri,
                         cacheResult = true,
                     )
                 }
@@ -248,7 +262,7 @@ internal class ArtistImageRepository(
                     artistKey,
                     deferred,
                     null,
-                    cacheResult = true,
+                    cacheResult = onlineServicesEnabled(),
                 )
                 ArtistImageLookup.Failed -> completeRemoteArtwork(
                     artistKey,
@@ -307,7 +321,7 @@ internal class ArtistImageRepository(
         cacheResult: Boolean,
     ): Uri? {
         synchronized(cacheLock) {
-            if (cacheResult) {
+            if (cacheResult && onlineServicesEnabled()) {
                 remoteArtworkCache[artistKey] = CachedImage(
                     uri = uri,
                     expiresAtMs = clock.wallTimeMs() +
@@ -337,8 +351,8 @@ internal class ArtistImageRepository(
         return file
     }
 
-    private fun persistArtwork(uri: Uri, artistKey: String): Uri? {
-        if (!isSecureArtistImageUri(uri)) return null
+    private suspend fun persistArtwork(uri: Uri, artistKey: String): Uri? {
+        if (!onlineServicesEnabled() || !isSecureArtistImageUri(uri)) return null
         val context = appContext ?: return null
         val directory = context.cacheDir.resolve(ARTIST_IMAGE_CACHE_DIRECTORY)
         if (!directory.exists() && !directory.mkdirs()) return null
@@ -346,13 +360,15 @@ internal class ArtistImageRepository(
         val temporaryFile = directory.resolve("${cacheKey(artistKey)}.tmp")
         var committed = false
         return try {
-            val response = artworkTransport.getBlockingToFile(
+            val response = artworkTransport.getToFile(
                 rawUrl = uri.toString(),
                 target = temporaryFile,
                 headers = mapOf("Accept" to "image/*"),
                 maxBytes = MAX_REMOTE_ARTWORK_BYTES,
+                allowCrossOriginRedirect = true,
+                urlPolicy = PublicServiceUrlPolicy::artistImage,
             )
-            if (response.statusCode !in 200..299 || response.bytesWritten <= 0L) return null
+            if (!onlineServicesEnabled() || response.statusCode !in 200..299 || response.bytesWritten <= 0L) return null
             if (!isArtworkFileDecodable(temporaryFile)) return null
             try {
                 Files.move(
@@ -439,9 +455,10 @@ internal class ArtistImageRepository(
 }
 
 internal fun isSecureArtistImageUri(uri: Uri): Boolean =
-    uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
+    runCatching { PublicServiceUrlPolicy.artistImage(URL(uri.toString())) }.getOrDefault(false)
 
 internal fun isCachedArtistArtworkAvailable(uri: Uri?): Boolean {
+    if (uri?.scheme.equals("https", ignoreCase = true)) return false
     if (!uri?.scheme.equals("file", ignoreCase = true)) return true
     val path = uri?.path ?: return false
     val file = File(path)

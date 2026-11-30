@@ -386,7 +386,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 
 @OptIn(ExperimentalHazeApi::class)
-
 @Composable
 internal fun HomeScreen(
     lastPlayedAlbum: Album?,
@@ -608,12 +607,20 @@ internal fun HomeScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
+                        var hasLeadingHomeItem = false
+                        fun homeItemKey(key: String): String {
+                            if (!hasLeadingHomeItem) {
+                                hasLeadingHomeItem = true
+                                return "home_leading_module"
+                            }
+                            return key
+                        }
                         homeLayout.forEach { module ->
                         when (module) {
                         HomeModule.LastPlayed -> {
                         when {
                             lastPlayedPlaylist != null && lastPlayedPlaylistSongs.isNotEmpty() -> item(
-                                key = "home_last_played_playlist_${lastPlayedPlaylist.id}",
+                                key = homeItemKey("home_last_played_playlist_${lastPlayedPlaylist.id}"),
                             ) {
                                 LastPlayedPlaylistModule(
                                     playlist = lastPlayedPlaylist,
@@ -624,7 +631,7 @@ internal fun HomeScreen(
                                 )
                             }
                             lastPlayedAlbum != null -> item(
-                                key = "home_last_played_album_${lastPlayedAlbum.id}",
+                                key = homeItemKey("home_last_played_album_${lastPlayedAlbum.id}"),
                             ) {
                                 val album = lastPlayedAlbum
                                 LastPlayedAlbumModule(
@@ -638,7 +645,7 @@ internal fun HomeScreen(
                         }
                         HomeModule.RecentlyAdded -> {
                         if (recentlyAddedAlbums.isNotEmpty()) {
-                            item(key = "home_recently_added") {
+                            item(key = homeItemKey("home_recently_added")) {
                                 ModuleCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                         MutedSectionHeader(
@@ -669,7 +676,7 @@ internal fun HomeScreen(
 
                     }
                     HomeModule.RecentlyPlayed -> {
-                    item(key = "home_recently_played") {
+                    item(key = homeItemKey("home_recently_played")) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -712,7 +719,7 @@ internal fun HomeScreen(
                     }
                     HomeModule.AlbumOfDay -> {
                     if (albumOfDay != null) {
-                        item(key = "home_album_of_day") {
+                        item(key = homeItemKey("home_album_of_day")) {
                             AlbumOfDayModule(
                                 album = albumOfDay,
                                 onOpen = { origin -> onAlbumSelected(albumOfDay, origin) },
@@ -725,7 +732,7 @@ internal fun HomeScreen(
                     }
                     HomeModule.FavoriteAlbums -> {
                     if (favoriteAlbums.isNotEmpty()) {
-                        item(key = "home_favorite_albums") {
+                        item(key = homeItemKey("home_favorite_albums")) {
                             FavoriteAlbumsModule(
                                 albums = favoriteAlbums.take(6),
                                 title = homeCopy.favoriteAlbumsTitle,
@@ -734,7 +741,7 @@ internal fun HomeScreen(
                             )
                         }
                     } else if (!isLibraryLoading) {
-                        item(key = "home_favorite_albums_empty") {
+                        item(key = homeItemKey("home_favorite_albums_empty")) {
                             EmptyStateCard(
                                 title = homeCopy.noFavoriteAlbumsTitle,
                                 message = homeCopy.noFavoriteAlbumsMessage,

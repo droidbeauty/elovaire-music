@@ -20,6 +20,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
+import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -27,6 +28,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,6 +40,79 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class TransparentPcmBoundaryInstrumentedTest {
+    @Test
+    fun reverbDisablingPreservesContinuityAtTheProcessorBoundary() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val frames = 96_000
+        val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
+        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 4).putShort(4).putShort(16)
+        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 4)
+        repeat(frames * 2) { wav.putShort(4_000) }
+        val file = File.createTempFile("reverb-transition-", ".wav", context.cacheDir)
+        file.writeBytes(wav.array())
+        val before = AtomicInteger(Int.MIN_VALUE)
+        val after = AtomicInteger(Int.MIN_VALUE)
+        val ended = CountDownLatch(1)
+        val failure = AtomicReference<PlaybackException?>()
+        var player: ExoPlayer? = null
+        try {
+            instrumentation.runOnMainSync {
+                val equalizer = EqualizerAudioProcessor().apply {
+                    updateSettings(EqSettings(reverbDurationMs = 500, reverbProfile = ReverbProfile.Wet))
+                }
+                val capture = object : BaseAudioProcessor() {
+                    private var capturedFrames = 0
+                    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = inputAudioFormat
+                    override fun queueInput(inputBuffer: ByteBuffer) {
+                        if (!inputBuffer.hasRemaining()) return
+                        val count = inputBuffer.remaining() / 4
+                        if (count > 0) {
+                            val samples = inputBuffer.duplicate().order(ByteOrder.nativeOrder())
+                            if (before.get() != Int.MIN_VALUE && after.get() == Int.MIN_VALUE) {
+                                after.set(samples.short.toInt())
+                            }
+                            capturedFrames += count
+                            if (capturedFrames >= 48_000 && before.get() == Int.MIN_VALUE) {
+                                before.set(samples.getShort(inputBuffer.limit() - 4).toInt())
+                                equalizer.updateSettings(EqSettings())
+                            }
+                        }
+                        replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip()
+                    }
+                }
+                player = PlaybackPlayerFactory(
+                    context = context,
+                    dataSourceFactory = DefaultDataSource.Factory(context),
+                    extractorsFactory = DefaultExtractorsFactory(),
+                    playbackAudioAttributes = AudioAttributes.DEFAULT,
+                    audioProcessorsProvider = { arrayOf(equalizer, capture) },
+                    preferredOutputDevice = { null },
+                ).create(enableSignalProcessing = true).apply {
+                    volume = 0f
+                    addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(playbackState: Int) { if (playbackState == Player.STATE_ENDED) ended.countDown() }
+                        override fun onPlayerError(error: PlaybackException) { failure.set(error); ended.countDown() }
+                    })
+                    setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                    prepare()
+                    play()
+                }
+            }
+            assertTrue("Reverb fixture did not finish", ended.await(10, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertTrue("Reverb transition was not captured", before.get() != Int.MIN_VALUE && after.get() != Int.MIN_VALUE)
+            Log.i("ReverbQualification", "before=${before.get()} after=${after.get()}")
+            assertTrue("Reverb output changed abruptly: ${before.get()} to ${after.get()}",
+                kotlin.math.abs(before.get() - after.get()) * 200 < kotlin.math.abs(before.get()))
+        } finally {
+            instrumentation.runOnMainSync { player?.release() }
+            file.delete()
+        }
+    }
+
     @Test
     fun stockSinkRejectsFloatProducedInsideItsStandardProcessorChain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

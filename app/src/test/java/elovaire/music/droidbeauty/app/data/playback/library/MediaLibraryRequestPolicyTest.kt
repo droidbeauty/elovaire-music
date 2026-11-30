@@ -6,6 +6,12 @@ import org.junit.Test
 
 class MediaLibraryRequestPolicyTest {
     @Test
+    fun onlyTrustedControllersCanOpenTheMediaLibrarySession() {
+        assertTrue(MediaLibraryControllerPolicy.allows(isTrusted = true))
+        assertFalse(MediaLibraryControllerPolicy.allows(isTrusted = false))
+    }
+
+    @Test
     fun pageBoundsRejectUnboundedExternalRequests() {
         assertTrue(MediaLibraryRequestPolicy.acceptsPage(0, 1))
         assertTrue(MediaLibraryRequestPolicy.acceptsPage(4, MediaLibraryRequestPolicy.MAX_PAGE_SIZE))

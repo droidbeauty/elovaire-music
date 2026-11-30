@@ -353,19 +353,29 @@ internal class SmbNetworkFileSystem(
         val host = NetworkPathPolicy.smbServer(source.server) ?: throw IOException("SMB server is invalid")
         val shareName = NetworkPathPolicy.smbShareAndPath(source.shareOrPath)?.first
             ?: throw IOException("SMB share is missing")
+        if (!hasSmbAuthenticationCredentials(credentials.username, credentials.password)) {
+            throw IOException("SMB username and password are required")
+        }
         val client = SMBClient(SMB_CONFIG)
         var connection: com.hierynomus.smbj.connection.Connection? = null
         var session: com.hierynomus.smbj.session.Session? = null
         var share: DiskShare? = null
         return try {
             connection = client.connect(host, NetworkPathPolicy.smbPort(source.server))
-            session = connection.authenticate(
+            val password = credentials.password.toCharArray()
+            val authentication = try {
                 AuthenticationContext(
                     credentials.username,
-                    credentials.password.toCharArray(),
+                    password,
                     credentials.domain,
-                ),
-            )
+                )
+            } finally {
+                password.fill('\u0000')
+            }
+            session = connection.authenticate(authentication)
+            if (!isAcceptedSmbSession(session.isAnonymous, session.isGuest)) {
+                throw IOException("SMB server returned an anonymous or guest session")
+            }
             share = session.connectShare(shareName) as? DiskShare
                 ?: throw IOException("SMB share is not a disk share")
             SessionResources(client, connection, session, share, resourceTracker)
@@ -680,21 +690,37 @@ internal class SmbNetworkFileSystem(
     }
 
     private companion object {
-        val SMB_CONFIG = SmbConfig.builder()
-            .withDialects(
-                com.hierynomus.mssmb2.SMB2Dialect.SMB_2_0_2,
-                com.hierynomus.mssmb2.SMB2Dialect.SMB_2_1,
-                com.hierynomus.mssmb2.SMB2Dialect.SMB_3_0,
-                com.hierynomus.mssmb2.SMB2Dialect.SMB_3_0_2,
-                com.hierynomus.mssmb2.SMB2Dialect.SMB_3_1_1,
-            )
-            .withTimeout(12, TimeUnit.SECONDS)
-            .withSoTimeout(12, TimeUnit.SECONDS)
-            .build()
+        val SMB_CONFIG = SmbSecurityConfiguration.config
         const val SESSION_IDLE_TIMEOUT_MS = 60_000L
         const val MAX_DIRECTORY_COUNT = 25_000
     }
 }
+
+internal object SmbSecurityConfiguration {
+    val dialects = setOf(
+        com.hierynomus.mssmb2.SMB2Dialect.SMB_2_0_2,
+        com.hierynomus.mssmb2.SMB2Dialect.SMB_2_1,
+        com.hierynomus.mssmb2.SMB2Dialect.SMB_3_0,
+        com.hierynomus.mssmb2.SMB2Dialect.SMB_3_0_2,
+        com.hierynomus.mssmb2.SMB2Dialect.SMB_3_1_1,
+    )
+    val config: SmbConfig = SmbConfig.builder()
+        .withDialects(*dialects.toTypedArray())
+        .withSigningEnabled(true)
+        .withSigningRequired(true)
+        .withEncryptData(true)
+        // SMB3 encryption is preferred when the server supports it. SMB2 remains a signed,
+        // unencrypted compatibility path; encryption is not required for legacy NAS devices.
+        .withTimeout(12, TimeUnit.SECONDS)
+        .withSoTimeout(12, TimeUnit.SECONDS)
+        .build()
+}
+
+internal fun hasSmbAuthenticationCredentials(username: String, password: String): Boolean =
+    username.isNotBlank() || password.isNotBlank()
+
+internal fun isAcceptedSmbSession(isAnonymous: Boolean, isGuest: Boolean): Boolean =
+    !isAnonymous && !isGuest
 
 internal fun smbFolderProbeResult(exists: Boolean): NetworkProbeResult =
     if (exists) NetworkProbeResult(NetworkAvailability.Available)

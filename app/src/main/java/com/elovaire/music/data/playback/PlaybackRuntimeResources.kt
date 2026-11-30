@@ -10,6 +10,7 @@ import android.os.Handler
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
@@ -64,7 +65,7 @@ internal class PlaybackRuntimeResources(
                 )
             }.exceptionOrNull()
             if (failure != null) {
-                Log.w(TAG, "Unable to register the playback volume observer.", failure)
+                Log.w(TAG, safePrivacyFailureMessage("Unable to register the playback volume observer.", failure))
                 return
             }
             volumeObserverLease = resourceTracker.acquire(BackendResourceKind.ActiveObserver)
@@ -81,7 +82,7 @@ internal class PlaybackRuntimeResources(
             val failure = runCatching { manager.registerAudioDeviceCallback(audioDeviceCallback, handler) }
                 .exceptionOrNull()
             if (failure != null) {
-                Log.w(TAG, "Unable to register the playback audio-device callback.", failure)
+                Log.w(TAG, safePrivacyFailureMessage("Unable to register the playback audio-device callback.", failure))
                 return
             }
             audioDeviceCallbackLease = resourceTracker.acquire(BackendResourceKind.ActiveObserver)
@@ -103,7 +104,7 @@ internal class PlaybackRuntimeResources(
                 )
             }.exceptionOrNull()
             if (failure != null) {
-                Log.w(TAG, "Unable to register the playback noisy-route receiver.", failure)
+                Log.w(TAG, safePrivacyFailureMessage("Unable to register the playback noisy-route receiver.", failure))
                 return
             }
             noisyReceiverLease = resourceTracker.acquire(BackendResourceKind.ActiveObserver)
@@ -117,7 +118,7 @@ internal class PlaybackRuntimeResources(
         if (!volumeObserverRegistered && volumeObserverLease == null) return
         val failure = runCatching { appContext.contentResolver.unregisterContentObserver(volumeObserver) }.exceptionOrNull()
         if (failure != null) {
-            Log.w(TAG, "Unable to unregister the playback volume observer.", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Unable to unregister the playback volume observer.", failure))
             return
         }
         volumeObserverLease?.close()
@@ -129,7 +130,7 @@ internal class PlaybackRuntimeResources(
         if (!audioDeviceCallbackRegistered && audioDeviceCallbackLease == null) return
         val failure = runCatching { audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback) }.exceptionOrNull()
         if (failure != null) {
-            Log.w(TAG, "Unable to unregister the playback audio-device callback.", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Unable to unregister the playback audio-device callback.", failure))
             return
         }
         audioDeviceCallbackLease?.close()
@@ -141,7 +142,7 @@ internal class PlaybackRuntimeResources(
         if (!noisyReceiverRegistered && noisyReceiverLease == null) return
         val failure = runCatching { appContext.unregisterReceiver(noisyReceiver) }.exceptionOrNull()
         if (failure != null) {
-            Log.w(TAG, "Unable to unregister the playback noisy-route receiver.", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Unable to unregister the playback noisy-route receiver.", failure))
             return
         }
         noisyReceiverLease?.close()

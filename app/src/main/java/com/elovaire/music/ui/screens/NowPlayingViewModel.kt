@@ -176,7 +176,7 @@ internal class NowPlayingViewModel(
         .flatMapLatest { request ->
             flow {
                 if (!request.visible || request.song == null) {
-                    logLyrics("hidden visible=${request.visible} song=${request.song?.id}")
+                    logLyrics("hidden visible=${request.visible}")
                     emit(LyricsUiState.Hidden)
                     return@flow
                 }
@@ -192,7 +192,7 @@ internal class NowPlayingViewModel(
                     val localState = local.toUiState(songKey)
                     if (localState is LyricsUiState.Ready) {
                         emit(localState)
-                        logLyrics("local song=${request.song.id} state=${localState::class.simpleName}")
+                        logLyrics("local state=${localState::class.simpleName}")
                         return@flow
                     }
                 }
@@ -201,14 +201,14 @@ internal class NowPlayingViewModel(
                     val cachedState = cached.toUiState(songKey)
                     if (cachedState is LyricsUiState.Ready) {
                         emit(cachedState)
-                        logLyrics("cache song=${request.song.id} state=${cachedState::class.simpleName}")
+                        logLyrics("cache state=${cachedState::class.simpleName}")
                         return@flow
                     }
                 }
 
                 lyricsReader.lyricsForSong(request.song).collect { fetchedResult ->
                     val state = fetchedResult.toUiState(songKey)
-                    logLyrics("local song=${request.song.id} state=${state::class.simpleName}")
+                    logLyrics("local state=${state::class.simpleName}")
                     emit(state)
                 }
             }
@@ -275,7 +275,7 @@ internal class NowPlayingViewModel(
     }
 
     fun setLyricsVisible(visible: Boolean) {
-        logLyrics("visibility=$visible song=${playbackManager.nowPlayingState.value.currentSong?.id}")
+        logLyrics("visibility=$visible")
         lyricsVisible.value = visible
     }
 
@@ -301,7 +301,7 @@ internal class NowPlayingViewModel(
     fun onLyricsWritePermissionResult(operationId: String, mediaUri: Uri, resultCode: Int) {
         val pending = pendingLyricsSave ?: return
         logLyrics(
-            "permission_result operation=$operationId result=$resultCode ${mediaUri.debugIdentity()}",
+            "permission_result result=$resultCode ${mediaUri.debugIdentity()}",
         )
         when (resolveLyricsPermissionResult(pending.permissionState, operationId, mediaUri, resultCode)) {
             LyricsPermissionResultDecision.Stale -> return
@@ -372,7 +372,7 @@ internal class NowPlayingViewModel(
                         )
                     } else if (pending.permissionState is LyricsSavePermissionState.NotRequested) {
                         logLyrics(
-                            "permission_request operation=${pending.operationId} ${result.mediaUri.debugIdentity()}",
+                            "permission_request ${result.mediaUri.debugIdentity()}",
                         )
                         pendingLyricsSave = pending.copy(
                             permissionState = LyricsSavePermissionState.AwaitingResult(

@@ -153,9 +153,9 @@ class ElovaireStringsTest {
             AppLanguage.Catalan to listOf("lletres de cançons", "imatges d’artistes", "descripcions d’audiollibres"),
             AppLanguage.Finnish to listOf("sanoitusten", "esittäjäkuvien", "äänikirjakuvausten"),
             AppLanguage.Hindi to listOf("गीत के बोल", "कलाकार की तस्वीर", "ऑडियोबुक का विवरण"),
-            AppLanguage.Romanian to listOf("versuri", "imagini ale artiștilor", "descrieri ale audiocărților"),
-            AppLanguage.Slovenian to listOf("besedil skladb", "slik izvajalcev", "opisov zvočnih knjig"),
-            AppLanguage.Slovak to listOf("texty", "obrázky interpretov", "opisy audiokníh", "zabránite týmto požiadavkám"),
+            AppLanguage.Romanian to listOf("versuri", "imagini ale artiștilor", "descrieri de cărți audio"),
+            AppLanguage.Slovenian to listOf("besedila", "slike izvajalcev", "opise zvočnih knjig"),
+            AppLanguage.Slovak to listOf("textov piesní", "obrázkov interpretov", "opisov audiokníh", "týmto požiadavkám zabránite"),
         )
         terms.forEach { (language, expected) ->
             val body = privacyPolicyCopy(language).sections[2].body

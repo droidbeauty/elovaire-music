@@ -3,17 +3,22 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.library.network.NetworkAvailability
+import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
@@ -32,55 +37,86 @@ class NetworkSourceEditorTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
-    fun availableSourceCanBeEditedAndClosesOnlyAfterSavingSuccessfully() {
+    fun saveWaitsForFreshProbeAndRequiresPasswordOnSecondStep() {
         val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
         var result by mutableStateOf(NetworkProbeResult(NetworkAvailability.Available))
         var saves = 0
-        var savedServer = ""
+        var savedSource: NetworkLibrarySource? = null
+        var savedCredentials: NetworkCredentials? = null
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 LibraryFoldersScreen(
                     appLanguage = AppLanguage.English,
                     folders = emptyList(), networkSources = listOf(source),
                     networkProbeResults = mapOf(source.id to result), songs = emptyList(), bottomPadding = 0.dp,
-                    onBack = {}, onAddFolder = {}, onAddNetworkSource = { saved, _ -> saves++; savedServer = saved.server },
+                    onBack = {}, onAddFolder = {}, onAddNetworkSource = { saved, credentials ->
+                        saves++
+                        savedSource = saved
+                        savedCredentials = credentials
+                    },
                     onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
                 )
             }
         }
+
         rule.onNodeWithText("My NAS").performClick()
         rule.onNodeWithText("Network source").assertIsDisplayed()
         rule.onNodeWithText("SMB2/3").assertIsSelected()
-        rule.onNodeWithText("nas.example").performTextReplacement("media.example")
-        rule.onNodeWithContentDescription("Save network source").performClick()
-        rule.runOnIdle { assertEquals(1, saves); assertEquals("media.example", savedServer); result = NetworkProbeResult(NetworkAvailability.Checking) }
+        rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
+        rule.onNodeWithTag("network_source_password").assertIsDisplayed()
+        rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+
+        rule.onNodeWithTag("network_source_password").performTextInput("secret")
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled().performClick()
+        rule.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals("nas.example", savedSource?.server)
+            assertEquals("secret", savedCredentials?.password)
+            result = NetworkProbeResult(NetworkAvailability.Checking)
+        }
         rule.onNodeWithText("Network source").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Save network source").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+
         rule.runOnIdle { result = NetworkProbeResult(NetworkAvailability.Available) }
         rule.onNodeWithText("My NAS").assertIsDisplayed()
+        rule.onAllNodesWithTag("network_source_password").assertCountEquals(0)
     }
 
     @Test
-    fun webDavServerRootCanBeSavedWithoutAnAdditionalPath() {
+    fun webDavRootCanContinueWithoutPathButStillRequiresPassword() {
         val source = NetworkLibrarySource("dav", "My WebDAV", NetworkLibraryProtocol.WebDav, "https://nas.example/music", "", "user", "key")
-        var saves = 0
+        var savedSource: NetworkLibrarySource? = null
+        var savedCredentials: NetworkCredentials? = null
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 LibraryFoldersScreen(
                     appLanguage = AppLanguage.English,
                     folders = emptyList(), networkSources = listOf(source), networkProbeResults = emptyMap(),
                     songs = emptyList(), bottomPadding = 0.dp, onBack = {}, onAddFolder = {},
-                    onAddNetworkSource = { saved, _ -> assertEquals("", saved.shareOrPath); saves++ },
+                    onAddNetworkSource = { saved, credentials ->
+                        savedSource = saved
+                        savedCredentials = credentials
+                    },
                     onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
                 )
             }
         }
+
         rule.onNodeWithText("My WebDAV").performClick()
-        rule.onNodeWithContentDescription("Save network source").performClick()
-        rule.runOnIdle { assertEquals(1, saves) }
+        rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
+        rule.onNodeWithTag("network_source_password").assertIsDisplayed()
+        rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_password").performTextInput("webdav-password")
+        rule.onNodeWithTag("network_source_confirm").performClick()
+
+        rule.runOnIdle {
+            assertEquals("", savedSource?.shareOrPath)
+            assertEquals("webdav-password", savedCredentials?.password)
+        }
     }
+
     @Test
-    fun switchingProtocolsKeepsEnteredConnectionDetails() {
+    fun protocolChangesKeepConnectionDetailsAcrossBothSteps() {
         val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
         var saved: NetworkLibrarySource? = null
         rule.setContent {
@@ -94,13 +130,16 @@ class NetworkSourceEditorTest {
                 )
             }
         }
+
         rule.onNodeWithText("My NAS").performClick()
         rule.onNodeWithText("WebDAV HTTPS").performClick().assertIsSelected()
-        rule.onNodeWithText("Domain / workgroup (optional)").assertDoesNotExist()
+        rule.onAllNodesWithTag("network_source_domain").assertCountEquals(0)
         rule.onNodeWithText("nas.example").assertIsDisplayed()
         rule.onNodeWithText("SMB2/3").performClick().assertIsSelected()
         rule.onNodeWithText("Music").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Save network source").performClick()
+        rule.onNodeWithTag("network_source_continue").performClick()
+        rule.onNodeWithTag("network_source_password").performTextInput("secret")
+        rule.onNodeWithTag("network_source_confirm").performClick()
         rule.runOnIdle {
             assertEquals(NetworkLibraryProtocol.Smb, saved?.protocol)
             assertEquals("nas.example", saved?.server)
@@ -108,4 +147,67 @@ class NetworkSourceEditorTest {
         }
     }
 
+    @Test
+    fun newSourceRequiresNameAddressAndSmbShareBeforePasswordCanBeConfirmed() {
+        var results by mutableStateOf(emptyMap<String, NetworkProbeResult>())
+        var savedSource: NetworkLibrarySource? = null
+        var savedCredentials: NetworkCredentials? = null
+        var saveAttempts = 0
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                LibraryFoldersScreen(
+                    appLanguage = AppLanguage.English,
+                    folders = emptyList(), networkSources = emptyList(),
+                    networkProbeResults = results, songs = emptyList(), bottomPadding = 0.dp,
+                    onBack = {}, onAddFolder = {}, onAddNetworkSource = { source, credentials ->
+                        saveAttempts++
+                        savedSource = source
+                        savedCredentials = credentials
+                        results = mapOf(source.id to NetworkProbeResult(NetworkAvailability.Checking))
+                    },
+                    onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
+                )
+            }
+        }
+
+        rule.onNodeWithText("Add source").performClick()
+        rule.onNodeWithText("NAS or WebDAV").performClick()
+        rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
+
+        rule.onNodeWithTag("network_source_name").performTextInput("Living room NAS")
+        rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_server").performTextInput("192.168.1.20")
+        rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_path").performTextInput("Music")
+        rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
+
+        rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_password").performTextInput("nas-secret")
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled().performClick()
+        rule.runOnIdle {
+            assertEquals(1, saveAttempts)
+            assertEquals("Living room NAS", savedSource?.name)
+            assertEquals("192.168.1.20", savedSource?.server)
+            assertEquals("Music", savedSource?.shareOrPath)
+            assertEquals("nas-secret", savedCredentials?.password)
+            assertEquals(NetworkAvailability.Checking, results[savedSource?.id]?.availability)
+        }
+        rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+        rule.runOnIdle {
+            results = mapOf(savedSource!!.id to NetworkProbeResult(NetworkAvailability.AuthenticationRequired))
+        }
+        rule.onNodeWithText("Authentication required").assertIsDisplayed()
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled()
+        rule.onNodeWithTag("network_source_password").performTextReplacement("retry-secret")
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled().performClick()
+        rule.runOnIdle {
+            assertEquals(2, saveAttempts)
+            assertEquals("retry-secret", savedCredentials?.password)
+            assertEquals(NetworkAvailability.Checking, results[savedSource?.id]?.availability)
+        }
+        rule.runOnIdle {
+            results = mapOf(savedSource!!.id to NetworkProbeResult(NetworkAvailability.Available))
+        }
+        rule.onAllNodesWithTag("network_source_password").assertCountEquals(0)
+    }
 }

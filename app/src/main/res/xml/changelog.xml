@@ -9,6 +9,7 @@
     <release version="3.3">
         <item>UI tweaks for foldable devices</item>
         <item>UI tweaks in search screen</item>
+        <item>Redesigned NAS configuration UI</item>
         <item>Performance tweaks targeted for older devices</item>
         <item>Reduced resources usage within EQ and entire DSP framework without audible quality loss</item>
         <item>Improved indexing, search and duplicate detection within NAS support</item>

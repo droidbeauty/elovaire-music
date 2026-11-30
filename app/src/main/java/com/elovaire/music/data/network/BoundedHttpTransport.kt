@@ -17,14 +17,17 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 
 /** Small, bounded transport for app-owned HTTPS GETs. Callers retain response semantics. */
 internal class BoundedHttpTransport(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
+    private val totalTimeoutMs: Long = DEFAULT_TOTAL_TIMEOUT_MS,
     private val maxRedirects: Int = DEFAULT_MAX_REDIRECTS,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val trafficStatsTagger: TrafficStatsTagger = AndroidTrafficStatsTagger,
     private val openConnection: (URL) -> HttpURLConnection = { url ->
         (url.openConnection() as? HttpURLConnection) ?: error("Unsupported HTTP connection")
     },
@@ -32,6 +35,7 @@ internal class BoundedHttpTransport(
     init {
         require(connectTimeoutMs > 0) { "connectTimeoutMs must be positive" }
         require(readTimeoutMs > 0) { "readTimeoutMs must be positive" }
+        require(totalTimeoutMs > 0L) { "totalTimeoutMs must be positive" }
         require(maxRedirects in 0..MAX_REDIRECTS) { "maxRedirects is out of bounds" }
     }
 
@@ -39,9 +43,12 @@ internal class BoundedHttpTransport(
         rawUrl: String,
         headers: Map<String, String> = emptyMap(),
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean = false,
         urlPolicy: (URL) -> Boolean = ::isHttpsUrl,
-    ): BoundedHttpResponse = executeCancellable { context, connection ->
-        getBlocking(rawUrl, headers, maxBytes, urlPolicy, context, connection)
+    ): BoundedHttpResponse = withTimeout(totalTimeoutMs) {
+        executeCancellable { context, connection ->
+            getBlocking(rawUrl, headers, maxBytes, allowCrossOriginRedirect, urlPolicy, context, connection)
+        }
     }
 
     private suspend fun <T> executeCancellable(
@@ -68,11 +75,19 @@ internal class BoundedHttpTransport(
         rawUrl: String,
         headers: Map<String, String> = emptyMap(),
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean = false,
         urlPolicy: (URL) -> Boolean = ::isHttpsUrl,
     ): BoundedHttpResponse {
         val httpResource = resourceTracker.acquire(BackendResourceKind.ActiveHttpRequest)
         return try {
-            getBlocking(rawUrl, headers, maxBytes, urlPolicy, cancellationContext = null)
+            getBlocking(
+                rawUrl,
+                headers,
+                maxBytes,
+                allowCrossOriginRedirect,
+                urlPolicy,
+                cancellationContext = null,
+            )
         } finally {
             httpResource.close()
         }
@@ -83,12 +98,13 @@ internal class BoundedHttpTransport(
         target: File,
         headers: Map<String, String> = emptyMap(),
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean = false,
         urlPolicy: (URL) -> Boolean = ::isHttpsUrl,
     ): BoundedHttpFileResponse {
         val httpResource = resourceTracker.acquire(BackendResourceKind.ActiveHttpRequest)
         return withTrafficStatsTag {
             try {
-                getBlockingToFileTagged(rawUrl, target, headers, maxBytes, urlPolicy)
+                getBlockingToFileTagged(rawUrl, target, headers, maxBytes, allowCrossOriginRedirect, urlPolicy)
             } catch (failure: IOException) {
                 target.delete()
                 throw failure
@@ -107,16 +123,79 @@ internal class BoundedHttpTransport(
         }
     }
 
+    suspend fun getToFile(
+        rawUrl: String,
+        target: File,
+        headers: Map<String, String> = emptyMap(),
+        maxBytes: Int,
+        allowCrossOriginRedirect: Boolean = false,
+        urlPolicy: (URL) -> Boolean = ::isHttpsUrl,
+    ): BoundedHttpFileResponse = try {
+        withTimeout(totalTimeoutMs) {
+            executeCancellable { cancellationContext, activeConnection ->
+                val response = withTrafficStatsTag {
+                    executeGet(
+                        rawUrl = rawUrl,
+                        headers = headers,
+                        maxBytes = maxBytes,
+                        allowCrossOriginRedirect = allowCrossOriginRedirect,
+                        urlPolicy = urlPolicy,
+                        cancellationContext = cancellationContext,
+                        activeConnection = activeConnection,
+                        readBody = { input ->
+                            FileOutputStream(target).use { output ->
+                                input.copyBoundedTo(output, maxBytes, cancellationContext)
+                                output.flush()
+                            }
+                            Unit
+                        },
+                        emptyBody = {},
+                    )
+                }
+                BoundedHttpFileResponse(
+                    statusCode = response.statusCode,
+                    bytesWritten = if (response.statusCode in 200..299) target.length() else 0L,
+                    retryAfterMs = response.retryAfterMs,
+                    finalUrl = response.finalUrl,
+                )
+            }
+        }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        target.delete()
+        throw cancelled
+    } catch (failure: IOException) {
+        target.delete()
+        throw failure
+    } catch (failure: SecurityException) {
+        target.delete()
+        throw failure
+    } catch (failure: IllegalArgumentException) {
+        target.delete()
+        throw failure
+    } catch (failure: IllegalStateException) {
+        target.delete()
+        throw failure
+    }
+
     private fun getBlocking(
         rawUrl: String,
         headers: Map<String, String>,
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean,
         urlPolicy: (URL) -> Boolean,
         cancellationContext: kotlin.coroutines.CoroutineContext?,
         activeConnection: AtomicReference<HttpURLConnection?>? = null,
     ): BoundedHttpResponse {
         return withTrafficStatsTag {
-            getBlockingTagged(rawUrl, headers, maxBytes, urlPolicy, cancellationContext, activeConnection)
+            getBlockingTagged(
+                rawUrl,
+                headers,
+                maxBytes,
+                allowCrossOriginRedirect,
+                urlPolicy,
+                cancellationContext,
+                activeConnection,
+            )
         }
     }
 
@@ -124,6 +203,7 @@ internal class BoundedHttpTransport(
         rawUrl: String,
         headers: Map<String, String>,
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean,
         urlPolicy: (URL) -> Boolean,
         cancellationContext: kotlin.coroutines.CoroutineContext?,
         activeConnection: AtomicReference<HttpURLConnection?>?,
@@ -132,6 +212,7 @@ internal class BoundedHttpTransport(
             rawUrl = rawUrl,
             headers = headers,
             maxBytes = maxBytes,
+            allowCrossOriginRedirect = allowCrossOriginRedirect,
             urlPolicy = urlPolicy,
             cancellationContext = cancellationContext,
             activeConnection = activeConnection,
@@ -151,17 +232,19 @@ internal class BoundedHttpTransport(
         target: File,
         headers: Map<String, String>,
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean,
         urlPolicy: (URL) -> Boolean,
     ): BoundedHttpFileResponse {
         val response = executeGet(
             rawUrl = rawUrl,
             headers = headers,
             maxBytes = maxBytes,
+            allowCrossOriginRedirect = allowCrossOriginRedirect,
             urlPolicy = urlPolicy,
             cancellationContext = null,
             readBody = { input ->
                 FileOutputStream(target).use { output ->
-                    input.copyBoundedTo(output, maxBytes)
+                    input.copyBoundedTo(output, maxBytes, cancellationContext = null)
                     output.flush()
                 }
                 Unit
@@ -180,6 +263,7 @@ internal class BoundedHttpTransport(
         rawUrl: String,
         headers: Map<String, String>,
         maxBytes: Int,
+        allowCrossOriginRedirect: Boolean,
         urlPolicy: (URL) -> Boolean,
         cancellationContext: kotlin.coroutines.CoroutineContext?,
         activeConnection: AtomicReference<HttpURLConnection?>? = null,
@@ -206,6 +290,9 @@ internal class BoundedHttpTransport(
                     if (redirectAttempt == maxRedirects) error("Too many HTTPS redirects")
                     val location = connection.getHeaderField("Location") ?: error("Redirect has no location")
                     val nextUrl = URL(currentUrl, location)
+                    if (!allowCrossOriginRedirect && !currentUrl.sameHttpOrigin(nextUrl)) {
+                        error("Cross-origin HTTPS redirect is not allowed")
+                    }
                     requestHeaders = headersForHttpRedirect(requestHeaders, currentUrl, nextUrl)
                     currentUrl = nextUrl
                     return@repeat
@@ -236,50 +323,52 @@ internal class BoundedHttpTransport(
         headers: Map<String, String> = emptyMap(),
         maxBytes: Int,
         urlPolicy: (URL) -> Boolean = ::isHttpsUrl,
-    ): BoundedHttpResponse = executeCancellable { cancellationContext, activeConnection ->
-        withTrafficStatsTag {
-            require(maxBytes > 0) { "maxBytes must be positive" }
-            val url = URL(rawUrl)
-            require(urlPolicy(url)) { "HTTP request URL is not allowed" }
-            val connection = openConnection(url)
-            activeConnection.set(connection)
-            try {
-                cancellationContext.ensureActive()
-                connection.requestMethod = "POST"
-                connection.connectTimeout = connectTimeoutMs
-                connection.readTimeout = readTimeoutMs
-                connection.instanceFollowRedirects = false
-                connection.doOutput = true
-                headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-                connection.connect()
-                connection.outputStream.use { output -> output.write(body) }
-                val status = connection.responseCode
-                if (connection.contentLengthLong > maxBytes) error("HTTP response is too large")
-                val responseBody = if (status in 200..299) {
-                    connection.inputStream.use { it.readBounded(maxBytes, cancellationContext) }
-                } else {
-                    ByteArray(0)
+    ): BoundedHttpResponse = withTimeout(totalTimeoutMs) {
+        executeCancellable { cancellationContext, activeConnection ->
+            withTrafficStatsTag {
+                require(maxBytes > 0) { "maxBytes must be positive" }
+                val url = URL(rawUrl)
+                require(urlPolicy(url)) { "HTTP request URL is not allowed" }
+                val connection = openConnection(url)
+                activeConnection.set(connection)
+                try {
+                    cancellationContext.ensureActive()
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = connectTimeoutMs
+                    connection.readTimeout = readTimeoutMs
+                    connection.instanceFollowRedirects = false
+                    connection.doOutput = true
+                    headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+                    connection.connect()
+                    connection.outputStream.use { output -> output.write(body) }
+                    val status = connection.responseCode
+                    if (connection.contentLengthLong > maxBytes) error("HTTP response is too large")
+                    val responseBody = if (status in 200..299) {
+                        connection.inputStream.use { it.readBounded(maxBytes, cancellationContext) }
+                    } else {
+                        ByteArray(0)
+                    }
+                    BoundedHttpResponse(
+                        statusCode = status,
+                        body = responseBody,
+                        retryAfterMs = connection.getHeaderField("Retry-After")?.toRetryAfterMs(),
+                        finalUrl = url,
+                    )
+                } finally {
+                    activeConnection.compareAndSet(connection, null)
+                    connection.disconnect()
                 }
-                BoundedHttpResponse(
-                    statusCode = status,
-                    body = responseBody,
-                    retryAfterMs = connection.getHeaderField("Retry-After")?.toRetryAfterMs(),
-                    finalUrl = url,
-                )
-            } finally {
-                activeConnection.compareAndSet(connection, null)
-                connection.disconnect()
             }
         }
     }
 
     private inline fun <T> withTrafficStatsTag(block: () -> T): T {
-        val previousTag = TrafficStats.getThreadStatsTag()
-        TrafficStats.setThreadStatsTag(TRAFFIC_STATS_TAG)
+        val previousTag = trafficStatsTagger.getThreadStatsTag()
+        trafficStatsTagger.setThreadStatsTag(TRAFFIC_STATS_TAG)
         return try {
             block()
         } finally {
-            TrafficStats.setThreadStatsTag(previousTag)
+            trafficStatsTagger.setThreadStatsTag(previousTag)
         }
     }
 
@@ -308,10 +397,12 @@ internal class BoundedHttpTransport(
     private fun java.io.InputStream.copyBoundedTo(
         output: FileOutputStream,
         maxBytes: Int,
+        cancellationContext: kotlin.coroutines.CoroutineContext?,
     ) {
         val buffer = ByteArray(8 * 1024)
         var total = 0
         while (true) {
+            cancellationContext?.ensureActive()
             val count = read(buffer)
             if (count < 0) return
             if (count == 0) {
@@ -337,10 +428,23 @@ internal class BoundedHttpTransport(
         const val DEFAULT_CONNECT_TIMEOUT_MS = 8_000
         const val DEFAULT_READ_TIMEOUT_MS = 10_000
         const val DEFAULT_MAX_REDIRECTS = 3
+        const val DEFAULT_TOTAL_TIMEOUT_MS = 30_000L
         const val MAX_REDIRECTS = 8
         const val MAX_RETRY_AFTER_SECONDS = 24L * 60L * 60L
         const val TRAFFIC_STATS_TAG = 0x454C4F56
     }
+}
+
+internal interface TrafficStatsTagger {
+    fun getThreadStatsTag(): Int
+
+    fun setThreadStatsTag(tag: Int)
+}
+
+private object AndroidTrafficStatsTagger : TrafficStatsTagger {
+    override fun getThreadStatsTag(): Int = TrafficStats.getThreadStatsTag()
+
+    override fun setThreadStatsTag(tag: Int) = TrafficStats.setThreadStatsTag(tag)
 }
 
 private data class GetResponse<T>(

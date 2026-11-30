@@ -209,7 +209,48 @@ class HomeLayoutInteractionTest {
                 }
             }
             rule.runOnIdle { loading = false }
-            rule.onNodeWithText("Album of the day").assertIsDisplayed()
+            rule.onNodeWithText("ALBUM OF THE DAY").assertIsDisplayed()
+        } finally {
+            rule.runOnUiThread { lazyListPositionCache.removeIf { it == "home_screen" } }
+        }
+    }
+
+    @Test
+    fun coldStartStaysAtTopWhenEarlierHomeModulesLoadAfterInitialLayout() {
+        val album = Album(2L, "Late last played album", "Test artist", null, 0, 0L, emptyList())
+        var lastPlayedAlbum by mutableStateOf<Album?>(null)
+        var recentlyAdded by mutableStateOf(emptyList<Album>())
+        rule.runOnUiThread { lazyListPositionCache.removeIf { it == "home_screen" } }
+        try {
+            rule.setContent {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                    ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                        HomeScreen(
+                            lastPlayedAlbum = lastPlayedAlbum, lastPlayedPlaylist = null, songsById = emptyMap(),
+                            recentlyAddedAlbums = recentlyAdded, recentSongs = emptyList(), favoriteAlbums = emptyList(),
+                            playbackState = PlaybackUiState(), isLibraryLoading = false, isLibraryAuthoritative = false,
+                            libraryScanProgress = 0f, favoriteSongIds = emptySet(), topPadding = 0.dp, bottomPadding = 0.dp,
+                            scrollToTopRequestVersion = 0, resetScrollOnColdStart = true, playInitialReveal = false,
+                            onInitialRevealFinished = {}, onAlbumSelected = { _, _ -> }, onPlaylistSelected = {},
+                            onPlayAlbum = {}, onPlayPlaylist = { _, _ -> }, onShufflePlaylist = { _, _ -> },
+                            onOpenRecentlyAdded = {}, onSongSelected = {}, onToggleFavorite = {},
+                            homeLayout = listOf(HomeModule.LastPlayed, HomeModule.RecentlyAdded, HomeModule.RecentlyPlayed),
+                        )
+                    }
+                }
+            }
+            rule.onNodeWithText("RECENTLY PLAYED").assertIsDisplayed()
+            rule.runOnIdle {
+                lastPlayedAlbum = album
+                recentlyAdded = listOf(album.copy(id = 3L, title = "Recently added album"))
+            }
+            rule.waitUntil(5_000) {
+                rule.onAllNodesWithText("Late last played album").fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithText("Late last played album").assertIsDisplayed()
+            val lastPlayedTop = rule.onNodeWithText("Late last played album").getUnclippedBoundsInRoot().top
+            val recentHeaderTop = rule.onNodeWithText("RECENTLY PLAYED").getUnclippedBoundsInRoot().top
+            assertTrue("Late-loaded leading module should remain above later modules", lastPlayedTop < recentHeaderTop)
         } finally {
             rule.runOnUiThread { lazyListPositionCache.removeIf { it == "home_screen" } }
         }
@@ -236,8 +277,8 @@ class HomeLayoutInteractionTest {
                 }
             }
         }
-        val daily = rule.onNodeWithText("Album of the day").getUnclippedBoundsInRoot().top
-        val recentlyPlayed = rule.onNodeWithText("Recently played").getUnclippedBoundsInRoot().top
+        val daily = rule.onNodeWithText("ALBUM OF THE DAY").getUnclippedBoundsInRoot().top
+        val recentlyPlayed = rule.onNodeWithText("RECENTLY PLAYED").getUnclippedBoundsInRoot().top
         assertTrue(daily < recentlyPlayed)
     }
 }

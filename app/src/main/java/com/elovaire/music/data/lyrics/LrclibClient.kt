@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.lyrics
 
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
+import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -28,6 +29,7 @@ internal class LrclibClient(
                     "Accept" to "application/json",
                 ),
                 maxBytes = MAX_RESPONSE_BYTES,
+                urlPolicy = PublicServiceUrlPolicy::lyrics,
             )
             return if (response.statusCode == 200) {
                 parse(response.body)

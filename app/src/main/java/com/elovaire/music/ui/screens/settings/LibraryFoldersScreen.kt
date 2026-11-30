@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -92,11 +93,14 @@ import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.NetworkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
+import elovaire.music.droidbeauty.app.ui.i18n.playbackNavigationAccessibilityCopy
+import elovaire.music.droidbeauty.app.ui.i18n.sleepTimerCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.InlineActionMotionHost
+import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedContent
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
@@ -141,7 +145,7 @@ internal fun LibraryFoldersScreen(
     BackHandler(enabled = showSourceChooser) {
         showSourceChooser = false
     }
-    BackHandler(enabled = editMode) {
+    BackHandler(enabled = editMode && !showSourceChooser && !showNetworkEditor) {
         editMode = false
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -369,6 +373,7 @@ internal fun LibraryFoldersScreen(
             )
         } else {
             NetworkSourceEditorScreen(
+                appLanguage = appLanguage,
                 source = editingNetworkSource,
                 probeResults = networkProbeResults,
                 bottomPadding = bottomPadding,
@@ -391,17 +396,28 @@ internal fun SettingsActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes iconResId: Int = R.drawable.ic_lucide_plus,
+    iconRotationDegrees: Float = 0f,
+    enabled: Boolean = true,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
+    }
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(ElovaireRadii.pill))
-            .background(MaterialTheme.colorScheme.primary)
+            .background(
+                if (enabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            )
             .elovaireActionBump(
                 interactionSource = interactionSource,
                 label = "addFolderPillScale",
             )
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
@@ -413,13 +429,13 @@ internal fun SettingsActionPill(
         Icon(
             painter = painterResource(id = iconResId),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(16.dp),
+            tint = contentColor,
+            modifier = Modifier.size(16.dp).rotate(iconRotationDegrees),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = contentColor,
         )
     }
 
@@ -682,6 +698,7 @@ private fun LibrarySourceChoice(
 
 @Composable
 private fun NetworkSourceEditorScreen(
+    appLanguage: AppLanguage,
     source: NetworkLibrarySource?,
     probeResults: Map<String, NetworkProbeResult>,
     bottomPadding: Dp,
@@ -697,53 +714,150 @@ private fun NetworkSourceEditorScreen(
     var domain by rememberSaveable(source?.id) { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var saveRequested by rememberSaveable(source?.id) { mutableStateOf(false) }
+    var observedCheckingAfterSubmit by rememberSaveable(source?.id) { mutableStateOf(false) }
+    var attemptedSave by rememberSaveable(source?.id) { mutableStateOf(false) }
+    var passwordStep by rememberSaveable(source?.id) { mutableStateOf(false) }
     var subtitleHeight by remember { mutableStateOf(20.dp) }
     val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
     val sourceId = rememberSaveable(source?.id) { mutableStateOf(source?.id ?: UUID.randomUUID().toString()) }.value
     val credentialKey = source?.credentialKey ?: "network-credential-$sourceId"
     val protocol = NetworkLibraryProtocol.entries.first { it.name == protocolName }
     val probeResult = probeResults[sourceId]
-    val canSave = server.isNotBlank() && (protocol == NetworkLibraryProtocol.WebDav || path.isNotBlank())
+    val canContinue = name.isNotBlank() &&
+        server.isNotBlank() &&
+        (protocol == NetworkLibraryProtocol.WebDav || path.isNotBlank())
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
-    val listState = rememberElovaireLazyListState("network_source_editor", sourceId)
-    BackHandler(onBack = onDismiss)
-    LaunchedEffect(probeResult?.availability) {
-        if (saveRequested && probeResult?.availability == NetworkAvailability.Available) onDismiss()
+    val canConfirm = canContinue && password.isNotEmpty() && !isChecking && !saveRequested
+    val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
+    val confirmLabel = sleepTimerCopy(appLanguage).confirm
+    val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
+    val listState = rememberElovaireLazyListState("network_source_editor", sourceId, passwordStep)
+
+    fun leaveCurrentStep() {
+        if (saveRequested) return
+        if (passwordStep) passwordStep = false else onDismiss()
     }
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            overscrollEffect = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .ensureSingleItemRubberBand(listState),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                top = topBarOccupiedHeight() + 20.dp + subtitleHeight + 20.dp,
-                end = 18.dp,
-                bottom = bottomPadding + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            networkSourceEditorItems(
-                protocol = protocol,
-                copy = copy,
-                name = name,
-                onNameChange = { name = it },
-                server = server,
-                onServerChange = { server = it },
-                path = path,
-                onPathChange = { path = it },
-                username = username,
-                onUsernameChange = { username = it },
-                domain = domain,
-                onDomainChange = { domain = it },
-                password = password,
-                onPasswordChange = { password = it },
-                probeResult = probeResult,
-                onProtocolSelected = { protocolName = it.name },
+
+    BackHandler(onBack = ::leaveCurrentStep)
+
+    LaunchedEffect(saveRequested, probeResult?.availability) {
+        if (!saveRequested) return@LaunchedEffect
+        when (probeResult?.availability) {
+            NetworkAvailability.Checking -> observedCheckingAfterSubmit = true
+            NetworkAvailability.Available -> {
+                if (observedCheckingAfterSubmit) onDismiss()
+            }
+            null -> Unit
+            else -> {
+                if (observedCheckingAfterSubmit) {
+                    saveRequested = false
+                    observedCheckingAfterSubmit = false
+                }
+            }
+        }
+    }
+
+    val submit = {
+        if (canConfirm) {
+            focusManager.clearFocus()
+            attemptedSave = true
+            observedCheckingAfterSubmit = false
+            saveRequested = true
+            onSave(
+                NetworkLibrarySource(
+                    id = sourceId,
+                    name = name.trim(),
+                    protocol = protocol,
+                    server = server.trim(),
+                    shareOrPath = path.trim(),
+                    username = username.trim(),
+                    credentialKey = credentialKey,
+                ),
+                NetworkCredentials(username.trim(), password, domain.trim().ifBlank { null }),
             )
+        }
+    }
+    val advanceToPassword = {
+        if (canContinue) {
+            focusManager.clearFocus()
+            passwordStep = true
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
+        ElovaireAnimatedContent(
+            targetState = passwordStep,
+            modifier = Modifier.fillMaxSize(),
+            label = "network_source_editor_step",
+        ) { isPasswordStep ->
+            val activeListState = if (isPasswordStep == passwordStep) {
+                listState
+            } else {
+                rememberElovaireLazyListState("network_source_editor", sourceId, isPasswordStep)
+            }
+            LazyColumn(
+                state = activeListState,
+                overscrollEffect = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .ensureSingleItemRubberBand(activeListState),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    top = topBarOccupiedHeight() + 20.dp + subtitleHeight + 20.dp,
+                    end = 18.dp,
+                    bottom = bottomPadding + navigationBarInsetDp() + 104.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                networkSourceEditorItems(
+                    passwordStep = isPasswordStep,
+                    protocol = protocol,
+                    copy = copy,
+                    name = name,
+                    onNameChange = {
+                        name = it
+                        attemptedSave = false
+                    },
+                    server = server,
+                    onServerChange = {
+                        server = it
+                        attemptedSave = false
+                    },
+                    path = path,
+                    onPathChange = {
+                        path = it
+                        attemptedSave = false
+                    },
+                    username = username,
+                    onUsernameChange = {
+                        username = it
+                        attemptedSave = false
+                    },
+                    domain = domain,
+                    onDomainChange = {
+                        domain = it
+                        attemptedSave = false
+                    },
+                    password = password,
+                    onPasswordChange = {
+                        password = it
+                        attemptedSave = false
+                    },
+                    nameModifier = Modifier.testTag("network_source_name"),
+                    serverModifier = Modifier.testTag("network_source_server"),
+                    pathModifier = Modifier.testTag("network_source_path"),
+                    passwordModifier = Modifier.testTag("network_source_password"),
+                    passwordEnabled = !saveRequested && !isChecking,
+                    probeResult = probeResult.takeIf {
+                        isPasswordStep && attemptedSave && (observedCheckingAfterSubmit || !saveRequested)
+                    },
+                    onProtocolSelected = {
+                        protocolName = it.name
+                        attemptedSave = false
+                    },
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -752,47 +866,39 @@ private fun NetworkSourceEditorScreen(
                 .padding(start = 18.dp, top = topBarOccupiedHeight() + 20.dp, end = 18.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Text(
-                text = copy.nasSubtitle.trimEnd('.'),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { size ->
-                        val measuredHeight = with(density) { size.height.toDp() }
-                        if (subtitleHeight != measuredHeight) subtitleHeight = measuredHeight
-                    },
-            )
+            ElovaireAnimatedContent(
+                targetState = subtitle,
+                label = "network_source_editor_subtitle",
+            ) { currentSubtitle ->
+                Text(
+                    text = currentSubtitle.trimEnd('.'),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { size ->
+                            val measuredHeight = with(density) { size.height.toDp() }
+                            if (subtitleHeight != measuredHeight) subtitleHeight = measuredHeight
+                        },
+                )
+            }
         }
         PinnedBackTopBar(
             title = copy.editorTitle,
-            onBack = onDismiss,
+            onBack = ::leaveCurrentStep,
             modifier = Modifier.align(Alignment.TopCenter),
-            actions = listOf(
-                TopBarActionSpec(
-                    iconResId = R.drawable.ic_lucide_check,
-                    contentDescription = copy.saveEditor,
-                    enabled = canSave && !isChecking,
-                    onClick = {
-                        if (canSave && !isChecking) {
-                            saveRequested = true
-                            onSave(
-                                NetworkLibrarySource(
-                                    id = sourceId,
-                                    name = name.trim().ifBlank { server.trim() },
-                                    protocol = protocol,
-                                    server = server.trim(),
-                                    shareOrPath = path.trim(),
-                                    username = username.trim(),
-                                    credentialKey = credentialKey,
-                                ),
-                                NetworkCredentials(username.trim(), password, domain.trim().ifBlank { null }),
-                            )
-                        }
-                    },
-                ),
-            ),
+        )
+        SettingsActionPill(
+            text = if (saveRequested) copy.testingConnection else if (passwordStep) confirmLabel else continueLabel,
+            iconResId = if (passwordStep) R.drawable.ic_lucide_check else R.drawable.ic_lucide_chevron_left,
+            iconRotationDegrees = if (passwordStep) 0f else 180f,
+            enabled = if (passwordStep) canConfirm else canContinue,
+            onClick = if (passwordStep) submit else advanceToPassword,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomPadding + navigationBarInsetDp() + 20.dp)
+                .testTag(if (passwordStep) "network_source_confirm" else "network_source_continue"),
         )
         FastScrollbar(
             state = listState,
@@ -803,6 +909,7 @@ private fun NetworkSourceEditorScreen(
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorItems(
+    passwordStep: Boolean,
     protocol: NetworkLibraryProtocol,
     copy: NetworkSourcesCopy,
     name: String,
@@ -817,95 +924,104 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
     onDomainChange: (String) -> Unit,
     password: String,
     onPasswordChange: (String) -> Unit,
+    nameModifier: Modifier,
+    serverModifier: Modifier,
+    pathModifier: Modifier,
+    passwordModifier: Modifier,
+    passwordEnabled: Boolean,
     probeResult: NetworkProbeResult?,
     onProtocolSelected: (NetworkLibraryProtocol) -> Unit,
 ) {
-    item(key = "protocol") {
-        NetworkProtocolSelector(
-            selected = protocol,
-            onSelected = onProtocolSelected,
-        )
-    }
-    item {
-        EditorTextField(
-            value = name,
-            onValueChange = onNameChange,
-            label = copy.name,
-            leadingIconResId = R.drawable.ic_lucide_server,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        )
-    }
-    item {
-        EditorTextField(
-            value = server,
-            onValueChange = onServerChange,
-            label = if (protocol == NetworkLibraryProtocol.Smb) copy.server else copy.httpsServer,
-            leadingIconResId = R.drawable.ic_about_globe,
-            placeholder = if (protocol == NetworkLibraryProtocol.Smb) "192.168.1.20" else "https://nas.example.com/music",
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-        )
-    }
-    item {
-        EditorTextField(
-            value = path,
-            onValueChange = onPathChange,
-            label = if (protocol == NetworkLibraryProtocol.Smb) copy.sharePath else copy.path,
-            leadingIconResId = R.drawable.ic_lucide_folder,
-            placeholder = if (protocol == NetworkLibraryProtocol.Smb) "Music" else null,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-    }
-    item(key = "sign_in") {
-        Column(
-            modifier = Modifier.padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-            Text(
-                text = copy.signIn,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
+    if (!passwordStep) {
+        item(key = "protocol") {
+            NetworkProtocolSelector(
+                selected = protocol,
+                onSelected = onProtocolSelected,
             )
         }
-    }
-    item {
-        EditorTextField(
-            value = username,
-            onValueChange = onUsernameChange,
-            label = copy.username,
-            leadingIconResId = R.drawable.ic_lucide_user_round,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-    }
-    if (protocol == NetworkLibraryProtocol.Smb) {
         item {
             EditorTextField(
-                value = domain,
-                onValueChange = onDomainChange,
-                label = copy.domainOptional,
-                leadingIconResId = R.drawable.ic_lucide_network,
+                value = name,
+                onValueChange = onNameChange,
+                label = copy.name,
+                leadingIconResId = R.drawable.ic_lucide_server,
+                modifier = nameModifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+        }
+        item {
+            EditorTextField(
+                value = server,
+                onValueChange = onServerChange,
+                label = if (protocol == NetworkLibraryProtocol.Smb) copy.server else copy.httpsServer,
+                leadingIconResId = R.drawable.ic_about_globe,
+                placeholder = if (protocol == NetworkLibraryProtocol.Smb) "192.168.1.20" else "https://nas.example.com/music",
+                modifier = serverModifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            )
+        }
+        item {
+            EditorTextField(
+                value = path,
+                onValueChange = onPathChange,
+                label = if (protocol == NetworkLibraryProtocol.Smb) copy.sharePath else copy.path,
+                leadingIconResId = R.drawable.ic_lucide_folder,
+                placeholder = if (protocol == NetworkLibraryProtocol.Smb) "Music" else null,
+                modifier = pathModifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        }
+        item(key = "sign_in") {
+            Column(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                Text(
+                    text = copy.signIn,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        item {
+            EditorTextField(
+                value = username,
+                onValueChange = onUsernameChange,
+                label = copy.username,
+                leadingIconResId = R.drawable.ic_lucide_user_round,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
         }
-    }
-    item {
-        EditorTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            label = copy.password,
-            leadingIconResId = R.drawable.ic_lucide_key_round,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        )
+        if (protocol == NetworkLibraryProtocol.Smb) {
+            item {
+                EditorTextField(
+                    value = domain,
+                    onValueChange = onDomainChange,
+                    label = copy.domainOptional,
+                    leadingIconResId = R.drawable.ic_lucide_network,
+                    modifier = Modifier.testTag("network_source_domain").fillMaxWidth(),
+                    singleLine = true,
+                )
+            }
+        }
+    } else {
+        item(key = "password") {
+            EditorTextField(
+                value = password,
+                onValueChange = onPasswordChange,
+                label = copy.password,
+                leadingIconResId = R.drawable.ic_lucide_key_round,
+                modifier = passwordModifier.fillMaxWidth(),
+                enabled = passwordEnabled,
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            )
+        }
     }
     probeResult?.let { result ->
         item {
@@ -1156,7 +1272,7 @@ internal fun SettingNavigationRow(
                         .testTag(it)
                 } ?: Modifier,
             ),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(

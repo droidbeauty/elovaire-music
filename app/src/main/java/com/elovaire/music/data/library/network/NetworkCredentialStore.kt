@@ -53,6 +53,11 @@ internal class NetworkCredentialStore(context: Context) {
         return synchronized(lock) {
             val encoded = preferences.getString(key, null)
                 ?: return@synchronized NetworkCredentialReadResult.Missing
+            if (encoded.length > MAX_ENCODED_ENVELOPE_CHARS) {
+                return@synchronized NetworkCredentialReadResult.Corrupt(
+                    NetworkCredentialCorruption.InvalidEnvelope(NetworkCredentialEnvelopeError.TooLarge),
+                )
+            }
             val bytes = try {
                 Base64.decode(encoded, Base64.NO_WRAP)
             } catch (_: IllegalArgumentException) {
@@ -61,9 +66,19 @@ internal class NetworkCredentialStore(context: Context) {
                 )
             }
             val envelope = NetworkCredentialEnvelope.decode(bytes)
-            val (iv, ciphertext, legacy) = when (envelope) {
-                is NetworkCredentialEnvelopeResult.Current -> Triple(envelope.iv, envelope.ciphertext, false)
-                is NetworkCredentialEnvelopeResult.Legacy -> Triple(envelope.iv, envelope.ciphertext, true)
+            val (iv, ciphertext, legacyBinding, allowLegacyBindingFallback) = when (envelope) {
+                is NetworkCredentialEnvelopeResult.Current -> CredentialEnvelopeRead(
+                    iv = envelope.iv,
+                    ciphertext = envelope.ciphertext,
+                    legacyBinding = false,
+                    allowLegacyBindingFallback = envelope.version == 2,
+                )
+                is NetworkCredentialEnvelopeResult.Legacy -> CredentialEnvelopeRead(
+                    iv = envelope.iv,
+                    ciphertext = envelope.ciphertext,
+                    legacyBinding = true,
+                    allowLegacyBindingFallback = false,
+                )
                 is NetworkCredentialEnvelopeResult.Invalid -> {
                     return@synchronized NetworkCredentialReadResult.Corrupt(
                         NetworkCredentialCorruption.InvalidEnvelope(envelope.reason),
@@ -83,29 +98,20 @@ internal class NetworkCredentialStore(context: Context) {
                 iv = iv,
                 ciphertext = ciphertext,
                 keyMaterial = keyMaterial,
-                useLegacyBinding = legacy,
+                useLegacyBinding = legacyBinding,
             )
-            val decrypted = when {
-                firstAttempt is DecryptionResult.Success -> firstAttempt
-                firstAttempt is DecryptionResult.MalformedPayload -> {
-                    return@synchronized NetworkCredentialReadResult.Corrupt(
-                        NetworkCredentialCorruption.MalformedPayload,
-                    )
-                }
-                !legacy -> {
-                    // Version-2 entries created before credentials were bound to the owning
-                    // source used only the credential key as AAD. Read them once, then upgrade
-                    // them in place with source-bound AAD and an embedded owner id.
-                    decrypt(
-                        sourceId = sourceId,
-                        key = key,
-                        iv = iv,
-                        ciphertext = ciphertext,
-                        keyMaterial = keyMaterial,
-                        useLegacyBinding = true,
-                    )
-                }
-                else -> firstAttempt
+            var decrypted = firstAttempt
+            if (firstAttempt is DecryptionResult.AuthenticationFailed && allowLegacyBindingFallback) {
+                // Only version-2 entries predate the explicit AAD-version distinction. New
+                // version-3 ciphertext never retries with key-only AAD after authentication fails.
+                decrypted = decrypt(
+                    sourceId = sourceId,
+                    key = key,
+                    iv = iv,
+                    ciphertext = ciphertext,
+                    keyMaterial = keyMaterial,
+                    useLegacyBinding = true,
+                )
             }
             val available = decrypted as? DecryptionResult.Success
                 ?: return@synchronized NetworkCredentialReadResult.Corrupt(
@@ -122,6 +128,13 @@ internal class NetworkCredentialStore(context: Context) {
             )
         }
     }
+
+    private data class CredentialEnvelopeRead(
+        val iv: ByteArray,
+        val ciphertext: ByteArray,
+        val legacyBinding: Boolean,
+        val allowLegacyBindingFallback: Boolean,
+    )
 
     fun get(sourceId: String, key: String): NetworkCredentials? {
         return (read(sourceId, key) as? NetworkCredentialReadResult.Available)?.credentials
@@ -269,6 +282,7 @@ internal class NetworkCredentialStore(context: Context) {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val MAX_SOURCE_ID_LENGTH = 256
         const val MAX_KEY_LENGTH = 256
+        const val MAX_ENCODED_ENVELOPE_CHARS = ((NetworkCredentialEnvelope.MAX_SIZE + 2) / 3) * 4
     }
 }
 

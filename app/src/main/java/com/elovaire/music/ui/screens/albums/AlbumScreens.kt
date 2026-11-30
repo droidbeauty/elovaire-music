@@ -412,7 +412,7 @@ internal fun AlbumScreen(
         withFrameNanos { }
         allowHeavyAlbumEffects = true
         if (BuildConfig.DEBUG) {
-            Log.d("ElovaireMotion", "AlbumDetail(${album.id}) heavy effects enabled after first frame")
+            Log.d("ElovaireMotion", "AlbumDetail heavy effects enabled after first frame")
         }
     }
     val gradient by rememberArtworkGradient(album.artUri)

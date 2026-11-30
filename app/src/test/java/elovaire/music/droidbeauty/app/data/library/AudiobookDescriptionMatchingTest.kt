@@ -152,8 +152,36 @@ class AudiobookDescriptionMatchingTest {
         assertEquals(2, openLibrary.calls)
     }
 
+    @Test
+    fun disabledOnlineServicesDoNotCallEitherDescriptionProvider() = runBlocking {
+        val google = FakeProvider(AudiobookDescriptionProviderResult.NoMatch)
+        val openLibrary = FakeProvider(AudiobookDescriptionProviderResult.NoMatch)
+        val reader = GoogleBooksAudiobookDescriptionReader(google, openLibrary, onlineServicesEnabled = { false })
+        val book = Audiobook("book", "The Hobbit", "J. R. R. Tolkien", null, 1L, emptyList())
+
+        assertNull(reader.description(book))
+        assertEquals(0, google.calls)
+        assertEquals(0, openLibrary.calls)
+    }
+
+    @Test
+    fun disablingOnlineServicesAfterPrimaryLookupPreventsFallbackAndCaching() = runBlocking {
+        var enabled = true
+        val google = FakeProvider(AudiobookDescriptionProviderResult.NoMatch) { enabled = false }
+        val openLibrary = FakeProvider(AudiobookDescriptionProviderResult.Found("late fallback"))
+        val reader = GoogleBooksAudiobookDescriptionReader(google, openLibrary, onlineServicesEnabled = { enabled })
+        val book = Audiobook("book", "The Hobbit", "J. R. R. Tolkien", null, 1L, emptyList())
+
+        assertNull(reader.description(book))
+        enabled = true
+        assertNull(reader.description(book))
+        assertEquals(2, google.calls)
+        assertEquals(0, openLibrary.calls)
+    }
+
     private class FakeProvider(
         private val result: AudiobookDescriptionProviderResult,
+        private val afterLookup: () -> Unit = {},
     ) : AudiobookDescriptionProvider {
         var calls: Int = 0
             private set
@@ -163,6 +191,7 @@ class AudiobookDescriptionMatchingTest {
         override suspend fun lookup(metadata: AudiobookLookupMetadata): AudiobookDescriptionProviderResult {
             calls += 1
             lastMetadata = metadata
+            afterLookup()
             return result
         }
     }

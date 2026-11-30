@@ -8,6 +8,7 @@ import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
@@ -715,16 +716,16 @@ internal class RoomUserDataStore(
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: SQLException) {
-            Log.e(TAG, "User-data recovery snapshot could not be restored.", failure)
+            Log.e(TAG, safePrivacyFailureMessage("User-data recovery snapshot could not be restored.", failure))
             false
         } catch (failure: IllegalStateException) {
-            Log.e(TAG, "User-data recovery snapshot could not be restored.", failure)
+            Log.e(TAG, safePrivacyFailureMessage("User-data recovery snapshot could not be restored.", failure))
             false
         }
     }
 
     private fun onMigrationFailure(legacy: UserDataSnapshot, failure: RuntimeException): Nothing {
-        Log.e(TAG, "User-data migration failed; legacy data remains available for retry.", failure)
+        Log.e(TAG, safePrivacyFailureMessage("User-data migration failed; legacy data remains available for retry.", failure))
         publishSnapshot(legacy)
         throw failure
     }
@@ -876,11 +877,11 @@ internal class RoomUserDataStore(
                 throw failure
             } catch (failure: java.io.IOException) {
                 if (recoveryWriteFailureReported.compareAndSet(false, true)) {
-                    Log.w(TAG, "User-data recovery snapshot write failed.", failure)
+                    Log.w(TAG, safePrivacyFailureMessage("User-data recovery snapshot write failed.", failure))
                 }
             } catch (failure: RuntimeException) {
                 if (recoveryWriteFailureReported.compareAndSet(false, true)) {
-                    Log.w(TAG, "User-data recovery snapshot write failed.", failure)
+                    Log.w(TAG, safePrivacyFailureMessage("User-data recovery snapshot write failed.", failure))
                 }
             }
         }
@@ -1049,15 +1050,15 @@ internal class RoomUserDataStore(
             throw failure
         } catch (failure: SQLException) {
             if (!committed) publishSnapshot(previousSnapshot)
-            Log.e(TAG, "User-data operation failed: ${operation.name}.", failure)
+            Log.e(TAG, safePrivacyFailureMessage("User-data operation failed: ${operation.name}.", failure))
             operation.completion?.complete(PlaylistMutationResult.Failure("Database operation failed.", failure))
         } catch (failure: RuntimeException) {
             if (!committed) publishSnapshot(previousSnapshot)
-            Log.e(TAG, "User-data operation failed: ${operation.name}.", failure)
+            Log.e(TAG, safePrivacyFailureMessage("User-data operation failed: ${operation.name}.", failure))
             operation.completion?.complete(PlaylistMutationResult.Failure("User-data operation failed.", failure))
         } catch (failure: Error) {
             if (!committed) publishSnapshot(previousSnapshot)
-            Log.e(TAG, "User-data actor encountered an unrecoverable operation failure: ${operation.name}.", failure)
+            Log.e(TAG, safePrivacyFailureMessage("User-data actor encountered an unrecoverable operation failure: ${operation.name}.", failure))
             operation.completion?.complete(PlaylistMutationResult.Failure("User-data actor failed.", failure))
             throw failure
         } finally {
@@ -1083,7 +1084,7 @@ internal class RoomUserDataStore(
         actorFailure.compareAndSet(null, failure)
         lifecycle.set(StoreLifecycle.Failed)
         _userDataReadiness.value = UserDataReadiness.Degraded
-        Log.e(TAG, "User-data actor stopped; rejecting future operations.", failure)
+        Log.e(TAG, safePrivacyFailureMessage("User-data actor stopped; rejecting future operations.", failure))
         synchronized(submissionLock) {
             operations.close()
             rejectPendingOperationsLocked()

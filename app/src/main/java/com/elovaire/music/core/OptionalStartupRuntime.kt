@@ -37,7 +37,7 @@ internal class OptionalStartupRuntime(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: RuntimeException) {
-                Log.w(TAG, "Optional startup work deferred after playback startup", failure)
+                Log.w(TAG, safePrivacyFailureMessage("Optional startup work deferred after playback startup", failure))
                 backgroundWorkPolicy.setOptionalStartupSuppressed(true)
             }
         }

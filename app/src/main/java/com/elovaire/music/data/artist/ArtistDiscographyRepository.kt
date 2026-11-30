@@ -4,6 +4,7 @@ import android.content.Context
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
+import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
@@ -56,6 +57,7 @@ internal class CachedArtistDiscographyReader(
     private val transport: BoundedHttpTransport,
     private val clock: AppClock = AndroidAppClock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val onlineServicesEnabled: () -> Boolean = { true },
 ) : ArtistDiscographyReader {
     private data class CacheEntry(
         val result: ArtistDiscographyResult,
@@ -66,7 +68,11 @@ internal class CachedArtistDiscographyReader(
     private val cacheLock = Any()
     private val memoryCache = mutableMapOf<String, CacheEntry>()
     private val requestMutex = Mutex()
-    private val client = MusicBrainzArtistDiscographyClient(transport, ::waitForMusicBrainzSlot)
+    private val client = MusicBrainzArtistDiscographyClient(
+        transport = transport,
+        onlineServicesEnabled = onlineServicesEnabled,
+        beforeMusicBrainzRequest = ::waitForMusicBrainzSlot,
+    )
     private var lastRequestStartedAtMs: Long? = null
 
     override suspend fun discography(artistName: String): ArtistDiscographyResult {
@@ -78,7 +84,9 @@ internal class CachedArtistDiscographyReader(
 
         return requestMutex.withLock {
             cachedResult(normalizedArtist)?.let { return@withLock it }
+            if (!onlineServicesEnabled()) return@withLock ArtistDiscographyResult.Unavailable
             val result = client.lookup(safeArtistName)
+            if (!onlineServicesEnabled()) return@withLock ArtistDiscographyResult.Unavailable
             when (result) {
                 is ArtistDiscographyResult.Found,
                 ArtistDiscographyResult.NotFound,
@@ -241,6 +249,7 @@ internal class CachedArtistDiscographyReader(
 
 internal class MusicBrainzArtistDiscographyClient(
     private val transport: BoundedHttpTransport,
+    private val onlineServicesEnabled: () -> Boolean = { true },
     private val beforeMusicBrainzRequest: suspend () -> Unit,
 ) {
     suspend fun lookup(artistName: String): ArtistDiscographyResult {
@@ -427,13 +436,25 @@ internal class MusicBrainzArtistDiscographyClient(
 
     private suspend fun json(url: String, headers: Map<String, String>, retryBusy: Boolean = false): JSONObject? {
         return try {
-            var response = transport.get(url, headers, MAX_RESPONSE_BYTES)
+            if (!onlineServicesEnabled()) return null
+            var response = transport.get(
+                url,
+                headers,
+                MAX_RESPONSE_BYTES,
+                urlPolicy = PublicServiceUrlPolicy::artistMetadata,
+            )
             if (retryBusy && (response.statusCode == 429 || response.statusCode == 503)) {
                 val retryDelay = response.retryAfterMs ?: 1_500L
                 if (retryDelay > 5_000L) return null
                 delay(retryDelay.coerceAtLeast(1_100L))
+                if (!onlineServicesEnabled()) return null
                 beforeMusicBrainzRequest()
-                response = transport.get(url, headers, MAX_RESPONSE_BYTES)
+                response = transport.get(
+                    url,
+                    headers,
+                    MAX_RESPONSE_BYTES,
+                    urlPolicy = PublicServiceUrlPolicy::artistMetadata,
+                )
             }
             if (response.statusCode !in 200..299) return null
             JSONObject(response.body.toString(StandardCharsets.UTF_8))

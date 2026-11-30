@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.util.Log
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.data.library.LibraryNetworkController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -66,7 +67,7 @@ internal class NetworkLibraryBackend(
                     val registry = registryProvider()
                     registry.start()
                     recoverNetworkEditsOnChanges(registry.recoveryGeneration, recoverNetworkEdits) { failure ->
-                        Log.w(TAG, "Network edit recovery will retry when connectivity changes.", failure)
+                        Log.w(TAG, safePrivacyFailureMessage("Network edit recovery will retry when connectivity changes.", failure))
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -126,7 +127,7 @@ internal class NetworkLibraryBackend(
             servicesStarted = false
             servicesJob = null
         }
-        Log.w(TAG, "Network services could not start; retrying later.", failure)
+        Log.w(TAG, safePrivacyFailureMessage("Network services could not start; retrying later.", failure))
     }
 
     private fun refreshLibrary(sourceId: String, forceRefresh: Boolean) {

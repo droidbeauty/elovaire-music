@@ -105,7 +105,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.audiobookSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
 import elovaire.music.droidbeauty.app.ui.i18n.settingsAccessibilityCopy
-import elovaire.music.droidbeauty.app.ui.i18n.initialConfigurationCopy
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePillActionMotion
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
@@ -136,7 +135,6 @@ internal fun SettingsScreen(
     libraryContentRevision: String,
     volumeNormalizationEnabled: Boolean,
     onlineLyricsEnabled: Boolean,
-    onlineServicesEnabled: Boolean,
     crossfadeDurationMs: Long,
     crossfadeSilenceThresholdDb: Float,
     upscalerSettings: UpscalerSettings,
@@ -149,7 +147,6 @@ internal fun SettingsScreen(
     onAppLanguageSelected: (AppLanguage) -> Unit,
     onVolumeNormalizationChanged: (Boolean) -> Unit,
     onOnlineLyricsChanged: (Boolean) -> Unit,
-    onOnlineServicesChanged: (Boolean) -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenCrossfade: () -> Unit,
     onOpenUpscaler: () -> Unit,
@@ -434,8 +431,6 @@ internal fun SettingsScreen(
             item {
                 ModuleCard {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        val onlineServicesCopy = initialConfigurationCopy(appLanguage)
-                        SettingToggleRow(title = onlineServicesCopy.onlineServicesTitle, subtitle = onlineServicesCopy.onlineServicesMessage, enabled = onlineServicesEnabled, onEnabledChanged = onOnlineServicesChanged, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
                         SettingToggleRow(title = copy.onlineLyricsTitle, subtitle = copy.onlineLyricsSubtitle, enabled = onlineLyricsEnabled, onEnabledChanged = onOnlineLyricsChanged, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
                         SettingActionRow(title = copy.checkForUpdatesTitle, subtitle = copy.checkForUpdatesSubtitle, actionLabel = updateActionLabel(updateState, appLanguage), actionIconResId = R.drawable.ic_lucide_refresh_cw, enabled = !updateState.isChecking && !updateState.isDownloading && !updateState.isInstalling, onAction = { if (updateState.availableRelease == null) updateController.checkForUpdates(force = true) else updateController.startUpdate() }, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
                         SettingNavigationRow(title = privacyPolicyCopy(appLanguage).title, subtitle = privacyPolicySettingsSubtitle(appLanguage), onClick = onOpenPrivacyPolicy, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), testTag = "settings_privacy_policy")

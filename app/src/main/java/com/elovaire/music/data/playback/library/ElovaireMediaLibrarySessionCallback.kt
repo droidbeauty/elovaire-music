@@ -48,6 +48,19 @@ internal class ElovaireMediaLibrarySessionCallback(
     private val playerExecutor = Executor { command ->
         if (!playerHandler.post(command)) throw RejectedExecutionException("Player looper is unavailable")
     }
+
+    override fun onConnectAsync(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaSession.ConnectionResult> =
+        Futures.immediateFuture(
+            if (MediaLibraryControllerPolicy.allows(controller)) {
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).build()
+            } else {
+                MediaSession.ConnectionResult.reject()
+            },
+        )
+
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
@@ -394,6 +407,17 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         this.delegate = delegate
     }
 
+    override fun onConnectAsync(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaSession.ConnectionResult> {
+        if (!MediaLibraryControllerPolicy.allows(controller)) {
+            return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+        }
+        return delegate?.onConnectAsync(session, controller)
+            ?: Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+    }
+
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
@@ -473,6 +497,13 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
     ): Boolean {
         return delegate?.onMediaButtonEvent(session, controllerInfo, intent) ?: false
     }
+}
+
+@OptIn(UnstableApi::class)
+internal object MediaLibraryControllerPolicy {
+    fun allows(controller: MediaSession.ControllerInfo): Boolean = allows(controller.isTrusted)
+
+    fun allows(isTrusted: Boolean): Boolean = isTrusted
 }
 
 @OptIn(UnstableApi::class)

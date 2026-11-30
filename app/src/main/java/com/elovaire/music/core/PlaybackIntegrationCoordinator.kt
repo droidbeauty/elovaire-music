@@ -94,7 +94,7 @@ internal class PlaybackIntegrationCoordinator(
             } catch (failure: RuntimeException) {
                 if (lastSubmittedSessionKey == pending.key) lastSubmittedSessionKey = null
                 lastSessionWriteFailure = failure
-                Log.w(TAG, "Playback session checkpoint failed.", failure)
+                Log.w(TAG, safePrivacyFailureMessage("Playback session checkpoint failed.", failure))
             }
         }
     }
@@ -295,7 +295,7 @@ internal class PlaybackIntegrationCoordinator(
             throw cancelled
         } catch (failure: RuntimeException) {
             restorationState = SessionRestorationState.RetryableFailure
-            Log.w(TAG, "Playback session restoration will be retried.", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Playback session restoration will be retried.", failure))
         }
     }
 

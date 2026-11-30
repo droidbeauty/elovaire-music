@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.OperationIdGenerator
 import elovaire.music.droidbeauty.app.core.UuidOperationIdGenerator
 import elovaire.music.droidbeauty.app.data.library.AudiobookCatalog
@@ -222,7 +223,7 @@ internal class AudiobookTagEditorViewModel(
                         ).recalculateFlags()
                     }
                 } else {
-                    Log.w("AudiobookTagEditor", "Unable to save audiobook tags", throwable)
+                    Log.w("AudiobookTagEditor", safePrivacyFailureMessage("Unable to save audiobook tags", throwable))
                     finishFailure("Unable to save audiobook tags")
                 }
             }

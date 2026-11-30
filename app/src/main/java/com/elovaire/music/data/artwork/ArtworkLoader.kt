@@ -15,7 +15,6 @@ import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
-import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -253,11 +252,7 @@ private fun decodeBitmapStream(
     resourceTracker: BackendResourceTracker,
 ): Bitmap? {
     return runCatching {
-        if (uri.scheme == "https") {
-            return@runCatching downloadRemoteArtwork(uri, resourceTracker)?.let { bytes ->
-                decodeArtworkBytes(bytes, targetSize.widthPx, purpose)
-            }
-        }
+        if (uri.scheme.equals("https", ignoreCase = true)) return@runCatching null
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         openArtworkInputStream(context, uri)?.use { inputStream ->
             BitmapFactory.decodeStream(inputStream, null, options)
@@ -268,23 +263,6 @@ private fun decodeBitmapStream(
             BitmapFactory.decodeStream(inputStream, null, sampledOptions)
         }
     }.getOrNull()
-}
-
-private fun downloadRemoteArtwork(uri: Uri, resourceTracker: BackendResourceTracker): ByteArray? {
-    val response = ElovaireTrace.section("artwork_remote_fetch") {
-        runCatching {
-            BoundedHttpTransport(
-                connectTimeoutMs = REMOTE_ARTWORK_CONNECT_TIMEOUT_MS,
-                readTimeoutMs = REMOTE_ARTWORK_READ_TIMEOUT_MS,
-                resourceTracker = resourceTracker,
-            ).getBlocking(
-                rawUrl = uri.toString(),
-                headers = mapOf("Accept" to "image/*"),
-                maxBytes = MAX_REMOTE_ARTWORK_BYTES,
-            )
-        }.getOrNull()
-    } ?: return null
-    return response.body.takeIf { response.statusCode in 200..299 && it.isNotEmpty() }
 }
 
 private fun openArtworkInputStream(context: Context, uri: Uri): InputStream? {
@@ -327,9 +305,6 @@ private const val MAX_ENCODED_ARTWORK_BYTES = 16 * 1024 * 1024
 private const val MAX_MEDIA_SESSION_ARTWORK_BYTES = 2 * 1024 * 1024
 private const val MAX_ARTWORK_DIMENSION = 8_192
 private const val MAX_ARTWORK_PIXELS = 40_000_000L
-private const val MAX_REMOTE_ARTWORK_BYTES = 2 * 1024 * 1024
-private const val REMOTE_ARTWORK_CONNECT_TIMEOUT_MS = 5_000
-private const val REMOTE_ARTWORK_READ_TIMEOUT_MS = 5_000
 private val AUDIO_FILE_EXTENSIONS = setOf(
     ".aac",
     ".flac",

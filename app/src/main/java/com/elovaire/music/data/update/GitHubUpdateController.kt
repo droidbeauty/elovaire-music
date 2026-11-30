@@ -65,6 +65,8 @@ internal class GitHubUpdateController(
     override val isSupported: Boolean = true
     private val started = AtomicBoolean(false)
     private val released = AtomicBoolean(false)
+    private val updateDownloadLock = Any()
+    private var updateDownloadGeneration = 0L
     private var foregroundJob: Job? = null
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
@@ -179,6 +181,7 @@ internal class GitHubUpdateController(
         if (released.get() || downloadJob?.isActive == true) return
         if (!backgroundWorkPolicy.canStart(AppWorkKind.UserInitiatedLongTransfer, userInitiated = true)) return
         val release = _uiState.value.availableRelease ?: return
+        val downloadGeneration = synchronized(updateDownloadLock) { ++updateDownloadGeneration }
         downloadJob = scope.launch {
             val existing = pendingInstallApk?.takeIf { it.isFile && it.name == release.assetFileName }
             val apk = if (existing != null) {
@@ -186,7 +189,9 @@ internal class GitHubUpdateController(
                 existing
             } else {
                 _uiState.update { it.copy(isDownloading = true, isInstalling = false, installPermissionRequired = false, downloadProgress = 0f, errorMessage = null) }
-                runCatching { withContext(Dispatchers.IO) { downloadReleaseApk(release) } }.getOrElse { failure ->
+                runCatching {
+                    withContext(Dispatchers.IO) { downloadReleaseApk(release, downloadGeneration) }
+                }.getOrElse { failure ->
                     if (failure is CancellationException) throw failure
                     reportFailure(failure, "Update download failed")
                     return@launch
@@ -243,6 +248,7 @@ internal class GitHubUpdateController(
 
     override fun release() {
         if (!released.compareAndSet(false, true)) return
+        invalidateDownloadGeneration()
         foregroundJob?.cancel()
         checkJob?.cancel()
         downloadJob?.cancel()
@@ -252,21 +258,25 @@ internal class GitHubUpdateController(
     }
 
     private fun cancelDownload() {
+        invalidateDownloadGeneration()
         downloadJob?.cancel()
         downloadJob = null
         _uiState.update { it.copy(isDownloading = false, downloadProgress = null) }
     }
 
-    private suspend fun downloadReleaseApk(release: AppReleaseInfo): File {
+    private suspend fun downloadReleaseApk(release: AppReleaseInfo, generation: Long): File {
         val directory = updatesDirectory().apply { mkdirs() }
         require(AppUpdateIntegrity.isSafeApkFileName(release.assetFileName)) { "Update asset name is invalid" }
         val target = File(directory, release.assetFileName)
-        val part = File(directory, "${release.assetFileName}.part")
-        part.delete()
-        target.delete()
+        val part = AppUpdateIntegrity.createTemporaryDownloadFile(directory)
         var completed = false
+        var committed = false
         try {
-            withTrustedConnection(release.downloadUrl, "application/vnd.android.package-archive") { connection ->
+            withTrustedConnection(
+                release.downloadUrl,
+                "application/vnd.android.package-archive",
+                urlPolicy = { url -> isTrustedReleaseAssetUrl(url, release.tagName, release.assetFileName) },
+            ) { connection, deadlineNanos ->
                 if (connection.responseCode !in 200..299) error("Update download failed")
                 val expectedLength = connection.contentLengthLong.takeIf { it > 0L }
                 val downloadLimit = AppUpdateIntegrity.downloadLimit(expectedLength, release.assetSizeBytes)
@@ -277,7 +287,12 @@ internal class GitHubUpdateController(
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
                             currentCoroutineContext().ensureActive()
-                            val count = input.readWithProgress(buffer)
+                            val count = input.readWithProgress(buffer) {
+                                connection.readTimeout = minOf(
+                                    UPDATE_READ_TIMEOUT_MS,
+                                    remainingHttpTimeoutMs(deadlineNanos, System.nanoTime()),
+                                )
+                            }
                             if (count < 0) break
                             copied = AppUpdateIntegrity.checkedDownloadedByteCount(copied, count, downloadLimit)
                             output.write(buffer, 0, count)
@@ -290,18 +305,25 @@ internal class GitHubUpdateController(
                 }
                 if (copied <= 0L || (expectedLength != null && copied != expectedLength)) error("Downloaded update is incomplete")
             }
-            if (!part.renameTo(target)) {
-                part.copyTo(target, overwrite = true)
-                part.delete()
+            val verifiedLength = part.length()
+            release.assetSizeBytes?.let { require(verifiedLength == it) { "Downloaded update is incomplete" } }
+            verifyDownloadedApk(part, release)
+            val coroutineContext = currentCoroutineContext()
+            synchronized(updateDownloadLock) {
+                coroutineContext.ensureActive()
+                if (generation != updateDownloadGeneration) {
+                    throw CancellationException("Update download was superseded")
+                }
+                AppUpdateIntegrity.commitVerifiedDownload(part, target)
+                committed = true
             }
-            release.assetSizeBytes?.let { require(target.length() == it) { "Downloaded update is incomplete" } }
-            verifyDownloadedApk(target, release)
+            require(target.length() == verifiedLength) { "Downloaded update is incomplete" }
             completed = true
             return target
         } finally {
             if (!completed) {
                 part.delete()
-                target.delete()
+                if (committed) target.delete()
             }
         }
     }
@@ -326,7 +348,11 @@ internal class GitHubUpdateController(
                     "User-Agent" to "Elovaire/${BuildConfig.VERSION_NAME}",
                 ),
                 maxBytes = MAX_CHECKSUM_TEXT_CHARS,
-                urlPolicy = ::isTrustedUpdateUrl,
+                allowCrossOriginRedirect = true,
+                urlPolicy = { candidate ->
+                    isTrustedReleaseAssetUrl(candidate, release.tagName, "${release.assetFileName}.sha256") ||
+                        isTrustedReleaseAssetUrl(candidate, release.tagName, "${release.assetFileName}.sha256sum")
+                },
             )
             if (response.statusCode !in 200..299) error("Unable to verify update")
             AppUpdateIntegrity.expectedSha256(
@@ -347,15 +373,23 @@ internal class GitHubUpdateController(
             BuildConfig.APPLICATION_ID,
             PackageManager.GET_SIGNING_CERTIFICATES,
         )
-        val installedDigests = signerDigests(installed)
-        require(installedDigests.isNotEmpty() && signerDigests(packageInfo).containsAll(installedDigests)) {
+        val installedSigning = installed.signingInfo ?: error("Installed app signing information is unavailable")
+        val candidateSigning = packageInfo.signingInfo ?: error("Downloaded app signing information is unavailable")
+        require(
+            isUpdateSignerTrusted(
+                installedCurrentSigners = signatureDigests(installedSigning.apkContentsSigners),
+                candidateCurrentSigners = signatureDigests(candidateSigning.apkContentsSigners),
+                candidateSigningHistory = signatureDigests(candidateSigning.signingCertificateHistory),
+                installedHasMultipleSigners = installedSigning.hasMultipleSigners(),
+                candidateHasMultipleSigners = candidateSigning.hasMultipleSigners(),
+            ),
+        ) {
             "Downloaded update is signed by an unknown certificate"
         }
     }
 
-    private fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
-        val signatures = info.signingInfo?.apkContentsSigners?.toList().orEmpty()
-        return signatures.map { signature ->
+    private fun signatureDigests(signatures: Array<android.content.pm.Signature>?): Set<String> {
+        return signatures.orEmpty().map { signature ->
             MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { byte -> "%02x".format(byte) }
         }.toSet()
     }
@@ -556,10 +590,22 @@ internal class GitHubUpdateController(
     private fun cleanupStagedFiles() {
         val keep = pendingInstallApk?.canonicalFile
             ?: installHandoff?.let { File(updatesDirectory(), it.fileName).canonicalFile }
+        val nowMs = clock.wallTimeMs()
         updatesDirectory().listFiles().orEmpty().forEach { file ->
-            if (file.canonicalFile == keep) return@forEach
-            if (file.extension.equals("part", true) || file.extension.equals("apk", true)) file.delete()
+            if (AppUpdateIntegrity.shouldDeleteStagedFile(
+                    file = file,
+                    keepPath = keep?.canonicalPath,
+                    nowMs = nowMs,
+                    maxAgeMs = INSTALL_HANDOFF_MAX_AGE_MS,
+                )
+            ) {
+                file.delete()
+            }
         }
+    }
+
+    private fun invalidateDownloadGeneration() {
+        synchronized(updateDownloadLock) { updateDownloadGeneration++ }
     }
 
     private fun updatesDirectory(): File = File(appContext.filesDir, "updates")
@@ -655,19 +701,26 @@ private object GitHubReleaseClient {
         val assetSize = asset.optLong("size", -1L).takeIf { it > 0L }
         if (assetSize != null && assetSize > AppUpdateIntegrity.MAX_APK_BYTES) return null
         val version = AppVersionPolicy.resolve(tag, name, assetName).takeIf { it.isNotBlank() } ?: return null
-        val downloadUrl = asset.optString("browser_download_url").takeIf(::isTrustedDownloadUrl) ?: return null
+        val downloadUrl = asset.optString("browser_download_url")
+            .takeIf { isReleaseAssetUrl(it, tag, assetName) }
+            ?: return null
         val checksumAsset = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
             .firstOrNull { item ->
                 val itemName = item.optString("name").lowercase(Locale.ROOT)
                 (itemName.endsWith(".sha256") || itemName.endsWith(".sha256sum")) && itemName.contains(assetName.lowercase(Locale.ROOT))
             }
+            ?.takeIf { item ->
+                val checksumName = item.optString("name")
+                (checksumName == "$assetName.sha256" || checksumName == "$assetName.sha256sum") &&
+                    isReleaseAssetUrl(item.optString("browser_download_url"), tag, checksumName)
+            }
         val digest = asset.optString("digest").removePrefix("sha256:").takeIf { AppUpdateIntegrity.verifyDigestShape(it) }
-        val pageUrl = json.optString("html_url").takeIf(::isTrustedReleasePageUrl) ?: return null
+        val pageUrl = json.optString("html_url").takeIf { isTrustedReleasePageUrl(it, tag) } ?: return null
         return AppReleaseInfo(
             versionName = version,
             tagName = tag,
             downloadUrl = downloadUrl,
-            checksumUrl = checksumAsset?.optString("browser_download_url")?.takeIf(::isTrustedDownloadUrl),
+            checksumUrl = checksumAsset?.optString("browser_download_url"),
             checksumSha256 = digest,
             assetSizeBytes = assetSize,
             notes = json.optString("body").take(MAX_RELEASE_METADATA_BYTES),
@@ -691,7 +744,7 @@ private object GitHubReleaseClient {
                 "X-GitHub-Api-Version" to "2026-03-10",
             ),
             maxBytes = maxBytes,
-            urlPolicy = ::isTrustedUpdateUrl,
+            urlPolicy = ::isTrustedUpdateMetadataUrl,
         )
         if (response.statusCode !in 200..299) error("GitHub update check failed")
         return response.body.toString(Charsets.UTF_8)
@@ -705,18 +758,26 @@ private object GitHubReleaseClient {
 private suspend fun <T> withTrustedConnection(
     rawUrl: String,
     accept: String,
-    block: suspend (HttpURLConnection) -> T,
+    urlPolicy: (URL) -> Boolean,
+    block: suspend (HttpURLConnection, Long) -> T,
 ): T {
     TrafficStats.setThreadStatsTag(UPDATE_NETWORK_TAG)
     try {
+        val deadlineNanos = System.nanoTime() + APK_DOWNLOAD_TOTAL_TIMEOUT_MS * NANOS_PER_MILLISECOND
         var current = rawUrl
         repeat(4) { attempt ->
             val url = URL(current)
-            require(isTrustedUpdateUrl(url)) { "Update source is invalid" }
+            require(urlPolicy(url)) { "Update source is invalid" }
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 12_000
-                readTimeout = 12_000
+                connectTimeout = minOf(
+                    UPDATE_CONNECT_TIMEOUT_MS,
+                    remainingHttpTimeoutMs(deadlineNanos, System.nanoTime()),
+                )
+                readTimeout = minOf(
+                    UPDATE_READ_TIMEOUT_MS,
+                    remainingHttpTimeoutMs(deadlineNanos, System.nanoTime()),
+                )
                 instanceFollowRedirects = false
                 setRequestProperty("Accept", accept)
                 setRequestProperty("User-Agent", "Elovaire/${elovaire.music.droidbeauty.app.BuildConfig.VERSION_NAME}")
@@ -724,12 +785,16 @@ private suspend fun <T> withTrustedConnection(
             }
             try {
                 connection.connect()
+                connection.readTimeout = minOf(
+                    UPDATE_READ_TIMEOUT_MS,
+                    remainingHttpTimeoutMs(deadlineNanos, System.nanoTime()),
+                )
                 if (connection.responseCode in 300..399) {
                     val location = connection.getHeaderField("Location") ?: error("Update source redirect is invalid")
                     current = URL(url, location).toString()
                     if (attempt == 3) error("Too many update redirects")
                 } else {
-                    return block(connection)
+                    return block(connection, deadlineNanos)
                 }
             } finally {
                 connection.disconnect()
@@ -741,17 +806,52 @@ private suspend fun <T> withTrustedConnection(
     }
 }
 
-private fun isTrustedUpdateUrl(url: URL): Boolean {
-    if (url.protocol != "https" || url.userInfo != null || (url.port != -1 && url.port != 443)) return false
-    val host = url.host.lowercase(Locale.ROOT)
-    return host in TRUSTED_UPDATE_HOSTS
+internal fun isTrustedUpdateMetadataUrl(url: URL): Boolean {
+    if (!isStrictGitHubUrl(url)) return false
+    val path = decodedPath(url)
+    return url.host.equals("api.github.com", ignoreCase = true) &&
+        (path == RELEASE_LATEST_PATH || path == RELEASES_LIST_PATH)
 }
 
-private fun isTrustedDownloadUrl(raw: String): Boolean = runCatching { isTrustedUpdateUrl(URL(raw)) }.getOrDefault(false)
-private fun isTrustedReleasePageUrl(raw: String): Boolean = runCatching {
-    val url = URL(raw)
-    url.protocol == "https" && url.host.equals("github.com", ignoreCase = true) && url.path.contains("/releases/")
+internal fun isReleaseAssetUrl(raw: String, tag: String, fileName: String): Boolean = runCatching {
+    isTrustedReleaseAssetUrl(URL(raw), tag, fileName)
 }.getOrDefault(false)
+
+internal fun isTrustedReleaseAssetUrl(url: URL, tag: String, fileName: String): Boolean {
+    if (!isStrictGitHubUrl(url) || !isSafeReleasePathSegment(tag) || !isSafeReleasePathSegment(fileName)) return false
+    val expectedPath = "$RELEASE_ASSET_PREFIX/$tag/$fileName"
+    return if (url.host.equals("github.com", ignoreCase = true)) {
+        decodedPath(url) == expectedPath
+    } else {
+        url.host.lowercase(Locale.ROOT) in RELEASE_ASSET_CDN_HOSTS &&
+            decodedPath(url)?.let(::hasSafePathSegments) == true
+    }
+}
+
+internal fun isTrustedReleasePageUrl(raw: String, expectedTag: String): Boolean = runCatching {
+    val url = URL(raw)
+    isStrictGitHubUrl(url) &&
+        url.host.equals("github.com", ignoreCase = true) &&
+        isSafeReleasePathSegment(expectedTag) &&
+        decodedPath(url) == "$RELEASE_PAGE_PREFIX/$expectedTag"
+}.getOrDefault(false)
+
+private fun isStrictGitHubUrl(url: URL): Boolean = runCatching {
+    val uri = java.net.URI(url.toExternalForm())
+    url.protocol.equals("https", ignoreCase = true) &&
+        uri.rawUserInfo == null && uri.rawFragment == null &&
+        (url.port == -1 || url.port == 443) &&
+        url.host.lowercase(Locale.ROOT) in TRUSTED_UPDATE_HOSTS &&
+        url.toExternalForm().none { it.isISOControl() || it.isWhitespace() }
+}.getOrDefault(false)
+
+private fun decodedPath(url: URL): String? = runCatching { java.net.URI(url.toExternalForm()).path }.getOrNull()
+
+private fun hasSafePathSegments(path: String): Boolean =
+    path.startsWith("/") && path.split('/').none { it == "." || it == ".." || '\\' in it }
+
+private fun isSafeReleasePathSegment(value: String): Boolean =
+    value.matches(RELEASE_PATH_SEGMENT) && value != "." && value != ".."
 
 private fun AppUpdateIntegrity.verifyDigestShape(value: String): Boolean = value.matches(Regex("(?i)[a-f0-9]{64}"))
 
@@ -762,5 +862,19 @@ private val TRUSTED_UPDATE_HOSTS = setOf(
     "release-assets.githubusercontent.com",
     "github-releases.githubusercontent.com",
 )
+private val RELEASE_ASSET_CDN_HOSTS = setOf(
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "github-releases.githubusercontent.com",
+)
+private const val RELEASE_LATEST_PATH = "/repos/droidbeauty/elovaire-music/releases/latest"
+private const val RELEASES_LIST_PATH = "/repos/droidbeauty/elovaire-music/releases"
+private const val RELEASE_ASSET_PREFIX = "/droidbeauty/elovaire-music/releases/download"
+private const val RELEASE_PAGE_PREFIX = "/droidbeauty/elovaire-music/releases/tag"
+private val RELEASE_PATH_SEGMENT = Regex("[A-Za-z0-9][A-Za-z0-9._+-]{0,159}")
 
 private const val UPDATE_NETWORK_TAG = 0x454C
+private const val UPDATE_CONNECT_TIMEOUT_MS = 12_000
+private const val UPDATE_READ_TIMEOUT_MS = 12_000
+private const val APK_DOWNLOAD_TOTAL_TIMEOUT_MS = 10 * 60 * 1_000L
+private const val NANOS_PER_MILLISECOND = 1_000_000L

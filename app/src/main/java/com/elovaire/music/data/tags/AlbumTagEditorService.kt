@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import elovaire.music.droidbeauty.app.BuildConfig
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatDetector
 import elovaire.music.droidbeauty.app.data.audio.DetectedAudioFormat
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
@@ -267,7 +268,8 @@ internal class AlbumTagEditorService(
         )
         if (AudioFormatPolicy.tagWriteSupport(detectedFormat, song.fileName) != TagWriteSupport.Safe) {
             val capability = AudioFormatPolicy.capabilityForFileName(song.fileName)
-            logDebug("Skipped unsafe tag write for ${song.fileName}: ${capability?.notes ?: "unknown format"}")
+            val extension = song.fileName.substringAfterLast('.', "unknown").take(12)
+            logDebug("Skipped unsafe tag write extension=$extension reason=${capability?.notes ?: "unknown format"}")
             mutationId?.let {
                 mediaMutationJournal.mark(it, MediaMutationStatus.Failed, "Unsupported tag write format")
             }
@@ -294,7 +296,7 @@ internal class AlbumTagEditorService(
             )
         }
         if (trackEdit == null) {
-            logDebug("Missing per-track edit row for songId=${song.id}; applying album-level values only.")
+            logDebug("Missing per-track edit row; applying album-level values only.")
         }
         val effectiveTrack = EffectiveTrackEdit.from(song, trackEdit)
         val expected = expectedTagValues(request, trackEdit, effectiveTrack)
@@ -357,7 +359,7 @@ internal class AlbumTagEditorService(
                     discNumber = trackEdit?.let { effectiveTrack.discNumber } ?: song.discNumber,
                     metadataResolved = true,
                 )
-                logDebug("Completed songId=${song.id} authority=${song.uri.authority.orEmpty()}")
+                logDebug("Tag write completed")
                 SingleTagEditResult(editedSong = editedSong)
             }
             is VerifiedMediaFileMutationResult.Failure -> mapTransactionFailure(
@@ -438,7 +440,7 @@ internal class AlbumTagEditorService(
                 ),
             )
         }
-        logDebug("Tag write failed phase=${phase.name} type=${throwable.javaClass.simpleName}: ${throwable.message.orEmpty()}")
+        logDebug(safePrivacyFailureMessage("Tag write failed phase=${phase.name}", throwable))
         return SingleTagEditResult(
             failure = TagEditFailure(
                 songId = song.id,
@@ -494,8 +496,11 @@ internal class AlbumTagEditorService(
             return null
         }
         logDebug(
-            "Preflight failed songId=${song.id} target=${MediaWriteTargetClassifier.classify(appContext, song.uri)::class.simpleName} " +
-                "authority=${song.uri.authority.orEmpty()} type=${failure.javaClass.simpleName} message=${failure.message.orEmpty()}",
+            safePrivacyFailureMessage(
+                "Preflight failed target=${MediaWriteTargetClassifier.classify(appContext, song.uri)::class.simpleName} " +
+                    "uriScheme=${song.uri.scheme.orEmpty()}",
+                failure,
+            ),
         )
         val message = failure.message.orEmpty()
         val cause = when {

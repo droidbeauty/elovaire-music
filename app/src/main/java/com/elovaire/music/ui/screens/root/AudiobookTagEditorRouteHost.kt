@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.platform.ContentIo
 import elovaire.music.droidbeauty.app.platform.ContentIoException
@@ -173,7 +174,9 @@ private fun firstAudiobookSafWriteProblem(context: android.content.Context, uris
         .mapNotNull { target ->
             runCatching { contentIo.requireSafWriteAccess(target.uri) }.exceptionOrNull()?.let { failure ->
                 if (failure is CancellationException) throw failure
-                if (failure !is ContentIoException) Log.w("AudiobookTagEditor", "Unable to check document write access", failure)
+                if (failure !is ContentIoException) {
+                    Log.w("AudiobookTagEditor", safePrivacyFailureMessage("Unable to check document write access", failure))
+                }
                 AudiobookSafWriteProblem(target.uri, safWriteErrorMessage(failure))
             }
         }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -113,7 +114,7 @@ internal fun rememberAlbumOfDay(albums: List<Album>, isLibraryAuthoritative: Boo
             selectedId = try {
                 context.elovaireSettingsDataStore().albumOfDayId(albumIds, date)
             } catch (failure: IOException) {
-                Log.w("AlbumOfDay", "Unable to persist the daily album", failure)
+                Log.w("AlbumOfDay", safePrivacyFailureMessage("Unable to persist the daily album", failure))
                 albumIds.takeIf { it.isNotEmpty() }?.random(Random(date.toEpochDay()))
             }
         }

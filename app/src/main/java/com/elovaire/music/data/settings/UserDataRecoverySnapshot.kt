@@ -6,6 +6,7 @@ import android.util.Log
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
@@ -54,7 +55,7 @@ internal class UserDataRecoverySnapshot(
             } catch (_: FileNotFoundException) {
                 null
             } catch (failure: Exception) {
-                Log.w(TAG, "Ignoring invalid user-data recovery snapshot.", failure)
+                Log.w(TAG, safePrivacyFailureMessage("Ignoring invalid user-data recovery snapshot.", failure))
                 null
             }
         }

@@ -248,11 +248,13 @@ internal fun FirstLaunchPermissionLoadingScreen(
             ) {
                 AnimatedContent(
                     targetState = step,
+                    modifier = Modifier.fillMaxWidth(),
                     transitionSpec = {
                         (fadeIn(motionSpecs.tween(220, easing = MotionEasing.FadeIn)) +
                             slideInVertically(motionSpecs.tween(220, easing = MotionEasing.FadeIn)) { it / 16 })
                             .togetherWith(fadeOut(motionSpecs.tween(120, easing = MotionEasing.FadeIn)))
                     },
+                    contentAlignment = Alignment.TopCenter,
                     label = "FirstLaunchConfigurationStepContent",
                 ) { targetStep ->
                     Column(

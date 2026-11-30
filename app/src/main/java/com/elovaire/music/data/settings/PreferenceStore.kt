@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnostics
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -726,10 +727,10 @@ class PreferenceStore internal constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: IOException) {
-            Log.w(TAG, "Unable to persist $kind settings.", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Unable to persist $kind settings.", failure))
             throw failure
         } catch (failure: IllegalStateException) {
-            Log.w(TAG, "Unable to persist $kind settings.", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Unable to persist $kind settings.", failure))
             throw failure
         } catch (failure: RuntimeException) {
             throw failure

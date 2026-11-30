@@ -81,6 +81,7 @@ internal class SpaciousnessProcessor {
 
     @Volatile
     private var activeConfig = pendingConfig.sanitized()
+    private var appliedConfig: SpaciousnessConfig? = null
     private var activeMode = activeConfig.mode
     private var sampleRateHz = 48_000
     private var samplesPerMillisecond = 48f
@@ -88,6 +89,9 @@ internal class SpaciousnessProcessor {
     private var currentAmount = 0f
     private var targetAmount = 0f
     private var smoothingAlpha = 1f
+    private var transitionAlpha = 1f
+    private var effectGain = 0f
+    private var targetEffectGain = 0f
     private var leftDelay = FloatArray(1)
     private var rightDelay = FloatArray(1)
     private var delayWriteIndex = 0
@@ -135,21 +139,20 @@ internal class SpaciousnessProcessor {
     )
 
     fun setConfig(config: SpaciousnessConfig) {
-        val sanitized = config.sanitized()
-        pendingConfig = sanitized
-        if (SpaciousnessProcessorModel.isBypassed(sanitized)) {
-            activeConfig = sanitized
-            activeMode = sanitized.mode
-            targetAmount = 0f
-            currentAmount = 0f
-            reset()
-        }
+        pendingConfig = config.sanitized()
     }
 
     fun configure(
         sampleRateHz: Int,
         channelCount: Int,
     ) {
+        activeConfig = SpaciousnessConfig()
+        appliedConfig = null
+        activeMode = activeConfig.mode
+        currentAmount = 0f
+        targetAmount = 0f
+        effectGain = 0f
+        targetEffectGain = 0f
         this.sampleRateHz = sampleRateHz.coerceAtLeast(8_000)
         samplesPerMillisecond = this.sampleRateHz / 1_000f
         this.channelCount = channelCount.coerceAtLeast(1)
@@ -165,9 +168,8 @@ internal class SpaciousnessProcessor {
     }
 
     fun isBypassed(): Boolean {
-        return channelCount != 2 ||
-            SpaciousnessProcessorModel.isBypassed(activeConfig) ||
-            targetAmount <= 0.0005f
+        return channelCount != 2 || (SpaciousnessProcessorModel.isBypassed(pendingConfig) &&
+            effectGain == 0f && targetEffectGain == 0f)
     }
 
     fun reset() {
@@ -203,6 +205,16 @@ internal class SpaciousnessProcessor {
         syncConfig()
         if (channels != 2 || frame.size < 2 || isBypassed()) return
 
+        effectGain = smooth(effectGain, targetEffectGain, transitionAlpha)
+        if (targetEffectGain == 0f && effectGain <= 0.0005f) {
+            effectGain = 0f
+            currentAmount = 0f
+            targetAmount = 0f
+            activeConfig = pendingConfig
+            activeMode = activeConfig.mode
+            reset()
+            return
+        }
         currentAmount = smooth(currentAmount, targetAmount, smoothingAlpha)
         if (currentAmount <= 0.0005f) {
             return
@@ -228,8 +240,10 @@ internal class SpaciousnessProcessor {
             SpaciousnessMode.HarmonicAir -> processHarmonicAir(dryLeft, dryRight, amount)
         }
 
-        val outLeft = sanitizeSample(processedLeft * headroomGain)
-        val outRight = sanitizeSample(processedRight * headroomGain)
+        val wetLeft = processedLeft * headroomGain
+        val wetRight = processedRight * headroomGain
+        val outLeft = sanitizeSample(if (effectGain == 1f) wetLeft else dryLeft + (wetLeft - dryLeft) * effectGain)
+        val outRight = sanitizeSample(if (effectGain == 1f) wetRight else dryRight + (wetRight - dryRight) * effectGain)
         frame[0] = outLeft
         frame[1] = outRight
         peakOut = max(peakOut, max(abs(outLeft), abs(outRight)))
@@ -252,11 +266,19 @@ internal class SpaciousnessProcessor {
     }
 
     private fun syncConfig() {
-        if (pendingConfig === activeConfig) return
+        val next = pendingConfig
+        if (next === appliedConfig) return
+        appliedConfig = next
+        transitionAlpha = (1.0 - exp(-1.0 / (sampleRateHz * (next.smoothingTimeMs / 1_000.0)))).toFloat()
+        if (SpaciousnessProcessorModel.isBypassed(next)) {
+            targetEffectGain = 0f
+            return
+        }
         val previousMode = activeMode
-        activeConfig = pendingConfig
+        activeConfig = next
         activeMode = activeConfig.mode
         targetAmount = activeConfig.amountNormalized
+        targetEffectGain = 1f
         smoothingAlpha = smoothingAlpha(
             sampleRateHz = sampleRateHz,
             smoothingTimeMs = activeConfig.smoothingTimeMs,

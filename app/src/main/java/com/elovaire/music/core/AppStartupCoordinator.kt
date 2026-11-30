@@ -109,7 +109,7 @@ internal class AppStartupCoordinator(
             throw cancelled
         } catch (failure: RuntimeException) {
             backgroundWorkPolicy.setOptionalStartupSuppressed(true)
-            Log.w(TAG, "Optional update service could not start", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Optional update service could not start", failure))
         }
     }
 
@@ -150,7 +150,7 @@ internal class AppStartupCoordinator(
                 transitionStartupState(DurableStartupState(DurableStartupPhase.Released))
                 throw cancelled
             } catch (failure: Exception) {
-                Log.e(TAG, "Durable playback startup failed", failure)
+                Log.e(TAG, safePrivacyFailureMessage("Durable playback startup failed", failure))
                 val backendFailure = classifyBackendFailure(failure)
                 transitionStartupState(DurableStartupState(
                     phase = DurableStartupPhase.Failed,

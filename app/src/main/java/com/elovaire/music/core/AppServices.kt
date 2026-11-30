@@ -182,6 +182,7 @@ internal class AppServices(
             ioDispatcher = appDispatchers.io,
             resourceTracker = backendDiagnostics.resources,
         ),
+        onlineServicesEnabled = { preferenceStore.onlineServicesEnabled.value },
     )
     private val networkSourceCoordinator = NetworkSourceCoordinator(
         sourceStore = networkSourceStore,

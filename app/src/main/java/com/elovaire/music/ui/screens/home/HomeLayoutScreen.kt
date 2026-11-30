@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.i18n.*
 
 import android.util.Log
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -251,7 +252,7 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
             try {
                 context.elovaireSettingsDataStore().edit { it[homeLayoutKey] = next.joinToString(",") { module -> module.name } }
             } catch (failure: IOException) {
-                Log.w("HomeLayout", "Unable to save home layout", failure)
+                Log.w("HomeLayout", safePrivacyFailureMessage("Unable to save home layout", failure))
             } finally { if (revision == saveRevision) saving = false }
         }
     }

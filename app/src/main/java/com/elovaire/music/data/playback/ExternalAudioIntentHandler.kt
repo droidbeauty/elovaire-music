@@ -57,7 +57,10 @@ internal object ExternalAudioIntentHandler {
     ): Song? = withContext(ioDispatcher) {
         if (!canHandle(intent)) return@withContext null
         val uri = intent?.data ?: return@withContext null
-        if (uri.scheme.equals(ContentResolver.SCHEME_FILE, ignoreCase = true) && !uri.isReadableFileAudioInput()) {
+        if (uri.scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true) &&
+            uri.authority.equals("${context.packageName}.update.fileprovider", ignoreCase = true)
+        ) return@withContext null
+        if (uri.scheme.equals(ContentResolver.SCHEME_FILE, ignoreCase = true) && !uri.isReadableFileAudioInput(context)) {
             return@withContext null
         }
 
@@ -150,9 +153,32 @@ internal object ExternalAudioIntentHandler {
         }.getOrDefault(false)
     }
 
-    private fun Uri.isReadableFileAudioInput(): Boolean {
+    private fun Uri.isReadableFileAudioInput(context: Context): Boolean {
         val file = path?.let(::File) ?: return false
         if (!file.isFile || !file.canRead()) return false
+        val excludedRoots = buildList {
+            add(context.filesDir)
+            add(context.cacheDir)
+            add(context.noBackupFilesDir)
+            context.getExternalFilesDirs(null).filterNotNull().forEach { directory ->
+                add(directory.parentFile ?: directory)
+                externalSharedStorageRoot(directory)?.let { root ->
+                    add(File(root, "Android${File.separator}obb${File.separator}${context.packageName}"))
+                }
+            }
+            context.externalCacheDirs.filterNotNull().forEach { directory ->
+                add(directory.parentFile ?: directory)
+            }
+            context.getExternalFilesDirs(null).filterNotNull().forEach { directory ->
+                externalAppMediaDirectory(directory, context.packageName)?.let(::add)
+            }
+        }
+        val externalRoots = buildList {
+            context.getExternalFilesDirs(null).filterNotNull().forEach { directory ->
+                externalSharedStorageRoot(directory)?.let(::add)
+            }
+        }
+        if (!isAllowedExternalAudioPath(file, externalRoots, excludedRoots)) return false
         val displayName = ExternalAudioMetadataPolicy.sanitizeDisplayName(file.name)
         return ExternalAudioMetadataPolicy.resolveCapability(
             displayName = displayName,
@@ -160,6 +186,11 @@ internal object ExternalAudioIntentHandler {
             mimeType = extensionMimeType(),
         ) != null
     }
+
+    private fun File.ancestors(): Sequence<File> = generateSequence(this) { it.parentFile }
+
+    private fun externalSharedStorageRoot(externalFilesDirectory: File): File? =
+        externalFilesDirectory.ancestors().firstOrNull { it.name == "Android" }?.parentFile
 
     private fun Uri.extensionMimeType(): String? {
         val extension = lastPathSegment
@@ -219,6 +250,34 @@ internal object ExternalAudioIntentHandler {
             }
         }.getOrDefault(0L)
     }
+}
+
+internal fun isAllowedExternalAudioPath(
+    file: File,
+    sharedStorageRoots: List<File>,
+    excludedRoots: List<File> = emptyList(),
+): Boolean = runCatching {
+    val canonicalFile = file.canonicalFile
+    if (!canonicalFile.isFile || !canonicalFile.canRead()) return@runCatching false
+    val filePath = canonicalFile.toPath()
+    val insideSharedStorage = sharedStorageRoots.any { root ->
+        val canonicalRoot = root.canonicalFile.toPath()
+        filePath != canonicalRoot && filePath.startsWith(canonicalRoot)
+    }
+    insideSharedStorage && excludedRoots.none { root ->
+        filePath.startsWith(root.canonicalFile.toPath())
+    }
+}.getOrDefault(false)
+
+internal fun externalAppMediaDirectory(externalFilesDirectory: File, packageName: String): File? {
+    if (packageName.isBlank() || packageName.contains('/') || packageName.contains('\\')) return null
+    val suffix = "${File.separator}Android${File.separator}data${File.separator}$packageName${File.separator}files"
+    val path = externalFilesDirectory.absolutePath
+    if (!path.endsWith(suffix)) return null
+    return File(
+        path.removeSuffix(suffix),
+        "Android${File.separator}media${File.separator}$packageName",
+    )
 }
 
 internal object ExternalAudioPrivateCopy {

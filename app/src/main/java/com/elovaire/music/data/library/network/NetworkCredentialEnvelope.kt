@@ -3,7 +3,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 import java.nio.ByteBuffer
 
 internal sealed interface NetworkCredentialEnvelopeResult {
-    data class Current(val iv: ByteArray, val ciphertext: ByteArray) : NetworkCredentialEnvelopeResult
+    data class Current(val version: Int, val iv: ByteArray, val ciphertext: ByteArray) : NetworkCredentialEnvelopeResult
     data class Legacy(val iv: ByteArray, val ciphertext: ByteArray) : NetworkCredentialEnvelopeResult
     data class Invalid(val reason: NetworkCredentialEnvelopeError) : NetworkCredentialEnvelopeResult
 }
@@ -18,7 +18,8 @@ internal enum class NetworkCredentialEnvelopeError {
 
 internal object NetworkCredentialEnvelope {
     private const val MAGIC = 0x454C5652
-    private const val VERSION = 2
+    private const val LEGACY_CURRENT_VERSION = 2
+    private const val VERSION = 3
     private const val HEADER_SIZE = Int.SIZE_BYTES + 2
     private const val LEGACY_HEADER_SIZE = Int.SIZE_BYTES
     private const val MIN_IV_SIZE = 12
@@ -51,7 +52,9 @@ internal object NetworkCredentialEnvelope {
         val buffer = ByteBuffer.wrap(bytes)
         buffer.int
         val version = buffer.get().toInt() and 0xff
-        if (version != VERSION) return NetworkCredentialEnvelopeResult.Invalid(NetworkCredentialEnvelopeError.UnsupportedVersion)
+        if (version !in LEGACY_CURRENT_VERSION..VERSION) {
+            return NetworkCredentialEnvelopeResult.Invalid(NetworkCredentialEnvelopeError.UnsupportedVersion)
+        }
         val ivSize = buffer.get().toInt() and 0xff
         if (ivSize !in MIN_IV_SIZE..MAX_IV_SIZE) {
             return NetworkCredentialEnvelopeResult.Invalid(NetworkCredentialEnvelopeError.InvalidIvLength)
@@ -61,7 +64,7 @@ internal object NetworkCredentialEnvelope {
         }
         val iv = ByteArray(ivSize).also(buffer::get)
         val ciphertext = ByteArray(buffer.remaining()).also(buffer::get)
-        return NetworkCredentialEnvelopeResult.Current(iv, ciphertext)
+        return NetworkCredentialEnvelopeResult.Current(version, iv, ciphertext)
     }
 
     private fun decodeLegacy(bytes: ByteArray): NetworkCredentialEnvelopeResult {

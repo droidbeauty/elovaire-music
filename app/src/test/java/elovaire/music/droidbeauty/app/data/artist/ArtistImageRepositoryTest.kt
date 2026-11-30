@@ -76,9 +76,9 @@ class ArtistImageRepositoryTest {
     }
 
     @Test
-    fun successfulRemoteLookupIsCachedForNormalizedArtistKey() = runBlocking {
+    fun remoteUrlIsNotReturnedWhenItCouldNotBePersistedLocally() = runBlocking {
         val calls = AtomicInteger()
-        val remoteUri = TestUri("https://example.test/artist.jpg")
+        val remoteUri = TestUri("https://yt3.ggpht.com/artist.jpg")
         val repository = newRepository(
             ArtistImageClient {
                 calls.incrementAndGet()
@@ -91,8 +91,8 @@ class ArtistImageRepositoryTest {
         val second = repository.imageState(" Artist ", null).last()
 
         assertEquals(1, calls.get())
-        assertSame(remoteUri, (first as ArtistBackdropState.Fallback).remoteArtworkUri)
-        assertSame(remoteUri, (second as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertNull((first as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertNull((second as ArtistBackdropState.Fallback).remoteArtworkUri)
     }
 
     @Test
@@ -123,6 +123,31 @@ class ArtistImageRepositoryTest {
         assertSame(localUri, state.localArtworkUri)
         assertNull(state.remoteArtworkUri)
         assertEquals(0, calls.get())
+    }
+
+    @Test
+    fun disablingOnlineServicesDuringLookupDropsTheLateResultWithoutCachingIt() = runBlocking {
+        var enabled = true
+        val calls = AtomicInteger()
+        val requestStarted = CompletableDeferred<Unit>()
+        val releaseRequest = CompletableDeferred<Unit>()
+        val repository = newRepository(
+            client = ArtistImageClient {
+                calls.incrementAndGet()
+                requestStarted.complete(Unit)
+                releaseRequest.await()
+                ArtistImageLookup.Found(TestUri("https://yt3.ggpht.com/artist.jpg"))
+            },
+            onlineServicesEnabled = { enabled },
+        )
+        val pending = async { repository.imageState("Artist", null).last() }
+        requestStarted.await()
+        enabled = false
+        releaseRequest.complete(Unit)
+
+        assertNull((pending.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertNull((repository.imageState("Artist", null).last() as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertEquals(1, calls.get())
     }
 
     @Test
@@ -166,7 +191,7 @@ class ArtistImageRepositoryTest {
         val calls = AtomicInteger()
         val requestStarted = CompletableDeferred<Unit>()
         val releaseRequest = CompletableDeferred<Unit>()
-        val remoteUri = TestUri("https://example.test/artist.jpg")
+        val remoteUri = TestUri("https://yt3.ggpht.com/artist.jpg")
         val repository = newRepository(
             ArtistImageClient {
                 calls.incrementAndGet()
@@ -181,8 +206,8 @@ class ArtistImageRepositoryTest {
         val second = async { repository.imageState(" artist ", null).last() }
         releaseRequest.complete(Unit)
 
-        assertSame(remoteUri, (first.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
-        assertSame(remoteUri, (second.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertNull((first.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertNull((second.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
         assertEquals(1, calls.get())
     }
 
@@ -191,7 +216,7 @@ class ArtistImageRepositoryTest {
         val calls = AtomicInteger()
         val requestStarted = CompletableDeferred<Unit>()
         val releaseRequest = CompletableDeferred<Unit>()
-        val remoteUri = TestUri("https://example.test/artist.jpg")
+        val remoteUri = TestUri("https://yt3.ggpht.com/artist.jpg")
         val repository = newRepository(
             ArtistImageClient {
                 calls.incrementAndGet()
@@ -207,7 +232,7 @@ class ArtistImageRepositoryTest {
         val second = async { repository.imageState("artist", null).last() }
         releaseRequest.complete(Unit)
 
-        assertSame(remoteUri, (second.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
+        assertNull((second.await() as ArtistBackdropState.Fallback).remoteArtworkUri)
         assertEquals(1, calls.get())
     }
 
@@ -275,12 +300,13 @@ class ArtistImageRepositoryTest {
         assertTrue(isCachedArtistArtworkAvailable(cachedUri))
         file.delete()
         assertFalse(isCachedArtistArtworkAvailable(cachedUri))
-        assertTrue(isCachedArtistArtworkAvailable(TestUri("https://example.test/artist.jpg")))
+        assertFalse(isCachedArtistArtworkAvailable(TestUri("https://yt3.ggpht.com/artist.jpg")))
     }
 
     @Test
     fun secureArtistImageSchemeIsCaseInsensitive() {
-        assertTrue(isSecureArtistImageUri(TestUri("HTTPS://example.test/artist.jpg")))
+        assertTrue(isSecureArtistImageUri(TestUri("HTTPS://yt3.ggpht.com/artist.jpg")))
+        assertFalse(isSecureArtistImageUri(TestUri("https://example.test/artist.jpg")))
         assertFalse(isSecureArtistImageUri(TestUri("http://example.test/artist.jpg")))
     }
 

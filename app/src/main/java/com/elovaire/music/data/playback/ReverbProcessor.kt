@@ -147,18 +147,16 @@ internal class ReverbProcessor {
 
     fun setConfig(config: ReverbConfig) {
         pendingConfig = config.sanitized()
-        if (ReverbProcessorModel.isBypassed(pendingConfig)) {
-            activeConfig = pendingConfig
-            targetWetMix = 0f
-            currentWetMix = 0f
-            reset()
-        }
     }
 
     fun configure(
         sampleRateHz: Int,
         channelCount: Int,
     ) {
+        // A new stream must not inherit a wet level or delay history from the previous format.
+        activeConfig = ReverbConfig()
+        currentWetMix = 0f
+        targetWetMix = 0f
         this.sampleRateHz = sampleRateHz.coerceAtLeast(8_000)
         samplesPerMillisecond = this.sampleRateHz / 1_000f
         this.channelCount = channelCount.coerceAtLeast(1)
@@ -185,9 +183,8 @@ internal class ReverbProcessor {
     }
 
     fun isBypassed(): Boolean {
-        return ReverbProcessorModel.isBypassed(activeConfig) &&
-            currentWetMix <= 0.0005f &&
-            targetWetMix <= 0.0005f
+        return ReverbProcessorModel.isBypassed(pendingConfig) && ReverbProcessorModel.isBypassed(activeConfig) &&
+            currentWetMix == 0f && targetWetMix == 0f
     }
 
     fun processFrame(
@@ -195,8 +192,15 @@ internal class ReverbProcessor {
         channels: Int,
     ) {
         syncConfig()
-        if (frame.isEmpty() || channels <= 0 || ReverbProcessorModel.isBypassed(activeConfig)) return
+        if (frame.isEmpty() || channels <= 0) return
         currentWetMix = smooth(currentWetMix, targetWetMix, smoothingAlpha)
+        if (ReverbProcessorModel.isBypassed(activeConfig) && currentWetMix <= 0.0005f) {
+            if (currentWetMix != 0f) {
+                currentWetMix = 0f
+                reset()
+            }
+            return
+        }
         currentFeedback = smooth(currentFeedback, targetFeedback, smoothingAlpha)
         currentCrossMix = smooth(currentCrossMix, targetCrossMix, smoothingAlpha)
         currentDampingFrequencyHz = smooth(currentDampingFrequencyHz, targetDampingFrequencyHz, smoothingAlpha)
@@ -258,16 +262,17 @@ internal class ReverbProcessor {
             sampleRateHz = sampleRateHz,
             smoothingTimeMs = activeConfig.smoothingTimeMs,
         )
+        if (ReverbProcessorModel.isBypassed(activeConfig)) {
+            // Retain the active taps and feedback while the existing wet signal fades out.
+            targetWetMix = 0f
+            return
+        }
         targetWetMix = ReverbProcessorModel.wetMix(activeConfig.profile, activeConfig.decayMs)
         targetFeedback = ReverbProcessorModel.feedback(activeConfig.profile, activeConfig.decayMs)
         targetCrossMix = ReverbProcessorModel.crossMix(activeConfig.profile, activeConfig.decayMs)
         targetDampingFrequencyHz = ReverbProcessorModel.dampingFrequencyHz(activeConfig.profile, activeConfig.decayMs)
         activeTapDurations = ReverbProcessorModel.tapDurationsMs(activeConfig.decayMs)
         activeTapSamples = activeTapDurations.toSamples(samplesPerMillisecond)
-        if (ReverbProcessorModel.isBypassed(activeConfig)) {
-            currentWetMix = 0f
-            reset()
-        }
     }
 
     private fun readDelay(
@@ -354,7 +359,7 @@ private fun smoothingAlpha(
 ): Float {
     val safeSampleRate = sampleRateHz.coerceAtLeast(8_000).toDouble()
     val safeTimeSeconds = smoothingTimeMs.coerceAtLeast(20) / 1_000.0
-    return (1.0 - exp(-1.0 / (safeSampleRate * safeTimeSeconds))).toFloat().coerceIn(0.01f, 1f)
+    return (1.0 - exp(-1.0 / (safeSampleRate * safeTimeSeconds))).toFloat().coerceIn(0f, 1f)
 }
 
 private class ReverbLowPassState {

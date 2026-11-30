@@ -84,8 +84,10 @@ internal class AppBridgeCoordinator(
                 } catch (failure: RuntimeException) {
                     android.util.Log.w(
                         "AppBridgeCoordinator",
-                        "Deferred persistence maintenance was not scheduled; retrying later.",
-                        failure,
+                        safePrivacyFailureMessage(
+                            "Deferred persistence maintenance was not scheduled; retrying later.",
+                            failure,
+                        ),
                     )
                 } finally {
                     synchronized(lifecycleLock) {

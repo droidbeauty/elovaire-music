@@ -1,120 +1,59 @@
 # Elovaire Privacy Policy
 
-**Effective date:** July 23, 2026
-**Last updated:** July 23, 2026
+**Effective date:** November 30, 2026
+**Last updated:** November 30, 2026
 
-This Privacy Policy explains how Elovaire (package name
-`elovaire.music.droidbeauty.app`) handles information. Elovaire is provided by
-**Droid Beauty**.
+This policy describes how Elovaire (`elovaire.music.droidbeauty.app`), provided by Droid Beauty, handles information. Elovaire does not require an account and has no advertising, analytics, tracking SDKs, or app-operated cloud service.
 
-Elovaire is an offline music player. It does not require an account and does
-not include advertising, analytics, tracking SDKs, remote lyrics, remote
-artwork, remote metadata matching, or an app-operated cloud service.
+## Information used on your device
 
-## Information handled on your device
+Elovaire reads audio and media metadata, artwork, and lyrics from media and folders you grant it access to. It keeps a local library index, playlists and smart-playlist rules, favorites, play counts, recent items, playback state, search history, settings, caches, and temporary files in app storage. It may also process audio routes and device capabilities needed for playback. File tags, artwork, or lyrics are changed only after you request an edit and Android grants the required write access.
 
-Elovaire may process the following information locally:
+Elovaire does not upload audio files, full file paths, playlists, search history, or diagnostics to its public metadata providers or to a Droid Beauty server.
 
-- audio files and folders you select, file names, content URIs, titles,
-  artists, albums, genres, technical audio details, embedded tags, artwork,
-  and embedded or sidecar lyrics;
-- playlists, favorites, smart playlists, playback queue and position,
-  playback history, play counts, recent items, and search history;
-- app, playback, equalizer, language, theme, and layout settings;
-- metadata, artwork, and lyrics you manually choose to write to supported
-  audio files;
-- Android version, audio routes, decoder capabilities, and USB audio
-  capabilities needed for playback; and
-- bounded local process-exit and recovery diagnostics.
+## Optional public metadata services
 
-This information is stored in app-private files, preferences, and a local
-database. Elovaire does not upload music, metadata, artwork, lyrics,
-fingerprints, file paths, playlists, history, settings, or diagnostics.
+When **Online services** is enabled, Elovaire can make these feature requests:
 
-## Local artwork, lyrics, and editing
+- **LRCLIB:** track title, artist, album, and duration to look up lyrics. The separate **Online lyrics** setting must also be enabled.
+- **YouTube Music:** artist name to look up an artist image. If found, the app downloads the returned image URL from a Google or YouTube image CDN; that CDN receives the image request and ordinary connection information such as your IP address and request time.
+- **MusicBrainz, Wikidata, and Wikipedia:** artist name and public provider identifiers to look up artist releases, genres, and descriptions.
+- **Google Books and Open Library:** an available ISBN, or otherwise the audiobook title and author, to look up a description when you open an audiobook detail that has no embedded description.
 
-Elovaire reads artwork and lyrics embedded in local audio files and local
-sidecar LRC files. Artwork selected through Android's system picker and lyrics
-entered by the user are processed locally. File edits occur only after a user
-action and any write approval required by Android.
+These requests go directly from the app to the named provider over HTTPS. Providers receive the request data and ordinary connection information such as your IP address and request time; their own privacy policies and retention practices apply. The app does not send your audio files, NAS credentials, network-source addresses, or listening history to these providers. Turning **Online services** off prevents new public metadata requests. Results already stored in local caches may remain until their normal cleanup or until you clear app data.
 
-Elovaire does not download album covers, artist photographs, full lyrics, or
-music metadata from online providers.
+## Network music sources
 
-## External links
+You can configure an SMB or HTTPS WebDAV source. Elovaire connects to the server and path you enter to browse and play its files. The configured server receives the requests, account name, and authentication needed for that connection; credentials are not sent to the public metadata providers. Saved passwords are encrypted with AES-GCM using Android Keystore keys. Hardware-backed key storage depends on device support. SMB traffic requires signing; SMB3 encryption is negotiated when the server supports it. SMB2 traffic is signed but is not encrypted. WebDAV uses HTTPS with Android's normal certificate and hostname validation.
 
-The About and Privacy screens contain links to websites such as Droid Beauty
-profiles, Google Play, Ko-fi, Android Developers, Lucide, and the project
-repository. Elovaire opens a link only after you choose it. Your browser and
-the destination website then handle information under their own privacy
-policies.
+## GitHub updates
 
-## Permissions and storage access
+The updater checks public releases and may download an APK and checksum after a manual request or a scheduled foreground check. This is separate from **Online services**. GitHub receives normal connection information such as your IP address and request time, plus the Elovaire app version in its User-Agent. Elovaire checks the release and asset path, checksum, package name, version, and platform-verified signing certificate lineage before it asks Android to install an update. Installation requires your approval and Elovaire's Android unknown-app installation permission. The checksum is downloaded from the same GitHub release channel and detects transfer mismatch; it is not an independent publisher signature.
 
-Elovaire may use:
+## Backups and exports
 
-- media or legacy storage read access, depending on Android version, to find
-  and play audio;
-- Storage Access Framework access to folders you explicitly select;
-- file-specific write approval for a metadata, artwork, or lyrics edit;
-- audio-setting and media-playback foreground-service access for playback; and
-- optional USB host access for compatible USB audio devices.
+Android backup and device transfer are allowlisted to portable app settings and a portable user-data file. That user-data file may include playlist names and song references, smart-playlist rules, favorites, play counts, and recent song references. The app backup excludes audio files, search history, folder grants, NAS/WebDAV source details and credentials, caches, diagnostics, temporary staged audio, update files, and operation journals. Android and the device backup provider control whether backup or transfer is enabled, its protection, and retention.
 
-Elovaire does not request Internet, all-files, photo/video-library, location,
-contacts, phone, advertising ID, unknown-app installation, or package
-installation permission.
-
-## Backups
-
-Android backup or device transfer may include a limited set of portable
-Elovaire settings. Elovaire excludes music files, user collections, playback
-runtime state, search and playback history, media identifiers, folder grants,
-caches, diagnostics, temporary files, and mutation journals.
+If you export a playlist, the contents are saved or shared through the destination you choose. Do not share an export unless you are comfortable sharing its playlist contents.
 
 ## Retention and deletion
 
-Local app data remains until you clear it through an available app control,
-clear Elovaire's data in Android settings, or uninstall the app. Clearing app
-data or uninstalling does not delete music files. Metadata, artwork, or lyrics
-you intentionally wrote into a music file remain in that file.
+Provider results and artwork may be cached locally for app features. App data remains until you remove it through an app feature, clear Elovaire's data in Android settings, or uninstall. App cleanup removes temporary staged audio and update files when they are no longer needed. Clearing app data or uninstalling does not delete your music files or undo metadata, artwork, or lyrics you chose to write into them. Android backup providers may retain copies under their own policies.
 
-## Sharing and sale
+## Permissions and security
 
-Droid Beauty does not sell personal information. Elovaire does not share app
-data with advertisers, analytics companies, content providers, or an
-app-operated backend. Android backup, when enabled by the device, is controlled
-by the operating-system or device provider.
-
-## Security
-
-Elovaire uses Android app-private storage, scoped media and document access,
-storage-specific write approval, bounded local caches, and transactional media
-editing. No storage system can be guaranteed absolutely secure.
+Depending on features you use, Android may grant media access, selected-folder access, local-network access, USB host access, playback notifications, and permission to install GitHub updates. Elovaire uses scoped media and document access, app-private storage, authenticated encryption for saved network passwords, bounded downloads and caches, and transactional media edits. No storage or transmission method can be guaranteed absolutely secure.
 
 ## Your choices
 
-You can revoke media or selected-folder access in Android settings, clear
-search history and other data using available controls, clear all private app
-data, or uninstall Elovaire.
+You can turn off **Online services** and **Online lyrics**, remove network sources, revoke media or folder access in Android settings, clear local app data, decline an update installation, or uninstall Elovaire. Because Droid Beauty does not receive app data on its own server, it generally cannot identify or retrieve information stored only on your device.
 
-Because Droid Beauty does not receive app data on a server, it generally
-cannot identify or retrieve information stored only on your device.
+## Children, changes, and contact
 
-## Children's privacy
-
-Elovaire does not require an account, display targeted advertising, or
-knowingly solicit personal information from children.
-
-## Changes to this policy
-
-This policy may be updated when Elovaire's data practices or legal obligations
-change. The current version remains available at this repository location.
-
-## Contact
+Elovaire has no account or targeted advertising and does not knowingly solicit personal information from children. This policy may change when app data practices change. The current policy is available in the project repository.
 
 **Developer:** Droid Beauty
 **Privacy contact:** [droidbeautycontact@gmail.com](mailto:droidbeautycontact@gmail.com)  
 **Project repository:** [github.com/droidbeauty/elovaire-music](https://github.com/droidbeauty/elovaire-music)
 
-Please do not include music files, lyrics, local file paths, or other sensitive
-content in a public issue.
+Please do not include music files, lyrics, local file paths, or other sensitive content in a public issue.

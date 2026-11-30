@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library
 
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
+import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import elovaire.music.droidbeauty.app.data.audio.EmbeddedDescriptionMetadata
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import java.io.IOException
@@ -51,13 +52,15 @@ internal interface AudiobookDescriptionProvider {
 internal class GoogleBooksAudiobookDescriptionReader internal constructor(
     private val googleBooks: AudiobookDescriptionProvider,
     private val openLibrary: AudiobookDescriptionProvider,
+    private val onlineServicesEnabled: () -> Boolean = { true },
 ) : AudiobookDescriptionReader {
     constructor(transport: BoundedHttpTransport = BoundedHttpTransport(
         connectTimeoutMs = 6_000,
         readTimeoutMs = 8_000,
-    )) : this(
+    ), onlineServicesEnabled: () -> Boolean = { true }) : this(
         googleBooks = GoogleBooksDescriptionProvider(transport),
         openLibrary = OpenLibraryDescriptionProvider(transport),
+        onlineServicesEnabled = onlineServicesEnabled,
     )
 
     private sealed interface DescriptionClaim {
@@ -88,6 +91,7 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
 
         val metadata = book.lookupMetadata()
         if (metadata.title.isBlank()) return null
+        if (!onlineServicesEnabled()) return null
         val key = descriptionKey(metadata)
         val claim = synchronized(cacheLock) {
             descriptionCache[key]?.let { entry ->
@@ -112,7 +116,7 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
         }
         return try {
             val fetched = fetchDescription(metadata)
-            if (fetched.cacheable) {
+            if (fetched.cacheable && onlineServicesEnabled()) {
                 synchronized(cacheLock) {
                     descriptionCache[key] = if (fetched.value == null) {
                         CacheEntry.NoMatch
@@ -133,11 +137,15 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
     }
 
     private suspend fun fetchDescription(metadata: AudiobookLookupMetadata): FetchResult {
+        if (!onlineServicesEnabled()) return FetchResult(null, cacheable = false)
         val google = googleBooks.lookup(metadata)
+        if (!onlineServicesEnabled()) return FetchResult(null, cacheable = false)
         if (google is AudiobookDescriptionProviderResult.Found) {
             return FetchResult(google.description, cacheable = true)
         }
+        if (!onlineServicesEnabled()) return FetchResult(null, cacheable = false)
         val openLibraryResult = openLibrary.lookup(metadata)
+        if (!onlineServicesEnabled()) return FetchResult(null, cacheable = false)
         return when (openLibraryResult) {
             is AudiobookDescriptionProviderResult.Found -> FetchResult(openLibraryResult.description, true)
             AudiobookDescriptionProviderResult.NoMatch -> FetchResult(
@@ -195,6 +203,7 @@ internal class GoogleBooksDescriptionProvider(
                     "User-Agent" to "Elovaire/1.0",
                 ),
                 maxBytes = MAX_RESPONSE_BYTES,
+                urlPolicy = PublicServiceUrlPolicy::audiobookMetadata,
             )
             if (response.statusCode !in 200..299) {
                 AudiobookDescriptionProviderResult.TemporaryFailure
@@ -246,6 +255,7 @@ internal class OpenLibraryDescriptionProvider(
                 rawUrl = "https://openlibrary.org/search.json?$queryParameters",
                 headers = mapOf("Accept" to "application/json", "User-Agent" to "Elovaire/1.0"),
                 maxBytes = SEARCH_RESPONSE_BYTES,
+                urlPolicy = PublicServiceUrlPolicy::audiobookMetadata,
             )
             if (search.statusCode !in 200..299) return AudiobookDescriptionProviderResult.TemporaryFailure
             val candidate = AudiobookDescriptionMatcher.selectWithoutDescription(
@@ -258,6 +268,7 @@ internal class OpenLibraryDescriptionProvider(
                 rawUrl = "https://openlibrary.org$workKey.json",
                 headers = mapOf("Accept" to "application/json", "User-Agent" to "Elovaire/1.0"),
                 maxBytes = WORK_RESPONSE_BYTES,
+                urlPolicy = PublicServiceUrlPolicy::audiobookMetadata,
             )
             if (work.statusCode !in 200..299) return AudiobookDescriptionProviderResult.TemporaryFailure
             parseOpenLibraryDescription(String(work.body, StandardCharsets.UTF_8))

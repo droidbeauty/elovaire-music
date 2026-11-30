@@ -105,12 +105,19 @@ class FirstLaunchPermissionScreenTest {
             assertTrue("${language.name} missing allow label", copy.allowAccess.isNotBlank())
             assertTrue("${language.name} missing final title", copy.enjoyMusicTitle.isNotBlank())
             assertTrue("${language.name} missing final description", copy.enjoyMusicMessage.isNotBlank())
+            listOf("LRCLIB", "YouTube Music", "MusicBrainz", "Wikidata", "Google Books", "Open Library", "GitHub", "IP")
+                .forEach { disclosure ->
+                    assertTrue("${language.name} missing $disclosure disclosure", copy.onlineServicesMessage.contains(disclosure))
+                }
         }
         val english = initialConfigurationCopy(AppLanguage.English)
         assertEquals("Online services", english.onlineServicesTitle)
         assertEquals(
-            "Elovaire uses online services to provide lyrics and artist thumbnail images. " +
-                "Allowing access to it enhances functionality of the app",
+            "When enabled, Elovaire may send limited song, artist, or audiobook details to LRCLIB, " +
+                "YouTube Music, MusicBrainz, Wikidata, Wikipedia, Google Books, or Open Library for lyrics, " +
+                "artist details and images, or audiobook descriptions. These providers also receive your IP " +
+                "address and request time; GitHub update checks are separate; you can change this choice " +
+                "later in Settings",
             english.onlineServicesMessage,
         )
         assertEquals("Ultimately that's the most important thing", english.enjoyMusicMessage)

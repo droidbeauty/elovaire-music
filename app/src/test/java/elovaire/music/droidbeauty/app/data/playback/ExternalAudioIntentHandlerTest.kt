@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalAudioIntentHandlerTest {
@@ -47,6 +48,49 @@ class ExternalAudioIntentHandlerTest {
         assertTrue(ExternalAudioMetadataPolicy.acceptsDeclaredMimeType("audio/vendor-specific"))
         assertTrue(ExternalAudioMetadataPolicy.acceptsDeclaredMimeType("application/octet-stream"))
         assertFalse(ExternalAudioMetadataPolicy.acceptsDeclaredMimeType("text/plain"))
+    }
+
+    @Test
+    fun fileAudioMustResolveInsideSharedStorageAndOutsideAppPrivateRoots() {
+        val root = Files.createTempDirectory("elovaire-shared-audio").toFile()
+        val private = Files.createTempDirectory("elovaire-private-audio").toFile()
+        try {
+            val publicAudio = File(root, "Music/song.mp3").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(1))
+            }
+            val privateAudio = File(private, "song.mp3").apply { writeBytes(byteArrayOf(1)) }
+            val nestedPrivateAudio = File(root, "Android/data/app/files/song.mp3").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(1))
+            }
+            val obbPrivateAudio = File(root, "Android/obb/app/song.mp3").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(1))
+            }
+            val escapedLink = File(root, "Music/linked-song.mp3")
+            Files.createSymbolicLink(escapedLink.toPath(), privateAudio.toPath())
+
+            assertTrue(isAllowedExternalAudioPath(publicAudio, listOf(root)))
+            assertFalse(isAllowedExternalAudioPath(privateAudio, listOf(root)))
+            assertFalse(isAllowedExternalAudioPath(nestedPrivateAudio, listOf(root), listOf(File(root, "Android/data/app"))))
+            assertFalse(isAllowedExternalAudioPath(obbPrivateAudio, listOf(root), listOf(File(root, "Android/obb/app"))))
+            assertFalse(isAllowedExternalAudioPath(escapedLink, listOf(root)))
+        } finally {
+            root.deleteRecursively()
+            private.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun externalAppMediaDirectoryIsDerivedOnlyFromTheExpectedAppFilesPath() {
+        val root = File("/storage/emulated/0")
+
+        assertEquals(
+            File(root, "Android/media/com.example.music"),
+            externalAppMediaDirectory(File(root, "Android/data/com.example.music/files"), "com.example.music"),
+        )
+        assertNull(externalAppMediaDirectory(File(root, "Android/data/other/files"), "com.example.music"))
     }
 
     @Test

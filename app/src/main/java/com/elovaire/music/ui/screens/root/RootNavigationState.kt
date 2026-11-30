@@ -257,7 +257,7 @@ internal class RootNavigationState(
 
     fun openAlbum(album: Album, origin: ExpandOrigin, source: AlbumOpenSource) {
         if (BuildConfig.DEBUG) {
-            Log.d("ElovaireMotion", "Album transition ${source.name} -> AlbumDetail(${album.id})")
+            Log.d("ElovaireMotion", "Album transition ${source.name} -> AlbumDetail")
         }
         detailExpandOrigin = origin
         detailRouteTransitionMode = DetailRouteTransitionMode.TileExpand

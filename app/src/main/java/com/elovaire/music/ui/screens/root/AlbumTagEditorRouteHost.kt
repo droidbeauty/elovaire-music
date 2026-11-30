@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.platform.ContentIo
 import elovaire.music.droidbeauty.app.platform.ContentIoException
@@ -224,7 +225,9 @@ private fun firstSafWriteProblem(
                 .exceptionOrNull()
                 ?.let { failure ->
                     if (failure is CancellationException) throw failure
-                    if (failure !is ContentIoException) Log.w("AlbumTagEditor", "Unable to check document write access", failure)
+                    if (failure !is ContentIoException) {
+                        Log.w("AlbumTagEditor", safePrivacyFailureMessage("Unable to check document write access", failure))
+                    }
                     SafWriteProblem(
                         uri = target.uri,
                         message = safWriteErrorMessage(failure),

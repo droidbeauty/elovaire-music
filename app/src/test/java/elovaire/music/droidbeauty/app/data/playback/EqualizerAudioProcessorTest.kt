@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.playback
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
+import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.io.ByteArrayOutputStream
@@ -14,6 +15,36 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class EqualizerAudioProcessorTest {
+    @Test
+    fun disablingReverbDoesNotAbruptlyCutTheProcessedSignal() {
+        fun processor() = EqualizerAudioProcessor().apply {
+            updateSettings(EqSettings(reverbDurationMs = 500, reverbProfile = ReverbProfile.Wet))
+            configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+            flush(AudioProcessor.StreamMetadata.DEFAULT)
+        }
+        val fading = processor()
+        val control = processor()
+        val input = ByteBuffer.allocateDirect(256 * 4).order(ByteOrder.nativeOrder())
+        repeat(256 * 2) { input.putShort(4_000) }
+        fun process(processor: EqualizerAudioProcessor): Short {
+            input.position(0)
+            processor.queueInput(input)
+            return processor.output.order(ByteOrder.nativeOrder()).short
+        }
+        repeat(375) { process(fading); process(control) }
+        fading.updateSettings(EqSettings())
+        val actual = process(fading).toInt()
+        val expected = process(control).toInt()
+        // Other EQ gain targets advance once per control block, so compare their combined step
+        // with the steady signal rather than requiring sample-identical output.
+        assertTrue("Reverb output changed abruptly: $actual vs $expected", kotlin.math.abs(actual - expected) * 200 < kotlin.math.abs(expected))
+        assertFalse(fading.isSettledForBypass)
+        repeat(375) { process(fading) }
+        assertTrue("Neutral processing did not settle into bypass", fading.isSettledForBypass)
+        fading.reset()
+        control.reset()
+    }
+
     @Test
     fun bypassReadinessWaitsForTheEffectTransitionToSettle() {
         val processor = EqualizerAudioProcessor()

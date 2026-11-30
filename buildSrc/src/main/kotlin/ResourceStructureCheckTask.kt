@@ -49,7 +49,9 @@ abstract class ResourceStructureCheckTask : DefaultTask() {
                     violations += "Resource lookup must use typed references instead of getIdentifier(): ${file.invariantSeparatorsPath}"
                 }
                 FORBIDDEN_RELEASE_CONTENT.firstOrNull(text::contains)
-                    ?.takeUnless { marker -> file.name == "LrclibClient.kt" && marker == "lrclib.net" }
+                    ?.takeUnless { marker ->
+                        marker == "lrclib.net" && file.name in setOf("LrclibClient.kt", "PublicServiceUrlPolicy.kt")
+                    }
                     ?.let { marker ->
                     violations += "${file.invariantSeparatorsPath} contains removed remote-content integration: $marker"
                 }

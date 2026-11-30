@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
@@ -106,13 +107,13 @@ internal class PortableSettingsBackup(
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (failure: RuntimeException) {
-                            android.util.Log.w(TAG, "Unable to update portable settings backup.", failure)
+                            android.util.Log.w(TAG, safePrivacyFailureMessage("Unable to update portable settings backup.", failure))
                         }
                     }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: RuntimeException) {
-                android.util.Log.w(TAG, "Portable settings backup observation stopped.", failure)
+                android.util.Log.w(TAG, safePrivacyFailureMessage("Portable settings backup observation stopped.", failure))
             }
         }
     }
@@ -130,7 +131,7 @@ internal class PortableSettingsBackup(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: RuntimeException) {
-                android.util.Log.w(TAG, "Unable to flush settings boot snapshot during release.", failure)
+                android.util.Log.w(TAG, safePrivacyFailureMessage("Unable to flush settings boot snapshot during release.", failure))
             } finally {
                 mirrorScope.cancel()
             }

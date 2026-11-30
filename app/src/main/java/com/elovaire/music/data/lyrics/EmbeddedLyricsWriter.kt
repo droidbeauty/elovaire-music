@@ -317,7 +317,7 @@ internal class EmbeddedLyricsWriter(
         if (!BuildConfig.DEBUG) return
         Log.d(
             LOG_TAG,
-            "song=${song.id} scheme=${song.uri.scheme} authority=${song.uri.authority.orEmpty()} " +
+            "scheme=${song.uri.scheme} authority=${song.uri.authority.orEmpty()} " +
                 "extension=${song.fileName.substringAfterLast('.', "")} " +
                 "phase=$phase error=${throwable?.javaClass?.simpleName.orEmpty()}",
         )
@@ -328,7 +328,7 @@ internal class EmbeddedLyricsWriter(
         val target = MediaWriteTargetClassifier.classify(appContext, song.uri)
         Log.d(
             LOG_TAG,
-            "operation=${operationId.orEmpty()} api=${Build.VERSION.SDK_INT} song=${song.id} " +
+            "api=${Build.VERSION.SDK_INT} " +
                 "target=${target::class.simpleName} uriScheme=${song.uri.scheme.orEmpty()} " +
                 "uriAuthority=${song.uri.authority.orEmpty()} uriDepth=${song.uri.pathSegments.size} " +
                 "retryProvided=${approvedMediaUri != null}",

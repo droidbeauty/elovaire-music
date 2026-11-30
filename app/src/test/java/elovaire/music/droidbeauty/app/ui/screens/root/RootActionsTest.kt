@@ -70,11 +70,18 @@ class RootActionsTest {
         actions.updateTreble(0.75f)
         actions.setAudiobookPlaybackSpeed(1.3f)
         actions.setAudiobookRewindOnResume(true)
+        actions.setOnlineLyricsEnabled(false)
 
         assertEquals(AppLanguage.Polish, appearance.language)
         assertEquals(0.75f, playback.treble)
         assertEquals(1.3f, playback.audiobookSpeed)
         assertEquals(true, playback.rewindOnResume)
+        assertEquals(false, playback.onlineLyricsEnabled)
+        assertEquals(false, playback.onlineServicesEnabled)
+
+        actions.setOnlineLyricsEnabled(true)
+        assertEquals(true, playback.onlineLyricsEnabled)
+        assertEquals(true, playback.onlineServicesEnabled)
     }
 }
 
@@ -167,6 +174,8 @@ private class FakePlaybackSettingsWriter : PlaybackSettingsWriter {
     var treble: Float? = null
     var audiobookSpeed: Float? = null
     var rewindOnResume: Boolean? = null
+    var onlineLyricsEnabled: Boolean? = null
+    var onlineServicesEnabled: Boolean? = null
 
     override fun setUpscalerSettings(settings: elovaire.music.droidbeauty.app.domain.model.UpscalerSettings) = Unit
     override fun setPlaybackVolume(value: Float) = Unit
@@ -175,8 +184,8 @@ private class FakePlaybackSettingsWriter : PlaybackSettingsWriter {
     override fun setCrossfadeDurationMs(value: Long) = Unit
     override fun setCrossfadeSilenceThresholdDb(value: Float) = Unit
     override fun setVolumeNormalizationEnabled(enabled: Boolean) = Unit
-    override fun setOnlineLyricsEnabled(enabled: Boolean) = Unit
-    override fun setOnlineServicesEnabled(enabled: Boolean) = Unit
+    override fun setOnlineLyricsEnabled(enabled: Boolean) { onlineLyricsEnabled = enabled }
+    override fun setOnlineServicesEnabled(enabled: Boolean) { onlineServicesEnabled = enabled }
     override fun setAudiobookRewindSeconds(value: Int) = Unit
     override fun setAudiobookForwardSeconds(value: Int) = Unit
     override fun setAudiobookResumePlayback(enabled: Boolean) = Unit

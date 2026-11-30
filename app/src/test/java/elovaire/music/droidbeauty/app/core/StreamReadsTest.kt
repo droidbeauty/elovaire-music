@@ -30,4 +30,16 @@ class StreamReadsTest {
         assertEquals(-1, input.readWithProgress(buffer, 1, 1))
         assertEquals(0, input.readWithProgress(buffer, 0, 0))
     }
+
+    @Test
+    fun beforeReadCallbackRunsBeforeBothBulkAndFallbackReads() {
+        val input = object : InputStream() {
+            override fun read(buffer: ByteArray, offset: Int, length: Int) = 0
+            override fun read(): Int = 0x2A
+        }
+        var beforeReads = 0
+
+        assertEquals(1, input.readWithProgress(ByteArray(1), beforeRead = { beforeReads += 1 }))
+        assertEquals(2, beforeReads)
+    }
 }

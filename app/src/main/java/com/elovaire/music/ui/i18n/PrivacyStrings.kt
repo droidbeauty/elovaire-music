@@ -71,7 +71,7 @@ internal fun privacyPolicyCopy(language: AppLanguage): PrivacySafetyCopy {
 internal fun privacyPolicySection(title: String, body: String) = PrivacySafetySectionCopy(title, body.trimEnd('.', '。', '।'))
 
 private fun privacyPolicySections(language: AppLanguage): List<PrivacySafetySectionCopy> {
-    return when (language) {
+    val sections = when (language) {
         AppLanguage.Bosnian -> BosnianTranslations.privacy_listOf_multiline_1
         AppLanguage.Indonesian -> IndonesianTranslations.privacy_listOf_multiline_1
         AppLanguage.Punjabi -> PunjabiTranslations.privacy_listOf_multiline_1
@@ -113,7 +113,18 @@ private fun privacyPolicySections(language: AppLanguage): List<PrivacySafetySect
         AppLanguage.Slovenian -> SlovenianTranslations.privacy_listOf_multiline_1
         AppLanguage.English -> EnglishTranslations.privacy_listOf_multiline_1
     }
+    if (language == AppLanguage.English) return sections
+    val onlineDisclosure = initialConfigurationCopy(language).onlineServicesMessage
+    return sections.mapIndexed { index, section ->
+        if (index == ONLINE_SERVICES_SECTION_INDEX) {
+            privacyPolicySection(section.title, onlineDisclosure)
+        } else {
+            section
+        }
+    }
 }
+
+private const val ONLINE_SERVICES_SECTION_INDEX = 2
 
 internal data class LibraryFoldersCopy(
     val title: String,

@@ -16,6 +16,8 @@ import androidx.media3.session.MediaSession
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
+import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
+import elovaire.music.droidbeauty.app.data.playback.library.MediaLibraryControllerPolicy
 
 @OptIn(UnstableApi::class)
 class ElovaireMediaLibraryService : MediaLibraryService() {
@@ -105,6 +107,7 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
     override fun onGetSession(
         controllerInfo: MediaSession.ControllerInfo,
     ): MediaLibrarySession? {
+        if (!MediaLibraryControllerPolicy.allows(controllerInfo)) return null
         return (application as ElovaireApp).container
             .also { it.startPlayback() }
             .playbackRuntime
@@ -174,7 +177,7 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
         }
 
         private fun logForegroundFailure(message: String, throwable: Throwable) {
-            if (BuildConfig.DEBUG) Log.w(TAG, message, throwable)
+            if (BuildConfig.DEBUG) Log.w(TAG, safePrivacyFailureMessage(message, throwable))
         }
 
         private const val TAG = "MediaLibraryService"

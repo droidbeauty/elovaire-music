@@ -1,9 +1,31 @@
 package elovaire.music.droidbeauty.app.data.artist
 
+import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ArtistDiscographyRepositoryTest {
+    @Test
+    fun disabledOnlineServicesDoNotStartAnArtistMetadataRequest() = runBlocking {
+        var connectionAttempts = 0
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            connectionAttempts += 1
+            throw java.io.IOException("Unexpected request to $url")
+        })
+        val reader = CachedArtistDiscographyReader(
+            context = null,
+            transport = transport,
+            onlineServicesEnabled = { false },
+        )
+
+        val result = reader.discography("Artist")
+
+        assertSame(ArtistDiscographyResult.Unavailable, result)
+        assertEquals(0, connectionAttempts)
+    }
+
     @Test
     fun selectionKeepsOnlyTheRequestedArtistsAlbumsAndOrdersNewestFirst() {
         assertEquals(

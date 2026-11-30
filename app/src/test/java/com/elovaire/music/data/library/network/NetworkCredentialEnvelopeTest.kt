@@ -22,8 +22,42 @@ class NetworkCredentialEnvelopeTest {
 
         assertTrue(result is NetworkCredentialEnvelopeResult.Current)
         result as NetworkCredentialEnvelopeResult.Current
+        assertEquals(3, result.version)
         assertTrue(iv.contentEquals(result.iv))
         assertTrue(ciphertext.contentEquals(result.ciphertext))
+    }
+
+    @Test
+    fun versionTwoEnvelopeIsRecognizedAsTheOnlyCurrentFormatEligibleForAadMigration() {
+        val iv = ByteArray(12) { it.toByte() }
+        val ciphertext = ByteArray(32) { (it + 1).toByte() }
+        val bytes = ByteBuffer.allocate(4 + 2 + iv.size + ciphertext.size)
+            .putInt(0x454C5652)
+            .put(2)
+            .put(iv.size.toByte())
+            .put(iv)
+            .put(ciphertext)
+            .array()
+
+        val result = NetworkCredentialEnvelope.decode(bytes) as NetworkCredentialEnvelopeResult.Current
+
+        assertEquals(2, result.version)
+    }
+
+    @Test
+    fun unknownCurrentEnvelopeVersionIsRejected() {
+        val iv = ByteArray(12)
+        val ciphertext = ByteArray(16)
+        val bytes = ByteBuffer.allocate(4 + 2 + iv.size + ciphertext.size)
+            .putInt(0x454C5652)
+            .put(4)
+            .put(iv.size.toByte())
+            .put(ciphertext)
+            .array()
+
+        val result = NetworkCredentialEnvelope.decode(bytes) as NetworkCredentialEnvelopeResult.Invalid
+
+        assertEquals(NetworkCredentialEnvelopeError.UnsupportedVersion, result.reason)
     }
 
     @Test

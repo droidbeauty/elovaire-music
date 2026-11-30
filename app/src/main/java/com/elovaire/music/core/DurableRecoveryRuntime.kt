@@ -49,23 +49,23 @@ internal class DurableRecoveryRuntime(
             throw cancelled
         } catch (failure: SQLiteException) {
             networkRecoverySucceeded = false
-            Log.w(TAG, "Network source mutation recovery deferred", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Network source mutation recovery deferred", failure))
             pendingNetworkSourceIds()
         } catch (failure: IllegalStateException) {
             networkRecoverySucceeded = false
-            Log.w(TAG, "Network source mutation recovery deferred", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Network source mutation recovery deferred", failure))
             pendingNetworkSourceIds()
         } catch (failure: SecurityException) {
             networkRecoverySucceeded = false
-            Log.w(TAG, "Network source mutation recovery deferred", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Network source mutation recovery deferred", failure))
             pendingNetworkSourceIds()
         } catch (failure: GeneralSecurityException) {
             networkRecoverySucceeded = false
-            Log.w(TAG, "Network source credential recovery deferred", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Network source credential recovery deferred", failure))
             pendingNetworkSourceIds()
         } catch (failure: RuntimeException) {
             networkRecoverySucceeded = false
-            Log.e(TAG, "Network source mutation recovery failed", failure)
+            Log.e(TAG, safePrivacyFailureMessage("Network source mutation recovery failed", failure))
             pendingNetworkSourceIds()
         }
         return DurableRecoveryResult(
@@ -88,13 +88,13 @@ internal class DurableRecoveryRuntime(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: SQLiteException) {
-            Log.w(TAG, "Media mutation recovery deferred", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Media mutation recovery deferred", failure))
             false
         } catch (failure: IllegalStateException) {
-            Log.w(TAG, "Media mutation recovery deferred", failure)
+            Log.w(TAG, safePrivacyFailureMessage("Media mutation recovery deferred", failure))
             false
         } catch (failure: RuntimeException) {
-            Log.e(TAG, "Media mutation recovery failed", failure)
+            Log.e(TAG, safePrivacyFailureMessage("Media mutation recovery failed", failure))
             false
         }
     }

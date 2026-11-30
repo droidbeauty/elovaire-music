@@ -71,13 +71,13 @@ internal class PortableUserDataBackupRuntime(
                         val encoded = try {
                             withContext(ioDispatcher) { portableUserDataBackup.readBytes() }
                         } catch (failure: IOException) {
-                            android.util.Log.w(TAG, "Portable user-data backup read deferred", failure)
+                            android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup read deferred", failure))
                             return@collect
                         } catch (failure: SecurityException) {
-                            android.util.Log.w(TAG, "Portable user-data backup read deferred", failure)
+                            android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup read deferred", failure))
                             return@collect
                         } catch (failure: IllegalStateException) {
-                            android.util.Log.w(TAG, "Portable user-data backup read deferred", failure)
+                            android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup read deferred", failure))
                             return@collect
                         }
                         val portable = encoded?.let { withContext(ioDispatcher) { decodePortableUserData(it) } }
@@ -123,13 +123,13 @@ internal class PortableUserDataBackupRuntime(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: IOException) {
-                        android.util.Log.w(TAG, "Portable user-data backup deferred", failure)
+                        android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup deferred", failure))
                     } catch (failure: SecurityException) {
-                        android.util.Log.w(TAG, "Portable user-data backup deferred", failure)
+                        android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup deferred", failure))
                     } catch (failure: IllegalArgumentException) {
-                        android.util.Log.w(TAG, "Portable user-data backup deferred", failure)
+                        android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup deferred", failure))
                     } catch (failure: IllegalStateException) {
-                        android.util.Log.w(TAG, "Portable user-data backup deferred", failure)
+                        android.util.Log.w(TAG, safePrivacyFailureMessage("Portable user-data backup deferred", failure))
                     }
                 }
         }
