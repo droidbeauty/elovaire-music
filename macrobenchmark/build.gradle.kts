@@ -17,10 +17,8 @@ android {
                         .any { taskName ->
                             taskName.endsWith("generateBaselineProfile") ||
                                 taskName.endsWith("performanceQuality") ||
-                                taskName.endsWith("performanceQualityCheck") ||
                                 taskName.endsWith("benchmarkMetricQualityCheck") ||
                                 taskName.endsWith("technicalQualification") ||
-                                taskName.endsWith("backendQualification") ||
                                 taskName.endsWith(":macrobenchmark:connectedCheck") ||
                                 taskName.endsWith(":macrobenchmark:connectedBenchmarkAndroidTest") ||
                                 taskName.endsWith(":macrobenchmark:connectedDebugAndroidTest")
@@ -28,6 +26,16 @@ android {
                         .toString()
             },
         )
+    val requestedTasks = gradle.startParameter.taskNames
+    val profileGenerationOnly = requestedTasks.any { it.endsWith("generateBaselineProfile") } &&
+        requestedTasks.none {
+            it.endsWith("performanceQuality") ||
+                it.endsWith("benchmarkMetricQualityCheck") ||
+                it.endsWith("technicalQualification") ||
+                it.endsWith(":macrobenchmark:connectedCheck") ||
+                it.endsWith(":macrobenchmark:connectedBenchmarkAndroidTest") ||
+                it.endsWith(":macrobenchmark:connectedDebugAndroidTest")
+        }
     val benchmarkIterations = providers.gradleProperty("app.benchmarkIterations").orNull
     val baselineProfileStableIterations = providers.gradleProperty("app.baselineProfileStableIterations").orNull
 
@@ -37,7 +45,8 @@ android {
         testInstrumentationRunner = AppBuildConfig.Testing.instrumentationRunner
         testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] =
             "NOT-SELF-INSTRUMENTING"
-        normalizedInstrumentationTestClass(providers.gradleProperty(ANDROID_TEST_CLASS_PROPERTY).orNull)
+        (normalizedInstrumentationTestClass(providers.gradleProperty(ANDROID_TEST_CLASS_PROPERTY).orNull)
+            ?: if (profileGenerationOnly) "elovaire.music.droidbeauty.app.macrobenchmark.BaselineProfileGenerator" else null)
             ?.let { testInstrumentationRunnerArguments["class"] = it }
         testInstrumentationRunnerArguments["elovaire.runBenchmarks"] = runBenchmarks.get()
         benchmarkIterations?.let { value ->

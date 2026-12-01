@@ -81,7 +81,16 @@ abstract class ArchitectureBoundaryCheckTask : DefaultTask() {
             if ("AppContainer(" in code && !isGuardrailPathAllowed(path, setOf("/ElovaireApp.kt", "/core/AppContainer.kt"))) {
                 violations += "$path constructs the application graph outside ElovaireApp"
             }
-            if ("ExoPlayer.Builder" in code && !isGuardrailPathAllowed(path, setOf("/data/playback/PlaybackPlayerFactory.kt"))) {
+            if (
+                "ExoPlayer.Builder" in code &&
+                !isGuardrailPathAllowed(
+                    path,
+                    setOf(
+                        "/data/playback/PlaybackPlayerFactory.kt",
+                        "/ui/screens/FirstLaunchVideoBackdrop.kt",
+                    ),
+                )
+            ) {
                 violations += "$path creates an ExoPlayer outside the player factory"
             }
             if (

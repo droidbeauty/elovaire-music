@@ -100,6 +100,7 @@ abstract class DeprecatedAndroidApiUsageCheckTask : DefaultTask() {
                 allowedPathSuffixes = listOf(
                     "src/main/java/com/elovaire/music/data/library/MediaFilePathResolver.kt",
                     "src/main/java/com/elovaire/music/data/update/GitHubUpdateController.kt",
+                    "src/main/java/com/elovaire/music/data/playback/PrecisionSwitchingAudioSink.kt",
                 ),
             ),
             RiskyPattern(

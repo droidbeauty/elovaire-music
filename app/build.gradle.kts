@@ -319,21 +319,6 @@ dependencies {
     androidTestImplementation(libs.androidx.room.testing)
 }
 
-tasks.register<Test>("propertyTest") {
-    group = "verification"
-    description = "Runs deterministic property, invariant, and generated-sequence tests only."
-    val debugUnitTest = tasks.named<Test>("testDebugUnitTest")
-    testClassesDirs = debugUnitTest.get().testClassesDirs
-    classpath = debugUnitTest.get().classpath
-    useJUnit()
-    filter {
-        includeTestsMatching("*PropertyTest")
-        includeTestsMatching("*InvariantTest")
-        includeTestsMatching("*InvariantsTest")
-        includeTestsMatching("*GeneratedSequenceTest")
-    }
-}
-
 tasks.configureEach {
     if (name == "installBenchmark") {
         mustRunAfter(":requirePhysicalPerformanceDevice")

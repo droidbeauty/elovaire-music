@@ -814,9 +814,9 @@ internal class ElovaireMediaTree(
         }
 
         @Synchronized
-        fun favoriteSongs(): List<Song> = favoriteSongsCache ?: songs
-            .filter { it.id in favoriteSongIds }
-            .also { favoriteSongsCache = it }
+        fun favoriteSongs(): List<Song> = favoriteSongsCache ?: (
+            if (favoriteSongIds.isEmpty()) emptyList() else songs.filter { it.id in favoriteSongIds }
+        ).also { favoriteSongsCache = it }
 
         @Synchronized
         fun favoriteSongsByTitle(): List<Song> = favoriteSongsByTitleCache ?: sortedByDisplayName(

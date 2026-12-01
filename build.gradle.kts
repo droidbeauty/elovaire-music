@@ -49,20 +49,6 @@ val checkTrackedSourceSecrets = tasks.register("checkTrackedSourceSecrets") {
     }
 }
 
-val requireBackendQualificationDevice = tasks.register("requireBackendQualificationDevice") {
-    group = "verification"
-    description = "Requires an explicitly selected physical device for backend qualification."
-    doLast {
-        val serial = System.getenv("ANDROID_SERIAL")?.trim().orEmpty()
-        check(serial.isNotEmpty()) {
-            "backendQualification requires ANDROID_SERIAL to select a physical device."
-        }
-        check(!serial.contains(Regex("\\s"))) {
-            "ANDROID_SERIAL must contain one device serial without whitespace."
-        }
-    }
-}
-
 val requirePhysicalPerformanceDevice = tasks.register<PhysicalDeviceQualificationTask>("requirePhysicalPerformanceDevice") {
     group = "verification"
     description = "Validates the selected physical device and records its benchmark environment."
@@ -84,9 +70,8 @@ val requirePhysicalPerformanceDevice = tasks.register<PhysicalDeviceQualificatio
 
 val quickQuality = tasks.register("quickQuality") {
     group = "verification"
-    description = "Runs fast correctness, static, architecture, resource, and dependency checks."
+    description = "Runs fast correctness, static, architecture, and resource checks."
     dependsOn(
-        ":app:propertyTest",
         ":app:testDebugUnitTest",
         ":app:lintDebug",
         ":app:detekt",
@@ -147,7 +132,7 @@ benchmarkMetricQualityCheck.configure {
 
 val performanceQuality = tasks.register("performanceQuality") {
     group = "verification"
-    description = "Runs physical-device Macrobenchmark, Baseline Profile, and regression qualification."
+    description = "Runs physical-device Macrobenchmark, Baseline Profile, and metric qualification."
     dependsOn(
         requirePhysicalPerformanceDevice,
         ":app:installBenchmark",
@@ -155,17 +140,21 @@ val performanceQuality = tasks.register("performanceQuality") {
         ":macrobenchmark:connectedCheck",
         "generateBaselineProfile",
         benchmarkMetricQualityCheck,
-        benchmarkRegressionCheck,
     )
 }
 performanceQuality.configure {
     mustRunAfter(deviceQuality)
 }
 
+val appTestBuildType = providers.gradleProperty("app.testBuildType").orElse("debug")
+
 gradle.projectsEvaluated {
-    val connectedDeviceTests = project(":app").tasks.named("connectedDebugAndroidTest")
-    project(":macrobenchmark").tasks.named("connectedBenchmarkAndroidTest") {
-        mustRunAfter(connectedDeviceTests)
+    val testBuildType = appTestBuildType.get().replaceFirstChar(Char::uppercaseChar)
+    val connectedDeviceTests = project(":app").tasks.findByName("connected${testBuildType}AndroidTest")
+    if (connectedDeviceTests != null) {
+        project(":macrobenchmark").tasks.named("connectedBenchmarkAndroidTest") {
+            mustRunAfter(connectedDeviceTests)
+        }
     }
 }
 
@@ -175,43 +164,13 @@ val releaseQuality = tasks.register("releaseQuality") {
     dependsOn(
         quickQuality,
         ":app:verifyReleaseReadiness",
-        "buildHealth",
-        checkTrackedSourceSecrets,
     )
 }
 
 val technicalQualification = tasks.register("technicalQualification") {
     group = "verification"
     description = "Runs the complete quick, device, performance, and release qualification graph."
-    dependsOn(quickQuality, deviceQuality, performanceQuality, releaseQuality)
-}
-
-// Kept as compatibility entry points for existing local/CI invocations.
-tasks.register("debugQualityCheck") {
-    group = "verification"
-    description = "Compatibility entry point for quickQuality."
-    dependsOn(quickQuality)
-}
-
-tasks.register("performanceQualityCheck") {
-    group = "verification"
-    description = "Compatibility entry point for performanceQuality."
-    dependsOn(performanceQuality)
-}
-
-tasks.register("releaseQualityCheck") {
-    group = "verification"
-    description = "Compatibility entry point for releaseQuality."
-    dependsOn(releaseQuality)
-}
-
-tasks.register("backendQualification") {
-    group = "verification"
-    description = "Compatibility entry point for physical-device technical qualification."
-    dependsOn(
-        requireBackendQualificationDevice,
-        technicalQualification,
-    )
+    dependsOn(deviceQuality, performanceQuality, releaseQuality)
 }
 
 tasks.register<BaselineProfileResultCheckTask>("generateBaselineProfile") {

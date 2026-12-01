@@ -64,10 +64,10 @@ internal fun ElovaireAppShell(
         val rootSettings = container.rootSettingsReader
         val themeMode = rootSettings.themeMode.collectAsStateWithLifecycle()
         val textSizePreset = rootSettings.textSizePreset.collectAsStateWithLifecycle()
-        val initialConfigurationPending = container.settingsActionDependencies
+        val initialConfigurationPending by container.settingsActionDependencies
             .initialConfigurationSettings
             .initialConfigurationPending
-            .value
+            .collectAsStateWithLifecycle()
         val context = LocalContext.current
         val hasAudioPermission = remember(context) { context.hasAudioReadPermission() }
         val shouldAnimateSplashWordmarkUp = shouldAnimateColdStartWordmarkUp(
