@@ -21,6 +21,7 @@ android {
                                 taskName.endsWith("technicalQualification") ||
                                 taskName.endsWith(":macrobenchmark:connectedCheck") ||
                                 taskName.endsWith(":macrobenchmark:connectedBenchmarkAndroidTest") ||
+                                taskName.endsWith(":macrobenchmark:connectedProfileAndroidTest") ||
                                 taskName.endsWith(":macrobenchmark:connectedDebugAndroidTest")
                         }
                         .toString()
@@ -63,6 +64,11 @@ android {
             signingConfig = getByName("debug").signingConfig
             matchingFallbacks += "release"
         }
+        create("profile") {
+            isDebuggable = true
+            signingConfig = getByName("debug").signingConfig
+            matchingFallbacks += "release"
+        }
     }
 
     targetProjectPath = ":app"
@@ -70,7 +76,24 @@ android {
 
 androidComponents {
     beforeVariants(selector().all()) { variantBuilder ->
-        variantBuilder.enable = variantBuilder.buildType == "benchmark"
+        variantBuilder.enable = variantBuilder.buildType == "benchmark" || variantBuilder.buildType == "profile"
+    }
+    onVariants(selector().all()) { variant ->
+        variant.instrumentationRunnerArguments.put(
+            "elovaire.targetPackage", "${AppBuildConfig.Application.packageName}.${variant.buildType}",
+        )
+        val selectedClass = normalizedInstrumentationTestClass(
+            providers.gradleProperty(ANDROID_TEST_CLASS_PROPERTY).orNull,
+        )
+        if (variant.buildType == "profile") {
+            variant.instrumentationRunnerArguments.put(
+                "class", profileInstrumentationTestClass(gradle.startParameter.taskNames, selectedClass),
+            )
+        } else if (variant.buildType == "benchmark" && selectedClass == null) {
+            variant.instrumentationRunnerArguments.put(
+                "notClass", BASELINE_PROFILE_TEST_CLASS,
+            )
+        }
     }
 }
 
@@ -89,10 +112,19 @@ tasks.withType<JavaCompile>().configureEach {
     })
 }
 
+val markProfileRun = tasks.register<MarkProfileRunTask>("markProfileRun") {
+    markerFile.set(layout.buildDirectory.file("profile-qualification/run-marker"))
+}
+
 tasks.configureEach {
-    if (name == "connectedCheck" || name == "connectedBenchmarkAndroidTest") {
+    if (name == "connectedBenchmarkAndroidTest") {
         dependsOn(":app:installBenchmark")
         mustRunAfter(":app:installBenchmark")
+        mustRunAfter(":requirePhysicalPerformanceDevice")
+    } else if (name == "connectedProfileAndroidTest") {
+        dependsOn(markProfileRun, ":app:installProfile")
+        mustRunAfter(":app:installProfile")
+        mustRunAfter("connectedBenchmarkAndroidTest")
         mustRunAfter(":requirePhysicalPerformanceDevice")
     }
 }

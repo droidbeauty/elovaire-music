@@ -30,7 +30,7 @@ import androidx.activity.compose.ReportDrawnWhen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.core.AppContainer
 import elovaire.music.droidbeauty.app.core.hasAudioReadPermission
-import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
+import elovaire.music.droidbeauty.app.ui.motion.MotionVisibilityHost
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntimeProvider
@@ -81,16 +81,19 @@ internal fun ElovaireAppShell(
         }
         val themeOverlayAlpha = remember { Animatable(0f) }
         var showSplash by remember { mutableStateOf(shouldShowColdStartSplash) }
+        var splashExitFinished by remember { mutableStateOf(!shouldShowColdStartSplash) }
         var moveSplashWordmarkUp by remember { mutableStateOf(false) }
         val libraryReader = container.rootLibraryReader
         val libraryContentState by libraryReader.contentState.collectAsStateWithLifecycle()
         val libraryScanState by libraryReader.scanState.collectAsStateWithLifecycle()
         ReportDrawnWhen {
-            !libraryScanState.permissionGranted ||
-                !libraryScanState.isLoading ||
-                libraryContentState.songs.isNotEmpty() ||
-                libraryContentState.albums.isNotEmpty() ||
-                libraryScanState.errorMessage != null
+            splashExitFinished && (
+                !libraryScanState.permissionGranted ||
+                    !libraryScanState.isLoading ||
+                    libraryContentState.songs.isNotEmpty() ||
+                    libraryContentState.albums.isNotEmpty() ||
+                    libraryScanState.errorMessage != null
+            )
         }
         LaunchedEffect(themeMode.value, systemDark) {
             if (previousThemeMode != themeMode.value) {
@@ -154,8 +157,10 @@ internal fun ElovaireAppShell(
                             .background(overlayColor.copy(alpha = themeOverlayAlpha.value)),
                     )
                 }
-                ElovaireAnimatedVisibility(
+                MotionVisibilityHost(
                     visible = showSplash,
+                    surfaceId = "ColdStartSplashVisibility",
+                    onExitFinished = { splashExitFinished = true },
                     initialVisible = shouldShowColdStartSplash,
                     enter = androidx.compose.animation.fadeIn(
                         animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade),

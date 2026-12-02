@@ -6,12 +6,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import elovaire.music.droidbeauty.app.data.artist.ArtistBackdropState
 import elovaire.music.droidbeauty.app.data.artist.ArtistImageReader
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.data.playback.AudiobookChapterReader
 import elovaire.music.droidbeauty.app.data.library.AudiobookDescriptionReader
@@ -88,7 +90,11 @@ internal fun AudiobookDetailRouteHost(
 ) {
     val book = routeState.appState.library.audiobooks.firstOrNull { it.stableKey == stableKey }
     if (book == null) {
-        AudiobookUnavailableScreen(bottomPadding = padding.detailBottom, onBack = routeActions::navigateUp)
+        AudiobookUnavailableScreen(
+            bottomPadding = padding.detailBottom,
+            onBack = routeActions::navigateUp,
+            isLoading = !routeState.appState.library.isAuthoritative && routeState.appState.library.errorMessage == null,
+        )
         return
     }
     val progress by routeActions.playback.progressState.collectAsStateWithLifecycle()
@@ -205,19 +211,12 @@ internal fun AlbumRouteHost(
 ) {
     val appState = routeState.appState
     val libraryState = routeState.appState.library
-    var routedAlbumSongIds by remember(albumId) { mutableStateOf<Set<Long>>(emptySet()) }
-    val album = resolveRoutedAlbum(
-        albumId = albumId,
-        albums = libraryState.albums,
-        albumsById = routeState.libraryDerivedState.albumsById,
-        routedSongIds = routedAlbumSongIds,
-    )
-    LaunchedEffect(album?.id) {
-        album?.songs?.mapTo(linkedSetOf(), Song::id)?.let { routedAlbumSongIds = it }
-    }
+    val album = rememberRoutedAlbum(albumId, libraryState.albums, routeState.libraryDerivedState.albumsById)
     val previousRoute = navState.navController.previousBackStackEntry?.destination?.route
     AlbumScreen(
         album = album,
+        albumLookupComplete = libraryState.isAuthoritative,
+        albumLookupFailed = libraryState.errorMessage != null,
         removingSongIds = libraryState.removingSongIds,
         favoriteSongIds = appState.favoriteSongIds,
         currentSongId = routeState.appState.playback.currentSong?.id,
@@ -244,6 +243,19 @@ internal fun AlbumRouteHost(
         onToggleFavorite = routeActions.playlists::toggleFavorite,
         onSetAlbumFavorite = routeActions.playlists::setSongsFavorite,
     )
+}
+
+@Composable
+internal fun rememberRoutedAlbum(albumId: Long?, albums: List<Album>, albumsById: Map<Long, Album>): Album? {
+    var routedSongIds by rememberSaveable(albumId) { mutableStateOf(arrayListOf<Long>()) }
+    val routedIdSet = remember(routedSongIds) { routedSongIds.toSet() }
+    val album = resolveRoutedAlbum(albumId, albums, albumsById, routedIdSet)
+    LaunchedEffect(album?.id, album?.songs) {
+        album?.songs?.mapTo(ArrayList(), Song::id)?.let { ids ->
+            if (routedSongIds != ids) routedSongIds = ids
+        }
+    }
+    return album
 }
 
 @Composable

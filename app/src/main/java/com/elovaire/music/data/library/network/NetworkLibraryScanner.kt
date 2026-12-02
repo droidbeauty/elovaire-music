@@ -250,6 +250,7 @@ internal class NetworkLibraryScanner(
             audioEntries = audioEntries,
             cachedByPath = cachedIndexes.byPath,
             cachedByEntryId = cachedIndexes.bySourceEntryId,
+            allowRelocation = incompleteReason == null,
             artworkByDirectory = artworkByDirectory,
             enrichMetadata = enrichMetadata,
             forceRefresh = forceRefresh,
@@ -320,6 +321,7 @@ internal class NetworkLibraryScanner(
             audioEntries = cached.map(NetworkInventoryEntry::entry),
             cachedByPath = cachedIndexes.byPath,
             cachedByEntryId = cachedIndexes.bySourceEntryId,
+            allowRelocation = false,
             artworkByDirectory = emptyMap(),
             enrichMetadata = true,
             forceRefresh = false,
@@ -347,13 +349,14 @@ internal class NetworkLibraryScanner(
         audioEntries: List<NetworkFileEntry>,
         cachedByPath: Map<String, NetworkInventoryEntry>,
         cachedByEntryId: Map<String, NetworkInventoryEntry>,
+        allowRelocation: Boolean,
         artworkByDirectory: Map<String, Uri?>,
         enrichMetadata: Boolean,
         forceRefresh: Boolean,
         metadataSemaphore: Semaphore,
         isCurrent: () -> Boolean,
     ): List<NetworkInventoryEntry> {
-        val relocations = safeNetworkRelocationCandidates(audioEntries, cachedByEntryId)
+        val relocations = safeNetworkRelocationCandidates(audioEntries, cachedByEntryId, allowRelocation)
         val buildEntry: suspend (NetworkFileEntry) -> NetworkInventoryEntry = { entry ->
             currentCoroutineContext().ensureActive()
             if (!isCurrent()) throw NetworkScanSupersededException()
@@ -519,7 +522,9 @@ internal class NetworkLibraryScanner(
             ),
         )
         val extension = fileName.substringAfterLast('.', "").uppercase(Locale.ROOT)
-        val songId = preservedSongId ?: NetworkSourceIdentity.songId(source.id, normalizedPath, sourceEntryId)
+        // Source entry IDs can be reused or shared (for example by hard links). Use the
+        // path for new identities; a proven relocation above preserves the existing ID.
+        val songId = preservedSongId ?: NetworkSourceIdentity.songId(source.id, normalizedPath)
         return Song(
             id = songId,
             title = canonical.title ?: displayTitle,
@@ -787,7 +792,9 @@ private data class NetworkLibrarySourceScanResult(
 internal fun safeNetworkRelocationCandidates(
     current: List<NetworkFileEntry>,
     previousById: Map<String, NetworkInventoryEntry>,
+    completeListing: Boolean,
 ): Map<String, NetworkInventoryEntry> {
+    if (!completeListing) return emptyMap()
     val currentPaths = current.mapTo(HashSet()) { it.path }
     val idCounts = current.mapNotNull { it.sourceEntryId?.takeIf(String::isNotBlank) }
         .groupingBy { it }.eachCount()
@@ -795,7 +802,7 @@ internal fun safeNetworkRelocationCandidates(
         val id = entry.sourceEntryId ?: return@mapNotNull null
         if (idCounts[id] != 1) return@mapNotNull null
         val previous = previousById[id] ?: return@mapNotNull null
-        if (previous.entry.path in currentPaths) return@mapNotNull null
+        if (previous.entry.path in currentPaths || !previous.hasSameRevision(entry)) return@mapNotNull null
         entry.path to previous
     }.toMap()
 }

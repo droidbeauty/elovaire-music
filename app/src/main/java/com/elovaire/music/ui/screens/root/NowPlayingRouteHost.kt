@@ -2,18 +2,25 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.LocalActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import androidx.window.layout.WindowLayoutInfo
+import kotlinx.coroutines.flow.emptyFlow
 import elovaire.music.droidbeauty.app.platform.MediaWriteTarget
 import elovaire.music.droidbeauty.app.platform.MediaWriteTargetClassifier
 import elovaire.music.droidbeauty.app.platform.mediaStoreWriteRequest
@@ -26,6 +33,45 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceScreenState
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
 import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
+
+internal data class RootWindowHinges(
+    val tabletop: androidx.compose.ui.geometry.Rect? = null,
+    val book: androidx.compose.ui.geometry.Rect? = null,
+    val bookSeparating: Boolean = false,
+)
+
+internal val LocalRootWindowHinges = compositionLocalOf<RootWindowHinges?> { null }
+
+internal fun rootWindowHinges(features: List<FoldingFeature>): RootWindowHinges {
+    fun FoldingFeature.blocksContent() = isSeparating || occlusionType == FoldingFeature.OcclusionType.FULL
+    fun FoldingFeature.asRect() = bounds.let {
+        androidx.compose.ui.geometry.Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())
+    }
+    val horizontal = features.firstOrNull {
+        it.orientation == FoldingFeature.Orientation.HORIZONTAL && it.blocksContent()
+    }
+    val verticalFeatures = features.filter { it.orientation == FoldingFeature.Orientation.VERTICAL }
+    val vertical = verticalFeatures.firstOrNull { it.blocksContent() }
+        ?: verticalFeatures.firstOrNull { it.state == FoldingFeature.State.FLAT }
+    return RootWindowHinges(horizontal?.asRect(), vertical?.asRect(), vertical?.blocksContent() == true)
+}
+
+@Composable
+internal fun rememberWindowHinges(): RootWindowHinges {
+    val activity = LocalActivity.current
+    val windowInfoFlow = remember(activity) {
+        activity?.let { WindowInfoTracker.getOrCreate(it).windowLayoutInfo(it) }
+            ?: emptyFlow<WindowLayoutInfo>()
+    }
+    val windowInfo by windowInfoFlow.collectAsStateWithLifecycle(initialValue = null)
+    return rootWindowHinges(windowInfo?.displayFeatures?.filterIsInstance<FoldingFeature>().orEmpty())
+}
+
+@Composable
+internal fun rememberTabletopHinge(): androidx.compose.ui.geometry.Rect? = rememberWindowHinges().tabletop
+
+@Composable
+internal fun rememberBookHinge(): androidx.compose.ui.geometry.Rect? = rememberWindowHinges().book
 
 @Composable
 internal fun NowPlayingRouteHost(
@@ -51,6 +97,7 @@ internal fun NowPlayingRouteHost(
     val lyricsEditorUiState by viewModel.lyricsEditorUiState.collectAsStateWithLifecycle()
     val activeLyricsLineIndex = viewModel.activeLyricsLineIndex.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val (tabletopHinge, bookHinge, bookHingeSeparating) = LocalRootWindowHinges.current ?: rememberWindowHinges()
     PerformanceScreenState("now_playing")
     PerformanceState(
         key = "interaction",
@@ -136,6 +183,9 @@ internal fun NowPlayingRouteHost(
             onSleepTimerSelected = viewModel::setSleepTimer,
             onVolumeChanged = viewModel::setVolume,
             transitionSnapshot = transitionSnapshot,
+            tabletopHinge = tabletopHinge,
+            bookHinge = bookHinge,
+            bookHingeSeparating = bookHingeSeparating,
             modifier = modifier,
         )
     }

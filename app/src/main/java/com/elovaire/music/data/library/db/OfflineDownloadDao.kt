@@ -1,0 +1,179 @@
+package elovaire.music.droidbeauty.app.data.library.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import java.util.UUID
+
+internal data class OfflinePublishResult(val published: Boolean, val previousFileName: String?)
+
+@Dao
+internal interface OfflineDownloadDao {
+    @Query("SELECT * FROM offline_media WHERE itemKey = :itemKey")
+    suspend fun media(itemKey: String): OfflineMediaEntity?
+
+    @Query("SELECT * FROM offline_media WHERE itemKey = :itemKey AND fileName IS NOT NULL " +
+        "AND sizeBytes IS NOT NULL AND sha256 IS NOT NULL AND revisionKey IS NOT NULL " +
+        "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun playableMedia(itemKey: String): OfflineMediaEntity?
+
+    @Query("SELECT * FROM offline_downloads WHERE itemKey = :itemKey")
+    suspend fun download(itemKey: String): OfflineDownloadEntity?
+
+    @Query("SELECT * FROM offline_downloads WHERE itemKey > :afterItemKey " +
+        "AND state IN ('Queued', 'Downloading', 'RetryableFailure') " +
+        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey) " +
+        "ORDER BY itemKey LIMIT 128")
+    suspend fun pendingDownloads(afterItemKey: String): List<OfflineDownloadEntity>
+
+    @Query("SELECT * FROM offline_downloads WHERE itemKey > :afterItemKey AND state = 'Removing' " +
+        "ORDER BY itemKey LIMIT 128")
+    suspend fun pendingRemovals(afterItemKey: String): List<OfflineDownloadEntity>
+
+    @Query("SELECT COUNT(*) FROM offline_pins WHERE itemKey = :itemKey")
+    suspend fun pinCount(itemKey: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMedia(media: OfflineMediaEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDownload(download: OfflineDownloadEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPin(pin: OfflinePinEntity): Long
+
+    @Query("DELETE FROM offline_pins WHERE itemKey = :itemKey AND ownerKind = :ownerKind AND ownerId = :ownerId")
+    suspend fun deletePin(itemKey: String, ownerKind: String, ownerId: String): Int
+
+    @Query("UPDATE offline_downloads SET requestId = :requestId, state = 'Queued', failureKind = NULL " +
+        "WHERE itemKey = :itemKey AND state = 'Removing' AND requestId != :requestId")
+    suspend fun requeueIfRemoving(itemKey: String, requestId: String): Int
+
+    @Query("UPDATE offline_downloads SET requestId = :requestId, state = 'Queued', stageName = NULL, " +
+        "revisionKey = NULL, totalBytes = NULL, downloadedBytes = 0, failureKind = NULL " +
+        "WHERE itemKey = :itemKey AND state = 'Complete' AND :requestId != '' AND requestId != :requestId " +
+        "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun queueRefresh(itemKey: String, requestId: String): Int
+
+    @Transaction
+    suspend fun enqueue(media: OfflineMediaEntity, pin: OfflinePinEntity, requestId: String) {
+        require(media.itemKey.isNotBlank() && media.sourceId.isNotBlank() && media.sourceScope.isNotBlank())
+        require(media.relativePath.isNotBlank() && requestId.isNotBlank())
+        require(pin.itemKey == media.itemKey && pin.ownerKind.isNotBlank() && pin.ownerId.isNotBlank())
+        require(media.fileName == null && media.sizeBytes == null && media.sha256 == null && media.revisionKey == null)
+        insertMedia(media)
+        val existing = checkNotNull(media(media.itemKey))
+        check(existing.sourceId == media.sourceId && existing.sourceScope == media.sourceScope &&
+            existing.relativePath == media.relativePath && existing.songId == media.songId) {
+            "Offline item identity does not match the existing record"
+        }
+        insertPin(pin)
+        insertDownload(OfflineDownloadEntity(media.itemKey, requestId, OfflineDownloadState.Queued.name))
+        if (download(media.itemKey)?.state == OfflineDownloadState.Removing.name) {
+            check(requeueIfRemoving(media.itemKey, requestId) == 1) { "Offline request identity must be renewed" }
+        }
+    }
+
+    @Query("UPDATE offline_downloads SET state = 'Downloading', failureKind = NULL " +
+        "WHERE itemKey = :itemKey AND requestId = :requestId AND state IN ('Queued', 'RetryableFailure') " +
+        "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun claim(itemKey: String, requestId: String): Int
+
+    /** Call only after excluding every live transfer for this item in the app process. */
+    @Query("UPDATE offline_downloads SET state = 'Queued' WHERE itemKey = :itemKey " +
+        "AND requestId = :requestId AND state = 'Downloading' " +
+        "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun recoverAbandoned(itemKey: String, requestId: String): Int
+
+    @Query("UPDATE offline_downloads SET state = 'Queued' WHERE itemKey = :itemKey " +
+        "AND requestId = :requestId AND state = 'Downloading'")
+    suspend fun defer(itemKey: String, requestId: String): Int
+
+    @Query("UPDATE offline_downloads SET state = :state, failureKind = :failureKind WHERE itemKey = :itemKey " +
+        "AND requestId = :requestId AND state = 'Downloading'")
+    suspend fun recordFailure(itemKey: String, requestId: String, state: String, failureKind: String): Int
+
+    @Query("UPDATE offline_downloads SET state = 'Paused' WHERE itemKey = :itemKey AND " +
+        "state IN ('Queued', 'Downloading', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed')")
+    suspend fun pause(itemKey: String): Int
+
+    @Query("UPDATE offline_downloads SET requestId = :newRequestId, state = 'Queued', failureKind = NULL " +
+        "WHERE itemKey = :itemKey AND requestId != :newRequestId AND :newRequestId != '' " +
+        "AND state IN ('Paused', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed') " +
+        "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun queueRetry(itemKey: String, newRequestId: String): Int
+
+    @Query("UPDATE offline_downloads SET stageName = :stageName, revisionKey = :revisionKey, " +
+        "totalBytes = :totalBytes, downloadedBytes = 0 WHERE itemKey = :itemKey AND requestId = :requestId " +
+        "AND state = 'Downloading' AND stageName IS NULL AND :stageName != '' AND :revisionKey != '' AND :totalBytes >= 0")
+    suspend fun attachStage(itemKey: String, requestId: String, stageName: String, revisionKey: String, totalBytes: Long): Int
+
+    @Query("UPDATE offline_downloads SET stageName = :newStage, revisionKey = :revisionKey, " +
+        "totalBytes = :totalBytes, downloadedBytes = 0 WHERE itemKey = :itemKey AND requestId = :requestId " +
+        "AND state = 'Downloading' AND stageName = :oldStage AND :newStage != '' AND :revisionKey != '' AND :totalBytes >= 0")
+    suspend fun replaceStage(
+        itemKey: String, requestId: String, oldStage: String, newStage: String, revisionKey: String, totalBytes: Long,
+    ): Int
+
+    @Query("UPDATE offline_downloads SET downloadedBytes = :bytes WHERE itemKey = :itemKey " +
+        "AND requestId = :requestId AND state = 'Downloading' AND stageName = :stageName " +
+        "AND :bytes >= downloadedBytes AND :bytes <= totalBytes")
+    suspend fun checkpoint(itemKey: String, requestId: String, stageName: String, bytes: Long): Int
+
+    @Query("UPDATE offline_media SET fileName = :fileName, sizeBytes = :sizeBytes, sha256 = :sha256, revisionKey = :revisionKey " +
+        "WHERE itemKey = :itemKey AND EXISTS (SELECT 1 FROM offline_downloads d WHERE d.itemKey = :itemKey " +
+        "AND d.requestId = :requestId AND d.state = 'Downloading' AND d.stageName = :stageName " +
+        "AND d.revisionKey = :revisionKey AND d.totalBytes = :sizeBytes AND d.downloadedBytes = :sizeBytes) " +
+        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = :itemKey)")
+    suspend fun publishIfCurrent(
+        itemKey: String, requestId: String, stageName: String, revisionKey: String,
+        fileName: String, sizeBytes: Long, sha256: String,
+    ): Int
+
+    @Query("UPDATE offline_downloads SET state = 'Complete', stageName = NULL, failureKind = NULL " +
+        "WHERE itemKey = :itemKey AND requestId = :requestId AND state = 'Downloading' " +
+        "AND stageName = :stageName AND revisionKey = :revisionKey AND totalBytes = :sizeBytes AND downloadedBytes = :sizeBytes")
+    suspend fun markComplete(itemKey: String, requestId: String, stageName: String, revisionKey: String, sizeBytes: Long): Int
+
+    @Transaction
+    suspend fun publish(
+        itemKey: String, requestId: String, stageName: String, revisionKey: String,
+        fileName: String, sizeBytes: Long, sha256: String,
+    ): OfflinePublishResult {
+        val stageId = stageName.removeSuffix(".partial")
+        require(stageName.endsWith(".partial") &&
+            runCatching { UUID.fromString(stageId).toString() == stageId }.getOrDefault(false) &&
+            fileName == "$stageId.media" && revisionKey.isNotBlank() &&
+            sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' } && sizeBytes >= 0)
+        val previous = media(itemKey)?.fileName
+        if (publishIfCurrent(itemKey, requestId, stageName, revisionKey, fileName, sizeBytes, sha256) != 1) {
+            return OfflinePublishResult(false, null)
+        }
+        check(markComplete(itemKey, requestId, stageName, revisionKey, sizeBytes) == 1)
+        return OfflinePublishResult(true, previous)
+    }
+
+    @Query("UPDATE offline_downloads SET state = 'Removing' WHERE itemKey = :itemKey " +
+        "AND NOT EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun markRemovingIfUnpinned(itemKey: String): Int
+
+    /** File cleanup must wait for active readers before calling this final database step. */
+    @Query("DELETE FROM offline_media WHERE itemKey = :itemKey " +
+        "AND EXISTS (SELECT 1 FROM offline_downloads WHERE itemKey = :itemKey AND state = 'Removing') " +
+        "AND NOT EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
+    suspend fun deleteUnpinned(itemKey: String): Int
+
+    @Transaction
+    suspend fun removePinAndGetRequest(itemKey: String, ownerKind: String, ownerId: String): String? {
+        if (!removePin(itemKey, ownerKind, ownerId)) return null
+        return checkNotNull(download(itemKey)).requestId
+    }
+
+    @Transaction
+    suspend fun removePin(itemKey: String, ownerKind: String, ownerId: String): Boolean {
+        if (deletePin(itemKey, ownerKind, ownerId) == 0) return false
+        return markRemovingIfUnpinned(itemKey) == 1
+    }
+}

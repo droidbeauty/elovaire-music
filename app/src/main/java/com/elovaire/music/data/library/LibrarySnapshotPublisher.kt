@@ -69,13 +69,7 @@ internal class LibrarySnapshotPublisher(
         if (editedSongs.isEmpty()) return LibrarySongPatchResult(currentState(), LibraryChangeSet.Empty)
         val current = currentState()
         updateIndices(current)
-        val replacementsByPosition = hashMapOf<Int, Song>()
-        editedSongs.forEach { edited ->
-            val position = positionByStableKey(edited)
-                ?: songPositionsById[edited.id]?.takeUnless { edited.id in ambiguousSongIds }
-            if (position != null) replacementsByPosition[position] = edited
-        }
-        replacementsByPosition.entries.removeAll { (position, song) -> current.songs[position] == song }
+        val replacementsByPosition = changedSongReplacements(editedSongs, current.songs)
         val replacementPositions = replacementsByPosition.keys.sorted()
         if (replacementPositions.isEmpty()) {
             val next = current.copy(removingSongIds = removingSongIds, removingAlbumIds = removingAlbumIds)
@@ -166,6 +160,17 @@ internal class LibrarySnapshotPublisher(
         )
         if (publishResult && !hasSamePublishedState(current, nextState)) publish(nextState)
         return LibrarySongPatchResult(nextState, changeSet)
+    }
+
+    private fun changedSongReplacements(editedSongs: List<Song>, currentSongs: List<Song>): Map<Int, Song> {
+        val replacements = hashMapOf<Int, Song>()
+        editedSongs.forEach { edited ->
+            val position = positionByStableKey(edited)
+                ?: songPositionsById[edited.id]?.takeUnless { edited.id in ambiguousSongIds }
+            if (position != null) replacements[position] = edited
+        }
+        replacements.entries.removeAll { (position, song) -> currentSongs[position] == song }
+        return replacements
     }
 
     fun snapshotOf(state: LibraryContentState): LibrarySnapshot {

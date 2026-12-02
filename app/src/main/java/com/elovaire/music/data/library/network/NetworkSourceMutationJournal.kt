@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
+import java.io.Closeable
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import org.json.JSONArray
 import org.json.JSONException
@@ -240,48 +241,51 @@ internal suspend fun NetworkSourceMutationJournal.recover(
     inventoryStore: NetworkInventoryStore,
     invalidateRuntime: ((sourceId: String) -> Unit)? = null,
     perMarkerTimeoutMs: Long = 15_000L,
+    beginCacheMutation: ((sourceId: String) -> Closeable)? = null,
 ) {
     pending().forEach { marker ->
         withTimeout(perMarkerTimeoutMs) {
-            // Each operation below is idempotent. If cancellation interrupts this block,
-            // the marker remains durable and the next recovery pass repeats the same
-            // reconciliation from the durable source state.
-            invalidateRuntime?.invoke(marker.sourceId)
-            when (marker.kind) {
-                NetworkSourceMutationKind.Save -> {
-                    val current = sourceStore.sources.value.firstOrNull { it.id == marker.sourceId }
-                    if (marker.matchesCommittedSource(current)) {
-                        val newCredentialKey = marker.newCredentialKey
-                            ?: error("A committed network source save has no credential key")
-                        check(
-                            credentialStore.read(marker.sourceId, newCredentialKey) is
-                                NetworkCredentialReadResult.Available,
-                        ) { "Committed network source credentials are unavailable" }
-                        marker.previousCredentialKey
-                            ?.takeIf { it != marker.newCredentialKey }
-                            ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
-                            ?.forEach(credentialStore::remove)
-                        if (marker.previousLocationFingerprint != marker.newLocationFingerprint) {
-                            inventoryStore.remove(marker.sourceId)
+            beginCacheMutation?.invoke(marker.sourceId).use {
+                // Each operation below is idempotent. If cancellation interrupts this block,
+                // the marker remains durable and the next recovery pass repeats the same
+                // reconciliation from the durable source state.
+                invalidateRuntime?.invoke(marker.sourceId)
+                when (marker.kind) {
+                    NetworkSourceMutationKind.Save -> {
+                        val current = sourceStore.sources.value.firstOrNull { it.id == marker.sourceId }
+                        if (marker.matchesCommittedSource(current)) {
+                            val newCredentialKey = marker.newCredentialKey
+                                ?: error("A committed network source save has no credential key")
+                            check(
+                                credentialStore.read(marker.sourceId, newCredentialKey) is
+                                    NetworkCredentialReadResult.Available,
+                            ) { "Committed network source credentials are unavailable" }
+                            marker.previousCredentialKey
+                                ?.takeIf { it != marker.newCredentialKey }
+                                ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
+                                ?.forEach(credentialStore::remove)
+                            if (marker.previousLocationFingerprint != marker.newLocationFingerprint) {
+                                inventoryStore.remove(marker.sourceId)
+                            }
+                        } else {
+                            marker.credentialKeyToDiscardOnRollback()
+                                ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
+                                ?.forEach(credentialStore::remove)
                         }
-                    } else {
-                        marker.credentialKeyToDiscardOnRollback()
+                    }
+
+                    NetworkSourceMutationKind.Remove -> {
+                        // Removal is the durable user intent. Completing it is safe even when
+                        // process death occurred before the source preference was removed.
+                        sourceStore.remove(marker.sourceId)
+                        marker.previousCredentialKey
                             ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
                             ?.forEach(credentialStore::remove)
+                        inventoryStore.remove(marker.sourceId)
                     }
                 }
-
-                NetworkSourceMutationKind.Remove -> {
-                    // Removal is the durable user intent. Completing it is safe even when
-                    // process death occurred before the source preference was removed.
-                    sourceStore.remove(marker.sourceId)
-                    marker.previousCredentialKey
-                        ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
-                        ?.forEach(credentialStore::remove)
-                    inventoryStore.remove(marker.sourceId)
-                }
+                clear(marker.sourceId)
             }
-            clear(marker.sourceId)
         }
     }
 }

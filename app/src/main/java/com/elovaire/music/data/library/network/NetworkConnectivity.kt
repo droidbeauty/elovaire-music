@@ -15,6 +15,8 @@ internal data class NetworkConnectivitySignal(
     val defaultNetworkHandle: Long? = null,
     val transportMask: Int = 0,
     val routes: Set<String> = emptySet(),
+    val transportKnown: Boolean = true,
+    val routesKnown: Boolean = true,
 )
 
 internal data class NetworkConnectivityState(
@@ -25,6 +27,8 @@ internal data class NetworkConnectivityState(
     val defaultNetworkHandle: Long? = null,
     val transportMask: Int = 0,
     val routes: Set<String> = emptySet(),
+    val transportKnown: Boolean = false,
+    val routesKnown: Boolean = false,
 )
 
 internal object NetworkConnectivityReducer {
@@ -32,24 +36,22 @@ internal object NetworkConnectivityReducer {
         current: NetworkConnectivityState,
         signal: NetworkConnectivitySignal,
     ): NetworkConnectivityState {
-        if (
-            current.networkAvailable == signal.networkAvailable &&
-            current.networkBlocked == signal.networkBlocked &&
-            current.localNetworkAccessAllowed == signal.localNetworkAccessAllowed &&
-            current.defaultNetworkHandle == signal.defaultNetworkHandle &&
-            current.transportMask == signal.transportMask &&
-            current.routes == signal.routes
-        ) {
-            return current
-        }
+        val meaningfulChange = current.networkAvailable != signal.networkAvailable ||
+            current.networkBlocked != signal.networkBlocked ||
+            current.localNetworkAccessAllowed != signal.localNetworkAccessAllowed ||
+            current.defaultNetworkHandle != signal.defaultNetworkHandle ||
+            (current.transportKnown && signal.transportKnown && current.transportMask != signal.transportMask) ||
+            (current.routesKnown && signal.routesKnown && current.routes != signal.routes)
         return NetworkConnectivityState(
             networkAvailable = signal.networkAvailable,
             networkBlocked = signal.networkBlocked,
             localNetworkAccessAllowed = signal.localNetworkAccessAllowed,
-            generation = current.generation + 1L,
+            generation = current.generation + if (meaningfulChange) 1L else 0L,
             defaultNetworkHandle = signal.defaultNetworkHandle,
             transportMask = signal.transportMask,
             routes = signal.routes,
+            transportKnown = signal.transportKnown,
+            routesKnown = signal.routesKnown,
         )
     }
 }
@@ -67,6 +69,8 @@ internal class NetworkConnectivityObserver(
     private var defaultNetworkBlocked = false
     private var transportMask = 0
     private var routes: Set<String> = emptySet()
+    private var transportKnown = false
+    private var routesKnown = false
     @Volatile
     private var state = NetworkConnectivityState()
     private val callback = object : ConnectivityManager.NetworkCallback() {
@@ -78,6 +82,8 @@ internal class NetworkConnectivityObserver(
                     defaultNetworkBlocked = false
                     transportMask = 0
                     routes = emptySet()
+                    transportKnown = false
+                    routesKnown = false
                 }
             }
             publish()
@@ -91,6 +97,8 @@ internal class NetworkConnectivityObserver(
                     defaultNetworkBlocked = false
                     transportMask = 0
                     routes = emptySet()
+                    transportKnown = false
+                    routesKnown = false
                 }
             }
             publish()
@@ -100,6 +108,7 @@ internal class NetworkConnectivityObserver(
             if (!lifecycle.get()) return
             synchronized(lock) {
                 if (defaultNetwork == network) {
+                    transportKnown = true
                     transportMask = listOf(
                         NetworkCapabilities.TRANSPORT_WIFI,
                         NetworkCapabilities.TRANSPORT_CELLULAR,
@@ -117,6 +126,7 @@ internal class NetworkConnectivityObserver(
             if (!lifecycle.get()) return
             synchronized(lock) {
                 if (defaultNetwork == network) {
+                    routesKnown = true
                     routes = linkProperties.routes.map { it.toString() }.toSet()
                 }
             }
@@ -165,6 +175,8 @@ internal class NetworkConnectivityObserver(
             defaultNetworkBlocked = false
             transportMask = 0
             routes = emptySet()
+            transportKnown = false
+            routesKnown = false
         }
     }
 
@@ -177,6 +189,8 @@ internal class NetworkConnectivityObserver(
                 defaultNetworkHandle = defaultNetwork?.networkHandle,
                 transportMask = transportMask,
                 routes = routes,
+                transportKnown = transportKnown,
+                routesKnown = routesKnown,
                 localNetworkAccessAllowed = localNetworkAccessAllowed(),
             )
             val next = NetworkConnectivityReducer.reduce(state, signal)

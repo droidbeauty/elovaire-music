@@ -3,6 +3,9 @@ package elovaire.music.droidbeauty.app.data.library
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
+import android.util.JsonReader
+import android.util.JsonToken
+import android.util.MalformedJsonException
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
@@ -10,12 +13,15 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
+import java.io.EOFException
 import java.io.IOException
+import java.io.Reader
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 internal data class LibrarySignature(
     val songCount: Int,
@@ -49,15 +55,26 @@ internal class LibrarySnapshotStore(
 
     private fun load(songsOnly: Boolean): CachedLibrarySnapshot? = synchronized(snapshotLock) {
         try {
-            val serialized = atomicFile.openRead().use { input ->
-                input.readBytes().toString(StandardCharsets.UTF_8)
+            val parsed = try {
+                atomicFile.openRead().use { input ->
+                    if (input.channel.size() <= STREAMING_SNAPSHOT_THRESHOLD_BYTES) {
+                        readSnapshotLegacy(JSONObject(input.readBytes().toString(StandardCharsets.UTF_8)))
+                    } else {
+                        input.bufferedReader(StandardCharsets.UTF_8).use(::readSnapshotStreaming)
+                    }
+                }
+            } catch (failure: IOException) {
+                // Older snapshots can contain syntax accepted by JSONObject but rejected by JsonReader.
+                if (failure !is MalformedJsonException && failure !is EOFException) throw failure
+                atomicFile.openRead().use { input ->
+                    readSnapshotLegacy(JSONObject(input.readBytes().toString(StandardCharsets.UTF_8)))
+                }
             }
-            val root = JSONObject(serialized)
+            val root = parsed.first
             if (root.optInt("version", 0) !in 7..SNAPSHOT_VERSION) {
                 discardSnapshot()
                 return@synchronized null
             }
-
             val signature = LibrarySignature(
                 songCount = root.optInt("songCount", 0),
                 newestDateAddedSeconds = root.optLong("newestDateAddedSeconds", 0L),
@@ -65,52 +82,7 @@ internal class LibrarySnapshotStore(
                 filterFingerprint = root.optString("filterFingerprint"),
             )
             val syncState = root.optJSONObject("mediaStoreSyncState")?.toLibraryMediaStoreSyncState()
-            val decodedSongs = buildList {
-                val songsArray = root.optJSONArray("songs") ?: JSONArray()
-                repeat(songsArray.length()) { index ->
-                    val songJson = songsArray.optJSONObject(index) ?: return@repeat
-                    val libraryPath = songJson.optString("libraryPath")
-                    val mediaKind = if (
-                        songJson.optString("mediaKind") == AudioMediaKind.Audiobook.name ||
-                        AudioMediaKindClassifier.classify(
-                            isAudiobook = null,
-                            extension = songJson.optString("fileName").substringAfterLast('.', ""),
-                            relativePath = libraryPath,
-                            absolutePath = null,
-                        ) == AudioMediaKind.Audiobook
-                    ) AudioMediaKind.Audiobook else AudioMediaKind.Music
-                    add(
-                        Song(
-                            id = songJson.optLong("id"),
-                            title = songJson.optString("title"),
-                            isExplicit = songJson.optBoolean("isExplicit"),
-                            artist = songJson.optString("artist"),
-                            albumArtist = songJson.optString("albumArtist").takeIf { it.isNotBlank() },
-                            album = songJson.optString("album"),
-                            description = songJson.optString("description").takeIf { it.isNotBlank() },
-                            releaseYear = songJson.optInt("releaseYear").takeIf { it > 0 },
-                            genre = songJson.optString("genre"),
-                            audioFormat = songJson.optString("audioFormat"),
-                            audioQuality = songJson.optString("audioQuality").takeIf { it.isNotBlank() },
-                            fileName = songJson.optString("fileName"),
-                            albumId = songJson.optLong("albumId"),
-                            durationMs = songJson.optLong("durationMs"),
-                            trackNumber = songJson.optInt("trackNumber"),
-                            discNumber = songJson.optInt("discNumber", 1).coerceAtLeast(1),
-                            dateAddedSeconds = songJson.optLong("dateAddedSeconds"),
-                            dateModifiedSeconds = songJson.optLong("dateModifiedSeconds")
-                                .takeIf { it > 0L },
-                            libraryPath = libraryPath.takeIf { it.isNotBlank() },
-                            uri = Uri.parse(songJson.optString("uri")),
-                            artUri = songJson.optString("artUri").takeIf { it.isNotBlank() }?.let(Uri::parse),
-                            metadataResolved = songJson.optBoolean("metadataResolved", false),
-                            volumeNormalization = songJson.optJSONObject("volumeNormalization")?.toVolumeNormalizationMetadata(),
-                            mediaKind = mediaKind,
-                            bookmarkMs = songJson.optLong("bookmarkMs").takeIf { songJson.has("bookmarkMs") && it >= 0L },
-                        ),
-                    )
-                }
-            }.filter(::isValidSnapshotSong)
+            val decodedSongs = parsed.second.filter(::isValidSnapshotSong)
             if (!isLibrarySignatureValid(signature, decodedSongs)) {
                 discardSnapshot()
                 return@synchronized null
@@ -171,6 +143,111 @@ internal class LibrarySnapshotStore(
             discardSnapshot()
             null
         }
+    }
+
+    private fun readSnapshotStreaming(input: Reader): Pair<JSONObject, List<Song>> {
+        val reader = JsonReader(input)
+        val root = JSONObject()
+        var songs: List<Song> = emptyList()
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val name = reader.nextName()
+            if (name == "songs" && reader.peek() == JsonToken.BEGIN_ARRAY) {
+                songs = buildList {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        val value = reader.readJsonValue()
+                        if (value is JSONObject) add(decodeSnapshotSong(value))
+                    }
+                    reader.endArray()
+                }
+            } else {
+                val value = reader.readJsonValue()
+                if (name == "songs") songs = emptyList() else root.put(name, value)
+            }
+        }
+        reader.endObject()
+        if (reader.peek() != JsonToken.END_DOCUMENT) throw MalformedJsonException("Trailing data")
+        return root to songs
+    }
+
+    private fun readSnapshotLegacy(root: JSONObject): Pair<JSONObject, List<Song>> {
+        val rows = root.optJSONArray("songs") ?: JSONArray()
+        return root to buildList {
+            repeat(rows.length()) { index ->
+                rows.optJSONObject(index)?.let { add(decodeSnapshotSong(it)) }
+            }
+        }
+    }
+
+    private fun JsonReader.readJsonValue(): Any = when (peek()) {
+        JsonToken.BEGIN_OBJECT -> JSONObject().also { obj ->
+            beginObject()
+            while (hasNext()) obj.put(nextName(), readJsonValue())
+            endObject()
+        }
+        JsonToken.BEGIN_ARRAY -> JSONArray().also { array ->
+            beginArray()
+            while (hasNext()) array.put(readJsonValue())
+            endArray()
+        }
+        JsonToken.STRING -> nextString()
+        JsonToken.NUMBER -> {
+            val literal = nextString()
+            val integer = literal.toLongOrNull()
+            when {
+                integer == null -> JSONTokener(literal).nextValue()
+                integer in Int.MIN_VALUE..Int.MAX_VALUE -> integer.toInt()
+                else -> integer
+            }
+        }
+        JsonToken.BOOLEAN -> nextBoolean()
+        JsonToken.NULL -> {
+            nextNull()
+            JSONObject.NULL
+        }
+        else -> throw MalformedJsonException("Unexpected token")
+    }
+
+    private fun decodeSnapshotSong(songJson: JSONObject): Song {
+        val libraryPath = songJson.optString("libraryPath")
+        val mediaKind = if (
+            songJson.optString("mediaKind") == AudioMediaKind.Audiobook.name ||
+            AudioMediaKindClassifier.classify(
+                isAudiobook = null,
+                extension = songJson.optString("fileName").substringAfterLast('.', ""),
+                relativePath = libraryPath,
+                absolutePath = null,
+            ) == AudioMediaKind.Audiobook
+        ) AudioMediaKind.Audiobook else AudioMediaKind.Music
+        return Song(
+            id = songJson.optLong("id"),
+            title = songJson.optString("title"),
+            isExplicit = songJson.optBoolean("isExplicit"),
+            artist = songJson.optString("artist"),
+            albumArtist = songJson.optString("albumArtist").takeIf { it.isNotBlank() },
+            album = songJson.optString("album"),
+            description = songJson.optString("description").takeIf { it.isNotBlank() },
+            releaseYear = songJson.optInt("releaseYear").takeIf { it > 0 },
+            genre = songJson.optString("genre"),
+            audioFormat = songJson.optString("audioFormat"),
+            audioQuality = songJson.optString("audioQuality").takeIf { it.isNotBlank() },
+            fileName = songJson.optString("fileName"),
+            albumId = songJson.optLong("albumId"),
+            durationMs = songJson.optLong("durationMs"),
+            trackNumber = songJson.optInt("trackNumber"),
+            discNumber = songJson.optInt("discNumber", 1).coerceAtLeast(1),
+            dateAddedSeconds = songJson.optLong("dateAddedSeconds"),
+            dateModifiedSeconds = songJson.optLong("dateModifiedSeconds")
+                .takeIf { it > 0L },
+            libraryPath = libraryPath.takeIf { it.isNotBlank() },
+            uri = Uri.parse(songJson.optString("uri")),
+            artUri = songJson.optString("artUri").takeIf { it.isNotBlank() }?.let(Uri::parse),
+            metadataResolved = songJson.optBoolean("metadataResolved", false),
+            volumeNormalization = songJson.optJSONObject("volumeNormalization")?.toVolumeNormalizationMetadata(),
+            mediaKind = mediaKind,
+            bookmarkMs = songJson.optLong("bookmarkMs").takeIf { songJson.has("bookmarkMs") && it >= 0L },
+        )
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -271,6 +348,8 @@ internal class LibrarySnapshotStore(
     private companion object {
         const val SNAPSHOT_FILE_NAME = "library_snapshot_v7.json"
         const val SNAPSHOT_VERSION = 8
+        // Keep the faster whole-document parser when its temporary buffers are small.
+        const val STREAMING_SNAPSHOT_THRESHOLD_BYTES = 4L * 1024L * 1024L
     }
 
     private fun discardSnapshot() {

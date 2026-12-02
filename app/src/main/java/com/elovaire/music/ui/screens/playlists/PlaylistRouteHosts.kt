@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistEngine
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import kotlinx.coroutines.CompletableDeferred
@@ -30,6 +31,8 @@ internal fun PlaylistsRouteHost(
     }
     PlaylistsScreen(
         playlists = state.appState.playlists,
+        playlistsReady = state.appState.userDataReady,
+        playlistsFailed = state.appState.userDataFailed,
         smartPlaylists = smartSummaries,
         songsById = state.libraryDerivedState.songsById,
         topPadding = padding.topContent,
@@ -53,6 +56,8 @@ internal fun SmartPlaylistDetailRouteHost(
     val scope = rememberCoroutineScope()
     SmartPlaylistDetailScreen(
         playlist = playlist,
+        lookupComplete = state.appState.userDataReady,
+        lookupFailed = state.appState.userDataFailed,
         songs = state.appState.library.songs,
         favoriteSongIds = state.appState.favoriteSongIds,
         songPlayCounts = state.appState.songPlayCounts,
@@ -94,31 +99,56 @@ internal fun SmartPlaylistEditorRouteHost(
     padding: RootRoutePadding,
 ) {
     val playlist = playlistId?.let { id -> state.appState.smartPlaylists.firstOrNull { it.id == id } }
-    val scope = rememberCoroutineScope()
-    SmartPlaylistEditorScreen(
-        playlist = playlist,
-        songs = state.appState.library.songs,
-        favoriteSongIds = state.appState.favoriteSongIds,
-        songPlayCounts = state.appState.songPlayCounts,
-        bottomPadding = padding.detailBottom,
+    SmartPlaylistEditorLoadingGate(
+        playlistId = playlistId,
+        playlistAvailable = playlist != null,
+        lookupComplete = state.appState.userDataReady,
+        lookupFailed = state.appState.userDataFailed,
         onBack = routeActions::navigateUp,
-        onSave = { smart ->
-            scope.launch {
-                if (playlistId == null) {
-                    when (val created = routeActions.createSmartPlaylist(smart).await()) {
-                        is PlaylistMutationResult.Success -> {
-                            val id = created.playlistId ?: return@launch
-                            routeActions.navigateUp()
-                            routeActions.openSmartPlaylist(id)
+    ) {
+        val scope = rememberCoroutineScope()
+        SmartPlaylistEditorScreen(
+            playlist = playlist,
+            songs = state.appState.library.songs,
+            favoriteSongIds = state.appState.favoriteSongIds,
+            songPlayCounts = state.appState.songPlayCounts,
+            bottomPadding = padding.detailBottom,
+            onBack = routeActions::navigateUp,
+            onSave = { smart ->
+                scope.launch {
+                    if (playlistId == null) {
+                        when (val created = routeActions.createSmartPlaylist(smart).await()) {
+                            is PlaylistMutationResult.Success -> {
+                                val id = created.playlistId ?: return@launch
+                                routeActions.navigateUp()
+                                routeActions.openSmartPlaylist(id)
+                            }
+                            else -> Unit
                         }
-                        else -> Unit
+                    } else if (routeActions.updateSmartPlaylist(smart).await() is PlaylistMutationResult.Success) {
+                        routeActions.navigateUp()
                     }
-                } else if (routeActions.updateSmartPlaylist(smart).await() is PlaylistMutationResult.Success) {
-                    routeActions.navigateUp()
                 }
-            }
-        },
-    )
+            },
+        )
+    }
+}
+
+@Composable
+internal fun SmartPlaylistEditorLoadingGate(
+    playlistId: Long?,
+    playlistAvailable: Boolean,
+    lookupComplete: Boolean,
+    lookupFailed: Boolean = false,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val stateHolder = rememberSaveableStateHolder()
+    if (playlistId != null && !playlistAvailable) {
+        SmartPlaylistUnavailableScreen(lookupComplete = lookupComplete, lookupFailed = lookupFailed, onBack = onBack)
+        return
+    }
+    stateHolder.SaveableStateProvider(playlistId ?: "new") { content() }
 }
 
 @Composable
@@ -131,6 +161,8 @@ internal fun PlaylistDetailRouteHost(
     val playlist = playlistId?.let { id -> state.appState.playlists.firstOrNull { it.id == id } }
     PlaylistDetailScreen(
         playlist = playlist,
+        lookupComplete = state.appState.userDataReady,
+        lookupFailed = state.appState.userDataFailed,
         librarySongs = state.appState.library.songs,
         songsById = state.libraryDerivedState.songsById,
         favoriteSongIds = state.appState.favoriteSongIds,

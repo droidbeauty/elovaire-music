@@ -15,12 +15,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -55,6 +67,17 @@ internal fun ElovaireRootShell(
     overlayHost: @Composable BoxScope.(RootChromeLayout) -> Unit,
     playerLayerHost: @Composable BoxScope.() -> Unit,
 ) {
+    val hinges = LocalRootWindowHinges.current ?: rememberWindowHinges()
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var rootBounds by remember { mutableStateOf<Rect?>(null) }
+    val singleFoldPane = narrowSeparatingFoldPane(
+        bounds = rootBounds,
+        hinge = hinges.book,
+        separating = hinges.bookSeparating,
+        minimumPaneWidthPx = with(density) { 300.dp.toPx() },
+        isRtl = isRtl,
+    )
     CompositionLocalProvider(
         LocalOverscrollFactory provides overscrollFactory,
         LocalSongMenuActions provides songMenuActions,
@@ -62,13 +85,27 @@ internal fun ElovaireRootShell(
         LocalSharedBackIconPainter provides sharedBackIconPainter,
         LocalSharedTopMenuIconPainter provides sharedTopMenuIconPainter,
         LocalAppLanguage provides appLanguage,
+        LocalRootWindowHinges provides hinges,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { rootBounds = it.boundsInWindow() }
                 .clipToBounds(),
         ) {
+            val fullWindowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
+            CompositionLocalProvider(LocalRootWindowSizeClass provides fullWindowSizeClass) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().then(if (singleFoldPane != null) Modifier.layout { measurable, constraints ->
+                    val paneWidth = singleFoldPane.second.roundToInt().coerceIn(0, constraints.maxWidth)
+                    val pane = measurable.measure(constraints.copy(minWidth = paneWidth, maxWidth = paneWidth))
+                    layout(constraints.maxWidth, pane.height) {
+                        pane.place(singleFoldPane.first.roundToInt().coerceIn(0, constraints.maxWidth - paneWidth), 0)
+                    }
+                } else Modifier),
+            ) {
             val windowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
+            val windowHeight = maxHeight
             CompositionLocalProvider(LocalRootWindowSizeClass provides windowSizeClass) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -91,6 +128,7 @@ internal fun ElovaireRootShell(
                     CompositionLocalProvider(
                         LocalUseSharedTopBarBackdrop provides chromeVisibility.showSharedTopBarBackdrop,
                         LocalSharedTopBarController provides sharedTopBarController,
+                        LocalRootWindowSizeClass provides rootContentPaneSizeClass(layout.contentPaneWidth, windowHeight),
                     ) {
                         routeHost(
                             layout.routePadding,
@@ -113,6 +151,8 @@ internal fun ElovaireRootShell(
                     overlayHost(layout)
                 }
             }
+            }
+            }
             playerLayerHost()
             }
         }
@@ -130,8 +170,11 @@ internal fun rootChromeLayout(
     ),
 ): RootChromeLayout {
     val topBarHeight = topBarOccupiedHeight()
-    val showNavigationRail = chromeVisibility.showBottomNavigation &&
-        windowSizeClass.width >= RootWindowWidthClass.Medium
+    val showNavigationRail = useNavigationRail(
+        navigationVisible = chromeVisibility.showBottomNavigation,
+        windowWidth = windowWidth,
+        sizeClass = windowSizeClass,
+    )
     val showBottomNavigation = chromeVisibility.showBottomNavigation && !showNavigationRail
     val bottomNavHeight = if (showBottomNavigation) bottomNavigationOccupiedHeight() else 0.dp
     val navigationRailWidth = if (showNavigationRail) 80.dp else 0.dp

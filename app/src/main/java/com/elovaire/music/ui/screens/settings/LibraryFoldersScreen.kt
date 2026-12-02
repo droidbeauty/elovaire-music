@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
@@ -132,7 +133,7 @@ internal fun LibraryFoldersScreen(
     val copy = remember(appLanguage) { libraryFoldersCopy(appLanguage) }
     val networkCopy = remember(appLanguage) { networkSourcesCopy(appLanguage) }
     val motionSpecs = rememberMotionSpecs()
-    val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
+    val listState = rememberLazyListState()
     val sourceChooserHazeState = rememberHazeState()
     val songsByFolder = remember(folders, songs) {
         folders.associateWith { folder -> songs.songsInFolder(folder) }
@@ -140,7 +141,8 @@ internal fun LibraryFoldersScreen(
     var editMode by rememberSaveable { mutableStateOf(false) }
     var showSourceChooser by rememberSaveable { mutableStateOf(false) }
     var showNetworkEditor by rememberSaveable { mutableStateOf(false) }
-    var editingNetworkSource by remember { mutableStateOf<NetworkLibrarySource?>(null) }
+    var editingNetworkSourceId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingNetworkSource = networkSources.firstOrNull { it.id == editingNetworkSourceId }
     var pendingNetworkRemoval by remember { mutableStateOf<NetworkLibrarySource?>(null) }
     BackHandler(enabled = showSourceChooser) {
         showSourceChooser = false
@@ -218,7 +220,7 @@ internal fun LibraryFoldersScreen(
                         removeLabel = networkCopy.remove,
                         iconResId = R.drawable.ic_lucide_library,
                         onClick = {
-                            editingNetworkSource = source
+                            editingNetworkSourceId = source.id
                             showNetworkEditor = true
                         },
                         onLongClick = { editMode = true },
@@ -357,7 +359,7 @@ internal fun LibraryFoldersScreen(
                 },
                 onAddNetwork = {
                     showSourceChooser = false
-                    editingNetworkSource = null
+                    editingNetworkSourceId = null
                     showNetworkEditor = true
                 },
             )
@@ -371,6 +373,19 @@ internal fun LibraryFoldersScreen(
                     onRemoveNetworkSource(source)
                 },
             )
+        } else if (editingNetworkSourceId != null && editingNetworkSource == null) {
+            BackHandler {
+                showNetworkEditor = false
+                editingNetworkSourceId = null
+            }
+            PinnedBackTopBar(
+                title = networkCopy.editorTitle,
+                onBack = {
+                    showNetworkEditor = false
+                    editingNetworkSourceId = null
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         } else {
             NetworkSourceEditorScreen(
                 appLanguage = appLanguage,
@@ -380,7 +395,7 @@ internal fun LibraryFoldersScreen(
                 copy = networkCopy,
                 onDismiss = {
                     showNetworkEditor = false
-                    editingNetworkSource = null
+                    editingNetworkSourceId = null
                 },
                 onSave = { source, credentials ->
                     onAddNetworkSource(source, credentials)

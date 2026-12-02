@@ -347,6 +347,8 @@ private val portableSettingKeys = setOf(
             "volume_normalization_enabled",
             "online_lyrics_enabled",
             "online_services_enabled",
+            "network_playback_cache_enabled",
+            "network_playback_cache_size_mib",
             "album_collection_grid_enabled",
             "album_collection_layout_mode",
             "song_collection_grid_enabled",

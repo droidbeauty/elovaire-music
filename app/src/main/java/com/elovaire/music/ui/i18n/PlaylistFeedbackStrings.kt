@@ -140,7 +140,7 @@ private fun playlistUserDataStoreClosed(language: AppLanguage): String = when (l
     AppLanguage.Urdu -> UrduTranslations.playlistFeedback_playlistUserDataStoreClosed_1
 }
 
-private fun playlistUserDataStoreFailure(language: AppLanguage): String = when (language) {
+internal fun playlistUserDataStoreFailure(language: AppLanguage): String = when (language) {
     AppLanguage.Albanian -> AlbanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
     AppLanguage.Bengali -> BengaliTranslations.playlistFeedback_playlistUserDataStoreFailure_1
     AppLanguage.Bosnian -> BosnianTranslations.playlistFeedback_playlistUserDataStoreFailure_1

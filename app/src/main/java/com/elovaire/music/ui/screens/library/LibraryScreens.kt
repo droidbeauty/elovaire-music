@@ -1184,7 +1184,7 @@ private fun AlbumMonthSeparator(
 }
 
 @Composable
-private fun AlbumCollectionContent(
+internal fun AlbumCollectionContent(
     albums: List<Album>,
     removingAlbumIds: Set<Long> = emptySet(),
     playlists: List<Playlist>,
@@ -1209,8 +1209,8 @@ private fun AlbumCollectionContent(
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
     val widthClass = LocalRootWindowSizeClass.current.width
-    val albumGridColumns = adaptiveGridColumnCount(2, widthClass)
-    val denseAlbumGridColumns = adaptiveGridColumnCount(3, widthClass)
+    val albumGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
+    val denseAlbumGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(3) else GridCells.Adaptive(130.dp)
     var showSortOptions by rememberSaveable { mutableStateOf(false) }
     var selectedAlbumIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
@@ -1253,7 +1253,7 @@ private fun AlbumCollectionContent(
                 LazyVerticalGrid(
                     state = gridState,
                     overscrollEffect = null,
-                    columns = GridCells.Fixed(albumGridColumns),
+                    columns = albumGridCells,
                     modifier = Modifier
                         .fillMaxSize()
                         .ensureSingleItemRubberBand(gridState),
@@ -1266,7 +1266,7 @@ private fun AlbumCollectionContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    item(span = { GridItemSpan(albumGridColumns) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1301,7 +1301,7 @@ private fun AlbumCollectionContent(
                             if (item is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else "album_grid_card"
                         },
                         span = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(albumGridColumns) else GridItemSpan(1)
+                            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
                         },
                     ) { _, item ->
                         when (item) {
@@ -1351,7 +1351,7 @@ private fun AlbumCollectionContent(
                 LazyVerticalGrid(
                     state = gridState,
                     overscrollEffect = null,
-                    columns = GridCells.Fixed(denseAlbumGridColumns),
+                    columns = denseAlbumGridCells,
                     modifier = Modifier
                         .fillMaxSize()
                         .ensureSingleItemRubberBand(gridState),
@@ -1364,7 +1364,7 @@ private fun AlbumCollectionContent(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    item(span = { GridItemSpan(denseAlbumGridColumns) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1402,7 +1402,7 @@ private fun AlbumCollectionContent(
                             if (item is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else "album_grid_card"
                         },
                         span = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(denseAlbumGridColumns) else GridItemSpan(1)
+                            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
                         },
                     ) { _, item ->
                         when (item) {

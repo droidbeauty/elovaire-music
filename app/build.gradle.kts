@@ -81,13 +81,6 @@ android {
         debug {
             applicationIdSuffix = ".qualification"
         }
-        create("benchmark") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".benchmark"
-            isDebuggable = false
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("release")
-        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
@@ -96,6 +89,20 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".benchmark"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+        create("profile") {
+            initWith(getByName("benchmark"))
+            applicationIdSuffix = ".profile"
+            isMinifyEnabled = false
+            isShrinkResources = false
+            matchingFallbacks += listOf("release")
         }
         if (testBuildType == "releaseQualification") {
             create("releaseQualification") {
@@ -118,6 +125,10 @@ android {
         buildConfig = true
     }
 
+    sourceSets.named("profile") {
+        kotlin.srcDir("src/benchmark/java")
+        manifest.srcFile("src/benchmark/AndroidManifest.xml")
+    }
     sourceSets.named("androidTest") {
         assets.directories.add("schemas")
     }
@@ -272,10 +283,12 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.window)
     runtimeOnly(libs.androidx.profileinstaller)
     implementation(libs.androidx.palette)
     implementation(libs.androidx.tracing)
 
+    implementation(libs.androidx.media3.database)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.extractor)
     implementation(libs.androidx.media3.ui)
@@ -322,6 +335,9 @@ dependencies {
 tasks.configureEach {
     if (name == "installBenchmark") {
         mustRunAfter(":requirePhysicalPerformanceDevice")
+    } else if (name == "installProfile") {
+        mustRunAfter(":requirePhysicalPerformanceDevice")
+        mustRunAfter(":macrobenchmark:connectedBenchmarkAndroidTest")
     }
 }
 

@@ -19,14 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +51,7 @@ internal fun NowPlayingBarStyleScreen(
     onBack: () -> Unit,
     onStyleSelected: (NowPlayingBarStyle) -> Unit,
 ) {
-    val listState = remember { LazyListState() }
+    val listState = rememberLazyListState()
     val copy = nowPlayingBarStyleCopy(LocalAppLanguage.current)
     Box(
         modifier = Modifier

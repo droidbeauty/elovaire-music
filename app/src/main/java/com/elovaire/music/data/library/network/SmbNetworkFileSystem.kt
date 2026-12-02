@@ -131,6 +131,26 @@ internal class SmbNetworkFileSystem(
         path: String,
         position: Long,
         length: Long,
+    ): NetworkReadHandle = openInternal(source, credentials, path, position, length, false, null)
+
+    internal fun openWithRevision(
+        source: NetworkLibrarySource,
+        credentials: NetworkCredentials,
+        path: String,
+        position: Long,
+        length: Long,
+        expected: NetworkSmbRevision?,
+    ): NetworkReadHandle = openInternal(source, credentials, path, position, length, true, expected)
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun openInternal(
+        source: NetworkLibrarySource,
+        credentials: NetworkCredentials,
+        path: String,
+        position: Long,
+        length: Long,
+        requestRevision: Boolean,
+        expected: NetworkSmbRevision?,
     ): NetworkReadHandle {
         checkNotReleased()
         require(position >= 0L)
@@ -151,9 +171,31 @@ internal class SmbNetworkFileSystem(
                 EnumSet.of(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE),
             )
             file = openedFile
-            val totalLength = openedFile.getFileInformation(
+            val information = if (requestRevision) {
+                try {
+                    openedFile.getFileInformation(com.hierynomus.msfscc.fileinformation.FileAllInformation::class.java)
+                } catch (failure: SMBApiException) {
+                    if (expected != null || failure.status !in SMB_REVISION_UNAVAILABLE_STATUSES) throw failure
+                    null
+                }
+            } else null
+            val totalLength = information?.standardInformation?.endOfFile ?: openedFile.getFileInformation(
                 com.hierynomus.msfscc.fileinformation.FileStandardInformation::class.java,
             ).endOfFile
+            val revision = information?.let {
+                safeSmbRevision(
+                    it.internalInformation.indexNumber,
+                    it.basicInformation.creationTime.windowsTimeStamp,
+                    it.basicInformation.lastWriteTime.windowsTimeStamp,
+                    it.basicInformation.changeTime.windowsTimeStamp,
+                    totalLength,
+                    it.standardInformation.isDeletePending,
+                    it.standardInformation.isDirectory,
+                )
+            }
+            if (expected != null && revision != expected) {
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "SMB media revision changed")
+            }
             val range = resolveNetworkRange(totalLength, position, length)
             val start = position
             NetworkReadHandle(
@@ -168,6 +210,7 @@ internal class SmbNetworkFileSystem(
                     },
                 ),
                 length = range.exposedLength,
+                smbRevision = revision,
                 closeHandle = {
                     runCatching { openedFile.close() }
                     lease.close()
@@ -693,6 +736,13 @@ internal class SmbNetworkFileSystem(
         val SMB_CONFIG = SmbSecurityConfiguration.config
         const val SESSION_IDLE_TIMEOUT_MS = 60_000L
         const val MAX_DIRECTORY_COUNT = 25_000
+        val SMB_REVISION_UNAVAILABLE_STATUSES = setOf(
+            NtStatus.STATUS_NOT_IMPLEMENTED,
+            NtStatus.STATUS_INVALID_INFO_CLASS,
+            NtStatus.STATUS_INVALID_PARAMETER,
+            NtStatus.STATUS_ACCESS_DENIED,
+            NtStatus.STATUS_NOT_SUPPORTED,
+        )
     }
 }
 
@@ -725,3 +775,18 @@ internal fun isAcceptedSmbSession(isAnonymous: Boolean, isGuest: Boolean): Boole
 internal fun smbFolderProbeResult(exists: Boolean): NetworkProbeResult =
     if (exists) NetworkProbeResult(NetworkAvailability.Available)
     else NetworkProbeResult(NetworkAvailability.Unavailable, "PathMissing")
+
+/** Missing IDs or timestamps cannot establish a revision for safe reopen. */
+internal fun safeSmbRevision(
+    fileId: Long,
+    creationTime: Long,
+    writeTime: Long,
+    changeTime: Long,
+    totalLength: Long,
+    deletePending: Boolean,
+    directory: Boolean,
+): NetworkSmbRevision? {
+    if (fileId == 0L || creationTime <= 0L || writeTime <= 0L || changeTime <= 0L ||
+        totalLength < 0L || deletePending || directory) return null
+    return NetworkSmbRevision(fileId, creationTime, writeTime, changeTime, totalLength)
+}

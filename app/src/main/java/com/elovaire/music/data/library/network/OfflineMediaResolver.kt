@@ -1,0 +1,127 @@
+package elovaire.music.droidbeauty.app.data.library.network
+
+import android.database.sqlite.SQLiteException
+import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+
+/** Resolves only locally authorized, pinned and integrity-verified snapshots without network access. */
+internal class OfflineMediaResolver(
+    private val sources: NetworkLibrarySourceStore,
+    private val credentials: NetworkCredentialStore,
+    private val dao: OfflineDownloadDao,
+    private val files: OfflineMediaFileStore,
+    private val onUnavailableFile: (Throwable) -> Unit = {},
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    suspend fun open(
+        sourceId: String, path: String, position: Long, length: Long, expectedRevisionKey: String? = null,
+    ): OfflineResolvedRead? {
+        val handoff = AtomicReference<OfflineResolvedRead?>()
+        try {
+            val result = withContext(ioDispatcher) {
+                require(position >= 0L && (length == -1L || length >= 0L))
+                val source = sources.sources.value.firstOrNull { it.id == sourceId && it.enabled } ?: return@withContext null
+                val sourceGeneration = sources.generation(sourceId)
+                val credentialGeneration = credentials.generation(source.credentialKey)
+                val itemKey = OfflineMediaIdentity.itemKey(source, path)
+                val media = dao.playableMedia(itemKey) ?: return@withContext null
+                if (media.sourceId != sourceId || media.sourceScope != OfflineMediaIdentity.sourceScope(source) ||
+                    media.relativePath != path) return@withContext null
+                val credential = credentials.read(source.id, source.credentialKey) as? NetworkCredentialReadResult.Available
+                    ?: return@withContext null
+                if (credential.credentials.username.trim() != source.username.trim()) return@withContext null
+                val hash = media.sha256?.decodeOfflineSha256() ?: run {
+                    onUnavailableFile(IOException("Offline snapshot metadata is invalid"))
+                    return@withContext null
+                }
+                val size = media.sizeBytes?.takeIf { it >= 0L } ?: run {
+                    onUnavailableFile(IOException("Offline snapshot metadata is invalid"))
+                    return@withContext null
+                }
+                val name = media.fileName ?: return@withContext null
+                val revisionKey = media.revisionKey ?: return@withContext null
+                if (expectedRevisionKey != null && revisionKey != expectedRevisionKey) return@withContext null
+                val context = coroutineContext
+                val checkCurrent = {
+                    if (!sources.isCurrent(source, sourceGeneration) ||
+                        credentials.generation(source.credentialKey) != credentialGeneration) throw networkSourceChangedFailure()
+                }
+                checkCurrent()
+                val lease = try {
+                    files.readLease(name)
+                } catch (failure: IllegalArgumentException) {
+                    onUnavailableFile(failure)
+                    null
+                } ?: return@withContext null
+                var handedOff = false
+                try {
+                    val handle = files.openVerified(name, size, hash, position, length, checkCurrent) { context.ensureActive() }
+                    try {
+                        context.ensureActive()
+                        checkCurrent()
+                        if (dao.playableMedia(itemKey) != media) {
+                            handle.close()
+                            null
+                        } else {
+                            OfflineResolvedRead(handle, revisionKey, lease).also {
+                                handoff.set(it)
+                                handedOff = true
+                            }
+                        }
+                    } catch (failure: Throwable) {
+                        try { handle.close() } catch (closeFailure: Throwable) {
+                            if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+                        }
+                        throw failure
+                    }
+                } catch (failure: NetworkRemoteIoException) {
+                    throw failure
+                } catch (failure: IOException) {
+                    onUnavailableFile(failure)
+                    null
+                } catch (failure: IllegalArgumentException) {
+                    onUnavailableFile(failure)
+                    null
+                } finally {
+                    if (!handedOff) lease.close()
+                }
+            }
+            handoff.set(null)
+            return result
+        } catch (failure: Throwable) {
+            try { handoff.getAndSet(null)?.close() } catch (closeFailure: Throwable) {
+                if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+            }
+            if (failure is SQLiteException) {
+                onUnavailableFile(failure)
+                return null
+            }
+            throw failure
+        }
+    }
+}
+
+internal class OfflineResolvedRead(
+    private val handle: OfflineFileHandle,
+    val revisionKey: String,
+    private val lease: java.io.Closeable,
+) : java.io.Closeable {
+    val input get() = handle.input
+    val length get() = handle.length
+    override fun close() {
+        try { handle.close() } finally { lease.close() }
+    }
+}
+
+private fun String.decodeOfflineSha256(): ByteArray? {
+    if (length != 64 || any { it !in '0'..'9' && it !in 'a'..'f' }) return null
+    return ByteArray(32) { index ->
+        ((this[index * 2].digitToInt(16) shl 4) or this[index * 2 + 1].digitToInt(16)).toByte()
+    }
+}

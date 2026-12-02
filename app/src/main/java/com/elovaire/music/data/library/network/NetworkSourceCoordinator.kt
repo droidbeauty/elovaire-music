@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import java.io.Closeable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,6 +26,7 @@ internal class NetworkSourceCoordinator(
     private val registryProvider: () -> NetworkFileSystemRegistry,
     private val inventoryStore: NetworkInventoryStore,
     private val mutationJournal: NetworkSourceMutationJournal,
+    private val beginCacheMutation: ((String) -> Closeable)? = null,
 ) : NetworkSourceMutationBackend {
     private val mutationMutex = Mutex()
 
@@ -98,57 +100,60 @@ internal class NetworkSourceCoordinator(
         check(!hasCredentialKeyConflict(sourceStore.sources.value, normalized)) {
             "Credential key is already assigned to another network source"
         }
-        mutationJournal.prepareSave(
-            sourceId = normalized.id,
-            previousCredentialKey = previousSource?.credentialKey,
-            newCredentialKey = normalized.credentialKey,
-            previousLocationFingerprint = previousSource?.let(NetworkSourceIdentity::locationFingerprint),
-            newLocationFingerprint = NetworkSourceIdentity.locationFingerprint(normalized),
-            newConfigurationFingerprint = NetworkSourceIdentity.configurationFingerprint(normalized),
-        )
-        credentialStore.put(normalized.id, normalized.credentialKey, effectiveCredentials)
-        mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.CredentialPersisted)
-        try {
-            sourceStore.upsert(normalized)
-        } catch (cancelled: CancellationException) {
-            // The source may already be durable when withContext resumes into a cancelled
-            // caller. Leave the marker and credentials for recovery to reconcile.
-            throw cancelled
-        } catch (failure: RuntimeException) {
-            val rollbackComplete = runCatching {
-                if (previous != null && previousSource?.credentialKey == normalized.credentialKey) {
-                    credentialStore.put(normalized.id, normalized.credentialKey, previous)
-                } else if (sourceStore.sources.value.none {
-                    it.id != normalized.id && it.credentialKey == normalized.credentialKey
-                }) {
-                    credentialStore.remove(normalized.credentialKey)
+        val changed = previousSource != normalized || previous != effectiveCredentials
+        return (if (changed) beginCacheMutation?.invoke(source.id) else null).use {
+            mutationJournal.prepareSave(
+                sourceId = normalized.id,
+                previousCredentialKey = previousSource?.credentialKey,
+                newCredentialKey = normalized.credentialKey,
+                previousLocationFingerprint = previousSource?.let(NetworkSourceIdentity::locationFingerprint),
+                newLocationFingerprint = NetworkSourceIdentity.locationFingerprint(normalized),
+                newConfigurationFingerprint = NetworkSourceIdentity.configurationFingerprint(normalized),
+            )
+            credentialStore.put(normalized.id, normalized.credentialKey, effectiveCredentials)
+            mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.CredentialPersisted)
+            try {
+                sourceStore.upsert(normalized)
+            } catch (cancelled: CancellationException) {
+                // The source may already be durable when withContext resumes into a cancelled
+                // caller. Leave the marker and credentials for recovery to reconcile.
+                throw cancelled
+            } catch (failure: RuntimeException) {
+                val rollbackComplete = runCatching {
+                    if (previous != null && previousSource?.credentialKey == normalized.credentialKey) {
+                        credentialStore.put(normalized.id, normalized.credentialKey, previous)
+                    } else if (sourceStore.sources.value.none {
+                        it.id != normalized.id && it.credentialKey == normalized.credentialKey
+                    }) {
+                        credentialStore.remove(normalized.credentialKey)
+                    }
+                }.isSuccess
+                if (rollbackComplete) {
+                    runCatching { mutationJournal.clear(normalized.id) }
                 }
-            }.isSuccess
-            if (rollbackComplete) {
-                runCatching { mutationJournal.clear(normalized.id) }
+                throw failure
             }
-            throw failure
+            mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.SourcePersisted)
+            if (previousSource != null && previousSource.credentialKey != normalized.credentialKey) {
+                unreferencedCredentialKeys(sourceStore.sources.value, listOf(previousSource.credentialKey))
+                    .forEach(credentialStore::remove)
+            }
+            mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.CredentialsCleaned)
+            if (previousSource != null && previousSource != normalized) {
+                inventoryStore.remove(source.id)
+            }
+            mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.InventoryInvalidated)
+            if (previousSource != normalized || previous != effectiveCredentials) {
+                registryProvider().invalidate(source.id)
+            }
+            mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.RuntimeInvalidated)
+            mutationJournal.clear(normalized.id)
+            PersistedNetworkSourceSave(
+                source = normalized,
+                credentials = effectiveCredentials,
+                refreshRequired = changed,
+            )
         }
-        mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.SourcePersisted)
-        if (previousSource != null && previousSource.credentialKey != normalized.credentialKey) {
-            unreferencedCredentialKeys(sourceStore.sources.value, listOf(previousSource.credentialKey))
-                .forEach(credentialStore::remove)
-        }
-        mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.CredentialsCleaned)
-        if (previousSource != null && previousSource != normalized) {
-            inventoryStore.remove(source.id)
-        }
-        mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.InventoryInvalidated)
-        if (previousSource != normalized || previous != effectiveCredentials) {
-            registryProvider().invalidate(source.id)
-        }
-        mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.RuntimeInvalidated)
-        mutationJournal.clear(normalized.id)
-        return PersistedNetworkSourceSave(
-            source = normalized,
-            credentials = effectiveCredentials,
-            refreshRequired = previousSource != normalized || previous != effectiveCredentials,
-        )
     }
 
     override suspend fun remove(source: NetworkLibrarySource) = mutationMutex.withLock {
@@ -156,17 +161,19 @@ internal class NetworkSourceCoordinator(
     }
 
     private suspend fun removeLocked(source: NetworkLibrarySource) {
-        val currentSource = sourceStore.sources.value.firstOrNull { it.id == source.id }
-        mutationJournal.prepareRemove(currentSource ?: source)
-        registryProvider().invalidate(source.id)
-        mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.RuntimeInvalidated)
-        sourceStore.remove(source.id)
-        mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.SourceRemoved)
-        inventoryStore.remove(source.id)
-        mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.InventoryRemoved)
-        val keys = listOfNotNull(source.credentialKey, currentSource?.credentialKey)
-        unreferencedCredentialKeys(sourceStore.sources.value, keys).forEach(credentialStoreProvider()::remove)
-        mutationJournal.clear(source.id)
+        beginCacheMutation?.invoke(source.id).use {
+            val currentSource = sourceStore.sources.value.firstOrNull { it.id == source.id }
+            mutationJournal.prepareRemove(currentSource ?: source)
+            registryProvider().invalidate(source.id)
+            mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.RuntimeInvalidated)
+            sourceStore.remove(source.id)
+            mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.SourceRemoved)
+            inventoryStore.remove(source.id)
+            mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.InventoryRemoved)
+            val keys = listOfNotNull(source.credentialKey, currentSource?.credentialKey)
+            unreferencedCredentialKeys(sourceStore.sources.value, keys).forEach(credentialStoreProvider()::remove)
+            mutationJournal.clear(source.id)
+        }
     }
 }
 

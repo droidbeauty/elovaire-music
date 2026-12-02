@@ -163,24 +163,30 @@ internal class LyricsCache(
             val entries = snapshot.second
             val persisted = ElovaireTrace.section("lyrics_cache_write") {
                 runCatching {
-                    val emptyRoot = cacheRoot(JSONArray())
-                    val emptySnapshotBytes = emptyRoot.toString().toByteArray(Charsets.UTF_8).size
+                    // Encode entries once and reuse their bytes within the fixed JSON envelope.
+                    val prefix = "{\"version\":$CACHE_VERSION,\"entries\":[".toByteArray(Charsets.UTF_8)
+                    val suffix = "]}".toByteArray(Charsets.UTF_8)
+                    val emptySnapshotBytes = prefix.size + suffix.size
+                    val serializedNewestFirst = entries.entries.toList().asReversed().asSequence().mapNotNull { (key, entry) ->
+                        cacheEntryJson(key, entry)?.toString()?.toByteArray(Charsets.UTF_8)
+                    }.asIterable()
                     val retainedEntries = retainRecentLyricsCacheEntriesWithinLimit(
-                        entriesNewestFirst = entries.entries.toList().asReversed(),
+                        entriesNewestFirst = serializedNewestFirst,
                         emptySnapshotBytes = emptySnapshotBytes,
                         maxBytes = MAX_CACHE_FILE_BYTES,
-                    ) { (key, entry) ->
-                        cacheEntryJson(key, entry)
-                            ?.toString()
-                            ?.toByteArray(Charsets.UTF_8)
-                            ?.size
-                    }.asReversed()
-                    val serializedEntries = JSONArray().apply {
-                        retainedEntries.forEach { (key, entry) ->
-                            cacheEntryJson(key, entry)?.let(::put)
-                        }
+                    ) { entry -> entry.size }.asReversed()
+                    val outputSize = emptySnapshotBytes + retainedEntries.sumOf { it.size } +
+                        (retainedEntries.size - 1).coerceAtLeast(0)
+                    val bytes = ByteArray(outputSize)
+                    var offset = 0
+                    prefix.copyInto(bytes, offset)
+                    offset += prefix.size
+                    retainedEntries.forEachIndexed { index, entry ->
+                        if (index > 0) bytes[offset++] = ','.code.toByte()
+                        entry.copyInto(bytes, offset)
+                        offset += entry.size
                     }
-                    val bytes = cacheRoot(serializedEntries).toString().toByteArray(Charsets.UTF_8)
+                    suffix.copyInto(bytes, offset)
                     check(isLyricsCacheSnapshotWithinLimit(bytes.size, MAX_CACHE_FILE_BYTES)) {
                         "Lyrics cache snapshot exceeded its storage bound"
                     }
@@ -203,10 +209,6 @@ internal class LyricsCache(
             }
         }
     }
-
-    private fun cacheRoot(entries: JSONArray): JSONObject = JSONObject()
-        .put("version", CACHE_VERSION)
-        .put("entries", entries)
 
     private fun cacheEntryJson(key: String, entry: LyricsCacheEntry): JSONObject? {
         val resultJson = when (val result = entry.result) {

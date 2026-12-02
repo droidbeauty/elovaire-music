@@ -162,6 +162,7 @@ internal fun DetailListTopBar(
                             iconResId = action.iconResId,
                             contentDescription = action.contentDescription,
                             showBackground = false,
+                            enabled = action.enabled,
                             onClick = action.onClick,
                             modifier = Modifier.zIndex(1f),
                         )

@@ -50,6 +50,8 @@ internal data class RootAppState(
     val audiobookSettings: AudiobookSettings,
     val smartPlaylistEnabledTypes: Set<BuiltInSmartPlaylistType>,
     val smartPlaylistMaxSongs: Int,
+    val userDataReady: Boolean = false,
+    val userDataFailed: Boolean = false,
 )
 
 internal data class RootLibraryDerivedState(

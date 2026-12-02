@@ -59,7 +59,7 @@ enum class NumericOperator {
     LessThan,
 }
 
-sealed interface SmartPlaylistRule {
+sealed interface SmartPlaylistRule : java.io.Serializable {
     data class TitleContains(val query: String, val negate: Boolean = false) : SmartPlaylistRule
     data class ArtistContains(val query: String, val negate: Boolean = false) : SmartPlaylistRule
     data class AlbumContains(val query: String, val negate: Boolean = false) : SmartPlaylistRule

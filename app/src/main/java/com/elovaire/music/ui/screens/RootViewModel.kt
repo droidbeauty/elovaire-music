@@ -6,6 +6,7 @@ import elovaire.music.droidbeauty.app.core.RootViewModelDependencies
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
 import elovaire.music.droidbeauty.app.data.settings.AppearanceSettingsStore
+import elovaire.music.droidbeauty.app.data.settings.UserDataReadiness
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
@@ -42,6 +43,8 @@ internal data class RootCollectionState(
     val favoriteSongIds: Set<Long>,
     val albumPlayCounts: Map<Long, Int>,
     val songPlayCounts: Map<Long, Int>,
+    val userDataReady: Boolean = false,
+    val userDataFailed: Boolean = false,
 )
 
 internal class RootViewModel(
@@ -119,6 +122,7 @@ internal class RootViewModel(
         .distinctUntilChanged()
 
     private val collectionState: Flow<RootCollectionState> = combine(
+        combine(
         dependencies.userData.playlists,
         dependencies.userData.smartPlaylists,
         favoriteSongIds,
@@ -131,6 +135,16 @@ internal class RootViewModel(
             favoriteSongIds = favorites,
             albumPlayCounts = albumCounts,
             songPlayCounts = songCounts,
+        )
+        },
+        dependencies.userData.userDataReadiness,
+    ) { collections, readiness ->
+        val ready = readiness == UserDataReadiness.Ready
+        collections.copy(
+            playlists = if (ready) dependencies.userData.playlists.value else collections.playlists,
+            smartPlaylists = if (ready) dependencies.userData.smartPlaylists.value else collections.smartPlaylists,
+            userDataReady = ready,
+            userDataFailed = readiness == UserDataReadiness.Degraded || readiness == UserDataReadiness.Released,
         )
     }.distinctUntilChanged()
 
@@ -161,6 +175,8 @@ internal class RootViewModel(
             audiobookSettings = appearance.audiobookSettings,
             smartPlaylistEnabledTypes = appearance.smartPlaylistEnabledTypes,
             smartPlaylistMaxSongs = appearance.smartPlaylistMaxSongs,
+            userDataReady = collections.userDataReady,
+            userDataFailed = collections.userDataFailed,
         )
     }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
@@ -186,6 +202,9 @@ internal class RootViewModel(
             audiobookSettings = appearanceState.value.audiobookSettings,
             smartPlaylistEnabledTypes = appearanceState.value.smartPlaylistEnabledTypes,
             smartPlaylistMaxSongs = appearanceState.value.smartPlaylistMaxSongs,
+            userDataReady = dependencies.userData.userDataReadiness.value == UserDataReadiness.Ready,
+            userDataFailed = dependencies.userData.userDataReadiness.value == UserDataReadiness.Degraded ||
+                dependencies.userData.userDataReadiness.value == UserDataReadiness.Released,
         ),
     )
 }

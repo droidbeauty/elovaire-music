@@ -59,6 +59,13 @@ import kotlin.coroutines.EmptyCoroutineContext
 internal fun resolveSavedAppLanguage(saved: String?, deviceLanguage: () -> AppLanguage): AppLanguage =
     AppLanguage.entries.firstOrNull { it.name == saved } ?: deviceLanguage()
 
+internal object NetworkPlaybackCacheSizePolicy {
+    const val DEFAULT_MIB = 512
+    const val MIN_MIB = 64
+    const val MAX_MIB = 4_096
+    fun normalize(value: Int): Int = value.coerceIn(MIN_MIB, MAX_MIB)
+}
+
 @Suppress("TooManyFunctions")
 class PreferenceStore internal constructor(
     context: Context,
@@ -180,6 +187,14 @@ class PreferenceStore internal constructor(
     override val onlineLyricsEnabled: StateFlow<Boolean> = _onlineLyricsEnabled.asStateFlow()
     private val _onlineServicesEnabled = MutableStateFlow(preferences.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true))
     override val onlineServicesEnabled: StateFlow<Boolean> = _onlineServicesEnabled.asStateFlow()
+    private val _networkPlaybackCacheEnabled = MutableStateFlow(preferences.getBoolean(KEY_NETWORK_CACHE_ENABLED, true))
+    val networkPlaybackCacheEnabled: StateFlow<Boolean> = _networkPlaybackCacheEnabled.asStateFlow()
+    private val _networkPlaybackCacheSizeMiB = MutableStateFlow(
+        NetworkPlaybackCacheSizePolicy.normalize(
+            preferences.getInt(KEY_NETWORK_CACHE_SIZE_MIB, NetworkPlaybackCacheSizePolicy.DEFAULT_MIB),
+        ),
+    )
+    val networkPlaybackCacheSizeMiB: StateFlow<Int> = _networkPlaybackCacheSizeMiB.asStateFlow()
     private val _initialConfigurationPending = MutableStateFlow(
         if (preferences.contains(KEY_INITIAL_CONFIGURATION_PENDING)) {
             preferences.getBoolean(KEY_INITIAL_CONFIGURATION_PENDING, false)
@@ -489,6 +504,19 @@ class PreferenceStore internal constructor(
         }
     }
 
+    fun setNetworkPlaybackCacheEnabled(enabled: Boolean) {
+        updateStateAndPreference(_networkPlaybackCacheEnabled, enabled, KEY_NETWORK_CACHE_ENABLED to enabled) {
+            putBoolean(KEY_NETWORK_CACHE_ENABLED, enabled)
+        }
+    }
+
+    fun setNetworkPlaybackCacheSizeMiB(sizeMiB: Int) {
+        val normalized = NetworkPlaybackCacheSizePolicy.normalize(sizeMiB)
+        updateStateAndPreference(_networkPlaybackCacheSizeMiB, normalized, KEY_NETWORK_CACHE_SIZE_MIB to normalized) {
+            putInt(KEY_NETWORK_CACHE_SIZE_MIB, normalized)
+        }
+    }
+
     override fun beginInitialConfiguration() {
         if (_initialConfigurationPending.value == true) return
         _initialConfigurationPending.value = true
@@ -785,6 +813,10 @@ class PreferenceStore internal constructor(
         _volumeNormalizationEnabled.value = loadVolumeNormalizationEnabled()
         _onlineLyricsEnabled.value = nextSettings.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true)
         _onlineServicesEnabled.value = nextSettings.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true)
+        _networkPlaybackCacheEnabled.value = nextSettings.getBoolean(KEY_NETWORK_CACHE_ENABLED, true)
+        _networkPlaybackCacheSizeMiB.value = NetworkPlaybackCacheSizePolicy.normalize(
+            nextSettings.getInt(KEY_NETWORK_CACHE_SIZE_MIB, NetworkPlaybackCacheSizePolicy.DEFAULT_MIB),
+        )
         _initialConfigurationPending.value = if (nextSettings.contains(KEY_INITIAL_CONFIGURATION_PENDING)) {
             nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_PENDING, false)
         } else {
@@ -855,6 +887,8 @@ class PreferenceStore internal constructor(
             this[KEY_VOLUME_NORMALIZATION_ENABLED] = _volumeNormalizationEnabled.value
             this[KEY_ONLINE_LYRICS_ENABLED] = _onlineLyricsEnabled.value
             this[KEY_ONLINE_SERVICES_ENABLED] = _onlineServicesEnabled.value
+            this[KEY_NETWORK_CACHE_ENABLED] = _networkPlaybackCacheEnabled.value
+            this[KEY_NETWORK_CACHE_SIZE_MIB] = _networkPlaybackCacheSizeMiB.value
             _initialConfigurationPending.value?.let { this[KEY_INITIAL_CONFIGURATION_PENDING] = it }
                 ?: remove(KEY_INITIAL_CONFIGURATION_PENDING)
             this[KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE] =
@@ -1316,6 +1350,8 @@ class PreferenceStore internal constructor(
         const val KEY_VOLUME_NORMALIZATION_ENABLED = "volume_normalization_enabled"
         const val KEY_ONLINE_LYRICS_ENABLED = "online_lyrics_enabled"
         const val KEY_ONLINE_SERVICES_ENABLED = "online_services_enabled"
+        const val KEY_NETWORK_CACHE_ENABLED = "network_playback_cache_enabled"
+        const val KEY_NETWORK_CACHE_SIZE_MIB = "network_playback_cache_size_mib"
         const val KEY_INITIAL_CONFIGURATION_PENDING = "initial_configuration_pending"
         const val KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE = "initial_configuration_online_choice_made"
         const val KEY_NOW_PLAYING_BAR_STYLE = "now_playing_bar_style"

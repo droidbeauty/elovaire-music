@@ -8,6 +8,7 @@ import elovaire.music.droidbeauty.app.core.backend.BackendFailureDisposition
 
 internal enum class NetworkReadPurpose {
     Playback,
+    Download,
     Metadata,
     Artwork,
     Listing,
@@ -65,9 +66,40 @@ internal data class NetworkFileEntry(
     val sourceEntryId: String? = null,
 )
 
+internal sealed interface NetworkResourceRevision
+
+internal data class NetworkWebDavRevision(
+    val etag: String,
+    val totalLength: Long,
+    val resourceUrl: String? = null,
+) : NetworkResourceRevision {
+    override fun toString(): String = "NetworkWebDavRevision(<redacted>)"
+}
+
+internal data class NetworkSmbRevision(
+    val fileId: Long,
+    val creationTime: Long,
+    val writeTime: Long,
+    val changeTime: Long,
+    val totalLength: Long,
+) : NetworkResourceRevision
+
+internal data class NetworkReadIdentity(
+    val source: NetworkLibrarySource,
+    val sourceGeneration: Long,
+    val credentialGeneration: Long,
+    val revision: NetworkResourceRevision,
+    val networkGeneration: Long = 0L,
+) {
+    override fun toString(): String = "NetworkReadIdentity(<redacted>)"
+}
+
 internal class NetworkReadHandle(
     val input: java.io.InputStream,
     val length: Long?,
+    val webDavRevision: NetworkWebDavRevision? = null,
+    val smbRevision: NetworkSmbRevision? = null,
+    val readIdentity: NetworkReadIdentity? = null,
     val closeHandle: () -> Unit,
 ) : java.io.Closeable {
     private val closed = AtomicBoolean(false)
@@ -129,7 +161,10 @@ internal class NetworkRangeUnsupportedException(message: String) : NetworkRemote
     message = message,
 )
 
-internal class WebDavHttpException(val statusCode: Int) : NetworkRemoteIoException(
+internal class WebDavHttpException(
+    val statusCode: Int,
+    val retryAfter: String? = null,
+) : NetworkRemoteIoException(
     kind = when (statusCode) {
         401 -> RemoteIoFailureKind.Authentication
         403 -> RemoteIoFailureKind.Permission

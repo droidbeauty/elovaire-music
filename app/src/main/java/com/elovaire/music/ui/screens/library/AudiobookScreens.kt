@@ -401,7 +401,7 @@ internal fun AudiobooksScreen(
 }
 
 @Composable
-private fun AudiobookCollectionContent(
+internal fun AudiobookCollectionContent(
     books: List<Audiobook>,
     progressByBookKey: Map<String, AudiobookProgress>,
     layoutMode: AlbumLayoutMode,
@@ -421,8 +421,8 @@ private fun AudiobookCollectionContent(
     val gridState = rememberElovaireLazyGridState("audiobooks_screen_grid")
     val motionSpecs = rememberMotionSpecs()
     val widthClass = LocalRootWindowSizeClass.current.width
-    val audiobookGridColumns = adaptiveGridColumnCount(2, widthClass)
-    val denseAudiobookGridColumns = adaptiveGridColumnCount(3, widthClass)
+    val audiobookGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
+    val denseAudiobookGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(3) else GridCells.Adaptive(130.dp)
     Box(modifier = Modifier.fillMaxSize().elovaireContentChangeMotion(layoutMode)) {
         when (layoutMode) {
         AlbumLayoutMode.Compact -> {
@@ -474,7 +474,7 @@ private fun AudiobookCollectionContent(
         AlbumLayoutMode.Grid -> {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Fixed(audiobookGridColumns),
+                columns = audiobookGridCells,
                 modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(gridState),
                 overscrollEffect = null,
                 contentPadding = PaddingValues(
@@ -486,7 +486,7 @@ private fun AudiobookCollectionContent(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item(key = "audiobooks_view_switcher", span = { GridItemSpan(audiobookGridColumns) }) {
+                item(key = "audiobooks_view_switcher", span = { GridItemSpan(maxLineSpan) }) {
                     AudiobookCollectionControls(
                         sortMode = sortMode,
                         sortOptionsExpanded = sortOptionsExpanded,
@@ -521,7 +521,7 @@ private fun AudiobookCollectionContent(
             AlbumLayoutMode.DenseGrid -> {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Fixed(denseAudiobookGridColumns),
+                    columns = denseAudiobookGridCells,
                     modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(gridState),
                     overscrollEffect = null,
                     contentPadding = PaddingValues(
@@ -533,7 +533,7 @@ private fun AudiobookCollectionContent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "audiobooks_view_switcher", span = { GridItemSpan(denseAudiobookGridColumns) }) {
+                    item(key = "audiobooks_view_switcher", span = { GridItemSpan(maxLineSpan) }) {
                         AudiobookCollectionControls(
                             sortMode = sortMode,
                             sortOptionsExpanded = sortOptionsExpanded,
@@ -753,18 +753,21 @@ private fun audiobookSortLabel(language: elovaire.music.droidbeauty.app.domain.m
 internal fun AudiobookUnavailableScreen(
     bottomPadding: Dp,
     onBack: () -> Unit,
+    isLoading: Boolean = false,
 ) {
     val language = LocalAppLanguage.current
     val copy = remember(language) { audiobookUnavailableCopy(language) }
     Column(modifier = Modifier.fillMaxSize()) {
-        DetailListTopBar(title = copy.title, subtitle = null, onBack = onBack)
+        DetailListTopBar(title = if (isLoading) audiobookCopy(language).title else copy.title, subtitle = null, onBack = onBack)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = bottomPadding),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (isLoading) {
+                androidx.compose.material3.CircularProgressIndicator()
+            } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = copy.message,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),

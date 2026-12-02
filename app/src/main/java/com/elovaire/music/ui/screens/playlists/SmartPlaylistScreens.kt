@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +88,8 @@ import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistActionCopy
 @Composable
 internal fun SmartPlaylistDetailScreen(
     playlist: SmartPlaylist?,
+    lookupComplete: Boolean = true,
+    lookupFailed: Boolean = false,
     songs: List<Song>,
     favoriteSongIds: Set<Long>,
     songPlayCounts: Map<Long, Int>,
@@ -112,21 +115,7 @@ internal fun SmartPlaylistDetailScreen(
         }
     }
     if (playlist == null || result == null) {
-        val copy = smartPlaylistMissingCopy(language)
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            DetailListTopBar(
-                title = copy.title,
-                subtitle = null,
-                onBack = onBack,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            Text(
-                text = copy.message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = readableSecondaryTextColor(),
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
+        SmartPlaylistUnavailableScreen(lookupComplete = lookupComplete, lookupFailed = lookupFailed, onBack = onBack)
         return
     }
     val listState = rememberElovaireLazyListState(playlist.id, "smart_playlist_detail")
@@ -206,6 +195,30 @@ internal fun SmartPlaylistDetailScreen(
                 onBack()
             },
         )
+    }
+}
+
+@Composable
+internal fun SmartPlaylistUnavailableScreen(lookupComplete: Boolean, lookupFailed: Boolean = false, onBack: () -> Unit) {
+    val language = LocalAppLanguage.current
+    val copy = smartPlaylistMissingCopy(language)
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        DetailListTopBar(
+            title = if (lookupComplete) copy.title else playlistMainCopy(language).smartMixes,
+            subtitle = null,
+            onBack = onBack,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        if (lookupComplete || lookupFailed) {
+            Text(
+                text = if (lookupFailed) elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(language) else copy.message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = readableSecondaryTextColor(),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
     }
 }
 
@@ -318,6 +331,11 @@ private fun SmartPlaylistDetailTopBar(
     )
 }
 
+private val smartPlaylistRulesSaver = Saver<List<SmartPlaylistRule>, ArrayList<SmartPlaylistRule>>(
+    save = { ArrayList(it) },
+    restore = { it.toList() },
+)
+
 @Composable
 internal fun SmartPlaylistEditorScreen(
     playlist: SmartPlaylist?,
@@ -341,7 +359,7 @@ internal fun SmartPlaylistEditorScreen(
     }
     var name by rememberSaveable(editing.id) { mutableStateOf(editing.name) }
     var matchMode by rememberSaveable(editing.id) { mutableStateOf(editing.matchMode) }
-    var rules by remember(editing.id) { mutableStateOf(editing.rules) }
+    var rules by rememberSaveable(editing.id, stateSaver = smartPlaylistRulesSaver) { mutableStateOf(editing.rules) }
     var sortField by rememberSaveable(editing.id) { mutableStateOf(editing.sort.field) }
     var sortDirection by rememberSaveable(editing.id) { mutableStateOf(editing.sort.direction) }
     var limitText by rememberSaveable(editing.id) { mutableStateOf(editing.limit?.toString().orEmpty()) }

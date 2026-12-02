@@ -1,9 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
-import elovaire.music.droidbeauty.app.platform.readWithProgress
 
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.FilterInputStream
 import java.io.IOException
@@ -11,8 +9,6 @@ import java.io.InputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -23,12 +19,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
-import org.w3c.dom.Element
 
 internal class WebDavNetworkFileSystem(
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
@@ -43,8 +36,8 @@ internal class WebDavNetworkFileSystem(
         url.openConnection() as? HttpURLConnection ?: throw IOException("Unsupported WebDAV connection")
     },
 ) : NetworkFileSystem {
-    private val activeConnections = ConcurrentHashMap.newKeySet<HttpURLConnection>()
-    private val activePropFindCalls = ConcurrentHashMap.newKeySet<Call>()
+    private val activeConnections = ConcurrentHashMap<HttpURLConnection, String>()
+    private val activePropFindCalls = ConcurrentHashMap<Call, String>()
     private val released = AtomicBoolean(false)
     private val conditionalWriter = WebDavConditionalWriter(propFindClient)
 
@@ -119,6 +112,16 @@ internal class WebDavNetworkFileSystem(
         path: String,
         position: Long,
         length: Long,
+    ): NetworkReadHandle = openWithRevision(source, credentials, path, position, length, null)
+
+    internal fun openWithRevision(
+        source: NetworkLibrarySource,
+        credentials: NetworkCredentials,
+        path: String,
+        position: Long,
+        length: Long,
+        expected: NetworkWebDavRevision?,
+        cancellation: NetworkOpenCancellation? = null,
     ): NetworkReadHandle {
         checkNotReleased()
         require(position >= 0L)
@@ -129,19 +132,27 @@ internal class WebDavNetworkFileSystem(
         } else {
             null
         }
-        val requestsRange = position > 0L || length > 0L
-        val connection = executeGet(
-            source = source,
-            credentials = credentials,
-            path = path,
-            range = if (requestsRange) "bytes=$position-${requestedEnd ?: ""}" else null,
-        )
+        val requestsRange = position > 0L || length > 0L || expected != null
+        val connection = try {
+            executeGet(
+                source = source,
+                credentials = credentials,
+                path = path,
+                range = if (requestsRange) "bytes=$position-${requestedEnd ?: ""}" else null,
+                expectedEtag = expected?.etag,
+                cancellation = cancellation,
+            )
+        } catch (failure: Throwable) {
+            cancellation?.detach()
+            throw failure
+        }
         var input: InputStream? = null
         var requestResource: Closeable? = null
         try {
             if (released.get()) throw IllegalStateException("WebDAV file system is released")
             val status = connection.responseCode
             if (status == HTTP_RANGE_NOT_SATISFIABLE) {
+                if (expected != null) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
                 val totalLength = parseUnsatisfiedContentRange(connection.getHeaderField("Content-Range"))
                 disconnect(connection)
                 if (totalLength != null && position == totalLength) {
@@ -156,13 +167,14 @@ internal class WebDavNetworkFileSystem(
                 }
                 throw IOException("WebDAV media range is not satisfiable")
             }
-            if (status !in 200..299) throw WebDavHttpException(status)
+            if (status !in 200..299) throw WebDavHttpException(status, connection.getHeaderField("Retry-After"))
             val encoding = connection.getHeaderField("Content-Encoding")?.trim()
             if (!encoding.isNullOrEmpty() && !encoding.equals("identity", ignoreCase = true)) {
                 throw IOException("WebDAV media response used an unsupported content encoding")
             }
             val responseLength = connection.contentLengthLong.takeIf { it >= 0L }
             val handleLength: Long?
+            val totalLength: Long?
             when (status) {
                 HttpURLConnection.HTTP_PARTIAL -> {
                     val contentRange = parseWebDavContentRange(connection.getHeaderField("Content-Range"))
@@ -176,6 +188,7 @@ internal class WebDavNetworkFileSystem(
                             requestedEnd ?: Long.MAX_VALUE, contentRange.totalLength - 1L,
                         ))
                     if (!valid) throw IOException("WebDAV server returned an invalid Content-Range")
+                    totalLength = contentRange.totalLength
                     input = connection.openInputStreamOrDisconnect()
                     handleLength = if (length >= 0L) minOf(length, rangeLength) else rangeLength
                 }
@@ -183,6 +196,7 @@ internal class WebDavNetworkFileSystem(
                     if (position > 0L) {
                         throw NetworkRangeUnsupportedException("WebDAV server did not honor the requested byte range")
                     }
+                    totalLength = responseLength
                     val boundedLength = if (length >= 0L) {
                         minOf(length, responseLength ?: length)
                     } else {
@@ -195,11 +209,19 @@ internal class WebDavNetworkFileSystem(
                 }
                 else -> throw IOException("WebDAV media request returned unsupported HTTP $status")
             }
+            val etag = connection.getHeaderField("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
+            if (expected != null && (status != HttpURLConnection.HTTP_PARTIAL ||
+                    etag != expected.etag || totalLength != expected.totalLength ||
+                    expected.resourceUrl == null || connection.url.toExternalForm() != expected.resourceUrl)) {
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
+            }
+            val revision = if (etag != null && totalLength != null) NetworkWebDavRevision(etag, totalLength, connection.url.toExternalForm()) else null
             val activeRequest = resourceTracker.acquire(BackendResourceKind.ActiveWebDavRequest)
             requestResource = activeRequest
             val handle = NetworkReadHandle(
                 input = checkNotNull(input),
                 length = handleLength,
+                webDavRevision = revision,
                 closeHandle = {
                     try {
                         disconnect(connection)
@@ -224,6 +246,8 @@ internal class WebDavNetworkFileSystem(
             }
             disconnect(connection)
             throw failure
+        } finally {
+            cancellation?.detach()
         }
     }
 
@@ -267,14 +291,20 @@ internal class WebDavNetworkFileSystem(
         }
     }
 
+    override fun invalidate(sourceId: String) {
+        activeConnections.entries.filter { it.value == sourceId }.forEach { disconnect(it.key) }
+        activePropFindCalls.entries.filter { it.value == sourceId }.forEach { it.key.cancel() }
+    }
+
     override fun invalidateAll() {
+        activeConnections.keys.toList().forEach(::disconnect)
+        activePropFindCalls.keys.toList().forEach(Call::cancel)
     }
 
     override fun release() {
         if (!released.compareAndSet(false, true)) return
         conditionalWriter.close()
-        activeConnections.toList().forEach(::disconnect)
-        activePropFindCalls.toList().forEach(Call::cancel)
+        invalidateAll()
     }
 
     private fun propFind(
@@ -285,7 +315,7 @@ internal class WebDavNetworkFileSystem(
     ): List<NetworkFileEntry> {
         val requestResource = resourceTracker.acquire(BackendResourceKind.ActiveWebDavRequest)
         return try {
-            parseMultiStatus(executePropFind(source, credentials, path, depth), source, path, requireComplete = true)
+            executePropFind(source, credentials, path, depth)
         } finally {
             requestResource.close()
         }
@@ -297,6 +327,8 @@ internal class WebDavNetworkFileSystem(
         credentials: NetworkCredentials,
         path: String,
         range: String?,
+        expectedEtag: String?,
+        cancellation: NetworkOpenCancellation?,
     ): HttpURLConnection {
         checkNotReleased()
         var url = NetworkPathPolicy.webDavResourceUrl(source.server, path)
@@ -304,11 +336,13 @@ internal class WebDavNetworkFileSystem(
         val visited = hashSetOf(url.toString())
         var redirects = 0
         while (true) {
-            val connection = openConnection(url, credentials)
+            val connection = openConnection(url, credentials, source.id)
             try {
+                cancellation?.attach { disconnect(connection) }
                 connection.requestMethod = "GET"
                 connection.setRequestProperty("Accept-Encoding", "identity")
                 if (range != null) connection.setRequestProperty("Range", range)
+                if (expectedEtag != null) connection.setRequestProperty("If-Match", expectedEtag)
                 connection.connect()
                 val status = connection.responseCode
                 if (status !in REDIRECT_STATUSES) return connection
@@ -334,7 +368,7 @@ internal class WebDavNetworkFileSystem(
         credentials: NetworkCredentials,
         path: String,
         depth: Int,
-    ): ByteArray {
+    ): List<NetworkFileEntry> {
         checkNotReleased()
         var url = NetworkPathPolicy.webDavResourceUrl(source.server, path)
             ?: throw IOException("WebDAV requires an HTTPS server URL")
@@ -350,7 +384,7 @@ internal class WebDavNetworkFileSystem(
                 .method("PROPFIND", requestBody)
                 .build()
             val call = propFindClient.newCall(request)
-            activePropFindCalls.add(call)
+            activePropFindCalls[call] = source.id
             try {
                 if (released.get()) {
                     call.cancel()
@@ -360,8 +394,11 @@ internal class WebDavNetworkFileSystem(
                     val status = response.code
                     if (status !in REDIRECT_STATUSES) {
                         if (status !in 200..299) throw WebDavHttpException(status)
-                        return response.body?.byteStream()?.readBounded(MAX_PROPFIND_BYTES)
-                            ?: throw IOException("WebDAV response has no body")
+                        val body = response.body ?: throw IOException("WebDAV response has no body")
+                        return parseMultiStatusStream(
+                            WebDavBoundedInputStream(body.byteStream(), MAX_PROPFIND_BYTES),
+                            source, path, requireComplete = true,
+                        )
                     }
                     val next = response.header("Location")?.let { resolveRedirect(url, it, source) }
                     if (++redirects > MAX_REDIRECTS || next == null || !visited.add(next.toString())) {
@@ -375,7 +412,7 @@ internal class WebDavNetworkFileSystem(
         }
     }
 
-    private fun openConnection(url: URL, credentials: NetworkCredentials): HttpURLConnection {
+    private fun openConnection(url: URL, credentials: NetworkCredentials, sourceId: String): HttpURLConnection {
         checkNotReleased()
         if (!url.protocol.equals("https", ignoreCase = true)) throw IOException("WebDAV requires HTTPS")
         return connectionFactory(url).apply {
@@ -385,7 +422,7 @@ internal class WebDavNetworkFileSystem(
             setRequestProperty("Authorization", basicAuth(credentials))
             setRequestProperty("Accept", "application/xml, text/xml, */*")
         }.also { connection ->
-            activeConnections.add(connection)
+            activeConnections[connection] = sourceId
             if (released.get()) {
                 disconnect(connection)
                 throw IllegalStateException("WebDAV file system is released")
@@ -444,135 +481,18 @@ internal class WebDavNetworkFileSystem(
         source: NetworkLibrarySource,
         requestedPath: String,
         requireComplete: Boolean = false,
-    ): List<NetworkFileEntry> {
-        return try {
-            parseMultiStatusDocument(body, source, requestedPath, requireComplete)
-        } catch (failure: org.xml.sax.SAXException) {
-            throw IOException("Invalid WebDAV multistatus response", failure)
-        }
-    }
+    ): List<NetworkFileEntry> = parseMultiStatusStream(
+        WebDavBoundedInputStream(ByteArrayInputStream(body), MAX_PROPFIND_BYTES), source, requestedPath, requireComplete,
+    )
 
-    private fun parseMultiStatusDocument(
-        body: ByteArray,
+    private fun parseMultiStatusStream(
+        input: InputStream,
         source: NetworkLibrarySource,
         requestedPath: String,
         requireComplete: Boolean,
-    ): List<NetworkFileEntry> {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            // Android's platform DOM builder uses KXml with document-declaration processing
-            // disabled and does not implement these JAXP features. Reject its DOCTYPE below.
-            if (javaClass.name != "org.apache.harmony.xml.parsers.DocumentBuilderFactoryImpl") {
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                isXIncludeAware = false
-                isExpandEntityReferences = false
-            }
-        }
-        val builder = factory.newDocumentBuilder().apply {
-            setEntityResolver { _, _ -> throw org.xml.sax.SAXException("External entities are not allowed") }
-        }
-        val document = builder.parse(ByteArrayInputStream(body))
-        if (document.doctype != null) throw IOException("WebDAV document type declarations are not allowed")
-        if (!document.documentElement.matchesName("multistatus")) {
-            throw IOException("Invalid WebDAV multistatus root")
-        }
-        return document.documentElement.childElements("response")
-            .mapNotNull { response ->
-                val entry = parseResponse(response, source, requestedPath)
-                if (requireComplete) {
-                    val href = response.childElement("href")?.textContent
-                        ?: throw IOException("WebDAV response is missing its resource path")
-                    if (hrefToPath(href, source, requestedPath) == null ||
-                        entry == null || !response.hasSuccessfulResourceType()
-                    ) {
-                        throw IOException("WebDAV response has incomplete resource information")
-                    }
-                }
-                entry
-            }
-            .distinctBy(NetworkFileEntry::path)
-    }
-
-    private fun Element.hasSuccessfulResourceType(): Boolean = childElements("propstat").any { propstat ->
-        val status = propstat.childElement("status")?.textContent?.let(::parseHttpStatus)
-        isSuccessfulHttpStatus(status) && propstat.childElement("prop")?.childElement("resourcetype") != null
-    }
-
-    private fun parseResponse(
-        response: Element,
-        source: NetworkLibrarySource,
-        requestedPath: String,
-    ): NetworkFileEntry? {
-        val responseStatus = response.childElement("status")?.textContent?.let(::parseHttpStatus)
-        if (responseStatus != null && !isSuccessfulHttpStatus(responseStatus)) return null
-        val href = response.childElement("href")?.textContent ?: return null
-        val properties = MutableWebDavProperties()
-        val successfulPropstats = response.childElements("propstat").filter { propstat ->
-            val status = propstat.childElement("status")?.textContent?.let(::parseHttpStatus)
-            isSuccessfulHttpStatus(status)
-        }
-        if (responseStatus == null && successfulPropstats.isEmpty()) return null
-        successfulPropstats.forEach { propstat ->
-            val prop = propstat.childElement("prop") ?: return@forEach
-            properties.isDirectory = properties.isDirectory || prop.childElement("resourcetype")
-                ?.childElement("collection") != null
-            properties.sizeBytes = prop.childElement("getcontentlength")
-                ?.textContent
-                ?.trim()
-                ?.toLongOrNull()
-                ?.takeIf { it >= 0L }
-                ?: properties.sizeBytes
-            properties.modifiedAtMs = prop.childElement("getlastmodified")
-                ?.textContent
-                ?.let(::parseHttpDate)
-                ?: properties.modifiedAtMs
-            properties.contentType = prop.childElement("getcontenttype")
-                ?.textContent
-                ?.trim()
-                ?.takeIf(String::isNotBlank)
-                ?: properties.contentType
-            properties.etag = prop.childElement("getetag")
-                ?.textContent
-                ?.trim()
-                ?.takeIf(String::isNotBlank)
-                ?: properties.etag
-        }
-        val path = hrefToPath(href, source, requestedPath) ?: return null
-        return NetworkFileEntry(
-            path = path,
-            isDirectory = properties.isDirectory,
-            sizeBytes = properties.sizeBytes,
-            modifiedAtMs = properties.modifiedAtMs,
-            contentType = properties.contentType,
-            etag = properties.etag,
-        )
-    }
-
-    private fun Element.childElement(name: String): Element? {
-        val children = childNodes
-        for (index in 0 until children.length) {
-            val element = children.item(index) as? Element ?: continue
-            if (element.matchesName(name)) return element
-        }
-        return null
-    }
-
-    private fun Element.childElements(name: String): List<Element> {
-        val children = childNodes
-        val matches = ArrayList<Element>()
-        for (index in 0 until children.length) {
-            val element = children.item(index) as? Element ?: continue
-            if (element.matchesName(name)) matches += element
-        }
-        return matches
-    }
-
-    private fun Element.matchesName(name: String): Boolean {
-        return (localName ?: tagName.substringAfterLast(':')).equals(name, ignoreCase = true)
-    }
+    ): List<NetworkFileEntry> = WebDavMultistatusReader(requestedPath, requireComplete) { href ->
+        hrefToPath(href, source, requestedPath)
+    }.read(input)
 
     internal fun hrefToPath(href: String, source: NetworkLibrarySource, requestedPath: String): String? {
         val requestUrl = NetworkPathPolicy.webDavResourceUrl(source.server, requestedPath) ?: return null
@@ -581,6 +501,7 @@ internal class WebDavNetworkFileSystem(
         val baseOrigin = URL(source.server)
         if (
             !resolved.protocol.equals("https", true) ||
+            resolved.userInfo != null || resolved.query != null || resolved.ref != null ||
             !resolved.host.equals(baseOrigin.host, true) ||
             effectivePort(resolved) != effectivePort(baseOrigin)
         ) return null
@@ -620,35 +541,14 @@ internal class WebDavNetworkFileSystem(
     private fun classifyFailure(failure: Throwable): NetworkAvailability =
         failure.remoteIoFailureKind().toNetworkAvailability()
 
-    private fun parseHttpStatus(value: String): Int? =
-        HTTP_STATUS_REGEX.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
-
-    private fun isSuccessfulHttpStatus(statusCode: Int?): Boolean =
-        statusCode != null && statusCode in 200..299
-
-    private fun java.io.InputStream.readBounded(maxBytes: Int): ByteArray {
-        val output = ByteArrayOutputStream(minOf(maxBytes, 32 * 1024))
-        val buffer = ByteArray(8 * 1024)
-        while (true) {
-            val count = readWithProgress(buffer)
-            if (count < 0) return output.toByteArray()
-            if (output.size() > maxBytes - count) throw IOException("WebDAV response is too large")
-            output.write(buffer, 0, count)
-        }
-    }
-
-    private fun parseHttpDate(value: String): Long? = runCatching {
-        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
-    }.getOrNull()
-
     private companion object {
-        const val MAX_PROPFIND_BYTES = 512 * 1024
+        const val MAX_PROPFIND_BYTES = 16 * 1024 * 1024
         const val MAX_DIRECTORY_COUNT = 25_000
         const val TIMEOUT_MS = 12_000
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
         const val MAX_REDIRECTS = 3
+        val STRONG_ETAG = Regex("\"[^\"\\x00-\\x20\\x7f]*\"")
         val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
-        val HTTP_STATUS_REGEX = Regex("\\b(\\d{3})\\b")
         const val PROPFIND_BODY = """
             <?xml version="1.0" encoding="utf-8" ?>
             <D:propfind xmlns:D="DAV:">
@@ -668,14 +568,6 @@ private fun requireWebDavDirectory(entries: List<NetworkFileEntry>, path: String
     if (entries.none { it.path == path && it.isDirectory }) {
         throw IOException("WebDAV response does not confirm the requested directory")
     }
-}
-
-private class MutableWebDavProperties {
-    var isDirectory = false
-    var sizeBytes: Long? = null
-    var modifiedAtMs: Long? = null
-    var contentType: String? = null
-    var etag: String? = null
 }
 
 internal data class WebDavContentRange(
@@ -766,3 +658,29 @@ private class LimitedInputStream(
 
 internal fun limitWebDavRead(input: InputStream, length: Long): InputStream =
     if (length >= 0L) LimitedInputStream(input, length) else input
+
+internal fun isWebDavDirectChildOrSelf(requestedPath: String, entryPath: String): Boolean {
+    val parent = NetworkPathPolicy.normalizeRelativePath(requestedPath)
+    val entry = NetworkPathPolicy.normalizeRelativePath(entryPath)
+    if (entry == parent) return true
+    val relative = if (parent.isEmpty()) entry else entry.removePrefix("$parent/").takeIf { it != entry } ?: return false
+    return relative.isNotEmpty() && '/' !in relative
+}
+
+/** Throws on excess data instead of accepting a truncated authoritative listing. */
+private class WebDavBoundedInputStream(input: InputStream, private val maximum: Int) : FilterInputStream(input) {
+    private var consumed = 0L
+    override fun read(): Int {
+        val value = super.read()
+        if (value >= 0 && ++consumed > maximum) throw IOException("WebDAV response is too large")
+        return value
+    }
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val count = `in`.read(b, off, len)
+        if (count > 0) {
+            consumed += count
+            if (consumed > maximum) throw IOException("WebDAV response is too large")
+        }
+        return count
+    }
+}

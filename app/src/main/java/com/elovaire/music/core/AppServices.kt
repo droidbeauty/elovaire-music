@@ -24,6 +24,15 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkInventoryStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceCoordinator
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceMutationJournal
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryBackend
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaResolver
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
+import elovaire.music.droidbeauty.app.data.library.network.OfflineDownloadWork
+import elovaire.music.droidbeauty.app.data.library.network.OfflineRemovalWork
+import elovaire.music.droidbeauty.app.data.library.network.OfflineItemCoordination
+import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
+import elovaire.music.droidbeauty.app.data.library.db.OfflinePinEntity
+import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadState
 import elovaire.music.droidbeauty.app.data.library.network.SmbNetworkFileSystem
 import elovaire.music.droidbeauty.app.data.library.network.WebDavNetworkFileSystem
 import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
@@ -32,6 +41,8 @@ import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendEventSink
 import elovaire.music.droidbeauty.app.data.playback.NetworkDataSourceFactory
+import elovaire.music.droidbeauty.app.data.playback.NetworkPlaybackCache
+import elovaire.music.droidbeauty.app.data.playback.NetworkPlaybackCacheRuntime
 import androidx.media3.datasource.DefaultDataSource
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.artist.ArtistImageRepository
@@ -73,11 +84,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.UUID
 
 @OptIn(UnstableApi::class)
 @Suppress("TooGenericExceptionCaught")
@@ -91,6 +106,8 @@ internal class AppServices(
 ) {
     private val releaseStarted = AtomicBoolean(false)
     private val audiobookProgressKeyMigrationStarted = AtomicBoolean(false)
+    private val networkCacheLifecycleStarted = AtomicBoolean(false)
+    private val offlineRecoveryStarted = AtomicBoolean(false)
     private val releaseCompletion = CompletableDeferred<AppServicesShutdownResult>()
     private val serviceScopes = AppServiceScopes(appScope, backendDiagnostics)
     private val playbackScope = serviceScopes.playback
@@ -128,6 +145,23 @@ internal class AppServices(
         portableSettingsBackup = portableSettingsBackup,
         diagnostics = backendDiagnostics,
     )
+    private val networkCacheLifecycleLock = Any()
+    private val networkPlaybackCacheDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NetworkPlaybackCache(
+            context = applicationContext,
+            maximumBytes = preferenceStore.networkPlaybackCacheSizeMiB.value.toLong() * MEBIBYTE,
+            freeSpaceReserveBytes = NETWORK_CACHE_FREE_SPACE_RESERVE,
+            cacheEnabled = { preferenceStore.networkPlaybackCacheEnabled.value },
+        )
+    }
+    private val networkPlaybackCacheRuntimeDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NetworkPlaybackCacheRuntime(
+            cache = networkPlaybackCacheDelegate.value,
+            scope = optionalScope,
+            ioDispatcher = appDispatchers.io,
+            onCleanupFailure = { failure -> backendDiagnostics.recordWorkerFailure("network-cache-cleanup", failure) },
+        )
+    }
     private val networkSourceStore = NetworkLibrarySourceStore(applicationContext)
     private val networkSourceMutationJournal = NetworkSourceMutationJournal(applicationContext)
     private val networkInventoryStore = NetworkInventoryStore(
@@ -138,6 +172,7 @@ internal class AppServices(
     private val networkCredentialStoreDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         NetworkCredentialStore(applicationContext)
     }
+    private val networkRegistryLifecycleLock = Any()
     private val networkFileSystemRegistryDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         NetworkFileSystemRegistry(
             sourceStore = networkSourceStore,
@@ -152,6 +187,21 @@ internal class AppServices(
             localNetworkAccessAllowed = { applicationContext.hasLocalNetworkPermission() },
             applicationContext = applicationContext,
             resourceTracker = backendDiagnostics.resources,
+        )
+    }
+    internal fun offlineNetworkRegistry(): NetworkFileSystemRegistry = synchronized(networkRegistryLifecycleLock) {
+        check(!releaseStarted.get()) { "Network registry is shutting down" }
+        networkFileSystemRegistryDelegate.value
+    }
+
+    private val offlineMediaResolverDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OfflineMediaResolver(
+            sources = networkSourceStore,
+            credentials = networkCredentialStoreDelegate.value,
+            dao = database.offlineDownloadDao(),
+            files = OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
+            onUnavailableFile = { failure -> backendDiagnostics.recordWorkerFailure("offline-snapshot", failure) },
+            ioDispatcher = appDispatchers.io,
         )
     }
     private var networkLibraryBackend: NetworkLibraryBackend? = null
@@ -171,6 +221,8 @@ internal class AppServices(
     }
     private val networkDataSourceFactory = NetworkDataSourceFactory(
         defaultFactory = DefaultDataSource.Factory(applicationContext),
+        cacheProvider = { if (preferenceStore.networkPlaybackCacheEnabled.value) networkCacheOrNull() else null },
+        offlineResolverProvider = { if (releaseStarted.get()) null else offlineMediaResolverDelegate.value },
         registryProvider = { networkFileSystemRegistryDelegate.value },
     )
     val audiobookChapterReader: AudiobookChapterReader = Media3AudiobookChapterReader(
@@ -190,6 +242,7 @@ internal class AppServices(
         registryProvider = { networkFileSystemRegistryDelegate.value },
         inventoryStore = networkInventoryStore,
         mutationJournal = networkSourceMutationJournal,
+        beginCacheMutation = { sourceId -> networkCacheRuntimeForMutation().beginSourceMutation(sourceId) },
     )
     private val updateControllerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         GitHubUpdateController(
@@ -318,6 +371,7 @@ internal class AppServices(
         invalidateNetworkSourceRuntime = { sourceId ->
             networkFileSystemRegistryDelegate.value.invalidate(sourceId)
         },
+        beginNetworkCacheMutation = { sourceId -> networkCacheRuntimeForMutation().beginSourceMutation(sourceId) },
     )
     private val optionalStartupRuntime = OptionalStartupRuntime(
         scope = optionalScope,
@@ -396,11 +450,88 @@ internal class AppServices(
     }
 
     fun start() {
+        startOfflineDownloadRecovery()
         startupCoordinator.start()
+    }
+
+    internal suspend fun queueOfflineDownload(
+        sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String,
+    ): String = withContext(appDispatchers.io) {
+        check(!releaseStarted.get()) { "App services are shutting down" }
+        val source = networkSourceStore.sources.value.firstOrNull { it.id == sourceId && it.enabled }
+            ?: throw IllegalArgumentException("Offline source is unavailable")
+        val itemKey = OfflineMediaIdentity.itemKey(source, path)
+        val offlineDatabase = ElovaireDatabase.create(applicationContext)
+        try {
+            val dao = offlineDatabase.offlineDownloadDao()
+            OfflineItemCoordination.withOwnership(itemKey) {
+                dao.enqueue(
+                    OfflineMediaEntity(itemKey, sourceId, OfflineMediaIdentity.sourceScope(source), path, songId),
+                    OfflinePinEntity(itemKey, ownerKind, ownerId), UUID.randomUUID().toString(),
+                )
+            }
+            val download = checkNotNull(dao.download(itemKey))
+            if (download.state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
+                    OfflineDownloadState.RetryableFailure.name)) {
+                OfflineDownloadWork.enqueue(applicationContext, itemKey, download.requestId).result.get()
+            }
+            itemKey
+        } finally {
+            offlineDatabase.close()
+        }
+    }
+
+    internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String): Boolean =
+        withContext(appDispatchers.io) {
+            check(!releaseStarted.get()) { "App services are shutting down" }
+            val offlineDatabase = ElovaireDatabase.create(applicationContext)
+            try {
+                val requestId = offlineDatabase.offlineDownloadDao().removePinAndGetRequest(itemKey, ownerKind, ownerId)
+                if (requestId != null) OfflineRemovalWork.enqueue(applicationContext, itemKey, requestId).result.get()
+                requestId != null
+            } finally {
+                offlineDatabase.close()
+            }
+        }
+
+    private fun startOfflineDownloadRecovery() {
+        if (!offlineRecoveryStarted.compareAndSet(false, true)) return
+        optionalScope.launch(appDispatchers.io) {
+            var offlineDatabase: ElovaireDatabase? = null
+            try {
+                offlineDatabase = ElovaireDatabase.create(applicationContext)
+                var afterItemKey = ""
+                while (true) {
+                    val page = offlineDatabase.offlineDownloadDao().pendingDownloads(afterItemKey)
+                    if (page.isEmpty()) break
+                    page.forEach { download ->
+                        OfflineDownloadWork.enqueue(applicationContext, download.itemKey, download.requestId).result.get()
+                    }
+                    afterItemKey = page.last().itemKey
+                }
+                afterItemKey = ""
+                while (true) {
+                    val page = offlineDatabase.offlineDownloadDao().pendingRemovals(afterItemKey)
+                    if (page.isEmpty()) break
+                    page.forEach { removal ->
+                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).result.get()
+                    }
+                    afterItemKey = page.last().itemKey
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                offlineRecoveryStarted.set(false)
+                if (!releaseStarted.get()) backendDiagnostics.recordWorkerFailure("offline-download-recovery", failure)
+            } finally {
+                offlineDatabase?.close()
+            }
+        }
     }
 
     fun startPlayback() {
         startAudiobookProgressKeyMigration()
+        startNetworkCacheLifecycle()
         appScope.launch(appDispatchers.io) {
             widgetUpdateRuntimeDelegate.value.onProviderLifecycleChanged()
         }
@@ -408,6 +539,44 @@ internal class AppServices(
         mediaLibraryInvalidationCoordinator.start()
         startupCoordinator.startPlayback()
         portableUserDataBackupRuntime.start()
+    }
+
+    private fun networkCacheOrNull(): NetworkPlaybackCache? = synchronized(networkCacheLifecycleLock) {
+        if (releaseStarted.get()) return null
+        try {
+            networkPlaybackCacheDelegate.value
+        } catch (failure: Exception) {
+            backendDiagnostics.recordWorkerFailure("network-cache-initialization", failure)
+            null
+        }
+    }
+
+    private fun networkCacheRuntimeForMutation(): NetworkPlaybackCacheRuntime = synchronized(networkCacheLifecycleLock) {
+        check(!releaseStarted.get()) { "Network cache is shutting down" }
+        networkPlaybackCacheRuntimeDelegate.value
+    }
+
+    private fun startNetworkCacheLifecycle() {
+        if (!networkCacheLifecycleStarted.compareAndSet(false, true)) return
+        optionalScope.launch(appDispatchers.io) {
+            try {
+                networkCacheRuntimeForMutation().requestCleanup()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (!releaseStarted.get()) backendDiagnostics.recordWorkerFailure("network-cache-startup", failure)
+            }
+            preferenceStore.networkPlaybackCacheSizeMiB.collectLatest { sizeMiB ->
+                val cache = networkCacheOrNull() ?: return@collectLatest
+                try {
+                    cache.resizeWhenIdle(sizeMiB.toLong() * MEBIBYTE)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    backendDiagnostics.recordWorkerFailure("network-cache-resize", failure)
+                }
+            }
+        }
     }
 
     internal fun onWidgetProvidersChanged() {
@@ -513,8 +682,10 @@ internal class AppServices(
                 { libraryRepository.release() },
                 { serviceScopes.cancelLibrary() },
                 {
-                    if (networkFileSystemRegistryDelegate.isInitialized()) {
-                        networkFileSystemRegistryDelegate.value.release()
+                    synchronized(networkRegistryLifecycleLock) {
+                        if (networkFileSystemRegistryDelegate.isInitialized()) {
+                            networkFileSystemRegistryDelegate.value.release()
+                        }
                     }
                 },
                 { mediaMutationRuntime.close() },
@@ -540,6 +711,19 @@ internal class AppServices(
             runCatching { closeDatabase() }.onFailure(failures::add)
         }
         appScope.launch {
+            try {
+                val (runtime, cache) = synchronized(networkCacheLifecycleLock) {
+                    (if (networkPlaybackCacheRuntimeDelegate.isInitialized()) networkPlaybackCacheRuntimeDelegate.value else null) to
+                        (if (networkPlaybackCacheDelegate.isInitialized()) networkPlaybackCacheDelegate.value else null)
+                }
+                withContext(appDispatchers.io) {
+                    if (runtime != null) runtime.closeWhenIdle() else cache?.closeWhenIdle()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                failures += failure
+            }
             settingsDrain?.let { drain ->
                 runCatching { drain.await() }.onFailure(failures::add)
             }
@@ -550,6 +734,11 @@ internal class AppServices(
             releaseCompletion.complete(AppServicesShutdownResult(failures.toList()))
         }
         return releaseCompletion
+    }
+
+    private companion object {
+        const val MEBIBYTE = 1024L * 1024L
+        const val NETWORK_CACHE_FREE_SPACE_RESERVE = 256L * MEBIBYTE
     }
 }
 

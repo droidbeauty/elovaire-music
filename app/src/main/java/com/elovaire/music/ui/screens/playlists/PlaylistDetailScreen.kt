@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.viewmodel.compose.viewModel
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Playlist
@@ -99,6 +101,8 @@ import kotlinx.coroutines.Job
 @Composable
 internal fun PlaylistDetailScreen(
     playlist: Playlist?,
+    lookupComplete: Boolean = true,
+    lookupFailed: Boolean = false,
     librarySongs: List<Song>,
     songsById: Map<Long, Song>,
     favoriteSongIds: Set<Long>,
@@ -119,6 +123,7 @@ internal fun PlaylistDetailScreen(
     val detailState = remember(playlist, songsById) {
         buildPlaylistDetailState(playlist, songsById)
     }
+    val detailStateHolder = rememberSaveableStateHolder()
     if (detailState.playlist == null) {
         Box(
             modifier = Modifier
@@ -142,8 +147,11 @@ internal fun PlaylistDetailScreen(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = rootUiCopy(LocalAppLanguage.current).playlistNotFound,
+                if (!lookupComplete && !lookupFailed) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                } else Text(
+                    text = if (lookupFailed) elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(LocalAppLanguage.current)
+                    else rootUiCopy(LocalAppLanguage.current).playlistNotFound,
                     style = MaterialTheme.typography.bodyLarge,
                     color = readableSecondaryTextColor(),
                     textAlign = TextAlign.Center,
@@ -154,6 +162,7 @@ internal fun PlaylistDetailScreen(
     }
 
     val playlistState = detailState.playlist
+    detailStateHolder.SaveableStateProvider(playlistState.id) {
     val defaultSongMenuActions = LocalSongMenuActions.current
     var editMode by rememberSaveable(playlistState.id) { mutableStateOf(false) }
     var showAddSongsPicker by rememberSaveable(playlistState.id) { mutableStateOf(false) }
@@ -181,14 +190,30 @@ internal fun PlaylistDetailScreen(
     var editDraft by rememberSaveable(playlistState.id, stateSaver = draftSaver) {
         mutableStateOf(PlaylistEditDraft.fromPersisted(playlistState))
     }
-    var activelyDraggedSongId by rememberSaveable(playlistState.id) { mutableStateOf<Long?>(null) }
+    var activelyDraggedSongId by remember(playlistState.id) { mutableStateOf<Long?>(null) }
     var showEditModeMenu by rememberSaveable(playlistState.id) { mutableStateOf(false) }
     var showRenameDialog by rememberSaveable(playlistState.id) { mutableStateOf(false) }
-    var isSaving by rememberSaveable(playlistState.id) { mutableStateOf(false) }
+    val saveViewModel: PlaylistSaveViewModel = viewModel(key = "playlist-save-${playlistState.id}")
+    val saveState = saveViewModel.state
+    val isSaving = saveState != PlaylistSaveState.Idle
     var autoScrollJob by remember { mutableStateOf<Job?>(null) }
     val language = LocalAppLanguage.current
     val rootCopy = rootUiCopy(language)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(saveState) {
+        val finished = saveState as? PlaylistSaveState.Finished ?: return@LaunchedEffect
+        if (finished.result is PlaylistMutationResult.Success) {
+            editDraft = editDraft.copy(
+                originalSongIds = finished.songIds,
+                songIds = finished.songIds,
+                markedForRemoval = emptySet(),
+            )
+            activelyDraggedSongId = null
+            editMode = false
+            showEditModeMenu = false
+        }
+        saveViewModel.consumeResult()
+    }
     LaunchedEffect(playlistState.id, editMode) {
         if (!editMode) {
             editDraft = PlaylistEditDraft.fromPersisted(playlistState)
@@ -219,8 +244,10 @@ internal fun PlaylistDetailScreen(
     val topBarActions = remember(
         editMode,
         editDraft,
+        isSaving,
         playlistState.isSystem,
         rootCopy,
+        onUpdateSongOrder,
     ) {
         buildList {
             if (editMode && !playlistState.isSystem) {
@@ -237,26 +264,11 @@ internal fun PlaylistDetailScreen(
                     TopBarActionSpec(
                         iconResId = if (editMode) R.drawable.ic_lucide_check else R.drawable.ic_lucide_square_pen,
                         contentDescription = if (editMode) rootCopy.savePlaylistChanges else rootCopy.editPlaylist,
+                        enabled = !isSaving,
                         onClick = {
-                            if (editMode && !isSaving) {
-                                val updatedSongIds = editDraft.finalSongIds
-                                isSaving = true
-                                scope.launch {
-                                    try {
-                                        if (onUpdateSongOrder(updatedSongIds).await() is PlaylistMutationResult.Success) {
-                                            editDraft = editDraft.copy(
-                                                originalSongIds = updatedSongIds,
-                                                songIds = updatedSongIds,
-                                                markedForRemoval = emptySet(),
-                                            )
-                                            activelyDraggedSongId = null
-                                            editMode = false
-                                            showEditModeMenu = false
-                                        }
-                                    } finally {
-                                        isSaving = false
-                                    }
-                                }
+                            if (editMode) {
+                                if (isSaving) return@TopBarActionSpec
+                                saveViewModel.save(editDraft.finalSongIds, onUpdateSongOrder)
                             } else {
                                 editDraft = PlaylistEditDraft.fromPersisted(playlistState)
                                 editMode = true
@@ -588,6 +600,7 @@ internal fun PlaylistDetailScreen(
             }
         },
     )
+    }
 }
 
 @Composable

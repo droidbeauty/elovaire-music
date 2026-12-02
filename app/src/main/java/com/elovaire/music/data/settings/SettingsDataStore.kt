@@ -116,6 +116,8 @@ internal val settingsPreferenceKeys = setOf(
     "volume_normalization_enabled",
     "online_lyrics_enabled",
     "online_services_enabled",
+    "network_playback_cache_enabled",
+    "network_playback_cache_size_mib",
     "initial_configuration_pending",
     "initial_configuration_online_choice_made",
     "now_playing_bar_style",

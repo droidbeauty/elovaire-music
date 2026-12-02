@@ -186,6 +186,7 @@ abstract class ArchitectureBoundaryCheckTask : DefaultTask() {
             "/core/AppExitDiagnostics.kt",
             "/data/library/DeviceDeletePendingStore.kt",
             "/data/playback/PlaybackSessionStore.kt",
+            "/data/playback/NetworkCacheCleanupJournal.kt",
             "/data/playback/AudiobookProgressStore.kt",
             "/data/playback/UsbDacHardwareVolumeManager.kt",
             "/data/settings/PortableSettingsBackup.kt",

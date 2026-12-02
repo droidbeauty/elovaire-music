@@ -25,8 +25,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NetworkInventorySourceEntity::class,
         LibraryCommitRelocationEntity::class,
         AudiobookProgressEntity::class,
+        OfflineMediaEntity::class,
+        OfflineDownloadEntity::class,
+        OfflinePinEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 internal abstract class ElovaireDatabase : RoomDatabase() {
@@ -36,6 +39,7 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
     abstract fun userDataDao(): UserDataDao
     abstract fun playbackHistoryDao(): PlaybackHistoryDao
     abstract fun searchHistoryDao(): SearchHistoryDao
+    abstract fun offlineDownloadDao(): OfflineDownloadDao
 
     companion object {
         fun create(context: Context): ElovaireDatabase {
@@ -59,6 +63,7 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                     MIGRATION_9_10,
                     MIGRATION_10_11,
                     MIGRATION_11_12,
+                    MIGRATION_12_13,
                 )
                 .build()
         }
@@ -234,6 +239,32 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `network_inventory` ADD COLUMN `trackPeak` REAL")
                 db.execSQL("ALTER TABLE `network_inventory` ADD COLUMN `albumPeak` REAL")
                 db.execSQL("UPDATE `network_inventory` SET `metadataResolved` = 0")
+            }
+        }
+
+        internal val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `offline_media` (" +
+                        "`itemKey` TEXT NOT NULL, `sourceId` TEXT NOT NULL, `sourceScope` TEXT NOT NULL, " +
+                        "`relativePath` TEXT NOT NULL, `songId` INTEGER NOT NULL, `fileName` TEXT, " +
+                        "`sizeBytes` INTEGER, `sha256` TEXT, `revisionKey` TEXT, PRIMARY KEY(`itemKey`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_offline_media_sourceId` ON `offline_media` (`sourceId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `offline_downloads` (" +
+                        "`itemKey` TEXT NOT NULL, `requestId` TEXT NOT NULL, `state` TEXT NOT NULL, " +
+                        "`stageName` TEXT, `revisionKey` TEXT, `totalBytes` INTEGER, `downloadedBytes` INTEGER NOT NULL, " +
+                        "`failureKind` TEXT, PRIMARY KEY(`itemKey`), " +
+                        "FOREIGN KEY(`itemKey`) REFERENCES `offline_media`(`itemKey`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_offline_downloads_state` ON `offline_downloads` (`state`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `offline_pins` (" +
+                        "`itemKey` TEXT NOT NULL, `ownerKind` TEXT NOT NULL, `ownerId` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`itemKey`, `ownerKind`, `ownerId`), " +
+                        "FOREIGN KEY(`itemKey`) REFERENCES `offline_media`(`itemKey`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
             }
         }
     }

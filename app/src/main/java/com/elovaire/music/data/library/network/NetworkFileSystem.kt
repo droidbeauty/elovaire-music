@@ -133,6 +133,16 @@ internal class NetworkFileSystemRegistry(
     fun isCurrent(source: NetworkLibrarySource, generation: Long): Boolean =
         sourceStore.isCurrent(source, generation)
 
+    fun requireCurrentReadIdentity(identity: NetworkReadIdentity) {
+        networkHandleInvalidation(
+            released = released.get(),
+            permissionAllowed = permissionAllowed.get() && localNetworkAccessAllowed(),
+            sourceCurrent = sourceStore.isCurrent(identity.source, identity.sourceGeneration),
+            credentialsCurrent = credentialStore.generation(identity.source.credentialKey) == identity.credentialGeneration,
+            networkCurrent = networkGeneration.get() == identity.networkGeneration,
+        )?.let { throw it }
+    }
+
     fun credentials(source: NetworkLibrarySource): NetworkCredentials? {
         if (released.get()) return null
         return credentialStore.get(source.id, source.credentialKey)
@@ -255,6 +265,7 @@ internal class NetworkFileSystemRegistry(
         position: Long,
         length: Long,
         purpose: NetworkReadPurpose,
+        expectedIdentity: NetworkReadIdentity? = null,
     ): NetworkReadHandle {
         checkNotReleased()
         checkLocalNetworkAccess()
@@ -269,30 +280,45 @@ internal class NetworkFileSystemRegistry(
             message = "Network library credentials are unavailable",
         )
         val sourceGeneration = sourceGeneration(sourceId)
+        if (expectedIdentity != null && (expectedIdentity.source != sourceRecord ||
+                expectedIdentity.sourceGeneration != sourceGeneration || expectedIdentity.credentialGeneration != credentialGeneration)) {
+            throw NetworkRemoteIoException(RemoteIoFailureKind.SourceRemoved, "Network playback source changed")
+        }
         val permit = operationAdmission.acquire(purpose)
         var handedOff = false
         return try {
             checkNotReleased()
             checkLocalNetworkAccess()
-            if (
-                !isCurrent(sourceRecord, sourceGeneration) ||
-                    credentialStore.generation(sourceRecord.credentialKey) != credentialGeneration ||
-                    networkGeneration.get() != currentNetworkGeneration
-            ) {
-                throw NetworkRemoteIoException(
-                    kind = RemoteIoFailureKind.SourceRemoved,
-                    message = "Network library source changed while opening",
+            val invalidationFailure = {
+                networkHandleInvalidation(
+                    released = this@NetworkFileSystemRegistry.released.get(),
+                    permissionAllowed = permissionAllowed.get(),
+                    sourceCurrent = isCurrent(sourceRecord, sourceGeneration),
+                    credentialsCurrent = credentialStore.generation(sourceRecord.credentialKey) == credentialGeneration,
+                    networkCurrent = networkGeneration.get() == currentNetworkGeneration,
                 )
             }
-            val handle = fileSystems[sourceRecord.protocol]?.openBlocking(sourceRecord, credentialRecord, path, position, length)
-                ?: throw IOException("Network protocol is unavailable")
-            requireCurrentNetworkHandle(handle) {
-                !released.get() &&
-                    permissionAllowed.get() &&
-                    networkGeneration.get() == currentNetworkGeneration &&
-                    sourceStore.isCurrent(sourceRecord, sourceGeneration) &&
-                    credentialStore.generation(sourceRecord.credentialKey) == credentialGeneration
+            invalidationFailure()?.let { throw it }
+            val fileSystem = fileSystems[sourceRecord.protocol] ?: throw IOException("Network protocol is unavailable")
+            val handle = when (val expected = expectedIdentity?.revision) {
+                is NetworkWebDavRevision -> (fileSystem as? WebDavNetworkFileSystem)
+                    ?.openWithRevision(sourceRecord, credentialRecord, path, position, length, expected)
+                    ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
+                is NetworkSmbRevision -> (fileSystem as? SmbNetworkFileSystem)
+                    ?.openWithRevision(sourceRecord, credentialRecord, path, position, length, expected)
+                    ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
+                null -> if ((purpose == NetworkReadPurpose.Playback || purpose == NetworkReadPurpose.Download) &&
+                    fileSystem is SmbNetworkFileSystem) {
+                    fileSystem.openWithRevision(sourceRecord, credentialRecord, path, position, length, null)
+                } else {
+                    fileSystem.openBlocking(sourceRecord, credentialRecord, path, position, length)
+                }
             }
+            val isCurrentHandle = { invalidationFailure() == null }
+            requireCurrentNetworkHandle(handle,
+                invalidationFailure = { invalidationFailure() ?: networkSourceChangedFailure() },
+                isCurrent = isCurrentHandle,
+            )
             val released = AtomicBoolean(false)
             val resource = try {
                 resourceTracker.acquire(purpose.resourceKind())
@@ -305,25 +331,40 @@ internal class NetworkFileSystemRegistry(
                 throw failure
             }
             val handleReference = java.util.concurrent.atomic.AtomicReference<NetworkReadHandle?>()
+            val recovery = if (purpose == NetworkReadPurpose.Playback && fileSystem is WebDavNetworkFileSystem &&
+                handle.webDavRevision != null && handle.length != null
+            ) {
+                val cancellation = NetworkOpenCancellation()
+                NetworkRecoveringInputStream(handle, position, handle.webDavRevision, isCurrentHandle,
+                    invalidationFailure = { invalidationFailure() ?: networkSourceChangedFailure() },
+                    reopen = { offset, remaining, revision ->
+                        fileSystem.openWithRevision(sourceRecord, credentialRecord, path, offset, remaining, revision, cancellation)
+                    },
+                    cancelOpen = cancellation::cancel,
+                )
+            } else null
             val wrapped = NetworkReadHandle(
                 input = if (purpose == NetworkReadPurpose.Playback &&
                     sourceRecord.protocol == NetworkLibraryProtocol.Smb && handle.length != null
                 ) {
-                    NetworkPlaybackReadAhead(handle.input, handle.length) {
-                        !this@NetworkFileSystemRegistry.released.get() &&
-                            permissionAllowed.get() &&
-                            networkGeneration.get() == currentNetworkGeneration &&
-                            sourceStore.isCurrent(sourceRecord, sourceGeneration) &&
-                            credentialStore.generation(sourceRecord.credentialKey) == credentialGeneration
-                    }
+                    NetworkPlaybackReadAhead(handle.input, handle.length,
+                        failure = { invalidationFailure() ?: networkSourceChangedFailure() },
+                        isCurrent = isCurrentHandle)
                 } else {
-                    handle.input
+                    recovery ?: NetworkGenerationGuardInputStream(handle.input,
+                        failure = { invalidationFailure() ?: networkSourceChangedFailure() },
+                        isCurrent = isCurrentHandle)
                 },
                 length = handle.length,
+                webDavRevision = handle.webDavRevision,
+                smbRevision = handle.smbRevision,
+                readIdentity = (handle.webDavRevision ?: handle.smbRevision)?.let {
+                    NetworkReadIdentity(sourceRecord, sourceGeneration, credentialGeneration, it, currentNetworkGeneration)
+                },
                 closeHandle = {
                     if (released.compareAndSet(false, true)) {
                         try {
-                            handle.closeHandle()
+                            if (recovery == null) handle.closeHandle()
                         } finally {
                             permit.release()
                             resource.close()
@@ -402,6 +443,7 @@ internal class NetworkFileSystemRegistry(
 
     private fun NetworkReadPurpose.resourceKind(): BackendResourceKind = when (this) {
         NetworkReadPurpose.Playback -> BackendResourceKind.ActiveNetworkPlaybackRead
+        NetworkReadPurpose.Download -> BackendResourceKind.ActiveNetworkRead
         NetworkReadPurpose.Metadata -> BackendResourceKind.ActiveNetworkMetadataRead
         NetworkReadPurpose.Artwork -> BackendResourceKind.ActiveNetworkArtworkRead
         NetworkReadPurpose.Listing -> BackendResourceKind.ActiveNetworkRead
@@ -430,13 +472,11 @@ internal fun shouldApplyNetworkConnectivityGeneration(
 @Suppress("TooGenericExceptionCaught")
 internal fun requireCurrentNetworkHandle(
     handle: NetworkReadHandle,
+    invalidationFailure: () -> NetworkRemoteIoException = { networkSourceChangedFailure() },
     isCurrent: () -> Boolean,
 ) {
     if (isCurrent()) return
-    val failure = NetworkRemoteIoException(
-        kind = RemoteIoFailureKind.SourceRemoved,
-        message = "Network library source changed while opening",
-    )
+    val failure = invalidationFailure()
     try {
         handle.close()
     } catch (closeFailure: Exception) {
@@ -577,7 +617,25 @@ internal class NetworkOperationAdmission(
 private fun NetworkReadPurpose.waitingResourceKind(): BackendResourceKind = when (this) {
     NetworkReadPurpose.Playback -> BackendResourceKind.WaitingNetworkPlaybackRead
     NetworkReadPurpose.Metadata,
+    NetworkReadPurpose.Download,
     NetworkReadPurpose.Artwork,
     NetworkReadPurpose.Listing,
     -> BackendResourceKind.WaitingNetworkBackgroundRead
+}
+
+internal fun networkSourceChangedFailure() = NetworkRemoteIoException(
+    RemoteIoFailureKind.SourceRemoved, "Network library source changed",
+)
+
+internal fun networkHandleInvalidation(
+    released: Boolean,
+    permissionAllowed: Boolean,
+    sourceCurrent: Boolean,
+    credentialsCurrent: Boolean,
+    networkCurrent: Boolean,
+): NetworkRemoteIoException? = when {
+    released || !sourceCurrent || !credentialsCurrent -> networkSourceChangedFailure()
+    !permissionAllowed -> NetworkLocalNetworkPermissionException()
+    !networkCurrent -> NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network route changed")
+    else -> null
 }

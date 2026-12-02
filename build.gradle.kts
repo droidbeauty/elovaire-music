@@ -112,7 +112,7 @@ val benchmarkRegressionCheck = tasks.register<BenchmarkRegressionEvaluatorTask>(
     comparisonSummaryFile.set(layout.buildDirectory.file("reports/benchmark-regression/summary.json"))
 }
 benchmarkRegressionCheck.configure {
-    mustRunAfter(":macrobenchmark:connectedCheck")
+    mustRunAfter(":macrobenchmark:connectedBenchmarkAndroidTest")
 }
 
 val benchmarkMetricQualityCheck = tasks.register<BenchmarkMetricQualityCheckTask>("benchmarkMetricQualityCheck") {
@@ -124,10 +124,10 @@ val benchmarkMetricQualityCheck = tasks.register<BenchmarkMetricQualityCheckTask
         ),
     )
     selectedBenchmarkTest.set(providers.gradleProperty(ANDROID_TEST_CLASS_PROPERTY).orElse(""))
-    dependsOn(":macrobenchmark:connectedCheck")
+    dependsOn(":macrobenchmark:connectedBenchmarkAndroidTest")
 }
 benchmarkMetricQualityCheck.configure {
-    mustRunAfter(":macrobenchmark:connectedCheck")
+    mustRunAfter(":macrobenchmark:connectedBenchmarkAndroidTest")
 }
 
 val performanceQuality = tasks.register("performanceQuality") {
@@ -137,7 +137,7 @@ val performanceQuality = tasks.register("performanceQuality") {
         requirePhysicalPerformanceDevice,
         ":app:installBenchmark",
         ":app:assembleBenchmark",
-        ":macrobenchmark:connectedCheck",
+        ":macrobenchmark:connectedBenchmarkAndroidTest",
         "generateBaselineProfile",
         benchmarkMetricQualityCheck,
     )
@@ -175,14 +175,15 @@ val technicalQualification = tasks.register("technicalQualification") {
 
 tasks.register<BaselineProfileResultCheckTask>("generateBaselineProfile") {
     group = "verification"
-    dependsOn(":macrobenchmark:connectedCheck")
+    dependsOn(":macrobenchmark:markProfileRun", ":macrobenchmark:connectedProfileAndroidTest")
+    runMarkerFile.set(layout.projectDirectory.file("macrobenchmark/build/profile-qualification/run-marker"))
     testResultFiles.from(
-        fileTree("macrobenchmark/build/outputs/androidTest-results/connected/benchmark") {
+        fileTree("macrobenchmark/build/outputs/androidTest-results/connected/profile") {
             include("**/TEST-*.xml")
         },
     )
     generatedProfileFiles.from(
-        fileTree("macrobenchmark/build/outputs/connected_android_test_additional_output/benchmark") {
+        fileTree("macrobenchmark/build/outputs/connected_android_test_additional_output/profile") {
             include("**/*-startup-prof.txt")
             include("**/*-baseline-prof.txt")
         },

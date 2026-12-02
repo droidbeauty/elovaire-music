@@ -93,6 +93,11 @@ class AppContainer internal constructor(
             invalidateArtworkCaches(uris)
         },
     )
+    internal fun offlineNetworkRegistry() = services.offlineNetworkRegistry()
+    internal suspend fun queueOfflineDownload(sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String) =
+        services.queueOfflineDownload(sourceId, path, songId, ownerKind, ownerId)
+    internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String) =
+        services.removeOfflinePin(itemKey, ownerKind, ownerId)
     internal val updateController get() = services.updateController
     internal val artistImageRepository get() = services.artistImageRepository
     internal val lyricsService get() = services.lyricsService

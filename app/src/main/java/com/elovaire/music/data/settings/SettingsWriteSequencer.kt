@@ -166,7 +166,8 @@ internal class SettingsWriteSequencer(
             synchronized(lock) {
                 if (closed && ordered.isEmpty() && latest.isEmpty() && !writing) return null
                 val nextReadyAt = latest.values.minOfOrNull(PendingWrite::readyAtMs)
-                waitMs = if (closed) {
+                // An ordered write may have arrived after the worker's previous queue check.
+                waitMs = if (closed || ordered.isNotEmpty()) {
                     0L
                 } else {
                     nextReadyAt?.let { (it - nowMs()).coerceAtLeast(1L) }

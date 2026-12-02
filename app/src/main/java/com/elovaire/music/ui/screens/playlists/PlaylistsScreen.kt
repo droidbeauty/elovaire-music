@@ -73,6 +73,8 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 @Composable
 internal fun PlaylistsScreen(
     playlists: List<Playlist>,
+    playlistsReady: Boolean = true,
+    playlistsFailed: Boolean = false,
     smartPlaylists: List<SmartPlaylistResult>,
     songsById: Map<Long, Song>,
     topPadding: Dp,
@@ -85,9 +87,14 @@ internal fun PlaylistsScreen(
 ) {
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
-    val playlistGridColumns = adaptiveGridColumnCount(2, LocalRootWindowSizeClass.current.width)
+    val playlistGridCells = if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) {
+        GridCells.Fixed(2)
+    } else {
+        GridCells.Adaptive(170.dp)
+    }
     val scope = rememberCoroutineScope()
-    var playlistBeingRenamed by remember { mutableStateOf<Playlist?>(null) }
+    var playlistBeingRenamedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val playlistBeingRenamed = playlists.firstOrNull { it.id == playlistBeingRenamedId && !it.isSystem }
     var selectedPlaylistIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
     val playlistRows = remember(playlists, songsById) {
         buildPlaylistRowModels(
@@ -96,7 +103,7 @@ internal fun PlaylistsScreen(
         )
     }
     val gridState = rememberElovaireLazyGridState("playlists_screen")
-    val editMode = selectedPlaylistIds.isNotEmpty()
+    val editMode = playlistsReady && selectedPlaylistIds.isNotEmpty()
     val selectionTopInset by animateDpAsState(
         targetValue = if (editMode) 50.dp else 0.dp,
         animationSpec = motionSpecs.contentSize(),
@@ -105,7 +112,8 @@ internal fun PlaylistsScreen(
     BackHandler(enabled = editMode) {
         selectedPlaylistIds = emptySet()
     }
-    LaunchedEffect(playlists) {
+    LaunchedEffect(playlists, playlistsReady) {
+        if (!playlistsReady) return@LaunchedEffect
         val existingUserIds = playlists.asSequence()
             .filterNot(Playlist::isSystem)
             .mapTo(mutableSetOf(), Playlist::id)
@@ -113,8 +121,8 @@ internal fun PlaylistsScreen(
         if (retainedSelection != selectedPlaylistIds) {
             selectedPlaylistIds = retainedSelection
         }
-        if (playlistBeingRenamed?.id?.let { it !in existingUserIds } == true) {
-            playlistBeingRenamed = null
+        if (playlistBeingRenamedId?.let { it !in existingUserIds } == true) {
+            playlistBeingRenamedId = null
         }
     }
     LaunchedEffect(scrollToTopRequestVersion) {
@@ -128,16 +136,23 @@ internal fun PlaylistsScreen(
             .padding(bottom = bottomPadding),
     ) {
         if (playlistRows.isEmpty() && smartPlaylists.isEmpty()) {
-            EmptyPlaylistState(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 20.dp),
-            )
+            when {
+                playlistsFailed -> Text(
+                    text = elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(LocalAppLanguage.current),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = readableSecondaryTextColor(),
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+                )
+                !playlistsReady -> androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
+                else -> EmptyPlaylistState(
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+                )
+            }
         } else {
             LazyVerticalGrid(
                 state = gridState,
                 overscrollEffect = null,
-                columns = GridCells.Fixed(playlistGridColumns),
+                columns = playlistGridCells,
                 modifier = Modifier
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(gridState),
@@ -237,7 +252,7 @@ internal fun PlaylistsScreen(
                     enabled = selectedPlaylistIds.size == 1,
                     onClick = {
                         if (selectedPlaylistIds.size == 1) {
-                            playlistBeingRenamed = playlists.firstOrNull { it.id == selectedPlaylistIds.firstOrNull() }
+                            playlistBeingRenamedId = selectedPlaylistIds.firstOrNull()
                         }
                     },
                 ),
@@ -259,18 +274,18 @@ internal fun PlaylistsScreen(
 
         val playlistToRename = playlistBeingRenamed
         val copy = rootUiCopy(LocalAppLanguage.current)
-        PlaylistNameDialog(
+        if (playlistBeingRenamedId == null || playlistToRename != null) PlaylistNameDialog(
             visible = playlistToRename != null,
             surfaceId = "playlists.rename_dialog",
             title = copy.renamePlaylistTitle,
             confirmLabel = copy.save,
             initialName = playlistToRename?.name.orEmpty(),
-            onDismiss = { playlistBeingRenamed = null },
+            onDismiss = { playlistBeingRenamedId = null },
             onConfirm = { name ->
                 playlistToRename?.let { playlist ->
                     scope.launch {
                         if (onRenamePlaylist(playlist.id, name).await() is PlaylistMutationResult.Success) {
-                            playlistBeingRenamed = null
+                            playlistBeingRenamedId = null
                             selectedPlaylistIds = emptySet()
                         }
                     }

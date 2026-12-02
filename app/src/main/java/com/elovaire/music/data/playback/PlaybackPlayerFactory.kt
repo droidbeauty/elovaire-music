@@ -63,7 +63,8 @@ internal class PlaybackPlayerFactory(
             )
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(context, extractorsFactory)
-                    .setDataSourceFactory(dataSourceFactory),
+                    .setDataSourceFactory(dataSourceFactory)
+                    .setLoadErrorHandlingPolicy(NetworkLoadErrorHandlingPolicy()),
             )
             .setAudioAttributes(playbackAudioAttributes, false)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -92,7 +93,8 @@ internal class PlaybackPlayerFactory(
             )
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(context, extractorsFactory)
-                    .setDataSourceFactory(dataSourceFactory),
+                    .setDataSourceFactory(dataSourceFactory)
+                    .setLoadErrorHandlingPolicy(NetworkLoadErrorHandlingPolicy()),
             )
             .setAudioAttributes(playbackAudioAttributes, false)
             .setWakeMode(C.WAKE_MODE_LOCAL)

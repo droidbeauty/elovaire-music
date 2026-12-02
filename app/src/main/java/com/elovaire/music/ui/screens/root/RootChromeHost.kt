@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.runtime.Composable
@@ -175,7 +178,7 @@ internal fun BoxScope.RootChromeHost(
 }
 
 @Composable
-private fun BoxScope.TabletNavigationRail(
+internal fun BoxScope.TabletNavigationRail(
     currentRoute: String,
     destinations: List<TopLevelDestination>,
     onNavigate: (String) -> Unit,
@@ -189,23 +192,30 @@ private fun BoxScope.TabletNavigationRail(
         containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        destinations.forEach { destination ->
-            val label = when (destination.route) {
-                HOME_ROUTE -> copy.home
-                ALBUMS_ROUTE -> copy.library
-                PLAYLISTS_ROUTE -> copy.playlists
-                SEARCH_ROUTE -> copy.search
-                else -> destination.contentDescription
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            destinations.forEach { destination ->
+                val label = when (destination.route) {
+                    HOME_ROUTE -> copy.home
+                    ALBUMS_ROUTE -> copy.library
+                    PLAYLISTS_ROUTE -> copy.playlists
+                    SEARCH_ROUTE -> copy.search
+                    else -> destination.contentDescription
+                }
+                BottomNavigationItemButton(
+                    iconResId = destination.iconResId,
+                    contentDescription = label,
+                    baseTint = iconColor,
+                    suppressEnterAnimation = false,
+                    selected = currentRoute == destination.route,
+                    testTag = "bottom_nav_${destination.route}",
+                    onClickAction = { onNavigate(destination.route) },
+                )
             }
-            BottomNavigationItemButton(
-                iconResId = destination.iconResId,
-                contentDescription = label,
-                baseTint = iconColor,
-                suppressEnterAnimation = false,
-                selected = currentRoute == destination.route,
-                testTag = "bottom_nav_${destination.route}",
-                onClickAction = { onNavigate(destination.route) },
-            )
         }
     }
 }

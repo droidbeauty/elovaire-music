@@ -7,6 +7,7 @@ import java.io.InputStream
 internal class NetworkPlaybackReadAhead(
     private val upstream: InputStream,
     private val length: Long,
+    private val failure: () -> NetworkRemoteIoException = { networkSourceChangedFailure() },
     private val isCurrent: () -> Boolean = { true },
 ) : InputStream() {
     private var buffer = ByteArray(INITIAL_WINDOW)
@@ -50,7 +51,7 @@ internal class NetworkPlaybackReadAhead(
 
     private fun checkCurrent() {
         if (closed || !isCurrent()) {
-            throw NetworkRemoteIoException(RemoteIoFailureKind.SourceRemoved, "Network playback source changed")
+            throw if (closed) networkSourceChangedFailure() else failure()
         }
     }
 

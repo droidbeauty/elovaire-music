@@ -1,0 +1,315 @@
+package elovaire.music.droidbeauty.app.data.playback
+
+import android.content.Context
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.SimpleCache
+import elovaire.music.droidbeauty.app.data.library.network.NetworkReadIdentity
+import elovaire.music.droidbeauty.app.data.library.network.NetworkSmbRevision
+import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceIdentity
+import elovaire.music.droidbeauty.app.data.library.network.NetworkWebDavRevision
+import java.io.Closeable
+import java.io.File
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.IOException
+
+/** Owns one disposable Media3 cache; pinned offline media must use separate storage. */
+@UnstableApi
+internal class NetworkPlaybackCache(
+    context: Context,
+    maximumBytes: Long,
+    private val freeSpaceReserveBytes: Long,
+    private val directory: File = File(context.applicationContext.cacheDir, "remote-audio-v1"),
+    private val cleanupJournal: NetworkCacheCleanupJournal = NetworkCacheCleanupJournal(context),
+    private val cacheEnabled: () -> Boolean = { true },
+) {
+    private val appContext = context.applicationContext
+    private val integrity = NetworkCacheIntegrity(directory, File(directory.parentFile, "${directory.name}-digests"))
+    private val lock = Any()
+    private var cache: SimpleCache? = null
+    private var maximumBytes = maximumBytes
+    private var evictor: NetworkCacheEvictor? = null
+    private var database: StandaloneDatabaseProvider? = null
+    private var leases = 0
+    private val sourceLeases = mutableMapOf<String, Int>()
+    private val maintenanceMutex = Mutex()
+    private val recoveryMutex = Mutex()
+    private val pendingRemovals = cleanupJournal.read().toMutableMap()
+    private val sourceMutations = mutableMapOf<String, Int>()
+    private var recoveryWaiter: CompletableDeferred<Unit>? = null
+    private var blockedSource: String? = null
+    private var clearing = false
+    private var maintenanceActive = false
+    private var maintenanceWaiter: CompletableDeferred<Unit>? = null
+    private var closing = false
+    private val idle = CompletableDeferred<Unit>()
+
+    init {
+        require(maximumBytes >= 2L * 1024 * 1024)
+        require(freeSpaceReserveBytes >= 0L)
+    }
+
+    /** Call on an I/O thread; failure leaves normal network playback available. */
+    fun acquire(sourceId: String): Lease? = synchronized(lock) {
+        if (closing || clearing || blockedSource == sourceId || sourceId in pendingRemovals || !canWriteCache()) return null
+        val existing = try {
+            openCache()
+        } catch (_: IOException) {
+            return null
+        } catch (_: IllegalStateException) {
+            return null
+        } catch (_: SecurityException) {
+            return null
+        }
+        leases++
+        sourceLeases[sourceId] = (sourceLeases[sourceId] ?: 0) + 1
+        Lease(existing, integrity, ::canWriteCache) { releaseLease(sourceId) }
+    }
+
+    /** Stops new leases for this source and removes its disposable spans after active readers close. */
+    suspend fun removeSourceWhenIdle(sourceId: String) {
+        require(sourceId.isNotBlank())
+        maintain(sourceId)
+    }
+
+    /** Stops new leases and removes disposable spans after all readers close. */
+    suspend fun clearWhenIdle() = maintain(null)
+
+    /** Apply a new byte limit after readers and in-progress cache writes have closed. */
+    suspend fun resizeWhenIdle(maximumBytes: Long) {
+        require(maximumBytes >= 2L * 1024 * 1024)
+        maintain(sourceId = null, newMaximumBytes = maximumBytes)
+    }
+
+    /** Persist before changing or removing a source; pending sources bypass the cache. Call on an I/O thread. */
+    fun markSourceForRemoval(sourceId: String) = synchronized(lock) {
+        require(sourceId.isNotBlank())
+        check(!closing) { "Network playback cache is closing" }
+        val previous = pendingRemovals[sourceId]
+        pendingRemovals[sourceId] = UUID.randomUUID().toString()
+        try {
+            cleanupJournal.write(pendingRemovals)
+            recoveryWaiter?.complete(Unit)
+        } catch (failure: RuntimeException) {
+            // Keep the source blocked in this process even when persistence failed. The
+            // source mutation must fail too, because cleanup cannot yet be recovered.
+            if (previous != null) pendingRemovals[sourceId] = previous
+            throw failure
+        }
+    }
+
+    /** Hold until the source mutation finishes so recovery cannot unblock the old account early. */
+    fun beginSourceMutation(sourceId: String): Closeable = synchronized(lock) {
+        markSourceForRemoval(sourceId)
+        sourceMutations[sourceId] = (sourceMutations[sourceId] ?: 0) + 1
+        val closed = AtomicBoolean(false)
+        Closeable {
+            if (closed.compareAndSet(false, true)) synchronized(lock) {
+                val remaining = checkNotNull(sourceMutations[sourceId]) - 1
+                if (remaining == 0) sourceMutations.remove(sourceId) else sourceMutations[sourceId] = remaining
+                recoveryWaiter?.complete(Unit)
+            }
+        }
+    }
+
+    /** Retry after startup or a mutation; a cancelled or failed pass leaves its marker durable. */
+    suspend fun recoverPendingRemovals() = recoveryMutex.withLock {
+        while (true) {
+            val (next, waiter) = synchronized(lock) {
+                if (pendingRemovals.isEmpty()) return@withLock
+                val candidate = pendingRemovals.entries.firstOrNull { it.key !in sourceMutations }?.toPair()
+                if (candidate == null) {
+                    null to CompletableDeferred<Unit>().also { recoveryWaiter = it }
+                } else {
+                    candidate to null
+                }
+            }
+            if (next == null) {
+                try { checkNotNull(waiter).await() } finally {
+                    synchronized(lock) { if (recoveryWaiter === waiter) recoveryWaiter = null }
+                }
+                continue
+            }
+            removeSourceWhenIdle(next.first)
+            synchronized(lock) {
+                if (pendingRemovals[next.first] == next.second) {
+                    val remaining = pendingRemovals.toMutableMap().also { it.remove(next.first) }
+                    cleanupJournal.write(remaining)
+                    pendingRemovals.remove(next.first)
+                }
+            }
+        }
+    }
+
+    /** Counts cache and digest files, including in-progress writes; call on an I/O thread. */
+    fun usageBytes(): Long = synchronized(lock) {
+        check(!closing) { "Network playback cache is closing" }
+        val mediaBytes = cacheTreeBytes(directory)
+        val digestBytes = integrity.digestBytes()
+        if (digestBytes > Long.MAX_VALUE - mediaBytes) Long.MAX_VALUE else mediaBytes + digestBytes
+    }
+
+    private suspend fun maintain(sourceId: String?, newMaximumBytes: Long? = null) = maintenanceMutex.withLock {
+        if (newMaximumBytes != null && synchronized(lock) { maximumBytes == newMaximumBytes }) return@withLock
+        val waiter = synchronized(lock) {
+            check(!closing) { "Network playback cache is closing" }
+            maintenanceActive = true
+            if (sourceId == null) clearing = true else blockedSource = sourceId
+            val active = if (sourceId == null) leases else sourceLeases[sourceId] ?: 0
+            if (active == 0) null else CompletableDeferred<Unit>().also { maintenanceWaiter = it }
+        }
+        try {
+            waiter?.await()
+            synchronized(lock) {
+                if (newMaximumBytes != null) {
+                    maximumBytes = newMaximumBytes
+                    cache?.let { existing ->
+                        synchronized(existing) { checkNotNull(evictor).resize(existing, newMaximumBytes) }
+                    }
+                } else if (sourceId == null) {
+                    deleteAllCache()
+                } else {
+                    val existing = cache ?: if (directory.isDirectory) openCache() else null
+                    if (existing != null) {
+                        val prefix = networkCacheSourcePrefix(sourceId)
+                        existing.keys.filter { it.startsWith(prefix) }.forEach { key ->
+                            val files = existing.getCachedSpans(key).mapNotNull { it.file }
+                            files.forEach { file ->
+                                integrity.removeDigest(file)
+                                if (file.exists() && !file.delete()) throw IOException("Unable to remove a cache span")
+                            }
+                            existing.removeResource(key)
+                        }
+                    }
+                }
+            }
+        } finally {
+            synchronized(lock) {
+                maintenanceWaiter = null
+                blockedSource = null
+                clearing = false
+                maintenanceActive = false
+                signalShutdownIfIdle()
+            }
+        }
+    }
+
+    private fun deleteAllCache() {
+        val provider = database ?: StandaloneDatabaseProvider(appContext)
+        val previous = cache
+        cache = null
+        evictor = null
+        try {
+            previous?.release()
+            SimpleCache.delete(directory, provider)
+            if (directory.exists()) throw IOException("Unable to clear playback cache")
+            integrity.clearDigests()
+        } finally {
+            database = null
+            provider.close()
+        }
+    }
+
+    private fun openCache(): SimpleCache {
+        cache?.let { return it }
+        val provider = StandaloneDatabaseProvider(appContext)
+        var candidate: SimpleCache? = null
+        try {
+            val createdEvictor = NetworkCacheEvictor(maximumBytes, MAX_SPANS, integrity)
+            val created = SimpleCache(directory, createdEvictor, provider)
+            candidate = created
+            created.checkInitialization()
+            integrity.reconcile(created)
+            database = provider
+            cache = created
+            evictor = createdEvictor
+            return created
+        } catch (failure: Exception) {
+            runCatching { candidate?.release() }
+            runCatching { provider.close() }
+            throw failure
+        }
+    }
+
+    /** Call from an I/O coroutine after playback has been stopped. */
+    suspend fun closeWhenIdle() {
+        synchronized(lock) {
+            closing = true
+            signalShutdownIfIdle()
+        }
+        idle.await()
+        synchronized(lock) {
+            try {
+                cache?.release()
+            } finally {
+                cache = null
+                evictor = null
+                database?.close()
+                database = null
+            }
+        }
+    }
+
+    private fun canWriteCache(): Boolean = cacheEnabled() &&
+        directory.parentFile?.usableSpace?.let { it > freeSpaceReserveBytes } == true
+
+    private fun releaseLease(sourceId: String) = synchronized(lock) {
+        check(leases > 0)
+        leases--
+        val remaining = checkNotNull(sourceLeases[sourceId]) - 1
+        if (remaining == 0) sourceLeases.remove(sourceId) else sourceLeases[sourceId] = remaining
+        if ((clearing && leases == 0) || (blockedSource == sourceId && remaining == 0)) {
+            maintenanceWaiter?.complete(Unit)
+        }
+        signalShutdownIfIdle()
+    }
+
+    private fun signalShutdownIfIdle() {
+        if (closing && leases == 0 && !maintenanceActive) idle.complete(Unit)
+    }
+
+    internal class Lease(
+        val cache: Cache,
+        val integrity: NetworkCacheIntegrity,
+        val canWriteCache: () -> Boolean,
+        private val release: () -> Unit,
+    ) : Closeable {
+        private val closed = AtomicBoolean(false)
+        override fun close() {
+            if (closed.compareAndSet(false, true)) release()
+        }
+    }
+
+    private companion object { const val MAX_SPANS = 4_096 }
+}
+
+/** A digest keeps paths, validators, and account details out of persisted cache keys. */
+internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, path: String): String {
+    val source = identity.source
+    val revision = when (val value = identity.revision) {
+        is NetworkWebDavRevision -> listOf("webdav", value.resourceUrl.orEmpty(), value.etag, value.totalLength.toString())
+        is NetworkSmbRevision -> listOf("smb", value.fileId.toString(), value.creationTime.toString(),
+            value.writeTime.toString(), value.changeTime.toString(), value.totalLength.toString())
+    }
+    val fields = listOf("remote-original-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
+        source.username, source.credentialKey, path) + revision
+    val digest = MessageDigest.getInstance("SHA-256")
+    fields.forEach { field ->
+        val bytes = field.toByteArray(Charsets.UTF_8)
+        digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+        digest.update(bytes)
+    }
+    return networkCacheSourcePrefix(source.id) + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+}
+
+internal fun networkCacheSourcePrefix(sourceId: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(sourceId.toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) } + "."
+}

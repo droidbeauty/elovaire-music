@@ -368,6 +368,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 internal fun AlbumScreen(
     album: Album?,
+    albumLookupComplete: Boolean = true,
+    albumLookupFailed: Boolean = false,
     removingSongIds: Set<Long>,
     favoriteSongIds: Set<Long>,
     currentSongId: Long?,
@@ -391,14 +393,26 @@ internal fun AlbumScreen(
     val revealRegistry = rememberMotionRevealRegistry()
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
-    LaunchedEffect(album?.id) {
-        if (album == null) {
+    LaunchedEffect(album?.id, albumLookupComplete, albumLookupFailed) {
+        if (album == null && albumLookupComplete && !albumLookupFailed) {
             onBack()
         }
     }
     if (album == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(rootUiCopy(LocalAppLanguage.current).albumNotFound)
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            DetailListTopBar(
+                title = collapsedTopBarTitle,
+                subtitle = null,
+                onBack = onBack,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            Box(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                when {
+                    albumLookupFailed -> Text(elovaire.music.droidbeauty.app.ui.i18n.audiobookUnavailableCopy(LocalAppLanguage.current).retry)
+                    albumLookupComplete -> Text(rootUiCopy(LocalAppLanguage.current).albumNotFound)
+                    else -> androidx.compose.material3.CircularProgressIndicator()
+                }
+            }
         }
         return
     }
@@ -532,37 +546,57 @@ internal fun AlbumScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val listState = rememberLazyListState()
-        Box(
+        var albumContentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val windowHinges = LocalRootWindowHinges.current
+        val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { albumContentBounds = it.boundsInWindow() }
                 .hazeSource(selectionHazeState, zIndex = -1f)
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            LazyColumn(
-                state = listState,
-                overscrollEffect = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .ensureSingleItemRubberBand(listState),
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap,
-                    end = 20.dp,
-                    bottom = bottomPadding,
-                ),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-            item {
+            val bounds = albumContentBounds
+            val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
+            val separatingHinge = hinge?.takeIf {
+                bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
+                    it.left > bounds.left && it.right < bounds.right
+            }
+            val hingePaneWidths = separatingHinge?.let {
+                val left = it.left - bounds!!.left
+                val right = bounds.right - it.right
+                val summary = if (isRtl) right else left
+                val tracks = if (isRtl) left else right
+                if (summary >= with(density) { 300.dp.toPx() } && tracks >= with(density) { 300.dp.toPx() }) {
+                    with(density) { if (isRtl) right.toDp() to left.toDp() else left.toDp() to right.toDp() }
+                } else null
+            }
+            val wideAlbumLayout = if (separatingHinge != null) {
+                hingePaneWidths != null
+            } else {
+                maxWidth >= 840.dp && maxHeight >= 480.dp
+            }
+            val headerWidth = hingePaneWidths?.first ?: (maxWidth * 0.42f).coerceIn(320.dp, 420.dp)
+            val paneGap = separatingHinge?.let { with(density) { it.width.toDp() } } ?: 20.dp
+            val albumHeader: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                    val availableArtworkWidth = maxWidth * if (useLandscapeAlbumHeader && !wideAlbumLayout) 0.5f else 1f
+                    val artworkWidth = if (windowSizeClass.width >= RootWindowWidthClass.Medium) {
+                        minOf(availableArtworkWidth, 400.dp)
+                    } else availableArtworkWidth
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(if (useLandscapeAlbumHeader) 0.5f else 1f)
-                            .align(Alignment.CenterHorizontally)
-                            .aspectRatio(1f),
+                            .width(artworkWidth)
+                            .aspectRatio(1f)
+                            .testTag("album_detail_artwork"),
                     ) {
                         Box(
                             modifier = Modifier
@@ -620,6 +654,7 @@ internal fun AlbumScreen(
                             },
                         )
                     }
+                    }
 
                     Column(
                         modifier = Modifier
@@ -630,6 +665,7 @@ internal fun AlbumScreen(
                     ) {
                         Text(
                             text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
+                            color = albumOnSurface,
                             style = MaterialTheme.typography.displayLarge.copy(
                                 fontSize = elovaireScaledSp(ALBUM_HEADER_TITLE_TEXT_SIZE_SP),
                                 lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 0.8f,
@@ -723,9 +759,44 @@ internal fun AlbumScreen(
                     }
                 }
             }
-
-            item {
-                Spacer(modifier = Modifier.height(18.dp))
+            val albumHeaderState = rememberUpdatedState(albumHeader)
+            val movableAlbumHeader = remember { androidx.compose.runtime.movableContentOf { albumHeaderState.value() } }
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (wideAlbumLayout) {
+                    Column(
+                        modifier = Modifier
+                            .width(headerWidth)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap,
+                                bottom = bottomPadding,
+                            ),
+                    ) {
+                        movableAlbumHeader()
+                    }
+                    Spacer(Modifier.width(paneGap))
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            LazyColumn(
+                state = listState,
+                overscrollEffect = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .ensureSingleItemRubberBand(listState),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap,
+                    end = 20.dp,
+                    bottom = bottomPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+            if (!wideAlbumLayout) {
+                item(key = "album_header") { movableAlbumHeader() }
+                item(key = "album_header_spacing") { Spacer(modifier = Modifier.height(18.dp)) }
             }
 
             discGroups.forEachIndexed { discGroupIndex, (discNumber, discSongs) ->
@@ -806,11 +877,14 @@ internal fun AlbumScreen(
                 }
             }
             }
+
             FastScrollbar(
                 state = listState,
                 topInset = detailTopPadding + 16.dp,
                 bottomInset = bottomPadding + 16.dp,
             )
+                }
+            }
         }
 
         DetailListTopBar(
