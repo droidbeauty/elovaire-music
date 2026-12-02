@@ -121,8 +121,16 @@ private class RoutingDataSource(
 }
 
 internal fun readNetworkPlayback(input: InputStream, buffer: ByteArray, offset: Int, length: Int, remaining: Long?): Int {
+    if (offset < 0 || length < 0 || offset > buffer.size || length > buffer.size - offset) {
+        throw IndexOutOfBoundsException()
+    }
     if (length == 0) return 0
-    val count = input.read(buffer, offset, length)
+    if (remaining == 0L) return -1
+    val requested = if (remaining != null) minOf(length.toLong(), remaining).toInt() else length
+    val count = input.read(buffer, offset, requested)
+    if (count == 0 || count > requested) {
+        throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network media returned an invalid read length")
+    }
     if (count < 0 && remaining != null && remaining > 0L) {
         throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network media ended before the expected length")
     }

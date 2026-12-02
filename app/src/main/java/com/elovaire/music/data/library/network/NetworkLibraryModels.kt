@@ -13,12 +13,6 @@ internal enum class NetworkReadPurpose {
     Listing,
 }
 
-internal enum class NetworkRangeCapability {
-    Unknown,
-    Supported,
-    Unsupported,
-}
-
 internal enum class RemoteIoFailureKind {
     Authentication,
     Permission,

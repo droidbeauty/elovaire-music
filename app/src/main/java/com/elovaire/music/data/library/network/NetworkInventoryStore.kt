@@ -257,59 +257,26 @@ internal data class NetworkInventoryEntry(
     }
 }
 
-internal data class NetworkRevisionKey(
-    val sizeBytes: Long,
-    val etag: String,
-)
-
 internal data class NetworkInventoryIndexes(
     val byPath: Map<String, NetworkInventoryEntry>,
     val bySourceEntryId: Map<String, NetworkInventoryEntry>,
-    /** A null value represents an ambiguous revision and cannot safely relocate identity. */
-    val byRevision: Map<NetworkRevisionKey, NetworkInventoryEntry?>,
 )
 
-/** Builds the per-scan lookup maps in one pass over the committed inventory. */
-internal fun buildNetworkInventoryIndexes(
-    entries: List<NetworkInventoryEntry>,
-    includeRevisionIndex: Boolean = true,
-): NetworkInventoryIndexes {
+/** Only unambiguous source-provided item IDs may preserve identity across a move. */
+internal fun buildNetworkInventoryIndexes(entries: List<NetworkInventoryEntry>): NetworkInventoryIndexes {
     val byPath = LinkedHashMap<String, NetworkInventoryEntry>(entries.size)
     val bySourceEntryId = LinkedHashMap<String, NetworkInventoryEntry>(entries.size)
-    val ambiguousSourceEntryIds = HashSet<String>()
-    val byRevision: MutableMap<NetworkRevisionKey, NetworkInventoryEntry?> = if (includeRevisionIndex) {
-        LinkedHashMap<NetworkRevisionKey, NetworkInventoryEntry?>(entries.size)
-    } else {
-        mutableMapOf()
-    }
+    val ambiguousIds = HashSet<String>()
     entries.forEach { entry ->
         byPath[entry.entry.path] = entry
-
-        entry.entry.sourceEntryId?.takeIf(String::isNotBlank)?.let { sourceEntryId ->
-            if (sourceEntryId !in ambiguousSourceEntryIds &&
-                bySourceEntryId.putIfAbsent(sourceEntryId, entry) != null
-            ) {
-                bySourceEntryId.remove(sourceEntryId)
-                ambiguousSourceEntryIds += sourceEntryId
-            }
-        }
-
-        if (includeRevisionIndex) {
-            val key = entry.entry.networkRevisionKey() ?: return@forEach
-            if (byRevision.containsKey(key)) {
-                byRevision[key] = null
-            } else {
-                byRevision[key] = entry
+        entry.entry.sourceEntryId?.takeIf(String::isNotBlank)?.let { id ->
+            if (id !in ambiguousIds && bySourceEntryId.putIfAbsent(id, entry) != null) {
+                bySourceEntryId.remove(id)
+                ambiguousIds += id
             }
         }
     }
-    return NetworkInventoryIndexes(byPath, bySourceEntryId, byRevision)
-}
-
-internal fun NetworkFileEntry.networkRevisionKey(): NetworkRevisionKey? {
-    val size = sizeBytes?.takeIf { it >= 0L } ?: return null
-    val etagValue = etag?.trim()?.takeIf(String::isNotBlank) ?: return null
-    return NetworkRevisionKey(size, etagValue)
+    return NetworkInventoryIndexes(byPath, bySourceEntryId)
 }
 
 private fun NetworkInventoryEntity.toInventoryEntry(source: NetworkLibrarySource): NetworkInventoryEntry {

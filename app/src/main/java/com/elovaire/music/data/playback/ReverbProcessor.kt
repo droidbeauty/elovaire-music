@@ -136,6 +136,10 @@ internal class ReverbProcessor {
         diffuse = 1,
         cross = 1,
     )
+    private var previousTapSamples = activeTapSamples
+    private var requestedTapSamples = activeTapSamples
+    private var tapBlend = 1f
+    private var tapBlendStep = 1f
     private var smoothingAlpha = 1f
     private var leftDelay = FloatArray(1)
     private var rightDelay = FloatArray(1)
@@ -161,6 +165,9 @@ internal class ReverbProcessor {
         samplesPerMillisecond = this.sampleRateHz / 1_000f
         this.channelCount = channelCount.coerceAtLeast(1)
         activeTapSamples = activeTapDurations.toSamples(samplesPerMillisecond)
+        previousTapSamples = activeTapSamples
+        requestedTapSamples = activeTapSamples
+        tapBlend = 1f
         smoothingAlpha = smoothingAlpha(
             sampleRateHz = this.sampleRateHz,
             smoothingTimeMs = activeConfig.smoothingTimeMs,
@@ -209,29 +216,30 @@ internal class ReverbProcessor {
 
         if (channels == 1 || frame.size == 1) {
             val dry = sanitize(frame[0])
-            val primary = readDelay(monoDelay, activeTapSamples.primary)
-            val secondary = readDelay(monoDelay, activeTapSamples.secondary)
-            val diffuse = readDelay(monoDelay, activeTapSamples.diffuse)
+            val primary = readTap(monoDelay, previousTapSamples.primary, activeTapSamples.primary)
+            val secondary = readTap(monoDelay, previousTapSamples.secondary, activeTapSamples.secondary)
+            val diffuse = readTap(monoDelay, previousTapSamples.diffuse, activeTapSamples.diffuse)
             val wet = shapeWetSignal(monoDamping.process(
                 (primary * 0.34f) + (secondary * 0.28f) + (diffuse * 0.22f),
                 dampingAlpha,
             ))
-            monoDelay[writeIndex] = sanitize(dry + (wet * currentFeedback * 0.72f))
+            monoDelay[writeIndex] = sanitizeDelayState(dry + (wet * currentFeedback * 0.72f))
             frame[0] = sanitize(dry + (wet * currentWetMix))
             advanceWriteIndex()
+            advanceTapTransition()
             return
         }
 
         val dryLeft = sanitize(frame[0])
         val dryRight = sanitize(frame[1])
-        val leftPrimary = readDelay(leftDelay, activeTapSamples.primary)
-        val leftSecondary = readDelay(leftDelay, activeTapSamples.secondary)
-        val leftDiffuse = readDelay(leftDelay, activeTapSamples.diffuse)
-        val rightPrimary = readDelay(rightDelay, activeTapSamples.primary)
-        val rightSecondary = readDelay(rightDelay, activeTapSamples.secondary)
-        val rightDiffuse = readDelay(rightDelay, activeTapSamples.diffuse)
-        val leftCross = readDelay(rightDelay, activeTapSamples.cross)
-        val rightCross = readDelay(leftDelay, activeTapSamples.cross)
+        val leftPrimary = readTap(leftDelay, previousTapSamples.primary, activeTapSamples.primary)
+        val leftSecondary = readTap(leftDelay, previousTapSamples.secondary, activeTapSamples.secondary)
+        val leftDiffuse = readTap(leftDelay, previousTapSamples.diffuse, activeTapSamples.diffuse)
+        val rightPrimary = readTap(rightDelay, previousTapSamples.primary, activeTapSamples.primary)
+        val rightSecondary = readTap(rightDelay, previousTapSamples.secondary, activeTapSamples.secondary)
+        val rightDiffuse = readTap(rightDelay, previousTapSamples.diffuse, activeTapSamples.diffuse)
+        val leftCross = readTap(rightDelay, previousTapSamples.cross, activeTapSamples.cross)
+        val rightCross = readTap(leftDelay, previousTapSamples.cross, activeTapSamples.cross)
 
         val wetLeft = shapeWetSignal(leftDamping.process(
             (leftPrimary * 0.34f) +
@@ -248,11 +256,12 @@ internal class ReverbProcessor {
             dampingAlpha,
         ))
 
-        leftDelay[writeIndex] = sanitize(dryLeft + (wetLeft * currentFeedback * 0.76f) + (wetRight * currentCrossMix * 0.62f))
-        rightDelay[writeIndex] = sanitize(dryRight + (wetRight * currentFeedback * 0.76f) + (wetLeft * currentCrossMix * 0.62f))
+        leftDelay[writeIndex] = sanitizeDelayState(dryLeft + (wetLeft * currentFeedback * 0.76f) + (wetRight * currentCrossMix * 0.62f))
+        rightDelay[writeIndex] = sanitizeDelayState(dryRight + (wetRight * currentFeedback * 0.76f) + (wetLeft * currentCrossMix * 0.62f))
         frame[0] = sanitize(dryLeft + (wetLeft * currentWetMix))
         frame[1] = sanitize(dryRight + (wetRight * currentWetMix))
         advanceWriteIndex()
+        advanceTapTransition()
     }
 
     private fun syncConfig() {
@@ -272,7 +281,34 @@ internal class ReverbProcessor {
         targetCrossMix = ReverbProcessorModel.crossMix(activeConfig.profile, activeConfig.decayMs)
         targetDampingFrequencyHz = ReverbProcessorModel.dampingFrequencyHz(activeConfig.profile, activeConfig.decayMs)
         activeTapDurations = ReverbProcessorModel.tapDurationsMs(activeConfig.decayMs)
-        activeTapSamples = activeTapDurations.toSamples(samplesPerMillisecond)
+        requestedTapSamples = activeTapDurations.toSamples(samplesPerMillisecond)
+        if (currentWetMix <= 0.0005f) {
+            activeTapSamples = requestedTapSamples
+            previousTapSamples = activeTapSamples
+            tapBlend = 1f
+        } else if (tapBlend >= 1f && requestedTapSamples != activeTapSamples) {
+            startTapTransition()
+        }
+    }
+
+    private fun startTapTransition() {
+        previousTapSamples = activeTapSamples
+        activeTapSamples = requestedTapSamples
+        tapBlend = 0f
+        tapBlendStep = 1f / (sampleRateHz * (activeConfig.smoothingTimeMs / 1_000f))
+    }
+
+    private fun advanceTapTransition() {
+        if (tapBlend >= 1f) return
+        tapBlend = (tapBlend + tapBlendStep).coerceAtMost(1f)
+        if (tapBlend == 1f && requestedTapSamples != activeTapSamples) startTapTransition()
+    }
+
+    private fun readTap(buffer: FloatArray, previous: Int, current: Int): Float {
+        val next = readDelay(buffer, current)
+        if (tapBlend >= 1f || previous == current) return next
+        val old = readDelay(buffer, previous)
+        return old + (next - old) * tapBlend
     }
 
     private fun readDelay(
@@ -324,6 +360,11 @@ internal class ReverbProcessor {
     private fun sanitize(sample: Float): Float {
         return if (sample.isFinite()) sample.coerceIn(-1f, 1f) else 0f
     }
+
+    private fun sanitizeDelayState(sample: Float): Float {
+        val safe = sanitize(sample)
+        return if (abs(safe) < java.lang.Float.MIN_NORMAL) 0f else safe
+    }
 }
 
 internal data class ReverbTapDurations(
@@ -371,6 +412,7 @@ private class ReverbLowPassState {
 
     fun process(input: Float, alpha: Float): Float {
         output += (input - output) * alpha
+        if (abs(output) < java.lang.Float.MIN_NORMAL) output = 0f
         return output
     }
 }

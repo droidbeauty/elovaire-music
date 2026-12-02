@@ -43,7 +43,6 @@ internal class WebDavNetworkFileSystem(
         url.openConnection() as? HttpURLConnection ?: throw IOException("Unsupported WebDAV connection")
     },
 ) : NetworkFileSystem {
-    private val rangeCapabilities = ConcurrentHashMap<String, NetworkRangeCapability>()
     private val activeConnections = ConcurrentHashMap.newKeySet<HttpURLConnection>()
     private val activePropFindCalls = ConcurrentHashMap.newKeySet<Call>()
     private val released = AtomicBoolean(false)
@@ -131,9 +130,6 @@ internal class WebDavNetworkFileSystem(
             null
         }
         val requestsRange = position > 0L || length > 0L
-        if (position > 0L && rangeCapabilities[source.id] == NetworkRangeCapability.Unsupported) {
-            throw NetworkRangeUnsupportedException("WebDAV server does not support byte ranges")
-        }
         val connection = executeGet(
             source = source,
             credentials = credentials,
@@ -149,7 +145,6 @@ internal class WebDavNetworkFileSystem(
                 val totalLength = parseUnsatisfiedContentRange(connection.getHeaderField("Content-Range"))
                 disconnect(connection)
                 if (totalLength != null && position == totalLength) {
-                    rangeCapabilities[source.id] = NetworkRangeCapability.Supported
                     return NetworkReadHandle(
                         input = ByteArrayInputStream(ByteArray(0)),
                         length = 0L,
@@ -162,6 +157,10 @@ internal class WebDavNetworkFileSystem(
                 throw IOException("WebDAV media range is not satisfiable")
             }
             if (status !in 200..299) throw WebDavHttpException(status)
+            val encoding = connection.getHeaderField("Content-Encoding")?.trim()
+            if (!encoding.isNullOrEmpty() && !encoding.equals("identity", ignoreCase = true)) {
+                throw IOException("WebDAV media response used an unsupported content encoding")
+            }
             val responseLength = connection.contentLengthLong.takeIf { it >= 0L }
             val handleLength: Long?
             when (status) {
@@ -177,16 +176,13 @@ internal class WebDavNetworkFileSystem(
                             requestedEnd ?: Long.MAX_VALUE, contentRange.totalLength - 1L,
                         ))
                     if (!valid) throw IOException("WebDAV server returned an invalid Content-Range")
-                    rangeCapabilities[source.id] = NetworkRangeCapability.Supported
                     input = connection.openInputStreamOrDisconnect()
                     handleLength = if (length >= 0L) minOf(length, rangeLength) else rangeLength
                 }
                 HttpURLConnection.HTTP_OK -> {
                     if (position > 0L) {
-                        rangeCapabilities[source.id] = NetworkRangeCapability.Unsupported
                         throw NetworkRangeUnsupportedException("WebDAV server did not honor the requested byte range")
                     }
-                    if (requestsRange) rangeCapabilities[source.id] = NetworkRangeCapability.Unsupported
                     val boundedLength = if (length >= 0L) {
                         minOf(length, responseLength ?: length)
                     } else {
@@ -231,10 +227,6 @@ internal class WebDavNetworkFileSystem(
         }
     }
 
-    override fun invalidate(sourceId: String) {
-        rangeCapabilities.remove(sourceId)
-    }
-
     override fun replaceBlocking(
         source: NetworkLibrarySource,
         credentials: NetworkCredentials,
@@ -276,12 +268,10 @@ internal class WebDavNetworkFileSystem(
     }
 
     override fun invalidateAll() {
-        rangeCapabilities.clear()
     }
 
     override fun release() {
         if (!released.compareAndSet(false, true)) return
-        rangeCapabilities.clear()
         conditionalWriter.close()
         activeConnections.toList().forEach(::disconnect)
         activePropFindCalls.toList().forEach(Call::cancel)
@@ -317,6 +307,7 @@ internal class WebDavNetworkFileSystem(
             val connection = openConnection(url, credentials)
             try {
                 connection.requestMethod = "GET"
+                connection.setRequestProperty("Accept-Encoding", "identity")
                 if (range != null) connection.setRequestProperty("Range", range)
                 connection.connect()
                 val status = connection.responseCode

@@ -97,45 +97,47 @@ internal fun equalizerCopy(language: AppLanguage): EqualizerCopy = when (languag
     AppLanguage.Urdu -> UrduTranslations.equalizer_equalizerCopy_1
 }
 
-internal fun harmonicEnhancerLabel(language: AppLanguage): String = when (language) {
-    AppLanguage.Albanian -> "Përforcuesi harmonik"
-    AppLanguage.Bengali -> "হারমোনিক সমৃদ্ধি"
-    AppLanguage.Bosnian -> "Harmonijsko obogaćivanje"
-    AppLanguage.Bulgarian -> "Хармонично обогатяване"
-    AppLanguage.Catalan -> "Enriquiment harmònic"
-    AppLanguage.ChineseSimplified -> "谐波增强"
-    AppLanguage.Croatian -> "Harmonijsko obogaćivanje"
-    AppLanguage.Czech -> "Harmonické obohacení"
-    AppLanguage.Danish -> "Harmonisk berigelse"
-    AppLanguage.Dutch -> "Harmonische verrijking"
-    AppLanguage.English -> "Harmonic enhancement"
-    AppLanguage.Estonian -> "Harmooniline rikastamine"
-    AppLanguage.Finnish -> "Harmoninen rikastus"
-    AppLanguage.French -> "Enrichissement harmonique"
-    AppLanguage.German -> "Harmonische Anreicherung"
-    AppLanguage.Greek -> "Αρμονικός εμπλουτισμός"
-    AppLanguage.Hindi -> "हार्मोनिक संवर्धन"
-    AppLanguage.Hungarian -> "Harmonikus gazdagítás"
-    AppLanguage.Indonesian -> "Pengayaan harmonik"
-    AppLanguage.Italian -> "Arricchimento armonico"
-    AppLanguage.Japanese -> "倍音の強調"
-    AppLanguage.Korean -> "배음 강화"
-    AppLanguage.Latvian -> "Harmoniskā bagātināšana"
-    AppLanguage.Lithuanian -> "Harmoninis sodrinimas"
-    AppLanguage.Macedonian -> "Хармонично збогатување"
-    AppLanguage.Malay -> "Pengayaan harmonik"
-    AppLanguage.Norwegian -> "Harmonisk berikelse"
-    AppLanguage.Polish -> "Wzbogacenie harmoniczne"
-    AppLanguage.Portuguese -> "Enriquecimento harmónico"
-    AppLanguage.Punjabi -> "ਹਾਰਮੋਨਿਕ ਸੁਧਾਰ"
-    AppLanguage.Romanian -> "Îmbogățire armonică"
-    AppLanguage.Russian -> "Гармоническое обогащение"
-    AppLanguage.Serbian -> "Хармонијско обогаћивање"
-    AppLanguage.Slovak -> "Harmonické obohatenie"
-    AppLanguage.Slovenian -> "Harmonična obogatitev"
-    AppLanguage.Spanish -> "Enriquecimiento armónico"
-    AppLanguage.Swedish -> "Harmonisk berikning"
-    AppLanguage.Thai -> "เพิ่มฮาร์มอนิก"
-    AppLanguage.Ukrainian -> "Гармонічне збагачення"
-    AppLanguage.Urdu -> "ہارمونک اضافہ"
-}
+private val harmonicEnhancerLabels = mapOf(
+    AppLanguage.Albanian to "Përforcuesi harmonik",
+    AppLanguage.Bengali to "হারমোনিক সমৃদ্ধি",
+    AppLanguage.Bosnian to "Harmonijsko obogaćivanje",
+    AppLanguage.Bulgarian to "Хармонично обогатяване",
+    AppLanguage.Catalan to "Enriquiment harmònic",
+    AppLanguage.ChineseSimplified to "谐波增强",
+    AppLanguage.Croatian to "Harmonijsko obogaćivanje",
+    AppLanguage.Czech to "Harmonické obohacení",
+    AppLanguage.Danish to "Harmonisk berigelse",
+    AppLanguage.Dutch to "Harmonische verrijking",
+    AppLanguage.English to "Harmonic enhancement",
+    AppLanguage.Estonian to "Harmooniline rikastamine",
+    AppLanguage.Finnish to "Harmoninen rikastus",
+    AppLanguage.French to "Enrichissement harmonique",
+    AppLanguage.German to "Harmonische Anreicherung",
+    AppLanguage.Greek to "Αρμονικός εμπλουτισμός",
+    AppLanguage.Hindi to "हार्मोनिक संवर्धन",
+    AppLanguage.Hungarian to "Harmonikus gazdagítás",
+    AppLanguage.Indonesian to "Pengayaan harmonik",
+    AppLanguage.Italian to "Arricchimento armonico",
+    AppLanguage.Japanese to "倍音の強調",
+    AppLanguage.Korean to "배음 강화",
+    AppLanguage.Latvian to "Harmoniskā bagātināšana",
+    AppLanguage.Lithuanian to "Harmoninis sodrinimas",
+    AppLanguage.Macedonian to "Хармонично збогатување",
+    AppLanguage.Malay to "Pengayaan harmonik",
+    AppLanguage.Norwegian to "Harmonisk berikelse",
+    AppLanguage.Polish to "Wzbogacenie harmoniczne",
+    AppLanguage.Portuguese to "Enriquecimento harmónico",
+    AppLanguage.Punjabi to "ਹਾਰਮੋਨਿਕ ਸੁਧਾਰ",
+    AppLanguage.Romanian to "Îmbogățire armonică",
+    AppLanguage.Russian to "Гармоническое обогащение",
+    AppLanguage.Serbian to "Хармонијско обогаћивање",
+    AppLanguage.Slovak to "Harmonické obohatenie",
+    AppLanguage.Slovenian to "Harmonična obogatitev",
+    AppLanguage.Spanish to "Enriquecimiento armónico",
+    AppLanguage.Swedish to "Harmonisk berikning",
+    AppLanguage.Thai to "เพิ่มฮาร์มอนิก",
+    AppLanguage.Ukrainian to "Гармонічне збагачення",
+    AppLanguage.Urdu to "ہارمونک اضافہ",
+)
+
+internal fun harmonicEnhancerLabel(language: AppLanguage): String = harmonicEnhancerLabels.getValue(language)

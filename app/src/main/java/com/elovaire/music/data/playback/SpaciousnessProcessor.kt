@@ -526,14 +526,12 @@ internal class SpaciousnessProcessor {
         return (1.0 - exp(-1.0 / (safeSampleRate * safeTimeSeconds))).toFloat().coerceIn(0.002f, 0.25f)
     }
 
-    private fun wrapIndex(index: Int, size: Int): Int {
-        return if (index < 0) index + size else index
-    }
-
     private companion object {
         const val MAX_DELAY_MS = 20f
     }
 }
+
+private fun wrapIndex(index: Int, size: Int): Int = if (index < 0) index + size else index
 
 private object SpaciousnessLookup {
     private const val SIZE = 1_024

@@ -250,7 +250,6 @@ internal class NetworkLibraryScanner(
             audioEntries = audioEntries,
             cachedByPath = cachedIndexes.byPath,
             cachedByEntryId = cachedIndexes.bySourceEntryId,
-            revisionIndex = cachedIndexes.byRevision,
             artworkByDirectory = artworkByDirectory,
             enrichMetadata = enrichMetadata,
             forceRefresh = forceRefresh,
@@ -315,13 +314,12 @@ internal class NetworkLibraryScanner(
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
             return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
         }
-        val cachedIndexes = buildNetworkInventoryIndexes(cached, includeRevisionIndex = false)
+        val cachedIndexes = buildNetworkInventoryIndexes(cached)
         val enriched = buildInventoryEntries(
             source = source,
             audioEntries = cached.map(NetworkInventoryEntry::entry),
             cachedByPath = cachedIndexes.byPath,
             cachedByEntryId = cachedIndexes.bySourceEntryId,
-            revisionIndex = emptyMap(),
             artworkByDirectory = emptyMap(),
             enrichMetadata = true,
             forceRefresh = false,
@@ -349,20 +347,18 @@ internal class NetworkLibraryScanner(
         audioEntries: List<NetworkFileEntry>,
         cachedByPath: Map<String, NetworkInventoryEntry>,
         cachedByEntryId: Map<String, NetworkInventoryEntry>,
-        revisionIndex: Map<NetworkRevisionKey, NetworkInventoryEntry?>,
         artworkByDirectory: Map<String, Uri?>,
         enrichMetadata: Boolean,
         forceRefresh: Boolean,
         metadataSemaphore: Semaphore,
         isCurrent: () -> Boolean,
     ): List<NetworkInventoryEntry> {
+        val relocations = safeNetworkRelocationCandidates(audioEntries, cachedByEntryId)
         val buildEntry: suspend (NetworkFileEntry) -> NetworkInventoryEntry = { entry ->
             currentCoroutineContext().ensureActive()
             if (!isCurrent()) throw NetworkScanSupersededException()
             val previous = cachedByPath[entry.path]
-                ?: entry.sourceEntryId
-                    ?.let(cachedByEntryId::get)
-                ?: entry.revisionCandidate(revisionIndex)
+                ?: relocations[entry.path]
             if (
                 previous != null &&
                     previous.hasSameRevision(entry) &&
@@ -559,13 +555,6 @@ internal class NetworkLibraryScanner(
 
     private fun parseTrackNumber(fileName: String): Int {
         return TRACK_PREFIX.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: 0
-    }
-
-    private fun NetworkFileEntry.revisionCandidate(
-        index: Map<NetworkRevisionKey, NetworkInventoryEntry?>,
-    ): NetworkInventoryEntry? {
-        val key = networkRevisionKey() ?: return null
-        return index[key]
     }
 
     private companion object {
@@ -793,3 +782,20 @@ private data class NetworkLibrarySourceScanResult(
     val songs: List<Song>,
     val isComplete: Boolean,
 )
+
+/** Revision validators are resource-scoped and cannot establish a rename. */
+internal fun safeNetworkRelocationCandidates(
+    current: List<NetworkFileEntry>,
+    previousById: Map<String, NetworkInventoryEntry>,
+): Map<String, NetworkInventoryEntry> {
+    val currentPaths = current.mapTo(HashSet()) { it.path }
+    val idCounts = current.mapNotNull { it.sourceEntryId?.takeIf(String::isNotBlank) }
+        .groupingBy { it }.eachCount()
+    return current.mapNotNull { entry ->
+        val id = entry.sourceEntryId ?: return@mapNotNull null
+        if (idCounts[id] != 1) return@mapNotNull null
+        val previous = previousById[id] ?: return@mapNotNull null
+        if (previous.entry.path in currentPaths) return@mapNotNull null
+        entry.path to previous
+    }.toMap()
+}

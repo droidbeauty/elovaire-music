@@ -3,6 +3,8 @@ package elovaire.music.droidbeauty.app.data.library.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.LinkProperties
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -10,6 +12,9 @@ internal data class NetworkConnectivitySignal(
     val networkAvailable: Boolean,
     val networkBlocked: Boolean,
     val localNetworkAccessAllowed: Boolean,
+    val defaultNetworkHandle: Long? = null,
+    val transportMask: Int = 0,
+    val routes: Set<String> = emptySet(),
 )
 
 internal data class NetworkConnectivityState(
@@ -17,6 +22,9 @@ internal data class NetworkConnectivityState(
     val networkBlocked: Boolean = false,
     val localNetworkAccessAllowed: Boolean = true,
     val generation: Long = 0L,
+    val defaultNetworkHandle: Long? = null,
+    val transportMask: Int = 0,
+    val routes: Set<String> = emptySet(),
 )
 
 internal object NetworkConnectivityReducer {
@@ -27,7 +35,10 @@ internal object NetworkConnectivityReducer {
         if (
             current.networkAvailable == signal.networkAvailable &&
             current.networkBlocked == signal.networkBlocked &&
-            current.localNetworkAccessAllowed == signal.localNetworkAccessAllowed
+            current.localNetworkAccessAllowed == signal.localNetworkAccessAllowed &&
+            current.defaultNetworkHandle == signal.defaultNetworkHandle &&
+            current.transportMask == signal.transportMask &&
+            current.routes == signal.routes
         ) {
             return current
         }
@@ -36,6 +47,9 @@ internal object NetworkConnectivityReducer {
             networkBlocked = signal.networkBlocked,
             localNetworkAccessAllowed = signal.localNetworkAccessAllowed,
             generation = current.generation + 1L,
+            defaultNetworkHandle = signal.defaultNetworkHandle,
+            transportMask = signal.transportMask,
+            routes = signal.routes,
         )
     }
 }
@@ -49,22 +63,62 @@ internal class NetworkConnectivityObserver(
         .getSystemService(ConnectivityManager::class.java)
     private val lifecycle = AtomicBoolean(false)
     private val lock = Any()
-    private val activeNetworks = LinkedHashSet<Network>()
-    private val blockedNetworks = HashSet<Network>()
+    private var defaultNetwork: Network? = null
+    private var defaultNetworkBlocked = false
+    private var transportMask = 0
+    private var routes: Set<String> = emptySet()
     @Volatile
     private var state = NetworkConnectivityState()
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             if (!lifecycle.get()) return
-            synchronized(lock) { activeNetworks.add(network) }
+            synchronized(lock) {
+                if (defaultNetwork != network) {
+                    defaultNetwork = network
+                    defaultNetworkBlocked = false
+                    transportMask = 0
+                    routes = emptySet()
+                }
+            }
             publish()
         }
 
         override fun onLost(network: Network) {
             if (!lifecycle.get()) return
             synchronized(lock) {
-                activeNetworks.remove(network)
-                blockedNetworks.remove(network)
+                if (defaultNetwork == network) {
+                    defaultNetwork = null
+                    defaultNetworkBlocked = false
+                    transportMask = 0
+                    routes = emptySet()
+                }
+            }
+            publish()
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (!lifecycle.get()) return
+            synchronized(lock) {
+                if (defaultNetwork == network) {
+                    transportMask = listOf(
+                        NetworkCapabilities.TRANSPORT_WIFI,
+                        NetworkCapabilities.TRANSPORT_CELLULAR,
+                        NetworkCapabilities.TRANSPORT_ETHERNET,
+                        NetworkCapabilities.TRANSPORT_VPN,
+                    ).fold(0) { mask, transport ->
+                        if (capabilities.hasTransport(transport)) mask or (1 shl transport) else mask
+                    }
+                }
+            }
+            publish()
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            if (!lifecycle.get()) return
+            synchronized(lock) {
+                if (defaultNetwork == network) {
+                    routes = linkProperties.routes.map { it.toString() }.toSet()
+                }
             }
             publish()
         }
@@ -72,7 +126,7 @@ internal class NetworkConnectivityObserver(
         override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
             if (!lifecycle.get()) return
             synchronized(lock) {
-                if (blocked) blockedNetworks.add(network) else blockedNetworks.remove(network)
+                if (defaultNetwork == network) defaultNetworkBlocked = blocked
             }
             publish()
         }
@@ -107,8 +161,10 @@ internal class NetworkConnectivityObserver(
             // Release must still clear local state if permission changed mid-lifecycle.
         }
         synchronized(lock) {
-            activeNetworks.clear()
-            blockedNetworks.clear()
+            defaultNetwork = null
+            defaultNetworkBlocked = false
+            transportMask = 0
+            routes = emptySet()
         }
     }
 
@@ -116,9 +172,11 @@ internal class NetworkConnectivityObserver(
         val updated = synchronized(lock) {
             if (!lifecycle.get()) return
             val signal = NetworkConnectivitySignal(
-                networkAvailable = activeNetworks.isNotEmpty(),
-                networkBlocked = activeNetworks.isNotEmpty() &&
-                    activeNetworks.all(blockedNetworks::contains),
+                networkAvailable = defaultNetwork != null,
+                networkBlocked = defaultNetworkBlocked,
+                defaultNetworkHandle = defaultNetwork?.networkHandle,
+                transportMask = transportMask,
+                routes = routes,
                 localNetworkAccessAllowed = localNetworkAccessAllowed(),
             )
             val next = NetworkConnectivityReducer.reduce(state, signal)

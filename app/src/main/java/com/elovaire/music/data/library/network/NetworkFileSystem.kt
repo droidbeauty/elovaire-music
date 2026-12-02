@@ -306,7 +306,19 @@ internal class NetworkFileSystemRegistry(
             }
             val handleReference = java.util.concurrent.atomic.AtomicReference<NetworkReadHandle?>()
             val wrapped = NetworkReadHandle(
-                input = handle.input,
+                input = if (purpose == NetworkReadPurpose.Playback &&
+                    sourceRecord.protocol == NetworkLibraryProtocol.Smb && handle.length != null
+                ) {
+                    NetworkPlaybackReadAhead(handle.input, handle.length) {
+                        !this@NetworkFileSystemRegistry.released.get() &&
+                            permissionAllowed.get() &&
+                            networkGeneration.get() == currentNetworkGeneration &&
+                            sourceStore.isCurrent(sourceRecord, sourceGeneration) &&
+                            credentialStore.generation(sourceRecord.credentialKey) == credentialGeneration
+                    }
+                } else {
+                    handle.input
+                },
                 length = handle.length,
                 closeHandle = {
                     if (released.compareAndSet(false, true)) {
