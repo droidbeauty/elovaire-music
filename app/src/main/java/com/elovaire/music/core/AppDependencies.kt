@@ -46,9 +46,9 @@ internal class AppDependencies(
             override fun supports(song: Song) = NetworkResourceUri.isNetworkUri(song.uri) &&
                 NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.path(song.uri) != null
             override fun observe(kind: String, id: Long) = services.observeOfflineCollection(kind, id)
-            override suspend fun download(kind: String, id: Long, songs: List<Song>) = services.queueOfflineCollection(kind, id, songs)
-            override suspend fun retry(kind: String, id: Long) = services.retryOfflineCollection(kind, id)
-            override suspend fun remove(kind: String, id: Long) = services.removeOfflineCollection(kind, id)
+            override suspend fun download(kind: String, id: Long, songs: List<Song>) = services.offlineDownloadRuntime.queueOfflineCollection(kind, id, songs)
+            override suspend fun retry(kind: String, id: Long) = services.offlineDownloadRuntime.retryOfflineCollection(kind, id)
+            override suspend fun remove(kind: String, id: Long) = services.offlineDownloadRuntime.removeOfflineCollection(kind, id)
         }
         override val offlineTrackActions = object : OfflineTrackActions {
             override fun supports(song: Song): Boolean = NetworkResourceUri.isNetworkUri(song.uri) &&
@@ -60,12 +60,12 @@ internal class AppDependencies(
                 val sourceId = requireNotNull(NetworkResourceUri.sourceId(song.uri))
                 val path = requireNotNull(NetworkResourceUri.path(song.uri))
                 require(NetworkResourceUri.isNetworkUri(song.uri))
-                services.queueOfflineDownload(sourceId, path, song.id, "track", "explicit")
+                services.offlineDownloadRuntime.queueOfflineDownload(sourceId, path, song.id, "track", "explicit")
             }
 
-            override suspend fun pause(itemKey: String) = services.pauseOfflineDownload(itemKey)
-            override suspend fun retry(itemKey: String) = services.retryOfflineDownload(itemKey)
-            override suspend fun removeExplicitPin(itemKey: String) = services.removeOfflinePin(itemKey, "track", "explicit")
+            override suspend fun pause(itemKey: String) = services.offlineDownloadRuntime.pauseOfflineDownload(itemKey)
+            override suspend fun retry(itemKey: String) = services.offlineDownloadRuntime.retryOfflineDownload(itemKey)
+            override suspend fun removeExplicitPin(itemKey: String) = services.offlineDownloadRuntime.removeOfflinePin(itemKey, "track", "explicit")
         }
         override val libraryController: LibraryActionController = object : LibraryActionController {
             override fun onPermissionChanged(granted: Boolean) {

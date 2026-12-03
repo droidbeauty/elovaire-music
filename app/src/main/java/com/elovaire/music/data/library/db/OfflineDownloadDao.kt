@@ -31,7 +31,7 @@ internal data class OfflineTrackRecord(
 )
 
 @Dao
-internal interface OfflineDownloadDao {
+internal interface OfflineCollectionQueries {
     @Query("SELECT * FROM offline_media WHERE itemKey = :itemKey")
     suspend fun media(itemKey: String): OfflineMediaEntity?
 
@@ -105,6 +105,10 @@ internal interface OfflineDownloadDao {
         "AND p.ownerKind = :ownerKind AND p.ownerId = :ownerId)")
     suspend fun queueCollectionRetries(ownerKind: String, ownerId: String, requestId: String): Int
 
+}
+
+@Dao
+internal interface OfflineMediaQueries {
     @Query("SELECT * FROM offline_downloads WHERE itemKey > :afterItemKey AND state = 'Removing' " +
         "ORDER BY itemKey LIMIT 128")
     suspend fun pendingRemovals(afterItemKey: String): List<OfflineDownloadEntity>
@@ -168,34 +172,10 @@ internal interface OfflineDownloadDao {
         "UNION ALL SELECT fileName FROM offline_media WHERE fileName IN (:mediaNames)")
     suspend fun referencedOfflineFiles(stageNames: List<String>, mediaNames: List<String>): List<String>
 
-    @Transaction
-    suspend fun enqueue(media: OfflineMediaEntity, pin: OfflinePinEntity, requestId: String) {
-        require(media.itemKey.isNotBlank() && media.sourceId.isNotBlank() && media.sourceScope.isNotBlank())
-        require(media.relativePath.isNotBlank() && requestId.isNotBlank())
-        require(pin.itemKey == media.itemKey && pin.ownerKind.isNotBlank() && pin.ownerId.isNotBlank())
-        require(media.fileName == null && media.sizeBytes == null && media.sha256 == null && media.revisionKey == null)
-        insertMedia(media)
-        val existing = checkNotNull(media(media.itemKey))
-        check(existing.sourceId == media.sourceId && existing.sourceScope == media.sourceScope &&
-            existing.relativePath == media.relativePath && existing.songId == media.songId) {
-            "Offline item identity does not match the existing record"
-        }
-        insertPin(pin)
-        insertDownload(OfflineDownloadEntity(media.itemKey, requestId, OfflineDownloadState.Queued.name))
-        if (download(media.itemKey)?.state == OfflineDownloadState.Removing.name) {
-            check(requeueIfRemoving(media.itemKey, requestId) == 1) { "Offline request identity must be renewed" }
-        }
-    }
+}
 
-    /** Persist the entire requested membership before any transfer is scheduled. */
-    @Transaction
-    suspend fun enqueueCollection(items: List<OfflineCollectionQueueItem>, ownerKind: String, ownerId: String) {
-        require(items.isNotEmpty() && ownerKind in setOf("album", "playlist") && ownerId.isNotBlank())
-        items.forEach { item ->
-            enqueue(item.media, OfflinePinEntity(item.media.itemKey, ownerKind, ownerId), item.requestId)
-        }
-    }
-
+@Dao
+internal interface OfflineTransferQueries {
     @Query("UPDATE offline_downloads SET state = 'Downloading', failureKind = NULL " +
         "WHERE itemKey = :itemKey AND requestId = :requestId AND state IN ('Queued', 'RetryableFailure') " +
         "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
@@ -218,12 +198,6 @@ internal interface OfflineDownloadDao {
     @Query("UPDATE offline_downloads SET state = 'Paused' WHERE itemKey = :itemKey AND " +
         "state IN ('Queued', 'Downloading', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed')")
     suspend fun pause(itemKey: String): Int
-
-    @Transaction
-    suspend fun pauseAndGetRequest(itemKey: String): String? {
-        if (pause(itemKey) != 1) return null
-        return checkNotNull(download(itemKey)).requestId
-    }
 
     @Query("UPDATE offline_downloads SET requestId = :newRequestId, state = 'Queued', failureKind = NULL " +
         "WHERE itemKey = :itemKey AND requestId != :newRequestId AND :newRequestId != '' " +
@@ -262,6 +236,44 @@ internal interface OfflineDownloadDao {
         "WHERE itemKey = :itemKey AND requestId = :requestId AND state = 'Downloading' " +
         "AND stageName = :stageName AND revisionKey = :revisionKey AND totalBytes = :sizeBytes AND downloadedBytes = :sizeBytes")
     suspend fun markComplete(itemKey: String, requestId: String, stageName: String, revisionKey: String, sizeBytes: Long): Int
+
+}
+
+@Dao
+internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQueries, OfflineTransferQueries {
+    @Transaction
+    suspend fun enqueue(media: OfflineMediaEntity, pin: OfflinePinEntity, requestId: String) {
+        require(media.itemKey.isNotBlank() && media.sourceId.isNotBlank() && media.sourceScope.isNotBlank())
+        require(media.relativePath.isNotBlank() && requestId.isNotBlank())
+        require(pin.itemKey == media.itemKey && pin.ownerKind.isNotBlank() && pin.ownerId.isNotBlank())
+        require(media.fileName == null && media.sizeBytes == null && media.sha256 == null && media.revisionKey == null)
+        insertMedia(media)
+        val existing = checkNotNull(media(media.itemKey))
+        check(existing.sourceId == media.sourceId && existing.sourceScope == media.sourceScope &&
+            existing.relativePath == media.relativePath && existing.songId == media.songId) {
+            "Offline item identity does not match the existing record"
+        }
+        insertPin(pin)
+        insertDownload(OfflineDownloadEntity(media.itemKey, requestId, OfflineDownloadState.Queued.name))
+        if (download(media.itemKey)?.state == OfflineDownloadState.Removing.name) {
+            check(requeueIfRemoving(media.itemKey, requestId) == 1) { "Offline request identity must be renewed" }
+        }
+    }
+
+    /** Persist the entire requested membership before any transfer is scheduled. */
+    @Transaction
+    suspend fun enqueueCollection(items: List<OfflineCollectionQueueItem>, ownerKind: String, ownerId: String) {
+        require(items.isNotEmpty() && ownerKind in setOf("album", "playlist") && ownerId.isNotBlank())
+        items.forEach { item ->
+            enqueue(item.media, OfflinePinEntity(item.media.itemKey, ownerKind, ownerId), item.requestId)
+        }
+    }
+
+    @Transaction
+    suspend fun pauseAndGetRequest(itemKey: String): String? {
+        if (pause(itemKey) != 1) return null
+        return checkNotNull(download(itemKey)).requestId
+    }
 
     @Transaction
     suspend fun publish(

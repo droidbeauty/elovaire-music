@@ -95,14 +95,14 @@ class AppContainer internal constructor(
     )
     internal fun offlineNetworkRegistry() = services.offlineNetworkRegistry()
     internal fun observeOfflineTrack(uri: android.net.Uri) = services.observeOfflineTrack(uri)
-    internal suspend fun pauseOfflineDownload(itemKey: String) = services.pauseOfflineDownload(itemKey)
-    internal suspend fun retryOfflineDownload(itemKey: String) = services.retryOfflineDownload(itemKey)
+    internal suspend fun pauseOfflineDownload(itemKey: String) = services.offlineDownloadRuntime.pauseOfflineDownload(itemKey)
+    internal suspend fun retryOfflineDownload(itemKey: String) = services.offlineDownloadRuntime.retryOfflineDownload(itemKey)
     internal suspend fun queueOfflineDownload(sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String) =
-        services.queueOfflineDownload(sourceId, path, songId, ownerKind, ownerId)
+        services.offlineDownloadRuntime.queueOfflineDownload(sourceId, path, songId, ownerKind, ownerId)
     internal suspend fun queueOfflineCollection(ownerKind: String, ownerId: Long, songs: List<elovaire.music.droidbeauty.app.domain.model.Song>) =
-        services.queueOfflineCollection(ownerKind, ownerId, songs)
+        services.offlineDownloadRuntime.queueOfflineCollection(ownerKind, ownerId, songs)
     internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String) =
-        services.removeOfflinePin(itemKey, ownerKind, ownerId)
+        services.offlineDownloadRuntime.removeOfflinePin(itemKey, ownerKind, ownerId)
     internal val updateController get() = services.updateController
     internal val artistImageRepository get() = services.artistImageRepository
     internal val lyricsService get() = services.lyricsService

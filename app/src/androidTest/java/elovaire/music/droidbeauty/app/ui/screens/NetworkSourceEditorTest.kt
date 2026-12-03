@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -33,6 +34,7 @@ import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +42,96 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NetworkSourceEditorTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun discoveryCanBeDismissedWithoutChangingTheSource() {
+        val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
+                LibraryFoldersScreen(
+                    appLanguage = AppLanguage.English, folders = emptyList(), networkSources = listOf(source),
+                    networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
+                    onAddFolder = {}, onAddNetworkSource = { _, _ -> }, onRemoveFolder = {},
+                    onRemoveNetworkSource = {}, onRefresh = {},
+                )
+            }
+        }
+        rule.onNodeWithText("My NAS").performClick()
+        rule.onNodeWithTag("network_source_discover").performClick()
+        if (InstrumentationRegistry.getArguments().getString("codexPermissionPrompt") == "true") {
+            val device = androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            val allow = device.wait(androidx.test.uiautomator.Until.findObject(
+                androidx.test.uiautomator.By.res("com.android.permissioncontroller", "permission_allow_button")), 10_000)
+            checkNotNull(allow).click()
+        }
+        if (InstrumentationRegistry.getArguments().getString("codexPermissionDenied") == "true") {
+            rule.onNodeWithText("Allow local network access in Android settings").assertIsDisplayed()
+        }
+        rule.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        rule.onNodeWithText("nas.example").assertIsDisplayed()
+    }
+
+    @Test
+    fun discoveryDialogAndDraftSurviveRestoration() {
+        val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent {
+            ElovaireTheme(ThemeMode.Light, TextSizePreset.ExtraLarge) {
+                LibraryFoldersScreen(
+                    appLanguage = AppLanguage.Polish, folders = emptyList(), networkSources = listOf(source),
+                    networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
+                    onAddFolder = {}, onAddNetworkSource = { _, _ -> }, onRemoveFolder = {},
+                    onRemoveNetworkSource = {}, onRefresh = {},
+                )
+            }
+        }
+        rule.onNodeWithText("My NAS").performClick()
+        rule.onNodeWithTag("network_source_server").performTextReplacement("media.example")
+        rule.onNodeWithTag("network_source_discover").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("Anuluj").assertIsDisplayed().performClick()
+        rule.onNodeWithText("media.example").assertIsDisplayed()
+    }
+
+    @Test
+    fun discoveredServerCanBeSelectedInTheEditor() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("codexNsdFixture") == "true")
+        val context = rule.activity.applicationContext
+        val manager = context.getSystemService(android.net.nsd.NsdManager::class.java)
+        val name = "Elovaire-Fixture-${java.util.UUID.randomUUID()}"
+        val registered = java.util.concurrent.CountDownLatch(1)
+        val registration = object : android.net.nsd.NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: android.net.nsd.NsdServiceInfo) { registered.countDown() }
+            override fun onRegistrationFailed(info: android.net.nsd.NsdServiceInfo, error: Int) = Unit
+            override fun onServiceUnregistered(info: android.net.nsd.NsdServiceInfo) = Unit
+            override fun onUnregistrationFailed(info: android.net.nsd.NsdServiceInfo, error: Int) = Unit
+        }
+        val service = android.net.nsd.NsdServiceInfo().apply { serviceName = name; serviceType = "_smb._tcp."; port = 1445 }
+        manager.registerService(service, android.net.nsd.NsdManager.PROTOCOL_DNS_SD, registration)
+        try {
+            check(registered.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
+            rule.setContent {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    LibraryFoldersScreen(
+                        appLanguage = AppLanguage.English, folders = emptyList(), networkSources = listOf(source),
+                        networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
+                        onAddFolder = {}, onAddNetworkSource = { _, _ -> }, onRemoveFolder = {},
+                        onRemoveNetworkSource = {}, onRefresh = {},
+                    )
+                }
+            }
+            rule.onNodeWithText("My NAS").performClick()
+            rule.onNodeWithTag("network_source_discover").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(name).performClick()
+            rule.onNodeWithTag("network_source_server").assertExists()
+            rule.onNodeWithText("nas.example").assertDoesNotExist()
+            rule.onNodeWithText(":1445", substring = true).assertIsDisplayed()
+        } finally {
+            manager.unregisterService(registration)
+        }
+    }
 
     @Test
     fun removalConfirmsOfflineDownloadsWillAlsoBeRemoved() {

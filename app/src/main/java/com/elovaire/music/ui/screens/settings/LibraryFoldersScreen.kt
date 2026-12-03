@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -46,9 +47,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +70,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.res.painterResource
@@ -92,6 +96,11 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtoco
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkAvailability
 import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
+import elovaire.music.droidbeauty.app.data.library.network.NetworkServiceDiscovery
+import elovaire.music.droidbeauty.app.data.library.network.DiscoveredNetworkService
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLocalNetworkPermissionException
+import elovaire.music.droidbeauty.app.core.AndroidCapabilities
+import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -100,6 +109,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.NetworkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
+import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playbackNavigationAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.i18n.sleepTimerCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
@@ -117,6 +127,11 @@ import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.platform.takePersistableTreePermission
 import elovaire.music.droidbeauty.app.platform.releasePersistableTreePermission
 import java.util.UUID
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalHazeApi::class)
 @Suppress("LongMethod")
@@ -754,7 +769,18 @@ private fun NetworkSourceEditorScreen(
     var observedCheckingAfterSubmit by rememberSaveable(source?.id) { mutableStateOf(false) }
     var attemptedSave by rememberSaveable(source?.id) { mutableStateOf(false) }
     var passwordStep by rememberSaveable(source?.id) { mutableStateOf(false) }
+    var showDiscovery by rememberSaveable(source?.id) { mutableStateOf(false) }
+    var discoveredServices by remember { mutableStateOf(emptyList<DiscoveredNetworkService>()) }
+    var searching by remember { mutableStateOf(false) }
+    var discoveryFailure by remember { mutableStateOf<String?>(null) }
     var subtitleHeight by remember { mutableStateOf(20.dp) }
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val discovery = remember(context) { NetworkServiceDiscovery(context) }
+    val discoveryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        showDiscovery = true
+    }
+    var discoveryForeground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val sourceId = rememberSaveable(source?.id) { mutableStateOf(source?.id ?: UUID.randomUUID().toString()) }.value
@@ -768,6 +794,34 @@ private fun NetworkSourceEditorScreen(
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
     val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
     val listState = rememberElovaireLazyListState("network_source_editor", sourceId, passwordStep)
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) discoveryForeground = true
+            if (event == Lifecycle.Event.ON_STOP) discoveryForeground = false
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(showDiscovery, protocol, discoveryForeground) {
+        if (!showDiscovery || !discoveryForeground) return@LaunchedEffect
+        discoveredServices = emptyList()
+        discoveryFailure = null
+        searching = true
+        try {
+            withTimeoutOrNull(10_000) {
+                discovery.discover(protocol).collect { discoveredServices = it }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: NetworkLocalNetworkPermissionException) {
+            discoveryFailure = copy.allowLocalNetworkSettings
+        } catch (_: java.io.IOException) {
+            discoveryFailure = copy.sourceUnavailable
+        } finally {
+            searching = false
+        }
+    }
 
     fun leaveCurrentStep() {
         if (saveRequested) return
@@ -891,6 +945,11 @@ private fun NetworkSourceEditorScreen(
                         protocolName = it.name
                         attemptedSave = false
                     },
+                    discoveryLabel = commonUiCopy(appLanguage).search,
+                    onDiscover = {
+                        if (context.hasLocalNetworkPermission()) showDiscovery = true
+                        else discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION)
+                    },
                 )
             }
         }
@@ -933,6 +992,78 @@ private fun NetworkSourceEditorScreen(
             topInset = topBarOccupiedHeight() + 20.dp + subtitleHeight + 20.dp,
             bottomInset = bottomPadding,
         )
+        if (showDiscovery) {
+            NetworkDiscoveryDialog(
+                title = "${protocol.displayName()} · ${commonUiCopy(appLanguage).search}",
+                cancel = uiPhrase(appLanguage, UiPhrase.Cancel),
+                searchingLabel = "${commonUiCopy(appLanguage).search}…",
+                emptyLabel = searchCopy(appLanguage).noResultsTitle,
+                services = discoveredServices,
+                searching = searching,
+                failure = discoveryFailure,
+                onDismiss = { showDiscovery = false },
+                onSelect = { service ->
+                    if (name.isBlank()) name = service.name
+                    server = service.server
+                    attemptedSave = false
+                    showDiscovery = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetworkDiscoveryDialog(
+    title: String,
+    cancel: String,
+    searchingLabel: String,
+    emptyLabel: String,
+    services: List<DiscoveredNetworkService>,
+    searching: Boolean,
+    failure: String?,
+    onDismiss: () -> Unit,
+    onSelect: (DiscoveredNetworkService) -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        DynamicBackdropSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(ElovaireRadii.card),
+            overlayAlpha = 0.95f,
+            borderColor = blurSurfaceBorderColor(),
+        ) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface)
+                if (searching) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(searchingLabel, color = readableSecondaryTextColor())
+                    }
+                }
+                if (failure != null) Text(failure, color = MaterialTheme.colorScheme.error)
+                else if (!searching && services.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
+                if (services.isNotEmpty()) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                        items(services, key = { it.server }) { service ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth().clickable { onSelect(service) }
+                                    .defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp),
+                            ) {
+                                Text(service.name, style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                                Text(service.server, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
+                }
+            }
+        }
     }
 }
 
@@ -1001,6 +1132,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
     passwordEnabled: Boolean,
     probeResult: NetworkProbeResult?,
     onProtocolSelected: (NetworkLibraryProtocol) -> Unit,
+    discoveryLabel: String,
+    onDiscover: () -> Unit,
 ) {
     if (!passwordStep) {
         item(key = "protocol") {
@@ -1031,6 +1164,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             )
+        }
+        item(key = "discover") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDiscover, modifier = Modifier.testTag("network_source_discover")
+                    .semantics { contentDescription = "${copy.server} · $discoveryLabel" }) {
+                    Text(discoveryLabel)
+                }
+            }
         }
         item {
             EditorTextField(

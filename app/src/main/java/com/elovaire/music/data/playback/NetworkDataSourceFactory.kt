@@ -328,6 +328,7 @@ private fun NetworkRemoteIoException.media3ErrorCode(): Int = when (kind) {
     -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
 }
 
+@UnstableApi
 private fun IOException.asNetworkDataSourceException(): DataSourceException {
     val remoteFailure = asNetworkPlaybackFailure()
     return DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())

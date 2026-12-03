@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,12 +22,74 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 class NetworkPlaybackCacheMaintenanceInstrumentedTest {
+    @Test
+    fun failedRepeatedInvalidationRetainsTheDurableMarker(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val directory = context.cacheDir.resolve("network-journal-test-$id")
+        val preferenceName = "network-journal-test-$id"
+        val backing = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
+        var failCommit = false
+        val preferences = object : SharedPreferences by backing {
+            override fun edit(): SharedPreferences.Editor {
+                val editor = backing.edit()
+                return object : SharedPreferences.Editor by editor {
+                    override fun putString(key: String?, value: String?): SharedPreferences.Editor {
+                        editor.putString(key, value)
+                        return this
+                    }
+                    override fun commit(): Boolean = if (failCommit) false else editor.commit()
+                }
+            }
+        }
+        val journal = NetworkCacheCleanupJournal(preferences)
+        val owner = NetworkPlaybackCache(context, 4L * 1024 * 1024, 0, directory, journal)
+        try {
+            owner.markSourceForRemoval("source")
+            val original = journal.read()["source"]
+            failCommit = true
+            assertThrows(IllegalStateException::class.java) { owner.markSourceForRemoval("source") }
+            assertEquals(original, journal.read()["source"])
+            assertNull(owner.acquire("source"))
+            failCommit = false
+            owner.recoverPendingRemovals()
+            assertTrue(journal.read().isEmpty())
+            checkNotNull(owner.acquire("source")).close()
+        } finally {
+            owner.closeWhenIdle()
+            directory.deleteRecursively()
+            context.cacheDir.resolve("${directory.name}-digests").deleteRecursively()
+            backing.edit().clear().commit()
+            context.deleteSharedPreferences(preferenceName)
+        }
+    }
+
+    @Test
+    fun failedCacheOpenCanRetryAfterTheDirectoryIsReleased(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = context.cacheDir.resolve("network-open-test-${UUID.randomUUID()}")
+        val first = NetworkPlaybackCache(context, 4L * 1024 * 1024, 0, directory)
+        val second = NetworkPlaybackCache(context, 4L * 1024 * 1024, 0, directory)
+        try {
+            checkNotNull(first.acquire("source")).close()
+            assertNull(second.acquire("source"))
+            first.closeWhenIdle()
+            checkNotNull(second.acquire("source")).close()
+        } finally {
+            first.closeWhenIdle()
+            second.closeWhenIdle()
+            directory.deleteRecursively()
+            context.cacheDir.resolve("${directory.name}-digests").deleteRecursively()
+        }
+    }
+
     @Test
     fun resizingWaitsForReadersAndEvictsToTheNewLimit(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

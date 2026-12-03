@@ -123,10 +123,12 @@ class NetworkScanProcessDeathInstrumentedTest {
             coordinator.setNetworkSources(listOf(source))
             withContext(Dispatchers.Main) { repository.start(); repository.onPermissionChanged(true) }
             withTimeout(30_000) { repository.contentState.first { state ->
-                state.songs.count { NetworkResourceUri.sourceId(it.uri) == source.id } == 36
+                state.songs.count { NetworkResourceUri.sourceId(it.uri) == source.id } == 35 &&
+                    state.songs.none { it.fileName == "legacy.flac" }
             } }
+            withTimeout(30_000) { repository.scanState.first { it.isAuthoritative } }
             assertNull(db.networkInventoryDao().nextNetworkScanDirectory(source.id))
-            assertFalse(repository.scanState.value.isAuthoritative)
+            assertTrue(repository.scanState.value.isAuthoritative)
         } finally {
             withContext(Dispatchers.Main) { repository.release() }
             scope.cancel()

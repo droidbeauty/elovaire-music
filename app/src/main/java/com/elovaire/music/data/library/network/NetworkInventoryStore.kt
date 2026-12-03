@@ -126,6 +126,11 @@ internal class NetworkInventoryStore(
 
     suspend fun discardScan(sourceId: String) = dao.discardNetworkScan(sourceId)
 
+    suspend fun finishScan(source: NetworkLibrarySource, epoch: NetworkScanEpochEntity, nowMs: Long): Boolean {
+        val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath) ?: return false
+        return dao.finishNetworkScan(epoch, root, nowMs)
+    }
+
     suspend fun replace(
         source: NetworkLibrarySource,
         entries: List<NetworkInventoryEntry>,

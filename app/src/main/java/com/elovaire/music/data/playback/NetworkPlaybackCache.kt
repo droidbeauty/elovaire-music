@@ -94,14 +94,15 @@ internal class NetworkPlaybackCache(
         check(!closing) { "Network playback cache is closing" }
         val previous = pendingRemovals[sourceId]
         pendingRemovals[sourceId] = UUID.randomUUID().toString()
+        var persisted = false
         try {
             cleanupJournal.write(pendingRemovals)
             recoveryWaiter?.complete(Unit)
-        } catch (failure: RuntimeException) {
+            persisted = true
+        } finally {
             // Keep the source blocked in this process even when persistence failed. The
             // source mutation must fail too, because cleanup cannot yet be recovered.
-            if (previous != null) pendingRemovals[sourceId] = previous
-            throw failure
+            if (!persisted && previous != null) pendingRemovals[sourceId] = previous
         }
     }
 
@@ -221,6 +222,7 @@ internal class NetworkPlaybackCache(
         cache?.let { return it }
         val provider = StandaloneDatabaseProvider(appContext)
         var candidate: SimpleCache? = null
+        var initialized = false
         try {
             val createdEvictor = NetworkCacheEvictor(maximumBytes, MAX_SPANS, integrity)
             val created = SimpleCache(directory, createdEvictor, provider)
@@ -230,11 +232,13 @@ internal class NetworkPlaybackCache(
             database = provider
             cache = created
             evictor = createdEvictor
+            initialized = true
             return created
-        } catch (failure: Exception) {
-            runCatching { candidate?.release() }
-            runCatching { provider.close() }
-            throw failure
+        } finally {
+            if (!initialized) {
+                runCatching { candidate?.release() }
+                runCatching { provider.close() }
+            }
         }
     }
 

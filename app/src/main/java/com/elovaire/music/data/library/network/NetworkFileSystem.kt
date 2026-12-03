@@ -229,6 +229,10 @@ internal class NetworkFileSystemRegistry(
     fun isCurrent(source: NetworkLibrarySource, generation: Long): Boolean =
         sourceStore.isCurrent(source, generation)
 
+    fun requireListingAccess() {
+        checkLocalNetworkAccess()
+    }
+
     fun requireCurrentReadIdentity(identity: NetworkReadIdentity) {
         networkHandleInvalidation(
             released = released.get(),
@@ -245,14 +249,12 @@ internal class NetworkFileSystemRegistry(
     }
 
     fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials): NetworkProbeResult {
-        checkNotReleased()
         if (!checkLocalNetworkAccess(throwOnDenied = false)) {
             return NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired)
         }
         return operationAdmission.withPermit(NetworkReadPurpose.Listing) {
             val resource = resourceTracker.acquire(BackendResourceKind.ActiveNetworkListing)
             try {
-                checkNotReleased()
                 if (!checkLocalNetworkAccess(throwOnDenied = false)) {
                     return@withPermit NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired)
                 }
@@ -265,12 +267,10 @@ internal class NetworkFileSystemRegistry(
     }
 
     fun listBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials): NetworkListingResult {
-        checkNotReleased()
         checkLocalNetworkAccess()
         return operationAdmission.withPermit(NetworkReadPurpose.Listing) {
             val resource = resourceTracker.acquire(BackendResourceKind.ActiveNetworkListing)
             try {
-                checkNotReleased()
                 checkLocalNetworkAccess()
                 fileSystems[source.protocol]?.listBlocking(source, credentials)
                     ?: throw IOException("Network protocol is unavailable")
@@ -284,12 +284,10 @@ internal class NetworkFileSystemRegistry(
         fileSystems[source.protocol]?.supportsDirectoryListing == true
 
     fun listDirectoryBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, directory: String): List<NetworkDirectoryChild> {
-        checkNotReleased()
         checkLocalNetworkAccess()
         return operationAdmission.withPermit(NetworkReadPurpose.Listing) {
             val resource = resourceTracker.acquire(BackendResourceKind.ActiveNetworkListing)
             try {
-                checkNotReleased()
                 checkLocalNetworkAccess()
                 fileSystems[source.protocol]?.listDirectoryBlocking(source, credentials, directory)
                     ?: throw IOException("Network protocol is unavailable")
@@ -310,7 +308,6 @@ internal class NetworkFileSystemRegistry(
         resolveTemporary: () -> Unit,
         onCommitStarting: () -> Unit,
     ) {
-        checkNotReleased()
         checkLocalNetworkAccess()
         val transportGeneration = networkGeneration.get()
         val source = source(sourceId) ?: throw IOException("Network library source is unavailable")
@@ -321,7 +318,6 @@ internal class NetworkFileSystemRegistry(
         val credentialGeneration = credentialStore.generation(source.credentialKey)
         val credentials = credentials(source) ?: throw IOException("Network library credentials are unavailable")
         fun requireCurrent() {
-            checkNotReleased()
             checkLocalNetworkAccess()
             if (!isCurrent(source, sourceGeneration) ||
                 credentialStore.generation(source.credentialKey) != credentialGeneration ||
@@ -347,7 +343,6 @@ internal class NetworkFileSystemRegistry(
         expectedSourceFingerprint: String,
         expectedFiles: List<File>,
     ) {
-        checkNotReleased()
         checkLocalNetworkAccess()
         val transportGeneration = networkGeneration.get()
         val source = source(sourceId) ?: throw IOException("Network library source is unavailable")
@@ -358,7 +353,6 @@ internal class NetworkFileSystemRegistry(
         val credentialGeneration = credentialStore.generation(source.credentialKey)
         val credentials = credentials(source) ?: throw IOException("Network library credentials are unavailable")
         fun requireCurrent() {
-            checkNotReleased()
             checkLocalNetworkAccess()
             if (!isCurrent(source, sourceGeneration) ||
                 credentialStore.generation(source.credentialKey) != credentialGeneration ||
@@ -381,7 +375,6 @@ internal class NetworkFileSystemRegistry(
         purpose: NetworkReadPurpose,
         expectedIdentity: NetworkReadIdentity? = null,
     ): NetworkReadHandle {
-        checkNotReleased()
         checkLocalNetworkAccess()
         val currentNetworkGeneration = networkGeneration.get()
         val sourceRecord = source(sourceId) ?: throw NetworkRemoteIoException(
@@ -400,7 +393,6 @@ internal class NetworkFileSystemRegistry(
         val permit = operationAdmission.acquire(purpose)
         var handedOff = false
         return try {
-            checkNotReleased()
             checkLocalNetworkAccess()
             val invalidationFailure = {
                 networkHandleInvalidation(
@@ -502,11 +494,8 @@ internal class NetworkFileSystemRegistry(
         releaseNetworkFileSystems(fileSystems.values)
     }
 
-    private fun checkNotReleased() {
-        check(!released.get()) { "Network file-system registry is released" }
-    }
-
     private fun checkLocalNetworkAccess(throwOnDenied: Boolean = true): Boolean {
+        check(!released.get()) { "Network file-system registry is released" }
         connectivityObserver?.syncPermission()
         val allowed = synchronized(connectivityStateLock) {
             val allowed = localNetworkAccessAllowed()
