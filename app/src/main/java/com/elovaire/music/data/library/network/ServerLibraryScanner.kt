@@ -34,7 +34,7 @@ internal class ServerLibraryScanner(
                     complete && isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration))
             }
         }
-        return networkProbeResult(
+        return networkOperationResult(
             attempt = {
                 ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
                 val fresh = OfflineItemCoordination.withSource(source.id) {

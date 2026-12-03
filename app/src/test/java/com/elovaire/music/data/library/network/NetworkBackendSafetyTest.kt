@@ -55,13 +55,13 @@ class NetworkBackendSafetyTest {
     fun networkProbeConvertsOrdinaryFailureButPreservesCancellation() {
         assertEquals(
             "failed",
-            networkProbeResult<String>(
+            networkOperationResult<String>(
                 attempt = { throw IllegalStateException("offline") },
                 onFailure = { "failed" },
             ),
         )
         assertThrows(CancellationException::class.java) {
-            networkProbeResult<String>(
+            networkOperationResult<String>(
                 attempt = { throw CancellationException("cancelled") },
                 onFailure = { "failed" },
             )

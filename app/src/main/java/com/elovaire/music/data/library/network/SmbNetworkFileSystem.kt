@@ -46,7 +46,7 @@ internal class SmbNetworkFileSystem(
         credentials: NetworkCredentials,
     ): NetworkProbeResult {
         checkNotReleased()
-        return networkProbeResult(
+        return networkOperationResult(
             attempt = {
                 val exists = withShare(source, credentials) { share -> share.folderExists(smbPath(source)) }
                 smbFolderProbeResult(exists)

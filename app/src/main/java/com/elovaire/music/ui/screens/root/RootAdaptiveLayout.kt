@@ -17,6 +17,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,28 +62,8 @@ internal fun rememberFoldSafePopupPlacement(maxWidth: Dp): FoldSafePopupPlacemen
     val book = hinges?.book?.takeIf { hinges.bookSeparating }
     val tabletop = hinges?.tabletop
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val safeHorizontal = book?.let { fold ->
-        bounds?.takeIf { fold.top < it.bottom && fold.bottom > it.top && fold.left > it.left && fold.right < it.right }
-            ?.let { area ->
-                val left = area.left to fold.left
-                val right = fold.right to area.right
-                val preferred = if (isRtl) right else left
-                val other = if (isRtl) left else right
-                if (preferred.second - preferred.first >= with(density) { 300.dp.toPx() } ||
-                    preferred.second - preferred.first >= other.second - other.first
-                ) preferred else other
-            }
-    }
-    val safeVertical = tabletop?.let { fold ->
-        bounds?.takeIf { fold.left < it.right && fold.right > it.left && fold.top > it.top && fold.bottom < it.bottom }
-            ?.let { area ->
-                val top = area.top to fold.top
-                val bottom = fold.bottom to area.bottom
-                if (bottom.second - bottom.first >= with(density) { 200.dp.toPx() } ||
-                    bottom.second - bottom.first >= top.second - top.first
-                ) bottom else top
-            }
-    }
+    val safeHorizontal = horizontalPopupPane(bounds, book, isRtl, density)
+    val safeVertical = verticalPopupPane(bounds, tabletop, density)
     val horizontalOffset = safeHorizontal?.let { pane ->
         bounds?.let { ((pane.first + pane.second) / 2f - it.center.x).roundToInt() }
     } ?: 0
@@ -102,6 +83,34 @@ internal fun rememberFoldSafePopupPlacement(maxWidth: Dp): FoldSafePopupPlacemen
             .then(widthModifier).then(heightModifier),
         ready = (book == null && tabletop == null) || bounds != null,
     )
+}
+
+private fun horizontalPopupPane(bounds: Rect?, book: Rect?, isRtl: Boolean, density: Density): Pair<Float, Float>? {
+    return book?.let { fold ->
+        bounds?.takeIf { fold.top < it.bottom && fold.bottom > it.top && fold.left > it.left && fold.right < it.right }
+            ?.let { area ->
+                val left = area.left to fold.left
+                val right = fold.right to area.right
+                val preferred = if (isRtl) right else left
+                val other = if (isRtl) left else right
+                if (preferred.second - preferred.first >= with(density) { 300.dp.toPx() } ||
+                    preferred.second - preferred.first >= other.second - other.first
+                ) preferred else other
+            }
+    }
+}
+
+private fun verticalPopupPane(bounds: Rect?, tabletop: Rect?, density: Density): Pair<Float, Float>? {
+    return tabletop?.let { fold ->
+        bounds?.takeIf { fold.left < it.right && fold.right > it.left && fold.top > it.top && fold.bottom < it.bottom }
+            ?.let { area ->
+                val top = area.top to fold.top
+                val bottom = fold.bottom to area.bottom
+                if (bottom.second - bottom.first >= with(density) { 200.dp.toPx() } ||
+                    bottom.second - bottom.first >= top.second - top.first
+                ) bottom else top
+            }
+    }
 }
 
 internal fun narrowSeparatingFoldPane(

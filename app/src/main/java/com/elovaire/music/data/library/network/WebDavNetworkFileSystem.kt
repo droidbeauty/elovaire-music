@@ -48,7 +48,7 @@ internal class WebDavNetworkFileSystem(
         credentials: NetworkCredentials,
     ): NetworkProbeResult {
         checkNotReleased()
-        return networkProbeResult(
+        return networkOperationResult(
             attempt = {
                 val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath)
                     ?: throw IOException("Invalid WebDAV root path")

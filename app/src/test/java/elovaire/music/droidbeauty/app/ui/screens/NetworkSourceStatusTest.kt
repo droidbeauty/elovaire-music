@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.data.library.network.NetworkAvailability
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
@@ -12,6 +13,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkSourceStatusTest {
+    @Test
+    fun editingPreservesScopedServerConfigurationOnlyForTheSameEndpointAndAccount() {
+        val source = NetworkLibrarySource("id", "Server", NetworkLibraryProtocol.Jellyfin,
+            "https://server.example", "", "user", "key", enabled = false, serverLibraryId = "library")
+        fun edit(previous: NetworkLibrarySource, server: String = previous.server, username: String = previous.username) =
+            networkSourceForEdit(previous, previous.id, "Renamed", previous.protocol, server,
+                previous.shareOrPath, username, previous.credentialKey)
+
+        assertEquals(source.copy(name = "Renamed"), edit(source))
+        assertNull(edit(source, server = "https://other.example").serverLibraryId)
+        assertNull(edit(source, username = "other").serverLibraryId)
+        val sftp = source.copy(protocol = NetworkLibraryProtocol.Sftp, server = "server.example", serverLibraryId = null,
+            sftpHostKeyFingerprint = "fingerprint", sftpTrustEndpoint = "server.example:22")
+        assertEquals(sftp.copy(name = "Renamed"), edit(sftp))
+        assertEquals("fingerprint", edit(sftp, username = "other").sftpHostKeyFingerprint)
+        assertNull(edit(sftp, server = "other.example").sftpHostKeyFingerprint)
+        assertNull(edit(sftp, server = "other.example").sftpTrustEndpoint)
+    }
+
     @Test
     fun allAvailabilityStatesUseTheirExistingLabels() {
         val copy = networkSourcesCopy(AppLanguage.English)
@@ -32,6 +52,9 @@ class NetworkSourceStatusTest {
         assertFalse(canContinueNetworkSource("name", "server", " ", NetworkLibraryProtocol.Smb))
         assertTrue(canContinueNetworkSource("name", "server", "share", NetworkLibraryProtocol.Smb))
         assertTrue(canContinueNetworkSource("name", "server", "", NetworkLibraryProtocol.WebDav))
+        assertTrue(canContinueNetworkSource("name", "server", "", NetworkLibraryProtocol.Sftp))
+        assertTrue(canContinueNetworkSource("name", "server", "", NetworkLibraryProtocol.OpenSubsonic))
+        assertTrue(canContinueNetworkSource("name", "server", "", NetworkLibraryProtocol.Jellyfin))
     }
 
     @Test

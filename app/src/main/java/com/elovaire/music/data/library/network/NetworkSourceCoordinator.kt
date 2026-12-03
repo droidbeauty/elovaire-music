@@ -40,7 +40,7 @@ internal class NetworkSourceCoordinator(
             OfflineItemCoordination.withSource(source.id) { saveLocked(source, credentials) }
         }
         return NetworkSourceMutationOutcome(
-            probeResult = networkProbeResult(
+            probeResult = networkOperationResult(
                 attempt = { registryProvider().probeBlocking(saved.source, saved.credentials) },
                 onFailure = { failure ->
                     NetworkProbeResult(
@@ -137,7 +137,7 @@ internal class NetworkSourceCoordinator(
                     .forEach(credentialStore::remove)
             }
             mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.CredentialsCleaned)
-            if (previousSource != null && previousSource != normalized) {
+            if (previousSource != null && previousSource.copy(name = normalized.name, enabled = normalized.enabled) != normalized) {
                 inventoryStore.remove(source.id)
             }
             if (previousSource != null && (serverInventoryScope(previousSource) != serverInventoryScope(normalized) ||

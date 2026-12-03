@@ -405,7 +405,7 @@ internal class NetworkFileSystemRegistry(
                     return@withPermit NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired)
                 }
                 if (source.protocol == NetworkLibraryProtocol.OpenSubsonic || source.protocol == NetworkLibraryProtocol.Jellyfin) {
-                    networkProbeResult(attempt = {
+                    networkOperationResult(attempt = {
                         val backend = serverSourceBlocking(source, credentials)
                         try {
                             backend.probe()
@@ -870,7 +870,7 @@ internal fun requireCurrentNetworkHandle(
     throw failure
 }
 
-internal inline fun <T> networkProbeResult(
+internal inline fun <T> networkOperationResult(
     attempt: () -> T,
     onFailure: (Exception) -> T,
 ): T = try {

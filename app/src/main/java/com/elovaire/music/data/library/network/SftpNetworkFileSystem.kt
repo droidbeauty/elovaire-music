@@ -39,7 +39,7 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
     private val released = AtomicBoolean(false)
 
     override fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials): NetworkProbeResult =
-        networkProbeResult(attempt = {
+        networkOperationResult(attempt = {
             connect(source, credentials).use { session ->
                 val root = validatedRoot(source)
                 session.requireSafePath(root, root, directory = true)

@@ -214,8 +214,13 @@ class ServerArtworkInstrumentedTest {
             credentials.put(id, source.credentialKey, secret)
             val original = requireNotNull(ServerArtworkUri.parse(ServerArtworkUri.create(source, 1, 1, "album", 1)))
             cache.store(original, byteArrayOf(1)) { true }
+            val inventory = ServerLibraryInventory(database.networkInventoryDao())
+            inventory.merge(source, listOf(RemoteMusicTrack("track", null, "Title", "Artist", "Album", 1000, 1, "album")))
+            inventory.recordWalk(source, 1000)
             coordinator.save(source.copy(name = "Renamed"), secret)
             assertArrayEquals(byteArrayOf(1), cache.read(original))
+            assertEquals(listOf("track"), inventory.load(source).map { it.itemId })
+            assertEquals(1L, inventory.generation(source))
             val selected = source.copy(name = "Renamed", serverLibraryId = "library-a")
             coordinator.save(selected, secret)
             assertNull(cache.read(original))

@@ -44,6 +44,30 @@ class NetworkSourceEditorTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun editingJellyfinRetainsTheSelectedLibraryWithoutAskingForAFolder() {
+        val source = NetworkLibrarySource("fixture", "My Server", NetworkLibraryProtocol.Jellyfin,
+            "https://server.example", "", "user", "key", serverLibraryId = "library")
+        var saved: NetworkLibrarySource? = null
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                LibraryFoldersScreen(
+                    appLanguage = AppLanguage.English, folders = emptyList(), networkSources = listOf(source),
+                    networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
+                    onAddFolder = {}, onAddNetworkSource = { value, _ -> saved = value }, onRemoveFolder = {},
+                    onRemoveNetworkSource = {}, onRefresh = {},
+                )
+            }
+        }
+        rule.onNodeWithText("My Server").performClick()
+        rule.onNodeWithTag("network_source_path").assertDoesNotExist()
+        rule.onNodeWithTag("network_source_name").performTextReplacement("Renamed")
+        rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
+        rule.onNodeWithTag("network_source_password").performTextInput("secret")
+        rule.onNodeWithTag("network_source_confirm").performClick()
+        rule.runOnIdle { assertEquals(source.copy(name = "Renamed"), saved) }
+    }
+
+    @Test
     fun discoveryCanBeDismissedWithoutChangingTheSource() {
         val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
         rule.setContent {

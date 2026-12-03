@@ -33,11 +33,7 @@ internal suspend fun runOfflineWorker(
     cleanup: () -> Unit,
     work: suspend () -> ListenableWorker.Result,
 ): ListenableWorker.Result = try {
-    work()
-} catch (cancelled: CancellationException) {
-    throw cancelled
-} catch (failure: Exception) {
-    onFailure(failure)
+    networkOperationResult(attempt = { work() }, onFailure = onFailure)
 } finally {
     cleanup()
 }
@@ -183,16 +179,15 @@ internal suspend fun processOfflineCollection(
         for (download in page) {
             currentCoroutineContext().ensureActive()
             if (!retryable) processedFresh = true
-            try {
-                transfer(download)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                recordFailure(failure)
-                val state = dao.download(download.itemKey)?.state
-                if (state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
-                        OfflineDownloadState.RetryableFailure.name)) needsRetry = true
-            }
+            networkOperationResult(
+                attempt = { transfer(download) },
+                onFailure = { failure ->
+                    recordFailure(failure)
+                    val state = dao.download(download.itemKey)?.state
+                    if (state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
+                            OfflineDownloadState.RetryableFailure.name)) needsRetry = true
+                },
+            )
         }
         after = page.last().itemKey
         return true
