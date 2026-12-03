@@ -120,30 +120,24 @@ private class RoutingDataSource(
         if (cacheLease == null || identity == null) {
             networkHandle = handle
         } else {
+            var constructed = false
             val cached = try {
-                NetworkCachedRead(cacheLease, registryProvider(), sourceId, path, identity, dataSpec, handle) {
-                    bytesTransferred(it)
+                Closeable { if (!constructed) handle.close() }.use {
+                    NetworkCachedRead(cacheLease, registryProvider(), sourceId, path, identity, dataSpec, handle) {
+                        bytesTransferred(it)
+                    }.also { constructed = true }
                 }
-            } catch (failure: Throwable) {
-                try {
-                    handle.close()
-                } catch (closeFailure: Throwable) {
-                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-                } finally {
-                    cacheLease.close()
-                }
-                throw failure
+            } finally {
+                if (!constructed) cacheLease.close()
             }
+            var opened = false
             try {
-                cached.open()
-                cachedRead = cached
-            } catch (failure: Throwable) {
-                try {
-                    cached.close()
-                } catch (closeFailure: Throwable) {
-                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+                Closeable { if (!opened) cached.close() }.use {
+                    cached.open()
+                    cachedRead = cached
+                    opened = true
                 }
-                if (failure !is IOException) throw failure
+            } catch (failure: IOException) {
                 if (!isNetworkCacheFailure(failure)) {
                     throw failure.asNetworkDataSourceException()
                 }

@@ -20,12 +20,55 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 class NetworkDataSourceReopenInstrumentedTest {
+    @Test
+    fun cacheAcquisitionFailureClosesTheNetworkHandle(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        var disconnected = false
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() { disconnected = true }
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_OK
+                override fun getContentLengthLong() = 6L
+                override fun getHeaderField(name: String?) = if (name == "ETag") "\"v1\"" else null
+                override fun getInputStream() = ByteArrayInputStream(byteArrayOf(1, 2, 3, 4, 5, 6))
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val expected = IllegalStateException("cache unavailable")
+        val dataSource = NetworkDataSourceFactory(DefaultDataSource.Factory(context),
+            cacheProvider = { throw expected }, registryProvider = { registry }).createDataSource()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val failure = assertThrows(IllegalStateException::class.java) {
+                dataSource.open(DataSpec(NetworkResourceUri.create(id, "song.mp3")))
+            }
+            assertSame(expected, failure)
+            assertTrue(disconnected)
+        } finally {
+            dataSource.close()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
     @Suppress("UNCHECKED_CAST")
     @Test
     fun reopeningTheSameMediaRequiresTheOriginalRevision(): Unit = runBlocking {

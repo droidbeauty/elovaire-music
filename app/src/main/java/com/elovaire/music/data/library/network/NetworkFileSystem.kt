@@ -506,13 +506,7 @@ internal class NetworkFileSystemRegistry(
         check(!released.get()) { "Network file-system registry is released" }
     }
 
-    private fun checkLocalNetworkAccess() {
-        if (!checkLocalNetworkAccess(throwOnDenied = true)) {
-            throw NetworkLocalNetworkPermissionException()
-        }
-    }
-
-    private fun checkLocalNetworkAccess(throwOnDenied: Boolean): Boolean {
+    private fun checkLocalNetworkAccess(throwOnDenied: Boolean = true): Boolean {
         connectivityObserver?.syncPermission()
         val allowed = synchronized(connectivityStateLock) {
             val allowed = localNetworkAccessAllowed()

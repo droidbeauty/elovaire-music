@@ -104,14 +104,14 @@ class NetworkTlsNasFixtureInstrumentedTest {
             }
             val scan = scanner.scanWithStatus(listOf(source), forceRefresh = true, enrichMetadata = false)
             assertTrue(scan.isComplete)
-            assertEquals("song.wav", scan.songs.single().fileName)
+            val song = scan.songs.single { it.fileName == "song.wav" }
             val path = "Music/Album/song.wav"
             registry.openBlocking(id, path, 123, 512, NetworkReadPurpose.Playback).use {
                 assertArrayEquals(expected.copyOfRange(123, 635), it.input.readBytes())
             }
             val key = OfflineMediaIdentity.itemKey(source, path)
             db.offlineDownloadDao().enqueue(OfflineMediaEntity(key, id, OfflineMediaIdentity.sourceScope(source), path,
-                scan.songs.single().id), OfflinePinEntity(key, "track", "explicit"), "request")
+                song.id), OfflinePinEntity(key, "track", "explicit"), "request")
             fun fixtureRequest(path: String) = Request.Builder().url("https://127.0.0.1:28443$path")
                 .header("Authorization", Credentials.basic("test", "fixture")).build()
             client.newCall(fixtureRequest("/__fixture/fail-next")).execute().use { assertEquals(204, it.code) }

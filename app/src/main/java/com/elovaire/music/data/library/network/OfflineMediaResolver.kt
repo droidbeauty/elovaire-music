@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 import android.database.sqlite.SQLiteException
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
+import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,73 +26,67 @@ internal class OfflineMediaResolver(
     ): OfflineResolvedRead? {
         val handoff = AtomicReference<OfflineResolvedRead?>()
         try {
-            val result = withContext(ioDispatcher) {
-                require(position >= 0L && (length == -1L || length >= 0L))
-                val source = sources.sources.value.firstOrNull { it.id == sourceId && it.enabled } ?: return@withContext null
-                val sourceGeneration = sources.generation(sourceId)
-                val credentialGeneration = credentials.generation(source.credentialKey)
-                val itemKey = OfflineMediaIdentity.itemKey(source, path)
-                val media = dao.playableMedia(itemKey) ?: return@withContext null
-                if (!permitsOfflineRead(media, source, sourceId, path)) return@withContext null
-                val metadata = snapshotMetadata(media, expectedRevisionKey) ?: return@withContext null
-                val context = coroutineContext
-                val checkCurrent = {
-                    if (!sources.isCurrent(source, sourceGeneration) ||
-                        credentials.generation(source.credentialKey) != credentialGeneration) throw networkSourceChangedFailure()
-                }
-                checkCurrent()
-                val lease = try {
-                    files.readLease(metadata.name)
-                } catch (failure: IllegalArgumentException) {
-                    onUnavailableFile(failure)
-                    null
-                } ?: return@withContext null
-                var handedOff = false
-                try {
-                    val handle = files.openVerified(metadata.name, metadata.size, metadata.hash, position, length, checkCurrent) {
-                        context.ensureActive()
+            Closeable { handoff.getAndSet(null)?.close() }.use {
+                val result = withContext(ioDispatcher) {
+                    require(position >= 0L && (length == -1L || length >= 0L))
+                    val source = sources.sources.value.firstOrNull { it.id == sourceId && it.enabled } ?: return@withContext null
+                    val sourceGeneration = sources.generation(sourceId)
+                    val credentialGeneration = credentials.generation(source.credentialKey)
+                    val itemKey = OfflineMediaIdentity.itemKey(source, path)
+                    val media = dao.playableMedia(itemKey) ?: return@withContext null
+                    if (!permitsOfflineRead(media, source, sourceId, path)) return@withContext null
+                    val metadata = snapshotMetadata(media, expectedRevisionKey) ?: return@withContext null
+                    val context = coroutineContext
+                    val checkCurrent = {
+                        if (!sources.isCurrent(source, sourceGeneration) ||
+                            credentials.generation(source.credentialKey) != credentialGeneration) throw networkSourceChangedFailure()
                     }
+                    checkCurrent()
+                    val lease = try {
+                        files.readLease(metadata.name)
+                    } catch (failure: IllegalArgumentException) {
+                        onUnavailableFile(failure)
+                        null
+                    } ?: return@withContext null
+                    var handedOff = false
                     try {
-                        context.ensureActive()
-                        checkCurrent()
-                        if (dao.playableMedia(itemKey) != media) {
-                            handle.close()
-                            null
-                        } else {
-                            OfflineResolvedRead(handle, metadata.revisionKey, lease).also {
-                                handoff.set(it)
-                                handedOff = true
+                        val handle = files.openVerified(metadata.name, metadata.size, metadata.hash, position, length, checkCurrent) {
+                            context.ensureActive()
+                        }
+                        var handleTransferred = false
+                        Closeable { if (!handleTransferred) handle.close() }.use {
+                            context.ensureActive()
+                            checkCurrent()
+                            if (dao.playableMedia(itemKey) != media) {
+                                handle.close()
+                                handleTransferred = true
+                                null
+                            } else {
+                                OfflineResolvedRead(handle, metadata.revisionKey, lease).also {
+                                    handoff.set(it)
+                                    handedOff = true
+                                    handleTransferred = true
+                                }
                             }
                         }
-                    } catch (failure: Throwable) {
-                        try { handle.close() } catch (closeFailure: Throwable) {
-                            if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-                        }
+                    } catch (failure: NetworkRemoteIoException) {
                         throw failure
+                    } catch (failure: IOException) {
+                        onUnavailableFile(failure)
+                        null
+                    } catch (failure: IllegalArgumentException) {
+                        onUnavailableFile(failure)
+                        null
+                    } finally {
+                        if (!handedOff) lease.close()
                     }
-                } catch (failure: NetworkRemoteIoException) {
-                    throw failure
-                } catch (failure: IOException) {
-                    onUnavailableFile(failure)
-                    null
-                } catch (failure: IllegalArgumentException) {
-                    onUnavailableFile(failure)
-                    null
-                } finally {
-                    if (!handedOff) lease.close()
                 }
+                handoff.set(null)
+                return result
             }
-            handoff.set(null)
-            return result
-        } catch (failure: Throwable) {
-            try { handoff.getAndSet(null)?.close() } catch (closeFailure: Throwable) {
-                if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-            }
-            if (failure is SQLiteException) {
-                onUnavailableFile(failure)
-                return null
-            }
-            throw failure
+        } catch (failure: SQLiteException) {
+            onUnavailableFile(failure)
+            return null
         }
     }
 
