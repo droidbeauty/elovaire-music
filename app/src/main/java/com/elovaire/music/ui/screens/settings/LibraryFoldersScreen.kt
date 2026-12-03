@@ -12,6 +12,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -367,6 +372,7 @@ internal fun LibraryFoldersScreen(
                 source = pendingNetworkRemoval,
                 copy = networkCopy,
                 cancelLabel = uiPhrase(appLanguage, UiPhrase.Cancel),
+                offlineNotice = elovaire.music.droidbeauty.app.ui.i18n.offlineSourceRemovalNotice(appLanguage),
                 onDismiss = { pendingNetworkRemoval = null },
                 onConfirm = { source ->
                     pendingNetworkRemoval = null
@@ -461,6 +467,7 @@ private fun NetworkSourceRemovalDialog(
     source: NetworkLibrarySource?,
     copy: NetworkSourcesCopy,
     cancelLabel: String,
+    offlineNotice: String,
     onDismiss: () -> Unit,
     onConfirm: (NetworkLibrarySource) -> Unit,
 ) {
@@ -473,6 +480,10 @@ private fun NetworkSourceRemovalDialog(
         }
     }
     if (!mounted) return
+    val actionColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+    val destructiveColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        lerp(DestructiveRed, MaterialTheme.colorScheme.onSurface, 0.3f)
+    } else DestructiveRed
     Dialog(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -487,19 +498,25 @@ private fun NetworkSourceRemovalDialog(
                 DynamicBackdropSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(ElovaireRadii.card),
-                    overlayAlpha = 0.6f,
+                    overlayAlpha = 0.95f,
                     borderColor = blurSurfaceBorderColor(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
+                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text(
                             text = copy.removeTitle,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = copy.removeMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = readableSecondaryTextColor(),
+                        )
+                        Text(
+                            text = offlineNotice,
                             style = MaterialTheme.typography.bodyMedium,
                             color = readableSecondaryTextColor(),
                         )
@@ -507,13 +524,14 @@ private fun NetworkSourceRemovalDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            TextButton(onClick = onDismiss) {
+                            TextButton(onClick = onDismiss, colors = actionColors) {
                                 Text(cancelLabel)
                             }
                             TextButton(
                                 onClick = { displayedSource?.let(onConfirm) },
+                                colors = actionColors,
                             ) {
-                                Text(copy.remove, color = DestructiveRed)
+                                Text(copy.remove, color = destructiveColor)
                             }
                         }
                     }

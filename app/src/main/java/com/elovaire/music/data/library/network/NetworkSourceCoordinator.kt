@@ -27,6 +27,7 @@ internal class NetworkSourceCoordinator(
     private val inventoryStore: NetworkInventoryStore,
     private val mutationJournal: NetworkSourceMutationJournal,
     private val beginCacheMutation: ((String) -> Closeable)? = null,
+    private val reconcileOfflineOwnership: (suspend (String, NetworkLibrarySource?) -> Unit)? = null,
 ) : NetworkSourceMutationBackend {
     private val mutationMutex = Mutex()
 
@@ -34,7 +35,9 @@ internal class NetworkSourceCoordinator(
         source: NetworkLibrarySource,
         credentials: NetworkCredentials,
     ): NetworkSourceMutationOutcome {
-        val saved = mutationMutex.withLock { saveLocked(source, credentials) }
+        val saved = mutationMutex.withLock {
+            OfflineItemCoordination.withSource(source.id) { saveLocked(source, credentials) }
+        }
         return NetworkSourceMutationOutcome(
             probeResult = networkProbeResult(
                 attempt = { registryProvider().probeBlocking(saved.source, saved.credentials) },
@@ -147,6 +150,7 @@ internal class NetworkSourceCoordinator(
                 registryProvider().invalidate(source.id)
             }
             mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.RuntimeInvalidated)
+            reconcileOfflineOwnership?.invoke(normalized.id, normalized)
             mutationJournal.clear(normalized.id)
             PersistedNetworkSourceSave(
                 source = normalized,
@@ -157,7 +161,7 @@ internal class NetworkSourceCoordinator(
     }
 
     override suspend fun remove(source: NetworkLibrarySource) = mutationMutex.withLock {
-        removeLocked(source)
+        OfflineItemCoordination.withSource(source.id) { removeLocked(source) }
     }
 
     private suspend fun removeLocked(source: NetworkLibrarySource) {
@@ -172,6 +176,7 @@ internal class NetworkSourceCoordinator(
             mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.InventoryRemoved)
             val keys = listOfNotNull(source.credentialKey, currentSource?.credentialKey)
             unreferencedCredentialKeys(sourceStore.sources.value, keys).forEach(credentialStoreProvider()::remove)
+            reconcileOfflineOwnership?.invoke(source.id, null)
             mutationJournal.clear(source.id)
         }
     }

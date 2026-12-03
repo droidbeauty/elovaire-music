@@ -190,6 +190,9 @@ internal fun RootRouteGraph(
         composable(RootRouteRegistry.LIBRARY_FOLDERS) {
             LibraryFoldersRouteHost(routeState, routeActions, padding)
         }
+        composable(RootRouteRegistry.SERVER_SETTINGS) {
+            ServerSettingsRouteHost(routeActions, padding)
+        }
         composable(RootRouteRegistry.NOW_PLAYING_BAR_STYLE) {
             NowPlayingBarStyleRouteHost(routeState, routeActions, padding)
         }

@@ -51,6 +51,8 @@ import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -987,176 +989,237 @@ internal fun AudiobookDetailScreen(
     val isCompleted = resolvedProgress.completed && activeSongId != currentSongId
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            overscrollEffect = null,
-            modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
-            contentPadding = PaddingValues(
-                top = detailTopBarOccupiedHeight() + 20.dp,
-                bottom = bottomPadding + 20.dp,
-            ),
+        var bookContentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val windowHinges = LocalRootWindowHinges.current
+        val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().onGloballyPositioned { bookContentBounds = it.boundsInWindow() },
         ) {
-        item(key = "audiobook_detail_hero") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-            ArtworkImage(
-                uri = book.artUri,
-                title = book.title,
-                placeholderIconResId = R.drawable.ic_lucide_book_headphones,
-                modifier = Modifier
-                        .width(80.dp)
-                        .aspectRatio(audiobookArtworkAspectRatio(book)),
-                    cornerRadius = ElovaireRadii.artworkSmall,
-                    requestedSizePx = 384,
-                    showArtworkGlow = true,
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
+            val bounds = bookContentBounds
+            val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
+            val separatingHinge = hinge?.takeIf {
+                bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
+                    it.left > bounds.left && it.right < bounds.right
+            }
+            val hingePaneWidths = separatingHinge?.let {
+                val left = it.left - bounds!!.left
+                val right = bounds.right - it.right
+                val summary = if (isRtl) right else left
+                val chapters = if (isRtl) left else right
+                if (summary >= with(density) { 300.dp.toPx() } && chapters >= with(density) { 300.dp.toPx() }) {
+                    with(density) { summary.toDp() to chapters.toDp() }
+                } else null
+            }
+            val wideBookLayout = if (separatingHinge != null) {
+                hingePaneWidths != null
+            } else {
+                maxWidth >= 840.dp && maxHeight >= 480.dp
+            }
+            val summaryWidth = hingePaneWidths?.first ?: (maxWidth * 0.42f).coerceIn(320.dp, 420.dp)
+            val paneGap = separatingHinge?.let { with(density) { it.width.toDp() } } ?: 20.dp
+            val heroContent: @Composable () -> Unit = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = book.title,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = elovaireScaledSp(ALBUM_HEADER_TITLE_TEXT_SIZE_SP),
-                            lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 0.8f,
-                        ),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                ArtworkImage(
+                    uri = book.artUri,
+                    title = book.title,
+                    placeholderIconResId = R.drawable.ic_lucide_book_headphones,
+                    modifier = Modifier
+                            .width(80.dp)
+                            .aspectRatio(audiobookArtworkAspectRatio(book)),
+                        cornerRadius = ElovaireRadii.artworkSmall,
+                        requestedSizePx = 384,
+                        showArtworkGlow = true,
                     )
-                    Text(
-                        text = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = elovaireScaledSp(ALBUM_HEADER_ARTIST_TEXT_SIZE_SP),
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        item(key = "audiobook_detail_controls") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 0.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AudiobookActionButton(
-                    text = if (isCompleted) copy.playAgain else if (currentPart != null) copy.resume else copy.play,
-                    iconResId = R.drawable.ic_lucide_circle_play,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    backgroundColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val selectedPart = if (isCompleted) {
-                            book.parts.firstOrNull()
-                        } else {
-                            book.parts.getOrNull(currentPart ?: 0) ?: book.parts.firstOrNull()
-                        }
-                        selectedPart?.let { onPlay(it, !isCompleted) }
-                    },
-                )
-                AudiobookActionButton(
-                    text = copy.startOver,
-                    iconResId = R.drawable.ic_lucide_rotate_ccw,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f),
-                    onClick = onStartOver,
-                )
-            }
-        }
-        item(key = "audiobook_detail_description") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, top = 20.dp, end = 20.dp)
-                    .then(
-                        if (!description.isNullOrBlank()) {
-                            Modifier.elovaireClickable { showDescriptionDialog = true }
-                        } else {
-                            Modifier
-                        },
-                    ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AudiobookSectionHeader(
-                    title = descriptionCopy.about,
-                    iconResId = R.drawable.ic_lucide_info,
-                )
-                Text(
-                    text = when (descriptionState) {
-                        AudiobookDescriptionLoadState.Loading -> descriptionCopy.loading
-                        AudiobookDescriptionLoadState.Unavailable -> descriptionCopy.unavailable
-                        is AudiobookDescriptionLoadState.Loaded -> descriptionPreview.text.ifBlank {
-                            descriptionCopy.unavailable
-                        }
-                    },
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    color = readableSecondaryTextColor(),
-                )
-                if (descriptionPreview.hasMore) {
-                    Surface(
-                        onClick = { showDescriptionDialog = true },
-                        modifier = Modifier.elovaireActionBump(
-                            interactionSource = rememberElovaireInteractionSource(),
-                            label = "audiobook_description_more_bump",
-                        ),
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                        contentColor = readableSecondaryTextColor(),
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                     ) {
                         Text(
-                            text = descriptionCopy.more,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            text = book.title,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = elovaireScaledSp(ALBUM_HEADER_TITLE_TEXT_SIZE_SP),
+                                lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 0.8f,
+                            ),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = elovaireScaledSp(ALBUM_HEADER_ARTIST_TEXT_SIZE_SP),
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
-        }
-        item(key = "audiobook_detail_section_separator") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
-            )
-        }
-        item(key = "audiobook_detail_chapters") {
-            AudiobookSectionHeader(
-                title = copy.chapters,
-                iconResId = R.drawable.ic_lucide_book_open_text,
-                modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 8.dp),
-            )
-        }
-        itemsIndexed(
-            items = book.parts,
-            key = { _, part -> "${part.song.id}:${part.number}:${part.startMs ?: -1L}" },
-            contentType = { _, _ -> "audiobook_part" },
-        ) { index, part ->
-            AudiobookPartRow(
-                part = part,
-                number = part.number,
-                selected = index == currentPart,
-                progress = audiobookPartProgress(index, part, resolvedProgress, partPrefixDurations),
-                isPlaying = index == currentPart && isPlaying && currentSongId != null && activeSongId == currentSongId,
-                finishedLabel = audiobookFinishedLabel(LocalAppLanguage.current),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                onClick = { onPlay(part, false) },
-            )
-        }
+            val controlsContent: @Composable () -> Unit = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AudiobookActionButton(
+                        text = if (isCompleted) copy.playAgain else if (currentPart != null) copy.resume else copy.play,
+                        iconResId = R.drawable.ic_lucide_circle_play,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        backgroundColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val selectedPart = if (isCompleted) {
+                                book.parts.firstOrNull()
+                            } else {
+                                book.parts.getOrNull(currentPart ?: 0) ?: book.parts.firstOrNull()
+                            }
+                            selectedPart?.let { onPlay(it, !isCompleted) }
+                        },
+                    )
+                    AudiobookActionButton(
+                        text = copy.startOver,
+                        iconResId = R.drawable.ic_lucide_rotate_ccw,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        onClick = onStartOver,
+                    )
+                }
+            }
+            val descriptionContent: @Composable () -> Unit = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, top = 20.dp, end = 20.dp)
+                        .then(
+                            if (!description.isNullOrBlank()) {
+                                Modifier.elovaireClickable { showDescriptionDialog = true }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AudiobookSectionHeader(
+                        title = descriptionCopy.about,
+                        iconResId = R.drawable.ic_lucide_info,
+                    )
+                    Text(
+                        text = when (descriptionState) {
+                            AudiobookDescriptionLoadState.Loading -> descriptionCopy.loading
+                            AudiobookDescriptionLoadState.Unavailable -> descriptionCopy.unavailable
+                            is AudiobookDescriptionLoadState.Loaded -> descriptionPreview.text.ifBlank {
+                                descriptionCopy.unavailable
+                            }
+                        },
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = readableSecondaryTextColor(),
+                    )
+                    if (descriptionPreview.hasMore) {
+                        Surface(
+                            onClick = { showDescriptionDialog = true },
+                            modifier = Modifier.elovaireActionBump(
+                                interactionSource = rememberElovaireInteractionSource(),
+                                label = "audiobook_description_more_bump",
+                            ),
+                            shape = RoundedCornerShape(percent = 50),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                            contentColor = readableSecondaryTextColor(),
+                        ) {
+                            Text(
+                                text = descriptionCopy.more,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                    }
+                }
+            }
+            val heroState = androidx.compose.runtime.rememberUpdatedState(heroContent)
+            val controlsState = androidx.compose.runtime.rememberUpdatedState(controlsContent)
+            val descriptionStateHolder = androidx.compose.runtime.rememberUpdatedState(descriptionContent)
+            val movableHero = remember { androidx.compose.runtime.movableContentOf { heroState.value() } }
+            val movableControls = remember { androidx.compose.runtime.movableContentOf { controlsState.value() } }
+            val movableDescription = remember { androidx.compose.runtime.movableContentOf { descriptionStateHolder.value() } }
+            val summaryScrollState = rememberScrollState()
+            Row(Modifier.fillMaxSize()) {
+                if (wideBookLayout) {
+                    Column(
+                        modifier = Modifier
+                            .width(summaryWidth)
+                            .fillMaxHeight()
+                            .verticalScroll(summaryScrollState)
+                            .padding(top = detailTopBarOccupiedHeight() + 20.dp, bottom = bottomPadding + 20.dp),
+                    ) {
+                        movableHero()
+                        movableControls()
+                        movableDescription()
+                    }
+                    Spacer(Modifier.width(paneGap))
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    LazyColumn(
+                        state = listState,
+                        overscrollEffect = null,
+                        modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
+                        contentPadding = PaddingValues(
+                            top = detailTopBarOccupiedHeight() + 20.dp,
+                            bottom = bottomPadding + 20.dp,
+                        ),
+                    ) {
+                    if (!wideBookLayout) {
+                        item(key = "audiobook_detail_hero") { movableHero() }
+                        item(key = "audiobook_detail_controls") { movableControls() }
+                        item(key = "audiobook_detail_description") { movableDescription() }
+                    }
+                    if (!wideBookLayout) item(key = "audiobook_detail_section_separator") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 16.dp)
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                        )
+                    }
+                    item(key = "audiobook_detail_chapters") {
+                        AudiobookSectionHeader(
+                            title = copy.chapters,
+                            iconResId = R.drawable.ic_lucide_book_open_text,
+                            modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 8.dp),
+                        )
+                    }
+                    itemsIndexed(
+                        items = book.parts,
+                        key = { _, part -> "${part.song.id}:${part.number}:${part.startMs ?: -1L}" },
+                        contentType = { _, _ -> "audiobook_part" },
+                    ) { index, part ->
+                        AudiobookPartRow(
+                            part = part,
+                            number = part.number,
+                            selected = index == currentPart,
+                            progress = audiobookPartProgress(index, part, resolvedProgress, partPrefixDurations),
+                            isPlaying = index == currentPart && isPlaying && currentSongId != null && activeSongId == currentSongId,
+                            finishedLabel = audiobookFinishedLabel(LocalAppLanguage.current),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            onClick = { onPlay(part, false) },
+                        )
+                    }
+                    }
+
+                }
+            }
         }
         DetailListTopBar(
             title = book.title,

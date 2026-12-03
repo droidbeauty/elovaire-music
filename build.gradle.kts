@@ -149,6 +149,14 @@ performanceQuality.configure {
 val appTestBuildType = providers.gradleProperty("app.testBuildType").orElse("debug")
 
 gradle.projectsEvaluated {
+    val benchmarkDeviceTests = project(":macrobenchmark").tasks.named("connectedBenchmarkAndroidTest")
+    // Keep profile compilation and device installation outside benchmark measurements.
+    benchmarkDeviceTests.configure {
+        mustRunAfter(":app:packageProfile", ":macrobenchmark:packageProfile")
+    }
+    project(":app").tasks.named("installProfile") {
+        mustRunAfter(benchmarkDeviceTests)
+    }
     val testBuildType = appTestBuildType.get().replaceFirstChar(Char::uppercaseChar)
     val connectedDeviceTests = project(":app").tasks.findByName("connected${testBuildType}AndroidTest")
     if (connectedDeviceTests != null) {

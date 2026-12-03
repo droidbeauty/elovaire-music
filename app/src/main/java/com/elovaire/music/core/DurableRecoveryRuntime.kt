@@ -5,6 +5,7 @@ import android.util.Log
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentialStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkInventoryStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySourceStore
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceMutationJournal
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceMutationMarker
 import elovaire.music.droidbeauty.app.data.library.network.recover
@@ -30,6 +31,7 @@ internal class DurableRecoveryRuntime(
     private val networkInventoryStore: NetworkInventoryStore,
     private val invalidateNetworkSourceRuntime: ((sourceId: String) -> Unit)?,
     private val beginNetworkCacheMutation: ((sourceId: String) -> Closeable)? = null,
+    private val reconcileOfflineOwnership: (suspend (String, NetworkLibrarySource?) -> Unit)? = null,
 ) {
     @Suppress("TooGenericExceptionCaught")
     suspend fun recover(): DurableRecoveryResult {
@@ -43,6 +45,7 @@ internal class DurableRecoveryRuntime(
                 invalidateRuntime = invalidateNetworkSourceRuntime,
                 perMarkerTimeoutMs = NETWORK_RECOVERY_PER_MARKER_TIMEOUT_MS,
                 beginCacheMutation = beginNetworkCacheMutation,
+                reconcileOfflineOwnership = reconcileOfflineOwnership,
             )
             emptySet()
         } catch (_: TimeoutCancellationException) {

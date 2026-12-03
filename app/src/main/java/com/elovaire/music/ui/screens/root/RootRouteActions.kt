@@ -150,6 +150,10 @@ internal class RootRouteActions(
         navigationState.navigateTo(LIBRARY_FOLDERS_ROUTE)
     }
 
+    fun openServerSettings() {
+        navigationState.navigateTo(SERVER_SETTINGS_ROUTE)
+    }
+
     fun openChangelog() {
         navigationState.navigateTo(CHANGELOG_ROUTE)
     }
@@ -268,6 +272,7 @@ internal class RootRouteActions(
 internal class SettingsRouteActions(
     private val settingsDependencies: SettingsActionDependencies,
 ) {
+    val serverSettings get() = settingsDependencies.serverSettings
     val appearanceSettings: AppearanceSettingsStore
         get() = settingsDependencies.appearanceSettingsReader
 

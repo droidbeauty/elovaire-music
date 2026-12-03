@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.core
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import elovaire.music.droidbeauty.app.BuildConfig
@@ -26,9 +27,12 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceMutation
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryBackend
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaResolver
+import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackStatusReader
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
 import elovaire.music.droidbeauty.app.data.library.network.OfflineDownloadWork
 import elovaire.music.droidbeauty.app.data.library.network.OfflineRemovalWork
+import elovaire.music.droidbeauty.app.data.library.network.enqueueOfflineRemovalSweep
+import elovaire.music.droidbeauty.app.data.library.network.enqueueOfflineFileReconciliation
 import elovaire.music.droidbeauty.app.data.library.network.OfflineItemCoordination
 import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import elovaire.music.droidbeauty.app.data.library.db.OfflinePinEntity
@@ -93,6 +97,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
+import java.util.concurrent.ExecutionException
 
 @OptIn(UnstableApi::class)
 @Suppress("TooGenericExceptionCaught")
@@ -204,6 +209,17 @@ internal class AppServices(
             ioDispatcher = appDispatchers.io,
         )
     }
+    private val offlineTrackStatusReaderDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OfflineTrackStatusReader(
+            sources = networkSourceStore,
+            credentials = networkCredentialStoreDelegate.value,
+            dao = database.offlineDownloadDao(),
+            files = OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
+            ioDispatcher = appDispatchers.io,
+        )
+    }
+    internal fun observeOfflineTrack(uri: Uri) = offlineTrackStatusReaderDelegate.value.observe(uri)
+
     private var networkLibraryBackend: NetworkLibraryBackend? = null
     private val networkScannerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         NetworkLibraryScanner(
@@ -243,6 +259,7 @@ internal class AppServices(
         inventoryStore = networkInventoryStore,
         mutationJournal = networkSourceMutationJournal,
         beginCacheMutation = { sourceId -> networkCacheRuntimeForMutation().beginSourceMutation(sourceId) },
+        reconcileOfflineOwnership = ::reconcileOfflineOwnership,
     )
     private val updateControllerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         GitHubUpdateController(
@@ -372,6 +389,7 @@ internal class AppServices(
             networkFileSystemRegistryDelegate.value.invalidate(sourceId)
         },
         beginNetworkCacheMutation = { sourceId -> networkCacheRuntimeForMutation().beginSourceMutation(sourceId) },
+        reconcileOfflineOwnership = ::reconcileOfflineOwnership,
     )
     private val optionalStartupRuntime = OptionalStartupRuntime(
         scope = optionalScope,
@@ -454,30 +472,51 @@ internal class AppServices(
         startupCoordinator.start()
     }
 
+    private suspend fun reconcileOfflineOwnership(sourceId: String, source: NetworkLibrarySource?) {
+        val offlineDatabase = ElovaireDatabase.create(applicationContext)
+        try {
+            val keepScope = source?.let(OfflineMediaIdentity::sourceScope)
+            if (offlineDatabase.offlineDownloadDao().removeObsoleteSourcePins(sourceId, keepScope) > 0) {
+                try {
+                    enqueueOfflineRemovalSweep(applicationContext).result.get()
+                } catch (failure: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw CancellationException("Offline cleanup scheduling interrupted").apply { initCause(failure) }
+                } catch (failure: ExecutionException) {
+                    throw IllegalStateException("Offline cleanup scheduling failed", failure.cause ?: failure)
+                }
+            }
+        } finally {
+            offlineDatabase.close()
+        }
+    }
+
     internal suspend fun queueOfflineDownload(
         sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String,
     ): String = withContext(appDispatchers.io) {
         check(!releaseStarted.get()) { "App services are shutting down" }
-        val source = networkSourceStore.sources.value.firstOrNull { it.id == sourceId && it.enabled }
-            ?: throw IllegalArgumentException("Offline source is unavailable")
-        val itemKey = OfflineMediaIdentity.itemKey(source, path)
-        val offlineDatabase = ElovaireDatabase.create(applicationContext)
-        try {
-            val dao = offlineDatabase.offlineDownloadDao()
-            OfflineItemCoordination.withOwnership(itemKey) {
-                dao.enqueue(
-                    OfflineMediaEntity(itemKey, sourceId, OfflineMediaIdentity.sourceScope(source), path, songId),
-                    OfflinePinEntity(itemKey, ownerKind, ownerId), UUID.randomUUID().toString(),
-                )
+        OfflineItemCoordination.withSource(sourceId) {
+            val source = networkSourceStore.sources.value.firstOrNull { it.id == sourceId && it.enabled }
+                ?: throw IllegalArgumentException("Offline source is unavailable")
+            val itemKey = OfflineMediaIdentity.itemKey(source, path)
+            val offlineDatabase = ElovaireDatabase.create(applicationContext)
+            try {
+                val dao = offlineDatabase.offlineDownloadDao()
+                OfflineItemCoordination.withOwnership(itemKey) {
+                    dao.enqueue(
+                        OfflineMediaEntity(itemKey, sourceId, OfflineMediaIdentity.sourceScope(source), path, songId),
+                        OfflinePinEntity(itemKey, ownerKind, ownerId), UUID.randomUUID().toString(),
+                    )
+                }
+                val download = checkNotNull(dao.download(itemKey))
+                if (download.state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
+                        OfflineDownloadState.RetryableFailure.name)) {
+                    OfflineDownloadWork.enqueue(applicationContext, itemKey, download.requestId).result.get()
+                }
+                itemKey
+            } finally {
+                offlineDatabase.close()
             }
-            val download = checkNotNull(dao.download(itemKey))
-            if (download.state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
-                    OfflineDownloadState.RetryableFailure.name)) {
-                OfflineDownloadWork.enqueue(applicationContext, itemKey, download.requestId).result.get()
-            }
-            itemKey
-        } finally {
-            offlineDatabase.close()
         }
     }
 
@@ -486,13 +525,41 @@ internal class AppServices(
             check(!releaseStarted.get()) { "App services are shutting down" }
             val offlineDatabase = ElovaireDatabase.create(applicationContext)
             try {
-                val requestId = offlineDatabase.offlineDownloadDao().removePinAndGetRequest(itemKey, ownerKind, ownerId)
-                if (requestId != null) OfflineRemovalWork.enqueue(applicationContext, itemKey, requestId).result.get()
-                requestId != null
+                val result = offlineDatabase.offlineDownloadDao().removePinWithResult(itemKey, ownerKind, ownerId)
+                result.cleanupRequestId?.let { requestId ->
+                    OfflineRemovalWork.enqueue(applicationContext, itemKey, requestId).result.get()
+                }
+                result.removed
             } finally {
                 offlineDatabase.close()
             }
         }
+
+    internal suspend fun pauseOfflineDownload(itemKey: String): Boolean = withContext(appDispatchers.io) {
+        check(!releaseStarted.get()) { "App services are shutting down" }
+        val offlineDatabase = ElovaireDatabase.create(applicationContext)
+        try {
+            val requestId = offlineDatabase.offlineDownloadDao().pauseAndGetRequest(itemKey)
+            if (requestId != null) OfflineDownloadWork.cancel(applicationContext, itemKey, requestId).result.get()
+            requestId != null
+        } finally {
+            offlineDatabase.close()
+        }
+    }
+
+    internal suspend fun retryOfflineDownload(itemKey: String): Boolean = withContext(appDispatchers.io) {
+        check(!releaseStarted.get()) { "App services are shutting down" }
+        val offlineDatabase = ElovaireDatabase.create(applicationContext)
+        try {
+            val requestId = UUID.randomUUID().toString()
+            val dao = offlineDatabase.offlineDownloadDao()
+            val queued = dao.queueRetry(itemKey, requestId) == 1 || dao.queueRefresh(itemKey, requestId) == 1
+            if (queued) OfflineDownloadWork.enqueue(applicationContext, itemKey, requestId).result.get()
+            queued
+        } finally {
+            offlineDatabase.close()
+        }
+    }
 
     private fun startOfflineDownloadRecovery() {
         if (!offlineRecoveryStarted.compareAndSet(false, true)) return
@@ -518,6 +585,7 @@ internal class AppServices(
                     }
                     afterItemKey = page.last().itemKey
                 }
+                enqueueOfflineFileReconciliation(applicationContext).result.get()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -554,6 +622,24 @@ internal class AppServices(
     private fun networkCacheRuntimeForMutation(): NetworkPlaybackCacheRuntime = synchronized(networkCacheLifecycleLock) {
         check(!releaseStarted.get()) { "Network cache is shutting down" }
         networkPlaybackCacheRuntimeDelegate.value
+    }
+
+    internal suspend fun networkCacheUsageBytes(): Long = withContext(appDispatchers.io) {
+        networkCacheForSettings().usageBytes()
+    }
+
+    internal suspend fun clearNetworkCache() = withContext(appDispatchers.io) {
+        networkCacheForSettings().clearWhenIdle()
+    }
+
+    private fun networkCacheForSettings(): NetworkPlaybackCache = synchronized(networkCacheLifecycleLock) {
+        check(!releaseStarted.get()) { "Network cache is shutting down" }
+        networkPlaybackCacheDelegate.value
+    }
+
+    internal fun setNetworkCacheSizeMiB(sizeMiB: Int) {
+        preferenceStore.setNetworkPlaybackCacheSizeMiB(sizeMiB)
+        startNetworkCacheLifecycle()
     }
 
     private fun startNetworkCacheLifecycle() {

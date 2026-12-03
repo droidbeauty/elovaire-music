@@ -119,7 +119,7 @@ internal class OfflineResolvedRead(
     }
 }
 
-private fun String.decodeOfflineSha256(): ByteArray? {
+internal fun String.decodeOfflineSha256(): ByteArray? {
     if (length != 64 || any { it !in '0'..'9' && it !in 'a'..'f' }) return null
     return ByteArray(32) { index ->
         ((this[index * 2].digitToInt(16) shl 4) or this[index * 2 + 1].digitToInt(16)).toByte()

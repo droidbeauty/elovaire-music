@@ -18,6 +18,7 @@ internal fun rootPerformanceRouteLabel(route: String?): String? {
         SETTINGS_ROUTE -> "settings"
         MANAGE_PLAYLISTS_ROUTE -> "manage_playlists"
         LIBRARY_FOLDERS_ROUTE -> "library_folders"
+        SERVER_SETTINGS_ROUTE -> "server_settings"
         CHANGELOG_ROUTE -> "changelog"
         ABOUT_ROUTE -> "about"
         PRIVACY_POLICY_ROUTE -> "privacy_policy"

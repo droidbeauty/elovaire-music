@@ -7,6 +7,9 @@ import elovaire.music.droidbeauty.app.data.library.DeviceDeleteHandler
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
+import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackStatus
+import elovaire.music.droidbeauty.app.domain.model.Song
+import kotlinx.coroutines.flow.Flow
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsReader
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsWriter
 import elovaire.music.droidbeauty.app.data.playback.NowPlayingPlayback
@@ -78,8 +81,18 @@ internal interface ElovaireViewModelDependencies {
     val audiobookTagEditor: AudiobookTagEditorViewModelDependencies
 }
 
+internal interface OfflineTrackActions {
+    fun supports(song: Song): Boolean
+    fun observe(song: Song): Flow<OfflineTrackStatus?>
+    suspend fun download(song: Song)
+    suspend fun pause(itemKey: String): Boolean
+    suspend fun retry(itemKey: String): Boolean
+    suspend fun removeExplicitPin(itemKey: String): Boolean
+}
+
 internal interface LibraryActionDependencies {
     val libraryController: LibraryActionController
+    val offlineTrackActions: OfflineTrackActions
     val networkSources: StateFlow<List<NetworkLibrarySource>>
     val networkProbeResults: StateFlow<Map<String, NetworkProbeResult>>
     fun saveNetworkSource(source: NetworkLibrarySource, credentials: NetworkCredentials)
@@ -92,4 +105,14 @@ internal interface SettingsActionDependencies {
     val librarySettings: LibrarySettingsWriter
     val playbackSettings: PlaybackSettingsWriter
     val initialConfigurationSettings: InitialConfigurationSettings
+    val serverSettings: ServerSettingsActions
+}
+
+internal interface ServerSettingsActions {
+    val cacheEnabled: StateFlow<Boolean>
+    val cacheSizeMiB: StateFlow<Int>
+    fun setCacheEnabled(enabled: Boolean)
+    fun setCacheSizeMiB(sizeMiB: Int)
+    suspend fun cacheUsageBytes(): Long
+    suspend fun clearCache()
 }

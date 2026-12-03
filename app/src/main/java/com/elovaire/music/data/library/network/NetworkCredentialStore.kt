@@ -10,6 +10,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Stores network credentials as ciphertext; the clear-text password never enters preferences. */
 internal class NetworkCredentialStore(context: Context) {
@@ -18,6 +20,8 @@ internal class NetworkCredentialStore(context: Context) {
     private var cachedSecretKey: SecretKey? = null
     private val generations = HashMap<String, Long>()
     private var generationSequence = 0L
+    private val _changes = MutableStateFlow(0L)
+    val changes = _changes.asStateFlow()
 
     fun put(sourceId: String, key: String, credentials: NetworkCredentials) {
         validateIdentity(sourceId, key)
@@ -41,6 +45,7 @@ internal class NetworkCredentialStore(context: Context) {
             ) { "Unable to persist network credentials" }
             generationSequence += 1L
             generations[key] = generationSequence
+            _changes.value = generationSequence
         }
     }
 
@@ -171,6 +176,7 @@ internal class NetworkCredentialStore(context: Context) {
             check(preferences.edit().remove(key).commit()) { "Unable to remove network credentials" }
             generationSequence += 1L
             generations.remove(key)
+            _changes.value = generationSequence
         }
     }
 

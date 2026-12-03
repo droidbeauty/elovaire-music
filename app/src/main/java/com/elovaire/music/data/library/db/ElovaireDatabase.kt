@@ -51,6 +51,8 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                 // The app and the WorkManager maintenance worker can hold separate handles to
                 // this file. WAL keeps short user-data writes from blocking integrity checks.
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                // Transfers use their own handle; Room observers must see their committed progress.
+                .enableMultiInstanceInvalidation()
                 .addMigrations(
                     MIGRATION_1_2,
                     MIGRATION_2_3,

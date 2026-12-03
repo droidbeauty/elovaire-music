@@ -3976,6 +3976,7 @@ internal fun SongOverflowMenuButton(
     var expanded by remember(song.id) { mutableStateOf(false) }
     var shouldRenderMenu by remember(song.id) { mutableStateOf(false) }
     var showPlaylistDialog by remember(song.id) { mutableStateOf(false) }
+    var showOfflineDialog by remember(song.id) { mutableStateOf(false) }
     val interactionSource = rememberElovaireInteractionSource()
     LaunchedEffect(expanded) {
         if (expanded) {
@@ -4017,6 +4018,7 @@ internal fun SongOverflowMenuButton(
             ) {
                 FrostedContextMenuSurface(
                     modifier = Modifier.width(208.dp),
+                    scrollable = true,
                 ) {
                     SongContextMenuItem(
                         iconResId = R.drawable.ic_lucide_list_music,
@@ -4048,6 +4050,17 @@ internal fun SongOverflowMenuButton(
                             },
                         )
                     }
+                    if (actions.offline?.supports(song) == true) {
+                        SongContextMenuItem(
+                            iconResId = R.drawable.ic_lucide_download,
+                            text = elovaire.music.droidbeauty.app.ui.i18n.offlineDownloadActionLabel(language),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            onClick = {
+                                expanded = false
+                                showOfflineDialog = true
+                            },
+                        )
+                    }
                     SongContextMenuItem(
                         iconResId = R.drawable.ic_lucide_trash_2,
                         text = uiPhrase(language, actions.deletePhrase),
@@ -4062,6 +4075,12 @@ internal fun SongOverflowMenuButton(
                     )
                 }
             }
+        }
+    }
+
+    if (showOfflineDialog) {
+        actions.offline?.let { offline ->
+            OfflineTrackDialog(song, offline, onDismiss = { showOfflineDialog = false })
         }
     }
 
@@ -4080,6 +4099,7 @@ internal fun SongOverflowMenuButton(
 @Composable
 private fun FrostedContextMenuSurface(
     modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(ElovaireRadii.card)
@@ -4089,7 +4109,8 @@ private fun FrostedContextMenuSurface(
         overlayAlpha = 0.7f,
         borderColor = blurSurfaceBorderColor(),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        val scrollModifier = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+        Column(modifier = Modifier.fillMaxWidth().then(scrollModifier)) {
             content()
         }
     }

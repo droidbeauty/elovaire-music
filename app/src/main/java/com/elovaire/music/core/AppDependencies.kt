@@ -7,6 +7,8 @@ import elovaire.music.droidbeauty.app.data.library.LibraryActionController
 import elovaire.music.droidbeauty.app.data.library.LibraryRefreshIntent
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagArtworkInvalidator
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagMutationCoordinator
 import elovaire.music.droidbeauty.app.data.tags.AudiobookTagMutationCoordinator
@@ -40,6 +42,23 @@ internal class AppDependencies(
     }
 
     val libraryActionDependencies: LibraryActionDependencies = object : LibraryActionDependencies {
+        override val offlineTrackActions = object : OfflineTrackActions {
+            override fun supports(song: Song): Boolean = NetworkResourceUri.isNetworkUri(song.uri) &&
+                NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.path(song.uri) != null
+
+            override fun observe(song: Song) = services.observeOfflineTrack(song.uri)
+
+            override suspend fun download(song: Song) {
+                val sourceId = requireNotNull(NetworkResourceUri.sourceId(song.uri))
+                val path = requireNotNull(NetworkResourceUri.path(song.uri))
+                require(NetworkResourceUri.isNetworkUri(song.uri))
+                services.queueOfflineDownload(sourceId, path, song.id, "track", "explicit")
+            }
+
+            override suspend fun pause(itemKey: String) = services.pauseOfflineDownload(itemKey)
+            override suspend fun retry(itemKey: String) = services.retryOfflineDownload(itemKey)
+            override suspend fun removeExplicitPin(itemKey: String) = services.removeOfflinePin(itemKey, "track", "explicit")
+        }
         override val libraryController: LibraryActionController = object : LibraryActionController {
             override fun onPermissionChanged(granted: Boolean) {
                 services.libraryRepository.onPermissionChanged(granted)
@@ -73,6 +92,14 @@ internal class AppDependencies(
         override val librarySettings get() = services.preferenceStore
         override val playbackSettings get() = services.preferenceStore
         override val initialConfigurationSettings get() = services.preferenceStore
+        override val serverSettings = object : ServerSettingsActions {
+            override val cacheEnabled get() = services.preferenceStore.networkPlaybackCacheEnabled
+            override val cacheSizeMiB get() = services.preferenceStore.networkPlaybackCacheSizeMiB
+            override fun setCacheEnabled(enabled: Boolean) = services.preferenceStore.setNetworkPlaybackCacheEnabled(enabled)
+            override fun setCacheSizeMiB(sizeMiB: Int) = services.setNetworkCacheSizeMiB(sizeMiB)
+            override suspend fun cacheUsageBytes() = services.networkCacheUsageBytes()
+            override suspend fun clearCache() = services.clearNetworkCache()
+        }
     }
     val viewModelDependencies: ElovaireViewModelDependencies = object : ElovaireViewModelDependencies {
         override val dispatchers = appDispatchers

@@ -7,14 +7,21 @@ import kotlinx.coroutines.sync.withLock
 
 /** Shared across app-owned database and file-store instances in the app process. */
 internal object OfflineItemCoordination {
+    private val sourceLocks = Array(64) { Mutex() }
     private val itemLocks = Array(64) { Mutex() }
     private val ownershipLocks = Array(64) { Mutex() }
+    private val storageLock = Mutex()
+
+    suspend fun <T> withSource(sourceId: String, block: suspend () -> T): T =
+        sourceLocks[(sourceId.hashCode() and Int.MAX_VALUE) % sourceLocks.size].withLock { block() }
 
     suspend fun <T> withItem(itemKey: String, block: suspend () -> T): T =
         itemLocks[(itemKey.hashCode() and Int.MAX_VALUE) % itemLocks.size].withLock { block() }
 
     suspend fun <T> withOwnership(itemKey: String, block: suspend () -> T): T =
         ownershipLocks[(itemKey.hashCode() and Int.MAX_VALUE) % ownershipLocks.size].withLock { block() }
+
+    suspend fun <T> withStorage(block: suspend () -> T): T = storageLock.withLock { block() }
 }
 
 /** A deletion permit excludes new readers and is granted only after existing readers close. */

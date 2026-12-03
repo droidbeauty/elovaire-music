@@ -140,18 +140,20 @@ internal class OfflineTransferEngine(
                 return PreparedOfflineStage(oldStage, job.downloadedBytes)
             }
         }
-        val newStage = files.createStage()
-        val changed = if (oldStage == null) {
-            dao.attachStage(itemKey, requestId, newStage, revisionKey, total)
-        } else {
-            dao.replaceStage(itemKey, requestId, oldStage, newStage, revisionKey, total)
+        return OfflineItemCoordination.withStorage {
+            val newStage = files.createStage()
+            val changed = if (oldStage == null) {
+                dao.attachStage(itemKey, requestId, newStage, revisionKey, total)
+            } else {
+                dao.replaceStage(itemKey, requestId, oldStage, newStage, revisionKey, total)
+            }
+            if (changed != 1) {
+                files.discardStage(newStage)
+                return@withStorage null
+            }
+            if (oldStage != null) files.discardStage(oldStage)
+            PreparedOfflineStage(newStage, 0)
         }
-        if (changed != 1) {
-            files.discardStage(newStage)
-            return null
-        }
-        if (oldStage != null) files.discardStage(oldStage)
-        return PreparedOfflineStage(newStage, 0)
     }
 
     private suspend fun copyChunks(

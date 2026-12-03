@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +65,6 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
-import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -137,6 +137,7 @@ internal fun RecentlyAddedAlbumsScreen(
         label = "recently_added_selection_top_inset",
     )
     val searchBarAreaHeight = 96.dp
+    val searchBarFadeHeight = 10.dp
     val contentTopInset = detailTopBarOccupiedHeight() + selectionTopInset + searchBarAreaHeight
     val searchBarHazeState = rememberHazeState()
 
@@ -241,16 +242,31 @@ internal fun RecentlyAddedAlbumsScreen(
                 .height(searchBarAreaHeight),
             contentAlignment = Alignment.Center,
         ) {
-            RecentlyAddedSearchControls(
-                query = query,
-                searchPlaceholder = searchCopy.placeholder,
-                onQueryChange = { query = it },
-                onClearQuery = { query = "" },
-                hazeState = searchBarHazeState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                RecentlyAddedSearchControls(
+                    query = query,
+                    searchPlaceholder = searchCopy.placeholder,
+                    onQueryChange = { query = it },
+                    onClearQuery = { query = "" },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(searchBarFadeHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.surface,
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.2f),
+                                ),
+                            ),
+                        ),
+                )
+            }
         }
         AnimatedVisibility(
             visible = selectionModeActive,
@@ -299,70 +315,62 @@ private fun RecentlyAddedSearchControls(
     searchPlaceholder: String,
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
-    hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
     val searchBarContentColor = MaterialTheme.colorScheme.onSurface
-    DynamicBackdropSurface(
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ElovaireRadii.input),
-        overlayAlpha = 0.6f,
-        hazeState = hazeState,
-    ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(ElovaireRadii.input),
-            singleLine = true,
-            placeholder = { Text(searchPlaceholder) },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_search),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            },
-            trailingIcon = {
-                if (query.isNotBlank()) {
-                    val interactionSource = rememberElovaireInteractionSource()
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(searchBarContentColor.copy(alpha = 0.1f))
-                            .elovaireActionBump(
-                                interactionSource = interactionSource,
-                                label = "recently_added_clear_search_bump",
-                            )
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = onClearQuery,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_lucide_x),
-                            contentDescription = searchCopy(LocalAppLanguage.current).clearSearch,
-                            tint = searchBarContentColor.copy(alpha = 0.86f),
-                            modifier = Modifier.size(14.dp),
+        singleLine = true,
+        placeholder = { Text(searchPlaceholder) },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_lucide_search),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        trailingIcon = {
+            if (query.isNotBlank()) {
+                val interactionSource = rememberElovaireInteractionSource()
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(searchBarContentColor.copy(alpha = 0.1f))
+                        .elovaireActionBump(
+                            interactionSource = interactionSource,
+                            label = "recently_added_clear_search_bump",
                         )
-                    }
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = onClearQuery,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_lucide_x),
+                        contentDescription = searchCopy(LocalAppLanguage.current).clearSearch,
+                        tint = searchBarContentColor.copy(alpha = 0.86f),
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                cursorColor = searchBarContentColor,
-                focusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-                unfocusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-            ),
-        )
-    }
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Color.Transparent,
+            unfocusedBorderColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            cursorColor = searchBarContentColor,
+            focusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
+            unfocusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
+        ),
+    )
 }
 
 @Composable

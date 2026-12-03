@@ -509,6 +509,7 @@ internal fun SettingsRouteHost(
         effectiveUpscalerFactor = playbackOutput.effectiveUpscalerFactor,
         onOpenAudiobookSettings = routeActions::openAudiobookSettings,
         onOpenLibraryFolders = routeActions::openLibraryFolders,
+        onOpenServerSettings = routeActions::openServerSettings,
         onOpenManagePlaylists = routeActions::openManagePlaylists,
         onOpenSmartPlaylistSettings = routeActions::openSmartPlaylistSettings,
         onOpenNowPlayingBarStyle = routeActions::openNowPlayingBarStyle,
@@ -518,6 +519,11 @@ internal fun SettingsRouteHost(
         onScanLibrary = routeActions::refreshLibrary,
         updateController = routeActions.updateController,
     )
+}
+
+@Composable
+internal fun ServerSettingsRouteHost(routeActions: RootRouteActions, padding: RootRoutePadding) {
+    ServerSettingsScreen(routeActions.settings.serverSettings, padding.detailBottom, routeActions::navigateUp)
 }
 
 @Composable

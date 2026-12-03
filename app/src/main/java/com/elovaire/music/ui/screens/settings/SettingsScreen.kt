@@ -153,6 +153,7 @@ internal fun SettingsScreen(
     onOpenUpscaler: () -> Unit,
     onOpenAudiobookSettings: () -> Unit,
     onOpenLibraryFolders: () -> Unit,
+    onOpenServerSettings: () -> Unit,
     onOpenManagePlaylists: () -> Unit,
     onOpenSmartPlaylistSettings: () -> Unit,
     onOpenNowPlayingBarStyle: () -> Unit,
@@ -170,6 +171,7 @@ internal fun SettingsScreen(
     val audiobookCopy = remember(appLanguage) { audiobookSettingsCopy(appLanguage) }
     val smartPlaylistCopy = remember(appLanguage) { smartPlaylistSettingsCopy(appLanguage) }
     val foldersCopy = remember(appLanguage) { libraryFoldersCopy(appLanguage) }
+    val serverCopy = remember(appLanguage) { elovaire.music.droidbeauty.app.ui.i18n.serverSettingsCopy(appLanguage) }
     val scanStatusCopy = remember(appLanguage) { libraryScanStatusCopy(appLanguage) }
     val motionTransitions = rememberMotionTransitions()
     val updateState by updateController.uiState.collectAsStateWithLifecycle()
@@ -392,6 +394,12 @@ internal fun SettingsScreen(
                                 title = foldersCopy.title,
                                 subtitle = foldersCopy.subtitle,
                                 onClick = onOpenLibraryFolders,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                            )
+                            SettingNavigationRow(
+                                title = serverCopy.title,
+                                subtitle = serverCopy.cache,
+                                onClick = onOpenServerSettings,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                             )
                             SettingNavigationRow(

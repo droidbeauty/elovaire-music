@@ -1648,6 +1648,7 @@ internal fun TopBarSelectionMenu(
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val language = LocalAppLanguage.current
+    val (hingePositionModifier, hingeWidths) = rememberTopBarActionHingeLayout()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1663,7 +1664,8 @@ internal fun TopBarSelectionMenu(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(50.dp)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp)
+                .then(hingePositionModifier),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1671,24 +1673,56 @@ internal fun TopBarSelectionMenu(
                 iconResId = R.drawable.ic_lucide_list_plus,
                 label = uiPhrase(language, UiPhrase.AddToPlaylist),
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
+                modifier = hingeWidths?.let { Modifier.width(it.first) } ?: Modifier.weight(1f),
                 onClick = onAddToPlaylist,
             )
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
-            )
+            TopBarActionSeparator(hingeWidths?.second)
             AlbumCollectionActionButton(
                 iconResId = R.drawable.ic_lucide_trash_2,
                 label = uiPhrase(language, UiPhrase.Delete),
                 tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.weight(1f),
+                modifier = hingeWidths?.let { Modifier.width(it.third) } ?: Modifier.weight(1f),
                 onClick = onDelete,
             )
         }
+    }
+}
+
+@Composable
+private fun rememberTopBarActionHingeLayout(): Pair<Modifier, Triple<Dp, Dp, Dp>?> {
+    val density = LocalDensity.current
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val windowHinges = LocalRootWindowHinges.current
+    var actionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
+    val hingeWidths = hinge?.let { fold ->
+        actionBounds?.takeIf { bounds ->
+            fold.top < bounds.bottom && fold.bottom > bounds.top &&
+                fold.left > bounds.left && fold.right < bounds.right
+        }?.let { bounds ->
+            val safetyInset = with(density) { 1.dp.toPx() }
+            val left = (fold.left - bounds.left - safetyInset).coerceAtLeast(0f)
+            val right = (bounds.right - fold.right - safetyInset).coerceAtLeast(0f)
+            with(density) {
+                Triple((if (isRtl) right else left).toDp(), (fold.width + 2f * safetyInset).toDp(), (if (isRtl) left else right).toDp())
+            }
+        }
+    }
+    return Modifier.onGloballyPositioned { actionBounds = it.boundsInWindow() } to hingeWidths
+}
+
+@Composable
+private fun TopBarActionSeparator(hingeWidth: Dp?) {
+    if (hingeWidth != null) {
+        Spacer(Modifier.width(hingeWidth))
+    } else {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .width(1.dp)
+                .height(20.dp)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
+        )
     }
 }
 
@@ -1708,6 +1742,7 @@ internal fun TopBarDualActionMenu(
     modifier: Modifier = Modifier,
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val (hingePositionModifier, hingeWidths) = rememberTopBarActionHingeLayout()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1722,7 +1757,8 @@ internal fun TopBarDualActionMenu(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(50.dp)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp)
+                .then(hingePositionModifier),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1731,22 +1767,16 @@ internal fun TopBarDualActionMenu(
                 label = leadingAction.label,
                 tint = leadingAction.tint,
                 enabled = leadingAction.enabled,
-                modifier = Modifier.weight(1f),
+                modifier = hingeWidths?.let { Modifier.width(it.first) } ?: Modifier.weight(1f),
                 onClick = leadingAction.onClick,
             )
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
-            )
+            TopBarActionSeparator(hingeWidths?.second)
             AlbumCollectionActionButton(
                 iconResId = trailingAction.iconResId,
                 label = trailingAction.label,
                 tint = trailingAction.tint,
                 enabled = trailingAction.enabled,
-                modifier = Modifier.weight(1f),
+                modifier = hingeWidths?.let { Modifier.width(it.third) } ?: Modifier.weight(1f),
                 onClick = trailingAction.onClick,
             )
         }
@@ -3613,6 +3643,8 @@ private fun ArtistGridCard(
                 .fillMaxWidth()
                 .aspectRatio(1f),
             cornerRadius = ElovaireRadii.pill,
+            placeholderIconSize = 20.dp,
+            placeholderIconResId = R.drawable.ic_lucide_mic_vocal,
         )
         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
             Text(
@@ -3661,6 +3693,8 @@ internal fun ArtistRow(
                 modifier = Modifier.size(50.dp),
                 cornerRadius = ElovaireRadii.pill,
                 requestedSizePx = 256,
+                placeholderIconSize = 20.dp,
+                placeholderIconResId = R.drawable.ic_lucide_mic_vocal,
             )
         }
         Column(
@@ -4258,6 +4292,7 @@ internal fun CompactAlbumRow(
                         sourceToken = sharedSourceToken,
                     ),
                 cornerRadius = ElovaireRadii.artworkSmall,
+                placeholderIconSize = 20.dp,
             )
             Column(
                 modifier = Modifier

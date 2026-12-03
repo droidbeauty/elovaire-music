@@ -37,6 +37,7 @@ internal fun rememberRootActionRuntime(
 ): RootActionRuntime {
     val songMenuActions = rememberRootSongMenuActions(
         playlists = appState.playlists,
+        offline = libraryDependencies.offlineTrackActions,
         songsById = derivedState.songsById,
         albumsById = derivedState.albumsById,
         playbackManager = playback,

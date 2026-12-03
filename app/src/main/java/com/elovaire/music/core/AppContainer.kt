@@ -94,6 +94,9 @@ class AppContainer internal constructor(
         },
     )
     internal fun offlineNetworkRegistry() = services.offlineNetworkRegistry()
+    internal fun observeOfflineTrack(uri: android.net.Uri) = services.observeOfflineTrack(uri)
+    internal suspend fun pauseOfflineDownload(itemKey: String) = services.pauseOfflineDownload(itemKey)
+    internal suspend fun retryOfflineDownload(itemKey: String) = services.retryOfflineDownload(itemKey)
     internal suspend fun queueOfflineDownload(sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String) =
         services.queueOfflineDownload(sourceId, path, songId, ownerKind, ownerId)
     internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String) =

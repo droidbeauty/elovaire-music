@@ -36,6 +36,7 @@ internal const val AUDIOBOOK_SETTINGS_ROUTE = "audiobook_settings"
 internal const val SETTINGS_ROUTE = "settings"
 internal const val MANAGE_PLAYLISTS_ROUTE = "manage_playlists"
 internal const val LIBRARY_FOLDERS_ROUTE = "library_folders"
+internal const val SERVER_SETTINGS_ROUTE = "server_settings"
 internal const val NOW_PLAYING_BAR_STYLE_ROUTE = "now_playing_bar_style"
 internal const val HOME_LAYOUT_ROUTE = "home_layout"
 internal const val SMART_PLAYLIST_SETTINGS_ROUTE = "smart_playlist_settings"
@@ -81,6 +82,7 @@ internal object RootRouteRegistry {
     const val SETTINGS = SETTINGS_ROUTE
     const val MANAGE_PLAYLISTS = MANAGE_PLAYLISTS_ROUTE
     const val LIBRARY_FOLDERS = LIBRARY_FOLDERS_ROUTE
+    const val SERVER_SETTINGS = SERVER_SETTINGS_ROUTE
     const val NOW_PLAYING_BAR_STYLE = NOW_PLAYING_BAR_STYLE_ROUTE
     const val HOME_LAYOUT = HOME_LAYOUT_ROUTE
     const val SMART_PLAYLIST_SETTINGS = SMART_PLAYLIST_SETTINGS_ROUTE
@@ -113,6 +115,7 @@ internal object RootRouteRegistry {
         SETTINGS,
         MANAGE_PLAYLISTS,
         LIBRARY_FOLDERS,
+        SERVER_SETTINGS,
         NOW_PLAYING_BAR_STYLE,
         HOME_LAYOUT,
         SMART_PLAYLIST_SETTINGS,
@@ -310,6 +313,7 @@ internal object ElovaireNavigationTransitions {
             SETTINGS_ROUTE,
             MANAGE_PLAYLISTS_ROUTE,
             LIBRARY_FOLDERS_ROUTE,
+            SERVER_SETTINGS_ROUTE,
             NOW_PLAYING_BAR_STYLE_ROUTE,
             HOME_LAYOUT_ROUTE,
             AUDIOBOOK_SETTINGS_ROUTE,

@@ -761,13 +761,14 @@ internal fun AlbumScreen(
             }
             val albumHeaderState = rememberUpdatedState(albumHeader)
             val movableAlbumHeader = remember { androidx.compose.runtime.movableContentOf { albumHeaderState.value() } }
+            val albumSummaryScrollState = rememberScrollState()
             Row(modifier = Modifier.fillMaxSize()) {
                 if (wideAlbumLayout) {
                     Column(
                         modifier = Modifier
                             .width(headerWidth)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(albumSummaryScrollState)
                             .padding(
                                 start = 20.dp,
                                 end = 20.dp,

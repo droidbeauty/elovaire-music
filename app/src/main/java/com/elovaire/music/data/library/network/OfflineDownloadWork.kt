@@ -21,6 +21,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** A bounded attempt: WorkManager can resume the durable checkpoint in another attempt. */
 class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -31,6 +33,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         val app = applicationContext as ElovaireApp
         var database: ElovaireDatabase? = null
         var transferStarted = false
+        var transferFinished = false
         return try {
             // AppContainer owns the single registry and therefore shares admission with playback.
             val registry = withContext(Dispatchers.Main.immediate) { app.container.offlineNetworkRegistry() }
@@ -44,6 +47,8 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             transferStarted = true
             val completed = withTimeoutOrNull(ATTEMPT_TIMEOUT_MS) {
                 engine.transfer(itemKey, requestId)
+                transferFinished = true
+                enqueueOfflineFileReconciliation(applicationContext).result.get()
                 true
             } ?: false
             if (completed) Result.success() else Result.retry()
@@ -51,7 +56,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             throw cancelled
         } catch (failure: Exception) {
             app.diagnosticsRuntime.recordWorkerFailure("offline-download", failure)
-            if (!transferStarted || classifyOfflineTransferFailure(failure).state == OfflineDownloadState.RetryableFailure) {
+            if (!transferStarted || transferFinished || classifyOfflineTransferFailure(failure).state == OfflineDownloadState.RetryableFailure) {
                 Result.retry()
             } else {
                 Result.failure()
@@ -72,6 +77,9 @@ internal object OfflineDownloadWork {
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             uniqueName(itemKey, requestId), ExistingWorkPolicy.KEEP, request(itemKey, requestId),
         )
+
+    fun cancel(context: Context, itemKey: String, requestId: String): Operation =
+        WorkManager.getInstance(context.applicationContext).cancelUniqueWork(uniqueName(itemKey, requestId))
 
     internal fun request(itemKey: String, requestId: String): OneTimeWorkRequest {
         require(validOfflineWorkIdentity(itemKey, requestId))
@@ -132,3 +140,68 @@ internal object OfflineRemovalWork {
             .enqueueUniqueWork("offline-removal-$itemKey-$requestId", ExistingWorkPolicy.KEEP, request)
     }
 }
+
+/** Durable, bounded dispatcher for removals marked during source mutations. */
+class OfflineRemovalSweepWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        var database: ElovaireDatabase? = null
+        return try {
+            database = ElovaireDatabase.create(applicationContext)
+            withContext(Dispatchers.IO) {
+                var after = ""
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val page = database.offlineDownloadDao().pendingRemovals(after)
+                    if (page.isEmpty()) break
+                    page.forEach { removal ->
+                        currentCoroutineContext().ensureActive()
+                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).result.get()
+                    }
+                    after = page.last().itemKey
+                }
+            }
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-removal-sweep", failure)
+            Result.retry()
+        } finally {
+            database?.close()
+        }
+    }
+}
+
+internal fun enqueueOfflineRemovalSweep(context: Context): Operation =
+    WorkManager.getInstance(context.applicationContext)
+        .enqueue(OneTimeWorkRequestBuilder<OfflineRemovalSweepWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.SECONDS)
+            .build())
+
+/** Retries if a superseded snapshot is still held by a playback reader. */
+class OfflineFileReconciliationWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        var database: ElovaireDatabase? = null
+        return try {
+            database = ElovaireDatabase.create(applicationContext)
+            val complete = withContext(Dispatchers.IO) {
+                OfflineFileReconciler(database.offlineDownloadDao(), File(applicationContext.filesDir, "remote-offline-v1"))
+                    .reconcile()
+            }
+            if (complete) Result.success() else Result.retry()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-file-reconciliation", failure)
+            Result.retry()
+        } finally {
+            database?.close()
+        }
+    }
+}
+
+internal fun enqueueOfflineFileReconciliation(context: Context): Operation =
+    WorkManager.getInstance(context.applicationContext)
+        .enqueue(OneTimeWorkRequestBuilder<OfflineFileReconciliationWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.SECONDS)
+            .build())

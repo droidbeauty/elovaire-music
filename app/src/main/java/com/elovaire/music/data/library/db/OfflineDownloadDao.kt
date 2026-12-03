@@ -1,18 +1,39 @@
 package elovaire.music.droidbeauty.app.data.library.db
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 
 internal data class OfflinePublishResult(val published: Boolean, val previousFileName: String?)
+internal data class OfflinePinRemovalResult(val removed: Boolean, val cleanupRequestId: String?)
+
+internal data class OfflineTrackRecord(
+    @Embedded val media: OfflineMediaEntity,
+    val downloadState: String?,
+    val transferBytes: Long?,
+    val transferTotal: Long?,
+    val transferFailure: String?,
+    val explicitlyPinned: Boolean,
+    val pinCount: Int,
+)
 
 @Dao
 internal interface OfflineDownloadDao {
     @Query("SELECT * FROM offline_media WHERE itemKey = :itemKey")
     suspend fun media(itemKey: String): OfflineMediaEntity?
+
+    @Query("SELECT m.*, d.state AS downloadState, d.downloadedBytes AS transferBytes, " +
+        "d.totalBytes AS transferTotal, d.failureKind AS transferFailure, " +
+        "EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = m.itemKey " +
+        "AND p.ownerKind = 'track' AND p.ownerId = 'explicit') AS explicitlyPinned, " +
+        "(SELECT COUNT(*) FROM offline_pins p WHERE p.itemKey = m.itemKey) AS pinCount " +
+        "FROM offline_media m LEFT JOIN offline_downloads d ON d.itemKey = m.itemKey WHERE m.itemKey = :itemKey")
+    fun observeTrack(itemKey: String): Flow<OfflineTrackRecord?>
 
     @Query("SELECT * FROM offline_media WHERE itemKey = :itemKey AND fileName IS NOT NULL " +
         "AND sizeBytes IS NOT NULL AND sha256 IS NOT NULL AND revisionKey IS NOT NULL " +
@@ -31,6 +52,22 @@ internal interface OfflineDownloadDao {
     @Query("SELECT * FROM offline_downloads WHERE itemKey > :afterItemKey AND state = 'Removing' " +
         "ORDER BY itemKey LIMIT 128")
     suspend fun pendingRemovals(afterItemKey: String): List<OfflineDownloadEntity>
+
+    @Query("DELETE FROM offline_pins WHERE itemKey IN (SELECT itemKey FROM offline_media " +
+        "WHERE sourceId = :sourceId AND (:keepScope IS NULL OR sourceScope != :keepScope))")
+    suspend fun deleteObsoleteSourcePins(sourceId: String, keepScope: String?): Int
+
+    @Query("UPDATE offline_downloads SET state = 'Removing' WHERE itemKey IN " +
+        "(SELECT itemKey FROM offline_media WHERE sourceId = :sourceId " +
+        "AND (:keepScope IS NULL OR sourceScope != :keepScope)) " +
+        "AND NOT EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey)")
+    suspend fun markObsoleteSourceRemoving(sourceId: String, keepScope: String?): Int
+
+    @Transaction
+    suspend fun removeObsoleteSourcePins(sourceId: String, keepScope: String?): Int {
+        deleteObsoleteSourcePins(sourceId, keepScope)
+        return markObsoleteSourceRemoving(sourceId, keepScope)
+    }
 
     @Query("SELECT COUNT(*) FROM offline_pins WHERE itemKey = :itemKey")
     suspend fun pinCount(itemKey: String): Int
@@ -56,6 +93,10 @@ internal interface OfflineDownloadDao {
         "WHERE itemKey = :itemKey AND state = 'Complete' AND :requestId != '' AND requestId != :requestId " +
         "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
     suspend fun queueRefresh(itemKey: String, requestId: String): Int
+
+    @Query("SELECT stageName FROM offline_downloads WHERE stageName IN (:stageNames) " +
+        "UNION ALL SELECT fileName FROM offline_media WHERE fileName IN (:mediaNames)")
+    suspend fun referencedOfflineFiles(stageNames: List<String>, mediaNames: List<String>): List<String>
 
     @Transaction
     suspend fun enqueue(media: OfflineMediaEntity, pin: OfflinePinEntity, requestId: String) {
@@ -98,6 +139,12 @@ internal interface OfflineDownloadDao {
     @Query("UPDATE offline_downloads SET state = 'Paused' WHERE itemKey = :itemKey AND " +
         "state IN ('Queued', 'Downloading', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed')")
     suspend fun pause(itemKey: String): Int
+
+    @Transaction
+    suspend fun pauseAndGetRequest(itemKey: String): String? {
+        if (pause(itemKey) != 1) return null
+        return checkNotNull(download(itemKey)).requestId
+    }
 
     @Query("UPDATE offline_downloads SET requestId = :newRequestId, state = 'Queued', failureKind = NULL " +
         "WHERE itemKey = :itemKey AND requestId != :newRequestId AND :newRequestId != '' " +
@@ -164,6 +211,13 @@ internal interface OfflineDownloadDao {
         "AND EXISTS (SELECT 1 FROM offline_downloads WHERE itemKey = :itemKey AND state = 'Removing') " +
         "AND NOT EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
     suspend fun deleteUnpinned(itemKey: String): Int
+
+    @Transaction
+    suspend fun removePinWithResult(itemKey: String, ownerKind: String, ownerId: String): OfflinePinRemovalResult {
+        if (deletePin(itemKey, ownerKind, ownerId) == 0) return OfflinePinRemovalResult(false, null)
+        val lastPinRemoved = markRemovingIfUnpinned(itemKey) == 1
+        return OfflinePinRemovalResult(true, if (lastPinRemoved) checkNotNull(download(itemKey)).requestId else null)
+    }
 
     @Transaction
     suspend fun removePinAndGetRequest(itemKey: String, ownerKind: String, ownerId: String): String? {
