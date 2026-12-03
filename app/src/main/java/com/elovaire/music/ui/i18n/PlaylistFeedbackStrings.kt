@@ -140,48 +140,52 @@ private fun playlistUserDataStoreClosed(language: AppLanguage): String = when (l
     AppLanguage.Urdu -> UrduTranslations.playlistFeedback_playlistUserDataStoreClosed_1
 }
 
-internal fun playlistUserDataStoreFailure(language: AppLanguage): String = when (language) {
-    AppLanguage.Albanian -> AlbanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Bengali -> BengaliTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Bosnian -> BosnianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Bulgarian -> BulgarianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Catalan -> CatalanTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Croatian -> CroatianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Czech -> CzechTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Danish -> DanishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Dutch -> DutchTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.English -> EnglishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Estonian -> EstonianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Finnish -> FinnishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.French -> FrenchTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.German -> GermanTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Greek -> GreekTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Hindi -> HindiTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Hungarian -> HungarianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Indonesian -> IndonesianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Italian -> ItalianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Japanese -> JapaneseTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Korean -> KoreanTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Latvian -> LatvianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Lithuanian -> LithuanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Macedonian -> MacedonianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Malay -> MalayTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Norwegian -> NorwegianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Polish -> PolishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Portuguese -> PortugueseTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Punjabi -> PunjabiTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Romanian -> RomanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Russian -> RussianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Serbian -> SerbianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Slovak -> SlovakTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Slovenian -> SlovenianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Spanish -> SpanishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Swedish -> SwedishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Thai -> ThaiTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Ukrainian -> UkrainianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
-    AppLanguage.Urdu -> UrduTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+private val playlistUserDataStoreFailureProvider: (AppLanguage) -> String = { language ->
+    when (language) {
+        AppLanguage.Albanian -> AlbanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Bengali -> BengaliTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Bosnian -> BosnianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Bulgarian -> BulgarianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Catalan -> CatalanTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Croatian -> CroatianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Czech -> CzechTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Danish -> DanishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Dutch -> DutchTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.English -> EnglishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Estonian -> EstonianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Finnish -> FinnishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.French -> FrenchTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.German -> GermanTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Greek -> GreekTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Hindi -> HindiTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Hungarian -> HungarianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Indonesian -> IndonesianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Italian -> ItalianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Japanese -> JapaneseTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Korean -> KoreanTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Latvian -> LatvianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Lithuanian -> LithuanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Macedonian -> MacedonianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Malay -> MalayTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Norwegian -> NorwegianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Polish -> PolishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Portuguese -> PortugueseTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Punjabi -> PunjabiTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Romanian -> RomanianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Russian -> RussianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Serbian -> SerbianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Slovak -> SlovakTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Slovenian -> SlovenianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Spanish -> SpanishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Swedish -> SwedishTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Thai -> ThaiTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Ukrainian -> UkrainianTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+        AppLanguage.Urdu -> UrduTranslations.playlistFeedback_playlistUserDataStoreFailure_1
+    }
 }
+
+internal fun playlistUserDataStoreFailure(language: AppLanguage): String = playlistUserDataStoreFailureProvider(language)
 
 private fun playlistUserDataOperationFailure(language: AppLanguage): String = when (language) {
     AppLanguage.Albanian -> AlbanianTranslations.playlistFeedback_playlistUserDataOperationFailure_1

@@ -210,10 +210,12 @@ internal class WebDavNetworkFileSystem(
                 else -> throw IOException("WebDAV media request returned unsupported HTTP $status")
             }
             val etag = connection.getHeaderField("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
-            if (expected != null && (status != HttpURLConnection.HTTP_PARTIAL ||
-                    etag != expected.etag || totalLength != expected.totalLength ||
-                    expected.resourceUrl == null || connection.url.toExternalForm() != expected.resourceUrl)) {
-                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
+            if (expected != null) {
+                if (status != HttpURLConnection.HTTP_PARTIAL || etag != expected.etag ||
+                    totalLength != expected.totalLength || expected.resourceUrl == null ||
+                    connection.url.toExternalForm() != expected.resourceUrl) {
+                    throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
+                }
             }
             val revision = if (etag != null && totalLength != null) NetworkWebDavRevision(etag, totalLength, connection.url.toExternalForm()) else null
             val activeRequest = resourceTracker.acquire(BackendResourceKind.ActiveWebDavRequest)
@@ -501,10 +503,9 @@ internal class WebDavNetworkFileSystem(
         val baseOrigin = URL(source.server)
         if (
             !resolved.protocol.equals("https", true) ||
-            resolved.userInfo != null || resolved.query != null || resolved.ref != null ||
-            !resolved.host.equals(baseOrigin.host, true) ||
-            effectivePort(resolved) != effectivePort(baseOrigin)
+            resolved.userInfo != null || resolved.query != null || resolved.ref != null
         ) return null
+        if (!resolved.host.equals(baseOrigin.host, true) || effectivePort(resolved) != effectivePort(baseOrigin)) return null
         val basePath = java.net.URI(source.server).rawPath.orEmpty()
             .let(NetworkPathPolicy::decodeUriPath)
             ?.trimEnd('/')

@@ -293,11 +293,7 @@ internal class PlaybackQueueController(
         }
         val previousCurrentSong = state.queue.getOrNull(currentIndex)
         val refreshedCurrentSong = refreshedQueue.getOrNull(currentIndex)
-        val refreshedSourceLabel = when {
-            state.sourcePlaylistId != null -> state.sourceLabel
-            state.sourceLabel == previousCurrentSong?.album -> refreshedCurrentSong?.album
-            else -> state.sourceLabel
-        }
+        val refreshedSourceLabel = refreshedSourceLabel(state, previousCurrentSong, refreshedCurrentSong)
         runtime.publishState(
             state.copy(
                 queue = refreshedQueue,
@@ -330,18 +326,7 @@ internal class PlaybackQueueController(
         val currentWasRemoved = oldCurrentIndex in reconciliation.removedOriginalIndices
         val shouldKeepPlaying = state.transportShowsPause || player.isPlaying || player.playWhenReady
 
-        val removedIndices = reconciliation.removedOriginalIndices
-        if (
-            !currentWasRemoved &&
-            player.currentMediaItemIndex.let { it in state.queue.indices && it !in removedIndices }
-        ) {
-            val mediaItemCount = player.mediaItemCount
-            player.removeConsecutiveMediaItems(removedIndices.takeWhile { it < mediaItemCount })
-        } else {
-            removedIndices.asReversed().forEach { index ->
-                if (index < player.mediaItemCount) player.removeMediaItem(index)
-            }
-        }
+        removeReconciledMediaItems(player, state.queue.size, reconciliation.removedOriginalIndices, currentWasRemoved)
         if (reconciliation.queue.isEmpty()) {
             runtime.stopAndClearQueue()
             return
@@ -358,24 +343,12 @@ internal class PlaybackQueueController(
             }
         }
 
-        val newCurrentIndex = if (!currentWasRemoved) {
-            reconciliation.retainedOriginalIndices.indexOf(oldCurrentIndex)
-                .takeIf { it >= 0 }
-                ?: player.currentMediaItemIndex
-        } else {
-            reconciliation.retainedOriginalIndices.indexOfFirst { it > oldCurrentIndex }
-                .takeIf { it >= 0 }
-                ?: reconciliation.queue.lastIndex
-        }.coerceIn(reconciliation.queue.indices)
+        val newCurrentIndex = reconciledCurrentIndex(reconciliation, oldCurrentIndex, player, currentWasRemoved)
         if (currentWasRemoved) {
             player.seekToDefaultPosition(newCurrentIndex)
         }
         val refreshedCurrentSong = reconciliation.queue.getOrNull(newCurrentIndex)
-        val refreshedSourceLabel = when {
-            state.sourcePlaylistId != null -> state.sourceLabel
-            state.sourceLabel == oldCurrentSong?.album -> refreshedCurrentSong?.album
-            else -> state.sourceLabel
-        }
+        val refreshedSourceLabel = refreshedSourceLabel(state, oldCurrentSong, refreshedCurrentSong)
         runtime.publishState(
             state.copy(
                 queue = reconciliation.queue,
@@ -395,6 +368,41 @@ internal class PlaybackQueueController(
         runtime.updateState()
     }
 }
+
+private fun refreshedSourceLabel(state: PlaybackUiState, previousSong: Song?, refreshedSong: Song?): String? = when {
+    state.sourcePlaylistId != null -> state.sourceLabel
+    state.sourceLabel == previousSong?.album -> refreshedSong?.album
+    else -> state.sourceLabel
+}
+
+private fun removeReconciledMediaItems(player: Player, queueSize: Int, removedIndices: List<Int>, currentWasRemoved: Boolean) {
+    if (
+        !currentWasRemoved &&
+        player.currentMediaItemIndex.let { it in 0 until queueSize && it !in removedIndices }
+    ) {
+        val mediaItemCount = player.mediaItemCount
+        player.removeConsecutiveMediaItems(removedIndices.takeWhile { it < mediaItemCount })
+    } else {
+        removedIndices.asReversed().forEach { index ->
+            if (index < player.mediaItemCount) player.removeMediaItem(index)
+        }
+    }
+}
+
+private fun reconciledCurrentIndex(
+    reconciliation: PlaybackQueueReconciliation,
+    oldCurrentIndex: Int,
+    player: Player,
+    currentWasRemoved: Boolean,
+): Int = if (!currentWasRemoved) {
+    reconciliation.retainedOriginalIndices.indexOf(oldCurrentIndex)
+        .takeIf { it >= 0 }
+        ?: player.currentMediaItemIndex
+} else {
+    reconciliation.retainedOriginalIndices.indexOfFirst { it > oldCurrentIndex }
+        .takeIf { it >= 0 }
+        ?: reconciliation.queue.lastIndex
+}.coerceIn(reconciliation.queue.indices)
 
 internal fun List<Song>.safeStartIndex(startIndex: Int): Int = startIndex.coerceIn(indices)
 

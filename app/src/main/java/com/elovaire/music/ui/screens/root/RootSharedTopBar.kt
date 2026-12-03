@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -95,6 +99,8 @@ internal sealed interface SharedTopBarSpec {
         val onBack: () -> Unit,
         val centeredTitle: Boolean = false,
         val actions: List<TopBarActionSpec> = emptyList(),
+        val mirrorBackInRtl: Boolean = false,
+        val compactTitleLineHeight: Boolean = false,
     ) : SharedTopBarSpec
 
     data class Detail(
@@ -280,8 +286,11 @@ internal fun PinnedBackTopBar(
     modifier: Modifier = Modifier,
     centeredTitle: Boolean = false,
     actions: List<TopBarActionSpec> = emptyList(),
+    mirrorBackInRtl: Boolean = false,
+    compactTitleLineHeight: Boolean = false,
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val mirrorBack = mirrorBackInRtl && LocalLayoutDirection.current == LayoutDirection.Rtl
     val useSharedBackdrop = LocalUseSharedTopBarBackdrop.current
     if (useSharedBackdrop && !LocalRenderSharedTopBarContent.current) {
         RegisterSharedTopBar(
@@ -290,6 +299,8 @@ internal fun PinnedBackTopBar(
                 onBack = onBack,
                 centeredTitle = centeredTitle,
                 actions = actions,
+                mirrorBackInRtl = mirrorBackInRtl,
+                compactTitleLineHeight = compactTitleLineHeight,
             ),
         )
         return
@@ -317,7 +328,7 @@ internal fun PinnedBackTopBar(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp)
-                    .height(40.dp),
+                    .then(if (compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
             ) {
                 HeaderIconButton(
                     iconResId = R.drawable.ic_lucide_chevron_left,
@@ -326,11 +337,13 @@ internal fun PinnedBackTopBar(
                     onClick = onBack,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .zIndex(1f),
+                        .zIndex(1f)
+                        .then(if (mirrorBack) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
                 )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f)),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
+                        lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -359,18 +372,20 @@ internal fun PinnedBackTopBar(
                     contentDescription = navigationAccessibilityCopy(LocalAppLanguage.current).back,
                     showBackground = false,
                     onClick = onBack,
-                    modifier = Modifier.zIndex(1f),
+                    modifier = Modifier.zIndex(1f)
+                        .then(if (mirrorBack) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
                 )
                 Box(
                     modifier = Modifier
                         .zIndex(1f)
                         .weight(1f)
-                        .height(40.dp),
+                        .then(if (compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f)),
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
+                            lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -443,6 +458,8 @@ internal fun SharedTopBarOverlay(
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
     val language = LocalAppLanguage.current
+    val mirrorSharedBack = (spec as? SharedTopBarSpec.Back)?.mirrorBackInRtl == true &&
+        LocalLayoutDirection.current == LayoutDirection.Rtl
     val copy = remember(language) { rootUiCopy(language) }
     val currentSpec by rememberUpdatedState(spec)
     Box(
@@ -536,7 +553,7 @@ internal fun SharedTopBarOverlay(
                                 .fillMaxWidth()
                                 .statusBarsPadding()
                                 .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp)
-                                .height(40.dp),
+                                .then(if (currentSpec.compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -553,7 +570,8 @@ internal fun SharedTopBarOverlay(
                                 ) { currentTitle ->
                                     Text(
                                         text = currentTitle,
-                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f)),
+                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
+                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -579,7 +597,7 @@ internal fun SharedTopBarOverlay(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(40.dp),
+                                    .then(if (currentSpec.compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 ElovaireAnimatedContent(
@@ -591,7 +609,8 @@ internal fun SharedTopBarOverlay(
                                 ) { currentTitle ->
                                     Text(
                                         text = currentTitle,
-                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f)),
+                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
+                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -666,6 +685,7 @@ internal fun SharedTopBarOverlay(
                 contentDescription = navigationAccessibilityCopy(language).back,
                 enabled = spec !is SharedTopBarSpec.Unified,
                 showBackground = false,
+                modifier = if (mirrorSharedBack) Modifier.graphicsLayer { scaleX = -1f } else Modifier,
                 onClick = {
                     when (val latest = currentSpec) {
                         is SharedTopBarSpec.Back -> latest.onBack()

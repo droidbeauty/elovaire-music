@@ -66,6 +66,8 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
     val sizes = remember(sizeMiB) { (listOf(64, 128, 256, 512, 1024, 2048, 4096) + sizeMiB).distinct().sorted() }
     val listState = rememberElovaireLazyListState("server_settings")
     val context = LocalContext.current
+    val navigationInset = navigationBarInsetDp()
+    val topInset = topBarOccupiedHeight()
     val model: ServerSettingsViewModel = viewModel(factory = remember(actions) { ServerSettingsViewModel.factory(actions) })
     val cacheState by model.cacheState.collectAsStateWithLifecycle()
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -73,9 +75,10 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
+            modifier = Modifier.fillMaxSize().padding(top = topInset, bottom = navigationInset)
+                .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.sectionVerticalGap,
+                top = ElovaireSpacing.sectionVerticalGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + ElovaireSpacing.scrollTailPadding),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
@@ -91,6 +94,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                         Text(formattedSize, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
                         SteppedSlider(selectedIndex = sizes.indexOf(sizeMiB), stepCount = sizes.size,
                             onSelectedIndexChanged = { actions.setCacheSizeMiB(sizes[it]) },
+                            mirrorTouchInRtl = true,
                             modifier = Modifier.semantics {
                                 contentDescription = copy.size
                                 stateDescription = formattedSize
@@ -114,9 +118,10 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                 }
             }
         }
-        PinnedBackTopBar(title = copy.title, onBack = onBack, modifier = Modifier.align(Alignment.TopCenter))
-        FastScrollbar(state = listState, topInset = topBarOccupiedHeight() + ElovaireSpacing.sectionVerticalGap,
-            bottomInset = bottomPadding + buttonNavigationScrollBoost())
+        PinnedBackTopBar(title = copy.title, onBack = onBack, modifier = Modifier.align(Alignment.TopCenter),
+            mirrorBackInRtl = true, compactTitleLineHeight = true)
+        FastScrollbar(state = listState, topInset = topInset + ElovaireSpacing.sectionVerticalGap,
+            bottomInset = bottomPadding + buttonNavigationScrollBoost() + navigationInset)
     }
 
     if (confirmClear) Dialog(onDismissRequest = { confirmClear = false }) {

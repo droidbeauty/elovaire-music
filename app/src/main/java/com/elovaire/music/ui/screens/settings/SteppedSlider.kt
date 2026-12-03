@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.theme.InkText
@@ -48,12 +50,14 @@ internal fun SteppedSlider(
     stepCount: Int,
     onSelectedIndexChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    mirrorTouchInRtl: Boolean = false,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val currentOnSelectedIndexChanged by rememberUpdatedState(onSelectedIndexChanged)
     val currentSelectedIndex = rememberUpdatedState(selectedIndex)
     val safeStepCount = stepCount.coerceAtLeast(2)
     val maxIndex = safeStepCount - 1
+    val reverseTouch = mirrorTouchInRtl && LocalLayoutDirection.current == LayoutDirection.Rtl
     val safeSelectedIndex = selectedIndex.coerceIn(0, maxIndex)
     val knobSize = 20.dp
     val lineColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
@@ -116,13 +120,14 @@ internal fun SteppedSlider(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(maxWidthPx, maxIndex) {
+                .pointerInput(maxWidthPx, maxIndex, reverseTouch) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastReportedIndex = currentSelectedIndex.value
                         fun updateFromPointer(xPosition: Float) {
                             if (maxWidthPx <= 0f) return
-                            val clampedX = xPosition.coerceIn(0f, maxWidthPx)
+                            val physicalX = xPosition.coerceIn(0f, maxWidthPx)
+                            val clampedX = if (reverseTouch) maxWidthPx - physicalX else physicalX
                             updateFromPosition(clampedX)
                             val targetIndex = stepCenters
                                 .withIndex()

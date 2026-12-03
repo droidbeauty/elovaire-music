@@ -786,7 +786,7 @@ internal fun safeSmbRevision(
     deletePending: Boolean,
     directory: Boolean,
 ): NetworkSmbRevision? {
-    if (fileId == 0L || creationTime <= 0L || writeTime <= 0L || changeTime <= 0L ||
-        totalLength < 0L || deletePending || directory) return null
+    if (fileId == 0L || creationTime <= 0L || writeTime <= 0L || changeTime <= 0L) return null
+    if (totalLength < 0L || deletePending || directory) return null
     return NetworkSmbRevision(fileId, creationTime, writeTime, changeTime, totalLength)
 }

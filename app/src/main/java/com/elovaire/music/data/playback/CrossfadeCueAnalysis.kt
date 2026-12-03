@@ -663,11 +663,10 @@ internal class CrossfadeCueAnalyzer(
         }
         val info = MediaCodec.BufferInfo()
         var outputFormat = inputFormat
-        var inputEnded = false
+        val inputState = CompressedInputState()
         var outputEnded = false
         val deadline = clock.elapsedTimeMs() + MAX_DECODE_WALL_TIME_MS
         var accumulator: PcmEnvelopeAccumulator? = null
-        var firstInputSampleTimeUs: Long? = null
         var firstOutputTimeUs: Long? = null
         var lastOutputTimeUs: Long? = null
         try {
@@ -682,47 +681,8 @@ internal class CrossfadeCueAnalyzer(
                 if (clock.elapsedTimeMs() > deadline) {
                     throw CrossfadeDecodeFailure("decoder_timeout")
                 }
-                if (!inputEnded) {
-                    val inputIndex = codec.dequeueInputBuffer(CODEC_TIMEOUT_US)
-                    if (inputIndex >= 0) {
-                        val inputBuffer = codec.getInputBuffer(inputIndex)
-                            ?: throw CrossfadeDecodeFailure("missing_decoder_input_buffer")
-                        inputBuffer.clear()
-                        val size = extractor.readSampleData(inputBuffer, 0)
-                        if (size < 0) {
-                            codec.queueInputBuffer(
-                                inputIndex,
-                                0,
-                                0,
-                                0L,
-                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
-                            )
-                            inputEnded = true
-                        } else {
-                            val timeUs = extractor.sampleTime.takeIf { it >= 0L } ?: startUs
-                            if (firstInputSampleTimeUs == null) firstInputSampleTimeUs = timeUs
-                            if (timeUs >= endUs) {
-                                codec.queueInputBuffer(
-                                    inputIndex,
-                                    0,
-                                    0,
-                                    timeUs,
-                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM,
-                                )
-                                inputEnded = true
-                            } else {
-                                val hasMoreSamples = extractor.advance()
-                                codec.queueInputBuffer(
-                                    inputIndex,
-                                    0,
-                                    size,
-                                    timeUs,
-                                    if (hasMoreSamples) 0 else MediaCodec.BUFFER_FLAG_END_OF_STREAM,
-                                )
-                                if (!hasMoreSamples) inputEnded = true
-                            }
-                        }
-                    }
+                if (!inputState.ended) {
+                    feedCompressedInput(codec, extractor, startUs, endUs, inputState)
                 }
 
                 when (val outputIndex = codec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)) {
@@ -765,7 +725,7 @@ internal class CrossfadeCueAnalyzer(
                 requestedEndMs = endUs / 1_000L,
                 windows = windows,
                 decodedFrameCount = decodedAccumulator.decodedFrameCount,
-                firstExtractorSampleTimeUs = firstInputSampleTimeUs,
+                firstExtractorSampleTimeUs = inputState.firstSampleTimeUs,
                 firstDecoderOutputTimeUs = firstOutputTimeUs,
                 lastDecoderOutputTimeUs = lastOutputTimeUs,
                 inputMime = mimeType,
@@ -778,6 +738,47 @@ internal class CrossfadeCueAnalyzer(
         } finally {
             runCatching { codec.stop() }
             runCatching { codec.release() }
+        }
+    }
+
+    private class CompressedInputState {
+        var ended = false
+        var firstSampleTimeUs: Long? = null
+    }
+
+    private fun feedCompressedInput(
+        codec: MediaCodec,
+        extractor: MediaExtractor,
+        startUs: Long,
+        endUs: Long,
+        state: CompressedInputState,
+    ) {
+        val inputIndex = codec.dequeueInputBuffer(CODEC_TIMEOUT_US)
+        if (inputIndex < 0) return
+        val inputBuffer = codec.getInputBuffer(inputIndex)
+            ?: throw CrossfadeDecodeFailure("missing_decoder_input_buffer")
+        inputBuffer.clear()
+        val size = extractor.readSampleData(inputBuffer, 0)
+        if (size < 0) {
+            codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            state.ended = true
+            return
+        }
+        val timeUs = extractor.sampleTime.takeIf { it >= 0L } ?: startUs
+        if (state.firstSampleTimeUs == null) state.firstSampleTimeUs = timeUs
+        if (timeUs >= endUs) {
+            codec.queueInputBuffer(inputIndex, 0, 0, timeUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            state.ended = true
+        } else {
+            val hasMoreSamples = extractor.advance()
+            codec.queueInputBuffer(
+                inputIndex,
+                0,
+                size,
+                timeUs,
+                if (hasMoreSamples) 0 else MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+            )
+            if (!hasMoreSamples) state.ended = true
         }
     }
 

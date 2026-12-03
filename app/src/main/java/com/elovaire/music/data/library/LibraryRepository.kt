@@ -281,13 +281,7 @@ internal class LibraryRepository internal constructor(
                 if (cachedSnapshot != null && cacheMatchesCurrentFilter) {
                     val (cachedContent, cachedSnapshotNeedsMetadata) = withContext(defaultDispatcher) {
                         scanner.primeMetadataCache(cachedSnapshot.snapshot.songs)
-                        val needsMetadata = cachedSnapshot.snapshot.songs.any { song ->
-                            !song.metadataResolved ||
-                                song.releaseYear == null ||
-                                song.qualityNeedsEnrichment() ||
-                                song.genre.isBlank() ||
-                                song.genre == "Unknown Genre"
-                        }
+                        val needsMetadata = cachedSongsNeedMetadata(cachedSnapshot.snapshot.songs)
                         snapshotPublisher.stateForSnapshot(
                             snapshot = cachedSnapshot.snapshot,
                             removingSongIds = emptySet(),
@@ -1340,6 +1334,14 @@ internal fun deletionFailures(songs: List<Song>, songIds: Set<Long>): List<Libra
             reason = "The file is still present after deletion.",
         )
     }
+}
+
+private fun cachedSongsNeedMetadata(songs: List<Song>): Boolean = songs.any { song ->
+    !song.metadataResolved ||
+        song.releaseYear == null ||
+        song.qualityNeedsEnrichment() ||
+        song.genre.isBlank() ||
+        song.genre == "Unknown Genre"
 }
 
 private fun songsVisibleAfterDeletionMarkers(
