@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="elovaire.music.securityfixture.tool"
+    android:versionCode="1"
+    android:versionName="1">
+    <application android:hasCode="false" android:label="Elovaire security test fixture" />
+</manifest>

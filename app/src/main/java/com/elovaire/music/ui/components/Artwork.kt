@@ -53,6 +53,7 @@ import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkGradientCache
 import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
+import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
 import elovaire.music.droidbeauty.app.data.artwork.invalidateArtworkCaches as invalidateDataArtworkCaches
 import elovaire.music.droidbeauty.app.data.artwork.loadArtworkBitmapAwaitingAdmission
 import elovaire.music.droidbeauty.app.data.artwork.normalizeArtworkRequestSize
@@ -177,8 +178,9 @@ fun rememberArtworkBitmap(
         targetPx = normalizedSize,
         purpose = artworkPurposeForSize(normalizedSize),
     )
-    val cachedImage = requestKey?.let { ArtworkBitmapCache[it.cacheKey]?.asImageBitmap() }
-    val fallbackImage = if (cachedImage == null) requestKey?.let {
+    val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
+    val cachedImage = if (serverArtwork) null else requestKey?.let { ArtworkBitmapCache[it.cacheKey]?.asImageBitmap() }
+    val fallbackImage = if (!serverArtwork && cachedImage == null) requestKey?.let {
         ArtworkBitmapCache.bestForUri(it.uri, it.targetPx, it.purpose)?.asImageBitmap()
     } else null
     return produceState<ImageBitmap?>(
@@ -191,7 +193,7 @@ fun rememberArtworkBitmap(
             value = null
             return@produceState
         }
-        val cached = ArtworkBitmapCache[requestKey.cacheKey]
+        val cached = if (serverArtwork) null else ArtworkBitmapCache[requestKey.cacheKey]
         if (cached != null) {
             value = cached.asImageBitmap()
             return@produceState
@@ -214,8 +216,9 @@ fun rememberArtworkGradient(uri: Uri?): State<List<Color>> {
     val fallbackColor = MaterialTheme.colorScheme.primary
     val foundation = MaterialTheme.colorScheme.background
     val cacheKey = rememberGradientCacheKey(uri, 512, fallbackColor, foundation)
+    val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
     return produceState(
-        initialValue = ArtworkGradientCache.gradient(cacheKey)?.toComposeColors()
+        initialValue = (if (serverArtwork) null else ArtworkGradientCache.gradient(cacheKey))?.toComposeColors()
             ?: defaultArtworkGradient(fallbackColor, foundation),
         key1 = cacheKey,
         key2 = resourceTracker,
@@ -225,7 +228,7 @@ fun rememberArtworkGradient(uri: Uri?): State<List<Color>> {
             value = defaultArtworkGradient(fallbackColor, foundation)
             return@produceState
         }
-        val cached = ArtworkGradientCache.gradient(cacheKey)
+        val cached = if (serverArtwork) null else ArtworkGradientCache.gradient(cacheKey)
         if (cached != null) {
             value = cached.toComposeColors()
             return@produceState
@@ -250,7 +253,8 @@ fun rememberArtworkPaletteAccent(
     val invalidationRevision = ArtworkGradientCache.invalidationRevision.collectAsStateWithLifecycle().value
     val normalizedSize = normalizeArtworkRequestSize(size)
     val cacheKey = rememberPaletteAccentCacheKey(uri, normalizedSize)
-    val cachedAccent = cacheKey?.let { ArtworkGradientCache.accent(it) }
+    val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
+    val cachedAccent = if (serverArtwork) null else cacheKey?.let { ArtworkGradientCache.accent(it) }
     return produceState<Color?>(
         initialValue = cachedAccent?.let(::Color),
         key1 = cacheKey,
@@ -261,7 +265,7 @@ fun rememberArtworkPaletteAccent(
             value = null
             return@produceState
         }
-        val cached = ArtworkGradientCache.accent(cacheKey)
+        val cached = if (serverArtwork) null else ArtworkGradientCache.accent(cacheKey)
         if (cached != null) {
             value = Color(cached)
             return@produceState

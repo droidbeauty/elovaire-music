@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,11 +55,13 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -101,6 +105,7 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.screens.tags.audiobookTagEditorCopy
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 internal fun AudiobookMiniGallery(
@@ -953,12 +958,9 @@ internal fun AudiobookDetailScreen(
     }
     val copy = audiobookCopy(LocalAppLanguage.current)
     val descriptionCopy = audiobookDescriptionCopy(LocalAppLanguage.current)
-    var showDescriptionDialog by remember { mutableStateOf(false) }
+    var showDescriptionDialog by rememberSaveable(book.stableKey) { mutableStateOf(false) }
     val description = (descriptionState as? AudiobookDescriptionLoadState.Loaded)?.text
     val descriptionPreview = remember(description) { audiobookDescriptionPreview(description) }
-    LaunchedEffect(book.stableKey) {
-        showDescriptionDialog = false
-    }
     val partPrefixDurations = remember(book.parts) { audiobookPartPrefixDurations(book.parts) }
     val resolvedProgress = remember(book, savedProgress, currentSongId, progressMs, partPrefixDurations) {
         resolveAudiobookProgress(
@@ -1340,7 +1342,29 @@ private fun AudiobookDescriptionDialog(
         exit = motionTransitions.overlayFadeExit(targetAlpha = 0.94f),
         label = "AudiobookDescriptionDialogOverlay",
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        var overlayBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val windowHinges = LocalRootWindowHinges.current
+        val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
+        val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val safePane = hinge?.let { fold ->
+            overlayBounds?.takeIf { bounds ->
+                fold.top < bounds.bottom && fold.bottom > bounds.top &&
+                    fold.left > bounds.left && fold.right < bounds.right
+            }?.let { bounds ->
+                val left = bounds.left to fold.left
+                val right = fold.right to bounds.right
+                val preferred = if (isRtl) right else left
+                val other = if (isRtl) left else right
+                if (preferred.second - preferred.first >= with(density) { 300.dp.toPx() } ||
+                    preferred.second - preferred.first >= other.second - other.first
+                ) preferred else other
+            }
+        }
+        val paneOffset = safePane?.let { pane ->
+            overlayBounds?.let { bounds -> ((pane.first + pane.second) / 2f - bounds.center.x).roundToInt() }
+        } ?: 0
+        Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { overlayBounds = it.boundsInWindow() }) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -1351,13 +1375,22 @@ private fun AudiobookDescriptionDialog(
                         onClick = onDismiss,
                     ),
             )
-            PopupCardMotionHost(
+            if (hinge == null || overlayBounds != null) PopupCardMotionHost(
                 surfaceId = "audiobooks.description_dialog",
                 visible = visible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.72f),
+                    .absoluteOffset {
+                        IntOffset(paneOffset, 0)
+                    }
+                    .then(
+                        safePane?.let { pane ->
+                            val safeWidth = (pane.second - pane.first - with(density) { 2.dp.toPx() }).coerceAtLeast(0f)
+                            Modifier.width(with(density) { minOf(safeWidth, 600.dp.toPx()).toDp() })
+                        } ?: Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                    )
+                    .fillMaxHeight(0.72f)
+                    .testTag("audiobook_description_card"),
             ) {
                 DynamicBackdropSurface(
                     modifier = Modifier.fillMaxSize(),

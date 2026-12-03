@@ -167,8 +167,19 @@ class AppContainer internal constructor(
                 .onFailure(failures::add)
                 .getOrNull()
             appScope.launch {
-                bridgeDrain?.let { drain -> runCatching { drain.await() }.onFailure(failures::add) }
-                servicesDrain?.let { drain -> runCatching { drain.await() }.onFailure(failures::add) }
+                bridgeDrain?.let { drain ->
+                    runCatching { drain.await() }.onSuccess { result ->
+                        when (result) {
+                            PlaybackSessionDrainResult.Drained -> Unit
+                            is PlaybackSessionDrainResult.Failed -> failures += result.cause ?: IllegalStateException("Playback session drain failed")
+                            is PlaybackSessionDrainResult.TimedOut -> failures += result.cause ?: IllegalStateException("Playback session drain timed out")
+                        }
+                    }.onFailure(failures::add)
+                }
+                servicesDrain?.let { drain ->
+                    runCatching { drain.await() }.onSuccess { result -> failures.addAll(result.failures) }
+                        .onFailure(failures::add)
+                }
                 failures.forEach { failure -> backendDiagnostics.recordWorkerFailure("app-shutdown", failure) }
                 releaseCompletion.complete(AppShutdownResult(failures.toList()))
                 appRuntimeScope.close()

@@ -10,6 +10,7 @@ import elovaire.music.droidbeauty.app.data.library.db.LibraryMutationEntity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadPurpose
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceIdentity
 import elovaire.music.droidbeauty.app.domain.kernel.MediaMutationStatus
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -37,6 +38,11 @@ internal class MediaFileMutationRunner(
 
     fun requireWritable(uri: Uri) {
         if (NetworkResourceUri.isNetworkUri(uri)) {
+            val registry = checkNotNull(networkRegistryProvider) { "Network file access is unavailable." }.invoke()
+            val source = registry.source(checkNotNull(NetworkResourceUri.sourceId(uri)))
+            check(source?.protocol == NetworkLibraryProtocol.Smb || source?.protocol == NetworkLibraryProtocol.WebDav) {
+                "This network source is read-only."
+            }
             networkSourceFingerprint(uri)
             return
         }

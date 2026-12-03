@@ -42,7 +42,7 @@ class ElovaireApp : Application(), Configuration.Provider {
     }
     @Volatile private var containerDelegate = newContainerDelegate()
     val container: AppContainer get() = synchronized(containerLock) { containerDelegate.value }
-    private fun existingContainer(): AppContainer? = synchronized(containerLock) {
+    internal fun existingContainer(): AppContainer? = synchronized(containerLock) {
         containerDelegate.takeIf { it.isInitialized() }?.value
     }
 

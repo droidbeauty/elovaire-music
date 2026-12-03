@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -19,6 +20,15 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JellyfinClientInstrumentedTest {
+    @Test
+    fun closedClientCannotAuthenticateAgain() {
+        val client = JellyfinClient("https://nas.example", "device", fixture { chain ->
+            response(chain, """{"AccessToken":"token","User":{"Id":"user"}}""")
+        })
+        client.close()
+        assertThrows(IOException::class.java) { client.authenticate("user", "secret") }
+    }
+
     @Test
     fun authenticatesAndReadsAnAccountScopedPage() {
         var requests = 0
@@ -40,9 +50,10 @@ class JellyfinClientInstrumentedTest {
                     assertEquals("/jellyfin/Items", request.url.encodedPath)
                     assertEquals("user-id", request.url.queryParameter("UserId"))
                     assertEquals("Audio", request.url.queryParameter("IncludeItemTypes"))
+                    assertEquals("Genres", request.url.queryParameter("Fields"))
                     assertEquals("5", request.url.queryParameter("StartIndex"))
                     assertTrue(request.header("Authorization")!!.contains("Token=\"token-value\""))
-                    response(chain, """{"TotalRecordCount":6,"Items":[{"Id":"track-id","Name":"Song","Album":"Album","Artists":["Artist"],"RunTimeTicks":120000000,"IndexNumber":2,"AlbumId":"album-id"}]}""")
+                    response(chain, """{"TotalRecordCount":6,"Items":[{"Id":"track-id","Name":"Song","Album":"Album","Artists":["Artist"],"RunTimeTicks":120000000,"IndexNumber":2,"AlbumId":"album-id","ProductionYear":2021,"Genres":["Jazz","Soul"],"ParentIndexNumber":2,"Container":"flac","AlbumArtist":"Album Artist"}]}""")
                 }
             }
         }
@@ -51,7 +62,8 @@ class JellyfinClientInstrumentedTest {
         assertFalse(session.toString().contains("token-value"))
         val page = client.listTracks(session, 5, 10)
         assertEquals(6, page.totalCount)
-        assertEquals(JellyfinTrack("track-id", "Song", "Album", listOf("Artist"), 12000L, 2, "album-id"), page.items.single())
+        assertEquals(JellyfinTrack("track-id", "Song", "Album", listOf("Artist"), 12000L, 2, "album-id",
+            2021, "Jazz, Soul", 2, "flac", "Album Artist"), page.items.single())
         assertEquals(2, requests)
     }
 
@@ -96,6 +108,43 @@ class JellyfinClientInstrumentedTest {
         }
         changed = true
         assertThrows(IOException::class.java) { client.openOriginal(session, "track-id", 2, 3, revision) }
+    }
+
+    @Test
+    fun downloadUsesThePermissionCheckedDownloadEndpoint() {
+        val http = fixture { chain ->
+            assertEquals("/Items/track-id/Download", chain.request().url.encodedPath)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body("RIFF".toResponseBody("audio/wav".toMediaType())).build()
+        }
+        val client = JellyfinClient("https://nas.example", "device", http)
+        client.openOriginal(JellyfinSession("user-id", "token"), "track-id", 0, -1, download = true).use {
+            assertEquals("RIFF", it.input.readBytes().decodeToString())
+        }
+    }
+
+    @Test
+    fun scansOnlyAccessibleMusicLibraries(): Unit = runBlocking {
+        val requests = mutableListOf<String>()
+        val http = fixture { chain ->
+            val request = chain.request()
+            requests += request.url.encodedPath
+            when (request.url.encodedPath) {
+                "/UserViews" -> response(chain, """{"Items":[{"Id":"music-id","Name":"Music","CollectionType":"music"},{"Id":"books-id","Name":"Books","CollectionType":"books"}]}""")
+                "/Items" -> {
+                    assertEquals("music-id", request.url.queryParameter("ParentId"))
+                    response(chain, """{"TotalRecordCount":1,"Items":[{"Id":"track-id","Name":"Track"}]}""")
+                }
+                else -> throw AssertionError("Unexpected fixture request")
+            }
+        }
+        val client = JellyfinClient("https://nas.example", "device", http)
+        val session = JellyfinSession("user-id", "token")
+        val tracks = mutableListOf<RemoteMusicTrack>()
+        JellyfinMusicSource(client, session).visitTracks { tracks += it }
+        assertEquals(listOf("track-id"), tracks.map { it.id })
+        assertEquals(listOf("/UserViews", "/Items"), requests)
+        assertThrows(IOException::class.java) { runBlocking { JellyfinMusicSource(client, session, "books-id").visitTracks { } } }
     }
 
     private fun fixture(interceptor: Interceptor): OkHttpClient = OkHttpClient.Builder()

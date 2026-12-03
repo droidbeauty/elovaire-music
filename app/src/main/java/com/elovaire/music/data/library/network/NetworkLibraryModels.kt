@@ -51,12 +51,16 @@ internal data class NetworkLibrarySource(
     val enabled: Boolean = true,
     val sftpHostKeyFingerprint: String? = null,
     val sftpTrustEndpoint: String? = null,
+    val serverLibraryId: String? = null,
 )
 
 internal data class NetworkCredentials(
     val username: String,
     val password: String,
     val domain: String? = null,
+    val privateKey: String? = null,
+    val privateKeyPassphrase: String? = null,
+    val apiKey: String? = null,
 ) {
     override fun toString(): String = "NetworkCredentials(<redacted>)"
 }
@@ -93,6 +97,7 @@ internal data class NetworkServerRevision(
     val itemId: String,
     val etag: String,
     val totalLength: Long,
+    val representation: String = "stream",
 ) : NetworkResourceRevision {
     override fun toString(): String = "NetworkServerRevision(<redacted>)"
 }
@@ -193,6 +198,18 @@ internal class WebDavHttpException(
 internal class NetworkRedirectException(message: String) : NetworkRemoteIoException(
     kind = RemoteIoFailureKind.Protocol,
     message = message,
+)
+
+internal fun serverHttpFailure(status: Int): NetworkRemoteIoException = NetworkRemoteIoException(
+    kind = when (status) {
+        401 -> RemoteIoFailureKind.Authentication
+        403 -> RemoteIoFailureKind.Permission
+        404 -> RemoteIoFailureKind.PathMissing
+        408 -> RemoteIoFailureKind.Timeout
+        429, in 500..599 -> RemoteIoFailureKind.TransientServer
+        else -> RemoteIoFailureKind.Protocol
+    },
+    message = "Server request failed with HTTP $status",
 )
 
 internal fun Throwable.remoteIoFailureKind(): RemoteIoFailureKind = when (this) {
@@ -316,6 +333,8 @@ internal object NetworkSourceIdentity {
             source.enabled.toString(),
         ) + if (source.protocol == NetworkLibraryProtocol.Sftp) {
             listOf(source.sftpHostKeyFingerprint.orEmpty(), source.sftpTrustEndpoint.orEmpty())
+        } else if (source.protocol == NetworkLibraryProtocol.Jellyfin) {
+            listOf(source.serverLibraryId.orEmpty())
         } else emptyList()
         val canonical = fields.joinToString(separator = "") { "${it.length}:$it" }
         return networkFingerprint(canonical)

@@ -45,7 +45,7 @@ internal class NetworkLibraryScanner(
     private val retrieverAdmission: MediaMetadataRetrieverAdmission = MediaMetadataRetrieverAdmission(),
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
     metadataReaderOverride: NetworkMetadataReader? = null,
-    private val serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = ::remoteMusicSource,
+    private val serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = registry::serverSourceBlocking,
 ) {
     private data class ReconciliationProof(
         val epochId: String,
@@ -116,7 +116,7 @@ internal class NetworkLibraryScanner(
         val credentialGeneration = registry.credentialGeneration(source)
         val transportGeneration = registry.networkGeneration()
         if (source.protocol == NetworkLibraryProtocol.OpenSubsonic || source.protocol == NetworkLibraryProtocol.Jellyfin) {
-            return scanServerSource(source, sourceGeneration, credentialGeneration, transportGeneration)
+            return scanServerSource(source, sourceGeneration, credentialGeneration, transportGeneration, forceRefresh)
         }
         var snapshot: NetworkInventorySnapshot? = null
         var completedNormally = false
@@ -152,40 +152,79 @@ internal class NetworkLibraryScanner(
         sourceGeneration: Long,
         credentialGeneration: Long,
         transportGeneration: Long,
+        forceRefresh: Boolean,
     ): NetworkLibrarySourceScanResult {
         suspend fun cached(complete: Boolean): NetworkLibrarySourceScanResult = OfflineItemCoordination.withSource(source.id) {
             if (!registry.isCurrent(source, sourceGeneration) || registry.credentialGeneration(source) != credentialGeneration) {
                 NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
             } else {
-                NetworkLibrarySourceScanResult(inventory.loadServerTracks(source).map { it.toServerSong(source) },
+                val generation = inventory.serverLibrary.generation(source)
+                NetworkLibrarySourceScanResult(inventory.serverLibrary.load(source).map {
+                    it.toServerSong(source, sourceGeneration, credentialGeneration, generation)
+                },
                     complete && isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration))
             }
         }
-        return try {
-            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
-            registry.requireListingAccess()
-            val credentials = registry.credentials(source) ?: throw NetworkRemoteIoException(
-                RemoteIoFailureKind.Authentication, "Network library credentials are unavailable",
-            )
-            val server = runInterruptibleNetworkWork(ioDispatcher) { serverSourceProvider(source, credentials) }
-            server.visitTracks { tracks ->
-                currentCoroutineContext().ensureActive()
+        return networkProbeResult(
+            attempt = {
+                ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                val fresh = OfflineItemCoordination.withSource(source.id) {
+                    ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                    !forceRefresh && inventory.serverLibrary.hasFreshWalk(source, clock.wallTimeMs())
+                }
+                if (fresh) return cached(complete = true)
                 OfflineItemCoordination.withSource(source.id) {
                     ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
-                    registry.requireListingAccess()
-                    inventory.mergeServerTracks(source, tracks)
+                    inventory.serverLibrary.invalidateWalk(source)
                 }
-            }
-            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration,
-                NetworkProbeResult(NetworkAvailability.Available))
-            cached(complete = true)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
-            cached(complete = false)
-        }
+                registry.requireListingAccess()
+                val credentials = registry.credentials(source) ?: throw NetworkRemoteIoException(
+                    RemoteIoFailureKind.Authentication, "Network library credentials are unavailable",
+                )
+                registry.withServerListingPermit {
+                    var retriedAuthentication = false
+                    while (true) {
+                        val server = runInterruptibleNetworkWork(ioDispatcher) { serverSourceProvider(source, credentials) }
+                        try {
+                            server.visitTracks { tracks ->
+                                currentCoroutineContext().ensureActive()
+                                OfflineItemCoordination.withSource(source.id) {
+                                    ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                                    registry.requireListingAccess()
+                                    inventory.serverLibrary.merge(source, tracks)
+                                }
+                            }
+                            break
+                        } catch (failure: NetworkRemoteIoException) {
+                            if (source.protocol != NetworkLibraryProtocol.Jellyfin || retriedAuthentication ||
+                                failure.kind != RemoteIoFailureKind.Authentication) throw failure
+                            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                            registry.invalidate(source.id)
+                            retriedAuthentication = true
+                        }
+                    }
+                }
+                ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                OfflineItemCoordination.withSource(source.id) {
+                    ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                    inventory.serverLibrary.recordWalk(source, clock.wallTimeMs())
+                }
+                publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration,
+                    NetworkProbeResult(NetworkAvailability.Available))
+                cached(complete = true)
+            },
+            onFailure = { failure ->
+                currentCoroutineContext().ensureActive()
+                if (failure is NetworkRemoteIoException && failure.kind == RemoteIoFailureKind.Authentication) registry.invalidate(source.id)
+                OfflineItemCoordination.withSource(source.id) {
+                    if (isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
+                        inventory.serverLibrary.invalidateWalk(source)
+                    }
+                }
+                publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+                cached(complete = false)
+            },
+        )
     }
 
     private suspend fun recordFailedListing(
@@ -258,7 +297,10 @@ internal class NetworkLibraryScanner(
     ): Set<String> {
         val stale = linkedSetOf<String>()
         for (source in sources) {
-            if (source.enabled && !inventory.hasFreshListing(source, nowMs)) {
+            val fresh = if (source.protocol == NetworkLibraryProtocol.OpenSubsonic || source.protocol == NetworkLibraryProtocol.Jellyfin) {
+                inventory.serverLibrary.hasFreshWalk(source, nowMs)
+            } else inventory.hasFreshListing(source, nowMs)
+            if (source.enabled && !fresh) {
                 stale += source.id
             }
         }
@@ -402,7 +444,7 @@ internal class NetworkLibraryScanner(
                 }
                 ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
                 val epoch = if (incompleteReason in setOf("entry-budget", "directory-budget", "depth-budget") &&
-                    source.protocol == NetworkLibraryProtocol.WebDav && registry.supportsDirectoryListing(source)
+                    source.protocol in setOf(NetworkLibraryProtocol.WebDav, NetworkLibraryProtocol.Sftp) && registry.supportsDirectoryListing(source)
                 ) inventory.beginScan(source, inventory.freshnessToken(source)) else null
                 if (epoch != null) reconciliationProofs[source.id] = ReconciliationProof(
                     epoch.epochId, sourceGeneration, credentialGeneration, transportGeneration)
@@ -666,7 +708,8 @@ internal class NetworkLibraryScanner(
 
 private const val MAX_CONCURRENT_METADATA_READS = 2
 
-private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource): Song {
+private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource, sourceGeneration: Long,
+    credentialGeneration: Long, inventoryGeneration: Long): Song {
     val identityScope = networkFingerprint(listOf(source.id, NetworkSourceIdentity.locationFingerprint(source), source.username)
         .joinToString("") { "${it.length}:$it" })
     val albumIdentity = albumItemId ?: networkFingerprint(listOf(artist, album).joinToString("") { "${it.length}:$it" })
@@ -676,19 +719,20 @@ private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource):
         isExplicit = false,
         artist = artist.ifBlank { "Unknown Artist" },
         album = album.ifBlank { source.name },
-        releaseYear = null,
-        genre = "Unknown Genre",
-        audioFormat = "",
+        releaseYear = releaseYear,
+        genre = genre ?: "Unknown Genre",
+        audioFormat = audioFormat.orEmpty().uppercase(Locale.ROOT),
         audioQuality = null,
         fileName = title.ifBlank { "Unknown" },
         albumId = NetworkSourceIdentity.songId(identityScope, "", "server-album:$albumIdentity"),
         durationMs = durationMs.coerceAtLeast(0L),
         trackNumber = trackNumber.coerceAtLeast(0),
-        discNumber = 1,
+        discNumber = discNumber ?: 1,
         dateAddedSeconds = 0L,
         uri = NetworkResourceUri.createItem(source.id, itemId),
-        artUri = null,
+        artUri = artworkId?.let { ServerArtworkUri.create(source, sourceGeneration, credentialGeneration, it, inventoryGeneration) },
         metadataResolved = true,
+        albumArtist = albumArtist,
     )
 }
 

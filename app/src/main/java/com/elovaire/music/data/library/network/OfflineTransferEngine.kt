@@ -6,6 +6,9 @@ import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.NoSuchFileException
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +67,11 @@ internal class OfflineTransferEngine(
         val job = dao.download(itemKey)?.takeIf { it.requestId == requestId }
             ?: return OfflineTransferResult.Superseded
         val initial = openMedia(media, 0, -1, null)
+        if (initial.readIdentity == null && source.protocol in setOf(NetworkLibraryProtocol.Sftp,
+                NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)) {
+            return try { transferWithoutRevision(itemKey, requestId, media, source, job, initial) }
+            finally { initial.close() }
+        }
         var identity: NetworkReadIdentity? = null
         var stage: String? = null
         var total = 0L
@@ -91,7 +99,11 @@ internal class OfflineTransferEngine(
         val current = checkNotNull(identity)
         val stageName = checkNotNull(stage)
         registry.requireCurrentReadIdentity(current)
-        openMedia(media, 0, 1, current).use { verification ->
+        // A server may supply a strong validator while ignoring Range. A full
+        // conditional request still verifies that validator without requiring
+        // byte-range support, and its response is closed after the headers.
+        val verificationLength = if (current.revision is NetworkServerRevision) -1L else 1L
+        openMedia(media, 0, verificationLength, current).use { verification ->
             if (verification.readIdentity?.revision != current.revision) {
                 throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Offline source revision changed")
             }
@@ -122,15 +134,76 @@ internal class OfflineTransferEngine(
         val remaining = total - stage.offset
         if (remaining <= 0L) return true
         if (stage.offset == 0L) {
-            return copyChunks(itemKey, requestId, stage.name, stage.offset, total, initial, identity)
+            return copyChunks(itemKey, requestId, stage.name, stage.offset, total, initial.input) {
+                registry.requireCurrentReadIdentity(identity)
+            }
         }
         initial.close()
         return openMedia(media, stage.offset, remaining, identity).use { resumed ->
             if (resumed.length != remaining || resumed.readIdentity?.revision != identity.revision) {
                 throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Offline source revision changed")
             }
-            copyChunks(itemKey, requestId, stage.name, stage.offset, total, resumed, identity)
+            copyChunks(itemKey, requestId, stage.name, stage.offset, total, resumed.input) {
+                registry.requireCurrentReadIdentity(identity)
+            }
         }
+    }
+
+    /** A validator-less transfer is never resumed: two complete reads must agree before publication. */
+    private suspend fun transferWithoutRevision(
+        itemKey: String,
+        requestId: String,
+        media: OfflineMediaEntity,
+        source: NetworkLibrarySource,
+        job: OfflineDownloadEntity,
+        initial: NetworkReadHandle,
+    ): OfflineTransferResult {
+        val total = initial.length?.takeIf { it > 0L } ?: throw OfflineRevisionUnavailableException()
+        val sourceGeneration = registry.sourceGeneration(source.id)
+        val credentialGeneration = registry.credentialGeneration(source)
+        val transportGeneration = registry.networkGeneration()
+        fun requireCurrent() {
+            registry.requireListingAccess()
+            if (!registry.isCurrent(source, sourceGeneration) || registry.credentialGeneration(source) != credentialGeneration ||
+                registry.networkGeneration() != transportGeneration
+            ) throw networkSourceChangedFailure()
+        }
+        requireCurrent()
+        // A fresh revision key makes a previously interrupted stage ineligible for resume.
+        val revisionKey = "verified-local-snapshot-${UUID.randomUUID()}"
+        val stage = prepareStage(job, itemKey, requestId, revisionKey, total) ?: return OfflineTransferResult.Superseded
+        val firstDigest = MessageDigest.getInstance("SHA-256")
+        if (!copyChunks(itemKey, requestId, stage.name, 0, total, DigestInputStream(initial.input, firstDigest), ::requireCurrent)) {
+            return OfflineTransferResult.Superseded
+        }
+        initial.close()
+        val expectedDigest = firstDigest.digest()
+        val verificationDigest = MessageDigest.getInstance("SHA-256")
+        val context = coroutineContext
+        openMedia(media, 0, -1, null).use { verification ->
+            if (verification.length != total) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Remote media changed during verification")
+            val buffer = ByteArray(64 * 1024)
+            var remaining = total
+            while (remaining > 0L) {
+                context.ensureActive()
+                requireCurrent()
+                val count = verification.input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                if (count <= 0) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Remote verification ended early")
+                verificationDigest.update(buffer, 0, count)
+                remaining -= count
+            }
+        }
+        if (!MessageDigest.isEqual(expectedDigest, verificationDigest.digest())) {
+            throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Remote media changed during verification")
+        }
+        requireCurrent()
+        val completed = files.commit(stage.name, total) { context.ensureActive(); requireCurrent() }
+        if (!MessageDigest.isEqual(expectedDigest, completed.sha256)) throw IOException("Offline staging data changed")
+        requireCurrent()
+        val hash = completed.sha256.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val published = dao.publish(itemKey, requestId, stage.name, revisionKey, completed.name, completed.sizeBytes, hash)
+        return if (published.published) OfflineTransferResult.Published(completed.name, published.previousFileName)
+        else OfflineTransferResult.Superseded
     }
 
     private fun openMedia(media: OfflineMediaEntity, position: Long, length: Long, expected: NetworkReadIdentity?): NetworkReadHandle =
@@ -175,21 +248,21 @@ internal class OfflineTransferEngine(
 
     private suspend fun copyChunks(
         itemKey: String, requestId: String, stage: String, start: Long, total: Long,
-        handle: NetworkReadHandle, identity: NetworkReadIdentity,
+        input: InputStream, checkCurrent: () -> Unit,
     ): Boolean {
         val context = coroutineContext
         var offset = start
         while (offset < total) {
             context.ensureActive()
-            registry.requireCurrentReadIdentity(identity)
+            checkCurrent()
             val length = minOf(CHUNK_BYTES, total - offset)
             val available = files.availableBytes()
             if (available < freeSpaceReserveBytes || length > available - freeSpaceReserveBytes) {
                 throw OfflineStorageReserveException()
             }
-            offset = files.append(stage, offset, offset + length, RequiredNetworkInput(handle.input)) {
+            offset = files.append(stage, offset, offset + length, RequiredNetworkInput(input)) {
                 context.ensureActive()
-                registry.requireCurrentReadIdentity(identity)
+                checkCurrent()
             }
             if (dao.checkpoint(itemKey, requestId, stage, offset) != 1) return false
         }

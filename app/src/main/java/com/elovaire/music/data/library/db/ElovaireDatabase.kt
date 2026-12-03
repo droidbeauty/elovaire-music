@@ -32,7 +32,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OfflineDownloadEntity::class,
         OfflinePinEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 internal abstract class ElovaireDatabase : RoomDatabase() {
@@ -72,8 +72,21 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
+                    MIGRATION_16_17,
                 )
                 .build()
+        }
+
+        internal val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `server_library_tracks` ADD COLUMN `releaseYear` INTEGER")
+                db.execSQL("ALTER TABLE `server_library_tracks` ADD COLUMN `genre` TEXT")
+                db.execSQL("ALTER TABLE `server_library_tracks` ADD COLUMN `discNumber` INTEGER")
+                db.execSQL("ALTER TABLE `server_library_tracks` ADD COLUMN `audioFormat` TEXT")
+                db.execSQL("ALTER TABLE `server_library_tracks` ADD COLUMN `albumArtist` TEXT")
+                db.execSQL("UPDATE `network_inventory_sources` SET `committedAtMs` = 0 WHERE `sourceId` IN " +
+                    "(SELECT DISTINCT `sourceId` FROM `server_library_tracks`)")
+            }
         }
 
         internal val MIGRATION_15_16 = object : Migration(15, 16) {

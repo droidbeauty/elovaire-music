@@ -324,7 +324,7 @@ internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, resource: Ne
         require(revision.itemId == resource.itemId)
         val source = identity.source
         val fields = listOf("remote-server-original-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
-            source.username, source.credentialKey, resource.itemId, revision.etag, revision.totalLength.toString())
+            source.username, source.credentialKey, resource.itemId, revision.representation, revision.etag, revision.totalLength.toString())
         val digest = MessageDigest.getInstance("SHA-256")
         fields.forEach { field ->
             val bytes = field.toByteArray(Charsets.UTF_8)

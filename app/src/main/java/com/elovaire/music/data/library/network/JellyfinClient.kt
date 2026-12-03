@@ -2,12 +2,15 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -20,9 +23,15 @@ internal data class JellyfinTrack(
     val durationMs: Long?,
     val trackNumber: Int?,
     val albumId: String?,
+    val releaseYear: Int? = null,
+    val genre: String? = null,
+    val discNumber: Int? = null,
+    val audioFormat: String? = null,
+    val albumArtist: String? = null,
 )
 
 internal data class JellyfinPage(val items: List<JellyfinTrack>, val totalCount: Int)
+internal data class JellyfinLibrary(val id: String, val name: String)
 
 internal class JellyfinSession(val userId: String, internal val token: String) {
     init {
@@ -36,7 +45,7 @@ internal class JellyfinClient(
     server: String,
     private val deviceId: String,
     httpClient: OkHttpClient = OkHttpClient(),
-) {
+) : java.io.Closeable {
     private val base: HttpUrl = (server.toHttpUrlOrNull() ?: throw IOException("Invalid Jellyfin server"))
         .also {
             if (it.scheme != "https" || it.username.isNotEmpty() || it.password.isNotEmpty() ||
@@ -44,11 +53,21 @@ internal class JellyfinClient(
             ) throw IOException("Invalid Jellyfin server")
         }
     private val client = httpClient.newBuilder()
+        .dispatcher(Dispatcher())
+        .connectionPool(ConnectionPool())
         .followRedirects(false)
         .followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
+    private val closed = AtomicBoolean(false)
+    private val activeReads = ServerReadTracker()
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        client.dispatcher.cancelAll()
+        try { activeReads.close() } finally { client.connectionPool.evictAll() }
+    }
 
     init {
         require(validJellyfinHeaderValue(deviceId))
@@ -67,16 +86,42 @@ internal class JellyfinClient(
         }
     }
 
-    fun listTracks(session: JellyfinSession, startIndex: Int, limit: Int): JellyfinPage {
+    fun musicLibraries(session: JellyfinSession): List<JellyfinLibrary> {
+        val url = endpoint("UserViews").newBuilder().addQueryParameter("UserId", session.userId).build()
+        val response = try {
+            json(Request.Builder().url(url).header("Authorization", authorization(session)).build())
+        } catch (failure: NetworkRemoteIoException) {
+            if (failure.kind != RemoteIoFailureKind.PathMissing) throw failure
+            json(Request.Builder().url(endpoint("Users", session.userId, "Views"))
+                .header("Authorization", authorization(session)).build())
+        }
+        return parseJson {
+            val items = response.getJSONArray("Items")
+            if (items.length() > 1000) throw IOException("Jellyfin library list is too large")
+            val seen = HashSet<String>()
+            (0 until items.length()).mapNotNull { index ->
+                val item = items.getJSONObject(index)
+                if (!item.optString("CollectionType").equals("music", ignoreCase = true)) return@mapNotNull null
+                val id = item.getString("Id")
+                if (!validJellyfinId(id) || !seen.add(id)) throw IOException("Invalid Jellyfin library ID")
+                JellyfinLibrary(id, item.optString("Name", ""))
+            }
+        }
+    }
+
+    fun listTracks(session: JellyfinSession, startIndex: Int, limit: Int, libraryId: String? = null): JellyfinPage {
         require(startIndex >= 0 && limit in 1..MAX_PAGE_SIZE)
+        require(libraryId == null || validJellyfinId(libraryId))
         val url = endpoint("Items").newBuilder()
             .addQueryParameter("UserId", session.userId)
             .addQueryParameter("IncludeItemTypes", "Audio")
             .addQueryParameter("Recursive", "true")
+            .addQueryParameter("Fields", "Genres")
             .addQueryParameter("SortBy", "SortName")
             .addQueryParameter("SortOrder", "Ascending")
             .addQueryParameter("StartIndex", startIndex.toString())
             .addQueryParameter("Limit", limit.toString())
+            .apply { if (libraryId != null) addQueryParameter("ParentId", libraryId) }
             .build()
         val response = json(Request.Builder().url(url).header("Authorization", authorization(session)).build())
         return parseJson {
@@ -90,6 +135,7 @@ internal class JellyfinClient(
                 val artists = item.optJSONArray("Artists")
                 val ticks = item.optLong("RunTimeTicks", -1L)
                 val number = item.optInt("IndexNumber", -1)
+                val genres = item.optJSONArray("Genres")
                 JellyfinTrack(
                     id = id,
                     title = item.optString("Name", ""),
@@ -98,6 +144,12 @@ internal class JellyfinClient(
                     durationMs = if (ticks >= 0L) ticks / 10_000L else null,
                     trackNumber = number.takeIf { it > 0 },
                     albumId = item.optionalString("AlbumId")?.takeIf(::validJellyfinId),
+                    releaseYear = item.optInt("ProductionYear", 0).takeIf { it in 1..9999 },
+                    genre = genres?.let { values -> (0 until values.length()).map { values.getString(it) }
+                        .filter(String::isNotBlank).joinToString(", ").takeIf(String::isNotBlank) },
+                    discNumber = item.optInt("ParentIndexNumber", 0).takeIf { it > 0 },
+                    audioFormat = item.optionalString("Container"),
+                    albumArtist = item.optionalString("AlbumArtist"),
                 )
             }
             JellyfinPage(tracks, total)
@@ -110,12 +162,24 @@ internal class JellyfinClient(
         position: Long,
         length: Long,
         expected: ServerOriginalRevision? = null,
+        download: Boolean = false,
     ): ServerOriginalRead {
+        if (closed.get()) throw IOException("Jellyfin session is closed")
         require(validJellyfinId(itemId))
-        val url = endpoint("Audio", itemId, "stream").newBuilder()
+        val url = if (download) endpoint("Items", itemId, "Download") else endpoint("Audio", itemId, "stream").newBuilder()
             .addQueryParameter("static", "true").build()
-        return openServerOriginal(client, Request.Builder().url(url)
-            .header("Authorization", authorization(session)), position, length, expected)
+        return activeReads.track(openServerOriginal(client, Request.Builder().url(url)
+            .header("Authorization", authorization(session)), position, length, expected))
+    }
+
+    fun artwork(session: JellyfinSession, itemId: String, size: Int): ByteArray {
+        if (closed.get()) throw IOException("Jellyfin session is closed")
+        require(validJellyfinId(itemId) && size in 1..1024)
+        val url = endpoint("Items", itemId, "Images", "Primary").newBuilder()
+            .addQueryParameter("maxWidth", size.toString()).addQueryParameter("maxHeight", size.toString()).build()
+        val response = client.newCall(Request.Builder().url(url).header("Authorization", authorization(session))
+            .header("Accept-Encoding", "identity").build()).execute()
+        return activeReads.trackResource(response).use { readServerArtwork(response) }
     }
 
     private fun endpoint(vararg segments: String): HttpUrl {
@@ -136,14 +200,18 @@ internal class JellyfinClient(
         }
     }
 
-    private fun json(request: Request): JSONObject = client.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw IOException("Jellyfin request failed with HTTP ${response.code}")
-        val body = response.body ?: throw IOException("Jellyfin response is empty")
-        if (body.contentLength() > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
-        val source = body.source()
-        source.request(MAX_JSON_BYTES + 1)
-        if (source.buffer.size > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
-        parseJson { JSONObject(source.readUtf8()) }
+    private fun json(request: Request): JSONObject {
+        if (closed.get()) throw IOException("Jellyfin session is closed")
+        val response = client.newCall(request).execute()
+        return activeReads.trackResource(response).use {
+            if (!response.isSuccessful) throw serverHttpFailure(response.code)
+            val body = response.body ?: throw IOException("Jellyfin response is empty")
+            if (body.contentLength() > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
+            val source = body.source()
+            sanitizedServerRead { source.request(MAX_JSON_BYTES + 1) }
+            if (source.buffer.size > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
+            parseJson { JSONObject(sanitizedServerRead { source.readUtf8() }) }
+        }
     }
 
     private inline fun <T> parseJson(block: () -> T): T = try {

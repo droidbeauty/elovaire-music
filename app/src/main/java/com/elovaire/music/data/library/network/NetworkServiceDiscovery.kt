@@ -25,26 +25,17 @@ internal class NetworkServiceDiscovery(context: Context) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Suppress("DEPRECATION")
-    fun discover(protocol: NetworkLibraryProtocol): Flow<List<DiscoveredNetworkService>> = callbackFlow {
+    fun discover(protocol: NetworkLibraryProtocol): Flow<List<DiscoveredNetworkService>> =
+        if (protocol == NetworkLibraryProtocol.Jellyfin) discoverJellyfinServices(appContext) else discoverNsd(protocol)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Suppress("DEPRECATION")
+    private fun discoverNsd(protocol: NetworkLibraryProtocol): Flow<List<DiscoveredNetworkService>> = callbackFlow {
         if (!appContext.hasLocalNetworkPermission()) throw NetworkLocalNetworkPermissionException()
         val manager = appContext.getSystemService(NsdManager::class.java)
             ?: throw IOException("Network service discovery is unavailable")
-        val serviceType = when (protocol) {
-            NetworkLibraryProtocol.Smb -> "_smb._tcp."
-            NetworkLibraryProtocol.WebDav -> "_webdavs._tcp."
-            NetworkLibraryProtocol.Sftp -> "_sftp-ssh._tcp."
-            NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin ->
-                throw IOException("Discovery is unavailable for this protocol")
-        }
-        val wifi = if (Build.VERSION.SDK_INT <= 33) appContext.getSystemService(WifiManager::class.java) else null
-        val multicast = try {
-            wifi?.createMulticastLock("elovaire-server-discovery")?.apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-        } catch (failure: SecurityException) {
-            throw IOException("Network service discovery is unavailable", failure)
-        }
+        val serviceType = discoveryServiceType(protocol)
+        val multicast = acquireDiscoveryMulticastLock(appContext)
         val lock = Any()
         val pending = ArrayDeque<Triple<String, Long, NsdServiceInfo>>()
         val found = mutableMapOf<String, Long>()
@@ -53,11 +44,6 @@ internal class NetworkServiceDiscovery(context: Context) {
         var active = true
         var resolving: NsdManager.ResolveListener? = null
 
-        fun key(info: NsdServiceInfo): String? {
-            val name = info.serviceName?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isUnsafeDiscoveryCharacter) } ?: return null
-            val type = info.serviceType?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isISOControl) } ?: return null
-            return "${name.lowercase(Locale.ROOT)}|${type.lowercase(Locale.ROOT).trimEnd('.')}"
-        }
         fun publish() { trySend(resolved.values.distinctBy(DiscoveredNetworkService::server).sortedBy { it.name.lowercase(Locale.ROOT) }) }
         fun resolveNext() {
             if (!active || resolving != null) return
@@ -105,7 +91,7 @@ internal class NetworkServiceDiscovery(context: Context) {
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 synchronized(lock) {
-                    val id = key(serviceInfo) ?: return
+                    val id = discoveryServiceKey(serviceInfo) ?: return
                     if (!active || found.size >= MAX_SERVICES || pending.size >= MAX_SERVICES || id in found) return
                     val generation = ++discoverySequence
                     found[id] = generation
@@ -115,38 +101,82 @@ internal class NetworkServiceDiscovery(context: Context) {
             }
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                 synchronized(lock) {
-                    val id = key(serviceInfo) ?: return
+                    val id = discoveryServiceKey(serviceInfo) ?: return
                     found.remove(id)
                     if (resolved.remove(id) != null) publish()
                 }
             }
         }
-        try {
-            manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
-        } catch (failure: SecurityException) {
-            multicast?.release()
-            throw NetworkLocalNetworkPermissionException()
-        } catch (failure: RuntimeException) {
-            multicast?.release()
-            throw IOException("Network service discovery could not start", failure)
-        }
+        startDiscovery(manager, serviceType, listener, multicast)
         awaitClose {
             synchronized(lock) {
                 active = false
                 pending.clear()
-                if (Build.VERSION.SDK_INT >= 34) resolving?.let {
-                    try { manager.stopServiceResolution(it) } catch (_: IllegalArgumentException) { }
-                    catch (_: IllegalStateException) { } catch (_: SecurityException) { }
-                }
+                stopResolution(manager, resolving)
                 resolving = null
             }
-            try { manager.stopServiceDiscovery(listener) } catch (_: IllegalArgumentException) { }
-            catch (_: IllegalStateException) { } catch (_: SecurityException) { }
-            try { multicast?.release() } catch (_: IllegalStateException) { } catch (_: SecurityException) { }
+            stopDiscovery(manager, listener, multicast)
         }
     }
 
     private companion object { const val MAX_SERVICES = 64 }
+}
+
+private fun discoveryServiceType(protocol: NetworkLibraryProtocol): String = when (protocol) {
+    NetworkLibraryProtocol.Smb -> "_smb._tcp."
+    NetworkLibraryProtocol.WebDav -> "_webdavs._tcp."
+    NetworkLibraryProtocol.Sftp -> "_sftp-ssh._tcp."
+            NetworkLibraryProtocol.OpenSubsonic -> "_subsonic._tcp."
+            NetworkLibraryProtocol.Jellyfin ->
+        throw IOException("Discovery is unavailable for this protocol")
+}
+
+private fun acquireDiscoveryMulticastLock(context: Context): WifiManager.MulticastLock? {
+    val wifi = if (Build.VERSION.SDK_INT <= 33) context.getSystemService(WifiManager::class.java) else null
+    return try {
+        wifi?.createMulticastLock("elovaire-server-discovery")?.apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    } catch (failure: SecurityException) {
+        throw IOException("Network service discovery is unavailable", failure)
+    }
+}
+
+private fun discoveryServiceKey(info: NsdServiceInfo): String? {
+    val name = info.serviceName?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isUnsafeDiscoveryCharacter) } ?: return null
+    val type = info.serviceType?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isISOControl) } ?: return null
+    return "${name.lowercase(Locale.ROOT)}|${type.lowercase(Locale.ROOT).trimEnd('.')}"
+}
+
+private fun startDiscovery(
+    manager: NsdManager,
+    serviceType: String,
+    listener: NsdManager.DiscoveryListener,
+    multicast: WifiManager.MulticastLock?,
+) {
+    try {
+        manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+    } catch (failure: SecurityException) {
+        multicast?.release()
+        throw NetworkLocalNetworkPermissionException().apply { addSuppressed(failure) }
+    } catch (failure: RuntimeException) {
+        multicast?.release()
+        throw IOException("Network service discovery could not start", failure)
+    }
+}
+
+private fun stopResolution(manager: NsdManager, listener: NsdManager.ResolveListener?) {
+    if (Build.VERSION.SDK_INT >= 34) listener?.let {
+        try { manager.stopServiceResolution(it) } catch (_: IllegalArgumentException) { }
+        catch (_: IllegalStateException) { } catch (_: SecurityException) { }
+    }
+}
+
+private fun stopDiscovery(manager: NsdManager, listener: NsdManager.DiscoveryListener, multicast: WifiManager.MulticastLock?) {
+    try { manager.stopServiceDiscovery(listener) } catch (_: IllegalArgumentException) { }
+    catch (_: IllegalStateException) { } catch (_: SecurityException) { }
+    try { multicast?.release() } catch (_: IllegalStateException) { } catch (_: SecurityException) { }
 }
 
 @Suppress("DEPRECATION")
@@ -162,13 +192,16 @@ internal fun discoveredNetworkService(protocol: NetworkLibraryProtocol, info: Ns
     val server = when (protocol) {
         NetworkLibraryProtocol.Smb -> if (port == 445) host else "$host:$port"
         NetworkLibraryProtocol.Sftp -> if (port == 22) host else "$host:$port"
-        NetworkLibraryProtocol.WebDav -> {
+        NetworkLibraryProtocol.WebDav, NetworkLibraryProtocol.OpenSubsonic -> {
+            if (protocol == NetworkLibraryProtocol.OpenSubsonic &&
+                info.attributes["scheme"]?.toString(Charsets.UTF_8)?.lowercase(Locale.ROOT) != "https"
+            ) return null
             val hostname = if (Build.VERSION.SDK_INT >= 36) info.hostname?.trimEnd('.') else null
             val safeName = hostname?.takeIf { DNS_HOSTNAME.matches(it) }?.let { "$it.local" }
             val endpoint = safeName ?: host
             if (port == 443) "https://$endpoint" else "https://$endpoint:$port"
         }
-        NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin -> return null
+        NetworkLibraryProtocol.Jellyfin -> return null
     }
     return DiscoveredNetworkService(name, server)
 }

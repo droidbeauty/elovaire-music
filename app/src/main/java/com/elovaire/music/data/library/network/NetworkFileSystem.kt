@@ -1,22 +1,33 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
+import elovaire.music.droidbeauty.app.data.artwork.invalidateServerArtwork
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.io.IOException
+import java.io.Closeable
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 
 internal sealed interface NetworkListingResult {
     val entries: List<NetworkFileEntry>
@@ -194,6 +205,19 @@ internal class NetworkFileSystemRegistry(
     private val released = AtomicBoolean(false)
     private val activeHandlesLock = Any()
     private val activeHandles = Collections.newSetFromMap(IdentityHashMap<NetworkReadHandle, Boolean>())
+    private class ServerCacheEpoch(val sourceId: String) { val generation = AtomicLong() }
+    private data class CachedServerSource(
+        val source: NetworkLibrarySource,
+        val sourceGeneration: Long,
+        val credentialGeneration: Long,
+        val networkGeneration: Long,
+        val cacheEpoch: ServerCacheEpoch,
+        val cacheGeneration: Long,
+        val backend: RemoteMusicSource,
+    )
+    private val serverSources = ConcurrentHashMap<String, CachedServerSource>()
+    private val serverCreationLocks = Array(64) { ReentrantLock() }
+    private val serverCacheGenerations = WeakHashMap<String, WeakReference<ServerCacheEpoch>>()
     private val permissionAllowed = AtomicBoolean(localNetworkAccessAllowed())
     private val networkGeneration = AtomicLong(0L)
     private val _recoveryGeneration = MutableStateFlow(0L)
@@ -227,6 +251,49 @@ internal class NetworkFileSystemRegistry(
 
     fun credentialGeneration(source: NetworkLibrarySource): Long = credentialStore.generation(source.credentialKey)
 
+    fun isCurrentServerArtwork(reference: ServerArtworkReference): Boolean {
+        if (released.get()) return false
+        val source = source(reference.sourceId) ?: return false
+        return source.enabled && (source.protocol == NetworkLibraryProtocol.OpenSubsonic ||
+            source.protocol == NetworkLibraryProtocol.Jellyfin) &&
+            OfflineMediaIdentity.sourceScope(source) == reference.sourceScope &&
+            sourceGeneration(source.id) == reference.sourceGeneration &&
+            credentialGeneration(source) == reference.credentialGeneration
+    }
+
+    fun serverArtworkBlocking(reference: ServerArtworkReference, size: Int): ByteArray {
+        checkLocalNetworkAccess()
+        if (!isCurrentServerArtwork(reference)) throw networkSourceChangedFailure()
+        val source = source(reference.sourceId) ?: throw networkSourceChangedFailure()
+        val credentials = credentials(source) ?: throw NetworkRemoteIoException(
+            RemoteIoFailureKind.Authentication, "Network library credentials are unavailable")
+        val transportGeneration = networkGeneration()
+        return operationAdmission.withPermit(NetworkReadPurpose.Artwork) {
+            resourceTracker.acquire(BackendResourceKind.ActiveNetworkArtworkRead).use {
+                checkLocalNetworkAccess()
+                if (!isCurrentServerArtwork(reference) || networkGeneration() != transportGeneration) throw networkSourceChangedFailure()
+                val backend = serverSourceBlocking(source, credentials)
+                val bytes = try {
+                    backend.artwork(reference.artworkId, size)
+                } catch (failure: NetworkRemoteIoException) {
+                    if (failure.kind != RemoteIoFailureKind.Authentication) throw failure
+                    evictServerSource(source.id, backend)
+                    if (source.protocol != NetworkLibraryProtocol.Jellyfin || !isCurrentServerArtwork(reference) ||
+                        networkGeneration() != transportGeneration) throw failure
+                    val renewed = serverSourceBlocking(source, credentials)
+                    try {
+                        renewed.artwork(reference.artworkId, size)
+                    } catch (retryFailure: NetworkRemoteIoException) {
+                        if (retryFailure.kind == RemoteIoFailureKind.Authentication) evictServerSource(source.id, renewed)
+                        throw retryFailure
+                    }
+                }
+                if (!isCurrentServerArtwork(reference) || networkGeneration() != transportGeneration) throw networkSourceChangedFailure()
+                bytes
+            }
+        }
+    }
+
     fun networkGeneration(): Long = networkGeneration.get()
 
     fun isCurrent(source: NetworkLibrarySource, generation: Long): Boolean =
@@ -251,6 +318,78 @@ internal class NetworkFileSystemRegistry(
         return credentialStore.get(source.id, source.credentialKey)
     }
 
+    fun serverSourceBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials): RemoteMusicSource {
+        checkLocalNetworkAccess()
+        val sourceGeneration = sourceGeneration(source.id)
+        val credentialGeneration = credentialGeneration(source)
+        val transportGeneration = networkGeneration()
+        val cacheIndex = serverCacheIndex(source.id)
+        val cacheEpoch = serverCacheEpoch(source.id)
+        val cacheGeneration = cacheEpoch.generation.get()
+        fun matches(entry: CachedServerSource) = entry.source == source && entry.sourceGeneration == sourceGeneration &&
+            entry.credentialGeneration == credentialGeneration && entry.networkGeneration == transportGeneration &&
+            entry.cacheEpoch === cacheEpoch && entry.cacheGeneration == cacheGeneration
+        fun requireCurrent() {
+            if (released.get() || !isCurrent(source, sourceGeneration) || credentialGeneration(source) != credentialGeneration ||
+                networkGeneration() != transportGeneration
+            ) throw networkSourceChangedFailure()
+            if (cacheEpoch.generation.get() != cacheGeneration || !localNetworkAccessAllowed() ||
+                this.credentials(source) != credentials
+            ) throw networkSourceChangedFailure()
+        }
+        requireCurrent()
+        serverSources[source.id]?.takeIf(::matches)?.let { return it.backend }
+        val lock = serverCreationLocks[cacheIndex]
+        try {
+            if (!lock.tryLock(10, TimeUnit.SECONDS)) throw IOException("Server session creation is busy")
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("Server session creation interrupted", interrupted)
+        }
+        try {
+            requireCurrent()
+            serverSources[source.id]?.takeIf(::matches)?.let { return it.backend }
+            val backend = serverSourceProvider(source, credentials)
+            var stored = false
+            var handedOff = false
+            return Closeable {
+                if (!handedOff) {
+                    if (stored) evictServerSource(source.id, backend) else backend.close()
+                }
+            }.use {
+                requireCurrent()
+                val entry = CachedServerSource(source, sourceGeneration, credentialGeneration, transportGeneration, cacheEpoch, cacheGeneration, backend)
+                val previous = serverSources.put(source.id, entry)
+                stored = true
+                previous?.backend?.close()
+                requireCurrent()
+                if (serverSources[source.id] !== entry) throw networkSourceChangedFailure()
+                handedOff = true
+                backend
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    suspend fun <T> withServerListingPermit(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+        val acquired = AtomicReference<NetworkOperationAdmission.Permit?>()
+        try {
+            try {
+                runInterruptible { acquired.set(operationAdmission.acquire(NetworkReadPurpose.Listing)) }
+            } catch (failure: IOException) {
+                currentCoroutineContext().ensureActive()
+                throw failure
+            }
+            resourceTracker.acquire(BackendResourceKind.ActiveNetworkListing).use {
+                checkLocalNetworkAccess()
+                block()
+            }
+        } finally {
+            acquired.getAndSet(null)?.close()
+        }
+    }
+
     fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials): NetworkProbeResult {
         if (!checkLocalNetworkAccess(throwOnDenied = false)) {
             return NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired)
@@ -261,8 +400,31 @@ internal class NetworkFileSystemRegistry(
                 if (!checkLocalNetworkAccess(throwOnDenied = false)) {
                     return@withPermit NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired)
                 }
-                fileSystems[source.protocol]?.probeBlocking(source, credentials)
-                    ?: NetworkProbeResult(NetworkAvailability.Misconfigured, "Protocol is unavailable")
+                if (source.protocol == NetworkLibraryProtocol.OpenSubsonic || source.protocol == NetworkLibraryProtocol.Jellyfin) {
+                    networkProbeResult(attempt = {
+                        val backend = serverSourceBlocking(source, credentials)
+                        try {
+                            backend.probe()
+                        } catch (failure: NetworkRemoteIoException) {
+                            if (failure.kind != RemoteIoFailureKind.Authentication) throw failure
+                            evictServerSource(source.id, backend)
+                            if (source.protocol != NetworkLibraryProtocol.Jellyfin) throw failure
+                            val renewed = serverSourceBlocking(source, credentials)
+                            try {
+                                renewed.probe()
+                            } catch (retryFailure: NetworkRemoteIoException) {
+                                if (retryFailure.kind == RemoteIoFailureKind.Authentication) evictServerSource(source.id, renewed)
+                                throw retryFailure
+                            }
+                        }
+                        NetworkProbeResult(NetworkAvailability.Available)
+                    }, onFailure = {
+                        NetworkProbeResult(it.remoteIoFailureKind().toNetworkAvailability(), it::class.simpleName)
+                    })
+                } else {
+                    fileSystems[source.protocol]?.probeBlocking(source, credentials)
+                        ?: NetworkProbeResult(NetworkAvailability.Misconfigured, "Protocol is unavailable")
+                }
             } finally {
                 resource.close()
             }
@@ -496,9 +658,7 @@ internal class NetworkFileSystemRegistry(
         if (length == 0L) return NetworkReadHandle.empty()
         val transportGeneration = networkGeneration.get()
         val source = source(sourceId) ?: throw networkSourceChangedFailure()
-        if (source.protocol != NetworkLibraryProtocol.OpenSubsonic && source.protocol != NetworkLibraryProtocol.Jellyfin) {
-            throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Source does not support server items")
-        }
+        requireServerItemProtocol(source)
         val sourceGeneration = sourceGeneration(sourceId)
         val credentialGeneration = credentialStore.generation(source.credentialKey)
         val credentials = credentials(source) ?: throw NetworkRemoteIoException(
@@ -507,12 +667,8 @@ internal class NetworkFileSystemRegistry(
         if (expectedIdentity != null && !expectedIdentity.matchesSource(source, sourceGeneration, credentialGeneration)) {
             throw networkSourceChangedFailure()
         }
-        val expected = expectedIdentity?.revision?.let { revision ->
-            if (revision !is NetworkServerRevision || revision.itemId != itemId) {
-                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Server item identity changed")
-            }
-            ServerOriginalRevision(revision.etag, revision.totalLength)
-        }
+        val representation = if (purpose == NetworkReadPurpose.Download) "download" else "stream"
+        val expected = expectedServerOriginalRevision(expectedIdentity, itemId, representation)
         val permit = operationAdmission.acquire(purpose)
         var handedOff = false
         try {
@@ -522,12 +678,29 @@ internal class NetworkFileSystemRegistry(
                     networkGeneration.get() == transportGeneration)
             }
             invalidationFailure()?.let { throw it }
-            val read = serverSourceProvider(source, credentials).openOriginal(itemId, position, length, expected)
+            val backend = serverSourceBlocking(source, credentials)
+            val read = try {
+                backend.openOriginal(itemId, position, length, expected, purpose)
+            } catch (failure: NetworkRemoteIoException) {
+                if (failure.kind != RemoteIoFailureKind.Authentication) throw failure
+                evictServerSource(sourceId, backend)
+                if (source.protocol != NetworkLibraryProtocol.Jellyfin) throw failure
+                invalidationFailure()?.let { throw it }
+                // A Jellyfin access token can expire independently of the stored credentials.
+                // Retry once with a fresh session; a rejected login is surfaced to the caller.
+                val renewed = serverSourceBlocking(source, credentials)
+                try {
+                    renewed.openOriginal(itemId, position, length, expected, purpose)
+                } catch (retryFailure: NetworkRemoteIoException) {
+                    if (retryFailure.kind == RemoteIoFailureKind.Authentication) evictServerSource(sourceId, renewed)
+                    throw retryFailure
+                }
+            }
             if (expected != null && read.revision != expected) {
                 read.close()
                 throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Server media revision changed")
             }
-            val revision = read.revision?.let { NetworkServerRevision(itemId, it.etag, it.totalLength) }
+            val revision = read.revision?.let { NetworkServerRevision(itemId, it.etag, it.totalLength, representation) }
             val raw = NetworkReadHandle(read.input, read.length, serverRevision = revision, closeHandle = read::close)
             val isCurrentHandle = { invalidationFailure() == null }
             requireCurrentNetworkHandle(raw, { invalidationFailure() ?: networkSourceChangedFailure() }, isCurrentHandle)
@@ -566,11 +739,49 @@ internal class NetworkFileSystemRegistry(
     }
 
     fun invalidate(sourceId: String) {
+        invalidateServerArtwork(sourceId)
+        evictServerSource(sourceId)
         fileSystems.values.forEach { it.invalidate(sourceId) }
     }
 
+    private fun serverCacheIndex(sourceId: String): Int = (sourceId.hashCode() and Int.MAX_VALUE) % serverCreationLocks.size
+
+    private fun serverCacheEpoch(sourceId: String): ServerCacheEpoch = synchronized(serverCacheGenerations) {
+        serverCacheGenerations[sourceId]?.get() ?: ServerCacheEpoch(sourceId).also {
+            serverCacheGenerations[sourceId] = WeakReference(it)
+        }
+    }
+
+    private fun evictServerSource(sourceId: String, expected: RemoteMusicSource? = null) {
+        val entry = serverSources[sourceId]
+        if (expected != null && entry?.backend !== expected) return
+        serverCacheEpoch(sourceId).generation.incrementAndGet()
+        if (entry != null && serverSources.remove(sourceId, entry)) entry.backend.close()
+    }
+
     fun invalidateAll() {
-        fileSystems.values.forEach(NetworkFileSystem::invalidateAll)
+        try {
+            clearServerSources()
+        } finally {
+            fileSystems.values.forEach(NetworkFileSystem::invalidateAll)
+        }
+    }
+
+    // Every session must be closed even when a different session fails during cleanup.
+    @Suppress("TooGenericExceptionCaught")
+    private fun clearServerSources() {
+        synchronized(serverCacheGenerations) {
+            serverCacheGenerations.values.forEach { it.get()?.generation?.incrementAndGet() }
+        }
+        var failure: Throwable? = null
+        serverSources.entries.forEach { (sourceId, entry) ->
+            if (serverSources.remove(sourceId, entry)) try {
+                entry.backend.close()
+            } catch (closeFailure: Throwable) {
+                if (failure == null) failure = closeFailure else if (failure !== closeFailure) failure.addSuppressed(closeFailure)
+            }
+        }
+        failure?.let { throw it }
     }
 
     fun start() {
@@ -581,13 +792,18 @@ internal class NetworkFileSystemRegistry(
 
     fun release() {
         if (!released.compareAndSet(false, true)) return
-        synchronized(connectivityStateLock) { connectivityObserver?.close() }
-        operationAdmission.close()
-        val handles = synchronized(activeHandlesLock) {
-            activeHandles.toList().also { activeHandles.clear() }
+        invalidateServerArtwork(null)
+        try {
+            clearServerSources()
+        } finally {
+            synchronized(connectivityStateLock) { connectivityObserver?.close() }
+            operationAdmission.close()
+            val handles = synchronized(activeHandlesLock) {
+                activeHandles.toList().also { activeHandles.clear() }
+            }
+            handles.forEach { handle -> runCatching { handle.close() } }
+            releaseNetworkFileSystems(fileSystems.values)
         }
-        handles.forEach { handle -> runCatching { handle.close() } }
-        releaseNetworkFileSystems(fileSystems.values)
     }
 
     private fun checkLocalNetworkAccess(throwOnDenied: Boolean = true): Boolean {
@@ -606,6 +822,12 @@ internal class NetworkFileSystemRegistry(
     }
 
 
+}
+
+private fun requireServerItemProtocol(source: NetworkLibrarySource) {
+    if (source.protocol != NetworkLibraryProtocol.OpenSubsonic && source.protocol != NetworkLibraryProtocol.Jellyfin) {
+        throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Source does not support server items")
+    }
 }
 
 internal fun releaseNetworkFileSystems(fileSystems: Collection<NetworkFileSystem>) {
@@ -796,4 +1018,15 @@ internal fun networkHandleInvalidation(
     !permissionAllowed -> NetworkLocalNetworkPermissionException()
     !networkCurrent -> NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network route changed")
     else -> null
+}
+
+private fun expectedServerOriginalRevision(
+    identity: NetworkReadIdentity?,
+    itemId: String,
+    representation: String,
+): ServerOriginalRevision? = identity?.revision?.let { revision ->
+    if (revision !is NetworkServerRevision || revision.itemId != itemId || revision.representation != representation) {
+        throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Server item identity changed")
+    }
+    ServerOriginalRevision(revision.etag, revision.totalLength)
 }

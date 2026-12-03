@@ -34,19 +34,9 @@ internal class NetworkInventoryStore(
     sourceStore: NetworkLibrarySourceStore? = null,
 ) {
     private val legacyMigration = LegacyNetworkInventoryMigration(context, dao, sourceStore)
+    val serverLibrary = ServerLibraryInventory(dao)
 
     suspend fun load(source: NetworkLibrarySource): List<NetworkInventoryEntry> = loadSnapshot(source).entries
-
-    suspend fun loadServerTracks(source: NetworkLibrarySource): List<ServerLibraryTrackEntity> =
-        dao.serverLibraryTracks(source.id, OfflineMediaIdentity.sourceScope(source))
-
-    suspend fun mergeServerTracks(source: NetworkLibrarySource, tracks: List<RemoteMusicTrack>) {
-        val scope = OfflineMediaIdentity.sourceScope(source)
-        dao.upsertServerLibraryTracks(tracks.map { track ->
-            ServerLibraryTrackEntity(source.id, track.id, scope, track.albumId, track.title, track.artist,
-                track.album, track.durationMs, track.trackNumber, track.artworkId)
-        })
-    }
 
     suspend fun loadSnapshot(source: NetworkLibrarySource): NetworkInventorySnapshot {
         legacyMigration.migrateLegacyCache(source)
@@ -197,6 +187,53 @@ internal class NetworkInventoryStore(
     private companion object {
         const val FRESHNESS_WINDOW_MS = 15 * 60 * 1_000L
     }
+}
+
+internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
+    suspend fun load(source: NetworkLibrarySource): List<ServerLibraryTrackEntity> =
+        dao.serverLibraryTracks(source.id, serverInventoryScope(source))
+
+    suspend fun generation(source: NetworkLibrarySource): Long = dao.networkInventorySource(source.id)
+        ?.takeIf { it.locationFingerprint == serverInventoryScope(source) }?.generation ?: 0L
+
+    suspend fun merge(source: NetworkLibrarySource, tracks: List<RemoteMusicTrack>) {
+        val scope = serverInventoryScope(source)
+        dao.upsertServerLibraryTracks(tracks.map { track ->
+            ServerLibraryTrackEntity(source.id, track.id, scope, track.albumId, track.title, track.artist,
+                track.album, track.durationMs, track.trackNumber, track.artworkId, track.releaseYear,
+                track.genre, track.discNumber, track.audioFormat, track.albumArtist)
+        })
+    }
+
+    suspend fun hasFreshWalk(source: NetworkLibrarySource, nowMs: Long): Boolean {
+        val state = dao.networkInventorySource(source.id) ?: return false
+        return state.locationFingerprint == serverInventoryScope(source) && state.committedAtMs > 0L &&
+            nowMs >= state.committedAtMs && nowMs - state.committedAtMs <= SERVER_WALK_FRESHNESS_MS
+    }
+
+    suspend fun recordWalk(source: NetworkLibrarySource, nowMs: Long) {
+        val previous = dao.networkInventorySource(source.id)
+        val generation = previous?.generation ?: 0L
+        check(generation < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        dao.upsertNetworkInventorySource(NetworkInventorySourceEntity(source.id, generation + 1, nowMs,
+            NetworkAvailability.Available.name, serverInventoryScope(source)))
+    }
+
+    suspend fun invalidateWalk(source: NetworkLibrarySource) {
+        val previous = dao.networkInventorySource(source.id) ?: return
+        if (previous.locationFingerprint == serverInventoryScope(source)) {
+            dao.invalidateNetworkInventoryFreshness(source.id, previous.locationFingerprint,
+                previous.generation, previous.committedAtMs)
+        }
+    }
+}
+
+private const val SERVER_WALK_FRESHNESS_MS = 15 * 60 * 1_000L
+
+private fun serverInventoryScope(source: NetworkLibrarySource): String {
+    val account = OfflineMediaIdentity.sourceScope(source)
+    val library = source.serverLibraryId ?: return account
+    return networkFingerprint(listOf(account, library).joinToString("") { "${it.length}:$it" })
 }
 
 private class LegacyNetworkInventoryMigration(

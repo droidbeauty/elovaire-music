@@ -30,6 +30,9 @@ internal class NetworkCredentialStore(context: Context) {
             .put("username", credentials.username)
             .put("password", credentials.password)
             .put("domain", credentials.domain.orEmpty())
+            .put("privateKey", credentials.privateKey)
+            .put("privateKeyPassphrase", credentials.privateKeyPassphrase)
+            .put("apiKey", credentials.apiKey)
             .toString()
             .toByteArray(Charsets.UTF_8)
         synchronized(lock) {
@@ -213,6 +216,9 @@ internal class NetworkCredentialStore(context: Context) {
             .put("username", credentials.username)
             .put("password", credentials.password)
             .put("domain", credentials.domain.orEmpty())
+            .put("privateKey", credentials.privateKey)
+            .put("privateKeyPassphrase", credentials.privateKeyPassphrase)
+            .put("apiKey", credentials.apiKey)
             .toString()
             .toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -249,6 +255,9 @@ internal class NetworkCredentialStore(context: Context) {
                         username = json.optString("username"),
                         password = json.optString("password"),
                         domain = json.optString("domain").takeIf(String::isNotBlank),
+                        privateKey = json.optString("privateKey").takeIf(String::isNotBlank),
+                        privateKeyPassphrase = json.optString("privateKeyPassphrase").takeIf(String::isNotEmpty),
+                        apiKey = json.optString("apiKey").takeIf(String::isNotBlank),
                     ),
                     needsMigration = useLegacyBinding || storedSourceId == null,
                 ),

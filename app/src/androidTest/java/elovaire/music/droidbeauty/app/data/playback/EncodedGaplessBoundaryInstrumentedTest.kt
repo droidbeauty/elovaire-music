@@ -17,6 +17,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.sqrt
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -30,10 +32,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class EncodedGaplessBoundaryInstrumentedTest {
-    @Test fun repeatedMp3ItemsPreserveTheTrimmedTransition() {
+    @Test fun repeatedMp3ItemsMatchIndependentDecodedReference() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val file = File.createTempFile("mp3-trim-", ".mp3", instrumentation.targetContext.cacheDir)
-        instrumentation.context.assets.open("media-metadata/write-fixture.mp3").use { input -> file.outputStream().use(input::copyTo) }
         fun capture(items: Int): ByteArray {
             val bytes = ByteArrayOutputStream()
             val format = AtomicReference<AudioProcessor.AudioFormat?>()
@@ -76,12 +77,26 @@ class EncodedGaplessBoundaryInstrumentedTest {
             } finally { instrumentation.runOnMainSync { player?.release() } }
         }
         try {
+            instrumentation.context.assets.open("media-metadata/write-fixture.mp3").use { input ->
+                file.outputStream().use(input::copyTo)
+            }
             val single = capture(1)
             val pair = capture(2)
-            // The fixture decodes to 22,050 mono frames after encoder delay and padding.
-            // Subtracting the final item isolates trimming at the inter-item boundary.
-            assertEquals(22050 * 2, pair.size - single.size)
-            assertArrayEquals(pair.copyOfRange(0, 22050 * 2), pair.copyOfRange(22050 * 2, 44100 * 2))
+            val reference = instrumentation.context.assets.open("media-metadata/mp3-decoded-reference.s16le").use { it.readBytes() }
+            assertEquals("Final item contains unexpected delay or padding", reference.size, single.size)
+            val expected = ByteBuffer.wrap(reference).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            val actual = ByteBuffer.wrap(single).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            var squaredError = 0.0
+            while (expected.hasRemaining()) {
+                val difference = actual.get().toInt() - expected.get().toInt()
+                squaredError += difference.toDouble() * difference
+            }
+            val rmsError = sqrt(squaredError / expected.limit())
+            // MP3 decoder implementations may round samples differently; 16 PCM16 units
+            // RMS is below -66 dBFS and still exposes missing or shifted audio frames.
+            assertTrue("MP3 decoded-reference RMS error: $rmsError PCM16 units", rmsError < 16.0)
+            assertEquals(reference.size, pair.size - single.size)
+            assertArrayEquals(pair.copyOfRange(0, reference.size), pair.copyOfRange(reference.size, reference.size * 2))
         } finally { file.delete() }
     }
 }

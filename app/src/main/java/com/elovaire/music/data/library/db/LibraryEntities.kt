@@ -85,6 +85,11 @@ internal data class ServerLibraryTrackEntity(
     val durationMs: Long,
     val trackNumber: Int,
     val artworkId: String?,
+    val releaseYear: Int? = null,
+    val genre: String? = null,
+    val discNumber: Int? = null,
+    val audioFormat: String? = null,
+    val albumArtist: String? = null,
 )
 
 @Entity(tableName = "network_inventory_sources")

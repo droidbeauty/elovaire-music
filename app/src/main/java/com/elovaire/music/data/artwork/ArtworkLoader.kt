@@ -9,6 +9,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
 import android.util.Size
+import elovaire.music.droidbeauty.app.ElovaireApp
+import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
 import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.memoryPressureForTrimLevel
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
@@ -119,6 +121,7 @@ internal fun loadArtworkBitmap(
     onAdmissionRejected: () -> Unit = {},
 ): Bitmap? {
     val requestUri = uri ?: return null
+    if (ServerArtworkUri.isServerArtwork(requestUri) && serverArtworkRegistry(context, requestUri) == null) return null
     ArtworkBitmapCache.ensureRegistered(context.applicationContext, resourceTracker)
     val size = normalizeArtworkRequestSize(targetPx)
     val key = artworkRequestKey(requestUri, size, purpose)
@@ -139,6 +142,7 @@ internal suspend fun loadArtworkBitmapAwaitingAdmission(
     resourceTracker: BackendResourceTracker = BackendResourceRegistry,
 ): Bitmap? = withContext(Dispatchers.IO) {
     val requestUri = uri ?: return@withContext null
+    if (ServerArtworkUri.isServerArtwork(requestUri) && serverArtworkRegistry(context, requestUri) == null) return@withContext null
     ArtworkBitmapCache.ensureRegistered(context.applicationContext, resourceTracker)
     val size = normalizeArtworkRequestSize(targetPx)
     val key = artworkRequestKey(requestUri, size, purpose)
@@ -175,6 +179,18 @@ private fun artworkDecoder(
     val artworkResource = resourceTracker.acquire(BackendResourceKind.ActiveArtworkDecode)
     try {
         ElovaireTrace.section("artwork_decode") {
+            if (ServerArtworkUri.isServerArtwork(uri)) {
+                val reference = ServerArtworkUri.parse(uri)
+                val registry = serverArtworkRegistry(context, uri)
+                val bytes = if (reference != null && registry != null) try {
+                    registry.serverArtworkBlocking(reference, size)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } else null
+                return@section bytes?.let { decodeArtworkBytes(it, size, purpose) }
+            }
             val targetSize = ImageTargetSize(size, size)
             val bitmap = if (shouldUseContentResolverThumbnail(uri, purpose)) {
                 runCatching {
@@ -195,6 +211,17 @@ private fun artworkDecoder(
         artworkResource.close()
     }
 }
+
+private fun serverArtworkRegistry(context: Context, uri: Uri): elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry? {
+    val reference = ServerArtworkUri.parse(uri) ?: return null
+    val app = context.applicationContext as? ElovaireApp ?: return null
+    if (!app.integrityCoordinator.allowsAccess()) return null
+    val registry = try { app.existingContainer()?.offlineNetworkRegistry() } catch (_: IllegalStateException) { null }
+    return registry?.takeIf { it.isCurrentServerArtwork(reference) }
+}
+
+internal fun canUseCachedServerArtwork(context: Context, uri: Uri): Boolean =
+    serverArtworkRegistry(context, uri) != null
 
 internal suspend fun <T> awaitArtworkLoad(future: CompletableFuture<T>): Result<T> =
     suspendCancellableCoroutine { continuation ->
@@ -589,6 +616,17 @@ internal object ArtworkBitmapCache {
     }
 
     @Synchronized
+    fun removeServerArtwork(sourceId: String?) {
+        fun matches(key: String): Boolean {
+            val uri = artworkCacheKeyUri(key) ?: return false
+            val reference = ServerArtworkUri.parse(Uri.parse(uri)) ?: return false
+            return sourceId == null || reference.sourceId == sourceId
+        }
+        inFlight.forEach { (key, pending) -> if (matches(key)) pending.invalidated = true }
+        cache.snapshot().keys.filter(::matches).forEach(cache::remove)
+    }
+
+    @Synchronized
     private fun trim(level: Int) {
         when (memoryPressureForTrimLevel(level)) {
             MemoryPressure.Critical -> {
@@ -686,6 +724,22 @@ internal object ArtworkGradientCache {
         gradients.clear()
         accents.clear()
     }
+
+    @Synchronized
+    fun removeServerArtwork(sourceId: String?) {
+        fun matches(key: String): Boolean {
+            val reference = ServerArtworkUri.parse(Uri.parse(key.substringBefore('|'))) ?: return false
+            return sourceId == null || reference.sourceId == sourceId
+        }
+        gradients.keys.removeAll(::matches)
+        accents.keys.removeAll(::matches)
+        _invalidationRevision.value += 1L
+    }
+}
+
+internal fun invalidateServerArtwork(sourceId: String?) {
+    ArtworkBitmapCache.removeServerArtwork(sourceId)
+    ArtworkGradientCache.removeServerArtwork(sourceId)
 }
 
 internal fun invalidateArtworkCaches(uris: Collection<Uri?>) {

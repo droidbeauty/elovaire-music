@@ -101,6 +101,7 @@ class ElovaireDatabaseMigrationTest {
             ElovaireDatabase.MIGRATION_13_14,
             ElovaireDatabase.MIGRATION_14_15,
             ElovaireDatabase.MIGRATION_15_16,
+            ElovaireDatabase.MIGRATION_16_17,
         ).build()
         try {
             roomDatabase.openHelper.readableDatabase.query(
@@ -117,6 +118,33 @@ class ElovaireDatabaseMigrationTest {
             }
         } finally {
             roomDatabase.close()
+        }
+    }
+
+    @Test
+    fun migrateSixteenToSeventeenPreservesServerTracksAndUserData() {
+        val name = "migration-test-v16-server-metadata"
+        helper.createDatabase(name, 16).use { database ->
+            database.execSQL("INSERT INTO user_playlists(playlistId, name, isSystem) VALUES(91, 'Saved', 0)")
+            database.execSQL("INSERT INTO server_library_tracks(sourceId, itemId, sourceScope, albumItemId, title, artist, album, durationMs, trackNumber, artworkId) VALUES('source', 'opaque', 'scope', NULL, 'Saved', 'Artist', 'Album', 1000, 2, NULL)")
+            database.execSQL("INSERT INTO network_inventory_sources(sourceId, generation, committedAtMs, availability, locationFingerprint) VALUES('source', 3, 10, 'Available', 'scope'), ('other', 4, 20, 'Available', 'other-scope')")
+        }
+        helper.runMigrationsAndValidate(name, 17, true, ElovaireDatabase.MIGRATION_16_17).use { database ->
+            assertRowCount(database, "user_playlists", 1)
+            database.query("SELECT title, releaseYear, genre, discNumber, audioFormat, albumArtist FROM server_library_tracks WHERE itemId = 'opaque'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Saved", it.getString(0))
+                for (column in 1..5) assertTrue(it.isNull(column))
+            }
+            database.query("SELECT sourceId, committedAtMs FROM network_inventory_sources ORDER BY sourceId").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("other", it.getString(0))
+                assertEquals(20L, it.getLong(1))
+                assertTrue(it.moveToNext())
+                assertEquals("source", it.getString(0))
+                assertEquals(0L, it.getLong(1))
+            }
+            database.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
         }
     }
 

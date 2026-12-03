@@ -1,13 +1,37 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import com.hierynomus.sshj.sftp.RemoteResourceSelector
+import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
+import java.io.StringReader
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.nio.CharBuffer
+import java.security.KeyFactory
+import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.SFTPClient
+import net.schmizz.sshj.userauth.password.PasswordUtils
+import net.schmizz.sshj.userauth.UserAuthException
+import net.schmizz.sshj.common.KeyType
+import net.schmizz.sshj.userauth.keyprovider.KeyProvider
+import org.bouncycastle.asn1.DEROctetString
+import org.bouncycastle.asn1.edec.EdECObjectIdentifiers
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil
+import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory
+import org.bouncycastle.openssl.PEMParser
+import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8DecryptorProviderBuilder
+import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo
+import org.bouncycastle.util.io.pem.PemReader
 
 /** Read-only SFTP; no size/mtime pair is treated as a strong media revision. */
 internal class SftpNetworkFileSystem : NetworkFileSystem {
@@ -39,16 +63,20 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
             if (truncated) throw IOException("SFTP directory exceeds the safe listing limit")
             entries.mapNotNull { entry ->
                 val name = entry.name
-                if (name.isBlank() || name == "." || name == ".." || name.length > 255 ||
-                    name.any { it == '/' || it == '\\' || it.isISOControl() }
-                ) throw IOException("Invalid SFTP directory entry")
+                if (name.isBlank() || name == "." || name == ".." || name.length > 255) {
+                    throw IOException("Invalid SFTP directory entry")
+                }
+                if (name.any { it == '/' || it == '\\' || it.isISOControl() }) {
+                    throw IOException("Invalid SFTP directory entry")
+                }
                 val attrs = entry.attributes
                 val type = if (attrs.has(FileAttributes.Flag.MODE)) attrs.type else FileMode.Type.UNKNOWN
+                if (type == FileMode.Type.UNKNOWN) throw IOException("SFTP directory entry type is unavailable")
                 if (type != FileMode.Type.DIRECTORY && type != FileMode.Type.REGULAR) return@mapNotNull null
                 val relative = listOf(directory.trim('/'), name).filter(String::isNotEmpty).joinToString("/")
                 val size = if (attrs.has(FileAttributes.Flag.SIZE)) attrs.size.takeIf { it >= 0L } else null
-                val modified = if (attrs.has(FileAttributes.Flag.ACMODTIME)) attrs.mtime.takeIf { it in 0..Long.MAX_VALUE / 1000 }?.times(1000) else null
-                NetworkDirectoryChild(NetworkFileEntry(relative, type == FileMode.Type.DIRECTORY, size, modified),
+                // SFTP size and timestamp cannot establish that metadata is unchanged.
+                NetworkDirectoryChild(NetworkFileEntry(relative, type == FileMode.Type.DIRECTORY, size),
                     canDescend = type == FileMode.Type.DIRECTORY)
             }
         }
@@ -80,13 +108,19 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
         val root = validatedRoot(source)
         val absolute = checkedPath(root, path)
         val session = connect(source, credentials)
-        try {
-            session.requireSafePath(root, absolute, directory = false)
+        var sessionHandedOff = false
+        return Closeable { if (!sessionHandedOff) session.close() }.use {
+            val before = session.requireSafePath(root, absolute, directory = false)
             val file = session.sftp.open(absolute)
-            try {
+            var fileHandedOff = false
+            Closeable { if (!fileHandedOff) file.close() }.use {
                 val attrs = file.fetchAttributes()
                 if (!attrs.has(FileAttributes.Flag.MODE) || attrs.type != FileMode.Type.REGULAR || !attrs.has(FileAttributes.Flag.SIZE)) {
                     throw IOException("SFTP file attributes are unavailable")
+                }
+                val after = session.requireSafePath(root, absolute, directory = false)
+                if (!sameSftpObservation(before, attrs) || !sameSftpObservation(attrs, after)) {
+                    throw IOException("SFTP file changed while opening")
                 }
                 val size = attrs.size
                 if (size < 0L || position > size) throw NetworkRangeException("SFTP position is outside the file")
@@ -102,7 +136,7 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
                         if (len == 0) return 0
                         if (remaining == 0L) return -1
                         val count = file.read(offset, buffer, off, minOf(len.toLong(), remaining).toInt())
-                        if (count < 0) return -1
+                        if (count < 0) throw IOException("SFTP file ended before its advertised size")
                         if (count == 0) throw IOException("SFTP read made no progress")
                         offset += count
                         remaining -= count
@@ -110,14 +144,11 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
                     }
                     override fun close() = file.close()
                 }
-                return NetworkReadHandle(input, available, closeHandle = session::close)
-            } catch (failure: Throwable) {
-                try { file.close() } catch (closeFailure: IOException) { failure.addSuppressed(closeFailure) }
-                throw failure
+                val handle = NetworkReadHandle(input, available, closeHandle = session::close)
+                fileHandedOff = true
+                sessionHandedOff = true
+                handle
             }
-        } catch (failure: Throwable) {
-            try { session.close() } catch (closeFailure: IOException) { failure.addSuppressed(closeFailure) }
-            throw failure
         }
     }
 
@@ -127,15 +158,40 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
         if (released.get()) throw IOException("SFTP source is released")
         val endpoint = SftpEndpoint.parse(source.server)
         if (source.sftpTrustEndpoint != endpoint.identity || source.sftpHostKeyFingerprint.isNullOrBlank()) {
-            throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "SFTP host key has not been approved")
+            throw SftpHostKeyException("SFTP host key has not been approved")
         }
         val client = SftpHostTrust.connectVerified(endpoint, source.sftpHostKeyFingerprint)
-        try {
+        var handedOff = false
+        return try {
+            Closeable { if (!handedOff) client.close() }.use {
+                authenticateSftp(client, credentials)
+                val session = SftpSession(client, client.newSFTPClient())
+                handedOff = true
+                session
+            }
+        } catch (failure: UserAuthException) {
+            throw sanitizedSftpAuthenticationFailure(failure)
+        }
+    }
+
+    private fun authenticateSftp(client: SSHClient, credentials: NetworkCredentials) {
+        val key = credentials.privateKey
+        if (key.isNullOrBlank()) {
             client.authPassword(credentials.username, credentials.password)
-            return SftpSession(client, client.newSFTPClient())
-        } catch (failure: Throwable) {
-            try { client.close() } catch (closeFailure: IOException) { failure.addSuppressed(closeFailure) }
-            throw failure
+        } else {
+            val passphrase = credentials.privateKeyPassphrase?.toCharArray()
+            try {
+                val encryptedPkcs8 = key.trimStart().startsWith("-----BEGIN ENCRYPTED PRIVATE KEY-----")
+                val usableKey = if (encryptedPkcs8) decryptSftpPkcs8(key, passphrase) else key
+                val opensshEd25519 = if (key.trimStart().startsWith("-----BEGIN OPENSSH PRIVATE KEY-----")) {
+                    loadOpenSshEd25519(key, passphrase)
+                } else null
+                val provider = opensshEd25519 ?: client.loadKeys(usableKey, null,
+                    if (encryptedPkcs8) null else passphrase?.let(PasswordUtils::createOneOff))
+                client.authPublickey(credentials.username, provider)
+            } finally {
+                passphrase?.fill('\u0000')
+            }
         }
     }
 
@@ -149,7 +205,7 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
     }
 
     private class SftpSession(val client: SSHClient, val sftp: SFTPClient) : java.io.Closeable {
-        fun requireSafePath(root: String, path: String, directory: Boolean) {
+        fun requireSafePath(root: String, path: String, directory: Boolean): FileAttributes {
             var current = ""
             for (part in path.split('/').filter(String::isNotEmpty)) {
                 current += "/$part"
@@ -166,9 +222,91 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
             if (!attrs.has(FileAttributes.Flag.MODE) || attrs.type != if (directory) FileMode.Type.DIRECTORY else FileMode.Type.REGULAR) {
                 throw IOException("Unexpected SFTP file type")
             }
+            return attrs
         }
         override fun close() { try { sftp.close() } finally { client.close() } }
     }
 
     private companion object { const val MAX_DIRECTORY_ENTRIES = 50_000 }
 }
+
+private fun loadOpenSshEd25519(key: String, passphrase: CharArray?): KeyProvider? {
+    val pem = try { PemReader(StringReader(key)).use { it.readPemObject() } } catch (_: IOException) { null }
+        ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "Invalid SFTP key")
+    val passwordBuffer = passphrase?.let { Charsets.UTF_8.encode(CharBuffer.wrap(it)) }
+    val password = passwordBuffer?.let { buffer -> ByteArray(buffer.remaining()).also(buffer::get) }
+    return try {
+        if (!isOpenSshEd25519(pem.content)) return null
+        val parsed = OpenSSHPrivateKeyUtil.parsePrivateKeyBlob(pem.content, password)
+        if (parsed !is Ed25519PrivateKeyParameters) throw IOException("Invalid OpenSSH key type")
+        val privateInfo = PrivateKeyInfo(AlgorithmIdentifier(EdECObjectIdentifiers.id_Ed25519), DEROctetString(parsed.encoded))
+        val publicInfo = SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(parsed.generatePublicKey())
+        val factory = KeyFactory.getInstance("Ed25519", sftpEd25519Provider)
+        val decodedPublicKey = factory.generatePublic(X509EncodedKeySpec(publicInfo.encoded))
+        val publicKey = SftpEd25519PublicKey(decodedPublicKey)
+        val privateKey = factory.generatePrivate(PKCS8EncodedKeySpec(privateInfo.encoded))
+        object : KeyProvider {
+            override fun getType(): KeyType = KeyType.ED25519
+            override fun getPublic() = publicKey
+            override fun getPrivate() = privateKey
+        }
+    } catch (_: Exception) {
+        throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "Unable to read SFTP key")
+    } finally {
+        pem.content.fill(0)
+        password?.fill(0)
+        passwordBuffer?.let { buffer -> if (buffer.hasArray()) buffer.array().fill(0) }
+    }
+}
+
+private fun isOpenSshEd25519(encoded: ByteArray): Boolean = DataInputStream(ByteArrayInputStream(encoded)).use { input ->
+    val magic = "openssh-key-v1\u0000".toByteArray(Charsets.US_ASCII)
+    val actual = ByteArray(magic.size)
+    input.readFully(actual)
+    if (!actual.contentEquals(magic)) throw IOException("Invalid OpenSSH key")
+    fun DataInputStream.field(): ByteArray {
+        val length = readInt()
+        if (length < 0 || length > available()) throw IOException("Invalid OpenSSH key")
+        return ByteArray(length).also(::readFully)
+    }
+    input.field() // cipher
+    input.field() // key derivation
+    input.field() // key derivation parameters
+    if (input.readInt() != 1) throw IOException("Invalid OpenSSH key count")
+    val publicPart = input.field()
+    DataInputStream(ByteArrayInputStream(publicPart)).use { publicKey ->
+        publicKey.field().contentEquals("ssh-ed25519".toByteArray(Charsets.US_ASCII))
+    }
+}
+
+private fun decryptSftpPkcs8(key: String, passphrase: CharArray?): String {
+    if (passphrase == null) throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "SFTP key passphrase is required")
+    val encoded = try {
+        PEMParser(StringReader(key)).use { parser ->
+            val encrypted = parser.readObject() as? PKCS8EncryptedPrivateKeyInfo
+                ?: throw IOException("Invalid encrypted SFTP key")
+            if (parser.readObject() != null) throw IOException("Invalid encrypted SFTP key")
+            val decryptor = JceOpenSSLPKCS8DecryptorProviderBuilder()
+                .setProvider(sftpEd25519Provider).build(passphrase)
+            encrypted.decryptPrivateKeyInfo(decryptor).encoded
+        }
+    } catch (_: Exception) {
+        throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "Unable to decrypt SFTP key")
+    }
+    return try {
+        "-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte())).encodeToString(encoded) +
+            "\n-----END PRIVATE KEY-----\n"
+    } finally {
+        encoded.fill(0)
+    }
+}
+
+private fun sameSftpObservation(first: FileAttributes, second: FileAttributes): Boolean =
+    first.has(FileAttributes.Flag.MODE) && second.has(FileAttributes.Flag.MODE) && first.type == second.type &&
+        first.has(FileAttributes.Flag.SIZE) && second.has(FileAttributes.Flag.SIZE) && first.size == second.size &&
+        (!first.has(FileAttributes.Flag.ACMODTIME) || !second.has(FileAttributes.Flag.ACMODTIME) || first.mtime == second.mtime)
+
+private fun sanitizedSftpAuthenticationFailure(failure: UserAuthException): NetworkRemoteIoException =
+    NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "SFTP authentication failed").apply {
+        stackTrace = failure.stackTrace
+    }

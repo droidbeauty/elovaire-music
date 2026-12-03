@@ -70,7 +70,7 @@ internal data class RecoverableMutationBatch(
 )
 
 @Dao
-internal interface NetworkInventoryQueries {
+internal interface ServerLibraryQueries {
     @Query("SELECT * FROM server_library_tracks WHERE sourceId = :sourceId AND sourceScope = :sourceScope ORDER BY itemId")
     suspend fun serverLibraryTracks(sourceId: String, sourceScope: String): List<ServerLibraryTrackEntity>
 
@@ -79,7 +79,10 @@ internal interface NetworkInventoryQueries {
 
     @Query("DELETE FROM server_library_tracks WHERE sourceId = :sourceId")
     suspend fun deleteServerLibraryTracks(sourceId: String)
+}
 
+@Dao
+internal interface NetworkInventoryQueries {
     @Query("SELECT * FROM network_inventory WHERE sourceId = :sourceId ORDER BY relativePath ASC")
     suspend fun networkInventory(sourceId: String): List<NetworkInventoryEntity>
 
@@ -178,7 +181,7 @@ internal interface NetworkScanQueries {
 }
 
 @Dao
-internal interface NetworkInventoryDao : NetworkInventoryQueries, NetworkScanQueries {
+internal interface NetworkInventoryDao : NetworkInventoryQueries, NetworkScanQueries, ServerLibraryQueries {
     @Transaction
     suspend fun networkInventorySnapshot(sourceId: String): Pair<NetworkInventorySourceEntity?, List<NetworkInventoryEntity>> =
         networkInventorySource(sourceId) to networkInventory(sourceId)

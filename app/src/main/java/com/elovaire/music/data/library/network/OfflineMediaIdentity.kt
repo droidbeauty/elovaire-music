@@ -37,7 +37,7 @@ internal object OfflineMediaIdentity {
                 ?: throw IllegalArgumentException("Server item revision is unavailable")
             require(revision.itemId == resource.itemId)
             fingerprint("offline-server-original-v1", sourceScope(identity.source), validatedItem(resource.itemId),
-                revision.etag, revision.totalLength.toString())
+                revision.representation, revision.etag, revision.totalLength.toString())
         }
     }
 

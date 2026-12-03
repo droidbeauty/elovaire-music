@@ -32,6 +32,85 @@ import org.junit.runner.RunWith
 @androidx.annotation.OptIn(UnstableApi::class)
 class ServerPlaybackInstrumentedTest {
     @Test
+    fun jellyfinRenewsAnExpiredSessionOnce(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "Server", NetworkLibraryProtocol.Jellyfin, "https://server.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        var sessions = 0
+        val registry = NetworkFileSystemRegistry(sources, credentials, emptyMap(), serverSourceProvider = { _, _ ->
+            val session = ++sessions
+            object : RemoteMusicSource {
+                override fun probe() = Unit
+                override suspend fun visitTracks(visit: suspend (List<RemoteMusicTrack>) -> Unit) = Unit
+                override fun openOriginal(itemId: String, position: Long, length: Long, expected: ServerOriginalRevision?, purpose: NetworkReadPurpose): ServerOriginalRead {
+                    if (session == 1) throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "expired")
+                    val body = "RIFF".toResponseBody("audio/wav".toMediaType())
+                    val response = Response.Builder().request(Request.Builder().url("https://server.example").build())
+                        .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+                    return ServerOriginalRead(body.byteStream(), body.contentLength(), null, response)
+                }
+            }
+        })
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            registry.openServerItemBlocking(id, "track", 0, -1, NetworkReadPurpose.Playback).use {
+                assertEquals("RIFF", it.input.readBytes().decodeToString())
+            }
+            assertEquals(2, sessions)
+        } finally {
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
+    fun serverDownloadWithoutValidatorRequiresTwoMatchingCompleteReads(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "Server", NetworkLibraryProtocol.Jellyfin, "https://server.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        val directory = context.filesDir.resolve("server-unverified-$id")
+        var opens = 0
+        val server = object : RemoteMusicSource {
+            override fun probe() = Unit
+            override suspend fun visitTracks(visit: suspend (List<RemoteMusicTrack>) -> Unit) = Unit
+            override fun openOriginal(itemId: String, position: Long, length: Long, expected: ServerOriginalRevision?, purpose: NetworkReadPurpose): ServerOriginalRead {
+                assertEquals(NetworkReadPurpose.Download, purpose)
+                opens++
+                val body = ByteArray(4096) { it.toByte() }.toResponseBody("audio/wav".toMediaType())
+                val response = Response.Builder().request(Request.Builder().url("https://server.example").build())
+                    .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+                return ServerOriginalRead(body.byteStream(), body.contentLength(), null, response)
+            }
+        }
+        val registry = NetworkFileSystemRegistry(sources, credentials, emptyMap(), serverSourceProvider = { _, _ -> server })
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val resource = NetworkResourceReference.ServerItem("opaque")
+            val key = OfflineMediaIdentity.itemKey(source, resource)
+            val dao = database.offlineDownloadDao()
+            dao.enqueue(OfflineMediaEntity(key, id, OfflineMediaIdentity.sourceScope(source), "", 123, serverItemId = resource.itemId),
+                OfflinePinEntity(key, "track", "explicit"), "request")
+            assertTrue(OfflineTransferEngine(dao, OfflineMediaFileStore(directory), registry, 0).transfer(key, "request") is OfflineTransferResult.Published)
+            assertEquals(2, opens)
+            assertTrue(dao.playableMedia(key) != null)
+        } finally {
+            registry.release()
+            database.close()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun serverItemDownloadsAndPlaysOfflineWithoutAPath(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val id = UUID.randomUUID().toString()
@@ -46,10 +125,13 @@ class ServerPlaybackInstrumentedTest {
         var online = true
         val revision = ServerOriginalRevision("\"v1\"", bytes.size.toLong())
         val server = object : RemoteMusicSource {
+            override fun probe() = Unit
             override suspend fun visitTracks(visit: suspend (List<RemoteMusicTrack>) -> Unit) = Unit
-            override fun openOriginal(itemId: String, position: Long, length: Long, expected: ServerOriginalRevision?): ServerOriginalRead {
+            override fun openOriginal(itemId: String, position: Long, length: Long, expected: ServerOriginalRevision?, purpose: NetworkReadPurpose): ServerOriginalRead {
                 if (!online) throw IOException("fixture offline")
                 if (expected != null && expected != revision) throw IOException("revision changed")
+                // This server supplies a strong ETag but does not support ranges.
+                if (length > 0) throw IOException("ranges unsupported")
                 val end = if (length < 0) bytes.size else minOf(bytes.size.toLong(), position + length).toInt()
                 val body = bytes.copyOfRange(position.toInt(), end).toResponseBody("audio/wav".toMediaType())
                 val response = Response.Builder().request(Request.Builder().url("https://server.example").build())
@@ -101,8 +183,9 @@ class ServerPlaybackInstrumentedTest {
         var revision = ServerOriginalRevision("\"v1\"", bytes.size.toLong())
         var requestedItem = ""
         val server = object : RemoteMusicSource {
+            override fun probe() = Unit
             override suspend fun visitTracks(visit: suspend (List<RemoteMusicTrack>) -> Unit) = Unit
-            override fun openOriginal(itemId: String, position: Long, length: Long, expected: ServerOriginalRevision?): ServerOriginalRead {
+            override fun openOriginal(itemId: String, position: Long, length: Long, expected: ServerOriginalRevision?, purpose: NetworkReadPurpose): ServerOriginalRead {
                 requestedItem = itemId
                 val end = if (length < 0) bytes.size else minOf(bytes.size.toLong(), position + length).toInt()
                 val body = bytes.copyOfRange(position.toInt(), end).toResponseBody("audio/wav".toMediaType())

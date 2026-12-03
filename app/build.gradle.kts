@@ -91,7 +91,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".securityqualification"
+            applicationIdSuffix = ".qualification"
             buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
             buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")
         }
@@ -135,6 +135,19 @@ android {
                 proguardFiles("proguard-qualification-rules.pro")
             }
         }
+        if (testBuildType == "securityQualification") {
+            create("securityQualification") {
+                initWith(getByName("release"))
+                applicationIdSuffix = ".securityqualification"
+                buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
+                buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")
+                signingConfig = signingConfigs.getByName("debug")
+                isDebuggable = false
+                matchingFallbacks += listOf("release")
+                proguardFiles("proguard-qualification-rules.pro")
+                proguardFiles("proguard-security-qualification-rules.pro")
+            }
+        }
     }
 
     compileOptions {
@@ -158,6 +171,11 @@ android {
         sourceSets.named("releaseQualification") {
             kotlin.srcDir("src/debug/java")
             manifest.srcFile("src/debug/AndroidManifest.xml")
+        }
+    }
+    if (testBuildType == "securityQualification") {
+        sourceSets.named("securityQualification") {
+            kotlin.srcDir("src/debug/java")
         }
     }
 
@@ -327,6 +345,8 @@ dependencies {
     implementation(libs.jaudiotagger)
     implementation(libs.smbj)
     implementation(libs.sshj)
+    implementation(libs.bouncycastle)
+    implementation(libs.bcpkix)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
     constraints {

@@ -6,14 +6,17 @@ import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.FormBody
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.Response
 import org.json.JSONException
 import org.json.JSONObject
-
-internal data class OpenSubsonicAlbum(val id: String, val name: String)
 
 internal data class OpenSubsonicTrack(
     val id: String,
@@ -23,68 +26,91 @@ internal data class OpenSubsonicTrack(
     val durationMs: Long?,
     val trackNumber: Int?,
     val coverArtId: String?,
+    val albumId: String? = null,
+    val isVideo: Boolean = false,
+    val releaseYear: Int? = null,
+    val genre: String? = null,
+    val discNumber: Int? = null,
+    val audioFormat: String? = null,
+    val albumArtist: String? = null,
 )
 
-/** Album pagination has no snapshot token, so a walk cannot establish that absent items were removed. */
+/** Search pagination has no snapshot token, so a walk cannot establish that absent items were removed. */
 internal class OpenSubsonicClient(
     server: String,
     private val username: String,
     private val password: String,
     httpClient: OkHttpClient = OkHttpClient(),
-) {
+    private val apiKey: String? = null,
+) : java.io.Closeable {
     private val base: HttpUrl = (server.toHttpUrlOrNull() ?: throw IOException("Invalid OpenSubsonic server"))
         .also {
             if (it.scheme != "https" || it.username.isNotEmpty() || it.password.isNotEmpty() ||
                 it.query != null || it.fragment != null
             ) throw IOException("Invalid OpenSubsonic server")
         }
-    private val client = httpClient.newBuilder().followRedirects(false).followSslRedirects(false)
+    private val client = httpClient.newBuilder().dispatcher(Dispatcher()).connectionPool(ConnectionPool())
+        .followRedirects(false).followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val random = SecureRandom()
+    private val closed = AtomicBoolean(false)
+    private val activeReads = ServerReadTracker()
+    private val capabilities by lazy(LazyThreadSafetyMode.SYNCHRONIZED, ::discoverCapabilities)
 
-    init { require(username.isNotBlank()) }
+    init {
+        require(username.isNotBlank() || !apiKey.isNullOrBlank())
+        if (apiKey != null) require(apiKey.isNotBlank() && FormBody.Builder().add("apiKey", apiKey).build().encodedValue(0).length < 2048)
+    }
 
     fun ping() { json("ping") }
 
-    fun albums(offset: Int, limit: Int): List<OpenSubsonicAlbum> {
-        require(offset >= 0 && limit in 1..500)
-        val response = json("getAlbumList2", "type" to "alphabeticalByName",
-            "offset" to offset.toString(), "size" to limit.toString())
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        client.dispatcher.cancelAll()
+        try { activeReads.close() } finally { client.connectionPool.evictAll() }
+    }
+
+    fun apiKeyAccount(): String {
+        check(apiKey != null) { "An API key is required" }
         return parseJson {
-            val albums = response.getJSONObject("albumList2").optJSONArray("album") ?: return@parseJson emptyList()
-            if (albums.length() > limit) throw IOException("Invalid OpenSubsonic album page")
-            (0 until albums.length()).map { index ->
-                val album = albums.getJSONObject(index)
-                val id = album.getString("id")
-                if (!validOpenSubsonicId(id)) throw IOException("Invalid OpenSubsonic album ID")
-                OpenSubsonicAlbum(id, album.optString("name", ""))
-            }
+            json("tokenInfo").getJSONObject("tokenInfo").getString("username")
+                .takeIf { it.isNotBlank() && it.length <= 2048 && it.none(Char::isISOControl) }
+                ?: throw IOException("Invalid OpenSubsonic account")
         }
     }
 
-    fun tracks(albumId: String): List<OpenSubsonicTrack> {
-        require(validOpenSubsonicId(albumId))
-        val response = json("getAlbum", "id" to albumId)
+    fun allTracks(offset: Int, limit: Int): List<OpenSubsonicTrack> {
+        require(offset >= 0 && limit in 1..500)
+        val response = json("search3", "query" to "", "artistCount" to "0", "albumCount" to "0",
+            "songCount" to limit.toString(), "songOffset" to offset.toString())
         return parseJson {
-            val songs = response.getJSONObject("album").optJSONArray("song") ?: return@parseJson emptyList()
-            if (songs.length() > MAX_TRACKS_PER_ALBUM) throw IOException("OpenSubsonic album is too large")
-            (0 until songs.length()).map { index ->
-                val song = songs.getJSONObject(index)
-                val id = song.getString("id")
-                if (!validOpenSubsonicId(id)) throw IOException("Invalid OpenSubsonic track ID")
-                val seconds = song.optLong("duration", -1L)
-                val number = song.optInt("track", -1)
-                OpenSubsonicTrack(
-                    id = id,
-                    title = song.optString("title", ""),
-                    album = song.optionalString("album"),
-                    artist = song.optionalString("artist"),
-                    durationMs = seconds.takeIf { it in 0..Long.MAX_VALUE / 1000 }?.times(1000),
-                    trackNumber = number.takeIf { it > 0 },
-                    coverArtId = song.optionalString("coverArt")?.takeIf(::validOpenSubsonicId),
-                )
-            }
+            val songs = response.getJSONObject("searchResult3").optJSONArray("song") ?: return@parseJson emptyList()
+            if (songs.length() > limit) throw IOException("Invalid OpenSubsonic track page")
+            (0 until songs.length()).map { parseTrack(songs.getJSONObject(it)) }
         }
+    }
+
+    private fun parseTrack(song: JSONObject): OpenSubsonicTrack {
+        val id = song.getString("id")
+        if (!validOpenSubsonicId(id)) throw IOException("Invalid OpenSubsonic track ID")
+        val mediaType = song.optionalString("mediaType")
+        if (song.optBoolean("isDir", false) || (mediaType != null && !mediaType.equals("song", ignoreCase = true))) {
+            throw IOException("Invalid OpenSubsonic track type")
+        }
+        val seconds = song.optLong("duration", -1L)
+        val number = song.optInt("track", -1)
+        val genres = song.optJSONArray("genres")?.let { values ->
+            (0 until values.length()).map { values.getJSONObject(it).getString("name") }
+                .filter(String::isNotBlank).joinToString(", ").takeIf(String::isNotBlank)
+        }
+        return OpenSubsonicTrack(id, song.optString("title", ""), song.optionalString("album"),
+            song.optionalString("displayArtist") ?: song.optionalString("artist"), seconds.takeIf { it in 0..Long.MAX_VALUE / 1000 }?.times(1000),
+            number.takeIf { it > 0 }, song.optionalString("coverArt")?.takeIf(::validOpenSubsonicId),
+            song.optionalString("albumId")?.takeIf(::validOpenSubsonicId),
+            song.optBoolean("isVideo", false) || song.optString("type").equals("video", ignoreCase = true),
+            song.optInt("year", 0).takeIf { it in 1..9999 }, genres ?: song.optionalString("genre"),
+            song.optInt("discNumber", 0).takeIf { it > 0 }, song.optionalString("suffix"),
+            song.optionalString("displayAlbumArtist") ?: (song.opt("albumArtist") as? String)?.takeIf(String::isNotBlank))
     }
 
     fun openOriginal(
@@ -92,17 +118,44 @@ internal class OpenSubsonicClient(
         position: Long,
         length: Long,
         expected: ServerOriginalRevision? = null,
+        download: Boolean = false,
     ): ServerOriginalRead {
         require(validOpenSubsonicId(trackId))
-        val request = Request.Builder().url(url("stream", "id" to trackId, "format" to "raw", "maxBitRate" to "0"))
-        return openServerOriginal(client, request, position, length, expected)
+        val request = if (download) request("download", "id" to trackId)
+            else request("stream", "id" to trackId, "format" to "raw", "maxBitRate" to "0")
+        return activeReads.track(openServerOriginal(client, request, position, length, expected))
+    }
+
+    fun artwork(itemId: String, size: Int): ByteArray {
+        require(validOpenSubsonicId(itemId) && size in 1..1024)
+        val response = execute(request("getCoverArt", "id" to itemId, "size" to size.toString())
+            .header("Accept-Encoding", "identity").build())
+        return activeReads.trackResource(response).use { readServerArtwork(response) }
     }
 
     private fun json(endpoint: String, vararg parameters: Pair<String, String>): JSONObject {
-        val request = Request.Builder().url(url(endpoint, *parameters)).header("Accept-Encoding", "identity").build()
+        val request = request(endpoint, *parameters).header("Accept-Encoding", "identity").build()
         // The baseline protocol places salted authentication in the URL. Do not retain URL-bearing
         // transport exceptions or response bodies in errors that could reach logs or the UI.
-        val response = try {
+        val response = execute(request)
+        return activeReads.trackResource(response).use {
+            if (!response.isSuccessful) throw serverHttpFailure(response.code)
+            val envelope = readEnvelope(response)
+            if (parseJson { envelope.getString("status") } != "ok") {
+                val kind = when (envelope.optJSONObject("error")?.optInt("code", -1)) {
+                    40, 41, 42, 44 -> RemoteIoFailureKind.Authentication
+                    50 -> RemoteIoFailureKind.Permission
+                    70 -> RemoteIoFailureKind.PathMissing
+                    else -> RemoteIoFailureKind.Protocol
+                }
+                throw NetworkRemoteIoException(kind, "OpenSubsonic server rejected the request")
+            }
+            envelope
+        }
+    }
+
+    private fun execute(request: Request): Response = try {
+            if (closed.get()) throw IOException("OpenSubsonic session is closed")
             client.newCall(request).execute()
         } catch (_: SocketTimeoutException) {
             throw SocketTimeoutException("OpenSubsonic request timed out")
@@ -111,32 +164,63 @@ internal class OpenSubsonicClient(
         } catch (_: IOException) {
             throw IOException("OpenSubsonic connection failed")
         }
-        return response.use {
-            if (!it.isSuccessful) throw IOException("OpenSubsonic request failed with HTTP ${it.code}")
-            val body = it.body ?: throw IOException("OpenSubsonic response is empty")
-            if (body.contentLength() > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
-            val source = body.source()
-            source.request(MAX_JSON_BYTES + 1)
-            if (source.buffer.size > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
+
+    private fun endpoint(endpoint: String): HttpUrl {
+        val builder = base.newBuilder()
+        if (!base.encodedPath.endsWith('/')) builder.addPathSegment("")
+        return builder.addPathSegment("rest").addPathSegment("$endpoint.view").build()
+    }
+
+    private fun request(endpoint: String, vararg parameters: Pair<String, String>): Request.Builder {
+        if (closed.get()) throw IOException("OpenSubsonic session is closed")
+        val capabilities = capabilities
+        val authentication = if (apiKey != null) {
+            if ("apiKeyAuthentication" !in capabilities) throw IOException("OpenSubsonic API key authentication is unavailable")
+            listOf("apiKey" to apiKey)
+        } else {
+            val salt = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val token = MessageDigest.getInstance("MD5").digest((password + salt).toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            listOf("u" to username, "t" to token, "s" to salt)
+        }
+        val fields = authentication + listOf("v" to "1.16.1", "c" to "Elovaire", "f" to "json") + parameters
+        return if ("formPost" in capabilities) {
+            val body = FormBody.Builder().apply { fields.forEach { (key, value) -> add(key, value) } }.build()
+            Request.Builder().url(endpoint(endpoint)).post(body)
+        } else {
+            val url = endpoint(endpoint).newBuilder().apply { fields.forEach { (key, value) -> addQueryParameter(key, value) } }.build()
+            Request.Builder().url(url)
+        }
+    }
+
+    private fun discoverCapabilities(): Set<String> {
+        val url = endpoint("getOpenSubsonicExtensions").newBuilder()
+            .addQueryParameter("v", "1.16.1").addQueryParameter("c", "Elovaire").addQueryParameter("f", "json").build()
+        val response = execute(Request.Builder().url(url).header("Accept-Encoding", "identity").build())
+        return activeReads.trackResource(response).use {
+            if (response.code in setOf(400, 401, 403, 404, 405, 501)) return@use emptySet()
+            if (!response.isSuccessful) throw serverHttpFailure(response.code)
+            val envelope = readEnvelope(response)
+            if (envelope.optString("status") != "ok") return@use emptySet()
+            val entries = envelope.optJSONArray("openSubsonicExtensions") ?: return@use emptySet()
+            if (entries.length() > 256) throw IOException("OpenSubsonic extension list is too large")
             parseJson {
-                val envelope = JSONObject(source.readUtf8()).getJSONObject("subsonic-response")
-                if (envelope.getString("status") != "ok") throw IOException("OpenSubsonic server rejected the request")
-                envelope
+                (0 until entries.length()).mapNotNull { index ->
+                    val entry = entries.getJSONObject(index)
+                    val versions = entry.getJSONArray("versions")
+                    if ((0 until versions.length()).any { versions.getInt(it) == 1 }) entry.getString("name") else null
+                }.toSet()
             }
         }
     }
 
-    private fun url(endpoint: String, vararg parameters: Pair<String, String>): HttpUrl {
-        val salt = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        val token = MessageDigest.getInstance("MD5").digest((password + salt).toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        val builder = base.newBuilder()
-        if (!base.encodedPath.endsWith('/')) builder.addPathSegment("")
-        builder.addPathSegment("rest").addPathSegment("$endpoint.view")
-            .addQueryParameter("u", username).addQueryParameter("t", token).addQueryParameter("s", salt)
-            .addQueryParameter("v", "1.16.1").addQueryParameter("c", "Elovaire").addQueryParameter("f", "json")
-        parameters.forEach { (key, value) -> builder.addQueryParameter(key, value) }
-        return builder.build()
+    private fun readEnvelope(response: Response): JSONObject {
+        val body = response.body ?: throw IOException("OpenSubsonic response is empty")
+        if (body.contentLength() > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
+        val source = body.source()
+        sanitizedServerRead { source.request(MAX_JSON_BYTES + 1) }
+        if (source.buffer.size > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
+        return parseJson { JSONObject(sanitizedServerRead { source.readUtf8() }).getJSONObject("subsonic-response") }
     }
 
     private inline fun <T> parseJson(block: () -> T): T = try {
@@ -150,7 +234,6 @@ internal class OpenSubsonicClient(
 
     private companion object {
         const val MAX_JSON_BYTES = 4L * 1024 * 1024
-        const val MAX_TRACKS_PER_ALBUM = 10_000
     }
 }
 

@@ -43,6 +43,16 @@ class NetworkCredentialStoreInstrumentedTest {
     }
 
     @Test
+    fun privateKeyAndPassphraseRemainInTheEncryptedEnvelope() {
+        val expected = NetworkCredentials("user", "", privateKey = "synthetic-private-key", privateKeyPassphrase = "synthetic-passphrase")
+        store.put(sourceId, key, expected)
+        assertEquals(expected, (store.read(sourceId, key) as NetworkCredentialReadResult.Available).credentials)
+        val raw = context.getSharedPreferences("network_credentials_v1", android.content.Context.MODE_PRIVATE).getString(key, "").orEmpty()
+        assertTrue(!raw.contains("synthetic-private-key") && !raw.contains("synthetic-passphrase"))
+        assertEquals("NetworkCredentials(<redacted>)", expected.toString())
+    }
+
+    @Test
     fun malformedStoredValueIsTypedAsCorrupt() {
         context.getSharedPreferences("network_credentials_v1", android.content.Context.MODE_PRIVATE)
             .edit()

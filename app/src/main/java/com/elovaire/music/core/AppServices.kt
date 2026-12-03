@@ -683,7 +683,13 @@ internal class AppServices(
                 failures += failure
             }
             settingsDrain?.let { drain ->
-                runCatching { drain.await() }.onFailure(failures::add)
+                runCatching { drain.await() }.onSuccess { result ->
+                    when (result) {
+                        SettingsDrainResult.Drained -> Unit
+                        is SettingsDrainResult.Failed -> failures += result.cause ?: IllegalStateException("Settings drain failed")
+                        is SettingsDrainResult.TimedOut -> failures += result.cause ?: IllegalStateException("Settings drain timed out")
+                    }
+                }.onFailure(failures::add)
             }
             userDataDrain?.let { drain ->
                 runCatching { drain.await() }.onFailure(failures::add)

@@ -6,9 +6,11 @@ import java.io.InputStream
 import java.io.FilterInputStream
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 
 internal data class ServerOriginalRevision(val etag: String, val totalLength: Long)
 
@@ -16,10 +18,74 @@ internal class ServerOriginalRead(
     val input: InputStream,
     val length: Long?,
     val revision: ServerOriginalRevision?,
-    private val response: Response,
+    private val response: Closeable,
 ) : Closeable {
     override fun close() = response.close()
 }
+
+/** Keeps response bodies owned by a session so invalidation closes active streams as well as idle sockets. */
+internal class ServerReadTracker : Closeable {
+    private val reads = mutableSetOf<Closeable>()
+    private var closed = false
+
+    fun track(read: ServerOriginalRead): ServerOriginalRead =
+        ServerOriginalRead(read.input, read.length, read.revision, trackResource(read))
+
+    fun trackResource(resource: Closeable): Closeable {
+        val released = AtomicBoolean(false)
+        lateinit var tracked: Closeable
+        tracked = Closeable {
+            if (released.compareAndSet(false, true)) {
+                try { resource.close() } finally { synchronized(reads) { reads.remove(tracked) } }
+            }
+        }
+        synchronized(reads) {
+            if (!closed) {
+                reads += tracked
+                return tracked
+            }
+        }
+        tracked.close()
+        throw IOException("Server session is closed")
+    }
+
+    // Continue closing other response bodies after an individual close fails.
+    @Suppress("TooGenericExceptionCaught")
+    override fun close() {
+        val active = synchronized(reads) {
+            if (closed) return
+            closed = true
+            reads.toList().also { reads.clear() }
+        }
+        var failure: Exception? = null
+        active.forEach { resource ->
+            try { resource.close() } catch (closeFailure: Exception) {
+                val previous = failure
+                if (previous == null) failure = closeFailure else previous.addSuppressed(closeFailure)
+            }
+        }
+        failure?.let { throw it }
+    }
+}
+
+/** Image responses are bounded before decoding and must never be treated as media streams. */
+internal fun readServerArtwork(response: Response): ByteArray {
+    if (!response.isSuccessful) throw serverHttpFailure(response.code)
+    val body = response.body ?: throw IOException("Server artwork response is empty")
+    val type = body.contentType()?.toString()?.substringBefore(';')?.lowercase()
+    if (type != null && !type.startsWith("image/") && type != "application/octet-stream") {
+        throw IOException("Server returned a non-image response")
+    }
+    if (body.contentLength() > MAX_SERVER_ARTWORK_BYTES) throw IOException("Server artwork is too large")
+    val source = body.source()
+    sanitizedServerRead { source.request(MAX_SERVER_ARTWORK_BYTES + 1) }
+    if (source.buffer.size > MAX_SERVER_ARTWORK_BYTES) throw IOException("Server artwork is too large")
+    return sanitizedServerRead { source.readByteArray() }.also {
+        if (it.isEmpty()) throw IOException("Server artwork response is empty")
+    }
+}
+
+private const val MAX_SERVER_ARTWORK_BYTES = 8L * 1024 * 1024
 
 internal fun openServerOriginal(
     client: OkHttpClient,
@@ -50,52 +116,83 @@ internal fun openServerOriginal(
     } catch (_: IOException) {
         throw IOException("Server media connection failed")
     }
+    var ownershipTransferred = false
     try {
-        if (response.code != 200 && response.code != 206) {
-            throw IOException("Server media request failed with HTTP ${response.code}")
-        }
-        val encoding = response.header("Content-Encoding")
-        if (encoding != null && !encoding.equals("identity", ignoreCase = true)) {
-            throw IOException("Server returned encoded media")
-        }
-        val body = response.body ?: throw IOException("Server media response is empty")
-        val mediaType = body.contentType()?.toString()?.substringBefore(';')?.lowercase()
-        if (mediaType == "text/html" || mediaType == "application/json" ||
-            mediaType == "application/xml" || mediaType == "text/xml"
-        ) throw IOException("Server returned a non-media response")
-        val bodyLength = body.contentLength().takeIf { it >= 0L }
-        val range = if (response.code == 206) parseWebDavContentRange(response.header("Content-Range")) else null
-        if (response.code == 206 && (range == null || range.start != position ||
-                (end != null && range.end > end) || (bodyLength != null && bodyLength != range.length))
-        ) throw IOException("Server returned an invalid byte range")
-        if (response.code == 200 && position != 0L) throw IOException("Server ignored the byte range")
-        val total = if (response.code == 206) range?.totalLength else bodyLength
-        val etag = response.header("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
-        val revision = if (etag != null && total != null) ServerOriginalRevision(etag, total) else null
-        if (expected != null && revision != expected) throw IOException("Server media revision changed")
-        val available = if (response.code == 206) range?.length else bodyLength
-        if (length > 0L && available != null && available > length) throw IOException("Server ignored the byte range")
-        val source = body.source()
-        source.request(128)
-        val prefix = source.peek().readUtf8(minOf(source.buffer.size, 128L)).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
-        if (prefix.startsWith("<?xml", ignoreCase = true) || prefix.startsWith("<subsonic-response", ignoreCase = true) ||
-            prefix.startsWith("{\"subsonic-response\"")
-        ) throw IOException("Server returned a non-media response")
-        val input = object : FilterInputStream(body.byteStream()) {
-            override fun read(): Int = sanitizedServerRead { super.read() }
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                sanitizedServerRead { super.read(buffer, offset, length) }
-        }
-        return ServerOriginalRead(input, available, revision, response)
-    } catch (failure: Throwable) {
-        response.close()
-        throw failure
+        val result = serverOriginalFromResponse(response, position, end, length, expected)
+        ownershipTransferred = true
+        return result
+    } finally {
+        if (!ownershipTransferred) response.close()
+    }
+}
+
+private fun serverOriginalFromResponse(
+    response: Response,
+    position: Long,
+    end: Long?,
+    length: Long,
+    expected: ServerOriginalRevision?,
+): ServerOriginalRead {
+    if (response.code != 200 && response.code != 206) {
+        throw serverHttpFailure(response.code)
+    }
+    val encoding = response.header("Content-Encoding")
+    if (encoding != null && !encoding.equals("identity", ignoreCase = true)) {
+        throw IOException("Server returned encoded media")
+    }
+    val body = response.body ?: throw IOException("Server media response is empty")
+    val mediaType = body.contentType()?.toString()?.substringBefore(';')?.lowercase()
+    if (mediaType == "text/html" || mediaType == "application/json" ||
+        mediaType == "application/xml" || mediaType == "text/xml"
+    ) throw IOException("Server returned a non-media response")
+    val bodyLength = body.contentLength().takeIf { it >= 0L }
+    val range = validatedServerRange(response, position, end, bodyLength)
+    val total = if (response.code == 206) range?.totalLength else bodyLength
+    val etag = response.header("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
+    val revision = if (etag != null && total != null) ServerOriginalRevision(etag, total) else null
+    if (expected != null && revision != expected) throw IOException("Server media revision changed")
+    val available = if (response.code == 206) range?.length else bodyLength
+    if (length > 0L && available != null && available > length) throw IOException("Server ignored the byte range")
+    val input = serverOriginalInput(body)
+    return ServerOriginalRead(input, available, revision, response)
+}
+
+private fun validatedServerRange(
+    response: Response,
+    position: Long,
+    end: Long?,
+    bodyLength: Long?,
+): WebDavContentRange? {
+    if (response.code == 200) {
+        if (position != 0L) throw IOException("Server ignored the byte range")
+        return null
+    }
+    val range = parseWebDavContentRange(response.header("Content-Range"))
+        ?: throw IOException("Server returned an invalid byte range")
+    if (range.start != position || (end != null && range.end > end) ||
+        (bodyLength != null && bodyLength != range.length)
+    ) throw IOException("Server returned an invalid byte range")
+    return range
+}
+
+private fun serverOriginalInput(body: ResponseBody): InputStream {
+    val source = body.source()
+    sanitizedServerRead { source.request(128) }
+    val prefix = sanitizedServerRead { source.peek().readUtf8(minOf(source.buffer.size, 128L)) }
+        .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+    if (prefix.startsWith("<?xml", ignoreCase = true) || prefix.startsWith("<subsonic-response", ignoreCase = true) ||
+        prefix.startsWith("{\"subsonic-response\"")
+    ) throw IOException("Server returned a non-media response")
+    return object : FilterInputStream(body.byteStream()) {
+        override fun read(): Int = sanitizedServerRead { super.read() }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            sanitizedServerRead { super.read(buffer, offset, length) }
     }
 }
 
 private val STRONG_ETAG = Regex("\"[\\x21\\x23-\\x7E\\x80-\\xFF]*\"")
 
-private inline fun <T> sanitizedServerRead(read: () -> T): T = try {
+internal inline fun <T> sanitizedServerRead(read: () -> T): T = try {
     read()
 } catch (_: SocketTimeoutException) {
     throw SocketTimeoutException("Server media read timed out")

@@ -29,6 +29,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -79,6 +80,7 @@ class AudiobookDetailInteractionTest {
             artUri = null, mediaKind = AudioMediaKind.Audiobook)
         val initialBook = Audiobook("first-book", "Book", "Author", null, 100_000L, listOf(AudiobookPart(song, 1)))
         val book = mutableStateOf(initialBook)
+        val descriptionState = mutableStateOf<AudiobookDescriptionLoadState>(AudiobookDescriptionLoadState.Loaded("Restorable description"))
         val restoration = StateRestorationTester(rule)
         restoration.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
@@ -86,7 +88,7 @@ class AudiobookDetailInteractionTest {
                     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                         AudiobookDetailScreen(
                             book = book.value, currentSongId = null, isPlaying = false, progressMs = 0L,
-                            savedProgress = null, descriptionState = AudiobookDescriptionLoadState.Loaded("Restorable description"),
+                            savedProgress = null, descriptionState = descriptionState.value,
                             bottomPadding = 0.dp, onBack = {}, onOpenTagEditor = {}, onPlay = { _, _ -> }, onStartOver = {},
                         )
                     }
@@ -96,6 +98,10 @@ class AudiobookDetailInteractionTest {
         rule.onNodeWithText("Restorable description").performClick()
         rule.onNodeWithContentDescription("Close description").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithContentDescription("Close description").assertIsDisplayed()
+        rule.runOnIdle { descriptionState.value = AudiobookDescriptionLoadState.Loading }
+        rule.onNodeWithContentDescription("Close description").assertDoesNotExist()
+        rule.runOnIdle { descriptionState.value = AudiobookDescriptionLoadState.Loaded("Restorable description") }
         rule.onNodeWithContentDescription("Close description").assertIsDisplayed()
         rule.runOnIdle { book.value = initialBook.copy(stableKey = "second-book") }
         rule.onNodeWithContentDescription("Close description").assertDoesNotExist()
@@ -145,6 +151,13 @@ class AudiobookDetailInteractionTest {
         rule.runOnIdle { assertEquals(1, playedPart); bookMode.value = true }
         assertTrue(rule.onNodeWithText("A short description").getUnclippedBoundsInRoot().right.value <= 420f)
         assertTrue(rule.onNodeWithText("Part 1").getUnclippedBoundsInRoot().left.value >= 430f)
+        rule.onNodeWithText("A short description").performClick()
+        assertTrue("Description card must stay left of the hinge", rule.onNodeWithTag("audiobook_description_card").getUnclippedBoundsInRoot().right.value <= 420f)
+        rule.mainClock.advanceTimeBy(500)
+        rule.activity.cacheDir.resolve("adaptive-audiobook-description.png").outputStream().use {
+            assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.onNodeWithContentDescription("Close description").performClick()
         rule.mainClock.advanceTimeBy(500)
         val playPixels = rule.onNodeWithText("Play").captureToImage().toPixelMap()
         assertTrue("Play label must remain visible after reflow", (0 until playPixels.height).any { y ->
@@ -156,6 +169,16 @@ class AudiobookDetailInteractionTest {
         rule.runOnIdle { rtl.value = true }
         assertTrue(rule.onNodeWithText("A short description").getUnclippedBoundsInRoot().left.value >= 430f)
         assertTrue(rule.onNodeWithText("Part 1").getUnclippedBoundsInRoot().right.value <= 420f)
+        rule.onNodeWithText("A short description").performClick()
+        assertTrue("RTL description card must stay right of the hinge", rule.onNodeWithTag("audiobook_description_card").getUnclippedBoundsInRoot().left.value >= 430f)
+        rule.onNodeWithContentDescription("Close description").performClick()
+        rule.runOnIdle { bookMode.value = false; rtl.value = false }
+        rule.onNodeWithText("A short description").performClick()
+        rule.runOnIdle { bookMode.value = true }
+        assertTrue("Open description must move clear of the hinge", rule.onNodeWithTag("audiobook_description_card").getUnclippedBoundsInRoot().right.value <= 420f)
+        rule.runOnIdle { rtl.value = true }
+        assertTrue("Open description must follow reading direction", rule.onNodeWithTag("audiobook_description_card").getUnclippedBoundsInRoot().left.value >= 430f)
+        rule.onNodeWithContentDescription("Close description").performClick()
         rule.runOnIdle { bookMode.value = false; rtl.value = false }
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(13)
         rule.onNodeWithText("Part 13").assertIsDisplayed()

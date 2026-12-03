@@ -2,8 +2,8 @@ package elovaire.music.droidbeauty.app.ui.i18n
 
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 
-internal fun integrityPrivacySection(language: AppLanguage): PrivacySafetySectionCopy {
-    val (title, body) = when (language) {
+private val integrityPrivacyTexts = AppLanguage.entries.associateWith { language ->
+    when (language) {
         AppLanguage.Estonian -> "Paigalduse kontroll" to "Elovaire kontrollib oma paigalduse sertifikaati kohapeal ja küsib eraldiseisvas versioonis Androidilt ühe kindla rakenduste muutmise tööriista paketi kohta. Rakendus ei kogu rakenduste loendit ega seadme identifikaatoreid ega saada tulemust arendajale. Eemalda tuvastatud tööriist ja ava rakendus uuesti; kui paigaldust ei saa kontrollida, kasuta ametlikku versiooni"
         AppLanguage.Latvian -> "Instalācijas pārbaude" to "Elovaire lokāli pārbauda savas instalācijas sertifikātu un atsevišķajā laidienā vaicā Android par vienu konkrētu lietotņu modificēšanas rīka pakotni. Lietotne neievāc lietotņu sarakstu vai ierīces identifikatorus un nenosūta rezultātu izstrādātājam. Noņem atrasto rīku un vēlreiz atver lietotni; ja instalāciju nevar pārbaudīt, izmanto oficiālo laidienu"
         AppLanguage.Lithuanian -> "Diegimo patikra" to "Elovaire įrenginyje patikrina savo diegimo sertifikatą, o savarankiškame leidime klausia Android apie vieną konkretų programų keitimo įrankio paketą. Programa nerenka programų sąrašo ar įrenginio identifikatorių ir nesiunčia rezultato kūrėjui. Pašalink aptiktą įrankį ir vėl atidaryk programą; jei diegimo patikrinti nepavyksta, naudok oficialų leidimą"
@@ -45,5 +45,9 @@ internal fun integrityPrivacySection(language: AppLanguage): PrivacySafetySectio
         AppLanguage.Korean -> "설치 확인" to "Elovaire는 설치 인증서를 기기에서 확인하며 독립 배포 버전에서는 특정 앱 수정 도구의 패키지가 보이는지 Android에 확인합니다. 앱 목록이나 기기 식별자를 수집하지 않으며 결과를 개발자에게 전송하지 않습니다. 감지된 도구를 제거하고 앱을 다시 열고, 설치를 확인할 수 없다면 공식 버전을 사용하세요"
         AppLanguage.English -> "Installation verification" to "Elovaire checks its installation certificate locally and, in the standalone release, asks Android about one specific app-modification tool package. It does not collect an app list or device identifiers or send the result to the developer; remove a detected tool and reopen the app, or use an official release if the installation cannot be verified"
     }
+}
+
+internal fun integrityPrivacySection(language: AppLanguage): PrivacySafetySectionCopy {
+    val (title, body) = integrityPrivacyTexts.getValue(language)
     return privacyPolicySection(title, body)
 }

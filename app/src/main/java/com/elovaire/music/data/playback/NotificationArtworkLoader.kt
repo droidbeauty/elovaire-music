@@ -13,8 +13,10 @@ import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkRequestKey
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
 import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
+import elovaire.music.droidbeauty.app.data.artwork.canUseCachedServerArtwork
 import elovaire.music.droidbeauty.app.data.artwork.encodeArtworkForMediaSession
 import elovaire.music.droidbeauty.app.data.artwork.loadArtworkBitmapAwaitingAdmission
+import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,7 +60,8 @@ internal class NotificationArtworkLoader(
         fallbackArtUri: Uri?,
     ): Bitmap? {
         return notificationArtworkSources(mediaUri, fallbackArtUri).firstNotNullOfOrNull { uri ->
-            ArtworkBitmapCache[notificationArtworkLoadKey(uri).cacheKey]
+            val cached = ArtworkBitmapCache[notificationArtworkLoadKey(uri).cacheKey]
+            if (cached != null && ServerArtworkUri.isServerArtwork(uri) && !canUseCachedServerArtwork(context, uri)) null else cached
         }
     }
 
@@ -95,7 +98,9 @@ internal class NotificationArtworkLoader(
                     val currentCallbacks = pendingCallbacks[cacheKey]
                         .orEmpty()
                         .filter { it.isStillCurrent(key) }
-                    if (bitmap != null && currentCallbacks.isNotEmpty()) {
+                    val artworkCurrent = !ServerArtworkUri.isServerArtwork(key.uri) ||
+                        canUseCachedServerArtwork(context, key.uri)
+                    if (bitmap != null && artworkCurrent && currentCallbacks.isNotEmpty()) {
                         mediaSessionArtwork?.let { bytes ->
                             currentCallbacks.firstNotNullOfOrNull(ArtworkCallbackRequest::onMediaSessionArtworkLoaded)
                                 ?.invoke(bytes)

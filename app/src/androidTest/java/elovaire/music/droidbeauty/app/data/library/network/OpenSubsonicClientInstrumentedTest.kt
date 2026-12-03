@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.IOException
 import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -19,6 +20,41 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OpenSubsonicClientInstrumentedTest {
+    @Test
+    fun closedClientCannotStartAnotherRequest() {
+        val client = OpenSubsonicClient("https://nas.example", "user", "secret", fixture { chain ->
+            response(chain, """{"subsonic-response":{"status":"ok"}}""")
+        })
+        client.close()
+        assertThrows(IOException::class.java) { client.ping() }
+    }
+
+    @Test
+    fun indexesSongsWithoutAnAlbumUsingOpenSubsonicSearch(): Unit = runBlocking {
+        val http = fixture { chain ->
+            val url = chain.request().url
+            assertEquals("/rest/search3.view", url.encodedPath)
+            assertEquals("", url.queryParameter("query"))
+            assertEquals("0", url.queryParameter("artistCount"))
+            assertEquals("0", url.queryParameter("albumCount"))
+            assertEquals("0", url.queryParameter("songOffset"))
+            response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"single","title":"Single","genre":"Rock"},{"id":"album-track","title":"Track","album":"Album","albumId":"album-id","year":2021,"genre":"Jazz","genres":[{"name":"Jazz"},{"name":"Soul"}],"artist":"Artist","displayArtist":"Artist featuring Guest","discNumber":2,"suffix":"flac","displayAlbumArtist":"Album Artist"},{"id":"video","title":"Video","isVideo":true}]}}}""")
+        }
+        val tracks = mutableListOf<RemoteMusicTrack>()
+        OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http))
+            .visitTracks { tracks.addAll(it) }
+        assertEquals(listOf("single", "album-track"), tracks.map { it.id })
+        assertEquals(null, tracks.first().albumId)
+        assertEquals("album-id", tracks.last().albumId)
+        assertEquals(2021, tracks.last().releaseYear)
+        assertEquals("Rock", tracks.first().genre)
+        assertEquals("Jazz, Soul", tracks.last().genre)
+        assertEquals("Artist featuring Guest", tracks.last().artist)
+        assertEquals(2, tracks.last().discNumber)
+        assertEquals("flac", tracks.last().audioFormat)
+        assertEquals("Album Artist", tracks.last().albumArtist)
+    }
+
     @Test
     fun serverItemUrisPreserveOpaqueIdsWithoutTreatingThemAsPaths() {
         val uri = NetworkResourceUri.createItem("source-id", "../album/track?name=one")
@@ -43,22 +79,13 @@ class OpenSubsonicClientInstrumentedTest {
             val expected = MessageDigest.getInstance("MD5").digest("secret$salt".toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             assertEquals(expected, url.queryParameter("t"))
-            when (requests) {
-                1 -> {
-                    assertEquals("/music/rest/getAlbumList2.view", url.encodedPath)
-                    assertEquals("3", url.queryParameter("offset"))
-                    response(chain, """{"subsonic-response":{"status":"ok","albumList2":{"album":[{"id":"album/opaque","name":"Album"}]}}}""")
-                }
-                else -> {
-                    assertEquals("album/opaque", url.queryParameter("id"))
-                    response(chain, """{"subsonic-response":{"status":"ok","album":{"song":[{"id":"track:opaque","title":"Track","artist":"Artist","duration":12,"track":2}]}}}""")
-                }
-            }
+            assertEquals("/music/rest/search3.view", url.encodedPath)
+            assertEquals("3", url.queryParameter("songOffset"))
+            response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"track:opaque","title":"Track","artist":"Artist","duration":12,"track":2}]}}}""")
         }
         val client = OpenSubsonicClient("https://nas.example/music", "user", "secret", http)
-        val album = client.albums(3, 10).single()
-        assertEquals(OpenSubsonicAlbum("album/opaque", "Album"), album)
-        assertEquals(OpenSubsonicTrack("track:opaque", "Track", null, "Artist", 12000L, 2, null), client.tracks(album.id).single())
+        assertEquals(OpenSubsonicTrack("track:opaque", "Track", null, "Artist", 12000L, 2, null), client.allTracks(3, 10).single())
+        assertEquals(1, requests)
     }
 
     @Test
@@ -70,6 +97,27 @@ class OpenSubsonicClientInstrumentedTest {
         val failure = assertThrows(IOException::class.java) { client.ping() }
         assertFalse(failure.toString().contains("secret"))
         assertTrue(failure.message!!.contains("rejected"))
+    }
+
+    @Test
+    fun unsupportedAuthenticationIsReportedAsAnAuthenticationFailure() {
+        for (code in listOf(41, 42)) {
+            val http = fixture { chain -> response(chain, """{"subsonic-response":{"status":"failed","error":{"code":$code}}}""") }
+            val client = OpenSubsonicClient("https://nas.example", "user", "secret", http)
+            val failure = assertThrows(NetworkRemoteIoException::class.java) { client.ping() }
+            assertEquals(RemoteIoFailureKind.Authentication, failure.kind)
+        }
+    }
+
+    @Test
+    fun rejectsDirectoriesAndNonSongItemsInTrackPages() {
+        for (fields in listOf("\"isDir\":true", "\"mediaType\":\"album\"")) {
+            val http = fixture { chain ->
+                response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"item",$fields}]}}}""")
+            }
+            val client = OpenSubsonicClient("https://nas.example", "user", "secret", http)
+            assertThrows(IOException::class.java) { client.allTracks(0, 10) }
+        }
     }
 
     @Test
@@ -111,7 +159,66 @@ class OpenSubsonicClientInstrumentedTest {
         assertThrows(IOException::class.java) { client.openOriginal("track", 0, -1) }
     }
 
-    private fun fixture(interceptor: Interceptor): OkHttpClient = OkHttpClient.Builder()
+    @Test
+    fun downloadUsesTheServerDownloadEndpoint() {
+        val http = fixture { chain ->
+            assertEquals("/rest/download.view", chain.request().url.encodedPath)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body("RIFF".toResponseBody("audio/wav".toMediaType())).build()
+        }
+        val client = OpenSubsonicClient("https://nas.example", "user", "secret", http)
+        client.openOriginal("track", 0, -1, download = true).use { assertEquals("RIFF", it.input.readBytes().decodeToString()) }
+    }
+
+    @Test
+    fun usesApiKeyAndFormPostOnlyWhenAdvertisedWithoutSendingUsername() {
+        var calls = 0
+        val http = fixtureWithCapabilities { chain ->
+            calls++
+            val request = chain.request()
+            if (calls == 1) {
+                assertEquals("/rest/getOpenSubsonicExtensions.view", request.url.encodedPath)
+                assertEquals(null, request.url.queryParameter("u"))
+                response(chain, """{"subsonic-response":{"status":"ok","openSubsonicExtensions":[{"name":"apiKeyAuthentication","versions":[1]},{"name":"formPost","versions":[1]}]}}""")
+            } else {
+                assertEquals("POST", request.method)
+                assertEquals(null, request.url.query)
+                val body = request.body as okhttp3.FormBody
+                val fields = (0 until body.size).associate { body.name(it) to body.value(it) }
+                assertEquals("synthetic-key", fields["apiKey"])
+                assertFalse(fields.containsKey("u"))
+                response(chain, """{"subsonic-response":{"status":"ok"}}""")
+            }
+        }
+        val client = OpenSubsonicClient("https://nas.example", "", "", http, apiKey = "synthetic-key")
+        client.ping()
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun retrievesTheAccountBoundToAnApiKey() {
+        val http = fixtureWithCapabilities { chain ->
+            if (chain.request().url.encodedPath.endsWith("getOpenSubsonicExtensions.view")) {
+                response(chain, """{"subsonic-response":{"status":"ok","openSubsonicExtensions":[{"name":"apiKeyAuthentication","versions":[1]}]}}""")
+            } else {
+                assertEquals("/rest/tokenInfo.view", chain.request().url.encodedPath)
+                assertEquals("synthetic-key", chain.request().url.queryParameter("apiKey"))
+                assertEquals(null, chain.request().url.queryParameter("u"))
+                response(chain, """{"subsonic-response":{"status":"ok","tokenInfo":{"username":"account"}}}""")
+            }
+        }
+        assertEquals("account", OpenSubsonicClient("https://nas.example", "", "", http,
+            apiKey = "synthetic-key").apiKeyAccount())
+    }
+
+    private fun fixture(interceptor: Interceptor): OkHttpClient = fixtureWithCapabilities { chain ->
+        if (chain.request().url.encodedPath.endsWith("/getOpenSubsonicExtensions.view")) {
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(404).message("fixture")
+                .body("{}".toResponseBody("application/json".toMediaType())).build()
+        } else interceptor.intercept(chain)
+    }
+
+    private fun fixtureWithCapabilities(interceptor: Interceptor): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(interceptor).build()
 
     private fun response(chain: Interceptor.Chain, body: String): Response = Response.Builder()

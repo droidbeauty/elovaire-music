@@ -70,7 +70,7 @@ internal class NetworkSourceCoordinator(
             }
             NetworkCredentialReadResult.KeyUnavailable,
             is NetworkCredentialReadResult.Corrupt,
-            -> if (credentials.password.isBlank()) {
+            -> if (credentials.password.isBlank() && credentials.privateKey.isNullOrBlank() && credentials.apiKey.isNullOrBlank()) {
                 throw IllegalStateException("Stored network credentials are unavailable; enter the password again")
             } else {
                 null
@@ -78,6 +78,7 @@ internal class NetworkSourceCoordinator(
         }
         val effectiveCredentials = retainedNetworkCredentials(credentials, previous)
         val normalizedInput = sourceStore.normalized(source)
+        requireApprovedSftpHost(normalizedInput)
         val credentialKey = if (shouldRotateCredentialKey(
                 previousSource = previousSource,
                 requestedKey = normalizedInput.credentialKey,
@@ -175,6 +176,15 @@ internal class NetworkSourceCoordinator(
     }
 }
 
+private fun requireApprovedSftpHost(source: NetworkLibrarySource) {
+    if (source.protocol != NetworkLibraryProtocol.Sftp) return
+    val endpoint = SftpEndpoint.parse(source.server)
+    require(source.sftpTrustEndpoint == endpoint.identity &&
+        source.sftpHostKeyFingerprint?.let(SftpHostTrust::isValidFingerprint) == true) {
+        "SFTP host key approval is required for this server"
+    }
+}
+
 private data class PersistedNetworkSourceSave(
     val source: NetworkLibrarySource,
     val credentials: NetworkCredentials,
@@ -182,7 +192,7 @@ private data class PersistedNetworkSourceSave(
 )
 
 internal fun retainedNetworkCredentials(requested: NetworkCredentials, previous: NetworkCredentials?): NetworkCredentials =
-    if (requested.password.isBlank() && previous != null) {
+    if (requested.password.isBlank() && requested.privateKey.isNullOrBlank() && requested.apiKey.isNullOrBlank() && previous != null) {
         previous.copy(
             username = requested.username.ifBlank { previous.username },
             domain = requested.domain ?: previous.domain,

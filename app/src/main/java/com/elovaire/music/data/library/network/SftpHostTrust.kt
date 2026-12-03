@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import java.io.Closeable
 import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
@@ -7,10 +8,13 @@ import java.security.PublicKey
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import net.schmizz.sshj.DefaultSecurityProviderConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import org.bouncycastle.asn1.edec.EdECObjectIdentifiers
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 
 internal data class SftpEndpoint(val host: String, val port: Int) {
     val identity: String get() = "${host.length}:$host:$port"
@@ -22,9 +26,10 @@ internal data class SftpEndpoint(val host: String, val port: Int) {
                 throw IOException("Invalid SFTP server")
             }
             val host = uri.host?.takeIf { it.isNotBlank() } ?: throw IOException("Invalid SFTP server")
-            if (uri.rawUserInfo != null || !uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null ||
-                uri.port == 0 || uri.port > 65535
-            ) throw IOException("Invalid SFTP server")
+            if (uri.rawUserInfo != null || !uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null) {
+                throw IOException("Invalid SFTP server")
+            }
+            if (uri.port == 0 || uri.port > 65535) throw IOException("Invalid SFTP server")
             return SftpEndpoint(host.lowercase(Locale.ROOT), if (uri.port < 0) 22 else uri.port)
         }
     }
@@ -32,6 +37,8 @@ internal data class SftpEndpoint(val host: String, val port: Int) {
 
 /** A captured key is untrusted until the user explicitly approves its displayed fingerprint. */
 internal object SftpHostTrust {
+    fun isValidFingerprint(value: String): Boolean = decodeFingerprint(value) != null
+
     fun inspect(endpoint: SftpEndpoint): String {
         val observed = AtomicReference<String?>()
         val client = newClient()
@@ -57,30 +64,50 @@ internal object SftpHostTrust {
     fun connectVerified(endpoint: SftpEndpoint, approvedFingerprint: String): SSHClient {
         val expected = decodeFingerprint(approvedFingerprint) ?: throw IOException("Invalid SFTP host fingerprint")
         val client = newClient()
+        val rejected = AtomicBoolean(false)
         client.addHostKeyVerifier(object : HostKeyVerifier {
-            override fun verify(hostname: String, port: Int, key: PublicKey): Boolean =
-                hostname.equals(endpoint.host, ignoreCase = true) && port == endpoint.port &&
+            override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
+                val accepted = hostname.equals(endpoint.host, ignoreCase = true) && port == endpoint.port &&
                     MessageDigest.isEqual(expected, keyDigest(key))
+                if (!accepted) rejected.set(true)
+                return accepted
+            }
             override fun findExistingAlgorithms(hostname: String, port: Int): List<String> = emptyList()
         })
-        try {
-            client.connect(endpoint.host, endpoint.port)
-            return client
-        } catch (failure: Throwable) {
-            try { client.close() } catch (closeFailure: IOException) { failure.addSuppressed(closeFailure) }
+        var handedOff = false
+        return try {
+            Closeable { if (!handedOff) client.close() }.use {
+                client.connect(endpoint.host, endpoint.port)
+                handedOff = true
+                client
+            }
+        } catch (failure: IOException) {
+            if (rejected.get()) throw SftpHostKeyException("SFTP host key does not match the approved fingerprint")
             throw failure
         }
     }
 
-    private fun newClient() = SSHClient(DefaultSecurityProviderConfig()).apply {
-        connectTimeout = 15_000
-        timeout = 30_000
+    private fun newClient(): SSHClient {
+        val config = DefaultSecurityProviderConfig().apply {
+            keyAlgorithms = keyAlgorithms.map { if (it.name == "ssh-ed25519") SftpEd25519Algorithm else it }
+        }
+        return SSHClient(config).apply {
+            connectTimeout = 15_000
+            timeout = 30_000
+        }
     }
 
     internal fun fingerprint(key: PublicKey): String = "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(keyDigest(key))
 
-    private fun keyDigest(key: PublicKey): ByteArray = MessageDigest.getInstance("SHA-256")
-        .digest(Buffer.PlainBuffer().putPublicKey(key).compactData)
+    private fun keyDigest(key: PublicKey): ByteArray {
+        val info = runCatching { SubjectPublicKeyInfo.getInstance(key.encoded) }.getOrNull()
+        val blob = if (info?.algorithm?.algorithm == EdECObjectIdentifiers.id_Ed25519) {
+            val raw = info.publicKeyData.bytes
+            require(raw.size == 32) { "Invalid Ed25519 host key" }
+            Buffer.PlainBuffer().putString("ssh-ed25519").putBytes(raw).compactData
+        } else Buffer.PlainBuffer().putPublicKey(key).compactData
+        return MessageDigest.getInstance("SHA-256").digest(blob)
+    }
 
     private fun decodeFingerprint(value: String): ByteArray? {
         if (!value.startsWith("SHA256:") || value.length != 50) return null
@@ -90,3 +117,5 @@ internal object SftpHostTrust {
         } catch (_: IllegalArgumentException) { null }
     }
 }
+
+internal class SftpHostKeyException(message: String) : NetworkRemoteIoException(RemoteIoFailureKind.Authentication, message)
