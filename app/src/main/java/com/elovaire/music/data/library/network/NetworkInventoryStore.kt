@@ -7,6 +7,7 @@ import elovaire.music.droidbeauty.app.data.library.db.NetworkInventoryEntity
 import elovaire.music.droidbeauty.app.data.library.db.NetworkInventorySourceEntity
 import elovaire.music.droidbeauty.app.data.library.db.NetworkScanEpochEntity
 import elovaire.music.droidbeauty.app.data.library.db.NetworkScanDirectoryEntity
+import elovaire.music.droidbeauty.app.data.library.db.ServerLibraryTrackEntity
 import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.data.library.AudioMediaKindClassifier
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
@@ -35,6 +36,17 @@ internal class NetworkInventoryStore(
     private val legacyMigration = LegacyNetworkInventoryMigration(context, dao, sourceStore)
 
     suspend fun load(source: NetworkLibrarySource): List<NetworkInventoryEntry> = loadSnapshot(source).entries
+
+    suspend fun loadServerTracks(source: NetworkLibrarySource): List<ServerLibraryTrackEntity> =
+        dao.serverLibraryTracks(source.id, OfflineMediaIdentity.sourceScope(source))
+
+    suspend fun mergeServerTracks(source: NetworkLibrarySource, tracks: List<RemoteMusicTrack>) {
+        val scope = OfflineMediaIdentity.sourceScope(source)
+        dao.upsertServerLibraryTracks(tracks.map { track ->
+            ServerLibraryTrackEntity(source.id, track.id, scope, track.albumId, track.title, track.artist,
+                track.album, track.durationMs, track.trackNumber, track.artworkId)
+        })
+    }
 
     suspend fun loadSnapshot(source: NetworkLibrarySource): NetworkInventorySnapshot {
         legacyMigration.migrateLegacyCache(source)

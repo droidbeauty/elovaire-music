@@ -72,6 +72,21 @@ internal data class NetworkInventoryEntity(
     val albumPeak: Float? = null,
 )
 
+/** Server-native IDs are stored separately from filesystem paths. */
+@Entity(tableName = "server_library_tracks", primaryKeys = ["sourceId", "itemId"])
+internal data class ServerLibraryTrackEntity(
+    val sourceId: String,
+    val itemId: String,
+    val sourceScope: String,
+    val albumItemId: String?,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long,
+    val trackNumber: Int,
+    val artworkId: String?,
+)
+
 @Entity(tableName = "network_inventory_sources")
 internal data class NetworkInventorySourceEntity(
     @PrimaryKey val sourceId: String,

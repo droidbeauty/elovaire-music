@@ -749,6 +749,26 @@ private fun LibrarySourceChoice(
 }
 
 @Composable
+private fun ObserveNetworkSourceSave(
+    saveRequested: Boolean,
+    availability: NetworkAvailability?,
+    observedChecking: Boolean,
+    onChecking: () -> Unit,
+    onSuccess: () -> Unit,
+    onFailure: () -> Unit,
+) {
+    LaunchedEffect(saveRequested, availability) {
+        if (!saveRequested) return@LaunchedEffect
+        when (availability) {
+            NetworkAvailability.Checking -> onChecking()
+            NetworkAvailability.Available -> if (observedChecking) onSuccess()
+            null -> Unit
+            else -> if (observedChecking) onFailure()
+        }
+    }
+}
+
+@Composable
 private fun NetworkSourceEditorScreen(
     appLanguage: AppLanguage,
     source: NetworkLibrarySource?,
@@ -830,22 +850,17 @@ private fun NetworkSourceEditorScreen(
 
     BackHandler(onBack = ::leaveCurrentStep)
 
-    LaunchedEffect(saveRequested, probeResult?.availability) {
-        if (!saveRequested) return@LaunchedEffect
-        when (probeResult?.availability) {
-            NetworkAvailability.Checking -> observedCheckingAfterSubmit = true
-            NetworkAvailability.Available -> {
-                if (observedCheckingAfterSubmit) onDismiss()
-            }
-            null -> Unit
-            else -> {
-                if (observedCheckingAfterSubmit) {
-                    saveRequested = false
-                    observedCheckingAfterSubmit = false
-                }
-            }
-        }
-    }
+    ObserveNetworkSourceSave(
+        saveRequested = saveRequested,
+        availability = probeResult?.availability,
+        observedChecking = observedCheckingAfterSubmit,
+        onChecking = { observedCheckingAfterSubmit = true },
+        onSuccess = onDismiss,
+        onFailure = {
+            saveRequested = false
+            observedCheckingAfterSubmit = false
+        },
+    )
 
     val submit = {
         if (canConfirm) {
@@ -1346,6 +1361,9 @@ private fun NetworkProtocolChoice(
 private fun NetworkLibraryProtocol.displayName(): String = when (this) {
     NetworkLibraryProtocol.Smb -> "SMB"
     NetworkLibraryProtocol.WebDav -> "WebDAV"
+    NetworkLibraryProtocol.OpenSubsonic -> "OpenSubsonic"
+    NetworkLibraryProtocol.Jellyfin -> "Jellyfin"
+    NetworkLibraryProtocol.Sftp -> "SFTP"
 }
 
 @Composable

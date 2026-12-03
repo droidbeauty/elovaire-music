@@ -17,6 +17,7 @@ internal data class OfflineMediaEntity(
     val sizeBytes: Long? = null,
     val sha256: String? = null,
     val revisionKey: String? = null,
+    val serverItemId: String? = null,
 ) {
     override fun toString(): String = "OfflineMediaEntity(<redacted>)"
 }

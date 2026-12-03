@@ -55,14 +55,14 @@ internal class OfflineTrackStatusReader(
     fun observe(uri: Uri): Flow<OfflineTrackStatus?> {
         if (!NetworkResourceUri.isNetworkUri(uri)) return flowOf(null)
         val sourceId = NetworkResourceUri.sourceId(uri) ?: return flowOf(null)
-        val path = NetworkResourceUri.path(uri) ?: return flowOf(null)
+        val resource = NetworkResourceUri.resource(uri) ?: return flowOf(null)
         return combine(sources.sources, credentials.changes) { list, _ ->
             val source = list.firstOrNull { it.id == sourceId }
             source to source?.let { credentials.generation(it.credentialKey) }
         }.distinctUntilChanged()
             .flatMapLatest { (source, _) ->
                 if (source == null) return@flatMapLatest flowOf(null)
-                val key = OfflineMediaIdentity.itemKey(source, path)
+                val key = OfflineMediaIdentity.itemKey(source, resource)
                 channelFlow {
                     val records = dao.observeTrack(key).distinctUntilChanged()
                         .shareIn(this, SharingStarted.Eagerly, replay = 1)
@@ -72,7 +72,8 @@ internal class OfflineTrackStatusReader(
                     combine(records, snapshots) { record, checked ->
                         val media = record?.media
                         val identityMatches = media == null || (media.sourceId == source.id &&
-                            media.sourceScope == OfflineMediaIdentity.sourceScope(source) && media.relativePath == path)
+                            media.sourceScope == OfflineMediaIdentity.sourceScope(source) &&
+                            runCatching { OfflineMediaIdentity.resource(media) }.getOrNull() == resource)
                         val availability = when {
                             !identityMatches -> OfflineSnapshotAvailability.MissingOrCorrupt
                             checked.first != media -> OfflineSnapshotAvailability.Checking

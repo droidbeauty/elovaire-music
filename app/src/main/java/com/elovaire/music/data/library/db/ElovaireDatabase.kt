@@ -22,6 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserDataMigrationEntity::class,
         UserDataRevisionEntity::class,
         NetworkInventoryEntity::class,
+        ServerLibraryTrackEntity::class,
         NetworkInventorySourceEntity::class,
         NetworkScanEpochEntity::class,
         NetworkScanDirectoryEntity::class,
@@ -31,7 +32,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OfflineDownloadEntity::class,
         OfflinePinEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 internal abstract class ElovaireDatabase : RoomDatabase() {
@@ -70,8 +71,20 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                     MIGRATION_12_13,
                     MIGRATION_13_14,
                     MIGRATION_14_15,
+                    MIGRATION_15_16,
                 )
                 .build()
+        }
+
+        internal val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `offline_media` ADD COLUMN `serverItemId` TEXT")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `server_library_tracks` (" +
+                    "`sourceId` TEXT NOT NULL, `itemId` TEXT NOT NULL, `sourceScope` TEXT NOT NULL, " +
+                    "`albumItemId` TEXT, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT NOT NULL, " +
+                    "`durationMs` INTEGER NOT NULL, `trackNumber` INTEGER NOT NULL, `artworkId` TEXT, " +
+                    "PRIMARY KEY(`sourceId`, `itemId`))")
+            }
         }
 
         internal val MIGRATION_1_2 = object : Migration(1, 2) {

@@ -36,6 +36,18 @@ if (releaseSigningValues.any { it != null } && releaseSigningValues.any { it.isN
     error("Release signing requires RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD.")
 }
 val releaseSigningConfigured = releaseSigningValues.all { !it.isNullOrBlank() }
+val officialSigningCertificateSha256 = "81c10f8f0c040d623fd62aaf35a1d9f9ab509901d1e9796766168201623b669a"
+val qualificationSigningCertificateSha256 = providers.gradleProperty("integrityQualificationCertSha256")
+    .orElse(officialSigningCertificateSha256).get().lowercase()
+val officialToolPackage = "com.chelpus.lackypatch"
+val qualificationToolPackage = providers.gradleProperty("integrityQualificationToolPackage")
+    .orElse(officialToolPackage).get()
+require(qualificationSigningCertificateSha256.matches(Regex("[0-9a-f]{64}"))) {
+    "integrityQualificationCertSha256 must be a SHA-256 certificate fingerprint without separators."
+}
+require(qualificationToolPackage in setOf(officialToolPackage, "elovaire.music.securityfixture.tool")) {
+    "Qualification tool identity must be the reviewed tool or the isolated test fixture."
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -79,9 +91,13 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".qualification"
+            applicationIdSuffix = ".securityqualification"
+            buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
+            buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")
         }
         release {
+            buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$officialSigningCertificateSha256\"")
+            buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$officialToolPackage\"")
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -93,6 +109,8 @@ android {
         create("benchmark") {
             initWith(getByName("release"))
             applicationIdSuffix = ".benchmark"
+            buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
+            buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")
             isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
@@ -100,6 +118,8 @@ android {
         create("profile") {
             initWith(getByName("benchmark"))
             applicationIdSuffix = ".profile"
+            buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
+            buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")
             isMinifyEnabled = false
             isShrinkResources = false
             matchingFallbacks += listOf("release")
@@ -108,6 +128,8 @@ android {
             create("releaseQualification") {
                 initWith(getByName("release"))
                 applicationIdSuffix = ".qualification"
+                buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
+                buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")
                 signingConfig = signingConfigs.getByName("debug")
                 matchingFallbacks += listOf("release")
                 proguardFiles("proguard-qualification-rules.pro")
@@ -143,6 +165,7 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/DebugProbesKt.bin"
+            merges += "/META-INF/LICENSE.md"
         }
     }
 
@@ -303,6 +326,7 @@ dependencies {
     implementation(libs.haze.blur)
     implementation(libs.jaudiotagger)
     implementation(libs.smbj)
+    implementation(libs.sshj)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
     constraints {
@@ -313,6 +337,12 @@ dependencies {
         }
         implementation(libs.bouncycastle) {
             because("Keep the SMB cryptography provider on its current stable security release.")
+        }
+        implementation(libs.bcpkix) {
+            because("Keep SSH cryptography modules aligned with the Bouncy Castle provider.")
+        }
+        implementation(libs.bcutil) {
+            because("Keep SSH cryptography modules aligned with the Bouncy Castle provider.")
         }
     }
     ksp(libs.androidx.room.compiler)
@@ -458,6 +488,17 @@ val validateReleaseNativePageSize = tasks.register<NativePageSizeValidationTask>
     minPageSize.set(16 * 1024L)
 }
 
+val assertReleaseSigning = tasks.register<ReleaseSigningCheckTask>("assertReleaseSigning") {
+    dependsOn("assembleRelease")
+    apkFile.set(layout.buildDirectory.file("release/${AppBuildConfig.Application.packageName}-release.apk"))
+    val executable = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "apksigner.bat" else "apksigner"
+    val buildToolsVersion = android.buildToolsVersion
+    apkSigner.set(androidComponents.sdkComponents.sdkDirectory.map { sdk ->
+        sdk.file("build-tools/$buildToolsVersion/$executable")
+    })
+    expectedCertificateSha256.set(officialSigningCertificateSha256)
+}
+
 val releaseArtifactInspect = tasks.register<ReleaseArtifactIntegrityTask>("releaseArtifactInspect") {
     dependsOn(
         "assembleRelease",
@@ -476,6 +517,7 @@ tasks.register("verifyReleaseReadiness") {
         "lintRelease",
         "assembleRelease",
         assertReleaseManifest,
+        assertReleaseSigning,
         checkResourceStructure,
         validateReleaseNativePageSize,
         releaseArtifactInspect,

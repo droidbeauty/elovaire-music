@@ -29,6 +29,49 @@ import org.junit.runner.RunWith
 @androidx.annotation.OptIn(UnstableApi::class)
 class NetworkDataSourceReopenInstrumentedTest {
     @Test
+    fun unverifiedMediaCannotBeReopenedAfterTheServerChangesIt(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        var requests = 0
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            requests++
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_OK
+                override fun getContentLengthLong() = 6L
+                override fun getInputStream() = ByteArrayInputStream(byteArrayOf(1, 2, 3, 4, 5, 6))
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val dataSource = NetworkDataSourceFactory(DefaultDataSource.Factory(context)) { registry }.createDataSource()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val uri = NetworkResourceUri.create(id, "song.mp3")
+            dataSource.open(DataSpec(uri))
+            assertEquals(3, dataSource.read(ByteArray(3), 0, 3))
+            dataSource.close()
+            val failure = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(3).build())
+            }
+            assertEquals(RemoteIoFailureKind.Protocol, (failure.cause as NetworkRemoteIoException).kind)
+            assertEquals(1, requests)
+        } finally {
+            dataSource.close()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
     fun cacheAcquisitionFailureClosesTheNetworkHandle(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val id = UUID.randomUUID().toString()

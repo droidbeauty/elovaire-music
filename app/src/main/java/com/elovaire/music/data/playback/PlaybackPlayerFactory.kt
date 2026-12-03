@@ -28,6 +28,7 @@ internal class PlaybackPlayerFactory(
     private val processingRequired: () -> Boolean = { true },
     private val encodedProcessingRequired: () -> Boolean = processingRequired,
     private val allowHighResolutionOutput: () -> Boolean = { true },
+    private val repeatAwareStallDetection: Boolean = false,
 ) {
     fun create(enableSignalProcessing: Boolean): ExoPlayer {
         return ElovaireTrace.section("playback_player_create") {
@@ -48,7 +49,7 @@ internal class PlaybackPlayerFactory(
     private fun createConfiguredPlayer(enableSignalProcessing: Boolean): ExoPlayer {
         val offloadPreferences = resolveOffloadPreferences(enableSignalProcessing)
         val audioProcessors = if (enableSignalProcessing) audioProcessorsProvider() else emptyArray()
-        val configuredPlayer = ExoPlayer.Builder(context)
+        val configuredPlayer = playerBuilder()
             .setTrackSelector(createTrackSelector())
             .setRenderersFactory(
                 ElovaireRenderersFactory(
@@ -84,7 +85,7 @@ internal class PlaybackPlayerFactory(
     }
 
     private fun createFallbackPlayer(): ExoPlayer {
-        val fallbackPlayer = ExoPlayer.Builder(context)
+        val fallbackPlayer = playerBuilder()
             .setTrackSelector(createTrackSelector())
             .setRenderersFactory(
                 ElovaireRenderersFactory(context, audioProcessorsProvider(), processingRequired, encodedProcessingRequired)
@@ -110,6 +111,12 @@ internal class PlaybackPlayerFactory(
             }
             throw failure
         }
+    }
+
+    private fun playerBuilder(): ExoPlayer.Builder = ExoPlayer.Builder(context).apply {
+        // The manager installs a repeat-aware watchdog with the original timeout; retain Media3's
+        // other stall detectors while preventing its position-only detector from stopping repeats.
+        if (repeatAwareStallDetection) setStuckPlayingDetectionTimeoutMs(Int.MAX_VALUE)
     }
 
     private fun resolveOffloadPreferences(

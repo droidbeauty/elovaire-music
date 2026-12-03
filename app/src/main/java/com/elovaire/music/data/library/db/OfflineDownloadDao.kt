@@ -244,13 +244,15 @@ internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQu
     @Transaction
     suspend fun enqueue(media: OfflineMediaEntity, pin: OfflinePinEntity, requestId: String) {
         require(media.itemKey.isNotBlank() && media.sourceId.isNotBlank() && media.sourceScope.isNotBlank())
-        require(media.relativePath.isNotBlank() && requestId.isNotBlank())
+        require(requestId.isNotBlank())
+        require(if (media.serverItemId == null) media.relativePath.isNotBlank()
+            else media.relativePath.isEmpty() && media.serverItemId.isNotBlank())
         require(pin.itemKey == media.itemKey && pin.ownerKind.isNotBlank() && pin.ownerId.isNotBlank())
         require(media.fileName == null && media.sizeBytes == null && media.sha256 == null && media.revisionKey == null)
         insertMedia(media)
         val existing = checkNotNull(media(media.itemKey))
         check(existing.sourceId == media.sourceId && existing.sourceScope == media.sourceScope &&
-            existing.relativePath == media.relativePath && existing.songId == media.songId) {
+            existing.relativePath == media.relativePath && existing.serverItemId == media.serverItemId && existing.songId == media.songId) {
             "Offline item identity does not match the existing record"
         }
         insertPin(pin)

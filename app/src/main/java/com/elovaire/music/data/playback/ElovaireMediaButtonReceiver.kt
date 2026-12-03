@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaButtonReceiver
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.playback.library.ResolvedPlayableQueue
 import elovaire.music.droidbeauty.app.data.library.AudiobookCatalog
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
@@ -17,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 internal data class MediaButtonPlaybackResumption(
     val queue: ResolvedPlayableQueue,
@@ -106,7 +108,8 @@ internal fun resolveMediaButtonResumption(
 class ElovaireMediaButtonReceiver : MediaButtonReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (!intent.isPlaybackStartRequest()) {
-            super.onReceive(context, intent)
+            val app = context.applicationContext as? ElovaireApp ?: return
+            if (app.integrityCoordinator.allowsAccess()) super.onReceive(context, intent)
             return
         }
         if (!mediaButtonResumptionInFlight.compareAndSet(false, true)) return
@@ -119,11 +122,14 @@ class ElovaireMediaButtonReceiver : MediaButtonReceiver() {
             pendingResult.finish()
             return
         }
-        app.container.launchApplicationWork {
+        app.integrityScope.launch {
             try {
+                if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
+                    !app.integrityCoordinator.allowsAccess()
+                ) return@launch
                 val resumption = app.container.playbackResumptionGateway.resolve()
                 storePendingMediaButtonResumption(resumption)
-                if (resumption != null) {
+                if (resumption != null && app.integrityCoordinator.allowsAccess()) {
                     withContext(Dispatchers.Main.immediate) {
                         handleIntentAndMaybeStartTheService(applicationContext, serviceIntent)
                     }

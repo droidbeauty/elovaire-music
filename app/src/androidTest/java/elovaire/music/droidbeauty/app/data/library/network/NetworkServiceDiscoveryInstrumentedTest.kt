@@ -10,7 +10,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.net.InetAddress
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -35,6 +38,7 @@ class NetworkServiceDiscoveryInstrumentedTest {
         assertEquals(DiscoveredNetworkService("Music server", "https://192.0.2.10:1445"),
             discoveredNetworkService(NetworkLibraryProtocol.WebDav, valid))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Bad\nname", "192.0.2.10", 445)))
+        assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Bad\u202ename", "192.0.2.10", 445)))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Server", "224.0.0.1", 445)))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Server", "192.0.2.10", 0)))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.WebDav, info("Server", "fe80::1", 443)))
@@ -44,25 +48,40 @@ class NetworkServiceDiscoveryInstrumentedTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexNsdFixture") == "true")
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = context.getSystemService(NsdManager::class.java)
-        val name = "Elovaire-Fixture-${UUID.randomUUID()}"
-        val registered = CompletableDeferred<Unit>()
-        val registration = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(info: NsdServiceInfo) { registered.complete(Unit) }
-            override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) { registered.completeExceptionally(IllegalStateException("registration $error")) }
-            override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
-            override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) = Unit
-        }
-        val info = NsdServiceInfo().apply { serviceName = name; serviceType = "_smb._tcp."; port = 1445 }
-        manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
-        try {
-            withTimeout(15_000) { registered.await() }
-            val result = withTimeout(20_000) {
-                NetworkServiceDiscovery(context).discover(NetworkLibraryProtocol.Smb)
-                    .first { list -> list.any { it.name == name } }
+        for ((protocol, serviceType, port) in listOf(
+            Triple(NetworkLibraryProtocol.Smb, "_smb._tcp.", 1445),
+            Triple(NetworkLibraryProtocol.WebDav, "_webdavs._tcp.", 1443),
+        )) {
+            val name = "Elovaire-Fixture-${UUID.randomUUID()}"
+            val registered = CompletableDeferred<Unit>()
+            val registration = object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(info: NsdServiceInfo) { registered.complete(Unit) }
+                override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) { registered.completeExceptionally(IllegalStateException("registration $error")) }
+                override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
+                override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) = Unit
             }
-            assertEquals(1, result.count { it.name == name && it.server.endsWith(":1445") })
-        } finally {
-            manager.unregisterService(registration)
+            val info = NsdServiceInfo().apply { serviceName = name; this.serviceType = serviceType; this.port = port }
+            manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
+            var unregistered = false
+            try {
+                withTimeout(15_000) { registered.await() }
+                val results = MutableStateFlow(emptyList<DiscoveredNetworkService>())
+                val scan = launch {
+                    NetworkServiceDiscovery(context).discover(protocol).collect { results.value = it }
+                }
+                try {
+                    val result = withTimeout(20_000) { results.first { list -> list.any { it.name == name } } }
+                    assertEquals(1, result.count { it.name == name && it.server.endsWith(":$port") &&
+                        (protocol != NetworkLibraryProtocol.WebDav || it.server.startsWith("https://")) })
+                    manager.unregisterService(registration)
+                    unregistered = true
+                    withTimeout(20_000) { results.first { list -> list.none { it.name == name } } }
+                } finally {
+                    scan.cancelAndJoin()
+                }
+            } finally {
+                if (!unregistered) manager.unregisterService(registration)
+            }
         }
     }
 }

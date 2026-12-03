@@ -399,7 +399,7 @@ internal class MediaLibraryReadExecutor private constructor(
 }
 
 @OptIn(UnstableApi::class)
-internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
+internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolean) : MediaLibrarySession.Callback {
     @Volatile
     private var delegate: MediaLibrarySession.Callback? = null
 
@@ -411,7 +411,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): ListenableFuture<MediaSession.ConnectionResult> {
-        if (!MediaLibraryControllerPolicy.allows(controller)) {
+        if (!allowsAccess() || !MediaLibraryControllerPolicy.allows(controller)) {
             return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
         }
         return delegate?.onConnectAsync(session, controller)
@@ -423,6 +423,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> {
+        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return delegate?.onGetLibraryRoot(session, browser, params)
             ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
     }
@@ -435,6 +436,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return delegate?.onGetChildren(session, browser, parentId, page, pageSize, params)
             ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
     }
@@ -444,6 +446,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         browser: MediaSession.ControllerInfo,
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> {
+        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return delegate?.onGetItem(session, browser, mediaId)
             ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
     }
@@ -454,6 +457,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         query: String,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> {
+        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return delegate?.onSearch(session, browser, query, params)
             ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
     }
@@ -466,6 +470,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return delegate?.onGetSearchResult(session, browser, query, page, pageSize, params)
             ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
     }
@@ -477,6 +482,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        if (!allowsAccess()) return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
         return delegate?.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             ?: Futures.immediateFuture(emptyMediaItemsWithStartPosition())
     }
@@ -486,6 +492,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        if (!allowsAccess()) return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
         return delegate?.onPlaybackResumption(mediaSession, controller, isForPlayback)
             ?: Futures.immediateFuture(emptyMediaItemsWithStartPosition())
     }
@@ -495,6 +502,7 @@ internal class MediaLibraryCallbackRouter : MediaLibrarySession.Callback {
         controllerInfo: MediaSession.ControllerInfo,
         intent: Intent,
     ): Boolean {
+        if (!allowsAccess()) return false
         return delegate?.onMediaButtonEvent(session, controllerInfo, intent) ?: false
     }
 }

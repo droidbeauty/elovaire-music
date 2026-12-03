@@ -87,6 +87,7 @@ abstract class ReleaseArtifactIntegrityTask : DefaultTask() {
     private companion object {
         val FORBIDDEN_NAMES = listOf(".DS_Store", "local.properties", "DebugProbesKt.bin", ".keystore", ".jks")
         val FORBIDDEN_BINARY_MARKERS = listOf(
+            "elovaire.music.securityfixture.tool",
             "AppUpdateInstallReceiver",
             "LeakCanary",
             "ComposeViewAdapter",

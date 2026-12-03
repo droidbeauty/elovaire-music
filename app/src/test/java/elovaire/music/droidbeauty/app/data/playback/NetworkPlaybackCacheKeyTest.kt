@@ -5,9 +5,12 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSmbRevision
 import elovaire.music.droidbeauty.app.data.library.network.NetworkWebDavRevision
+import elovaire.music.droidbeauty.app.data.library.network.NetworkServerRevision
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class NetworkPlaybackCacheKeyTest {
@@ -28,5 +31,19 @@ class NetworkPlaybackCacheKeyTest {
         assertNotEquals(key, networkPlaybackCacheKey(identity.copy(revision = revision.copy(etag = "\"changed\"")), "Music/song.mp3"))
         assertNotEquals(key, networkPlaybackCacheKey(identity.copy(revision = revision.copy(resourceUrl = "https://private.example/other")), "Music/song.mp3"))
         assertNotEquals(key, networkPlaybackCacheKey(identity.copy(revision = NetworkSmbRevision(1, 2, 3, 4, 500)), "Music/song.mp3"))
+    }
+
+    @Test
+    fun serverCacheKeysBindTheOpaqueItemAndItsRevision() {
+        val item = NetworkResourceReference.ServerItem("../opaque/track")
+        val serverIdentity = identity.copy(source = source.copy(protocol = NetworkLibraryProtocol.Jellyfin),
+            revision = NetworkServerRevision(item.itemId, "\"version\"", 500))
+        val key = networkPlaybackCacheKey(serverIdentity, item)
+        assertTrue(key.matches(Regex("[0-9a-f]{64}\\.[0-9a-f]{64}")))
+        assertNotEquals(key, networkPlaybackCacheKey(serverIdentity.copy(
+            revision = NetworkServerRevision(item.itemId, "\"other\"", 500)), item))
+        assertThrows(IllegalArgumentException::class.java) {
+            networkPlaybackCacheKey(serverIdentity, NetworkResourceReference.ServerItem("another"))
+        }
     }
 }

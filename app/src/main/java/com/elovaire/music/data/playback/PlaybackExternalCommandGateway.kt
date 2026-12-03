@@ -11,8 +11,10 @@ internal class PlaybackExternalCommandGateway(
     private val seek: (Long) -> Unit,
     private val skipNext: () -> Unit,
     private val skipPrevious: () -> Unit,
+    private val allowsAccess: () -> Boolean,
 ) : ForwardingPlayer(delegate) {
     override fun play() {
+        if (!allowsAccess()) return
         dispatchPlaybackCommand(PlaybackCommand.Play, PlaybackCommandOrigin.ExternalController)
     }
 
@@ -21,6 +23,7 @@ internal class PlaybackExternalCommandGateway(
     }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (playWhenReady && !allowsAccess()) return
         dispatchPlaybackCommand(
             if (playWhenReady) PlaybackCommand.Play else PlaybackCommand.Pause,
             PlaybackCommandOrigin.ExternalController,
@@ -28,14 +31,17 @@ internal class PlaybackExternalCommandGateway(
     }
 
     override fun seekTo(positionMs: Long) {
+        if (!allowsAccess()) return
         seek(positionMs)
     }
 
     override fun seekToNextMediaItem() {
+        if (!allowsAccess()) return
         skipNext()
     }
 
     override fun seekToPreviousMediaItem() {
+        if (!allowsAccess()) return
         skipPrevious()
     }
 }

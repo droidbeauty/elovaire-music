@@ -20,7 +20,10 @@ internal class PlaybackSessionOwner(
     initialPlayer: Player,
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
 ) {
-    private val callbackRouter = MediaLibraryCallbackRouter()
+    private val callbackRouter = MediaLibraryCallbackRouter {
+        (context.applicationContext as? elovaire.music.droidbeauty.app.ElovaireApp)
+            ?.integrityCoordinator?.allowsAccess() == true
+    }
     private val session = MediaLibrarySession.Builder(context, initialPlayer, callbackRouter)
         .setId("elovaire_playback")
         .setSessionActivity(

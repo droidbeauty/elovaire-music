@@ -2,9 +2,23 @@ package elovaire.music.droidbeauty.app.ui.i18n
 
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class PrivacyPolicyCopyTest {
+    @Test
+    fun installationVerificationDisclosureIsLocalizedForEveryLanguage() {
+        val english = integrityPrivacySection(AppLanguage.English)
+        AppLanguage.entries.forEach { language ->
+            val section = privacyPolicyCopy(language).sections.last()
+            assertTrue(language.name, section.title.isNotBlank() && section.body.isNotBlank())
+            if (language != AppLanguage.English) {
+                assertNotEquals(language.name, english.title, section.title)
+                assertNotEquals(language.name, english.body, section.body)
+            }
+        }
+    }
+
     @Test
     fun onlineServicesSectionUsesCurrentProviderDisclosureForEveryLanguage() {
         AppLanguage.values().forEach { language ->

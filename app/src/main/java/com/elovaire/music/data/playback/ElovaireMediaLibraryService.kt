@@ -18,19 +18,34 @@ import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.data.playback.library.MediaLibraryControllerPolicy
+import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
 class ElovaireMediaLibraryService : MediaLibraryService() {
     private val mainHandler by lazy(LazyThreadSafetyMode.NONE) { Handler(mainLooper) }
     private var removeForegroundNotificationOnDestroy = true
     private val mediaButtonStateCheck = Runnable {
-        val player = (application as ElovaireApp).container.playbackPlayer
+        val app = application as ElovaireApp
+        if (!app.integrityCoordinator.allowsAccess()) return@Runnable
+        val player = app.container.playbackPlayer
         if (!player.playWhenReady && !isPlaybackOngoing) {
             pauseAllPlayersAndStopSelf()
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        val app = application as ElovaireApp
+        app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val app = application as ElovaireApp
+        if (!app.integrityCoordinator.allowsAccess()) {
+            app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val result = super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_START -> {
@@ -108,13 +123,23 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
         controllerInfo: MediaSession.ControllerInfo,
     ): MediaLibrarySession? {
         if (!MediaLibraryControllerPolicy.allows(controllerInfo)) return null
-        return (application as ElovaireApp).container
+        val app = application as ElovaireApp
+        if (!app.integrityCoordinator.allowsAccess()) {
+            app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
+            return null
+        }
+        return app.container
             .also { it.startPlayback() }
             .playbackRuntime
             .mediaLibrarySession
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+        if (!(application as ElovaireApp).integrityCoordinator.allowsAccess()) {
+            stopSelf()
+            super.onTaskRemoved(rootIntent)
+            return
+        }
         val playbackManager = (application as ElovaireApp).container
             .also { it.startPlayback() }
             .playbackRuntime

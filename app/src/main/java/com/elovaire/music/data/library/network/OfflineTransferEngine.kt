@@ -57,12 +57,13 @@ internal class OfflineTransferEngine(
 
     private suspend fun transferClaimed(itemKey: String, requestId: String): OfflineTransferResult {
         val media = dao.media(itemKey) ?: return OfflineTransferResult.Superseded
+        val resource = OfflineMediaIdentity.resource(media)
         val source = registry.source(media.sourceId) ?: throw networkSourceChangedFailure()
         if (!source.enabled || OfflineMediaIdentity.sourceScope(source) != media.sourceScope ||
-            OfflineMediaIdentity.itemKey(source, media.relativePath) != itemKey) throw networkSourceChangedFailure()
+            OfflineMediaIdentity.itemKey(source, resource) != itemKey) throw networkSourceChangedFailure()
         val job = dao.download(itemKey)?.takeIf { it.requestId == requestId }
             ?: return OfflineTransferResult.Superseded
-        val initial = registry.openBlocking(media.sourceId, media.relativePath, 0, -1, NetworkReadPurpose.Download)
+        val initial = openMedia(media, 0, -1, null)
         var identity: NetworkReadIdentity? = null
         var stage: String? = null
         var total = 0L
@@ -70,14 +71,15 @@ internal class OfflineTransferEngine(
         try {
             val current = initial.readIdentity ?: throw OfflineRevisionUnavailableException()
             if (!current.source.enabled || OfflineMediaIdentity.sourceScope(current.source) != media.sourceScope ||
-                OfflineMediaIdentity.itemKey(current.source, media.relativePath) != itemKey) throw networkSourceChangedFailure()
+                OfflineMediaIdentity.itemKey(current.source, resource) != itemKey) throw networkSourceChangedFailure()
             identity = current
             total = when (val revision = current.revision) {
                 is NetworkWebDavRevision -> revision.totalLength
                 is NetworkSmbRevision -> revision.totalLength
+                is NetworkServerRevision -> revision.totalLength
             }
             if (total <= 0L || initial.length != total) throw OfflineRevisionUnavailableException()
-            revisionKey = OfflineMediaIdentity.revisionKey(current, media.relativePath)
+            revisionKey = OfflineMediaIdentity.revisionKey(current, resource)
             val prepared = prepareStage(job, itemKey, requestId, revisionKey, total)
                 ?: return OfflineTransferResult.Superseded
             stage = prepared.name
@@ -89,8 +91,7 @@ internal class OfflineTransferEngine(
         val current = checkNotNull(identity)
         val stageName = checkNotNull(stage)
         registry.requireCurrentReadIdentity(current)
-        registry.openBlocking(media.sourceId, media.relativePath, 0, 1, NetworkReadPurpose.Download,
-            expectedIdentity = current).use { verification ->
+        openMedia(media, 0, 1, current).use { verification ->
             if (verification.readIdentity?.revision != current.revision) {
                 throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Offline source revision changed")
             }
@@ -124,14 +125,21 @@ internal class OfflineTransferEngine(
             return copyChunks(itemKey, requestId, stage.name, stage.offset, total, initial, identity)
         }
         initial.close()
-        return registry.openBlocking(media.sourceId, media.relativePath, stage.offset, remaining,
-            NetworkReadPurpose.Download, expectedIdentity = identity).use { resumed ->
+        return openMedia(media, stage.offset, remaining, identity).use { resumed ->
             if (resumed.length != remaining || resumed.readIdentity?.revision != identity.revision) {
                 throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Offline source revision changed")
             }
             copyChunks(itemKey, requestId, stage.name, stage.offset, total, resumed, identity)
         }
     }
+
+    private fun openMedia(media: OfflineMediaEntity, position: Long, length: Long, expected: NetworkReadIdentity?): NetworkReadHandle =
+        when (val resource = OfflineMediaIdentity.resource(media)) {
+            is NetworkResourceReference.FilePath -> registry.openBlocking(media.sourceId, resource.path, position, length,
+                NetworkReadPurpose.Download, expected)
+            is NetworkResourceReference.ServerItem -> registry.openServerItemBlocking(media.sourceId, resource.itemId, position, length,
+                NetworkReadPurpose.Download, expected)
+        }
 
     private suspend fun prepareStage(
         job: OfflineDownloadEntity,

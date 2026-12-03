@@ -544,6 +544,10 @@ internal class PlaybackCrossfadeController(
         onPromote(outgoingPlayer, incomingPlayer)
     }
 
+    fun onPlayerStalled(target: ExoPlayer) {
+        if (target === incoming) fail("secondary_player_stalled")
+    }
+
     private fun fail(reason: String) {
         if (state == CrossfadeState.Released) return
         state = CrossfadeState.Failed

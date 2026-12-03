@@ -29,6 +29,7 @@ import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaResolver
 import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackStatusReader
 import elovaire.music.droidbeauty.app.data.library.network.SmbNetworkFileSystem
+import elovaire.music.droidbeauty.app.data.library.network.SftpNetworkFileSystem
 import elovaire.music.droidbeauty.app.data.library.network.WebDavNetworkFileSystem
 import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
 import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
@@ -179,6 +180,7 @@ internal class AppServices(
                     resourceTracker = backendDiagnostics.resources,
                 ),
                 NetworkLibraryProtocol.WebDav to WebDavNetworkFileSystem(backendDiagnostics.resources),
+                NetworkLibraryProtocol.Sftp to SftpNetworkFileSystem(),
             ),
             localNetworkAccessAllowed = { applicationContext.hasLocalNetworkPermission() },
             applicationContext = applicationContext,

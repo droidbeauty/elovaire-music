@@ -7,11 +7,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import elovaire.music.droidbeauty.app.core.AppContainer
 import elovaire.music.droidbeauty.app.core.performance.ElovaireJankMonitor
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
+import elovaire.music.droidbeauty.app.data.settings.appLanguageForDeviceLocale
+import elovaire.music.droidbeauty.app.data.settings.startupLanguage
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
+import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
+import elovaire.music.droidbeauty.app.domain.model.ThemeMode
+import elovaire.music.droidbeauty.app.ui.screens.IntegrityStartupSurface
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private lateinit var intentHandler: MainIntentHandler
+    private var intentHandler: MainIntentHandler? = null
     private var jankMonitor: ElovaireJankMonitor? = null
+    private val pendingIntents: PendingLaunchIntents by viewModels()
+    private var allowedRuntime by mutableStateOf<AllowedRuntime?>(null)
+    private var startupLanguage by mutableStateOf<AppLanguage?>(null)
+    private var stoppedSinceResume = false
 
     @Suppress("TooGenericExceptionCaught")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,31 +54,94 @@ class MainActivity : ComponentActivity() {
         }
 
         val app = application as ElovaireApp
-        val container = app.container
-        intentHandler = MainIntentHandler(this, container)
-        val shouldShowColdStartSplash = savedInstanceState == null
-        val isFirstActivityInProcess = container.consumeColdStartHomeReset()
-        val resetHomeScrollOnColdStart = isFirstActivityInProcess
-        intentHandler.handle(intent)
+        pendingIntents.addInitial(intent)
         setContent {
-            ElovaireAppShell(
-                container = container,
-                shouldShowColdStartSplash = shouldShowColdStartSplash,
-                resetHomeScrollOnColdStart = resetHomeScrollOnColdStart,
-            )
+            val decision by app.integrityCoordinator.decision.collectAsStateWithLifecycle()
+            val runtime = allowedRuntime
+            val language = startupLanguage ?: appLanguageForDeviceLocale(resources.configuration.locales[0])
+            ElovaireTheme(ThemeMode.System, TextSizePreset.Default) {
+                IntegrityStartupSurface(
+                    decision = if (decision == IntegrityDecision.Allowed && runtime == null) IntegrityDecision.Checking else decision,
+                    language = language,
+                ) {
+                    if (runtime != null) {
+                        ElovaireAppShell(
+                            container = runtime.container,
+                            shouldShowColdStartSplash = false,
+                            resetHomeScrollOnColdStart = runtime.resetHomeScroll,
+                        )
+                    }
+                }
+            }
+        }
+        lifecycleScope.launch { startupLanguage = startupLanguage(app) }
+        lifecycleScope.launch {
+            if (app.integrityCoordinator.evaluate() == IntegrityDecision.Allowed) attachAllowedRuntime(app)
+            else pendingIntents.clear()
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intentHandler.handle(intent)
+        val handler = intentHandler
+        if (handler != null && (application as ElovaireApp).integrityCoordinator.allowsAccess()) {
+            handler.handle(intent)
+        } else if ((application as ElovaireApp).integrityCoordinator.decision.value in
+            setOf(IntegrityDecision.Checking, IntegrityDecision.Allowed)
+        ) {
+            pendingIntents.add(intent)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         volumeControlStream = AudioManager.STREAM_MUSIC
         jankMonitor?.setTrackingEnabled(true)
+        val app = application as ElovaireApp
+        val decision = app.integrityCoordinator.decision.value
+        val shouldRecheck = stoppedSinceResume || when (decision) {
+            IntegrityDecision.DisallowedTool,
+            IntegrityDecision.UnauthorizedSignature,
+            IntegrityDecision.VerificationUnavailable -> true
+            IntegrityDecision.Checking, IntegrityDecision.Allowed -> false
+        }
+        stoppedSinceResume = false
+        if (shouldRecheck) lifecycleScope.launch {
+            if (app.integrityCoordinator.evaluate() == IntegrityDecision.Allowed) {
+                attachAllowedRuntime(app)
+            } else {
+                intentHandler?.release()
+                intentHandler = null
+                if (allowedRuntime != null) {
+                    viewModelStore.clear()
+                    setIntent(Intent(this@MainActivity, MainActivity::class.java).apply {
+                        action = Intent.ACTION_MAIN
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                    })
+                }
+                allowedRuntime = null
+                pendingIntents.clear()
+            }
+        }
+    }
+
+    override fun onStop() {
+        stoppedSinceResume = true
+        super.onStop()
+    }
+
+    private fun attachAllowedRuntime(app: ElovaireApp) {
+        if (!app.integrityCoordinator.allowsAccess()) return
+        intentHandler?.let {
+            pendingIntents.drain(it::handle)
+            return
+        }
+        val container = app.container
+        val handler = MainIntentHandler(this, container)
+        intentHandler = handler
+        pendingIntents.drain(handler::handle)
+        allowedRuntime = AllowedRuntime(container, container.consumeColdStartHomeReset())
     }
 
     override fun onPause() {
@@ -66,7 +150,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        intentHandler.release()
+        intentHandler?.release()
+        intentHandler = null
         jankMonitor?.release()
         jankMonitor = null
         super.onDestroy()
@@ -75,4 +160,24 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val LEAK_CANARY_SHORTCUT_ID = "com.squareup.leakcanary.dynamic_shortcut"
     }
+}
+
+private data class AllowedRuntime(val container: AppContainer, val resetHomeScroll: Boolean)
+
+internal class PendingLaunchIntents : ViewModel() {
+    private val intents = ArrayDeque<Intent>()
+    private var initialAdded = false
+
+    fun addInitial(intent: Intent) {
+        if (!initialAdded) {
+            initialAdded = true
+            intents.addLast(intent)
+        }
+    }
+
+    fun add(intent: Intent) { intents.addLast(intent) }
+    fun drain(handle: (Intent) -> Unit) {
+        while (intents.isNotEmpty()) handle(intents.removeFirst())
+    }
+    fun clear() { intents.clear() }
 }

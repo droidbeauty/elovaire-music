@@ -6,6 +6,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
@@ -13,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import elovaire.music.droidbeauty.app.ElovaireApp
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadEntity
@@ -26,6 +28,20 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal suspend fun runOfflineWorker(
+    onFailure: (Exception) -> ListenableWorker.Result,
+    cleanup: () -> Unit,
+    work: suspend () -> ListenableWorker.Result,
+): ListenableWorker.Result = try {
+    work()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (failure: Exception) {
+    onFailure(failure)
+} finally {
+    cleanup()
+}
+
 /** A bounded attempt: WorkManager can resume the durable checkpoint in another attempt. */
 class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
@@ -33,15 +49,29 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         val requestId = inputData.getString(KEY_REQUEST) ?: return Result.failure()
         if (!validOfflineWorkIdentity(itemKey, requestId)) return Result.failure()
         val app = applicationContext as ElovaireApp
+        if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
+            !app.integrityCoordinator.allowsAccess()
+        ) return Result.success() // Durable pending rows are rescheduled by authorized startup recovery.
         var database: ElovaireDatabase? = null
         var transferStarted = false
         var transferFinished = false
-        return try {
+        return runOfflineWorker(
+            onFailure = { failure ->
+                app.diagnosticsRuntime.recordWorkerFailure("offline-download", failure)
+                if (!transferStarted || transferFinished || classifyOfflineTransferFailure(failure).state == OfflineDownloadState.RetryableFailure) {
+                    Result.retry()
+                } else {
+                    Result.failure()
+                }
+            },
+            cleanup = { database?.close() },
+        ) {
             // AppContainer owns the single registry and therefore shares admission with playback.
             val registry = withContext(Dispatchers.Main.immediate) { app.container.offlineNetworkRegistry() }
-            database = ElovaireDatabase.create(applicationContext)
+            val openedDatabase = ElovaireDatabase.create(applicationContext)
+            database = openedDatabase
             val engine = OfflineTransferEngine(
-                database.offlineDownloadDao(),
+                openedDatabase.offlineDownloadDao(),
                 OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
                 registry,
                 OFFLINE_FREE_SPACE_RESERVE_BYTES,
@@ -54,17 +84,6 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
                 true
             } ?: false
             if (completed) Result.success() else Result.retry()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            app.diagnosticsRuntime.recordWorkerFailure("offline-download", failure)
-            if (!transferStarted || transferFinished || classifyOfflineTransferFailure(failure).state == OfflineDownloadState.RetryableFailure) {
-                Result.retry()
-            } else {
-                Result.failure()
-            }
-        } finally {
-            database?.close()
         }
     }
 
@@ -117,11 +136,21 @@ class OfflineCollectionWorker(context: Context, parameters: WorkerParameters) : 
         val id = inputData.getString(KEY_OWNER_ID) ?: return Result.failure()
         if (!validOfflineCollectionIdentity(kind, id)) return Result.failure()
         val app = applicationContext as ElovaireApp
+        if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
+            !app.integrityCoordinator.allowsAccess()
+        ) return Result.success() // Durable pending owners are rescheduled by authorized startup recovery.
         var database: ElovaireDatabase? = null
-        return try {
+        return runOfflineWorker(
+            onFailure = { failure ->
+                app.diagnosticsRuntime.recordWorkerFailure("offline-collection-worker", failure)
+                Result.retry()
+            },
+            cleanup = { database?.close() },
+        ) {
             val registry = withContext(Dispatchers.Main.immediate) { app.container.offlineNetworkRegistry() }
-            database = ElovaireDatabase.create(applicationContext)
-            val dao = database.offlineDownloadDao()
+            val openedDatabase = ElovaireDatabase.create(applicationContext)
+            database = openedDatabase
+            val dao = openedDatabase.offlineDownloadDao()
             val engine = OfflineTransferEngine(dao,
                 OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
                 registry, OFFLINE_FREE_SPACE_RESERVE_BYTES)
@@ -133,13 +162,6 @@ class OfflineCollectionWorker(context: Context, parameters: WorkerParameters) : 
                 complete
             }
             if (finished == true) Result.success() else Result.retry()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            app.diagnosticsRuntime.recordWorkerFailure("offline-collection-worker", failure)
-            Result.retry()
-        } finally {
-            database?.close()
         }
     }
 }
@@ -215,20 +237,20 @@ class OfflineRemovalWorker(context: Context, parameters: WorkerParameters) : Cor
         val requestId = inputData.getString(KEY_REQUEST) ?: return Result.failure()
         if (!validOfflineWorkIdentity(itemKey, requestId)) return Result.failure()
         var database: ElovaireDatabase? = null
-        return try {
-            database = ElovaireDatabase.create(applicationContext)
+        return runOfflineWorker(
+            onFailure = { failure ->
+                (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-removal", failure)
+                Result.retry()
+            },
+            cleanup = { database?.close() },
+        ) {
+            val openedDatabase = ElovaireDatabase.create(applicationContext)
+            database = openedDatabase
             val removed = withContext(Dispatchers.IO) {
-                OfflineRemovalEngine(database.offlineDownloadDao(),
+                OfflineRemovalEngine(openedDatabase.offlineDownloadDao(),
                     OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1"))).remove(itemKey, requestId)
             }
             if (removed) Result.success() else Result.retry()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-removal", failure)
-            Result.retry()
-        } finally {
-            database?.close()
         }
     }
 }
@@ -249,13 +271,20 @@ internal object OfflineRemovalWork {
 class OfflineRemovalSweepWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         var database: ElovaireDatabase? = null
-        return try {
-            database = ElovaireDatabase.create(applicationContext)
+        return runOfflineWorker(
+            onFailure = { failure ->
+                (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-removal-sweep", failure)
+                Result.retry()
+            },
+            cleanup = { database?.close() },
+        ) {
+            val openedDatabase = ElovaireDatabase.create(applicationContext)
+            database = openedDatabase
             withContext(Dispatchers.IO) {
                 var after = ""
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val page = database.offlineDownloadDao().pendingRemovals(after)
+                    val page = openedDatabase.offlineDownloadDao().pendingRemovals(after)
                     if (page.isEmpty()) break
                     page.forEach { removal ->
                         currentCoroutineContext().ensureActive()
@@ -265,13 +294,6 @@ class OfflineRemovalSweepWorker(context: Context, parameters: WorkerParameters) 
                 }
             }
             Result.success()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-removal-sweep", failure)
-            Result.retry()
-        } finally {
-            database?.close()
         }
     }
 }
@@ -286,20 +308,20 @@ internal fun enqueueOfflineRemovalSweep(context: Context): Operation =
 class OfflineFileReconciliationWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         var database: ElovaireDatabase? = null
-        return try {
-            database = ElovaireDatabase.create(applicationContext)
+        return runOfflineWorker(
+            onFailure = { failure ->
+                (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-file-reconciliation", failure)
+                Result.retry()
+            },
+            cleanup = { database?.close() },
+        ) {
+            val openedDatabase = ElovaireDatabase.create(applicationContext)
+            database = openedDatabase
             val complete = withContext(Dispatchers.IO) {
-                OfflineFileReconciler(database.offlineDownloadDao(), File(applicationContext.filesDir, "remote-offline-v1"))
+                OfflineFileReconciler(openedDatabase.offlineDownloadDao(), File(applicationContext.filesDir, "remote-offline-v1"))
                     .reconcile()
             }
             if (complete) Result.success() else Result.retry()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            (applicationContext as ElovaireApp).diagnosticsRuntime.recordWorkerFailure("offline-file-reconciliation", failure)
-            Result.retry()
-        } finally {
-            database?.close()
         }
     }
 }

@@ -111,6 +111,8 @@ private fun NetworkFileSystem.openValidated(
         is NetworkSmbRevision -> (this as? SmbNetworkFileSystem)
             ?.openWithRevision(source, credentials, path, position, length, expected)
             ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
+        is NetworkServerRevision -> throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol,
+            "Server item revisions cannot be used with a filesystem path")
         null -> if ((purpose == NetworkReadPurpose.Playback || purpose == NetworkReadPurpose.Download) &&
             this is SmbNetworkFileSystem) {
             openWithRevision(source, credentials, path, position, length, null)
@@ -186,6 +188,7 @@ internal class NetworkFileSystemRegistry(
     private val localNetworkAccessAllowed: () -> Boolean = { true },
     applicationContext: Context? = null,
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = ::remoteMusicSource,
 ) {
     private val operationAdmission = NetworkOperationAdmission(resourceTracker = resourceTracker)
     private val released = AtomicBoolean(false)
@@ -464,6 +467,99 @@ internal class NetworkFileSystemRegistry(
                 activeHandles += wrapped
             }
             wrapped.also { handedOff = true }
+        } finally {
+            if (!handedOff) permit.release()
+        }
+    }
+
+    fun openResourceBlocking(
+        sourceId: String,
+        resource: NetworkResourceReference,
+        position: Long,
+        length: Long,
+        purpose: NetworkReadPurpose,
+        expectedIdentity: NetworkReadIdentity? = null,
+    ): NetworkReadHandle = when (resource) {
+        is NetworkResourceReference.FilePath -> openBlocking(sourceId, resource.path, position, length, purpose, expectedIdentity)
+        is NetworkResourceReference.ServerItem -> openServerItemBlocking(sourceId, resource.itemId, position, length, purpose, expectedIdentity)
+    }
+
+    fun openServerItemBlocking(
+        sourceId: String,
+        itemId: String,
+        position: Long,
+        length: Long,
+        purpose: NetworkReadPurpose,
+        expectedIdentity: NetworkReadIdentity? = null,
+    ): NetworkReadHandle {
+        checkLocalNetworkAccess()
+        if (length == 0L) return NetworkReadHandle.empty()
+        val transportGeneration = networkGeneration.get()
+        val source = source(sourceId) ?: throw networkSourceChangedFailure()
+        if (source.protocol != NetworkLibraryProtocol.OpenSubsonic && source.protocol != NetworkLibraryProtocol.Jellyfin) {
+            throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Source does not support server items")
+        }
+        val sourceGeneration = sourceGeneration(sourceId)
+        val credentialGeneration = credentialStore.generation(source.credentialKey)
+        val credentials = credentials(source) ?: throw NetworkRemoteIoException(
+            RemoteIoFailureKind.Authentication, "Network library credentials are unavailable",
+        )
+        if (expectedIdentity != null && !expectedIdentity.matchesSource(source, sourceGeneration, credentialGeneration)) {
+            throw networkSourceChangedFailure()
+        }
+        val expected = expectedIdentity?.revision?.let { revision ->
+            if (revision !is NetworkServerRevision || revision.itemId != itemId) {
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Server item identity changed")
+            }
+            ServerOriginalRevision(revision.etag, revision.totalLength)
+        }
+        val permit = operationAdmission.acquire(purpose)
+        var handedOff = false
+        try {
+            val invalidationFailure = {
+                networkHandleInvalidation(released.get(), permissionAllowed.get() && localNetworkAccessAllowed(),
+                    isCurrent(source, sourceGeneration), credentialStore.generation(source.credentialKey) == credentialGeneration,
+                    networkGeneration.get() == transportGeneration)
+            }
+            invalidationFailure()?.let { throw it }
+            val read = serverSourceProvider(source, credentials).openOriginal(itemId, position, length, expected)
+            if (expected != null && read.revision != expected) {
+                read.close()
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Server media revision changed")
+            }
+            val revision = read.revision?.let { NetworkServerRevision(itemId, it.etag, it.totalLength) }
+            val raw = NetworkReadHandle(read.input, read.length, serverRevision = revision, closeHandle = read::close)
+            val isCurrentHandle = { invalidationFailure() == null }
+            requireCurrentNetworkHandle(raw, { invalidationFailure() ?: networkSourceChangedFailure() }, isCurrentHandle)
+            val resource = acquireHandleResource(resourceTracker, purpose, raw)
+            val closed = AtomicBoolean(false)
+            val handleReference = java.util.concurrent.atomic.AtomicReference<NetworkReadHandle?>()
+            val wrapped = NetworkReadHandle(
+                input = NetworkGenerationGuardInputStream(raw.input,
+                    failure = { invalidationFailure() ?: networkSourceChangedFailure() }, isCurrent = isCurrentHandle),
+                length = raw.length,
+                serverRevision = revision,
+                readIdentity = revision?.let { NetworkReadIdentity(source, sourceGeneration, credentialGeneration, it, transportGeneration) },
+                closeHandle = {
+                    if (closed.compareAndSet(false, true)) {
+                        try { raw.closeHandle() } finally {
+                            permit.release()
+                            resource.close()
+                            synchronized(activeHandlesLock) { handleReference.get()?.let(activeHandles::remove) }
+                        }
+                    }
+                },
+            )
+            handleReference.set(wrapped)
+            synchronized(activeHandlesLock) {
+                if (released.get()) {
+                    wrapped.close()
+                    throw networkSourceChangedFailure()
+                }
+                activeHandles += wrapped
+            }
+            handedOff = true
+            return wrapped
         } finally {
             if (!handedOff) permit.release()
         }

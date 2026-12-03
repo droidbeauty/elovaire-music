@@ -32,8 +32,11 @@ internal class NetworkServiceDiscovery(context: Context) {
         val serviceType = when (protocol) {
             NetworkLibraryProtocol.Smb -> "_smb._tcp."
             NetworkLibraryProtocol.WebDav -> "_webdavs._tcp."
+            NetworkLibraryProtocol.Sftp -> "_sftp-ssh._tcp."
+            NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin ->
+                throw IOException("Discovery is unavailable for this protocol")
         }
-        val wifi = appContext.getSystemService(WifiManager::class.java)
+        val wifi = if (Build.VERSION.SDK_INT <= 33) appContext.getSystemService(WifiManager::class.java) else null
         val multicast = try {
             wifi?.createMulticastLock("elovaire-server-discovery")?.apply {
                 setReferenceCounted(false)
@@ -51,7 +54,7 @@ internal class NetworkServiceDiscovery(context: Context) {
         var resolving: NsdManager.ResolveListener? = null
 
         fun key(info: NsdServiceInfo): String? {
-            val name = info.serviceName?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isISOControl) } ?: return null
+            val name = info.serviceName?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isUnsafeDiscoveryCharacter) } ?: return null
             val type = info.serviceType?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isISOControl) } ?: return null
             return "${name.lowercase(Locale.ROOT)}|${type.lowercase(Locale.ROOT).trimEnd('.')}"
         }
@@ -148,7 +151,7 @@ internal class NetworkServiceDiscovery(context: Context) {
 
 @Suppress("DEPRECATION")
 internal fun discoveredNetworkService(protocol: NetworkLibraryProtocol, info: NsdServiceInfo): DiscoveredNetworkService? {
-    val name = info.serviceName?.trim()?.takeIf { it.isNotEmpty() && it.length <= 255 && it.none(Char::isISOControl) } ?: return null
+    val name = info.serviceName?.trim()?.takeIf { it.isNotEmpty() && it.length <= 255 && it.none(Char::isUnsafeDiscoveryCharacter) } ?: return null
     val port = info.port.takeIf { it in 1..65535 } ?: return null
     val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
     val address = addresses.firstOrNull { it is Inet4Address && it.isUsableDiscoveryAddress() }
@@ -158,15 +161,19 @@ internal fun discoveredNetworkService(protocol: NetworkLibraryProtocol, info: Ns
     val host = if (address is Inet6Address) "[$ip]" else ip
     val server = when (protocol) {
         NetworkLibraryProtocol.Smb -> if (port == 445) host else "$host:$port"
+        NetworkLibraryProtocol.Sftp -> if (port == 22) host else "$host:$port"
         NetworkLibraryProtocol.WebDav -> {
             val hostname = if (Build.VERSION.SDK_INT >= 36) info.hostname?.trimEnd('.') else null
             val safeName = hostname?.takeIf { DNS_HOSTNAME.matches(it) }?.let { "$it.local" }
             val endpoint = safeName ?: host
             if (port == 443) "https://$endpoint" else "https://$endpoint:$port"
         }
+        NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin -> return null
     }
     return DiscoveredNetworkService(name, server)
 }
 
 private fun InetAddress.isUsableDiscoveryAddress(): Boolean = !isAnyLocalAddress && !isMulticastAddress
+private fun Char.isUnsafeDiscoveryCharacter(): Boolean = isISOControl() || this in '\u202a'..'\u202e' ||
+    this in '\u2066'..'\u2069' || this == '\u200e' || this == '\u200f' || this == '\u061c'
 private val DNS_HOSTNAME = Regex("[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*")

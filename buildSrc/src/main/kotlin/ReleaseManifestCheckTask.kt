@@ -139,6 +139,14 @@ abstract class ReleaseManifestCheckTask : DefaultTask() {
             throw GradleException("Release application must not be test-only.")
         }
 
+        val visiblePackages = document.getElementsByTagName("queries").asElementSequence()
+            .flatMap { it.getElementsByTagName("package").asElementSequence() }
+            .map { it.androidAttribute(androidNamespace, "name") }
+            .toList()
+        if (visiblePackages.toSet() != setOf("com.chelpus.lackypatch") || visiblePackages.size != 1) {
+            throw GradleException("Release package queries must match the reviewed standalone tool policy.")
+        }
+
         val permissionNames = document.getElementsByTagName("uses-permission")
             .asElementSequence()
             .map { it.androidAttribute(androidNamespace, "name") }

@@ -100,6 +100,7 @@ class ElovaireDatabaseMigrationTest {
             ElovaireDatabase.MIGRATION_12_13,
             ElovaireDatabase.MIGRATION_13_14,
             ElovaireDatabase.MIGRATION_14_15,
+            ElovaireDatabase.MIGRATION_15_16,
         ).build()
         try {
             roomDatabase.openHelper.readableDatabase.query(
@@ -116,6 +117,23 @@ class ElovaireDatabaseMigrationTest {
             }
         } finally {
             roomDatabase.close()
+        }
+    }
+
+    @Test
+    fun migrateFifteenToSixteenPreservesExistingData() {
+        val name = "migration-test-v15-server-library"
+        helper.createDatabase(name, 15).use { database ->
+            database.execSQL("INSERT INTO user_playlists(playlistId, name, isSystem) VALUES(91, 'Saved', 0)")
+            database.execSQL("INSERT INTO network_inventory_sources(sourceId, generation, committedAtMs, availability, locationFingerprint) VALUES('source', 3, 10, 'Available', 'scope')")
+            database.execSQL("INSERT INTO offline_media(itemKey, sourceId, sourceScope, relativePath, songId) VALUES('item', 'source', 'scope', 'track.flac', 1)")
+        }
+        helper.runMigrationsAndValidate(name, 16, true, ElovaireDatabase.MIGRATION_15_16).use { database ->
+            assertRowCount(database, "user_playlists", 1)
+            assertRowCount(database, "network_inventory_sources", 1)
+            assertRowCount(database, "offline_media", 1)
+            assertRowCount(database, "server_library_tracks", 0)
+            database.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
         }
     }
 

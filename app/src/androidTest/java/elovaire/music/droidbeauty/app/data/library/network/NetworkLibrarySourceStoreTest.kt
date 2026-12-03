@@ -59,6 +59,19 @@ class NetworkLibrarySourceStoreTest {
         assertTrue(restoredStore.isCurrent(readded, restoredStore.generation(readded.id)))
     }
 
+    @Test
+    fun persistsSftpHostTrustBoundToItsEndpoint() = runBlocking {
+        val endpoint = SftpEndpoint.parse("nas.example:2222")
+        val trusted = source("sftp-source").copy(protocol = NetworkLibraryProtocol.Sftp,
+            server = "nas.example:2222", sftpHostKeyFingerprint = "SHA256:" + "A".repeat(43),
+            sftpTrustEndpoint = endpoint.identity)
+        NetworkLibrarySourceStore(context).upsert(trusted)
+        val restored = NetworkLibrarySourceStore(context).sources.value.single()
+        assertEquals(trusted, restored)
+        assertEquals(endpoint.identity, restored.sftpTrustEndpoint)
+        assertFalse(SftpEndpoint.parse("different.example:2222").identity == restored.sftpTrustEndpoint)
+    }
+
     private fun preferences() = context.getSharedPreferences("network_library_sources_v1", Context.MODE_PRIVATE)
 
     private fun source(id: String) = NetworkLibrarySource(

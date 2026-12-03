@@ -221,6 +221,8 @@ internal class PlaybackManager internal constructor(
 ) : NowPlayingPlayback, PlaybackIntegrationPort, PlaybackQueueMutationPort {
     private val scope = scope
     private val appContext = context.applicationContext
+    private fun integrityAllowsAccess(): Boolean =
+        (appContext as? elovaire.music.droidbeauty.app.ElovaireApp)?.integrityCoordinator?.allowsAccess() == true
     private val audioProcessorsProvider = audioProcessorsProvider
     private val hasSignalAlteringEffects = hasSignalAlteringEffects
     private var appliedUpscalerSettings = upscalerSettingsProvider()
@@ -285,6 +287,7 @@ internal class PlaybackManager internal constructor(
         offloadPolicyProvider = ::currentOffloadPolicy,
         processingRequired = hasSignalAlteringEffects,
         encodedProcessingRequired = { encodedProcessingRequired },
+        repeatAwareStallDetection = true,
         allowHighResolutionOutput = {
             !audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)
         },
@@ -333,6 +336,7 @@ internal class PlaybackManager internal constructor(
         get() = audioOutputController.currentAudioRouteSnapshot
         set(value) { audioOutputController.currentAudioRouteSnapshot = value }
     private val playerResourceLeases = IdentityHashMap<ExoPlayer, Closeable>()
+    private val playerStallMonitors = IdentityHashMap<ExoPlayer, RepeatAwarePlaybackStallMonitor>()
     private var player = createPlayer(enableSignalProcessing = true)
     private val playerGenerationGate = PlaybackPlayerGenerationGate<ExoPlayer>()
     private val playerObserverBindings = IdentityHashMap<ExoPlayer, Player.Listener>()
@@ -360,6 +364,7 @@ internal class PlaybackManager internal constructor(
         seek = ::seekTo,
         skipNext = ::skipNext,
         skipPrevious = ::skipPrevious,
+        allowsAccess = ::integrityAllowsAccess,
     )
     private val audioFocusController = PlaybackAudioFocusController(
         audioManager = audioManager,
@@ -751,6 +756,7 @@ internal class PlaybackManager internal constructor(
                 seek = ::seekTo,
                 skipNext = ::skipNext,
                 skipPrevious = ::skipPrevious,
+                allowsAccess = ::integrityAllowsAccess,
             )
             sessionOwner.setPlayer(commandGatewayPlayer)
             _playerInstanceVersion.value += 1L
@@ -1102,6 +1108,9 @@ internal class PlaybackManager internal constructor(
         return try {
             playerFactory.create(enableSignalProcessing).also { created ->
                 playerResourceLeases[created] = resourceTracker.acquire(BackendResourceKind.ActivePlayer)
+                playerStallMonitors[created] = RepeatAwarePlaybackStallMonitor(
+                    created, playbackHandler, onStalled = { onPlayerStalled(created) },
+                )
                 upscalerForPlayerBeingCreated?.let { upscaler ->
                     playerUpscalers[created] = upscaler
                     upscaler.onEffectiveFactorChanged = { _, generation ->
@@ -1120,7 +1129,23 @@ internal class PlaybackManager internal constructor(
         }
     }
 
+    private fun onPlayerStalled(target: ExoPlayer) {
+        if (released.get() || !playerStallMonitors.containsKey(target)) return
+        Log.e("PlaybackManager", "Playback stopped making progress")
+        if (target !== player) {
+            crossfadeController.onPlayerStalled(target)
+            return
+        }
+        crossfadeController.cancel()
+        if (_state.value.queue.isNotEmpty() && !isStoppingQueue && runtimeTransition !is PlaybackRuntimeTransition.Recovering) {
+            recoverUnexpectedIdleState(shouldAutoPlay = shouldAutoResumeAfterUnexpectedIdle())
+        } else {
+            scheduleStatePublish()
+        }
+    }
+
     private fun releasePlayer(target: ExoPlayer) {
+        playerStallMonitors.remove(target)?.close()
         playerUpscalers.remove(target)?.onEffectiveFactorChanged = null
         playerResourceLeases.remove(target)?.close()
         runCatching { target.release() }
@@ -2010,6 +2035,7 @@ internal class PlaybackManager internal constructor(
             seek = ::seekTo,
             skipNext = ::skipNext,
             skipPrevious = ::skipPrevious,
+            allowsAccess = ::integrityAllowsAccess,
         )
         sessionOwner.setPlayer(commandGatewayPlayer)
         _playerInstanceVersion.value += 1L

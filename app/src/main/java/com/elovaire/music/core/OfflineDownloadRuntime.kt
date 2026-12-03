@@ -10,6 +10,7 @@ import elovaire.music.droidbeauty.app.data.library.db.OfflinePinEntity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySourceStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceReference
 import elovaire.music.droidbeauty.app.data.library.network.OfflineCollectionWork
 import elovaire.music.droidbeauty.app.data.library.network.OfflineDownloadWork
 import elovaire.music.droidbeauty.app.data.library.network.OfflineItemCoordination
@@ -57,6 +58,10 @@ internal class OfflineDownloadRuntime(
 
     internal suspend fun queueOfflineDownload(
         sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String,
+    ): String = queueOfflineResource(sourceId, NetworkResourceReference.FilePath(path), songId, ownerKind, ownerId)
+
+    internal suspend fun queueOfflineResource(
+        sourceId: String, resource: NetworkResourceReference, songId: Long, ownerKind: String, ownerId: String,
     ): String = withContext(appDispatchers.io) {
         check(!releaseStarted.get()) { "App services are shutting down" }
         val collectionOwner = ownerKind in setOf("album", "playlist")
@@ -64,13 +69,13 @@ internal class OfflineDownloadRuntime(
         OfflineItemCoordination.withSource(sourceId) {
             val source = networkSourceStore.sources.value.firstOrNull { it.id == sourceId && it.enabled }
                 ?: throw IllegalArgumentException("Offline source is unavailable")
-            val itemKey = OfflineMediaIdentity.itemKey(source, path)
+            val itemKey = OfflineMediaIdentity.itemKey(source, resource)
             val offlineDatabase = ElovaireDatabase.create(applicationContext)
             try {
                 val dao = offlineDatabase.offlineDownloadDao()
                 OfflineItemCoordination.withOwnership(itemKey) {
                     dao.enqueue(
-                        OfflineMediaEntity(itemKey, sourceId, OfflineMediaIdentity.sourceScope(source), path, songId),
+                        offlineMedia(itemKey, source, resource, songId),
                         OfflinePinEntity(itemKey, ownerKind, ownerId), UUID.randomUUID().toString(),
                     )
                 }
@@ -98,11 +103,11 @@ internal class OfflineDownloadRuntime(
                 val sources = networkSourceStore.sources.value.filter { it.enabled }.associateBy { it.id }
                 val items = remote.map { song ->
                     val sourceId = requireNotNull(NetworkResourceUri.sourceId(song.uri))
-                    val path = requireNotNull(NetworkResourceUri.path(song.uri))
+                    val resource = requireNotNull(NetworkResourceUri.resource(song.uri))
                     val source = sources[sourceId] ?: throw IllegalArgumentException("Offline source is unavailable")
-                    val itemKey = OfflineMediaIdentity.itemKey(source, path)
+                    val itemKey = OfflineMediaIdentity.itemKey(source, resource)
                     OfflineCollectionQueueItem(
-                        OfflineMediaEntity(itemKey, sourceId, OfflineMediaIdentity.sourceScope(source), path, song.id),
+                        offlineMedia(itemKey, source, resource, song.id),
                         UUID.randomUUID().toString(),
                     )
                 }
@@ -118,6 +123,11 @@ internal class OfflineDownloadRuntime(
                 }
             }
         }
+
+    private fun offlineMedia(itemKey: String, source: NetworkLibrarySource, resource: NetworkResourceReference, songId: Long) =
+        OfflineMediaEntity(itemKey, source.id, OfflineMediaIdentity.sourceScope(source),
+            (resource as? NetworkResourceReference.FilePath)?.path.orEmpty(), songId,
+            serverItemId = (resource as? NetworkResourceReference.ServerItem)?.itemId)
 
     internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String): Boolean =
         withContext(appDispatchers.io) {

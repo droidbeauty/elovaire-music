@@ -113,6 +113,8 @@ internal class NetworkLibrarySourceStore(
                         username = item.optString("username"),
                         credentialKey = item.optString("credentialKey").ifBlank { "network-credential-$id" },
                         enabled = item.optBoolean("enabled", true),
+                        sftpHostKeyFingerprint = item.optString("sftpHostKeyFingerprint").takeIf(String::isNotBlank),
+                        sftpTrustEndpoint = item.optString("sftpTrustEndpoint").takeIf(String::isNotBlank),
                     ),
                 )
             }
@@ -131,7 +133,9 @@ internal class NetworkLibrarySourceStore(
                     .put("shareOrPath", source.shareOrPath)
                     .put("username", source.username)
                     .put("credentialKey", source.credentialKey)
-                    .put("enabled", source.enabled),
+                    .put("enabled", source.enabled)
+                    .put("sftpHostKeyFingerprint", source.sftpHostKeyFingerprint)
+                    .put("sftpTrustEndpoint", source.sftpTrustEndpoint),
             )
         }
         check(preferences.edit()

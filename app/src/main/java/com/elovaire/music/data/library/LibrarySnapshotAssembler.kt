@@ -112,6 +112,7 @@ internal object LibrarySnapshotAssembler {
             is MediaSourceIdentity.SafDocument ->
                 "saf:${source.authority}:${source.treeId.orEmpty()}"
             is MediaSourceIdentity.NetworkFile -> "network:${source.sourceId}"
+            is MediaSourceIdentity.NetworkServerItem -> "network:${source.sourceId}"
             is MediaSourceIdentity.DirectFile -> "file"
             null -> fallbackUriSourceNamespace(song.uri)
         }

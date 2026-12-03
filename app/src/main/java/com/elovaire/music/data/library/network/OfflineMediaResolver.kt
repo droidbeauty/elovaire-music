@@ -23,6 +23,14 @@ internal class OfflineMediaResolver(
 ) {
     suspend fun open(
         sourceId: String, path: String, position: Long, length: Long, expectedRevisionKey: String? = null,
+    ): OfflineResolvedRead? = openResource(sourceId, NetworkResourceReference.FilePath(path), position, length, expectedRevisionKey)
+
+    suspend fun openServerItem(
+        sourceId: String, itemId: String, position: Long, length: Long, expectedRevisionKey: String? = null,
+    ): OfflineResolvedRead? = openResource(sourceId, NetworkResourceReference.ServerItem(itemId), position, length, expectedRevisionKey)
+
+    private suspend fun openResource(
+        sourceId: String, resource: NetworkResourceReference, position: Long, length: Long, expectedRevisionKey: String?,
     ): OfflineResolvedRead? {
         val handoff = AtomicReference<OfflineResolvedRead?>()
         try {
@@ -32,9 +40,9 @@ internal class OfflineMediaResolver(
                     val source = sources.sources.value.firstOrNull { it.id == sourceId && it.enabled } ?: return@withContext null
                     val sourceGeneration = sources.generation(sourceId)
                     val credentialGeneration = credentials.generation(source.credentialKey)
-                    val itemKey = OfflineMediaIdentity.itemKey(source, path)
+                    val itemKey = OfflineMediaIdentity.itemKey(source, resource)
                     val media = dao.playableMedia(itemKey) ?: return@withContext null
-                    if (!permitsOfflineRead(media, source, sourceId, path)) return@withContext null
+                    if (!permitsOfflineRead(media, source, sourceId, resource)) return@withContext null
                     val metadata = snapshotMetadata(media, expectedRevisionKey) ?: return@withContext null
                     val context = coroutineContext
                     val checkCurrent = {
@@ -94,10 +102,10 @@ internal class OfflineMediaResolver(
         media: OfflineMediaEntity,
         source: NetworkLibrarySource,
         sourceId: String,
-        path: String,
+        resource: NetworkResourceReference,
     ): Boolean {
         if (media.sourceId != sourceId || media.sourceScope != OfflineMediaIdentity.sourceScope(source) ||
-            media.relativePath != path) return false
+            runCatching { OfflineMediaIdentity.resource(media) }.getOrNull() != resource) return false
         val credential = credentials.read(source.id, source.credentialKey) as? NetworkCredentialReadResult.Available
             ?: return false
         return credential.credentials.username.trim() == source.username.trim()

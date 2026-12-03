@@ -35,6 +35,9 @@ internal enum class RemoteIoFailureKind {
 internal enum class NetworkLibraryProtocol {
     Smb,
     WebDav,
+    OpenSubsonic,
+    Jellyfin,
+    Sftp,
 }
 
 internal data class NetworkLibrarySource(
@@ -46,6 +49,8 @@ internal data class NetworkLibrarySource(
     val username: String,
     val credentialKey: String,
     val enabled: Boolean = true,
+    val sftpHostKeyFingerprint: String? = null,
+    val sftpTrustEndpoint: String? = null,
 )
 
 internal data class NetworkCredentials(
@@ -84,6 +89,14 @@ internal data class NetworkSmbRevision(
     val totalLength: Long,
 ) : NetworkResourceRevision
 
+internal data class NetworkServerRevision(
+    val itemId: String,
+    val etag: String,
+    val totalLength: Long,
+) : NetworkResourceRevision {
+    override fun toString(): String = "NetworkServerRevision(<redacted>)"
+}
+
 internal data class NetworkReadIdentity(
     val source: NetworkLibrarySource,
     val sourceGeneration: Long,
@@ -99,6 +112,7 @@ internal class NetworkReadHandle(
     val length: Long?,
     val webDavRevision: NetworkWebDavRevision? = null,
     val smbRevision: NetworkSmbRevision? = null,
+    val serverRevision: NetworkServerRevision? = null,
     val readIdentity: NetworkReadIdentity? = null,
     val closeHandle: () -> Unit,
 ) : java.io.Closeable {
@@ -274,7 +288,11 @@ internal object NetworkSourceIdentity {
         val server = when (source.protocol) {
             NetworkLibraryProtocol.Smb ->
                 "${NetworkPathPolicy.smbServer(source.server)?.lowercase(Locale.ROOT)}:${NetworkPathPolicy.smbPort(source.server)}"
-            NetworkLibraryProtocol.WebDav -> runCatching { URI(source.server.trim()) }
+            NetworkLibraryProtocol.Sftp -> runCatching { SftpEndpoint.parse(source.server).identity }.getOrDefault("")
+            NetworkLibraryProtocol.WebDav,
+            NetworkLibraryProtocol.OpenSubsonic,
+            NetworkLibraryProtocol.Jellyfin,
+            -> runCatching { URI(source.server.trim()) }
                 .getOrNull()
                 ?.let { uri ->
                     val port = uri.port.takeIf { it >= 0 } ?: 443
@@ -296,10 +314,17 @@ internal object NetworkSourceIdentity {
             source.username,
             source.credentialKey,
             source.enabled.toString(),
-        )
+        ) + if (source.protocol == NetworkLibraryProtocol.Sftp) {
+            listOf(source.sftpHostKeyFingerprint.orEmpty(), source.sftpTrustEndpoint.orEmpty())
+        } else emptyList()
         val canonical = fields.joinToString(separator = "") { "${it.length}:$it" }
         return networkFingerprint(canonical)
     }
+}
+
+internal sealed interface NetworkResourceReference {
+    data class FilePath(val path: String) : NetworkResourceReference
+    data class ServerItem(val itemId: String) : NetworkResourceReference
 }
 
 internal object NetworkResourceUri {
@@ -311,11 +336,33 @@ internal object NetworkResourceUri {
         .appendQueryParameter("path", NetworkPathPolicy.normalizeRelativePath(path))
         .build()
 
+    fun createItem(sourceId: String, itemId: String): android.net.Uri {
+        require(itemId.isNotBlank() && itemId.length <= 2048 && itemId.none(Char::isISOControl))
+        return android.net.Uri.Builder().scheme(SCHEME).authority(sourceId)
+            .appendQueryParameter("item", itemId).build()
+    }
+
     fun isNetworkUri(uri: android.net.Uri): Boolean = uri.scheme.equals(SCHEME, ignoreCase = true)
 
     fun sourceId(uri: android.net.Uri): String? = uri.host?.takeIf(String::isNotBlank)
 
-    fun path(uri: android.net.Uri): String? = uri.getQueryParameter("path")
-        ?.let(NetworkPathPolicy::validateRelativePath)
-        ?.takeIf(String::isNotBlank)
+    fun path(uri: android.net.Uri): String? {
+        if (!isNetworkUri(uri) || !uri.isHierarchical || uri.getQueryParameters("path").size != 1 ||
+            uri.getQueryParameters("item").isNotEmpty()
+        ) return null
+        return uri.getQueryParameter("path")?.let(NetworkPathPolicy::validateRelativePath)
+            ?.takeIf(String::isNotBlank)
+    }
+
+    fun itemId(uri: android.net.Uri): String? {
+        if (!isNetworkUri(uri) || !uri.isHierarchical || uri.getQueryParameters("item").size != 1 ||
+            uri.getQueryParameters("path").isNotEmpty()
+        ) return null
+        return uri.getQueryParameter("item")?.takeIf {
+            it.isNotBlank() && it.length <= 2048 && it.none(Char::isISOControl)
+        }
+    }
+
+    fun resource(uri: android.net.Uri): NetworkResourceReference? = itemId(uri)?.let(NetworkResourceReference::ServerItem)
+        ?: path(uri)?.let(NetworkResourceReference::FilePath)
 }

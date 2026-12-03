@@ -136,6 +136,11 @@ class WidgetPlaybackActionCallback : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
+        val app = context.applicationContext as ElovaireApp
+        if (app.integrityCoordinator.ensureEvaluated() !=
+            elovaire.music.droidbeauty.app.core.security.IntegrityDecision.Allowed ||
+            !app.integrityCoordinator.allowsAccess()
+        ) return
         val result = try {
             WidgetPlaybackActionDispatcher(Media3WidgetPlaybackCommandGateway(context))
                 .dispatch(parameters[WIDGET_PLAYBACK_ACTION_PARAMETER])

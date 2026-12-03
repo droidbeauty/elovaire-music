@@ -38,6 +38,10 @@ internal sealed interface MediaSourceIdentity {
     ) : MediaSourceIdentity {
         override val stableKey: String = "network:$sourceId:${NetworkPathPolicy.normalizeRelativePath(relativePath)}"
     }
+
+    data class NetworkServerItem(val sourceId: String, val itemId: String) : MediaSourceIdentity {
+        override val stableKey: String = "network-item:${sourceId.length}:$sourceId${itemId.length}:$itemId"
+    }
 }
 
 internal data class MediaRevision(
@@ -145,6 +149,8 @@ internal object MediaIdentityResolver {
             val sourceId = NetworkResourceUri.sourceId(song.uri)
             val path = NetworkResourceUri.path(song.uri)
             if (sourceId != null && path != null) return MediaSourceIdentity.NetworkFile(sourceId, path)
+            val itemId = NetworkResourceUri.itemId(song.uri)
+            if (sourceId != null && itemId != null) return MediaSourceIdentity.NetworkServerItem(sourceId, itemId)
         }
         resolveContentUri(song.uri)?.let { return it }
         if (song.uri.scheme.equals("content", ignoreCase = true)) return null

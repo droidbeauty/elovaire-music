@@ -1353,7 +1353,7 @@ private fun SettingsSnapshot.loadSongCollectionSortMode(): String {
 private const val BAND_COUNT = 18
 private const val KEY_THEME_MODE = "theme_mode"
 private const val KEY_TEXT_SIZE_PRESET = "text_size_preset"
-private const val KEY_APP_LANGUAGE = "app_language"
+internal const val KEY_APP_LANGUAGE = "app_language"
 private const val KEY_PLAYBACK_VOLUME = "playback_volume"
 private const val KEY_AUDIOBOOK_PLAYBACK_SPEED = "audiobook_playback_speed"
 private const val KEY_UPSCALER_ENABLED = "upscaler_enabled"

@@ -2526,7 +2526,7 @@ class ElovaireStringsTest {
         listOf(AppLanguage.Bosnian, AppLanguage.Indonesian, AppLanguage.Punjabi).forEach { language ->
             assertFalse(settingsCopy(language).settings == settingsCopy(AppLanguage.English).settings)
             assertFalse(privacyPolicyCopy(language).title == privacyPolicyCopy(AppLanguage.English).title)
-            assertEquals(8, privacyPolicyCopy(language).sections.size)
+            assertEquals(9, privacyPolicyCopy(language).sections.size)
             assertFalse(audiobookCopy(language).title == audiobookCopy(AppLanguage.English).title)
             UiPhrase.entries.forEach { assertFalse(uiPhrase(language, it).isBlank()) }
         }

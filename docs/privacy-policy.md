@@ -1,7 +1,7 @@
 # Elovaire Privacy Policy
 
 **Effective date:** November 30, 2026
-**Last updated:** November 30, 2026
+**Last updated:** December 3, 2026
 
 This policy describes how Elovaire (`elovaire.music.droidbeauty.app`), provided by Droid Beauty, handles information. Elovaire does not require an account and has no advertising, analytics, tracking SDKs, or app-operated cloud service.
 
@@ -10,6 +10,12 @@ This policy describes how Elovaire (`elovaire.music.droidbeauty.app`), provided 
 Elovaire reads audio and media metadata, artwork, and lyrics from media and folders you grant it access to. It keeps a local library index, playlists and smart-playlist rules, favorites, play counts, recent items, playback state, search history, settings, caches, and temporary files in app storage. It may also process audio routes and device capabilities needed for playback. File tags, artwork, or lyrics are changed only after you request an edit and Android grants the required write access.
 
 Elovaire does not upload audio files, full file paths, playlists, search history, or diagnostics to its public metadata providers or to a Droid Beauty server.
+
+## Installation verification
+
+Elovaire checks the signing certificate of its own installation locally. The standalone release also asks Android whether one specifically identified app-modification tool package is visible in the current Android user profile. This is a narrow package check, not a scan of all installed apps. The check does not read other apps' files, collect device identifiers, or send an app inventory or the result to Droid Beauty. Android may limit package visibility, so a tool that is hidden, renamed, or installed in another profile may not be detected.
+
+An installation that does not match the authorized signing identity is blocked. If the identified tool is detected, remove it and reopen Elovaire to try again. A temporary failure to verify the installation is shown separately. No account or internet connection is required for these local checks.
 
 ## Optional public metadata services
 

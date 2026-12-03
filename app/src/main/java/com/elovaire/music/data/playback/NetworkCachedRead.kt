@@ -13,6 +13,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegi
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadHandle
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadPurpose
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceReference
 import java.io.Closeable
 import java.io.IOException
 import java.util.Collections
@@ -24,13 +25,13 @@ internal class NetworkCachedRead(
     private val lease: NetworkPlaybackCache.Lease,
     private val registry: NetworkFileSystemRegistry,
     private val sourceId: String,
-    private val path: String,
+    private val resource: NetworkResourceReference,
     private val identity: NetworkReadIdentity,
     private val originalSpec: DataSpec,
     initial: NetworkReadHandle,
     private val onNetworkBytes: (Int) -> Unit,
 ) : Closeable {
-    private val upstream = ValidatedCacheUpstream(registry, sourceId, path, identity, originalSpec.position, initial, onNetworkBytes)
+    private val upstream = ValidatedCacheUpstream(registry, sourceId, resource, identity, originalSpec.position, initial, onNetworkBytes)
     private val cacheSource = CacheDataSource.Factory()
         .setCache(lease.cache)
         .setUpstreamDataSourceFactory { upstream }
@@ -43,7 +44,7 @@ internal class NetworkCachedRead(
     fun open(): Long {
         registry.requireCurrentReadIdentity(identity)
         val spec = originalSpec.buildUpon()
-            .setKey(networkPlaybackCacheKey(identity, path))
+            .setKey(networkPlaybackCacheKey(identity, resource))
             .setLength(requireNotNull(upstream.initialLength))
             .build()
         val result = cacheSource.open(spec)
@@ -77,7 +78,7 @@ internal class NetworkCachedRead(
 private class ValidatedCacheUpstream(
     private val registry: NetworkFileSystemRegistry,
     private val sourceId: String,
-    private val path: String,
+    private val resource: NetworkResourceReference,
     private val identity: NetworkReadIdentity,
     private val initialPosition: Long,
     initial: NetworkReadHandle,
@@ -103,7 +104,7 @@ private class ValidatedCacheUpstream(
         } else {
             heldInitial = null
             initial?.close()
-            registry.openBlocking(sourceId, path, dataSpec.position, dataSpec.length,
+            registry.openResourceBlocking(sourceId, resource, dataSpec.position, dataSpec.length,
                 NetworkReadPurpose.Playback, expectedIdentity = identity)
         }
         try {

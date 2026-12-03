@@ -44,7 +44,7 @@ internal class AppDependencies(
     val libraryActionDependencies: LibraryActionDependencies = object : LibraryActionDependencies {
         override val offlineCollectionActions = object : OfflineCollectionActions {
             override fun supports(song: Song) = NetworkResourceUri.isNetworkUri(song.uri) &&
-                NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.path(song.uri) != null
+                NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.resource(song.uri) != null
             override fun observe(kind: String, id: Long) = services.observeOfflineCollection(kind, id)
             override suspend fun download(kind: String, id: Long, songs: List<Song>) = services.offlineDownloadRuntime.queueOfflineCollection(kind, id, songs)
             override suspend fun retry(kind: String, id: Long) = services.offlineDownloadRuntime.retryOfflineCollection(kind, id)
@@ -52,15 +52,15 @@ internal class AppDependencies(
         }
         override val offlineTrackActions = object : OfflineTrackActions {
             override fun supports(song: Song): Boolean = NetworkResourceUri.isNetworkUri(song.uri) &&
-                NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.path(song.uri) != null
+                NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.resource(song.uri) != null
 
             override fun observe(song: Song) = services.observeOfflineTrack(song.uri)
 
             override suspend fun download(song: Song) {
                 val sourceId = requireNotNull(NetworkResourceUri.sourceId(song.uri))
-                val path = requireNotNull(NetworkResourceUri.path(song.uri))
+                val resource = requireNotNull(NetworkResourceUri.resource(song.uri))
                 require(NetworkResourceUri.isNetworkUri(song.uri))
-                services.offlineDownloadRuntime.queueOfflineDownload(sourceId, path, song.id, "track", "explicit")
+                services.offlineDownloadRuntime.queueOfflineResource(sourceId, resource, song.id, "track", "explicit")
             }
 
             override suspend fun pause(itemKey: String) = services.offlineDownloadRuntime.pauseOfflineDownload(itemKey)

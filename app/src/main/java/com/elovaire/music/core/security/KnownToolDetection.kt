@@ -1,0 +1,49 @@
+package elovaire.music.droidbeauty.app.core.security
+
+import android.content.pm.PackageManager
+import elovaire.music.droidbeauty.app.BuildConfig
+
+/** Queries only explicitly reviewed package identities in the current Android profile. */
+internal class KnownToolDetection(
+    private val packageNames: List<String> = PACKAGE_NAMES,
+    private val lookup: (String) -> Observation,
+) {
+    internal enum class Result { Detected, NotObserved, Inconclusive }
+    internal enum class Observation { Installed, NotVisible, Unavailable }
+
+    constructor(packageManager: PackageManager, packageNames: List<String> = PACKAGE_NAMES) : this(packageNames, { packageName ->
+        try {
+            @Suppress("DEPRECATION")
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (info.packageName == packageName && info.applicationInfo != null) {
+                Observation.Installed
+            } else {
+                Observation.Unavailable
+            }
+        } catch (_: PackageManager.NameNotFoundException) {
+            Observation.NotVisible
+        } catch (_: SecurityException) {
+            Observation.Unavailable
+        } catch (_: RuntimeException) {
+            Observation.Unavailable
+        }
+    })
+
+    fun evaluate(): Result {
+        var inconclusive = false
+        for (packageName in packageNames) {
+            when (lookup(packageName)) {
+                Observation.Installed -> return Result.Detected
+                Observation.NotVisible -> Unit
+                Observation.Unavailable -> inconclusive = true
+            }
+        }
+        return if (inconclusive) Result.Inconclusive else Result.NotObserved
+    }
+
+    internal companion object {
+        // Ping Identity's published Android detector identifies this exact package as Lucky Patcher.
+        // https://developer.pingidentity.com/reference/sdks/android/unified/api-reference-2-1-0/foundation/device/device-root/com.pingidentity.device.root.detector/-root-required-app-detector/index.html
+        val PACKAGE_NAMES = listOf(BuildConfig.INTEGRITY_TOOL_PACKAGE)
+    }
+}

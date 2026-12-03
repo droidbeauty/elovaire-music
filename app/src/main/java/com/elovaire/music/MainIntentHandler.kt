@@ -17,6 +17,7 @@ internal class MainIntentHandler(
     private var externalAudioJob: Job? = null
 
     fun handle(intent: Intent?) {
+        if (!(activity.application as ElovaireApp).integrityCoordinator.allowsAccess()) return
         handleAppShortcut(intent)
         handleNotificationIntent(intent)
         handleExternalAudioIntent(intent)
@@ -57,6 +58,7 @@ internal class MainIntentHandler(
                 ioDispatcher = container.dispatchers.io,
                 resourceTracker = container.backendDiagnosticsRuntime.resources,
             ) ?: return@launch
+            if (!(activity.application as ElovaireApp).integrityCoordinator.allowsAccess()) return@launch
             container.startPlayback()
             container.externalIntentPlayback(song)
             container.requestOpenNowPlaying()

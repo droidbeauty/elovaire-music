@@ -45,6 +45,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.R
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.loadArtworkBitmapAwaitingAdmission
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,18 +78,22 @@ abstract class ElovaireWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val initialData = WidgetRenderData(AtomicWidgetSnapshotStore(context).readLatest(), null)
         val app = context.applicationContext as ElovaireApp
-        val language = app.container.rootSettingsReader.appLanguage
+        app.integrityCoordinator.ensureEvaluated()
         provideContent {
-            val revision by WidgetRenderUpdates.revision.collectAsState()
-            val currentLanguage by language.collectAsState()
-            val data by produceState(initialData, revision) {
-                val snapshot = AtomicWidgetSnapshotStore(context).readLatest()
-                value = WidgetRenderData(snapshot, null)
-                value = WidgetRenderData(snapshot, loadWidgetArtwork(context, snapshot))
+            val integrity by app.integrityCoordinator.decision.collectAsState()
+            if (integrity != IntegrityDecision.Allowed) {
+                Box(GlanceModifier.fillMaxSize().background(Panel)) {}
+            } else {
+                val revision by WidgetRenderUpdates.revision.collectAsState()
+                val currentLanguage by app.container.rootSettingsReader.appLanguage.collectAsState()
+                val data by produceState(WidgetRenderData(null, null), revision) {
+                    val snapshot = AtomicWidgetSnapshotStore(context).readLatest()
+                    value = WidgetRenderData(snapshot, null)
+                    value = WidgetRenderData(snapshot, loadWidgetArtwork(context, snapshot))
+                }
+                WidgetContent(design, data.snapshot, data.artwork, widgetCopy(currentLanguage), context)
             }
-            WidgetContent(design, data.snapshot, data.artwork, widgetCopy(currentLanguage), context)
         }
     }
 }

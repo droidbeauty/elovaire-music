@@ -63,6 +63,11 @@ class NetworkSourceEditorTest {
             val allow = device.wait(androidx.test.uiautomator.Until.findObject(
                 androidx.test.uiautomator.By.res("com.android.permissioncontroller", "permission_allow_button")), 10_000)
             checkNotNull(allow).click()
+            device.wait(androidx.test.uiautomator.Until.gone(
+                androidx.test.uiautomator.By.res("com.android.permissioncontroller", "permission_allow_button")), 10_000)
+            rule.waitUntil(10_000) {
+                runCatching { rule.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+            }
         }
         if (InstrumentationRegistry.getArguments().getString("codexPermissionDenied") == "true") {
             rule.onNodeWithText("Allow local network access in Android settings").assertIsDisplayed()

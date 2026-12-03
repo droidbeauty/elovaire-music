@@ -7,6 +7,8 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.SimpleCache
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSmbRevision
+import elovaire.music.droidbeauty.app.data.library.network.NetworkServerRevision
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceReference
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkWebDavRevision
 import java.io.Closeable
@@ -301,6 +303,7 @@ internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, path: String
         is NetworkWebDavRevision -> listOf("webdav", value.resourceUrl.orEmpty(), value.etag, value.totalLength.toString())
         is NetworkSmbRevision -> listOf("smb", value.fileId.toString(), value.creationTime.toString(),
             value.writeTime.toString(), value.changeTime.toString(), value.totalLength.toString())
+        is NetworkServerRevision -> throw IllegalArgumentException("Server items require a server item cache key")
     }
     val fields = listOf("remote-original-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
         source.username, source.credentialKey, path) + revision
@@ -311,6 +314,25 @@ internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, path: String
         digest.update(bytes)
     }
     return networkCacheSourcePrefix(source.id) + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+}
+
+internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, resource: NetworkResourceReference): String = when (resource) {
+    is NetworkResourceReference.FilePath -> networkPlaybackCacheKey(identity, resource.path)
+    is NetworkResourceReference.ServerItem -> {
+        val revision = identity.revision as? NetworkServerRevision
+            ?: throw IllegalArgumentException("Server item revision is unavailable")
+        require(revision.itemId == resource.itemId)
+        val source = identity.source
+        val fields = listOf("remote-server-original-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
+            source.username, source.credentialKey, resource.itemId, revision.etag, revision.totalLength.toString())
+        val digest = MessageDigest.getInstance("SHA-256")
+        fields.forEach { field ->
+            val bytes = field.toByteArray(Charsets.UTF_8)
+            digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+            digest.update(bytes)
+        }
+        networkCacheSourcePrefix(source.id) + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
 }
 
 internal fun networkCacheSourcePrefix(sourceId: String): String {

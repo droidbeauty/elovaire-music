@@ -64,7 +64,7 @@ internal fun privacyPolicyCopy(language: AppLanguage): PrivacySafetyCopy {
     }
     return PrivacySafetyCopy(
         title = title,
-        sections = privacyPolicySections(language),
+        sections = privacyPolicySections(language) + integrityPrivacySection(language),
     )
 }
 
