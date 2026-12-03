@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,9 +15,43 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONArray
+import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class NetworkPartialFreshnessInstrumentedTest {
+    @Test fun legacyInventoryMigratesIntoTheDatabaseWithoutOverwritingIt(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = context.cacheDir.resolve("legacy-inventory-${UUID.randomUUID()}").apply { mkdirs() }
+        val isolatedContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir() = directory
+        }
+        val db = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        val source = NetworkLibrarySource("source", "NAS", NetworkLibraryProtocol.Smb,
+            "nas.example", "Music", "user", "credential")
+        val legacyFile = directory.resolve("network_library_cache_v1.json")
+        fun writeLegacy(title: String) {
+            val song = JSONObject().put("id", 1).put("title", title)
+                .put("uri", NetworkResourceUri.create(source.id, "Music/song.flac").toString())
+            legacyFile.writeText(JSONObject().put("sources", JSONObject().put(source.id, JSONArray().put(song)))
+                .put("lastSuccessfulScan", JSONObject().put(source.id, 123L)).toString())
+        }
+        try {
+            writeLegacy("Original")
+            val inventory = NetworkInventoryStore(isolatedContext, db.networkInventoryDao())
+            val migrated = inventory.loadSnapshot(source)
+            assertEquals("Original", migrated.entries.single().song.title)
+            assertEquals(123L, migrated.token?.committedAtMs)
+            writeLegacy("Changed")
+            assertEquals("Original", inventory.load(source).single().song.title)
+            assertTrue(legacyFile.isFile)
+        } finally {
+            db.close()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun legacyImportCannotOverwriteNewerInventory(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()

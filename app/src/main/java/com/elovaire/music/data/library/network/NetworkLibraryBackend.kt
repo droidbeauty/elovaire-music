@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,9 +67,17 @@ internal class NetworkLibraryBackend(
                 try {
                     val registry = registryProvider()
                     registry.start()
-                    recoverNetworkEditsOnChanges(registry.recoveryGeneration, recoverNetworkEdits) { failure ->
-                        Log.w(TAG, safePrivacyFailureMessage("Network edit recovery will retry when connectivity changes.", failure))
-                    }
+                    recoverNetworkEditsOnChanges(registry.recoveryGeneration, recoverNetworkEdits,
+                        onRecovered = { generation ->
+                            if (generation > 0L) withContext(Dispatchers.Main.immediate) {
+                                if (!released.get()) library.onNetworkRecovery(
+                                    sourceStore.sources.value.filter(NetworkLibrarySource::enabled)
+                                        .mapTo(linkedSetOf(), NetworkLibrarySource::id),
+                                )
+                            }
+                        }, onFailure = { failure ->
+                            Log.w(TAG, safePrivacyFailureMessage("Network edit recovery will retry when connectivity changes.", failure))
+                        })
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: SecurityException) {
@@ -148,11 +157,13 @@ internal class NetworkLibraryBackend(
 internal suspend fun recoverNetworkEditsOnChanges(
     generations: Flow<Long>,
     recover: suspend () -> Unit,
+    onRecovered: suspend (Long) -> Unit = {},
     onFailure: (RuntimeException) -> Unit,
 ) {
-    generations.collect {
+    generations.collect { generation ->
         try {
             recover()
+            onRecovered(generation)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: RuntimeException) {

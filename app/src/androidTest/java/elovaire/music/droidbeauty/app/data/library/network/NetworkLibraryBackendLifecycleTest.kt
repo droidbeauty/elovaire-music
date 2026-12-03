@@ -208,6 +208,7 @@ class NetworkLibraryBackendLifecycleTest {
                 error("Not used")
             override suspend fun remove(source: NetworkLibrarySource) = Unit
         }, object : LibraryNetworkController {
+            override fun onNetworkRecovery(sourceIds: Set<String>) = Unit
             override fun unblockNetworkSource(sourceId: String) = Unit
             override fun setNetworkSources(sources: List<NetworkLibrarySource>, enrichMetadata: Boolean,
                 showLoadingIndicator: Boolean, forceRefreshSourceIds: Set<String>) = Unit

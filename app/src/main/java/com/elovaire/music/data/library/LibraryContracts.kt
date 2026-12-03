@@ -48,6 +48,8 @@ interface LibraryStartupController : LibraryReader {
 internal interface LibraryNetworkController {
     fun unblockNetworkSource(sourceId: String)
 
+    fun onNetworkRecovery(sourceIds: Set<String>)
+
     fun setNetworkSources(
         sources: List<elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource>,
         enrichMetadata: Boolean,

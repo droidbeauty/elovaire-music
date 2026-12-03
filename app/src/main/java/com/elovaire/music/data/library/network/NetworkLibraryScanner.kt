@@ -271,17 +271,7 @@ internal class NetworkLibraryScanner(
         val audioEntries = normalizeAudioEntries(entries)
         val cachedIndexes = buildNetworkInventoryIndexes(cached)
         val artworkByDirectory = if (enrichMetadata) {
-            val bestArtworkByDirectory = LinkedHashMap<String, NetworkArtworkCandidate>()
-            entries.forEach { entry ->
-                if (entry.isDirectory) return@forEach
-                val priority = entry.artworkPriorityOrNull() ?: return@forEach
-                val directory = entry.path.substringBeforeLast('/', "")
-                val current = bestArtworkByDirectory[directory]
-                if (current == null || priority < current.priority) {
-                    bestArtworkByDirectory[directory] = NetworkArtworkCandidate(entry, priority)
-                }
-            }
-            bestArtworkByDirectory
+            selectNetworkArtworkCandidates(entries)
                 .entries
                 .take(MAX_ARTWORKS_PER_SCAN)
                 .associate { (directory, candidate) ->
@@ -315,6 +305,24 @@ internal class NetworkLibraryScanner(
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
             return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
         }
+        return commitListing(source, sourceGeneration, credentialGeneration, transportGeneration,
+            snapshot, listing, inventoryEntries, inventoryChanged, nowMs)
+    }
+
+    private suspend fun commitListing(
+        source: NetworkLibrarySource,
+        sourceGeneration: Long,
+        credentialGeneration: Long,
+        transportGeneration: Long,
+        snapshot: NetworkInventorySnapshot,
+        listing: NetworkListingResult,
+        inventoryEntries: List<NetworkInventoryEntry>,
+        inventoryChanged: Boolean,
+        nowMs: Long,
+    ): NetworkLibrarySourceScanResult {
+        val cached = snapshot.entries
+        val freshnessToken = snapshot.token
+        val incompleteReason = (listing as? NetworkListingResult.Incomplete)?.reason
         return OfflineItemCoordination.withSource(source.id) {
             ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
             if (inventory.freshnessToken(source) != freshnessToken) {
@@ -631,91 +639,92 @@ internal class NetworkLibraryScanner(
         }
     }
 
-    private fun NetworkFileEntry.toSong(
-        source: NetworkLibrarySource,
-        artUri: Uri?,
-        metadata: NetworkMetadataReadResult?,
-        preservedSongId: Long?,
-    ): Song {
-        val normalizedPath = NetworkPathPolicy.normalizeRelativePath(path)
-        val fileName = normalizedPath.substringAfterLast('/').ifBlank { "Unknown" }
-        val filenameTitle = fileName.substringBeforeLast('.').ifBlank { fileName }
-        val parent = normalizedPath.substringBeforeLast('/', "")
-        val album = parent.substringAfterLast('/').ifBlank { source.name }
-        val artistAndTitle = filenameTitle.split(" - ", limit = 2)
-        val artist = artistAndTitle.firstOrNull()
-            ?.takeIf { artistAndTitle.size == 2 && it.isNotBlank() }
-            ?: "Unknown Artist"
-        val displayTitle = if (artistAndTitle.size == 2) artistAndTitle[1].trim().ifBlank { filenameTitle } else filenameTitle
-        val canonical = metadata.resolveMetadata(
-            MetadataSourceValues(
-                title = displayTitle,
-                artist = artist,
-                album = album,
-                genre = "Unknown Genre",
-                trackNumber = parseTrackNumber(fileName).takeIf { it > 0 }?.toString(),
-                discNumber = "1",
-            ),
-        )
-        val extension = fileName.substringAfterLast('.', "").uppercase(Locale.ROOT)
-        // Source entry IDs can be reused or shared (for example by hard links). Use the
-        // path for new identities; a proven relocation above preserves the existing ID.
-        val songId = preservedSongId ?: NetworkSourceIdentity.songId(source.id, normalizedPath)
-        return Song(
-            id = songId,
-            title = canonical.title ?: displayTitle,
-            isExplicit = false,
-            artist = canonical.artist ?: "Unknown Artist",
-            album = canonical.album ?: album,
-            releaseYear = canonical.releaseYear,
-            genre = canonical.genre ?: "Unknown Genre",
-            audioFormat = extension,
-            audioQuality = null,
-            fileName = fileName,
-            albumId = NetworkSourceIdentity.songId(source.id, "album:$parent"),
-            durationMs = metadata?.durationMs ?: 0L,
-            trackNumber = canonical.trackNumber ?: 0,
-            discNumber = canonical.discNumber ?: 1,
-            dateAddedSeconds = modifiedAtMs?.div(1_000L) ?: 0L,
-            dateModifiedSeconds = modifiedAtMs?.div(1_000L),
-            libraryPath = "network/${source.id}/$normalizedPath",
-            uri = NetworkResourceUri.create(source.id, normalizedPath),
-            artUri = artUri,
-            metadataResolved = metadata?.succeeded == true,
-            albumArtist = canonical.albumArtist ?: canonical.artist ?: "Unknown Artist",
-            volumeNormalization = canonical.volumeNormalization,
-            description = canonical.description,
-            mediaKind = AudioMediaKindClassifier.classify(
-                isAudiobook = null,
-                extension = extension,
-                relativePath = normalizedPath,
-                absolutePath = null,
-            ),
-        )
-    }
-
-    private fun parseTrackNumber(fileName: String): Int {
-        return TRACK_PREFIX.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: 0
-    }
-
     private companion object {
-        val TRACK_PREFIX = Regex("^(\\d{1,3})[ ._-]")
         const val MAX_ARTWORKS_PER_SCAN = 256
         const val MAX_CONCURRENT_SOURCE_SCANS = 2
         const val MAX_CONCURRENT_METADATA_READS = 2
         const val MAX_DIRECTORIES_PER_SCAN_BATCH = 32
         const val MAX_METADATA_PER_SCAN_BATCH = 32
     }
+}
 
-    private fun Throwable.toProbeResult(): NetworkProbeResult {
-        if (this is NetworkLocalNetworkPermissionException) {
-            return NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired, this::class.simpleName)
-        }
-        return NetworkProbeResult(
-            availability = remoteIoFailureKind().toNetworkAvailability(),
-            message = this::class.simpleName,
-        )
+private val TRACK_PREFIX = Regex("^(\\d{1,3})[ ._-]")
+
+private fun NetworkFileEntry.toSong(
+    source: NetworkLibrarySource,
+    artUri: Uri?,
+    metadata: NetworkMetadataReadResult?,
+    preservedSongId: Long?,
+): Song {
+    val normalizedPath = NetworkPathPolicy.normalizeRelativePath(path)
+    val fileName = normalizedPath.substringAfterLast('/').ifBlank { "Unknown" }
+    val filenameTitle = fileName.substringBeforeLast('.').ifBlank { fileName }
+    val parent = normalizedPath.substringBeforeLast('/', "")
+    val album = parent.substringAfterLast('/').ifBlank { source.name }
+    val artistAndTitle = filenameTitle.split(" - ", limit = 2)
+    val artist = artistAndTitle.firstOrNull()
+        ?.takeIf { artistAndTitle.size == 2 && it.isNotBlank() }
+        ?: "Unknown Artist"
+    val displayTitle = if (artistAndTitle.size == 2) artistAndTitle[1].trim().ifBlank { filenameTitle } else filenameTitle
+    val canonical = metadata.resolveMetadata(
+        MetadataSourceValues(
+            title = displayTitle,
+            artist = artist,
+            album = album,
+            genre = "Unknown Genre",
+            trackNumber = parseTrackNumber(fileName).takeIf { it > 0 }?.toString(),
+            discNumber = "1",
+        ),
+    )
+    val extension = fileName.substringAfterLast('.', "").uppercase(Locale.ROOT)
+    // Source entry IDs can be reused or shared (for example by hard links). Use the
+    // path for new identities; a proven relocation above preserves the existing ID.
+    val songId = preservedSongId ?: NetworkSourceIdentity.songId(source.id, normalizedPath)
+    return Song(
+        id = songId,
+        title = canonical.title ?: displayTitle,
+        isExplicit = false,
+        artist = canonical.artist ?: "Unknown Artist",
+        album = canonical.album ?: album,
+        releaseYear = canonical.releaseYear,
+        genre = canonical.genre ?: "Unknown Genre",
+        audioFormat = extension,
+        audioQuality = null,
+        fileName = fileName,
+        albumId = NetworkSourceIdentity.songId(source.id, "album:$parent"),
+        durationMs = metadata?.durationMs ?: 0L,
+        trackNumber = canonical.trackNumber ?: 0,
+        discNumber = canonical.discNumber ?: 1,
+        dateAddedSeconds = modifiedAtMs?.div(1_000L) ?: 0L,
+        dateModifiedSeconds = modifiedAtMs?.div(1_000L),
+        libraryPath = "network/${source.id}/$normalizedPath",
+        uri = NetworkResourceUri.create(source.id, normalizedPath),
+        artUri = artUri,
+        metadataResolved = metadata?.succeeded == true,
+        albumArtist = canonical.albumArtist ?: canonical.artist ?: "Unknown Artist",
+        volumeNormalization = canonical.volumeNormalization,
+        description = canonical.description,
+        mediaKind = AudioMediaKindClassifier.classify(
+            isAudiobook = null,
+            extension = extension,
+            relativePath = normalizedPath,
+            absolutePath = null,
+        ),
+    )
+}
+
+private fun parseTrackNumber(fileName: String): Int {
+    return TRACK_PREFIX.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: 0
+}
+
+private fun Throwable.toProbeResult(): NetworkProbeResult {
+    if (this is NetworkLocalNetworkPermissionException) {
+        return NetworkProbeResult(NetworkAvailability.LocalNetworkPermissionRequired, this::class.simpleName)
     }
+    return NetworkProbeResult(
+        availability = remoteIoFailureKind().toNetworkAvailability(),
+        message = this::class.simpleName,
+    )
 }
 
 internal suspend fun loadNetworkInventoryOrEmpty(
@@ -757,6 +766,20 @@ private data class NetworkArtworkCandidate(
     val entry: NetworkFileEntry,
     val priority: Int,
 )
+
+private fun selectNetworkArtworkCandidates(entries: List<NetworkFileEntry>): Map<String, NetworkArtworkCandidate> {
+    val candidates = LinkedHashMap<String, NetworkArtworkCandidate>()
+    entries.forEach { entry ->
+        if (entry.isDirectory) return@forEach
+        val priority = entry.artworkPriorityOrNull() ?: return@forEach
+        val directory = entry.path.substringBeforeLast('/', "")
+        val current = candidates[directory]
+        if (current == null || priority < current.priority) {
+            candidates[directory] = NetworkArtworkCandidate(entry, priority)
+        }
+    }
+    return candidates
+}
 
 internal fun NetworkFileEntry.artworkPriorityOrNull(): Int? {
     return when (path.substringAfterLast('/').lowercase(Locale.ROOT)) {

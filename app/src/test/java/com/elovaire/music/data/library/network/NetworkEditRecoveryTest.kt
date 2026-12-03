@@ -13,6 +13,24 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class NetworkEditRecoveryTest {
     @Test
+    fun refreshCallbackRunsOnlyAfterSuccessfulRecovery() = runTest {
+        val generations = MutableStateFlow(0L)
+        val completed = mutableListOf<Long>()
+        var first = true
+        val job = launch {
+            recoverNetworkEditsOnChanges(generations, recover = {
+                if (first) { first = false; throw IllegalStateException("fixture") }
+            }, onRecovered = { completed += it }, onFailure = {})
+        }
+        runCurrent()
+        assertEquals(emptyList<Long>(), completed)
+        generations.value = 2L
+        runCurrent()
+        assertEquals(listOf(2L), completed)
+        job.cancelAndJoin()
+    }
+
+    @Test
     fun retriesAfterConnectivityChangeEvenWhenPreviousAttemptFailed() = runTest {
         val generations = MutableStateFlow(0L)
         var attempts = 0

@@ -30,20 +30,14 @@ internal data class NetworkInventorySnapshot(
 internal class NetworkInventoryStore(
     context: Context,
     private val dao: NetworkInventoryDao,
-    private val sourceStore: NetworkLibrarySourceStore? = null,
+    sourceStore: NetworkLibrarySourceStore? = null,
 ) {
-    private val appContext = context.applicationContext
-    private val legacyCacheFile by lazy(LazyThreadSafetyMode.NONE) {
-        appContext.filesDir.resolve("network_library_cache_v1.json")
-    }
-    private var legacyRootLoaded = false
-    private var legacyRoot: JSONObject? = null
-    private val legacyMigrationLock = Mutex()
+    private val legacyMigration = LegacyNetworkInventoryMigration(context, dao, sourceStore)
 
     suspend fun load(source: NetworkLibrarySource): List<NetworkInventoryEntry> = loadSnapshot(source).entries
 
     suspend fun loadSnapshot(source: NetworkLibrarySource): NetworkInventorySnapshot {
-        migrateLegacyCache(source)
+        legacyMigration.migrateLegacyCache(source)
         val (state, entries) = dao.networkInventorySnapshot(source.id)
         if (state == null || state.locationFingerprint != NetworkSourceIdentity.locationFingerprint(source)) {
             return NetworkInventorySnapshot(emptyList(), null)
@@ -183,7 +177,25 @@ internal class NetworkInventoryStore(
         dao.removeNetworkInventory(sourceId)
     }
 
-    private suspend fun migrateLegacyCache(source: NetworkLibrarySource) {
+    private companion object {
+        const val FRESHNESS_WINDOW_MS = 15 * 60 * 1_000L
+    }
+}
+
+private class LegacyNetworkInventoryMigration(
+    context: Context,
+    private val dao: NetworkInventoryDao,
+    private val sourceStore: NetworkLibrarySourceStore?,
+) {
+    private val appContext = context.applicationContext
+    private val legacyCacheFile by lazy(LazyThreadSafetyMode.NONE) {
+        appContext.filesDir.resolve("network_library_cache_v1.json")
+    }
+    private var legacyRootLoaded = false
+    private var legacyRoot: JSONObject? = null
+    private val legacyMigrationLock = Mutex()
+
+    suspend fun migrateLegacyCache(source: NetworkLibrarySource) {
         if (!legacyCacheFile.isFile) return
         legacyMigrationLock.withLock {
             if (!legacyCacheFile.isFile) return@withLock
@@ -287,10 +299,6 @@ internal class NetworkInventoryStore(
                 }
             }
         }
-    }
-
-    private companion object {
-        const val FRESHNESS_WINDOW_MS = 15 * 60 * 1_000L
     }
 }
 

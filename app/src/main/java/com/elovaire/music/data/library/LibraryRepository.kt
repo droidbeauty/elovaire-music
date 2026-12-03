@@ -1069,6 +1069,26 @@ internal class LibraryRepository internal constructor(
         )
     }
 
+    override fun onNetworkRecovery(sourceIds: Set<String>) {
+        if (released.get() || sourceIds.isEmpty()) return
+        scope.launch {
+            if (released.get() || !_scanState.value.permissionGranted) return@launch
+            val request = LibraryRefreshRequest(
+                targetedSafTreeIds = emptySet(),
+                targetedNetworkSourceIds = sourceIds,
+                reuseLocalState = true,
+            )
+            refreshRequests.enqueue(request)
+            if (scanJob?.isActive == true) return@launch
+            val pending = refreshRequests.takePendingAfterScan() ?: return@launch
+            if (backgroundWorkPolicy.shouldDeferLibraryRefresh()) {
+                holdDeferredRefresh(pending)
+            } else {
+                startRefresh(pending, showLoadingIndicator = false)
+            }
+        }
+    }
+
     private fun scheduleMediaRefresh(change: LibraryObservedChange) {
         val request = when (change) {
             is LibraryObservedChange.MediaStore -> LibraryRefreshRequest(

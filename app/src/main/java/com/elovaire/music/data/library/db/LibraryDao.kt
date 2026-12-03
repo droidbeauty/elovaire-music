@@ -70,47 +70,7 @@ internal data class RecoverableMutationBatch(
 )
 
 @Dao
-internal interface NetworkInventoryDao {
-    @Query(
-        "UPDATE network_inventory SET title = :title, artist = :artist, album = :album, albumArtist = :albumArtist, " +
-            "releaseYear = :releaseYear, genre = :genre, trackNumber = :trackNumber, discNumber = :discNumber, " +
-            "description = :description, metadataResolved = 0 WHERE sourceId = :sourceId AND relativePath = :path " +
-            "AND songId = :songId AND EXISTS (SELECT 1 FROM network_inventory_sources WHERE sourceId = :sourceId " +
-            "AND locationFingerprint = :fingerprint)",
-    )
-    suspend fun updateVerifiedNetworkTags(
-        sourceId: String,
-        path: String,
-        songId: Long,
-        fingerprint: String,
-        title: String,
-        artist: String,
-        album: String,
-        albumArtist: String?,
-        releaseYear: Int?,
-        genre: String,
-        trackNumber: Int,
-        discNumber: Int,
-        description: String?,
-    ): Int
-
-    @Transaction
-    suspend fun updateVerifiedNetworkTagsBatch(
-        sourceId: String,
-        fingerprint: String,
-        entries: List<Pair<String, Song>>,
-    ) {
-        var updated = 0
-        entries.forEach { (path, song) ->
-            updated += updateVerifiedNetworkTags(
-                sourceId, path, song.id, fingerprint, song.title, song.artist, song.album,
-                song.albumArtist, song.releaseYear, song.genre, song.trackNumber, song.discNumber,
-                song.description,
-            )
-        }
-        if (updated > 0) check(advanceNetworkInventoryGeneration(sourceId, fingerprint) == 1)
-    }
-
+internal interface NetworkInventoryQueries {
     @Query("SELECT * FROM network_inventory WHERE sourceId = :sourceId ORDER BY relativePath ASC")
     suspend fun networkInventory(sourceId: String): List<NetworkInventoryEntity>
 
@@ -166,14 +126,10 @@ internal interface NetworkInventoryDao {
     @Query("DELETE FROM network_inventory_sources WHERE sourceId = :sourceId")
     suspend fun deleteNetworkInventorySource(sourceId: String)
 
-    @Transaction
-    suspend fun removeNetworkInventory(sourceId: String) {
-        deleteNetworkScanDirectories(sourceId)
-        deleteNetworkScanEpoch(sourceId)
-        deleteNetworkInventory(sourceId)
-        deleteNetworkInventorySource(sourceId)
-    }
+}
 
+@Dao
+internal interface NetworkScanQueries {
     @Query("SELECT * FROM network_scan_epochs WHERE sourceId = :sourceId")
     suspend fun networkScanEpoch(sourceId: String): NetworkScanEpochEntity?
 
@@ -206,6 +162,58 @@ internal interface NetworkInventoryDao {
 
     @Query("SELECT :nextPath > :previousPath COLLATE BINARY")
     suspend fun networkPathFollows(nextPath: String, previousPath: String): Boolean
+
+}
+
+@Dao
+internal interface NetworkInventoryDao : NetworkInventoryQueries, NetworkScanQueries {
+    @Query(
+        "UPDATE network_inventory SET title = :title, artist = :artist, album = :album, albumArtist = :albumArtist, " +
+            "releaseYear = :releaseYear, genre = :genre, trackNumber = :trackNumber, discNumber = :discNumber, " +
+            "description = :description, metadataResolved = 0 WHERE sourceId = :sourceId AND relativePath = :path " +
+            "AND songId = :songId AND EXISTS (SELECT 1 FROM network_inventory_sources WHERE sourceId = :sourceId " +
+            "AND locationFingerprint = :fingerprint)",
+    )
+    suspend fun updateVerifiedNetworkTags(
+        sourceId: String,
+        path: String,
+        songId: Long,
+        fingerprint: String,
+        title: String,
+        artist: String,
+        album: String,
+        albumArtist: String?,
+        releaseYear: Int?,
+        genre: String,
+        trackNumber: Int,
+        discNumber: Int,
+        description: String?,
+    ): Int
+
+    @Transaction
+    suspend fun updateVerifiedNetworkTagsBatch(
+        sourceId: String,
+        fingerprint: String,
+        entries: List<Pair<String, Song>>,
+    ) {
+        var updated = 0
+        entries.forEach { (path, song) ->
+            updated += updateVerifiedNetworkTags(
+                sourceId, path, song.id, fingerprint, song.title, song.artist, song.album,
+                song.albumArtist, song.releaseYear, song.genre, song.trackNumber, song.discNumber,
+                song.description,
+            )
+        }
+        if (updated > 0) check(advanceNetworkInventoryGeneration(sourceId, fingerprint) == 1)
+    }
+
+    @Transaction
+    suspend fun removeNetworkInventory(sourceId: String) {
+        deleteNetworkScanDirectories(sourceId)
+        deleteNetworkScanEpoch(sourceId)
+        deleteNetworkInventory(sourceId)
+        deleteNetworkInventorySource(sourceId)
+    }
 
     @Transaction
     suspend fun beginNetworkScan(epoch: NetworkScanEpochEntity, root: NetworkScanDirectoryEntity): Boolean {
