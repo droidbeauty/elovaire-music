@@ -9,34 +9,58 @@ internal data class ServerArtworkReference(
     val credentialGeneration: Long,
     val artworkId: String,
     val inventoryGeneration: Long,
+    val embeddedSize: Long? = null,
+    val embedded: Boolean = false,
 )
 
 /** Opaque account-scoped artwork identity; never contains a server URL or credentials. */
 internal object ServerArtworkUri {
     private const val SCHEME = "elovaire-server-art"
+    private const val EMBEDDED_SCHEME = "elovaire-network-art"
 
     fun create(source: NetworkLibrarySource, sourceGeneration: Long, credentialGeneration: Long,
         artworkId: String, inventoryGeneration: Long): Uri = Uri.Builder().scheme(SCHEME).authority(source.id)
-        .appendQueryParameter("scope", OfflineMediaIdentity.sourceScope(source))
+        .appendQueryParameter("scope", serverInventoryScope(source))
         .appendQueryParameter("sourceGeneration", sourceGeneration.toString())
         .appendQueryParameter("credentialGeneration", credentialGeneration.toString())
         .appendQueryParameter("artwork", artworkId)
         .appendQueryParameter("inventoryGeneration", inventoryGeneration.toString()).build()
 
-    fun isServerArtwork(uri: Uri): Boolean = uri.scheme.equals(SCHEME, ignoreCase = true)
+    fun createEmbedded(source: NetworkLibrarySource, sourceGeneration: Long, credentialGeneration: Long,
+        path: String, size: Long?, revision: Long): Uri = Uri.Builder().scheme(EMBEDDED_SCHEME).authority(source.id)
+        .appendQueryParameter("scope", serverInventoryScope(source))
+        .appendQueryParameter("sourceGeneration", sourceGeneration.toString())
+        .appendQueryParameter("credentialGeneration", credentialGeneration.toString())
+        .appendQueryParameter("artwork", path)
+        .appendQueryParameter("inventoryGeneration", revision.toString())
+        .appendQueryParameter("size", size?.takeIf { it > 0 }?.toString().orEmpty()).build()
+
+    fun isServerArtwork(uri: Uri): Boolean = uri.scheme.equals(SCHEME, ignoreCase = true) ||
+        uri.scheme.equals(EMBEDDED_SCHEME, ignoreCase = true)
 
     fun parse(uri: Uri): ServerArtworkReference? {
         if (!isServerArtwork(uri) || !uri.isHierarchical || !uri.path.isNullOrEmpty() || uri.fragment != null) return null
         val sourceId = uri.host?.takeIf { it.isNotBlank() && it.length <= 2048 } ?: return null
         if (uri.encodedAuthority != sourceId) return null
-        val names = setOf("scope", "sourceGeneration", "credentialGeneration", "artwork", "inventoryGeneration")
+        val embedded = uri.scheme.equals(EMBEDDED_SCHEME, ignoreCase = true)
+        val names = setOf("scope", "sourceGeneration", "credentialGeneration", "artwork", "inventoryGeneration") +
+            if (embedded) setOf("size") else emptySet()
         if (uri.queryParameterNames != names || names.any { uri.getQueryParameters(it).size != 1 }) return null
         val scope = uri.getQueryParameter("scope")?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
             ?: return null
         fun generation(name: String): Long? = uri.getQueryParameter(name)?.toLongOrNull()?.takeIf { it >= 0 }
-        val artwork = uri.getQueryParameter("artwork")?.takeIf { it.isNotBlank() && it.length <= 2048 && it.none(Char::isISOControl) }
-            ?: return null
+        val artwork = validArtworkId(uri.getQueryParameter("artwork"), embedded) ?: return null
+        val sizeText = if (embedded) uri.getQueryParameter("size") ?: return null else ""
+        val size = sizeText.takeIf(String::isNotEmpty)?.toLongOrNull()?.takeIf { it > 0 }
+        if (sizeText.isNotEmpty() && size == null) return null
         return ServerArtworkReference(sourceId, scope, generation("sourceGeneration") ?: return null,
-            generation("credentialGeneration") ?: return null, artwork, generation("inventoryGeneration") ?: return null)
+            generation("credentialGeneration") ?: return null, artwork, generation("inventoryGeneration") ?: return null,
+            size, embedded)
+    }
+
+    private fun validArtworkId(value: String?, embedded: Boolean): String? {
+        if (value.isNullOrBlank() || value.length > (if (embedded) 16_384 else 2_048) || value.any(Char::isISOControl)) return null
+        if (embedded && NetworkPathPolicy.validateRelativePath(value) != value) return null
+        return value
     }
 }

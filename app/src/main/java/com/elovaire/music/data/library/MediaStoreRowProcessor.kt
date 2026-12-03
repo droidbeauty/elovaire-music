@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library
 
 import android.content.Context
-import android.net.Uri
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatDetector
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
@@ -29,8 +28,6 @@ internal class MediaStoreRowProcessor(
     private val enrichMetadata: Boolean,
     private val decisionMap: ScannerDebugLogger.ScannerDecisionMap,
 ) {
-    private val albumArtworkUris = HashMap<String?, HashMap<Long, Uri>>()
-
     @Suppress("LongMethod")
     suspend fun process(row: MediaStoreAudioRow): MediaStoreProcessedSong? {
         val preflightCandidate = AudioScanCandidateMapper.toCandidate(row, detectedFormat = null)
@@ -150,13 +147,7 @@ internal class MediaStoreRowProcessor(
                 dateModifiedSeconds = row.dateModifiedSeconds,
                 libraryPath = row.filePath,
                 uri = row.uri,
-                artUri = if (row.albumId >= 0L) {
-                    albumArtworkUris
-                        .getOrPut(row.volumeName) { HashMap() }
-                        .getOrPut(row.albumId) { mediaStoreAlbumArtworkUri(row.volumeName, row.albumId)!! }
-                } else {
-                    null
-                },
+                artUri = row.uri,
                 metadataResolved = enrichMetadata || cachedMetadata?.isEnriched == true,
                 albumArtist = songMetadata.albumArtist,
                 volumeNormalization = songMetadata.volumeNormalization,

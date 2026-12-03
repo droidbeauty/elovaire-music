@@ -243,6 +243,7 @@ internal suspend fun NetworkSourceMutationJournal.recover(
     perMarkerTimeoutMs: Long = 15_000L,
     beginCacheMutation: ((sourceId: String) -> Closeable)? = null,
     reconcileOfflineOwnership: (suspend (String, NetworkLibrarySource?) -> Unit)? = null,
+    purgeServerArtwork: (suspend (String) -> Unit)? = null,
 ) {
     pending().forEach { marker ->
         withTimeout(perMarkerTimeoutMs) {
@@ -262,6 +263,7 @@ internal suspend fun NetworkSourceMutationJournal.recover(
                                     credentialStore.read(marker.sourceId, newCredentialKey) is
                                         NetworkCredentialReadResult.Available,
                                 ) { "Committed network source credentials are unavailable" }
+                                purgeServerArtwork?.invoke(marker.sourceId)
                                 marker.previousCredentialKey
                                     ?.takeIf { it != marker.newCredentialKey }
                                     ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
@@ -282,6 +284,8 @@ internal suspend fun NetworkSourceMutationJournal.recover(
                             // Removal is the durable user intent. Completing it is safe even when
                             // process death occurred before the source preference was removed.
                             sourceStore.remove(marker.sourceId)
+                            try { purgeServerArtwork?.invoke(marker.sourceId) }
+                            finally { invalidateRuntime?.invoke(marker.sourceId) }
                             marker.previousCredentialKey
                                 ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
                                 ?.forEach(credentialStore::remove)

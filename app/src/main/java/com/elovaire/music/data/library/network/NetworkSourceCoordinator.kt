@@ -28,6 +28,7 @@ internal class NetworkSourceCoordinator(
     private val mutationJournal: NetworkSourceMutationJournal,
     private val beginCacheMutation: ((String) -> Closeable)? = null,
     private val reconcileOfflineOwnership: (suspend (String, NetworkLibrarySource?) -> Unit)? = null,
+    private val purgeServerArtwork: (suspend (String) -> Unit)? = null,
 ) : NetworkSourceMutationBackend {
     private val mutationMutex = Mutex()
 
@@ -139,6 +140,10 @@ internal class NetworkSourceCoordinator(
             if (previousSource != null && previousSource != normalized) {
                 inventoryStore.remove(source.id)
             }
+            if (previousSource != null && (serverInventoryScope(previousSource) != serverInventoryScope(normalized) ||
+                    previous != effectiveCredentials)) {
+                purgeServerArtwork?.invoke(source.id)
+            }
             mutationJournal.markPhase(normalized.id, NetworkSourceMutationPhase.InventoryInvalidated)
             if (previousSource != normalized || previous != effectiveCredentials) {
                 registryProvider().invalidate(source.id)
@@ -165,6 +170,12 @@ internal class NetworkSourceCoordinator(
             registryProvider().invalidate(source.id)
             mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.RuntimeInvalidated)
             sourceStore.remove(source.id)
+            try {
+                purgeServerArtwork?.invoke(source.id)
+            } finally {
+                // Close the window in which an in-flight artwork load saw the source before removal.
+                registryProvider().invalidate(source.id)
+            }
             mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.SourceRemoved)
             inventoryStore.remove(source.id)
             mutationJournal.markPhase(source.id, NetworkSourceMutationPhase.InventoryRemoved)

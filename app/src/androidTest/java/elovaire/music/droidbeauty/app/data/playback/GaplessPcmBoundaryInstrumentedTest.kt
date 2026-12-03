@@ -40,7 +40,12 @@ class GaplessPcmBoundaryInstrumentedTest {
         assertAdjacentPcmItems(44_100, 48_000)
     }
 
-    private fun assertAdjacentPcmItems(firstRate: Int, secondRate: Int) {
+    @Test
+    fun initialSeekPreservesRemainingPcmAndTheNextItem() {
+        assertAdjacentPcmItems(48_000, 48_000, seekMs = 50L)
+    }
+
+    private fun assertAdjacentPcmItems(firstRate: Int, secondRate: Int, seekMs: Long = 0L) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val framesPerItem = 4_800
@@ -97,6 +102,7 @@ class GaplessPcmBoundaryInstrumentedTest {
                         }
                     })
                     setMediaItems(listOf(MediaItem.fromUri(Uri.fromFile(first)), MediaItem.fromUri(Uri.fromFile(second))))
+                    if (seekMs != 0L) seekTo(seekMs)
                     prepare()
                     play()
                 }
@@ -109,7 +115,8 @@ class GaplessPcmBoundaryInstrumentedTest {
                 assertTrue("Second item sample rate was not observed after the first: $sampleRates",
                     sampleRates.drop(firstRateIndex + 1).contains(secondRate))
             }
-            assertArrayEquals(expected.array(), captured.toByteArray())
+            val skippedBytes = (seekMs * firstRate / 1_000L * 4L).toInt()
+            assertArrayEquals(expected.array().copyOfRange(skippedBytes, expected.capacity()), captured.toByteArray())
         } finally {
             instrumentation.runOnMainSync { player?.release() }
             first.delete()

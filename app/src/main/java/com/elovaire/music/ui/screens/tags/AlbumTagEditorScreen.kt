@@ -84,6 +84,7 @@ import elovaire.music.droidbeauty.app.data.artwork.loadArtworkBitmapAwaitingAdmi
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.ui.LocalBackendResourceTracker
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkPaletteAccent
 import androidx.palette.graphics.Palette
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
@@ -172,7 +173,8 @@ internal fun AlbumTagEditorScreen(
                         ) {
                             item(key = "artwork", contentType = "artwork") {
                                 val previewBitmap = rememberPreviewBitmap(state.selectedArtworkUri, state.selectedArtworkBytes)
-                                val fallbackAccent by rememberArtworkPaletteAccent(album.artUri, TAG_EDITOR_PREVIEW_ARTWORK_SIZE_PX)
+                                val fallbackArtworkUri = rememberAlbumArtworkUri(album)
+                                val fallbackAccent by rememberArtworkPaletteAccent(fallbackArtworkUri, TAG_EDITOR_PREVIEW_ARTWORK_SIZE_PX)
                                 val previewAccent by produceState<Color?>(initialValue = null, key1 = previewBitmap) {
                                     value = previewBitmap?.let { bitmap ->
                                         withContext(Dispatchers.Default) {
@@ -194,7 +196,7 @@ internal fun AlbumTagEditorScreen(
                                 ) {
                                     EditableArtworkCard(
                                         previewBitmap = previewBitmap,
-                                        fallbackArtworkUri = album.artUri,
+                                        fallbackArtworkUri = fallbackArtworkUri,
                                         title = copy.changeCoverHint,
                                         enabled = !state.isSaving,
                                         accentColor = previewAccent ?: fallbackAccent ?: MaterialTheme.colorScheme.primary,

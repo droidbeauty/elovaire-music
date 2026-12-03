@@ -1,26 +1,100 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.data.audio.AudioTagIO
 import elovaire.music.droidbeauty.app.data.audio.EmbeddedTagMetadataReader
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
+import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
+import elovaire.music.droidbeauty.app.data.artwork.loadEmbeddedNetworkArtwork
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.jaudiotagger.tag.FieldKey
+import org.jaudiotagger.tag.images.AndroidArtwork
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NetworkMetadataParityTest {
+    @Test
+    fun scannedNetworkTrackLoadsEmbeddedArtworkAndRejectsChangedCredentials() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = File.createTempFile("network-art-", ".mp3", context.cacheDir)
+        val image = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        var bytes = byteArrayOf()
+        var rangeReads = 0
+        val fs = object : NetworkFileSystem {
+            override fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials) = NetworkProbeResult(NetworkAvailability.Available)
+            override fun listBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, maxEntries: Int, maxDepth: Int) =
+                NetworkListingResult.Complete(listOf(NetworkFileEntry("song.mp3", false, bytes.size.toLong(), 1L)))
+            override fun openBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, path: String, position: Long, length: Long): NetworkReadHandle {
+                if (length >= 0) rangeReads++
+                val end = if (length < 0) bytes.size else minOf(bytes.size.toLong(), position + length).toInt()
+                val segment = bytes.copyOfRange(position.toInt(), end)
+                return NetworkReadHandle(ByteArrayInputStream(segment), segment.size.toLong()) { }
+            }
+        }
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.Smb to fs))
+        try {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.mp3")
+                .use { input -> file.outputStream().use(input::copyTo) }
+            image.eraseColor(0xff336699.toInt())
+            val encoded = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            AudioTagIO.edit(file) { tag ->
+                tag.deleteArtworkField()
+                tag.setField(AndroidArtwork().apply { binaryData = encoded; mimeType = "image/png"; pictureType = 3; width = 32; height = 32 })
+            }
+            bytes = file.readBytes()
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val inventory = NetworkInventoryStore(context, database.networkInventoryDao())
+            val song = NetworkLibraryScanner(context, registry, inventory).scanWithStatus(listOf(source), true, true).songs.single()
+            val stored = requireNotNull(ServerArtworkUri.parse(requireNotNull(song.artUri)))
+            assertTrue(stored.embedded)
+            val currentUri = ServerArtworkUri.createEmbedded(source,
+                registry.sourceGeneration(id), registry.credentialGeneration(source), stored.artworkId, stored.embeddedSize, stored.inventoryGeneration)
+            val current = requireNotNull(ServerArtworkUri.parse(currentUri))
+            val result = requireNotNull(loadEmbeddedNetworkArtwork(registry, current, 96, ArtworkPurpose.UiLarge, BackendResourceRegistry) { true })
+            assertEquals(0xff336699.toInt(), result.getPixel(result.width / 2, result.height / 2))
+            assertTrue(rangeReads > 0)
+            val unknownSize = requireNotNull(loadEmbeddedNetworkArtwork(registry, current.copy(embeddedSize = null),
+                96, ArtworkPurpose.UiLarge, BackendResourceRegistry) { true })
+            assertEquals(0xff336699.toInt(), unknownSize.getPixel(unknownSize.width / 2, unknownSize.height / 2))
+            val key = requireNotNull(artworkRequestKey(currentUri, 96, ArtworkPurpose.UiLarge)).cacheKey
+            ArtworkBitmapCache.put(key, result)
+            registry.invalidate(id)
+            assertNull(ArtworkBitmapCache[key])
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "new secret"))
+            assertNull(loadEmbeddedNetworkArtwork(registry, current, 96, ArtworkPurpose.UiLarge, BackendResourceRegistry) { true })
+        } finally {
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+            database.close()
+            image.recycle()
+            file.delete()
+        }
+    }
+
     @Test
     fun boundedFlacMp4VorbisAndWavTagsUseTheLocalParser() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

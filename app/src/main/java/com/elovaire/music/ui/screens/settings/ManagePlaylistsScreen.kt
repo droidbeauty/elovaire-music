@@ -30,11 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +45,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.playlists.deserializePlaylists
 import elovaire.music.droidbeauty.app.data.playlists.serializePlaylists
@@ -66,6 +66,20 @@ import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+internal class PlaylistExportViewModel : ViewModel() {
+    var pendingExport: String? = null
+
+    fun completeExport(context: android.content.Context, uri: Uri?) {
+        val payload = pendingExport ?: return
+        pendingExport = null
+        if (uri != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                writePlaylistFile(context.applicationContext, uri, payload)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ManagePlaylistsScreen(
     appLanguage: AppLanguage,
@@ -80,15 +94,9 @@ internal fun ManagePlaylistsScreen(
     val copy = remember(appLanguage) { playlistManagementCopy(appLanguage) }
     val userPlaylists = remember(playlists) { playlists.filterNot(Playlist::isSystem) }
     val listState = rememberElovaireLazyListState("manage_playlists_screen")
-    var pendingExport by remember { mutableStateOf<String?>(null) }
+    val exportState: PlaylistExportViewModel = viewModel()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val payload = pendingExport ?: return@rememberLauncherForActivityResult
-        pendingExport = null
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                writePlaylistFile(context, uri, payload)
-            }
-        }
+        exportState.completeExport(context, uri)
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -140,7 +148,7 @@ internal fun ManagePlaylistsScreen(
                         appLanguage = appLanguage,
                         exportContentDescription = copy.exportAction,
                         onExport = {
-                            pendingExport = serializePlaylists(listOf(playlist))
+                            exportState.pendingExport = serializePlaylists(listOf(playlist))
                             exportLauncher.launch(playlistExportFileName(playlist.name))
                         },
                     )
@@ -165,7 +173,7 @@ internal fun ManagePlaylistsScreen(
                     .navigationBarsPadding()
                     .padding(bottom = bottomPadding + 18.dp),
                 onExportAll = {
-                    pendingExport = serializePlaylists(userPlaylists)
+                    exportState.pendingExport = serializePlaylists(userPlaylists)
                     exportLauncher.launch("elovaire-playlists.elv")
                 },
             )

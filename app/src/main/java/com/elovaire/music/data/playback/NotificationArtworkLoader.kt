@@ -13,7 +13,7 @@ import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkRequestKey
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
 import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
-import elovaire.music.droidbeauty.app.data.artwork.canUseCachedServerArtwork
+import elovaire.music.droidbeauty.app.data.artwork.currentServerArtworkUri
 import elovaire.music.droidbeauty.app.data.artwork.encodeArtworkForMediaSession
 import elovaire.music.droidbeauty.app.data.artwork.loadArtworkBitmapAwaitingAdmission
 import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
@@ -60,8 +60,8 @@ internal class NotificationArtworkLoader(
         fallbackArtUri: Uri?,
     ): Bitmap? {
         return notificationArtworkSources(mediaUri, fallbackArtUri).firstNotNullOfOrNull { uri ->
-            val cached = ArtworkBitmapCache[notificationArtworkLoadKey(uri).cacheKey]
-            if (cached != null && ServerArtworkUri.isServerArtwork(uri) && !canUseCachedServerArtwork(context, uri)) null else cached
+            val cacheUri = if (ServerArtworkUri.isServerArtwork(uri)) currentServerArtworkUri(context, uri) else uri
+            cacheUri?.let { ArtworkBitmapCache[notificationArtworkLoadKey(it).cacheKey] }
         }
     }
 
@@ -74,6 +74,8 @@ internal class NotificationArtworkLoader(
     ) {
         val sources = notificationArtworkSources(mediaUri, fallbackArtUri)
         val primaryUri = sources.firstOrNull() ?: return
+        val expectedServerUri = if (ServerArtworkUri.isServerArtwork(primaryUri))
+            currentServerArtworkUri(context, primaryUri) ?: return else null
         val key = notificationArtworkLoadKey(primaryUri)
         val cacheKey = key.cacheKey
         val request = ArtworkCallbackRequest(isStillCurrent, callback, onMediaSessionArtworkLoaded)
@@ -98,8 +100,7 @@ internal class NotificationArtworkLoader(
                     val currentCallbacks = pendingCallbacks[cacheKey]
                         .orEmpty()
                         .filter { it.isStillCurrent(key) }
-                    val artworkCurrent = !ServerArtworkUri.isServerArtwork(key.uri) ||
-                        canUseCachedServerArtwork(context, key.uri)
+                    val artworkCurrent = expectedServerUri == null || currentServerArtworkUri(context, key.uri) == expectedServerUri
                     if (bitmap != null && artworkCurrent && currentCallbacks.isNotEmpty()) {
                         mediaSessionArtwork?.let { bytes ->
                             currentCallbacks.firstNotNullOfOrNull(ArtworkCallbackRequest::onMediaSessionArtworkLoaded)

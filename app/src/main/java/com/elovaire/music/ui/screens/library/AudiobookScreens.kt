@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -61,7 +59,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -77,6 +74,7 @@ import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.audiobookUnavailableCopy
@@ -105,7 +103,6 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.screens.tags.audiobookTagEditorCopy
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 internal fun AudiobookMiniGallery(
@@ -175,7 +172,7 @@ private fun AudiobookMiniCard(
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         ArtworkImage(
-            uri = book.artUri,
+            uri = rememberAudiobookArtworkUri(book),
             title = book.title,
             placeholderIconResId = R.drawable.ic_lucide_book_headphones,
             modifier = Modifier
@@ -769,7 +766,7 @@ private fun AudiobookCollectionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ArtworkImage(
-                uri = book.artUri,
+                uri = rememberAudiobookArtworkUri(book),
                 title = book.title,
                 placeholderIconResId = R.drawable.ic_lucide_book_headphones,
                 modifier = Modifier
@@ -865,7 +862,7 @@ private fun AudiobookGridCard(
                 .aspectRatio(audiobookArtworkAspectRatio(book)),
         ) {
             ArtworkImage(
-                uri = book.artUri,
+                uri = rememberAudiobookArtworkUri(book),
                 title = book.title,
                 placeholderIconResId = R.drawable.ic_lucide_book_headphones,
                 modifier = Modifier.matchParentSize(),
@@ -995,7 +992,7 @@ internal fun AudiobookDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                 ArtworkImage(
-                    uri = book.artUri,
+                    uri = rememberAudiobookArtworkUri(book),
                     title = book.title,
                     placeholderIconResId = R.drawable.ic_lucide_book_headphones,
                     modifier = Modifier
@@ -1214,7 +1211,7 @@ internal fun AudiobookDetailScreen(
 
 @Composable
 private fun audiobookArtworkAspectRatio(book: Audiobook): Float {
-    val bitmap = rememberArtworkBitmap(uri = book.artUri, size = 384).value
+    val bitmap = rememberArtworkBitmap(uri = rememberAudiobookArtworkUri(book), size = 384).value
     return remember(bitmap) {
         bitmap
             ?.let { image -> image.width.toFloat() / image.height.toFloat() }
@@ -1342,29 +1339,8 @@ private fun AudiobookDescriptionDialog(
         exit = motionTransitions.overlayFadeExit(targetAlpha = 0.94f),
         label = "AudiobookDescriptionDialogOverlay",
     ) {
-        var overlayBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val windowHinges = LocalRootWindowHinges.current
-        val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
-        val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-        val safePane = hinge?.let { fold ->
-            overlayBounds?.takeIf { bounds ->
-                fold.top < bounds.bottom && fold.bottom > bounds.top &&
-                    fold.left > bounds.left && fold.right < bounds.right
-            }?.let { bounds ->
-                val left = bounds.left to fold.left
-                val right = fold.right to bounds.right
-                val preferred = if (isRtl) right else left
-                val other = if (isRtl) left else right
-                if (preferred.second - preferred.first >= with(density) { 300.dp.toPx() } ||
-                    preferred.second - preferred.first >= other.second - other.first
-                ) preferred else other
-            }
-        }
-        val paneOffset = safePane?.let { pane ->
-            overlayBounds?.let { bounds -> ((pane.first + pane.second) / 2f - bounds.center.x).roundToInt() }
-        } ?: 0
-        Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { overlayBounds = it.boundsInWindow() }) {
+        val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 600.dp)
+        Box(modifier = Modifier.fillMaxSize().then(popupPlacement.containerModifier)) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -1375,20 +1351,12 @@ private fun AudiobookDescriptionDialog(
                         onClick = onDismiss,
                     ),
             )
-            if (hinge == null || overlayBounds != null) PopupCardMotionHost(
+            if (popupPlacement.ready) PopupCardMotionHost(
                 surfaceId = "audiobooks.description_dialog",
                 visible = visible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .absoluteOffset {
-                        IntOffset(paneOffset, 0)
-                    }
-                    .then(
-                        safePane?.let { pane ->
-                            val safeWidth = (pane.second - pane.first - with(density) { 2.dp.toPx() }).coerceAtLeast(0f)
-                            Modifier.width(with(density) { minOf(safeWidth, 600.dp.toPx()).toDp() })
-                        } ?: Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-                    )
+                    .then(popupPlacement.cardModifier)
                     .fillMaxHeight(0.72f)
                     .testTag("audiobook_description_card"),
             ) {

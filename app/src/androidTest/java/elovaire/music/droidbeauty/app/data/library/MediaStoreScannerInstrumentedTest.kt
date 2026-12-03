@@ -75,6 +75,8 @@ class MediaStoreScannerInstrumentedTest {
         assertEquals(ContentUris.parseId(uri), fast.id)
         assertEquals(fast.id, enriched.id)
         assertEquals(fast.uri, enriched.uri)
+        assertEquals(fast.uri, fast.artUri)
+        assertEquals(enriched.uri, enriched.artUri)
         assertEquals(fast.mediaKind, enriched.mediaKind)
         assertEquals(fast.audioFormat, enriched.audioFormat)
         assertTrue(enriched.metadataResolved)

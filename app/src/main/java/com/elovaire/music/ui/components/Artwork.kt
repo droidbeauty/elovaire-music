@@ -57,12 +57,48 @@ import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
 import elovaire.music.droidbeauty.app.data.artwork.invalidateArtworkCaches as invalidateDataArtworkCaches
 import elovaire.music.droidbeauty.app.data.artwork.loadArtworkBitmapAwaitingAdmission
 import elovaire.music.droidbeauty.app.data.artwork.normalizeArtworkRequestSize
+import elovaire.music.droidbeauty.app.domain.model.Album
+import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.ui.LocalBackendResourceTracker
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+@Composable
+internal fun rememberAlbumArtworkUri(album: Album): Uri? {
+    val candidates = remember(album.artUri, album.songs) {
+        (listOf(album.artUri) + album.songs.map { it.artUri }).filterNotNull().distinct()
+    }
+    return rememberAvailableArtworkUri(candidates)
+}
+
+@Composable
+internal fun rememberAudiobookArtworkUri(book: Audiobook): Uri? {
+    val candidates = remember(book.artUri, book.parts) {
+        (listOf(book.artUri) + book.parts.map { it.song.artUri }).filterNotNull().distinct()
+    }
+    return rememberAvailableArtworkUri(candidates)
+}
+
+@Composable
+internal fun rememberAvailableArtworkUri(candidates: List<Uri>): Uri? {
+    val context = LocalContext.current
+    val resourceTracker = LocalBackendResourceTracker.current
+    val revision = ArtworkGradientCache.invalidationRevision.collectAsStateWithLifecycle().value
+    return produceState(candidates.firstOrNull(), candidates, resourceTracker, revision) {
+        value = candidates.firstOrNull()
+        if (candidates.size > 1) {
+            for (candidate in candidates) {
+                if (loadArtworkBitmapAwaitingAdmission(context, candidate, 384, resourceTracker = resourceTracker) != null) {
+                    value = candidate
+                    break
+                }
+            }
+        }
+    }.value
+}
 
 @Composable
 fun ArtworkImage(

@@ -61,6 +61,7 @@ import elovaire.music.droidbeauty.app.data.settings.albumOfDayId
 import elovaire.music.droidbeauty.app.data.settings.elovaireSettingsDataStore
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
 import elovaire.music.droidbeauty.app.ui.i18n.localizedAlbumTitle
@@ -134,8 +135,9 @@ internal fun AlbumOfDayModule(
     val screenSize = screenContainerSizePx()
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val open = { onOpen(bounds.toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat())) }
-    val artwork = rememberArtworkBitmap(album.artUri, size = 512).value
-    val accent = rememberArtworkPaletteAccent(album.artUri).value ?: MaterialTheme.colorScheme.primary
+    val albumArtworkUri = rememberAlbumArtworkUri(album)
+    val artwork = rememberArtworkBitmap(albumArtworkUri, size = 512).value
+    val accent = rememberArtworkPaletteAccent(albumArtworkUri).value ?: MaterialTheme.colorScheme.primary
     val controlTint = if (accent.luminance() > 0.45f) Color.Black else Color.White
     val metadata = remember(album.songs) {
         listOfNotNull(
@@ -176,7 +178,7 @@ internal fun AlbumOfDayModule(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArtworkImage(
-                    uri = album.artUri,
+                    uri = albumArtworkUri,
                     title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                     modifier = Modifier.size(100.dp),
                     cornerRadius = ElovaireRadii.artwork,

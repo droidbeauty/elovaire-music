@@ -24,6 +24,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
 import elovaire.music.droidbeauty.app.data.library.network.NetworkInventoryStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceCoordinator
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceMutationJournal
+import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkDiskCache
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryBackend
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaResolver
@@ -161,6 +162,9 @@ internal class AppServices(
         applicationContext, appDispatchers, optionalScope, backendDiagnostics, releaseStarted, networkSourceStore,
     )
     private val networkSourceMutationJournal = NetworkSourceMutationJournal(applicationContext)
+    private val purgeServerArtwork: suspend (String) -> Unit = { sourceId ->
+        withContext(appDispatchers.io) { ServerArtworkDiskCache(applicationContext).purgeSource(sourceId) }
+    }
     private val networkInventoryStore = NetworkInventoryStore(
         applicationContext,
         database.networkInventoryDao(),
@@ -257,6 +261,7 @@ internal class AppServices(
         mutationJournal = networkSourceMutationJournal,
         beginCacheMutation = { sourceId -> networkCacheRuntimeForMutation().beginSourceMutation(sourceId) },
         reconcileOfflineOwnership = offlineDownloadRuntime::reconcileOfflineOwnership,
+        purgeServerArtwork = purgeServerArtwork,
     )
     private val updateControllerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         GitHubUpdateController(
@@ -387,6 +392,7 @@ internal class AppServices(
         },
         beginNetworkCacheMutation = { sourceId -> networkCacheRuntimeForMutation().beginSourceMutation(sourceId) },
         reconcileOfflineOwnership = offlineDownloadRuntime::reconcileOfflineOwnership,
+        purgeServerArtwork = purgeServerArtwork,
     )
     private val optionalStartupRuntime = OptionalStartupRuntime(
         scope = optionalScope,

@@ -230,7 +230,7 @@ internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
 
 private const val SERVER_WALK_FRESHNESS_MS = 15 * 60 * 1_000L
 
-private fun serverInventoryScope(source: NetworkLibrarySource): String {
+internal fun serverInventoryScope(source: NetworkLibrarySource): String {
     val account = OfflineMediaIdentity.sourceScope(source)
     val library = source.serverLibraryId ?: return account
     return networkFingerprint(listOf(account, library).joinToString("") { "${it.length}:$it" })

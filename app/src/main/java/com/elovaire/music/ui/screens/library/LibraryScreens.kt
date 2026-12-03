@@ -295,6 +295,8 @@ import elovaire.music.droidbeauty.app.domain.search.searchArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
+import elovaire.music.droidbeauty.app.ui.components.rememberAvailableArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
@@ -775,21 +777,22 @@ private fun LastPlayedAlbumModule(
         var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         val sharedSourceToken = remember { AlbumSharedTransitionToken.next() }
         val sharedTransitionController = LocalAlbumSharedTransitionController.current
-        val artwork = rememberArtworkBitmap(album.artUri, size = 512)
+        val albumArtworkUri = rememberAlbumArtworkUri(album)
+        val artwork = rememberArtworkBitmap(albumArtworkUri, size = 512)
         val artworkMotion = rememberLastPlayedHeroArtworkMotion()
         val density = LocalDensity.current
         val year = remember(album.songs) { album.songs.firstNotNullOfOrNull { it.releaseYear } }
         val genre = remember(album.songs) {
             album.songs.firstOrNull { it.genre.isNotBlank() && it.genre != "Unknown Genre" }?.genre
         }
-        val gradient = rememberArtworkGradient(album.artUri).value
+        val gradient = rememberArtworkGradient(albumArtworkUri).value
         val metaItems = remember(year, genre) {
             buildList {
                 year?.toString()?.let(::add)
                 genre?.let(::add)
             }
         }
-        val playBackground = rememberArtworkPaletteAccent(album.artUri).value ?: MaterialTheme.colorScheme.primary
+        val playBackground = rememberArtworkPaletteAccent(albumArtworkUri).value ?: MaterialTheme.colorScheme.primary
         val playTint = if (playBackground.luminance() > 0.56f) InkText else Color.White
         val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val baseTint = if (darkTheme) Color(0xFF141414).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
@@ -850,7 +853,7 @@ private fun LastPlayedAlbumModule(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArtworkImage(
-                    uri = album.artUri,
+                    uri = albumArtworkUri,
                     title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                     modifier = Modifier
                         .size(88.dp)
@@ -2528,6 +2531,9 @@ internal fun ArtistDetailScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item("artist_hero") {
+                val artistArtworkCandidates = remember(artistAlbums, artistSongs) {
+                    (artistAlbums.map { it.artUri } + artistSongs.map { it.artUri }).filterNotNull().distinct()
+                }
                 ArtistHeroHeader(
                     artistName = normalizedArtist,
                     subtitle = buildArtistScreenSubtitle(
@@ -2536,8 +2542,7 @@ internal fun ArtistDetailScreen(
                         language = LocalAppLanguage.current,
                     ),
                     backdropState = artistBackdropState,
-                    localArtworkUri = artistAlbums.firstOrNull { it.artUri != null }?.artUri
-                        ?: artistSongs.firstOrNull { it.artUri != null }?.artUri,
+                    localArtworkUri = rememberAvailableArtworkUri(artistArtworkCandidates),
                     enabled = artistSongs.isNotEmpty(),
                     onPlay = { onPlayArtist(artistSongs) },
                     onShuffle = { onShuffleArtist(artistSongs) },
@@ -2676,7 +2681,8 @@ internal fun ArtistDiscographyPopup(
         exit = transitions.overlayFadeExit(targetAlpha = 0.94f),
         label = "artist_discography_overlay",
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 560.dp)
+        Box(modifier = Modifier.fillMaxSize().then(popupPlacement.containerModifier)) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -2687,14 +2693,14 @@ internal fun ArtistDiscographyPopup(
                         onClick = onDismiss,
                     ),
             )
-            PopupCardMotionHost(
+            if (popupPlacement.ready) PopupCardMotionHost(
                 surfaceId = "artist.discography",
                 visible = visible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .fillMaxHeight(0.72f),
+                    .then(popupPlacement.cardModifier)
+                    .fillMaxHeight(0.72f)
+                    .testTag("artist_discography_card"),
             ) {
                 DynamicBackdropSurface(
                     modifier = Modifier.fillMaxSize(),
@@ -2979,7 +2985,7 @@ private fun ArtistHeroHeader(
     onShuffle: () -> Unit,
 ) {
     val sourceUri = when (backdropState) {
-        is ArtistBackdropState.Fallback -> backdropState.artworkUri
+        is ArtistBackdropState.Fallback -> backdropState.remoteArtworkUri ?: localArtworkUri ?: backdropState.localArtworkUri
         ArtistBackdropState.Loading -> localArtworkUri
     } ?: localArtworkUri
     val backdropImage = rememberArtworkBitmap(sourceUri, size = 1024).value
@@ -3401,7 +3407,7 @@ private fun FavoriteAlbumCompactCell(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ArtworkImage(
-                uri = album.artUri,
+                uri = rememberAlbumArtworkUri(album),
                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                 modifier = Modifier
                     .size(48.dp)
@@ -3643,7 +3649,11 @@ private fun rememberArtistArtworkUri(
     artist: ArtistEntry,
     artistImageRepository: ArtistImageReader?,
 ): Uri? {
-    if (artistImageRepository == null) return artist.artUri
+    val candidates = remember(artist.artUri, artist.artworkCandidates) {
+        (listOfNotNull(artist.artUri) + artist.artworkCandidates).distinct()
+    }
+    val localArtwork = rememberAvailableArtworkUri(candidates)
+    if (artistImageRepository == null) return localArtwork
     val state by remember(artist.name, artist.artUri, artistImageRepository) {
         artistImageRepository.imageState(artist.name, artist.artUri)
     }.collectAsStateWithLifecycle(
@@ -3652,7 +3662,7 @@ private fun rememberArtistArtworkUri(
             artistKey = artist.name,
         ),
     )
-    return (state as? ArtistBackdropState.Fallback)?.artworkUri ?: artist.artUri
+    return (state as? ArtistBackdropState.Fallback)?.remoteArtworkUri ?: localArtwork
 }
 
 @Composable
@@ -4104,7 +4114,7 @@ private fun AlbumGridCard(
                 .aspectRatio(1f),
         ) {
             ArtworkImage(
-                uri = album.artUri,
+                uri = rememberAlbumArtworkUri(album),
                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                 modifier = Modifier
                     .matchParentSize()
@@ -4195,7 +4205,7 @@ internal fun CompactAlbumRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ArtworkImage(
-                uri = album.artUri,
+                uri = rememberAlbumArtworkUri(album),
                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                 modifier = Modifier
                     .size(62.dp)

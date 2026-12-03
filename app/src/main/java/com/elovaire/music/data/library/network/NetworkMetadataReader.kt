@@ -572,18 +572,24 @@ internal fun NetworkMetadataReadResult?.resolveMetadata(indexed: MetadataSourceV
         indexed = indexed,
     )
 
-private class RangeMediaDataSource(
+internal class RangeMediaDataSource(
     private val registry: NetworkFileSystemRegistry,
     private val source: NetworkLibrarySource,
     private val entry: NetworkFileEntry,
     private val size: Long,
+    private val maxReadBytes: Long = MAX_METADATA_READ_BYTES,
+    private val purpose: NetworkReadPurpose = NetworkReadPurpose.Metadata,
+    private val isCurrent: () -> Boolean = { true },
+    initialIdentity: NetworkReadIdentity? = null,
 ) : MediaDataSource() {
     private var bytesFetched = 0L
     private var windowStart = -1L
     private var window = ByteArray(0)
     private var windowLength = 0
+    private var readIdentity: NetworkReadIdentity? = initialIdentity
 
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (!isCurrent()) throw IOException("Network source changed")
         if (position < 0L || offset < 0 || size < 0 || offset > buffer.size - size) {
             throw IndexOutOfBoundsException()
         }
@@ -605,7 +611,7 @@ private class RangeMediaDataSource(
     override fun close() = Unit
 
     private fun loadWindow(position: Long) {
-        val remainingBudget = MAX_METADATA_READ_BYTES - bytesFetched
+        val remainingBudget = maxReadBytes - bytesFetched
         if (remainingBudget <= 0L) throw IOException("Network metadata read budget exceeded")
         val start = position
         val requestSize = minOf(WINDOW_BYTES.toLong(), this.size - start, remainingBudget).toInt()
@@ -616,11 +622,17 @@ private class RangeMediaDataSource(
             path = entry.path,
             position = start,
             length = requestSize.toLong(),
-            purpose = NetworkReadPurpose.Metadata,
+            purpose = purpose,
+            expectedIdentity = readIdentity,
         )
         var total = 0
         try {
             readHandle.use { handle ->
+                val openedSize = handle.webDavRevision?.totalLength ?: handle.smbRevision?.totalLength
+                if (purpose == NetworkReadPurpose.Artwork && openedSize != null && openedSize != this.size) {
+                    throw IOException("Network artwork source changed")
+                }
+                if (purpose == NetworkReadPurpose.Artwork && readIdentity == null) readIdentity = handle.readIdentity
                 while (total < requestSize) {
                     val read = handle.input.readWithProgress(loaded, total, requestSize - total)
                     if (read < 0) break
@@ -630,6 +642,7 @@ private class RangeMediaDataSource(
         } finally {
             bytesFetched += total
         }
+        if (!isCurrent()) throw IOException("Network source changed")
         if (total == 0) {
             windowStart = start
             windowLength = 0

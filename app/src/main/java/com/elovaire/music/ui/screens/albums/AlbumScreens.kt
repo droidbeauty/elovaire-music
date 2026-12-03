@@ -280,6 +280,7 @@ import elovaire.music.droidbeauty.app.domain.search.searchIndexedArtistsForPicke
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
@@ -429,7 +430,8 @@ internal fun AlbumScreen(
             Log.d("ElovaireMotion", "AlbumDetail heavy effects enabled after first frame")
         }
     }
-    val gradient by rememberArtworkGradient(album.artUri)
+    val albumArtworkUri = rememberAlbumArtworkUri(album)
+    val gradient by rememberArtworkGradient(albumArtworkUri)
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val albumSongIds = remember(album.songs) { album.songs.map(Song::id) }
     val discGroups = remember(album.songs) {
@@ -629,7 +631,7 @@ internal fun AlbumScreen(
                             shadowElevation = 22.dp,
                         ) {
                             ArtworkImage(
-                                uri = album.artUri,
+                                uri = albumArtworkUri,
                                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -1223,6 +1225,7 @@ internal fun AddSongsToPlaylistOverlay(
                         artUri = songs.firstOrNull()?.artUri,
                         albumCount = songs.mapTo(hashSetOf(), Song::albumId).size,
                         songCount = songs.size,
+                        artworkCandidates = songs.mapNotNull(Song::artUri).distinct(),
                     ) to if (songs.size < 2) songs else songs.map { it to it.title.lowercase() }
                         .sortedBy { it.second }
                         .map { it.first }
@@ -1856,7 +1859,7 @@ private fun SelectableAlbumPickerRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ArtworkImage(
-                uri = album.artUri,
+                uri = rememberAlbumArtworkUri(album),
                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                 modifier = Modifier.size(62.dp),
                 cornerRadius = ElovaireRadii.artworkSmall,

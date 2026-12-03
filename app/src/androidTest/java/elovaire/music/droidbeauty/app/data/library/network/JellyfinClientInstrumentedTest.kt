@@ -53,7 +53,7 @@ class JellyfinClientInstrumentedTest {
                     assertEquals("Genres", request.url.queryParameter("Fields"))
                     assertEquals("5", request.url.queryParameter("StartIndex"))
                     assertTrue(request.header("Authorization")!!.contains("Token=\"token-value\""))
-                    response(chain, """{"TotalRecordCount":6,"Items":[{"Id":"track-id","Name":"Song","Album":"Album","Artists":["Artist"],"RunTimeTicks":120000000,"IndexNumber":2,"AlbumId":"album-id","ProductionYear":2021,"Genres":["Jazz","Soul"],"ParentIndexNumber":2,"Container":"flac","AlbumArtist":"Album Artist"}]}""")
+                    response(chain, """{"TotalRecordCount":6,"Items":[{"Id":"track-id","Name":"Song","Album":"Album","Artists":["Artist"],"RunTimeTicks":120000000,"IndexNumber":2,"AlbumId":"album-id","ProductionYear":2021,"Genres":["Jazz","Soul"],"ParentIndexNumber":2,"Container":"flac","AlbumArtist":"Album Artist","ImageTags":{"Primary":"tag"}}]}""")
                 }
             }
         }
@@ -63,8 +63,19 @@ class JellyfinClientInstrumentedTest {
         val page = client.listTracks(session, 5, 10)
         assertEquals(6, page.totalCount)
         assertEquals(JellyfinTrack("track-id", "Song", "Album", listOf("Artist"), 12000L, 2, "album-id",
-            2021, "Jazz, Soul", 2, "flac", "Album Artist"), page.items.single())
+            2021, "Jazz, Soul", 2, "flac", "Album Artist", "track-id"), page.items.single())
         assertEquals(2, requests)
+    }
+
+    @Test
+    fun artworkUsesTheItemThenItsImageParentOrAlbum() {
+        val http = fixture { chain ->
+            response(chain, """{"TotalRecordCount":3,"Items":[{"Id":"track","AlbumId":"album","ImageTags":{"Primary":"tag"}},{"Id":"inherited","AlbumId":"album","ParentPrimaryImageItemId":"parent"},{"Id":"album-track","AlbumId":"album"}]}""")
+        }
+        JellyfinClient("https://nas.example", "device", http).use { client ->
+            val tracks = client.listTracks(JellyfinSession("user", "token"), 0, 3).items
+            assertEquals(listOf("track", "parent", "album"), tracks.map { it.artworkId })
+        }
     }
 
     @Test

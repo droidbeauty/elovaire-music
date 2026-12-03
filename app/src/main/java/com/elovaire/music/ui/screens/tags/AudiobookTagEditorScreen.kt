@@ -44,6 +44,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.localizedTagValidationError
 import elovaire.music.droidbeauty.app.ui.i18n.localizedTagSaveFailure
 import elovaire.music.droidbeauty.app.ui.i18n.localizedTagSaveStatus
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
 import elovaire.music.droidbeauty.app.ui.screens.DetailListTopBar
 import elovaire.music.droidbeauty.app.ui.screens.FastScrollbar
 import elovaire.music.droidbeauty.app.ui.screens.ensureSingleItemRubberBand
@@ -181,7 +182,9 @@ private fun AudiobookBookMetadataSection(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                 ArtworkImage(
-                    uri = state.selectedArtworkUri ?: book.artUri,
+                    uri = if (state.selectedArtworkUri == null || state.selectedArtworkUri == book.artUri) {
+                        rememberAudiobookArtworkUri(book)
+                    } else state.selectedArtworkUri,
                     title = state.bookTitle,
                     placeholderIconResId = R.drawable.ic_lucide_book_headphones,
                     modifier = Modifier

@@ -112,7 +112,7 @@ internal class JellyfinMusicSource(
                     if (!allIds.add(track.id)) return@mapNotNull null
                     if (allIds.size > MAX_TRACKS) throw IOException("Jellyfin listing exceeded its limit")
                     RemoteMusicTrack(track.id, track.albumId, track.title, track.artists.joinToString(", "),
-                        track.album.orEmpty(), track.durationMs ?: 0L, track.trackNumber ?: 0, track.albumId,
+                        track.album.orEmpty(), track.durationMs ?: 0L, track.trackNumber ?: 0, track.artworkId,
                         track.releaseYear, track.genre, track.discNumber, track.audioFormat, track.albumArtist)
                 }
                 if (tracks.isNotEmpty()) visit(tracks)

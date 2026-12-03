@@ -275,6 +275,8 @@ import elovaire.music.droidbeauty.app.domain.search.searchArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
+import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
@@ -1018,7 +1020,7 @@ private fun SearchQuickPick(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ArtworkImage(
-            uri = album.artUri,
+            uri = rememberAlbumArtworkUri(album),
             title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1127,7 +1129,7 @@ internal fun SearchAudiobooksResults(
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         ArtworkImage(
-                            uri = book.artUri,
+                            uri = rememberAudiobookArtworkUri(book),
                             title = book.title,
                             placeholderIconResId = R.drawable.ic_lucide_book_headphones,
                             modifier = Modifier

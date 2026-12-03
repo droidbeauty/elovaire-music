@@ -2,8 +2,10 @@ package elovaire.music.droidbeauty.app.data.artwork
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.content.ContentValues
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
@@ -11,6 +13,10 @@ import elovaire.music.droidbeauty.app.quality.appDiagnostics
 import elovaire.music.droidbeauty.app.quality.captureJourneyBaseline
 import elovaire.music.droidbeauty.app.quality.captureJourneyDelta
 import java.io.File
+import java.io.ByteArrayOutputStream
+import elovaire.music.droidbeauty.app.data.audio.AudioTagIO
+import org.jaudiotagger.tag.images.AndroidArtwork
+import org.jaudiotagger.tag.flac.FlacTag
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -33,6 +39,135 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ArtworkBitmapCacheInstrumentedTest {
+    @Test
+    fun mediaStoreAudioUriLoadsItsEmbeddedArtwork() = runBlocking(Dispatchers.IO) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("embedded-mediastore-", ".mp3", context.cacheDir)
+        val image = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        var uri: Uri? = null
+        try {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.mp3")
+                .use { input -> file.outputStream().use(input::copyTo) }
+            image.eraseColor(0xff336699.toInt())
+            val encoded = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            AudioTagIO.edit(file) { tag ->
+                tag.deleteArtworkField()
+                tag.setField(AndroidArtwork().apply { binaryData = encoded; mimeType = "image/png"; pictureType = 3; width = 32; height = 32 })
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, "embedded-test-${java.util.UUID.randomUUID()}.mp3")
+                put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/ElovaireArtworkTest")
+                put(MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            uri = requireNotNull(context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values))
+            context.contentResolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } }
+                ?: error("Could not write MediaStore fixture")
+            val loaded = requireNotNull(loadArtworkBitmapAwaitingAdmission(context, uri, 96, ArtworkPurpose.UiLarge))
+            assertEquals(0xff336699.toInt(), loaded.getPixel(loaded.width / 2, loaded.height / 2))
+        } finally {
+            uri?.let { ArtworkBitmapCache.removeAllMatchingUris(listOf(it.toString())); context.contentResolver.delete(it, null, null) }
+            image.recycle()
+            file.delete()
+        }
+    }
+
+    @Test
+    fun embeddedArtworkLoadsAcrossCommonTagFormats() = runBlocking(Dispatchers.IO) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val image = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        image.eraseColor(0xff336699.toInt())
+        val encoded = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        try {
+            for (extension in listOf("mp3", "flac", "m4a", "ogg")) {
+                val file = File.createTempFile("embedded-art-format-", ".$extension", context.cacheDir)
+                val uri = Uri.fromFile(file)
+                try {
+                    InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.$extension")
+                        .use { input -> file.outputStream().use(input::copyTo) }
+                    AudioTagIO.edit(file) { tag ->
+                        tag.deleteArtworkField()
+                        if (tag is FlacTag) {
+                            tag.setField(tag.createArtworkField(encoded, 3, "image/png", "", 32, 32, 0, 0))
+                        } else {
+                            tag.setField(object : AndroidArtwork() {
+                                override fun setImageFromData() = true
+                            }.apply { binaryData = encoded; mimeType = "image/png"; pictureType = 3; width = 32; height = 32 })
+                        }
+                    }
+                    val bitmap = loadArtworkBitmapAwaitingAdmission(context, uri, 96, ArtworkPurpose.UiLarge)
+                    assertTrue("Missing embedded artwork for $extension", bitmap != null)
+                    assertEquals(0xff336699.toInt(), bitmap!!.getPixel(bitmap.width / 2, bitmap.height / 2))
+                } finally {
+                    ArtworkBitmapCache.removeAllMatchingUris(listOf(uri.toString()))
+                    file.delete()
+                }
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    @Test
+    fun audioFileArtworkIsDecodedFromEmbeddedTags() = runBlocking(Dispatchers.IO) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = InstrumentationRegistry.getInstrumentation().context.assets
+        val file = File.createTempFile("embedded-art-", ".mp3", context.cacheDir)
+        val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val uri = Uri.fromFile(file)
+        try {
+            source.open("media-metadata/write-fixture.mp3").use { input -> file.outputStream().use(input::copyTo) }
+            bitmap.eraseColor(0xff336699.toInt())
+            val encoded = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            AudioTagIO.edit(file) { tag ->
+                tag.deleteArtworkField()
+                tag.setField(AndroidArtwork().apply {
+                    binaryData = encoded
+                    mimeType = "image/png"
+                    pictureType = 3
+                    width = 32
+                    height = 32
+                })
+            }
+            val loaded = requireNotNull(loadArtworkBitmapAwaitingAdmission(context, uri, 96, ArtworkPurpose.UiLarge))
+            assertEquals(0xff336699.toInt(), loaded.getPixel(loaded.width / 2, loaded.height / 2))
+        } finally {
+            ArtworkBitmapCache.removeAllMatchingUris(listOf(uri.toString()))
+            bitmap.recycle()
+            file.delete()
+        }
+    }
+
+    @Test
+    fun retrieverAdmissionWaitsInsteadOfDroppingArtwork() {
+        val entered = CountDownLatch(3)
+        val release = CountDownLatch(1)
+        val waiting = CountDownLatch(1)
+        val waitingThread = java.util.concurrent.atomic.AtomicReference<Thread>()
+        val executor = Executors.newFixedThreadPool(4)
+        try {
+            val holders = List(3) {
+                executor.submit { ArtworkBitmapCache.withRetrieverPermit { entered.countDown(); release.await(5, TimeUnit.SECONDS) } }
+            }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val result = executor.submit<Int?> {
+                waitingThread.set(Thread.currentThread())
+                waiting.countDown()
+                ArtworkBitmapCache.withRetrieverPermit { 42 }
+            }
+            assertTrue(waiting.await(5, TimeUnit.SECONDS))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (waitingThread.get().state != Thread.State.WAITING && !result.isDone && System.nanoTime() < deadline) Thread.yield()
+            assertFalse("A busy retriever must wait for admission", result.isDone)
+            release.countDown()
+            assertEquals(42, result.get(5, TimeUnit.SECONDS))
+            holders.forEach { it.get(5, TimeUnit.SECONDS) }
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
+    }
+
     @Test
     fun indexedArtworkHitsRemainRecentlyUsedDuringEviction() {
         val cache = ArtworkBitmapCache::class.java.getDeclaredField("cache")

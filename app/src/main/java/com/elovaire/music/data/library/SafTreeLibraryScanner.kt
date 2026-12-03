@@ -325,7 +325,7 @@ internal class SafTreeLibraryScanner(
                                 dateModifiedSeconds = child.lastModifiedMs?.div(1000L),
                                 libraryPath = libraryPath,
                                 uri = child.uri,
-                                artUri = null,
+                                artUri = child.uri,
                                 metadataResolved = true,
                                 albumArtist = albumArtist,
                                 volumeNormalization = metadata.volumeNormalization,

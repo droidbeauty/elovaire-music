@@ -17,9 +17,18 @@ import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
 import elovaire.music.droidbeauty.app.data.artwork.invalidateArtworkCaches
+import elovaire.music.droidbeauty.app.data.audio.AudioTagIO
+import elovaire.music.droidbeauty.app.data.library.buildAlbumsFromSongs
+import elovaire.music.droidbeauty.app.domain.model.Audiobook
+import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
+import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
+import elovaire.music.droidbeauty.app.ui.screens.artistEntriesFor
+import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.atomic.AtomicReference
 import java.io.File
+import java.io.ByteArrayOutputStream
+import org.jaudiotagger.tag.images.AndroidArtwork
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -30,6 +39,94 @@ import org.junit.runner.RunWith
 class ArtworkStateInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun albumAndAudiobookUseEmbeddedArtworkFromLaterTrack() {
+        val first = File.createTempFile("first-no-art-", ".mp3", composeRule.activity.cacheDir)
+        val second = File.createTempFile("later-art-", ".mp3", composeRule.activity.cacheDir)
+        val uris = listOf(Uri.fromFile(first), Uri.fromFile(second))
+        val image = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val albumImage = AtomicReference<ImageBitmap?>()
+        val bookImage = AtomicReference<ImageBitmap?>()
+        val artistImage = AtomicReference<ImageBitmap?>()
+        try {
+            for (file in listOf(first, second)) {
+                InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.mp3")
+                    .use { input -> file.outputStream().use(input::copyTo) }
+            }
+            image.eraseColor(android.graphics.Color.BLUE)
+            val encoded = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            AudioTagIO.edit(second) { tag ->
+                tag.deleteArtworkField()
+                tag.setField(AndroidArtwork().apply { binaryData = encoded; mimeType = "image/png"; pictureType = 3; width = 32; height = 32 })
+            }
+            val songs = uris.mapIndexed { index, uri ->
+                Song(id = index + 1L, title = "Track", isExplicit = false, artist = "Artist", album = "Album",
+                    releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null,
+                    fileName = "${index + 1}.mp3", albumId = 1L, durationMs = 1000, trackNumber = index + 1,
+                    discNumber = 1, dateAddedSeconds = 0, uri = uri, artUri = uri)
+            }
+            val album = buildAlbumsFromSongs(songs).single()
+            val artist = artistEntriesFor(songs).single()
+            assertEquals(uris, artist.artworkCandidates)
+            val book = Audiobook("test", "Book", "Author", uris.first(), 2000,
+                songs.mapIndexed { index, song -> AudiobookPart(song, index + 1) })
+            composeRule.setContent {
+                val a = rememberArtworkBitmap(rememberAlbumArtworkUri(album), 96).value
+                val b = rememberArtworkBitmap(rememberAudiobookArtworkUri(book), 96).value
+                val c = rememberArtworkBitmap(rememberAvailableArtworkUri(artist.artworkCandidates), 96).value
+                SideEffect { albumImage.set(a); bookImage.set(b); artistImage.set(c) }
+            }
+            composeRule.waitUntil(5_000L) { albumImage.get() != null && bookImage.get() != null && artistImage.get() != null }
+            assertEquals(Color.Blue, albumImage.get()!!.toPixelMap()[0, 0])
+            assertEquals(Color.Blue, bookImage.get()!!.toPixelMap()[0, 0])
+            assertEquals(Color.Blue, artistImage.get()!!.toPixelMap()[0, 0])
+            image.eraseColor(android.graphics.Color.RED)
+            val replacement = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            AudioTagIO.edit(first) { tag ->
+                tag.deleteArtworkField()
+                tag.setField(AndroidArtwork().apply { binaryData = replacement; mimeType = "image/png"; pictureType = 3; width = 32; height = 32 })
+            }
+            invalidateArtworkCaches(uris)
+            composeRule.waitUntil(5_000L) {
+                albumImage.get()?.toPixelMap()?.get(0, 0) == Color.Red && bookImage.get()?.toPixelMap()?.get(0, 0) == Color.Red &&
+                    artistImage.get()?.toPixelMap()?.get(0, 0) == Color.Red
+            }
+        } finally {
+            invalidateArtworkCaches(uris)
+            image.recycle()
+            first.delete()
+            second.delete()
+        }
+    }
+
+    @Test
+    fun embeddedSongArtworkAppearsInComposeState() {
+        val file = File.createTempFile("embedded-art-state-", ".mp3", composeRule.activity.cacheDir)
+        val uri = Uri.fromFile(file)
+        val observed = AtomicReference<ImageBitmap?>()
+        val source = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        try {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.mp3")
+                .use { input -> file.outputStream().use(input::copyTo) }
+            source.eraseColor(android.graphics.Color.BLUE)
+            val encoded = ByteArrayOutputStream().also { source.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            AudioTagIO.edit(file) { tag ->
+                tag.deleteArtworkField()
+                tag.setField(AndroidArtwork().apply { binaryData = encoded; mimeType = "image/png"; pictureType = 3; width = 32; height = 32 })
+            }
+            composeRule.setContent {
+                val image = rememberArtworkBitmap(uri, 96).value
+                SideEffect { observed.set(image) }
+            }
+            composeRule.waitUntil(5_000L) { observed.get() != null }
+            assertEquals(Color.Blue, observed.get()!!.toPixelMap()[0, 0])
+        } finally {
+            invalidateArtworkCaches(listOf(uri))
+            source.recycle()
+            file.delete()
+        }
+    }
 
     @Test
     fun invalidatingTheSameUriRefreshesVisibleArtworkAndColors() {

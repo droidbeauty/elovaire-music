@@ -11,13 +11,18 @@ import android.util.LruCache
 import android.util.Size
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
+import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkDiskCache
+import elovaire.music.droidbeauty.app.data.library.network.NetworkFileEntry
+import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry
+import elovaire.music.droidbeauty.app.data.library.network.NetworkReadPurpose
+import elovaire.music.droidbeauty.app.data.library.network.RangeMediaDataSource
+import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkReference
 import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.memoryPressureForTrimLevel
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
-import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -120,17 +125,19 @@ internal fun loadArtworkBitmap(
     resourceTracker: BackendResourceTracker = BackendResourceRegistry,
     onAdmissionRejected: () -> Unit = {},
 ): Bitmap? {
-    val requestUri = uri ?: return null
-    if (ServerArtworkUri.isServerArtwork(requestUri) && serverArtworkRegistry(context, requestUri) == null) return null
+    val original = uri ?: return null
+    val serverArtwork = ServerArtworkUri.isServerArtwork(original)
+    val requestUri = if (serverArtwork) currentServerArtworkUri(context, original) ?: return null else original
     ArtworkBitmapCache.ensureRegistered(context.applicationContext, resourceTracker)
     val size = normalizeArtworkRequestSize(targetPx)
     val key = artworkRequestKey(requestUri, size, purpose)
     val cached = key?.let {
         cachedArtwork(it)
     }
-    if (cached != null) return cached
+    if (cached != null) return cached.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
     val decode = artworkDecoder(context, requestUri, size, purpose, resourceTracker)
-    return if (key != null) ArtworkBitmapCache.getOrLoad(key.cacheKey, onAdmissionRejected, decode) else decode()
+    val result = if (key != null) ArtworkBitmapCache.getOrLoad(key.cacheKey, onAdmissionRejected, decode) else decode()
+    return result?.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
 }
 
 /** Visible requests suspend for admission; synchronous media callers still return immediately. */
@@ -141,14 +148,18 @@ internal suspend fun loadArtworkBitmapAwaitingAdmission(
     purpose: ArtworkPurpose = if (targetPx <= 256) ArtworkPurpose.UiGrid else ArtworkPurpose.UiLarge,
     resourceTracker: BackendResourceTracker = BackendResourceRegistry,
 ): Bitmap? = withContext(Dispatchers.IO) {
-    val requestUri = uri ?: return@withContext null
-    if (ServerArtworkUri.isServerArtwork(requestUri) && serverArtworkRegistry(context, requestUri) == null) return@withContext null
+    val original = uri ?: return@withContext null
+    val serverArtwork = ServerArtworkUri.isServerArtwork(original)
+    val requestUri = if (serverArtwork) currentServerArtworkUri(context, original) ?: return@withContext null else original
     ArtworkBitmapCache.ensureRegistered(context.applicationContext, resourceTracker)
     val size = normalizeArtworkRequestSize(targetPx)
     val key = artworkRequestKey(requestUri, size, purpose)
-    key?.let(::cachedArtwork)?.let { return@withContext it }
+    key?.let(::cachedArtwork)?.let {
+        return@withContext it.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
+    }
     val decode = artworkDecoder(context, requestUri, size, purpose, resourceTracker)
-    if (key == null) decode() else ArtworkBitmapCache.getOrLoadAwaiting(key.cacheKey, decode)
+    val result = if (key == null) decode() else ArtworkBitmapCache.getOrLoadAwaiting(key.cacheKey, decode)
+    result?.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
 }
 
 internal suspend fun loadArtworkBitmapAwaitingAdmission(
@@ -180,19 +191,13 @@ private fun artworkDecoder(
     try {
         ElovaireTrace.section("artwork_decode") {
             if (ServerArtworkUri.isServerArtwork(uri)) {
-                val reference = ServerArtworkUri.parse(uri)
-                val registry = serverArtworkRegistry(context, uri)
-                val bytes = if (reference != null && registry != null) try {
-                    registry.serverArtworkBlocking(reference, size)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                } else null
-                return@section bytes?.let { decodeArtworkBytes(it, size, purpose) }
+                return@section loadServerArtworkBitmap(context, uri, size, purpose, resourceTracker)
             }
             val targetSize = ImageTargetSize(size, size)
-            val bitmap = if (shouldUseContentResolverThumbnail(uri, purpose)) {
+            val audioUri = isLikelyAudioMediaUri(uri) || (uri.scheme == "content" && runCatching {
+                context.contentResolver.getType(uri)?.startsWith("audio/", ignoreCase = true) == true
+            }.getOrDefault(false))
+            val bitmap = if (!audioUri && shouldUseContentResolverThumbnail(uri, purpose)) {
                 runCatching {
                     context.contentResolver.loadThumbnail(uri, Size(size, size), null)
                 }.getOrNull()
@@ -200,15 +205,92 @@ private fun artworkDecoder(
                 null
             }
             bitmap
-                ?: if (isLikelyAudioMediaUri(uri)) {
+                ?: if (audioUri) {
                     null
                 } else {
                     decodeBitmapStream(context, uri, targetSize, purpose, resourceTracker)
                 }
                 ?: decodeEmbeddedArtwork(context, uri, targetSize, purpose, resourceTracker)
+                ?: if (audioUri && uri.scheme == "content") {
+                    runCatching { context.contentResolver.loadThumbnail(uri, Size(size, size), null) }.getOrNull()
+                } else null
         }
     } finally {
         artworkResource.close()
+    }
+}
+
+private fun loadServerArtworkBitmap(context: Context, uri: Uri, size: Int, purpose: ArtworkPurpose,
+    resourceTracker: BackendResourceTracker): Bitmap? {
+    val reference = ServerArtworkUri.parse(uri) ?: return null
+    val registry = serverArtworkRegistry(context, uri) ?: return null
+    if (reference.embedded) return loadEmbeddedNetworkArtwork(registry, reference, size, purpose, resourceTracker) {
+        currentServerArtworkUri(context, uri) == uri
+    }
+    val disk = ServerArtworkDiskCache(context)
+    fun current() = currentServerArtworkUri(context, uri) == uri
+    return try {
+        disk.withArtworkLock(reference) {
+            if (!current()) return@withArtworkLock null
+            val stored = disk.read(reference)
+            if (stored != null) {
+                val bitmap = decodeArtworkBytes(stored, size, purpose)
+                if (bitmap != null) return@withArtworkLock bitmap.takeIf { current() }
+                disk.remove(reference)
+            }
+            val bytes = registry.serverArtworkBlocking(reference, 1024)
+            val bitmap = decodeArtworkBytes(bytes, size, purpose) ?: return@withArtworkLock null
+            if (!current()) return@withArtworkLock null
+            try { disk.store(reference, bytes, ::current) } catch (_: java.io.IOException) { /* Artwork remains usable in memory. */ }
+            bitmap.takeIf { current() }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+}
+
+internal fun loadEmbeddedNetworkArtwork(
+    registry: NetworkFileSystemRegistry,
+    reference: ServerArtworkReference,
+    size: Int,
+    purpose: ArtworkPurpose,
+    resourceTracker: BackendResourceTracker,
+    isCurrent: () -> Boolean,
+): Bitmap? = ArtworkBitmapCache.withRetrieverPermit {
+    try {
+        val source = registry.source(reference.sourceId) ?: return@withRetrieverPermit null
+        val transportGeneration = registry.networkGeneration()
+        fun current(): Boolean = isCurrent() && registry.isCurrent(source, reference.sourceGeneration) &&
+            registry.credentialGeneration(source) == reference.credentialGeneration &&
+            registry.networkGeneration() == transportGeneration
+        if (!current()) return@withRetrieverPermit null
+        val (fileSize, readIdentity) = if (reference.embeddedSize != null) {
+            reference.embeddedSize to null
+        } else {
+            registry.openBlocking(source.id, reference.artworkId, 0L, -1L, NetworkReadPurpose.Artwork)
+                .use { it.length to it.readIdentity }
+        }
+        if (fileSize == null) return@withRetrieverPermit null
+        if (fileSize <= 0L || !current()) return@withRetrieverPermit null
+        val retriever = MediaMetadataRetriever()
+        val resource = resourceTracker.acquire(BackendResourceKind.ActiveRetriever)
+        try {
+            retriever.setDataSource(RangeMediaDataSource(registry, source,
+                NetworkFileEntry(reference.artworkId, false), fileSize,
+                maxReadBytes = MAX_ENCODED_ARTWORK_BYTES.toLong() + 2L * 1024L * 1024L,
+                purpose = NetworkReadPurpose.Artwork, isCurrent = ::current, initialIdentity = readIdentity))
+            val bytes = retriever.embeddedPicture ?: return@withRetrieverPermit null
+            if (!current()) return@withRetrieverPermit null
+            decodeArtworkBytes(bytes, size, purpose)?.takeIf { current() }
+        } finally {
+            try { retriever.release() } finally { resource.close() }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 }
 
@@ -220,8 +302,16 @@ private fun serverArtworkRegistry(context: Context, uri: Uri): elovaire.music.dr
     return registry?.takeIf { it.isCurrentServerArtwork(reference) }
 }
 
-internal fun canUseCachedServerArtwork(context: Context, uri: Uri): Boolean =
-    serverArtworkRegistry(context, uri) != null
+internal fun currentServerArtworkUri(context: Context, uri: Uri): Uri? {
+    val reference = ServerArtworkUri.parse(uri) ?: return null
+    val registry = serverArtworkRegistry(context, uri) ?: return null
+    val source = registry.source(reference.sourceId) ?: return null
+    val current = if (reference.embedded) ServerArtworkUri.createEmbedded(source, registry.sourceGeneration(source.id),
+        registry.credentialGeneration(source), reference.artworkId, reference.embeddedSize, reference.inventoryGeneration)
+    else ServerArtworkUri.create(source, registry.sourceGeneration(source.id), registry.credentialGeneration(source),
+        reference.artworkId, reference.inventoryGeneration)
+    return current.takeIf { registry.isCurrentServerArtwork(ServerArtworkUri.parse(it) ?: return null) }
+}
 
 internal suspend fun <T> awaitArtworkLoad(future: CompletableFuture<T>): Result<T> =
     suspendCancellableCoroutine { continuation ->
@@ -307,7 +397,7 @@ private fun decodeEmbeddedArtwork(
     purpose: ArtworkPurpose,
     resourceTracker: BackendResourceTracker,
 ): Bitmap? {
-    return ArtworkBitmapCache.tryWithRetrieverPermit {
+    return ArtworkBitmapCache.withRetrieverPermit {
         runCatching {
             val retriever = MediaMetadataRetriever()
             val resource = resourceTracker.acquire(BackendResourceKind.ActiveRetriever)
@@ -434,12 +524,24 @@ internal object ArtworkBitmapCache {
     }
 
     private val inFlight = mutableMapOf<String, PendingArtworkLoad>()
-    private val retrieverAdmission = MediaMetadataRetrieverAdmission()
+    private val retrieverAdmission = java.util.concurrent.Semaphore(3, true)
     private val _completedDecodes = MutableStateFlow(0L)
     val completedDecodes = _completedDecodes.asStateFlow()
     private const val MAX_IN_FLIGHT = 8
 
-    fun <T> tryWithRetrieverPermit(block: () -> T): T? = retrieverAdmission.tryWithPermit(block)
+    fun <T> withRetrieverPermit(block: () -> T): T? {
+        try {
+            retrieverAdmission.acquire()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return null
+        }
+        return try {
+            block()
+        } finally {
+            retrieverAdmission.release()
+        }
+    }
 
     @Synchronized
     fun ensureRegistered(
@@ -616,11 +718,11 @@ internal object ArtworkBitmapCache {
     }
 
     @Synchronized
-    fun removeServerArtwork(sourceId: String?) {
+    fun removeServerArtwork(sourceId: String?, embeddedOnly: Boolean = false) {
         fun matches(key: String): Boolean {
             val uri = artworkCacheKeyUri(key) ?: return false
             val reference = ServerArtworkUri.parse(Uri.parse(uri)) ?: return false
-            return sourceId == null || reference.sourceId == sourceId
+            return (!embeddedOnly || reference.embedded) && (sourceId == null || reference.sourceId == sourceId)
         }
         inFlight.forEach { (key, pending) -> if (matches(key)) pending.invalidated = true }
         cache.snapshot().keys.filter(::matches).forEach(cache::remove)
@@ -726,10 +828,10 @@ internal object ArtworkGradientCache {
     }
 
     @Synchronized
-    fun removeServerArtwork(sourceId: String?) {
+    fun removeServerArtwork(sourceId: String?, embeddedOnly: Boolean = false) {
         fun matches(key: String): Boolean {
             val reference = ServerArtworkUri.parse(Uri.parse(key.substringBefore('|'))) ?: return false
-            return sourceId == null || reference.sourceId == sourceId
+            return (!embeddedOnly || reference.embedded) && (sourceId == null || reference.sourceId == sourceId)
         }
         gradients.keys.removeAll(::matches)
         accents.keys.removeAll(::matches)
@@ -740,6 +842,11 @@ internal object ArtworkGradientCache {
 internal fun invalidateServerArtwork(sourceId: String?) {
     ArtworkBitmapCache.removeServerArtwork(sourceId)
     ArtworkGradientCache.removeServerArtwork(sourceId)
+}
+
+internal fun invalidateNetworkEmbeddedArtwork() {
+    ArtworkBitmapCache.removeServerArtwork(null, embeddedOnly = true)
+    ArtworkGradientCache.removeServerArtwork(null, embeddedOnly = true)
 }
 
 internal fun invalidateArtworkCaches(uris: Collection<Uri?>) {

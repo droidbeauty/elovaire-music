@@ -13,6 +13,7 @@ import elovaire.music.droidbeauty.app.data.mutation.MediaMutationJournal
 import elovaire.music.droidbeauty.app.data.mutation.MediaMutationRecoveryResult
 import java.security.GeneralSecurityException
 import java.io.Closeable
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 
@@ -32,6 +33,7 @@ internal class DurableRecoveryRuntime(
     private val invalidateNetworkSourceRuntime: ((sourceId: String) -> Unit)?,
     private val beginNetworkCacheMutation: ((sourceId: String) -> Closeable)? = null,
     private val reconcileOfflineOwnership: (suspend (String, NetworkLibrarySource?) -> Unit)? = null,
+    private val purgeServerArtwork: (suspend (String) -> Unit)? = null,
 ) {
     @Suppress("TooGenericExceptionCaught")
     suspend fun recover(): DurableRecoveryResult {
@@ -46,6 +48,7 @@ internal class DurableRecoveryRuntime(
                 perMarkerTimeoutMs = NETWORK_RECOVERY_PER_MARKER_TIMEOUT_MS,
                 beginCacheMutation = beginNetworkCacheMutation,
                 reconcileOfflineOwnership = reconcileOfflineOwnership,
+                purgeServerArtwork = purgeServerArtwork,
             )
             emptySet()
         } catch (_: TimeoutCancellationException) {
@@ -53,6 +56,10 @@ internal class DurableRecoveryRuntime(
             pendingNetworkSourceIds()
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: IOException) {
+            networkRecoverySucceeded = false
+            Log.w(TAG, safePrivacyFailureMessage("Network source mutation recovery deferred", failure))
+            pendingNetworkSourceIds()
         } catch (failure: SQLiteException) {
             networkRecoverySucceeded = false
             Log.w(TAG, safePrivacyFailureMessage("Network source mutation recovery deferred", failure))

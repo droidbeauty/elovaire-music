@@ -87,11 +87,14 @@ class EncodedGaplessBoundaryInstrumentedTest {
             val expected = ByteBuffer.wrap(reference).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
             val actual = ByteBuffer.wrap(single).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
             var squaredError = 0.0
+            var peakError = 0
             while (expected.hasRemaining()) {
                 val difference = actual.get().toInt() - expected.get().toInt()
+                peakError = maxOf(peakError, kotlin.math.abs(difference))
                 squaredError += difference.toDouble() * difference
             }
             val rmsError = sqrt(squaredError / expected.limit())
+            android.util.Log.i("Mp3ReferenceCheck", "frames=${expected.limit()} rmsError=$rmsError peakError=$peakError PCM16 units")
             // MP3 decoder implementations may round samples differently; 16 PCM16 units
             // RMS is below -66 dBFS and still exposes missing or shifted audio frames.
             assertTrue("MP3 decoded-reference RMS error: $rmsError PCM16 units", rmsError < 16.0)

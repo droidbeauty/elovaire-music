@@ -28,6 +28,7 @@ internal data class JellyfinTrack(
     val discNumber: Int? = null,
     val audioFormat: String? = null,
     val albumArtist: String? = null,
+    val artworkId: String? = null,
 )
 
 internal data class JellyfinPage(val items: List<JellyfinTrack>, val totalCount: Int)
@@ -136,6 +137,9 @@ internal class JellyfinClient(
                 val ticks = item.optLong("RunTimeTicks", -1L)
                 val number = item.optInt("IndexNumber", -1)
                 val genres = item.optJSONArray("Genres")
+                val albumId = item.optionalString("AlbumId")?.takeIf(::validJellyfinId)
+                val primaryImage = item.optJSONObject("ImageTags")?.optionalString("Primary")
+                val parentImageId = item.optionalString("ParentPrimaryImageItemId")?.takeIf(::validJellyfinId)
                 JellyfinTrack(
                     id = id,
                     title = item.optString("Name", ""),
@@ -143,13 +147,14 @@ internal class JellyfinClient(
                     artists = if (artists == null) emptyList() else (0 until artists.length()).map { artists.getString(it) },
                     durationMs = if (ticks >= 0L) ticks / 10_000L else null,
                     trackNumber = number.takeIf { it > 0 },
-                    albumId = item.optionalString("AlbumId")?.takeIf(::validJellyfinId),
+                    albumId = albumId,
                     releaseYear = item.optInt("ProductionYear", 0).takeIf { it in 1..9999 },
                     genre = genres?.let { values -> (0 until values.length()).map { values.getString(it) }
                         .filter(String::isNotBlank).joinToString(", ").takeIf(String::isNotBlank) },
                     discNumber = item.optInt("ParentIndexNumber", 0).takeIf { it > 0 },
                     audioFormat = item.optionalString("Container"),
                     albumArtist = item.optionalString("AlbumArtist"),
+                    artworkId = if (primaryImage != null) id else parentImageId ?: albumId,
                 )
             }
             JellyfinPage(tracks, total)

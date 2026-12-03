@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
@@ -190,12 +191,14 @@ internal fun ChangelogBottomSheetOverlay(
     onDismiss: () -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 600.dp)
     val release = remember(releases) {
         releases.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases.firstOrNull()
     }
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(popupPlacement.containerModifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -212,12 +215,13 @@ internal fun ChangelogBottomSheetOverlay(
                     onClick = onDismiss,
                 ),
         )
-        PopupCardMotionHost(
+        if (popupPlacement.ready) PopupCardMotionHost(
             surfaceId = "root.changelog_sheet",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(0.5f),
+                .then(popupPlacement.cardModifier)
+                .fillMaxHeight(0.5f)
+                .testTag("changelog_popup_card"),
             visible = visible,
         ) {
             DynamicBackdropSurface(

@@ -275,6 +275,7 @@ internal fun artistEntriesFor(songs: List<Song>): List<ArtistEntry> {
     data class ArtistCounts(
         val albumIds: MutableSet<Long> = HashSet(),
         var artUri: android.net.Uri? = null,
+        val artworkCandidates: MutableSet<android.net.Uri> = linkedSetOf(),
         var songCount: Int = 0,
     )
 
@@ -282,6 +283,7 @@ internal fun artistEntriesFor(songs: List<Song>): List<ArtistEntry> {
     songs.forEach { song ->
         val counts = countsByArtist.getOrPut(song.libraryArtistName(), ::ArtistCounts)
         if (counts.artUri == null) counts.artUri = song.artUri
+        song.artUri?.let(counts.artworkCandidates::add)
         counts.albumIds += song.albumId
         counts.songCount++
     }
@@ -291,6 +293,7 @@ internal fun artistEntriesFor(songs: List<Song>): List<ArtistEntry> {
             artUri = counts.artUri,
             albumCount = counts.albumIds.size,
             songCount = counts.songCount,
+            artworkCandidates = counts.artworkCandidates.toList(),
         ) to name.lowercase()
     }.sortedBy { it.second }.map { it.first }
 }

@@ -598,6 +598,7 @@ internal data class ArtistEntry(
     val artUri: Uri?,
     val albumCount: Int,
     val songCount: Int,
+    val artworkCandidates: List<Uri> = emptyList(),
 )
 
 internal data class GenreEntry(

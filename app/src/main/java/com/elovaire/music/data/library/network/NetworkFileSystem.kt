@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
 import elovaire.music.droidbeauty.app.data.artwork.invalidateServerArtwork
+import elovaire.music.droidbeauty.app.data.artwork.invalidateNetworkEmbeddedArtwork
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
@@ -254,32 +255,35 @@ internal class NetworkFileSystemRegistry(
     fun isCurrentServerArtwork(reference: ServerArtworkReference): Boolean {
         if (released.get()) return false
         val source = source(reference.sourceId) ?: return false
-        return source.enabled && (source.protocol == NetworkLibraryProtocol.OpenSubsonic ||
-            source.protocol == NetworkLibraryProtocol.Jellyfin) &&
-            OfflineMediaIdentity.sourceScope(source) == reference.sourceScope &&
-            sourceGeneration(source.id) == reference.sourceGeneration &&
-            credentialGeneration(source) == reference.credentialGeneration
+        if (reference.embedded && (!permissionAllowed.get() || !localNetworkAccessAllowed())) return false
+        val serverProtocol = source.protocol == NetworkLibraryProtocol.OpenSubsonic ||
+            source.protocol == NetworkLibraryProtocol.Jellyfin
+        return source.enabled && (serverProtocol != reference.embedded) &&
+            serverInventoryScope(source) == reference.sourceScope
     }
 
     fun serverArtworkBlocking(reference: ServerArtworkReference, size: Int): ByteArray {
         checkLocalNetworkAccess()
         if (!isCurrentServerArtwork(reference)) throw networkSourceChangedFailure()
         val source = source(reference.sourceId) ?: throw networkSourceChangedFailure()
+        val capturedSourceGeneration = sourceGeneration(source.id)
+        val capturedCredentialGeneration = credentialGeneration(source)
         val credentials = credentials(source) ?: throw NetworkRemoteIoException(
             RemoteIoFailureKind.Authentication, "Network library credentials are unavailable")
         val transportGeneration = networkGeneration()
+        fun current(): Boolean = isCurrentServerArtwork(reference) && isCurrent(source, capturedSourceGeneration) &&
+            credentialGeneration(source) == capturedCredentialGeneration && networkGeneration() == transportGeneration
         return operationAdmission.withPermit(NetworkReadPurpose.Artwork) {
             resourceTracker.acquire(BackendResourceKind.ActiveNetworkArtworkRead).use {
                 checkLocalNetworkAccess()
-                if (!isCurrentServerArtwork(reference) || networkGeneration() != transportGeneration) throw networkSourceChangedFailure()
+                if (!current()) throw networkSourceChangedFailure()
                 val backend = serverSourceBlocking(source, credentials)
                 val bytes = try {
                     backend.artwork(reference.artworkId, size)
                 } catch (failure: NetworkRemoteIoException) {
                     if (failure.kind != RemoteIoFailureKind.Authentication) throw failure
                     evictServerSource(source.id, backend)
-                    if (source.protocol != NetworkLibraryProtocol.Jellyfin || !isCurrentServerArtwork(reference) ||
-                        networkGeneration() != transportGeneration) throw failure
+                    if (source.protocol != NetworkLibraryProtocol.Jellyfin || !current()) throw failure
                     val renewed = serverSourceBlocking(source, credentials)
                     try {
                         renewed.artwork(reference.artworkId, size)
@@ -288,7 +292,7 @@ internal class NetworkFileSystemRegistry(
                         throw retryFailure
                     }
                 }
-                if (!isCurrentServerArtwork(reference) || networkGeneration() != transportGeneration) throw networkSourceChangedFailure()
+                if (!current()) throw networkSourceChangedFailure()
                 bytes
             }
         }
@@ -760,6 +764,7 @@ internal class NetworkFileSystemRegistry(
     }
 
     fun invalidateAll() {
+        invalidateNetworkEmbeddedArtwork()
         try {
             clearServerSources()
         } finally {
