@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadEntity
+import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.NoSuchFileException
@@ -80,24 +81,8 @@ internal class OfflineTransferEngine(
             val prepared = prepareStage(job, itemKey, requestId, revisionKey, total)
                 ?: return OfflineTransferResult.Superseded
             stage = prepared.name
-            val remaining = total - prepared.offset
-            if (remaining > 0) {
-                if (prepared.offset == 0L) {
-                    if (!copyChunks(itemKey, requestId, prepared.name, prepared.offset, total, initial, current)) {
-                        return OfflineTransferResult.Superseded
-                    }
-                } else {
-                    initial.close()
-                    registry.openBlocking(media.sourceId, media.relativePath, prepared.offset, remaining,
-                        NetworkReadPurpose.Download, expectedIdentity = current).use { resumed ->
-                        if (resumed.length != remaining || resumed.readIdentity?.revision != current.revision) {
-                            throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Offline source revision changed")
-                        }
-                        if (!copyChunks(itemKey, requestId, prepared.name, prepared.offset, total, resumed, current)) {
-                            return OfflineTransferResult.Superseded
-                        }
-                    }
-                }
+            if (!copyPreparedStage(itemKey, requestId, media, prepared, total, initial, current)) {
+                return OfflineTransferResult.Superseded
             }
         } finally { initial.close() }
 
@@ -122,6 +107,30 @@ internal class OfflineTransferEngine(
         // reconciliation must decide whether it is safe to remove it.
         return if (published.published) OfflineTransferResult.Published(completed.name, published.previousFileName)
         else OfflineTransferResult.Superseded
+    }
+
+    private suspend fun copyPreparedStage(
+        itemKey: String,
+        requestId: String,
+        media: OfflineMediaEntity,
+        stage: PreparedOfflineStage,
+        total: Long,
+        initial: NetworkReadHandle,
+        identity: NetworkReadIdentity,
+    ): Boolean {
+        val remaining = total - stage.offset
+        if (remaining <= 0L) return true
+        if (stage.offset == 0L) {
+            return copyChunks(itemKey, requestId, stage.name, stage.offset, total, initial, identity)
+        }
+        initial.close()
+        return registry.openBlocking(media.sourceId, media.relativePath, stage.offset, remaining,
+            NetworkReadPurpose.Download, expectedIdentity = identity).use { resumed ->
+            if (resumed.length != remaining || resumed.readIdentity?.revision != identity.revision) {
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Offline source revision changed")
+            }
+            copyChunks(itemKey, requestId, stage.name, stage.offset, total, resumed, identity)
+        }
     }
 
     private suspend fun prepareStage(
@@ -202,7 +211,17 @@ private class RequiredNetworkInput(private val upstream: InputStream) : InputStr
             count
         } catch (failure: IOException) {
             if (failure is NetworkRemoteIoException) throw failure
-            throw NetworkRemoteIoException(failure.remoteIoFailureKind(), "Offline source read failed", failure)
+            // Android's HTTP stream can report a truncated response body as a
+            // ProtocolException rather than EOF. At this point headers and revision
+            // are already validated, so a later attempt can safely revalidate and resume.
+            throw NetworkRemoteIoException(offlineBodyReadFailureKind(failure), "Offline source read failed", failure)
         }
     }
+}
+
+internal fun offlineBodyReadFailureKind(failure: IOException): RemoteIoFailureKind = when {
+    failure is java.io.EOFException -> RemoteIoFailureKind.ConnectionReset
+    failure is java.net.ProtocolException && failure.message.equals("unexpected end of stream", ignoreCase = true) ->
+        RemoteIoFailureKind.ConnectionReset
+    else -> failure.remoteIoFailureKind()
 }

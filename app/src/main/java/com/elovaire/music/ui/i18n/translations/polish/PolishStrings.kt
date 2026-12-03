@@ -352,10 +352,10 @@ internal object PolishTranslations {
         off = "Wyłączony",
         multiplier = "Mnożnik próbkowania",
         precision = "Filtr o wysokiej precyzji",
-        precisionSubtitle = "Dokładniejszy filtr zużywa więcej energii. Po wyłączeniu używany jest filtr zrównoważony.",
+        precisionSubtitle = "Dokładniejszy filtr zużywa więcej energii. Po wyłączeniu używany jest filtr zrównoważony",
         headroom = "Zapas poziomu",
-        headroomSubtitle = "Obniża poziom wyjściowy, pozostawiając miejsce na szczyty powstałe podczas interpolacji.",
-        explanation = "Upsampling zachowuje wysokość dźwięku, czas trwania i kanały. Nie odtwarza szczegółów utraconych przez kompresję. Używany jest najwyższy obsługiwany mnożnik, do 384 kHz; w przeciwnym razie zachowana jest oryginalna częstotliwość. Android może ponownie zmienić próbkowanie. Włączenie używa przetwarzania programowego zamiast odtwarzania bezpośredniego lub sprzętowego.",
+        headroomSubtitle = "Obniża poziom wyjściowy, pozostawiając miejsce na szczyty powstałe podczas interpolacji",
+        explanation = "Upsampling zachowuje wysokość dźwięku, czas trwania i kanały. Nie odtwarza szczegółów utraconych przez kompresję. Używany jest najwyższy obsługiwany mnożnik, do 384 kHz; w przeciwnym razie zachowana jest oryginalna częstotliwość. Android może ponownie zmienić próbkowanie. Włączenie używa przetwarzania programowego zamiast odtwarzania bezpośredniego lub sprzętowego",
     )
     const val upscaler_upscalerSetToDefault_1 = "Przywróć ustawienia domyślne"
     val widgetCopy_widgetCopy_1 get() = listOf("Poprzedni utwór", "Następny utwór")

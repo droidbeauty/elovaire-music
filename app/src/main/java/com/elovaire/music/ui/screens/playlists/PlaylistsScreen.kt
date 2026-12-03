@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,11 +88,7 @@ internal fun PlaylistsScreen(
 ) {
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
-    val playlistGridCells = if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) {
-        GridCells.Fixed(2)
-    } else {
-        GridCells.Adaptive(170.dp)
-    }
+    val playlistGridCells = playlistGridColumns(LocalRootWindowSizeClass.current.width)
     val scope = rememberCoroutineScope()
     var playlistBeingRenamedId by rememberSaveable { mutableStateOf<Long?>(null) }
     val playlistBeingRenamed = playlists.firstOrNull { it.id == playlistBeingRenamedId && !it.isSystem }
@@ -136,18 +133,7 @@ internal fun PlaylistsScreen(
             .padding(bottom = bottomPadding),
     ) {
         if (playlistRows.isEmpty() && smartPlaylists.isEmpty()) {
-            when {
-                playlistsFailed -> Text(
-                    text = elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(LocalAppLanguage.current),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = readableSecondaryTextColor(),
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
-                )
-                !playlistsReady -> androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
-                else -> EmptyPlaylistState(
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
-                )
-            }
+            PlaylistEmptyContent(playlistsFailed, playlistsReady)
         } else {
             LazyVerticalGrid(
                 state = gridState,
@@ -291,6 +277,25 @@ internal fun PlaylistsScreen(
                     }
                 }
             },
+        )
+    }
+}
+
+private fun playlistGridColumns(width: RootWindowWidthClass): GridCells =
+    if (width == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
+
+@Composable
+private fun BoxScope.PlaylistEmptyContent(playlistsFailed: Boolean, playlistsReady: Boolean) {
+    when {
+        playlistsFailed -> Text(
+            text = elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(LocalAppLanguage.current),
+            style = MaterialTheme.typography.bodyLarge,
+            color = readableSecondaryTextColor(),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+        )
+        !playlistsReady -> androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
+        else -> EmptyPlaylistState(
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
         )
     }
 }

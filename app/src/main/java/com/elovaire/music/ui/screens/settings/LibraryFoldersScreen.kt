@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -201,17 +202,7 @@ internal fun LibraryFoldersScreen(
                     key = NetworkLibrarySource::id,
                     contentType = { "network-library-source-row" },
                 ) { source ->
-                    val status = when (networkProbeResults[source.id]?.availability) {
-                        NetworkAvailability.Available -> networkCopy.available
-                        NetworkAvailability.Checking -> networkCopy.checking
-                        NetworkAvailability.AuthenticationRequired -> networkCopy.signIn
-                        NetworkAvailability.LocalNetworkPermissionRequired -> networkCopy.allowLocalNetwork
-                        NetworkAvailability.Offline -> copy.unavailable
-                        NetworkAvailability.Misconfigured,
-                        NetworkAvailability.Unavailable,
-                        -> copy.unavailable
-                        null -> null
-                    }
+                    val status = networkSourceStatus(networkProbeResults[source.id]?.availability, networkCopy, copy.unavailable)
                     LibraryFolderListRow(
                         title = source.name,
                         subtitle = "${source.protocol.displayName()} • ${source.server}/${source.shareOrPath}".trimEnd('/'),
@@ -409,6 +400,19 @@ internal fun LibraryFoldersScreen(
             )
         }
     }
+}
+
+internal fun networkSourceStatus(
+    availability: NetworkAvailability?,
+    copy: NetworkSourcesCopy,
+    unavailable: String,
+): String? = when (availability) {
+    NetworkAvailability.Available -> copy.available
+    NetworkAvailability.Checking -> copy.checking
+    NetworkAvailability.AuthenticationRequired -> copy.signIn
+    NetworkAvailability.LocalNetworkPermissionRequired -> copy.allowLocalNetwork
+    NetworkAvailability.Offline, NetworkAvailability.Misconfigured, NetworkAvailability.Unavailable -> unavailable
+    null -> null
 }
 
 @Composable
@@ -757,11 +761,9 @@ private fun NetworkSourceEditorScreen(
     val credentialKey = source?.credentialKey ?: "network-credential-$sourceId"
     val protocol = NetworkLibraryProtocol.entries.first { it.name == protocolName }
     val probeResult = probeResults[sourceId]
-    val canContinue = name.isNotBlank() &&
-        server.isNotBlank() &&
-        (protocol == NetworkLibraryProtocol.WebDav || path.isNotBlank())
+    val canContinue = canContinueNetworkSource(name, server, path, protocol)
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
-    val canConfirm = canContinue && password.isNotEmpty() && !isChecking && !saveRequested
+    val canConfirm = canConfirmNetworkSource(canContinue, password.isNotEmpty(), isChecking, saveRequested)
     val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
     val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
@@ -882,9 +884,9 @@ private fun NetworkSourceEditorScreen(
                     pathModifier = Modifier.testTag("network_source_path"),
                     passwordModifier = Modifier.testTag("network_source_password"),
                     passwordEnabled = !saveRequested && !isChecking,
-                    probeResult = probeResult.takeIf {
-                        isPasswordStep && attemptedSave && (observedCheckingAfterSubmit || !saveRequested)
-                    },
+                    probeResult = visibleNetworkProbeResult(
+                        probeResult, isPasswordStep, attemptedSave, observedCheckingAfterSubmit, saveRequested,
+                    ),
                     onProtocolSelected = {
                         protocolName = it.name
                         attemptedSave = false
@@ -922,16 +924,9 @@ private fun NetworkSourceEditorScreen(
             onBack = ::leaveCurrentStep,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        SettingsActionPill(
-            text = if (saveRequested) copy.testingConnection else if (passwordStep) confirmLabel else continueLabel,
-            iconResId = if (passwordStep) R.drawable.ic_lucide_check else R.drawable.ic_lucide_chevron_left,
-            iconRotationDegrees = if (passwordStep) 0f else 180f,
-            enabled = if (passwordStep) canConfirm else canContinue,
-            onClick = if (passwordStep) submit else advanceToPassword,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = bottomPadding + navigationBarInsetDp() + 20.dp)
-                .testTag(if (passwordStep) "network_source_confirm" else "network_source_continue"),
+        NetworkEditorAction(
+            saveRequested, passwordStep, copy.testingConnection, confirmLabel, continueLabel,
+            canConfirm, canContinue, submit, advanceToPassword, bottomPadding,
         )
         FastScrollbar(
             state = listState,
@@ -939,6 +934,48 @@ private fun NetworkSourceEditorScreen(
             bottomInset = bottomPadding,
         )
     }
+}
+
+@Composable
+private fun BoxScope.NetworkEditorAction(
+    saveRequested: Boolean,
+    passwordStep: Boolean,
+    testingLabel: String,
+    confirmLabel: String,
+    continueLabel: String,
+    canConfirm: Boolean,
+    canContinue: Boolean,
+    onConfirm: () -> Unit,
+    onContinue: () -> Unit,
+    bottomPadding: Dp,
+) {
+    SettingsActionPill(
+        text = if (saveRequested) testingLabel else if (passwordStep) confirmLabel else continueLabel,
+        iconResId = if (passwordStep) R.drawable.ic_lucide_check else R.drawable.ic_lucide_chevron_left,
+        iconRotationDegrees = if (passwordStep) 0f else 180f,
+        enabled = if (passwordStep) canConfirm else canContinue,
+        onClick = if (passwordStep) onConfirm else onContinue,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = bottomPadding + navigationBarInsetDp() + 20.dp)
+            .testTag(if (passwordStep) "network_source_confirm" else "network_source_continue"),
+    )
+}
+
+internal fun canContinueNetworkSource(name: String, server: String, path: String, protocol: NetworkLibraryProtocol): Boolean =
+    name.isNotBlank() && server.isNotBlank() && (protocol == NetworkLibraryProtocol.WebDav || path.isNotBlank())
+
+internal fun canConfirmNetworkSource(canContinue: Boolean, hasPassword: Boolean, isChecking: Boolean, saveRequested: Boolean): Boolean =
+    canContinue && hasPassword && !isChecking && !saveRequested
+
+internal fun visibleNetworkProbeResult(
+    result: NetworkProbeResult?,
+    isPasswordStep: Boolean,
+    attemptedSave: Boolean,
+    observedCheckingAfterSubmit: Boolean,
+    saveRequested: Boolean,
+): NetworkProbeResult? = result.takeIf {
+    isPasswordStep && attemptedSave && (observedCheckingAfterSubmit || !saveRequested)
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorItems(

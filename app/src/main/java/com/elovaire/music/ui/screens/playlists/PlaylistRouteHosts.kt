@@ -163,6 +163,7 @@ internal fun PlaylistDetailRouteHost(
         playlist = playlist,
         lookupComplete = state.appState.userDataReady,
         lookupFailed = state.appState.userDataFailed,
+        libraryAuthoritative = state.appState.library.isAuthoritative && state.appState.library.errorMessage == null,
         librarySongs = state.appState.library.songs,
         songsById = state.libraryDerivedState.songsById,
         favoriteSongIds = state.appState.favoriteSongIds,

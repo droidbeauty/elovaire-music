@@ -176,6 +176,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -318,6 +319,7 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.MotionVisibilityHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
+import elovaire.music.droidbeauty.app.ui.motion.MotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
@@ -2334,40 +2336,7 @@ private fun QueueSheetFooter(
 ) {
     val motionSpecs = rememberMotionSpecs()
     Box(modifier = modifier) {
-        AnimatedContent(
-            targetState = statusText,
-            transitionSpec = {
-                fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                    slideInVertically(
-                        animationSpec = motionSpecs.tween(
-                            durationMillis = MotionDuration.Standard,
-                            easing = MotionEasing.SoftOut,
-                        ),
-                        initialOffsetY = { it / 5 },
-                    ) togetherWith
-                    fadeOut(animationSpec = motionSpecs.fadeOut())
-            },
-            label = "queue_status_text",
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 10.dp),
-        ) { queueStatus ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(20.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (queueStatus != null) {
-                    Text(
-                        text = queueStatus,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tint.copy(alpha = 0.92f),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
+        QueueStatus(statusText, tint, motionSpecs)
         androidx.compose.animation.AnimatedVisibility(
             visible = visible,
             modifier = Modifier
@@ -2444,6 +2413,44 @@ private fun QueueSheetFooter(
                 )
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.QueueStatus(statusText: String?, tint: Color, motionSpecs: MotionSpecs) {
+    AnimatedContent(
+        targetState = statusText,
+        transitionSpec = {
+            fadeIn(animationSpec = motionSpecs.fadeIn()) +
+                slideInVertically(
+                    animationSpec = motionSpecs.tween(
+                        durationMillis = MotionDuration.Standard,
+                        easing = MotionEasing.SoftOut,
+                    ),
+                    initialOffsetY = { it / 5 },
+                ) togetherWith
+                fadeOut(animationSpec = motionSpecs.fadeOut())
+        },
+        label = "queue_status_text",
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 10.dp),
+    ) { queueStatus ->
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (queueStatus != null) {
+                Text(
+                    text = queueStatus,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tint.copy(alpha = 0.92f),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -3046,11 +3053,7 @@ private fun SleepTimerSlider(
             }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) false else {
-                    val delta = when (event.key) {
-                        Key.DirectionLeft, Key.DirectionDown -> -5f
-                        Key.DirectionRight, Key.DirectionUp -> 5f
-                        else -> 0f
-                    }
+                    val delta = sleepTimerKeyDelta(event.key)
                     if (delta == 0f) false else {
                         currentOnValueChange((value + delta).coerceIn(10f, 60f))
                         true
@@ -3089,34 +3092,51 @@ private fun SleepTimerSlider(
                     )
                 },
         ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .align(Alignment.BottomCenter),
-            ) {
-                val barWidth = 3.dp.toPx()
-                val availableWidth = (size.width - barWidth).coerceAtLeast(0f)
-                val inactiveHeight = 13.dp.toPx()
-                val activeHeight = 22.dp.toPx()
-                val barPosition = animatedBarPosition.value
-                repeat(barCount) { index ->
-                    val distance = barPosition - index
-                    val thresholdFill = ((distance + 0.5f) / 1f).coerceIn(0f, 1f)
-                    val waveFill = ((1f - (kotlin.math.abs(distance) / 2.75f)).coerceIn(0f, 1f)) * 0.16f
-                    val fill = (thresholdFill + waveFill).coerceIn(0f, 1f)
-                    val height = inactiveHeight + ((activeHeight - inactiveHeight) * fill)
-                    val alpha = 0.3f + (0.7f * fill)
-                    drawRoundRect(
-                        color = lineColor.copy(alpha = alpha),
-                        topLeft = Offset(
-                            x = (availableWidth * index / (barCount - 1)) ,
-                            y = size.height - height,
-                        ),
-                        size = Size(barWidth, height),
-                        cornerRadius = CornerRadius(barWidth / 2f),
-                    )
-                }
-            }
+            SleepTimerBars(
+                barCount = barCount,
+                lineColor = lineColor,
+                animatedBarPosition = animatedBarPosition,
+                modifier = Modifier.fillMaxSize().align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+private fun sleepTimerKeyDelta(key: Key): Float = when (key) {
+    Key.DirectionLeft, Key.DirectionDown -> -5f
+    Key.DirectionRight, Key.DirectionUp -> 5f
+    else -> 0f
+}
+
+@Composable
+private fun SleepTimerBars(
+    barCount: Int,
+    lineColor: Color,
+    animatedBarPosition: State<Float>,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val barWidth = 3.dp.toPx()
+        val availableWidth = (size.width - barWidth).coerceAtLeast(0f)
+        val inactiveHeight = 13.dp.toPx()
+        val activeHeight = 22.dp.toPx()
+        val barPosition = animatedBarPosition.value
+        repeat(barCount) { index ->
+            val distance = barPosition - index
+            val thresholdFill = ((distance + 0.5f) / 1f).coerceIn(0f, 1f)
+            val waveFill = ((1f - (kotlin.math.abs(distance) / 2.75f)).coerceIn(0f, 1f)) * 0.16f
+            val fill = (thresholdFill + waveFill).coerceIn(0f, 1f)
+            val height = inactiveHeight + ((activeHeight - inactiveHeight) * fill)
+            val alpha = 0.3f + (0.7f * fill)
+            drawRoundRect(
+                color = lineColor.copy(alpha = alpha),
+                topLeft = Offset(
+                    x = (availableWidth * index / (barCount - 1)) ,
+                    y = size.height - height,
+                ),
+                size = Size(barWidth, height),
+                cornerRadius = CornerRadius(barWidth / 2f),
+            )
         }
     }
 }
@@ -5575,7 +5595,6 @@ internal fun PlaybackProgressBar(
     val latestOnScrubFractionChanged by rememberUpdatedState(onScrubFractionChanged)
     val latestOnScrubFinished by rememberUpdatedState(onScrubFinished)
     val motionSpecs = rememberMotionSpecs()
-    var chapterPillWidthPx by remember { mutableIntStateOf(0) }
     var isFocused by remember { mutableStateOf(false) }
     val clampedProgress = progress.coerceIn(0f, 1f)
     fun seekToFraction(requested: Float): Boolean {
@@ -5658,149 +5677,172 @@ internal fun PlaybackProgressBar(
                         }
                     },
             ) {
-                val barHeight = 6.dp.toPx()
-                val top = (size.height - barHeight) / 2f
-                val cornerRadius = CornerRadius(barHeight / 2f)
-                if (durationMs > 0L && chapters.isNotEmpty()) {
-                    chapters.forEachIndexed { index, chapter ->
-                        val chapterStart = (chapter.startMs.toFloat() / durationMs.toFloat())
-                            .coerceIn(0f, 1f) * size.width
-                        val chapterEnd = (chapter.endMs.toFloat() / durationMs.toFloat())
-                            .coerceIn(0f, 1f) * size.width
-                        val inset = if (index == 0 || chapterStart <= 0f) 0f else segmentGapPx / 2f
-                        val endInset = if (index == chapters.lastIndex || chapterEnd >= size.width) {
-                            0f
-                        } else {
-                            segmentGapPx / 2f
-                        }
-                        val segmentLeft = chapterStart + inset
-                        val segmentRight = (chapterEnd - endInset).coerceAtLeast(segmentLeft)
-                        val segmentWidth = segmentRight - segmentLeft
-                        if (segmentWidth <= 0f) return@forEachIndexed
-                        drawRoundRect(
-                            color = contentColor.copy(alpha = 0.1f),
-                            topLeft = Offset(segmentLeft, top),
-                            size = Size(segmentWidth, barHeight),
-                            cornerRadius = cornerRadius,
-                        )
-                        val filledWidth = ((size.width * clampedProgress) - segmentLeft)
-                            .coerceIn(0f, segmentWidth)
-                        if (filledWidth > 0f) {
-                            drawRoundRect(
-                                color = contentColor,
-                                topLeft = Offset(segmentLeft, top),
-                                size = Size(filledWidth, barHeight),
-                                cornerRadius = cornerRadius,
-                            )
-                        }
-                    }
-                } else {
-                    drawRoundRect(
-                        color = contentColor.copy(alpha = 0.1f),
-                        topLeft = Offset(0f, top),
-                        size = Size(size.width, barHeight),
-                        cornerRadius = cornerRadius,
-                    )
-                    drawRoundRect(
-                        color = contentColor,
-                        topLeft = Offset(0f, top),
-                        size = Size(size.width * clampedProgress, barHeight),
-                        cornerRadius = cornerRadius,
-                    )
-                }
+                drawPlaybackProgress(durationMs, chapters, contentColor, clampedProgress, segmentGapPx)
             }
-            val popupFraction = progress.coerceIn(0f, 1f)
-            androidx.compose.animation.AnimatedVisibility(
-                visible = isInteracting && chapterPopupNumber != null,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset {
-                        val widthPx = maxWidth.roundToPx()
-                        IntOffset(
-                            x = (widthPx * popupFraction - chapterPillWidthPx / 2)
-                                .roundToInt()
-                                .coerceIn(0, (widthPx - chapterPillWidthPx).coerceAtLeast(0)),
-                            y = (-28).dp.roundToPx(),
-                        )
-                    },
-                enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
-                    scaleIn(
-                        animationSpec = motionSpecs.spring(dampingRatio = 0.72f, stiffness = 480f),
-                        initialScale = 0.62f,
-                        transformOrigin = TransformOrigin(0.5f, 1f),
-                    ),
-                exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
-                    scaleOut(
-                        animationSpec = motionSpecs.tween(MotionDuration.Quick),
-                        targetScale = 0.86f,
-                        transformOrigin = TransformOrigin(0.5f, 1f),
-                    ),
+            ChapterScrubPopup(progress, isInteracting, chapterPopupNumber, contentColor, maxWidth, motionSpecs)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.ChapterScrubPopup(
+    progress: Float,
+    isInteracting: Boolean,
+    chapterPopupNumber: Int?,
+    contentColor: Color,
+    maxWidth: Dp,
+    motionSpecs: MotionSpecs,
+) {
+    var chapterPillWidthPx by remember { mutableIntStateOf(0) }
+    val popupFraction = progress.coerceIn(0f, 1f)
+    androidx.compose.animation.AnimatedVisibility(
+        visible = isInteracting && chapterPopupNumber != null,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .offset {
+                val widthPx = maxWidth.roundToPx()
+                IntOffset(
+                    x = (widthPx * popupFraction - chapterPillWidthPx / 2)
+                        .roundToInt()
+                        .coerceIn(0, (widthPx - chapterPillWidthPx).coerceAtLeast(0)),
+                    y = (-28).dp.roundToPx(),
+                )
+            },
+        enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
+            scaleIn(
+                animationSpec = motionSpecs.spring(dampingRatio = 0.72f, stiffness = 480f),
+                initialScale = 0.62f,
+                transformOrigin = TransformOrigin(0.5f, 1f),
+            ),
+        exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
+            scaleOut(
+                animationSpec = motionSpecs.tween(MotionDuration.Quick),
+                targetScale = 0.86f,
+                transformOrigin = TransformOrigin(0.5f, 1f),
+            ),
+    ) {
+        DynamicBackdropSurface(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .onGloballyPositioned { coordinates ->
+                    if (chapterPillWidthPx != coordinates.size.width) {
+                        chapterPillWidthPx = coordinates.size.width
+                    }
+                },
+            shape = RoundedCornerShape(ElovaireRadii.pill),
+            overlayAlpha = 0f,
+            hazeState = LocalPlayerHazeState.current,
+        ) {
+            Surface(
+                modifier = Modifier,
+                shape = RoundedCornerShape(ElovaireRadii.pill),
+                color = contentColor.copy(alpha = 0.3f),
+                contentColor = contentColor,
             ) {
-                DynamicBackdropSurface(
-                    modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .onGloballyPositioned { coordinates ->
-                            if (chapterPillWidthPx != coordinates.size.width) {
-                                chapterPillWidthPx = coordinates.size.width
-                            }
-                        },
-                    shape = RoundedCornerShape(ElovaireRadii.pill),
-                    overlayAlpha = 0f,
-                    hazeState = LocalPlayerHazeState.current,
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        modifier = Modifier,
-                        shape = RoundedCornerShape(ElovaireRadii.pill),
-                        color = contentColor.copy(alpha = 0.3f),
-                        contentColor = contentColor,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "${audiobookChapterLabel(LocalAppLanguage.current)}:",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = elovaireScaledSp(14f),
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = contentColor,
-                                maxLines = 1,
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AnimatedContent(
-                                targetState = chapterPopupNumber ?: 1,
-                                transitionSpec = {
-                                    val direction = if (targetState >= initialState) 1 else -1
-                                    (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
-                                        slideInVertically(
-                                            animationSpec = motionSpecs.tween(MotionDuration.Quick),
-                                            initialOffsetY = { direction * it / 2 },
-                                        )) togetherWith (
-                                        fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
-                                            slideOutVertically(
-                                                animationSpec = motionSpecs.tween(MotionDuration.Quick),
-                                                targetOffsetY = { -direction * it / 2 },
-                                            )
-                                        )
-                                },
-                                label = "chapter_scrub_number_flip",
-                            ) { number ->
-                                Text(
-                                    text = number.toString(),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = elovaireScaledSp(14f),
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = contentColor,
-                                    maxLines = 1,
+                    Text(
+                        text = "${audiobookChapterLabel(LocalAppLanguage.current)}:",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = elovaireScaledSp(14f),
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    AnimatedContent(
+                        targetState = chapterPopupNumber ?: 1,
+                        transitionSpec = {
+                            val direction = if (targetState >= initialState) 1 else -1
+                            (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
+                                slideInVertically(
+                                    animationSpec = motionSpecs.tween(MotionDuration.Quick),
+                                    initialOffsetY = { direction * it / 2 },
+                                )) togetherWith (
+                                fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
+                                    slideOutVertically(
+                                        animationSpec = motionSpecs.tween(MotionDuration.Quick),
+                                        targetOffsetY = { -direction * it / 2 },
+                                    )
                                 )
-                            }
-                        }
+                        },
+                        label = "chapter_scrub_number_flip",
+                    ) { number ->
+                        Text(
+                            text = number.toString(),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = elovaireScaledSp(14f),
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = contentColor,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+private fun DrawScope.drawPlaybackProgress(
+    durationMs: Long,
+    chapters: List<AudiobookChapter>,
+    contentColor: Color,
+    progress: Float,
+    segmentGapPx: Float,
+) {
+    val barHeight = 6.dp.toPx()
+    val top = (size.height - barHeight) / 2f
+    val cornerRadius = CornerRadius(barHeight / 2f)
+    if (durationMs > 0L && chapters.isNotEmpty()) {
+        chapters.forEachIndexed { index, chapter ->
+            val chapterStart = (chapter.startMs.toFloat() / durationMs.toFloat())
+                .coerceIn(0f, 1f) * size.width
+            val chapterEnd = (chapter.endMs.toFloat() / durationMs.toFloat())
+                .coerceIn(0f, 1f) * size.width
+            val inset = if (index == 0 || chapterStart <= 0f) 0f else segmentGapPx / 2f
+            val endInset = if (index == chapters.lastIndex || chapterEnd >= size.width) {
+                0f
+            } else {
+                segmentGapPx / 2f
+            }
+            val segmentLeft = chapterStart + inset
+            val segmentRight = (chapterEnd - endInset).coerceAtLeast(segmentLeft)
+            val segmentWidth = segmentRight - segmentLeft
+            if (segmentWidth <= 0f) return@forEachIndexed
+            drawRoundRect(
+                color = contentColor.copy(alpha = 0.1f),
+                topLeft = Offset(segmentLeft, top),
+                size = Size(segmentWidth, barHeight),
+                cornerRadius = cornerRadius,
+            )
+            val filledWidth = ((size.width * progress) - segmentLeft)
+                .coerceIn(0f, segmentWidth)
+            if (filledWidth > 0f) {
+                drawRoundRect(
+                    color = contentColor,
+                    topLeft = Offset(segmentLeft, top),
+                    size = Size(filledWidth, barHeight),
+                    cornerRadius = cornerRadius,
+                )
+            }
+        }
+    } else {
+        drawRoundRect(
+            color = contentColor.copy(alpha = 0.1f),
+            topLeft = Offset(0f, top),
+            size = Size(size.width, barHeight),
+            cornerRadius = cornerRadius,
+        )
+        drawRoundRect(
+            color = contentColor,
+            topLeft = Offset(0f, top),
+            size = Size(size.width * progress, barHeight),
+            cornerRadius = cornerRadius,
+        )
     }
 }
 
@@ -5858,13 +5900,7 @@ internal fun VolumeControlBar(
                 }
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) false else {
-                        val direction = when (event.key) {
-                            Key.DirectionLeft -> if (isRtl) 1f else -1f
-                            Key.DirectionRight -> if (isRtl) -1f else 1f
-                            Key.DirectionDown -> -1f
-                            Key.DirectionUp -> 1f
-                            else -> 0f
-                        }
+                        val direction = volumeKeyDirection(event.key, isRtl)
                         if (direction == 0f) false else changeVolume(volume + direction * 0.05f)
                     }
                 }
@@ -5884,16 +5920,14 @@ internal fun VolumeControlBar(
                             if (maxWidthPx <= 0f) return@awaitEachGesture
                             isDragging = true
                             try {
-                                var latestFraction = (down.position.x / maxWidthPx).coerceIn(0f, 1f)
-                                if (isRtl) latestFraction = 1f - latestFraction
+                                var latestFraction = volumeFraction(down.position.x, maxWidthPx, isRtl)
                                 latestOnVolumeChanged(latestFraction)
 
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull() ?: break
                                     if (!change.pressed) break
-                                    latestFraction = (change.position.x / maxWidthPx).coerceIn(0f, 1f)
-                                    if (isRtl) latestFraction = 1f - latestFraction
+                                    latestFraction = volumeFraction(change.position.x, maxWidthPx, isRtl)
                                     latestOnVolumeChanged(latestFraction)
                                     change.consume()
                                 }
@@ -5903,23 +5937,7 @@ internal fun VolumeControlBar(
                         }
                     },
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(ElovaireRadii.pill))
-                        .background(contentColor.copy(alpha = 0.1f))
-                        .align(Alignment.CenterStart),
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(displayedVolume)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(ElovaireRadii.pill))
-                        .background(contentColor)
-                        .align(Alignment.CenterStart),
-                )
+                VolumeTrack(displayedVolume, contentColor)
             }
         }
         Icon(
@@ -5929,6 +5947,40 @@ internal fun VolumeControlBar(
             modifier = Modifier.size(14.dp),
         )
     }
+}
+
+@Composable
+private fun BoxScope.VolumeTrack(displayedVolume: Float, contentColor: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(ElovaireRadii.pill))
+            .background(contentColor.copy(alpha = 0.1f))
+            .align(Alignment.CenterStart),
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(displayedVolume)
+            .height(6.dp)
+            .clip(RoundedCornerShape(ElovaireRadii.pill))
+            .background(contentColor)
+            .align(Alignment.CenterStart),
+    )
+}
+
+private fun volumeKeyDirection(key: Key, isRtl: Boolean): Float = when (key) {
+    Key.DirectionLeft -> if (isRtl) 1f else -1f
+    Key.DirectionRight -> if (isRtl) -1f else 1f
+    Key.DirectionDown -> -1f
+    Key.DirectionUp -> 1f
+    else -> 0f
+}
+
+private fun volumeFraction(x: Float, width: Float, isRtl: Boolean): Float {
+    val fraction = (x / width).coerceIn(0f, 1f)
+    return if (isRtl) 1f - fraction else fraction
 }
 
 private fun repeatModeIconRes(repeatMode: PlaybackRepeatMode): Int {

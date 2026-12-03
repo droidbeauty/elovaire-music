@@ -23,13 +23,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserDataRevisionEntity::class,
         NetworkInventoryEntity::class,
         NetworkInventorySourceEntity::class,
+        NetworkScanEpochEntity::class,
+        NetworkScanDirectoryEntity::class,
         LibraryCommitRelocationEntity::class,
         AudiobookProgressEntity::class,
         OfflineMediaEntity::class,
         OfflineDownloadEntity::class,
         OfflinePinEntity::class,
     ],
-    version = 13,
+    version = 15,
     exportSchema = true,
 )
 internal abstract class ElovaireDatabase : RoomDatabase() {
@@ -66,6 +68,8 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                     MIGRATION_10_11,
                     MIGRATION_11_12,
                     MIGRATION_12_13,
+                    MIGRATION_13_14,
+                    MIGRATION_14_15,
                 )
                 .build()
         }
@@ -241,6 +245,20 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `network_inventory` ADD COLUMN `trackPeak` REAL")
                 db.execSQL("ALTER TABLE `network_inventory` ADD COLUMN `albumPeak` REAL")
                 db.execSQL("UPDATE `network_inventory` SET `metadataResolved` = 0")
+            }
+        }
+
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `network_scan_epochs` ADD COLUMN `metadataAfterPath` TEXT")
+            }
+        }
+
+        internal val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `network_scan_epochs` (`sourceId` TEXT NOT NULL, `epochId` TEXT NOT NULL, `sourceScope` TEXT NOT NULL, `locationFingerprint` TEXT NOT NULL, `inventoryGeneration` INTEGER, `inventoryCommittedAtMs` INTEGER, PRIMARY KEY(`sourceId`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `network_scan_directories` (`sourceId` TEXT NOT NULL, `path` TEXT NOT NULL, `depth` INTEGER NOT NULL, `complete` INTEGER NOT NULL, PRIMARY KEY(`sourceId`, `path`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_network_scan_directories_sourceId_complete_depth_path` ON `network_scan_directories` (`sourceId`, `complete`, `depth`, `path`)")
             }
         }
 

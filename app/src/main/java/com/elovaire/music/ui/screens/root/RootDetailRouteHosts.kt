@@ -109,26 +109,7 @@ internal fun AudiobookDetailRouteHost(
         key2 = book.parts,
     ) {
         try {
-            val expandedParts = buildList {
-                book.parts.forEach { part ->
-                    val chapters = chapterReader.chapters(part.song)
-                    if (chapters.isEmpty()) {
-                        add(part)
-                    } else {
-                        chapters.forEach { chapter ->
-                            add(
-                                AudiobookPart(
-                                    song = part.song,
-                                    number = size + 1,
-                                    titleOverride = chapter.title,
-                                    startMs = chapter.startMs,
-                                    endMs = chapter.endMs,
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
+            val expandedParts = expandAudiobookParts(book.parts, chapterReader)
             value = if (expandedParts.isNotEmpty() && expandedParts != book.parts) {
                 AudiobookChapterLoadState.Loaded(expandedParts)
             } else {
@@ -187,6 +168,32 @@ internal fun AudiobookDetailRouteHost(
             displayedBook.parts.firstOrNull()?.let { routeActions.playback.playAudiobook(displayedBook, it, resume = false) }
         },
     )
+}
+
+internal suspend fun expandAudiobookParts(
+    parts: List<AudiobookPart>,
+    chapterReader: AudiobookChapterReader,
+): List<AudiobookPart> {
+    return buildList {
+        parts.forEach { part ->
+            val chapters = chapterReader.chapters(part.song)
+            if (chapters.isEmpty()) {
+                add(part)
+            } else {
+                chapters.forEach { chapter ->
+                    add(
+                        AudiobookPart(
+                            song = part.song,
+                            number = size + 1,
+                            titleOverride = chapter.title,
+                            startMs = chapter.startMs,
+                            endMs = chapter.endMs,
+                        ),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private sealed interface AudiobookChapterLoadState {

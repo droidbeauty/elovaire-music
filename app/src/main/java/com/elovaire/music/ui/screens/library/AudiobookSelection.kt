@@ -35,3 +35,13 @@ internal fun selectedAudiobookSongs(
         .distinctBy(Song::id)
         .toList()
 }
+
+internal data class AudiobookSelectionSummary(val books: List<Audiobook>, val songs: List<Song>)
+
+internal fun summarizeAudiobookSelection(
+    books: List<Audiobook>,
+    selectedKeys: Set<String>,
+): AudiobookSelectionSummary {
+    val selectedBooks = if (selectedKeys.isEmpty()) emptyList() else books.filter { it.stableKey in selectedKeys }
+    return AudiobookSelectionSummary(selectedBooks, selectedAudiobookSongs(selectedBooks, selectedKeys))
+}

@@ -1,0 +1,440 @@
+package elovaire.music.droidbeauty.app.ui.screens
+
+import android.net.TestUri
+import elovaire.music.droidbeauty.app.data.library.LibraryUiState
+import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
+import elovaire.music.droidbeauty.app.domain.model.Album
+import elovaire.music.droidbeauty.app.domain.model.Song
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneOffset
+
+class ScreenFormattersTest {
+    @Test
+    fun durationFormattingMatchesLocalizedFormatterAcrossBoundaries() {
+        val original = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)
+        val locales = java.util.Locale.getAvailableLocales().toList() +
+            listOf("en-US", "pl-PL", "ar-EG", "fa-IR", "bn-BD", "ar-EG-u-nu-latn")
+                .map(java.util.Locale::forLanguageTag)
+        val durations = listOf(1L, 999L, 1_000L, 59_999L, 60_000L, 3_599_999L, 3_600_000L, Long.MAX_VALUE)
+        try {
+            locales.forEach { locale ->
+                java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, locale)
+                durations.forEach { duration ->
+                    val seconds = duration / 1_000L
+                    val expected = if (seconds >= 3_600L) {
+                        "%d:%02d:%02d".format(seconds / 3_600L, seconds % 3_600L / 60L, seconds % 60L)
+                    } else {
+                        "%d:%02d".format(seconds / 60L, seconds % 60L)
+                    }
+                    assertEquals("$locale / $duration", expected, formatDuration(duration))
+                    assertEquals(expected, formatPlaybackPosition(duration))
+                }
+            }
+        } finally {
+            java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, original)
+        }
+        assertEquals("--:--", formatDuration(0L))
+        assertEquals("00:00", formatPlaybackPosition(0L))
+    }
+
+    @Test
+    fun artistAlbumsMatchCaseInsensitivelyAndKeepEqualTitlesInOrder() {
+        val albums = listOf(
+            album(1L, 1L).copy(artist = "ARTIST", title = "Beta"),
+            album(2L, 1L).copy(artist = "Artist", title = "alpha"),
+            album(3L, 1L).copy(artist = "Other", title = "Alpha"),
+            album(4L, 1L).copy(artist = "artist", title = "ALPHA"),
+            album(5L, 1L).copy(artist = "Artist", title = "Éclair"),
+        )
+
+        assertEquals(listOf(2L, 4L, 1L, 5L), artistAlbumsFor(albums, "artist").map(Album::id))
+        assertTrue(artistAlbumsFor(albums, "Missing").isEmpty())
+    }
+
+    @Test
+    fun albumReleaseYearAndDeviceAdditionSortNewestFirstWithUndatedAlbumsLast() {
+        val albums = listOf(
+            album(1L, 1_760_000_000L).copy(songs = listOf(song(1L, 1L, 1_000L).copy(releaseYear = 1998, dateAddedSeconds = 1_760_000_000L))),
+            album(2L, 1_770_000_000L).copy(songs = listOf(song(2L, 2L, 1_000L).copy(releaseYear = 2024, dateAddedSeconds = 1_770_000_000L))),
+            album(3L, 0L).copy(songs = listOf(song(3L, 3L, 1_000L).copy(releaseYear = 2010))),
+            album(4L, 1_780_000_000L),
+        )
+
+        assertEquals(
+            listOf(2L, 3L, 1L, 4L),
+            sortAlbumCollection(albumCollectionSortEntries(albums), AlbumSortMode.ReleaseYear).map(Album::id),
+        )
+        assertEquals(
+            listOf(4L, 2L, 1L, 3L),
+            sortAlbumCollection(albumCollectionSortEntries(albums), AlbumSortMode.DateAdded).map(Album::id),
+        )
+    }
+
+    @Test
+    fun deviceAdditionSectionsFollowNewestMonthAndLeaveUndatedAlbumsAtTheEnd() {
+        val february = Instant.parse("2026-02-27T12:00:00Z").epochSecond
+        val january = Instant.parse("2026-01-18T12:00:00Z").epochSecond
+        val albums = listOf(
+            album(1L, february),
+            album(2L, january),
+            album(3L, Instant.parse("2026-02-03T12:00:00Z").epochSecond),
+            album(4L, 0L),
+        )
+        val sorted = sortAlbumCollection(albumCollectionSortEntries(albums), AlbumSortMode.DateAdded)
+        val rows = albumCollectionDisplayItems(sorted, AlbumSortMode.DateAdded, ZoneOffset.UTC)
+
+        assertEquals(
+            listOf(YearMonth.of(2026, 2), YearMonth.of(2026, 1)),
+            rows.filterIsInstance<AlbumCollectionDisplayItem.MonthHeader>().map { it.month },
+        )
+        assertEquals(listOf(1L, 3L, 2L, 4L), rows.filterIsInstance<AlbumCollectionDisplayItem.AlbumItem>().map { it.album.id })
+        assertEquals(
+            emptyList<YearMonth>(),
+            albumCollectionDisplayItems(sorted.reversed(), AlbumSortMode.Artist, ZoneOffset.UTC)
+                .filterIsInstance<AlbumCollectionDisplayItem.MonthHeader>().map { it.month },
+        )
+    }
+
+    @Test
+    fun artistAndGenreSortsKeepInputOrderForEqualCaseFoldedNames() {
+        val songs = listOf("zebra", "Artist", "artist", "Éclair", "ARTIST").mapIndexed { index, name ->
+            song(index.toLong() + 1L, albumId = index.toLong() + 1L, durationMs = 1_000L)
+                .copy(artist = name, genre = name)
+        }
+        val expected = songs.map(Song::artist).sortedBy { it.lowercase() }
+
+        assertEquals(expected, artistEntriesFor(songs).map { it.name })
+        assertEquals(expected, genreEntriesFor(songs).map { it.name })
+    }
+
+    @Test
+    fun favoriteAlbumsWithoutHistoryUsesRecentSourcesWithoutScanningLibrary() {
+        val albums = (1L..9L).map { id -> album(id, id) }
+        val unvisitedLibrary = object : AbstractList<Album>() {
+            override val size: Int get() = error("Library must not be scanned")
+            override fun get(index: Int): Album = error("Library must not be scanned")
+        }
+        val result = favoriteAlbumsFor(
+            libraryState = LibraryUiState(albums = unvisitedLibrary),
+            songPlayCounts = emptyMap(),
+            recentAlbums = listOf(albums[1], albums[0], albums[1]),
+            recentlyAddedAlbums = listOf(albums[0]) + albums.drop(2),
+        )
+        assertEquals(listOf(2L, 1L, 3L, 4L, 5L, 6L), result.map(Album::id))
+    }
+    @Test
+    fun recentlyAddedAlbumsFor_sortsRecentAlbumsByLatestTimestamp() {
+        val nowSeconds = System.currentTimeMillis() / 1_000L
+        val albums = (1L..5L).map { id -> album(id, addedAtSeconds = nowSeconds - id) }
+
+        val result = recentlyAddedAlbumsFor(LibraryUiState(albums = albums))
+
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), result.map(Album::id))
+    }
+
+    @Test
+    fun recentlyAddedAlbumsFor_limitPreservesStableOrdering() {
+        val nowSeconds = System.currentTimeMillis() / 1_000L
+        val albums = listOf(
+            album(1L, nowSeconds - 1L),
+            album(2L, nowSeconds - 3L),
+            album(3L, nowSeconds - 1L),
+        )
+
+        assertEquals(
+            recentlyAddedAlbumsFor(LibraryUiState(albums = albums)).take(2).map(Album::id),
+            recentlyAddedAlbumsFor(LibraryUiState(albums = albums), limit = 2).map(Album::id),
+        )
+        assertEquals(emptyList<Album>(), recentlyAddedAlbumsFor(LibraryUiState(albums = albums), limit = 0))
+    }
+
+    @Test
+    fun recentlyAddedAlbumsExpireAtTheSameSecondAsBefore() {
+        val nowSeconds = 2_000_000L
+        val cutoff = nowSeconds - 14L * 24L * 60L * 60L
+        val albums = listOf(album(1L, cutoff), album(2L, cutoff + 1L))
+        val library = LibraryUiState(albums = albums)
+
+        assertEquals(listOf(2L, 1L), recentlyAddedAlbumsFor(library, nowSeconds = nowSeconds).map(Album::id))
+        assertEquals(listOf(2L), recentlyAddedAlbumsFor(library, nowSeconds = nowSeconds + 1L).map(Album::id))
+    }
+
+    @Test
+    fun buildPlaylistPreviewBoundsArtworkSongsButKeepsFullDuration() {
+        val songs = (1L..6L).map { id ->
+            song(
+                id = id,
+                albumId = if (id == 2L) 1L else id,
+                durationMs = id * 1_000L,
+            )
+        }
+
+        val result = buildPlaylistPreview(
+            songIds = listOf(1L, 2L, 3L, 4L, 5L, 6L, 999L),
+            songsById = songs.associateBy(Song::id),
+        )
+
+        assertEquals(listOf(1L, 3L, 4L, 5L), result.songs.map(Song::id))
+        assertEquals(21_000L, result.durationMs)
+    }
+
+    @Test
+    fun playlistArtworkPreviewStopsAfterFourDistinctAlbums() {
+        val songs = (1L..8L).map { id -> song(id, albumId = id, durationMs = 1_000L) }
+        val songsById = songs.associateBy(Song::id)
+
+        val result = playlistArtworkPreviewSongs(
+            songIds = listOf(999L, 1L, 2L, 2L, 3L, 4L, 5L, 6L),
+            songsById = songsById,
+        )
+
+        assertEquals(listOf(1L, 2L, 3L, 4L), result.map(Song::id))
+    }
+
+    @Test
+    fun recentSongsForSkipsMissingAndNonMusicIdsBeforeApplyingLimit() {
+        val songs = (1L..7L).map { id ->
+            song(id, albumId = id, durationMs = 1_000L).let {
+                if (id == 2L || id == 4L) it.copy(mediaKind = AudioMediaKind.Audiobook) else it
+            }
+        }
+
+        val result = recentSongsFor(
+            recentSongIds = listOf(1L, 2L, 999L, 3L, 4L, 5L, 6L, 7L),
+            songsById = songs.associateBy(Song::id),
+        )
+
+        assertEquals(listOf(1L, 3L, 5L, 6L, 7L), result.map(Song::id))
+    }
+
+}
+
+class ScreenCollectionFormattersTest {
+    @Test
+    fun songAndAlbumCollectionSortsMatchTheirSortModes() {
+        val songs = listOf(
+            song(1L, albumId = 1L, durationMs = 1_000L).copy(title = "b", artist = "A", album = "z"),
+            song(2L, albumId = 2L, durationMs = 1_000L).copy(title = "A", artist = "b", album = "a"),
+            song(3L, albumId = 3L, durationMs = 1_000L).copy(title = "A", artist = "A", album = "a"),
+        )
+        val albums = listOf(
+            album(1L, 1L).copy(title = "b", artist = "A"),
+            album(2L, 1L).copy(title = "A", artist = "b"),
+            album(3L, 1L).copy(title = "A", artist = "A"),
+        )
+
+        val sortedSongs = songSortModeResults(songs)
+        SongSortMode.entries.forEach { mode ->
+            assertEquals(sortedSongs.getValue(mode), sortSongCollection(songCollectionSortEntries(songs), mode).map(Song::id))
+        }
+        val sortedAlbums = albumSortModeResults(albums)
+        AlbumSortMode.entries.forEach { mode ->
+            assertEquals(sortedAlbums.getValue(mode), sortAlbumCollection(albumCollectionSortEntries(albums), mode).map(Album::id))
+        }
+    }
+
+    @Test
+    fun artistAndGenreEntriesCountUniqueAlbumsAndKeepUnknownGenre() {
+        val songs = listOf(
+            song(1L, albumId = 1L, durationMs = 1_000L).copy(artist = "Artist", albumArtist = "Library Artist", genre = "Jazz"),
+            song(2L, albumId = 1L, durationMs = 1_000L).copy(artist = "Artist", albumArtist = "Library Artist", genre = "Jazz"),
+            song(3L, albumId = 2L, durationMs = 1_000L).copy(artist = "Other", genre = ""),
+        )
+
+        assertEquals(listOf("Library Artist" to 2, "Other" to 1), artistEntriesFor(songs).map { it.name to it.songCount })
+        assertEquals(2, distinctMusicArtistCount(songs))
+        assertEquals(listOf("Jazz" to 1, "Unknown Genre" to 1), genreEntriesFor(songs).map { it.name to it.albumCount })
+    }
+
+    @Test
+    fun songCollectionArtistSortUsesAlbumArtistWhileSongsKeepTheirTrackArtist() {
+        val songs = listOf(
+            song(1L, albumId = 1L, durationMs = 1_000L).copy(
+                title = "Track",
+                artist = "Track Artist Z",
+                albumArtist = "Album Artist A",
+            ),
+            song(2L, albumId = 2L, durationMs = 1_000L).copy(
+                title = "Track",
+                artist = "Track Artist A",
+                albumArtist = "Album Artist Z",
+            ),
+        )
+
+        val sorted = sortSongCollection(songCollectionSortEntries(songs), SongSortMode.Artist)
+
+        assertEquals(listOf(1L, 2L), sorted.map(Song::id))
+        assertEquals(listOf("Track Artist Z", "Track Artist A"), sorted.map(Song::artist))
+    }
+
+    @Test
+    fun libraryHubCountsUseTheSameUnknownLabels() {
+        val songs = listOf(
+            song(1L, albumId = 1L, durationMs = 1_000L).copy(artist = "", genre = ""),
+            song(2L, albumId = 2L, durationMs = 1_000L).copy(artist = "Unknown Artist", genre = "Unknown Genre"),
+            song(3L, albumId = 3L, durationMs = 1_000L).copy(artist = "Second", genre = "Jazz"),
+        )
+
+        assertEquals(songs.map { it.artist.ifBlank { "Unknown Artist" } }.distinct().size, distinctMusicArtistCount(songs))
+        assertEquals(songs.map { it.genre.ifBlank { "Unknown Genre" } }.distinct().size, distinctMusicGenreCount(songs))
+    }
+
+    @Test
+    fun favoriteAlbumsRanksOnceAndFillsRemainingSlotsFromRecentAlbums() {
+        val albums = (1L..7L).map { id -> album(id, addedAtSeconds = id).copy(artist = "Artist $id") }
+        val playCounts = mapOf(1L to 10, 2L to 10, 3L to 5, 4L to 1)
+
+        val result = favoriteAlbumsFor(
+            libraryState = LibraryUiState(albums = albums),
+            songPlayCounts = playCounts,
+            recentAlbums = listOf(albums[3], albums[4], albums[5]),
+            recentlyAddedAlbums = listOf(albums[6]),
+        )
+
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L), result.map(Album::id))
+    }
+
+    @Test
+    fun favoriteAlbumPlayCountsDoNotOverflowWhenSummed() {
+        val firstSong = song(1L, albumId = 1L, durationMs = 1_000L)
+        val secondSong = song(2L, albumId = 1L, durationMs = 1_000L)
+        val album = album(1L, addedAtSeconds = 1L).copy(
+            songCount = 2,
+            songs = listOf(firstSong, secondSong),
+        )
+
+        val result = favoriteAlbumsFor(
+            libraryState = LibraryUiState(albums = listOf(album)),
+            songPlayCounts = mapOf(1L to Int.MAX_VALUE, 2L to Int.MAX_VALUE),
+            recentAlbums = emptyList(),
+            recentlyAddedAlbums = emptyList(),
+        )
+
+        assertEquals(listOf(1L), result.map(Album::id))
+    }
+
+    @Test
+    fun durationFractionSupportsLongAudiobooksAndNonFiniteInput() {
+        assertEquals(3_600_000L, fractionToDurationPosition(0.5f, 7_200_000L))
+        assertEquals(0L, fractionToDurationPosition(Float.NaN, 7_200_000L))
+    }
+
+    @Test
+    fun suggestedAlbumsKeepsStableTopSixAndBestDuplicateAlbumEntry() {
+        val albums = (1L..9L).map { id -> album(id, id).copy(title = "Album $id") }
+            .toMutableList()
+        albums += albums[7].copy(title = "A better title")
+        val playCounts = mapOf(
+            1L to 8,
+            2L to 0,
+            3L to 2,
+            4L to 1,
+            5L to 0,
+            6L to 1,
+            7L to 0,
+            8L to 0,
+            9L to -1,
+        )
+        val recentIds = listOf(2L, 5L, 8L)
+        val comparator = compareBy<Album> { if ((playCounts[it.id] ?: 0) > 0) 0 else 1 }
+            .thenBy { playCounts[it.id] ?: 0 }
+            .thenBy { if (it.id in recentIds) 1 else 0 }
+            .thenBy { it.artist.lowercase() }
+            .thenBy { it.title.lowercase() }
+        val expected = albums
+            .filter { (playCounts[it.id] ?: 0) >= 0 }
+            .sortedWith(comparator)
+            .distinctBy(Album::id)
+            .take(6)
+
+        val result = suggestedAlbumsFor(LibraryUiState(albums = albums), playCounts, recentIds)
+
+        assertEquals(expected, result)
+    }
+
+    @Test
+    fun syncedLyricsPageWhenActiveLineReachesFifthVisibleLineFromBottom() {
+        val visible = (20..31).toList()
+
+        assertFalse(shouldPageLyricsToActiveLine(activeIndex = 26, visibleIndices = visible))
+        assertTrue(shouldPageLyricsToActiveLine(activeIndex = 27, visibleIndices = visible))
+        assertTrue(shouldPageLyricsToActiveLine(activeIndex = 29, visibleIndices = visible))
+        assertFalse(shouldPageLyricsToActiveLine(activeIndex = 27, visibleIndices = (27..38).toList()))
+        assertFalse(shouldPageLyricsToActiveLine(activeIndex = 15, visibleIndices = visible))
+    }
+
+}
+
+private fun album(id: Long, addedAtSeconds: Long): Album {
+    val song = song(id, id, 1_000L).copy(dateAddedSeconds = addedAtSeconds)
+    return Album(
+        id = id,
+        title = "Album $id",
+        artist = "Artist",
+        artUri = null,
+        songCount = 1,
+        durationMs = 1_000L,
+        songs = listOf(song),
+    )
+}
+
+private fun song(id: Long, albumId: Long, durationMs: Long): Song {
+    return Song(
+        id = id,
+        title = "Song $id",
+        isExplicit = false,
+        artist = "Artist",
+        album = "Album $id",
+        releaseYear = null,
+        genre = "",
+        audioFormat = "MP3",
+        audioQuality = null,
+        fileName = "$id.mp3",
+        albumId = albumId,
+        durationMs = durationMs,
+        trackNumber = 1,
+        discNumber = 1,
+        dateAddedSeconds = 0L,
+        uri = TestUri("content://media/$id"),
+        artUri = null,
+    )
+}
+
+private fun songSortModeResults(songs: List<Song>): Map<SongSortMode, List<Long>> = mapOf(
+    SongSortMode.Title to songs.sortedWith(compareBy<Song> { it.title.lowercase() }.thenBy { it.artist.lowercase() }.thenBy { it.album.lowercase() }).map(Song::id),
+    SongSortMode.Artist to songs.sortedWith(compareBy<Song> { it.artist.lowercase() }.thenBy { it.title.lowercase() }.thenBy { it.album.lowercase() }).map(Song::id),
+    SongSortMode.Album to songs.sortedWith(compareBy<Song> { it.album.lowercase() }.thenBy { it.title.lowercase() }.thenBy { it.artist.lowercase() }).map(Song::id),
+)
+
+private fun albumSortModeResults(albums: List<Album>): Map<AlbumSortMode, List<Long>> = mapOf(
+    AlbumSortMode.Artist to albums.sortedWith(compareBy<Album> { it.artist.lowercase() }.thenBy { it.title.lowercase() }).map(Album::id),
+    AlbumSortMode.Album to albums.sortedWith(compareBy<Album> { it.title.lowercase() }.thenBy { it.artist.lowercase() }).map(Album::id),
+    AlbumSortMode.ReleaseYear to albums.sortedWith(
+        compareBy<Album> { albumReleaseYear(it) == null }
+            .thenByDescending(::albumReleaseYear)
+            .thenBy { it.title.lowercase() }
+            .thenBy { it.artist.lowercase() }
+            .thenBy { it.id },
+    ).map(Album::id),
+    AlbumSortMode.DateAdded to albums.sortedWith(
+        compareBy<Album> { albumDateAddedSeconds(it) <= 0L }
+            .thenByDescending(::albumDateAddedSeconds)
+            .thenBy { it.title.lowercase() }
+            .thenBy { it.artist.lowercase() }
+            .thenBy { it.id },
+    ).map(Album::id),
+)
+
+private fun albumReleaseYear(album: Album): Int? = album.songs
+    .firstNotNullOfOrNull { it.releaseYear?.takeIf { year -> year > 0 } }
+
+private fun albumDateAddedSeconds(album: Album): Long = album.songs
+    .maxOfOrNull(Song::dateAddedSeconds)
+    ?.coerceAtLeast(0L)
+    ?: 0L
+

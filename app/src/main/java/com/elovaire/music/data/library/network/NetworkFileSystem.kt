@@ -26,10 +26,15 @@ internal sealed interface NetworkListingResult {
     data class Incomplete(
         override val entries: List<NetworkFileEntry>,
         val reason: String,
+        val failure: IOException? = null,
     ) : NetworkListingResult
 }
 
+/** A confirmed direct child and whether traversal may enter it. */
+internal data class NetworkDirectoryChild(val entry: NetworkFileEntry, val canDescend: Boolean)
+
 internal interface NetworkFileSystem {
+    val supportsDirectoryListing: Boolean get() = false
     fun probeBlocking(
         source: NetworkLibrarySource,
         credentials: NetworkCredentials,
@@ -41,6 +46,13 @@ internal interface NetworkFileSystem {
         maxEntries: Int = 100_000,
         maxDepth: Int = 32,
     ): NetworkListingResult
+
+    /** Lists one complete directory. Implementations must fail rather than return a truncated directory. */
+    fun listDirectoryBlocking(
+        source: NetworkLibrarySource,
+        credentials: NetworkCredentials,
+        directory: String,
+    ): List<NetworkDirectoryChild> = throw IOException("Directory listing is unavailable for this protocol")
 
     fun openBlocking(
         source: NetworkLibrarySource,
@@ -81,6 +93,90 @@ internal interface NetworkFileSystem {
     fun invalidateAll() = Unit
 
     fun release() = Unit
+}
+
+private fun NetworkFileSystem.openValidated(
+    source: NetworkLibrarySource,
+    credentials: NetworkCredentials,
+    path: String,
+    position: Long,
+    length: Long,
+    purpose: NetworkReadPurpose,
+    expected: NetworkResourceRevision?,
+): NetworkReadHandle {
+    return when (expected) {
+        is NetworkWebDavRevision -> (this as? WebDavNetworkFileSystem)
+            ?.openWithRevision(source, credentials, path, position, length, expected)
+            ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
+        is NetworkSmbRevision -> (this as? SmbNetworkFileSystem)
+            ?.openWithRevision(source, credentials, path, position, length, expected)
+            ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
+        null -> if ((purpose == NetworkReadPurpose.Playback || purpose == NetworkReadPurpose.Download) &&
+            this is SmbNetworkFileSystem) {
+            openWithRevision(source, credentials, path, position, length, null)
+        } else {
+            openBlocking(source, credentials, path, position, length)
+        }
+    }
+}
+
+private fun NetworkReadIdentity.matchesSource(
+    source: NetworkLibrarySource,
+    sourceGeneration: Long,
+    credentialGeneration: Long,
+): Boolean = this.source == source && this.sourceGeneration == sourceGeneration &&
+    this.credentialGeneration == credentialGeneration
+
+private fun webDavPlaybackRecovery(
+    purpose: NetworkReadPurpose,
+    fileSystem: NetworkFileSystem,
+    handle: NetworkReadHandle,
+    position: Long,
+    source: NetworkLibrarySource,
+    credentials: NetworkCredentials,
+    path: String,
+    isCurrentHandle: () -> Boolean,
+    invalidationFailure: () -> NetworkRemoteIoException?,
+): NetworkRecoveringInputStream? {
+    return if (purpose == NetworkReadPurpose.Playback && fileSystem is WebDavNetworkFileSystem &&
+        handle.webDavRevision != null && handle.length != null
+    ) {
+        val cancellation = NetworkOpenCancellation()
+        NetworkRecoveringInputStream(handle, position, handle.webDavRevision, isCurrentHandle,
+            invalidationFailure = { invalidationFailure() ?: networkSourceChangedFailure() },
+            reopen = { offset, remaining, revision ->
+                fileSystem.openWithRevision(source, credentials, path, offset, remaining, revision, cancellation)
+            },
+            cancelOpen = cancellation::cancel,
+        )
+    } else null
+}
+
+private fun NetworkReadPurpose.resourceKind(): BackendResourceKind = when (this) {
+    NetworkReadPurpose.Playback -> BackendResourceKind.ActiveNetworkPlaybackRead
+    NetworkReadPurpose.Download -> BackendResourceKind.ActiveNetworkRead
+    NetworkReadPurpose.Metadata -> BackendResourceKind.ActiveNetworkMetadataRead
+    NetworkReadPurpose.Artwork -> BackendResourceKind.ActiveNetworkArtworkRead
+    NetworkReadPurpose.Listing -> BackendResourceKind.ActiveNetworkRead
+}
+
+// Resource acquisition may fail with any throwable; the open handle must still be closed.
+@Suppress("TooGenericExceptionCaught")
+private fun acquireHandleResource(
+    resourceTracker: BackendResourceTracker,
+    purpose: NetworkReadPurpose,
+    handle: NetworkReadHandle,
+): java.io.Closeable {
+    return try {
+        resourceTracker.acquire(purpose.resourceKind())
+    } catch (failure: Throwable) {
+        try {
+            handle.close()
+        } catch (closeFailure: Throwable) {
+            if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+        }
+        throw failure
+    }
 }
 
 internal class NetworkFileSystemRegistry(
@@ -184,6 +280,25 @@ internal class NetworkFileSystemRegistry(
         }
     }
 
+    fun supportsDirectoryListing(source: NetworkLibrarySource): Boolean =
+        fileSystems[source.protocol]?.supportsDirectoryListing == true
+
+    fun listDirectoryBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, directory: String): List<NetworkDirectoryChild> {
+        checkNotReleased()
+        checkLocalNetworkAccess()
+        return operationAdmission.withPermit(NetworkReadPurpose.Listing) {
+            val resource = resourceTracker.acquire(BackendResourceKind.ActiveNetworkListing)
+            try {
+                checkNotReleased()
+                checkLocalNetworkAccess()
+                fileSystems[source.protocol]?.listDirectoryBlocking(source, credentials, directory)
+                    ?: throw IOException("Network protocol is unavailable")
+            } finally {
+                resource.close()
+            }
+        }
+    }
+
     fun replaceBlocking(
         sourceId: String,
         path: String,
@@ -258,7 +373,6 @@ internal class NetworkFileSystemRegistry(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
     fun openBlocking(
         sourceId: String,
         path: String,
@@ -280,8 +394,7 @@ internal class NetworkFileSystemRegistry(
             message = "Network library credentials are unavailable",
         )
         val sourceGeneration = sourceGeneration(sourceId)
-        if (expectedIdentity != null && (expectedIdentity.source != sourceRecord ||
-                expectedIdentity.sourceGeneration != sourceGeneration || expectedIdentity.credentialGeneration != credentialGeneration)) {
+        if (expectedIdentity != null && !expectedIdentity.matchesSource(sourceRecord, sourceGeneration, credentialGeneration)) {
             throw NetworkRemoteIoException(RemoteIoFailureKind.SourceRemoved, "Network playback source changed")
         }
         val permit = operationAdmission.acquire(purpose)
@@ -300,49 +413,21 @@ internal class NetworkFileSystemRegistry(
             }
             invalidationFailure()?.let { throw it }
             val fileSystem = fileSystems[sourceRecord.protocol] ?: throw IOException("Network protocol is unavailable")
-            val handle = when (val expected = expectedIdentity?.revision) {
-                is NetworkWebDavRevision -> (fileSystem as? WebDavNetworkFileSystem)
-                    ?.openWithRevision(sourceRecord, credentialRecord, path, position, length, expected)
-                    ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
-                is NetworkSmbRevision -> (fileSystem as? SmbNetworkFileSystem)
-                    ?.openWithRevision(sourceRecord, credentialRecord, path, position, length, expected)
-                    ?: throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network revision validation is unavailable")
-                null -> if ((purpose == NetworkReadPurpose.Playback || purpose == NetworkReadPurpose.Download) &&
-                    fileSystem is SmbNetworkFileSystem) {
-                    fileSystem.openWithRevision(sourceRecord, credentialRecord, path, position, length, null)
-                } else {
-                    fileSystem.openBlocking(sourceRecord, credentialRecord, path, position, length)
-                }
-            }
+            val handle = fileSystem.openValidated(
+                sourceRecord, credentialRecord, path, position, length, purpose, expectedIdentity?.revision,
+            )
             val isCurrentHandle = { invalidationFailure() == null }
             requireCurrentNetworkHandle(handle,
                 invalidationFailure = { invalidationFailure() ?: networkSourceChangedFailure() },
                 isCurrent = isCurrentHandle,
             )
             val released = AtomicBoolean(false)
-            val resource = try {
-                resourceTracker.acquire(purpose.resourceKind())
-            } catch (failure: Throwable) {
-                try {
-                    handle.close()
-                } catch (closeFailure: Throwable) {
-                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-                }
-                throw failure
-            }
+            val resource = acquireHandleResource(resourceTracker, purpose, handle)
             val handleReference = java.util.concurrent.atomic.AtomicReference<NetworkReadHandle?>()
-            val recovery = if (purpose == NetworkReadPurpose.Playback && fileSystem is WebDavNetworkFileSystem &&
-                handle.webDavRevision != null && handle.length != null
-            ) {
-                val cancellation = NetworkOpenCancellation()
-                NetworkRecoveringInputStream(handle, position, handle.webDavRevision, isCurrentHandle,
-                    invalidationFailure = { invalidationFailure() ?: networkSourceChangedFailure() },
-                    reopen = { offset, remaining, revision ->
-                        fileSystem.openWithRevision(sourceRecord, credentialRecord, path, offset, remaining, revision, cancellation)
-                    },
-                    cancelOpen = cancellation::cancel,
-                )
-            } else null
+            val recovery = webDavPlaybackRecovery(
+                purpose, fileSystem, handle, position, sourceRecord, credentialRecord, path,
+                isCurrentHandle, invalidationFailure,
+            )
             val wrapped = NetworkReadHandle(
                 input = if (purpose == NetworkReadPurpose.Playback &&
                     sourceRecord.protocol == NetworkLibraryProtocol.Smb && handle.length != null
@@ -441,13 +526,7 @@ internal class NetworkFileSystemRegistry(
         return allowed
     }
 
-    private fun NetworkReadPurpose.resourceKind(): BackendResourceKind = when (this) {
-        NetworkReadPurpose.Playback -> BackendResourceKind.ActiveNetworkPlaybackRead
-        NetworkReadPurpose.Download -> BackendResourceKind.ActiveNetworkRead
-        NetworkReadPurpose.Metadata -> BackendResourceKind.ActiveNetworkMetadataRead
-        NetworkReadPurpose.Artwork -> BackendResourceKind.ActiveNetworkArtworkRead
-        NetworkReadPurpose.Listing -> BackendResourceKind.ActiveNetworkRead
-    }
+
 }
 
 internal fun releaseNetworkFileSystems(fileSystems: Collection<NetworkFileSystem>) {

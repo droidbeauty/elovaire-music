@@ -315,6 +315,7 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
 import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
+import elovaire.music.droidbeauty.app.ui.motion.MotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.MotionRevealRegistry
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRevealRegistry
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
@@ -1248,331 +1249,189 @@ internal fun AlbumCollectionContent(
                 .background(MaterialTheme.colorScheme.background)
                 .elovaireContentChangeMotion(layoutMode),
         ) {
+        fun androidx.compose.foundation.lazy.LazyListScope.compactAlbumItems() {
+        itemsIndexed(
+            items = displayItems,
+            key = { _, item -> item.collectionKey() },
+            contentType = { _, item -> item.collectionContentType("album_compact_row") },
+        ) { displayIndex, item ->
+            when (item) {
+                is AlbumCollectionDisplayItem.MonthHeader -> AlbumMonthSeparator(
+                    month = item.month,
+                    modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
+                )
+                is AlbumCollectionDisplayItem.AlbumItem -> {
+                    val album = item.album
+                    Box(
+                        modifier = Modifier
+                            .animateItem(placementSpec = motionSpecs.listPlacement())
+                            .elovaireListReveal(
+                                itemKey = album.id,
+                                index = item.revealIndex,
+                                registry = revealRegistry,
+                            )
+                            .libraryRemovalAnimation(album.id in removingAlbumIds),
+                    ) {
+                        CompactAlbumRow(
+                            album = album,
+                            selectionMode = selectionModeActive,
+                            selected = album.id in selectedAlbumIds,
+                            isFavorite = album.songs.isNotEmpty() && album.songs.all { it.id in favoriteSongIds },
+                            showFavoriteButton = true,
+                            playlists = playlists,
+                            playlistSongsById = playlistSongsById,
+                            onOpen = { origin ->
+                                if (selectionModeActive) {
+                                    selectedAlbumIds = selectedAlbumIds.toggleSelection(album.id)
+                                } else {
+                                    onAlbumSelected(album, origin)
+                                }
+                            },
+                            onToggleFavorite = {
+                                onSetAlbumFavorite(
+                                    album.songs.map(Song::id),
+                                    album.songs.any { it.id !in favoriteSongIds },
+                                )
+                            },
+                            onAddToQueue = { onAddAlbumToQueue(album) },
+                            onAddToPlaylist = { playlistId -> onAddAlbumToPlaylist(playlistId, album) },
+                            onCreatePlaylist = onCreatePlaylist,
+                            onDeleteAlbum = { onDeleteAlbumFromDevice(album) },
+                            onLongPress = {
+                                showSortOptions = false
+                                selectedAlbumIds = selectedAlbumIds + album.id
+                            },
+                        )
+                    }
+                    if (
+                        item.revealIndex != sortedAlbums.lastIndex &&
+                        displayItems.getOrNull(displayIndex + 1) !is AlbumCollectionDisplayItem.MonthHeader
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DividerLine(
+                                modifier = Modifier.fillMaxWidth(0.9f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        }
+        @Composable
+        fun AlbumGridContent() {
+            val dense = layoutMode == AlbumLayoutMode.DenseGrid
+            LazyVerticalGrid(
+                state = gridState,
+                overscrollEffect = null,
+                columns = if (dense) denseAlbumGridCells else albumGridCells,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .ensureSingleItemRubberBand(gridState),
+                contentPadding = PaddingValues(
+                    start = if (dense) 6.dp else 20.dp,
+                    top = topPadding + selectionTopInset + 8.dp,
+                    end = if (dense) 6.dp else 20.dp,
+                    bottom = bottomPadding + 12.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(if (dense) 2.dp else 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (dense) 2.dp else 16.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().then(if (dense) Modifier.padding(horizontal = 14.dp) else Modifier),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AlbumSortControl(
+                            selected = sortMode,
+                            expanded = showSortOptions,
+                            onToggleExpanded = { showSortOptions = !showSortOptions },
+                            onSelect = { selectedMode ->
+                                onSortModeChanged(selectedMode)
+                                showSortOptions = false
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(11.dp))
+                        LibraryModeToggle(
+                            layoutMode = layoutMode,
+                            onLayoutModeChanged = onLayoutModeChanged,
+                        )
+                    }
+                    if (dense) Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                albumGridItems(
+                    displayItems, motionSpecs, revealRegistry, removingAlbumIds, selectionModeActive,
+                    selectedAlbumIds, dense,
+                    onOpen = { album, origin ->
+                        if (selectionModeActive) selectedAlbumIds = selectedAlbumIds.toggleSelection(album.id)
+                        else onAlbumSelected(album, origin)
+                    },
+                    onLongPress = { album ->
+                        showSortOptions = false
+                        selectedAlbumIds = selectedAlbumIds + album.id
+                    },
+                )
+            }
+            FastScrollbar(
+                state = gridState,
+                topInset = topPadding + selectionTopInset + 16.dp,
+                bottomInset = bottomPadding + 16.dp,
+            )
+        }
+        @Composable
+        fun AlbumListContent() {
+            LazyColumn(
+                state = listState,
+                overscrollEffect = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .ensureSingleItemRubberBand(listState),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    top = topPadding + selectionTopInset + 8.dp,
+                    end = 20.dp,
+                    bottom = bottomPadding + 12.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AlbumSortControl(
+                            selected = sortMode,
+                            expanded = showSortOptions,
+                            onToggleExpanded = { showSortOptions = !showSortOptions },
+                            onSelect = { selectedMode ->
+                                onSortModeChanged(selectedMode)
+                                showSortOptions = false
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        LibraryModeToggle(
+                            layoutMode = layoutMode,
+                            onLayoutModeChanged = onLayoutModeChanged,
+                        )
+                    }
+                }
+
+                compactAlbumItems()
+            }
+            FastScrollbar(
+                state = listState,
+                topInset = topPadding + selectionTopInset + 16.dp,
+                bottomInset = bottomPadding + 16.dp,
+            )
+        }
         when (layoutMode) {
-            AlbumLayoutMode.Grid -> {
-                LazyVerticalGrid(
-                    state = gridState,
-                    overscrollEffect = null,
-                    columns = albumGridCells,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .ensureSingleItemRubberBand(gridState),
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        top = topPadding + selectionTopInset + 8.dp,
-                        end = 20.dp,
-                        bottom = bottomPadding + 12.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AlbumSortControl(
-                                selected = sortMode,
-                                expanded = showSortOptions,
-                                onToggleExpanded = { showSortOptions = !showSortOptions },
-                                onSelect = { selectedMode ->
-                                    onSortModeChanged(selectedMode)
-                                    showSortOptions = false
-                                },
-                            )
-                            Spacer(modifier = Modifier.width(11.dp))
-                            LibraryModeToggle(
-                                layoutMode = layoutMode,
-                                onLayoutModeChanged = onLayoutModeChanged,
-                            )
-                        }
-                    }
-
-                    itemsIndexed(
-                        items = displayItems,
-                        key = { _, item ->
-                            when (item) {
-                                is AlbumCollectionDisplayItem.MonthHeader -> "month:${item.month}"
-                                is AlbumCollectionDisplayItem.AlbumItem -> "album:${item.album.id}"
-                            }
-                        },
-                        contentType = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else "album_grid_card"
-                        },
-                        span = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
-                        },
-                    ) { _, item ->
-                        when (item) {
-                            is AlbumCollectionDisplayItem.MonthHeader -> AlbumMonthSeparator(
-                                month = item.month,
-                                modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
-                            )
-                            is AlbumCollectionDisplayItem.AlbumItem -> {
-                                val album = item.album
-                                AlbumGridCard(
-                                    album = album,
-                                    modifier = Modifier
-                                        .animateItem(placementSpec = motionSpecs.listPlacement())
-                                        .elovaireListReveal(
-                                            itemKey = album.id,
-                                            index = item.revealIndex,
-                                            registry = revealRegistry,
-                                        )
-                                        .libraryRemovalAnimation(album.id in removingAlbumIds),
-                                    selectionMode = selectionModeActive,
-                                    selected = album.id in selectedAlbumIds,
-                                    enableSharedTransition = !selectionModeActive,
-                                    onOpen = { origin ->
-                                        if (selectionModeActive) {
-                                            selectedAlbumIds = selectedAlbumIds.toggleSelection(album.id)
-                                        } else {
-                                            onAlbumSelected(album, origin)
-                                        }
-                                    },
-                                    onLongPress = {
-                                        showSortOptions = false
-                                        selectedAlbumIds = selectedAlbumIds + album.id
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                FastScrollbar(
-                    state = gridState,
-                    topInset = topPadding + selectionTopInset + 16.dp,
-                    bottomInset = bottomPadding + 16.dp,
-                )
-            }
-
-            AlbumLayoutMode.DenseGrid -> {
-                LazyVerticalGrid(
-                    state = gridState,
-                    overscrollEffect = null,
-                    columns = denseAlbumGridCells,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .ensureSingleItemRubberBand(gridState),
-                    contentPadding = PaddingValues(
-                        start = 6.dp,
-                        top = topPadding + selectionTopInset + 8.dp,
-                        end = 6.dp,
-                        bottom = bottomPadding + 12.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AlbumSortControl(
-                                selected = sortMode,
-                                expanded = showSortOptions,
-                                onToggleExpanded = { showSortOptions = !showSortOptions },
-                                onSelect = { selectedMode ->
-                                    onSortModeChanged(selectedMode)
-                                    showSortOptions = false
-                                },
-                            )
-                            Spacer(modifier = Modifier.width(11.dp))
-                            LibraryModeToggle(
-                                layoutMode = layoutMode,
-                                onLayoutModeChanged = onLayoutModeChanged,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                    }
-
-                    itemsIndexed(
-                        items = displayItems,
-                        key = { _, item ->
-                            when (item) {
-                                is AlbumCollectionDisplayItem.MonthHeader -> "month:${item.month}"
-                                is AlbumCollectionDisplayItem.AlbumItem -> "album:${item.album.id}"
-                            }
-                        },
-                        contentType = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else "album_grid_card"
-                        },
-                        span = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
-                        },
-                    ) { _, item ->
-                        when (item) {
-                            is AlbumCollectionDisplayItem.MonthHeader -> AlbumMonthSeparator(
-                                month = item.month,
-                                modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
-                            )
-                            is AlbumCollectionDisplayItem.AlbumItem -> {
-                                val album = item.album
-                                AlbumGridCard(
-                                    album = album,
-                                    modifier = Modifier
-                                        .animateItem(placementSpec = motionSpecs.listPlacement())
-                                        .elovaireListReveal(
-                                            itemKey = album.id,
-                                            index = item.revealIndex,
-                                            registry = revealRegistry,
-                                        )
-                                        .libraryRemovalAnimation(album.id in removingAlbumIds),
-                                    selectionMode = selectionModeActive,
-                                    selected = album.id in selectedAlbumIds,
-                                    showText = false,
-                                    artworkCornerRadius = 0.dp,
-                                    showArtworkGlow = false,
-                                    enableSharedTransition = !selectionModeActive,
-                                    onOpen = { origin ->
-                                        if (selectionModeActive) {
-                                            selectedAlbumIds = selectedAlbumIds.toggleSelection(album.id)
-                                        } else {
-                                            onAlbumSelected(album, origin)
-                                        }
-                                    },
-                                    onLongPress = {
-                                        showSortOptions = false
-                                        selectedAlbumIds = selectedAlbumIds + album.id
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                FastScrollbar(
-                    state = gridState,
-                    topInset = topPadding + selectionTopInset + 16.dp,
-                    bottomInset = bottomPadding + 16.dp,
-                )
-            }
-
-            AlbumLayoutMode.Compact -> {
-                LazyColumn(
-                    state = listState,
-                    overscrollEffect = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .ensureSingleItemRubberBand(listState),
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        top = topPadding + selectionTopInset + 8.dp,
-                        end = 20.dp,
-                        bottom = bottomPadding + 12.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AlbumSortControl(
-                                selected = sortMode,
-                                expanded = showSortOptions,
-                                onToggleExpanded = { showSortOptions = !showSortOptions },
-                                onSelect = { selectedMode ->
-                                    onSortModeChanged(selectedMode)
-                                    showSortOptions = false
-                                },
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            LibraryModeToggle(
-                                layoutMode = layoutMode,
-                                onLayoutModeChanged = onLayoutModeChanged,
-                            )
-                        }
-                    }
-
-                    itemsIndexed(
-                        items = displayItems,
-                        key = { _, item ->
-                            when (item) {
-                                is AlbumCollectionDisplayItem.MonthHeader -> "month:${item.month}"
-                                is AlbumCollectionDisplayItem.AlbumItem -> "album:${item.album.id}"
-                            }
-                        },
-                        contentType = { _, item ->
-                            if (item is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else "album_compact_row"
-                        },
-                    ) { displayIndex, item ->
-                        when (item) {
-                            is AlbumCollectionDisplayItem.MonthHeader -> AlbumMonthSeparator(
-                                month = item.month,
-                                modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
-                            )
-                            is AlbumCollectionDisplayItem.AlbumItem -> {
-                                val album = item.album
-                                Box(
-                                    modifier = Modifier
-                                        .animateItem(placementSpec = motionSpecs.listPlacement())
-                                        .elovaireListReveal(
-                                            itemKey = album.id,
-                                            index = item.revealIndex,
-                                            registry = revealRegistry,
-                                        )
-                                        .libraryRemovalAnimation(album.id in removingAlbumIds),
-                                ) {
-                                    CompactAlbumRow(
-                                        album = album,
-                                        selectionMode = selectionModeActive,
-                                        selected = album.id in selectedAlbumIds,
-                                        isFavorite = album.songs.isNotEmpty() && album.songs.all { it.id in favoriteSongIds },
-                                        showFavoriteButton = true,
-                                        playlists = playlists,
-                                        playlistSongsById = playlistSongsById,
-                                        onOpen = { origin ->
-                                            if (selectionModeActive) {
-                                                selectedAlbumIds = selectedAlbumIds.toggleSelection(album.id)
-                                            } else {
-                                                onAlbumSelected(album, origin)
-                                            }
-                                        },
-                                        onToggleFavorite = {
-                                            onSetAlbumFavorite(
-                                                album.songs.map(Song::id),
-                                                album.songs.any { it.id !in favoriteSongIds },
-                                            )
-                                        },
-                                        onAddToQueue = { onAddAlbumToQueue(album) },
-                                        onAddToPlaylist = { playlistId -> onAddAlbumToPlaylist(playlistId, album) },
-                                        onCreatePlaylist = onCreatePlaylist,
-                                        onDeleteAlbum = { onDeleteAlbumFromDevice(album) },
-                                        onLongPress = {
-                                            showSortOptions = false
-                                            selectedAlbumIds = selectedAlbumIds + album.id
-                                        },
-                                    )
-                                }
-                                if (
-                                    item.revealIndex != sortedAlbums.lastIndex &&
-                                    displayItems.getOrNull(displayIndex + 1) !is AlbumCollectionDisplayItem.MonthHeader
-                                ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        DividerLine(
-                                            modifier = Modifier.fillMaxWidth(0.9f),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                FastScrollbar(
-                    state = listState,
-                    topInset = topPadding + selectionTopInset + 16.dp,
-                    bottomInset = bottomPadding + 16.dp,
-                )
-            }
-
+            AlbumLayoutMode.Grid, AlbumLayoutMode.DenseGrid -> AlbumGridContent()
+            AlbumLayoutMode.Compact -> AlbumListContent()
         }
         }
         AnimatedVisibility(
@@ -1589,17 +1448,7 @@ internal fun AlbumCollectionContent(
                 hazeState = selectionHazeState,
                 onAddToPlaylist = { showPlaylistPicker = true },
                 onDelete = {
-                    onDeleteAlbumFromDevice(
-                        Album(
-                            id = -1L,
-                            title = "",
-                            artist = "",
-                            artUri = null,
-                            songCount = selectedAlbumSongs.size,
-                            durationMs = selectedAlbumSongs.sumDurationMs(),
-                            songs = selectedAlbumSongs,
-                        ),
-                    )
+                    onDeleteAlbumFromDevice(combinedSelectionAlbum(selectedAlbumSongs))
                     selectedAlbumIds = emptySet()
                 },
             )
@@ -1609,24 +1458,13 @@ internal fun AlbumCollectionContent(
     PlaylistSelectionDialog(
         visible = showPlaylistPicker && selectionModeActive,
         title = uiPhrase(language, UiPhrase.AddToPlaylist),
-        subtitle = when (selectedAlbums.size) {
-            1 -> localizedAlbumTitle(selectedAlbums.first().title, language)
-            else -> "${localizedSelectedCount(selectedAlbums.size, "album", language)} • ${localizedCountLabel(selectedAlbumSongs.size, "song", language)}"
-        },
+        subtitle = albumSelectionSubtitle(selectedAlbums, selectedAlbumSongs, language),
         playlists = playlists.filterNot { it.isSystem },
         playlistSongsById = playlistSongsById,
         onDismiss = { showPlaylistPicker = false },
         onPlaylistSelected = { playlistId ->
             val songs = selectedAlbums.flatMap(Album::songs).distinctBy(Song::id)
-            val combinedAlbum = Album(
-                id = -1L,
-                title = "",
-                artist = "",
-                artUri = null,
-                songCount = songs.size,
-                durationMs = songs.sumDurationMs(),
-                songs = songs,
-            )
+            val combinedAlbum = combinedSelectionAlbum(songs)
             val result = onAddAlbumToPlaylist(playlistId, combinedAlbum).await()
             if (result is PlaylistMutationResult.Success) {
                 showPlaylistPicker = false
@@ -1636,6 +1474,80 @@ internal fun AlbumCollectionContent(
         },
         onCreatePlaylist = onCreatePlaylist,
     )
+}
+
+private fun combinedSelectionAlbum(songs: List<Song>): Album = Album(
+    id = -1L,
+    title = "",
+    artist = "",
+    artUri = null,
+    songCount = songs.size,
+    durationMs = songs.sumDurationMs(),
+    songs = songs,
+)
+
+private fun albumSelectionSubtitle(albums: List<Album>, songs: List<Song>, language: AppLanguage): String =
+    when (albums.size) {
+        1 -> localizedAlbumTitle(albums.first().title, language)
+        else -> "${localizedSelectedCount(albums.size, "album", language)} • ${localizedCountLabel(songs.size, "song", language)}"
+    }
+
+internal fun AlbumCollectionDisplayItem.collectionKey(): String = when (this) {
+    is AlbumCollectionDisplayItem.MonthHeader -> "month:$month"
+    is AlbumCollectionDisplayItem.AlbumItem -> "album:${album.id}"
+}
+
+internal fun AlbumCollectionDisplayItem.collectionContentType(albumType: String): String =
+    if (this is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else albumType
+
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.albumGridItems(
+    displayItems: List<AlbumCollectionDisplayItem>,
+    motionSpecs: MotionSpecs,
+    revealRegistry: MotionRevealRegistry,
+    removingAlbumIds: Set<Long>,
+    selectionModeActive: Boolean,
+    selectedAlbumIds: Set<Long>,
+    dense: Boolean,
+    onOpen: (Album, ExpandOrigin) -> Unit,
+    onLongPress: (Album) -> Unit,
+) {
+    itemsIndexed(
+        items = displayItems,
+        key = { _, item -> item.collectionKey() },
+        contentType = { _, item -> item.collectionContentType("album_grid_card") },
+        span = { _, item ->
+            if (item is AlbumCollectionDisplayItem.MonthHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+        },
+    ) { _, item ->
+        when (item) {
+            is AlbumCollectionDisplayItem.MonthHeader -> AlbumMonthSeparator(
+                month = item.month,
+                modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
+            )
+            is AlbumCollectionDisplayItem.AlbumItem -> {
+                val album = item.album
+                AlbumGridCard(
+                    album = album,
+                    modifier = Modifier
+                        .animateItem(placementSpec = motionSpecs.listPlacement())
+                        .elovaireListReveal(
+                            itemKey = album.id,
+                            index = item.revealIndex,
+                            registry = revealRegistry,
+                        )
+                        .libraryRemovalAnimation(album.id in removingAlbumIds),
+                    selectionMode = selectionModeActive,
+                    selected = album.id in selectedAlbumIds,
+                    showText = !dense,
+                    artworkCornerRadius = if (dense) 0.dp else ElovaireRadii.artwork,
+                    showArtworkGlow = !dense,
+                    enableSharedTransition = !selectionModeActive,
+                    onOpen = { origin -> onOpen(album, origin) },
+                    onLongPress = { onLongPress(album) },
+                )
+            }
+        }
+    }
 }
 
 @Composable

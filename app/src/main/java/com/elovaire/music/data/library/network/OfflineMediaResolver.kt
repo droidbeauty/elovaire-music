@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import android.database.sqlite.SQLiteException
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
+import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,22 +32,8 @@ internal class OfflineMediaResolver(
                 val credentialGeneration = credentials.generation(source.credentialKey)
                 val itemKey = OfflineMediaIdentity.itemKey(source, path)
                 val media = dao.playableMedia(itemKey) ?: return@withContext null
-                if (media.sourceId != sourceId || media.sourceScope != OfflineMediaIdentity.sourceScope(source) ||
-                    media.relativePath != path) return@withContext null
-                val credential = credentials.read(source.id, source.credentialKey) as? NetworkCredentialReadResult.Available
-                    ?: return@withContext null
-                if (credential.credentials.username.trim() != source.username.trim()) return@withContext null
-                val hash = media.sha256?.decodeOfflineSha256() ?: run {
-                    onUnavailableFile(IOException("Offline snapshot metadata is invalid"))
-                    return@withContext null
-                }
-                val size = media.sizeBytes?.takeIf { it >= 0L } ?: run {
-                    onUnavailableFile(IOException("Offline snapshot metadata is invalid"))
-                    return@withContext null
-                }
-                val name = media.fileName ?: return@withContext null
-                val revisionKey = media.revisionKey ?: return@withContext null
-                if (expectedRevisionKey != null && revisionKey != expectedRevisionKey) return@withContext null
+                if (!permitsOfflineRead(media, source, sourceId, path)) return@withContext null
+                val metadata = snapshotMetadata(media, expectedRevisionKey) ?: return@withContext null
                 val context = coroutineContext
                 val checkCurrent = {
                     if (!sources.isCurrent(source, sourceGeneration) ||
@@ -54,14 +41,16 @@ internal class OfflineMediaResolver(
                 }
                 checkCurrent()
                 val lease = try {
-                    files.readLease(name)
+                    files.readLease(metadata.name)
                 } catch (failure: IllegalArgumentException) {
                     onUnavailableFile(failure)
                     null
                 } ?: return@withContext null
                 var handedOff = false
                 try {
-                    val handle = files.openVerified(name, size, hash, position, length, checkCurrent) { context.ensureActive() }
+                    val handle = files.openVerified(metadata.name, metadata.size, metadata.hash, position, length, checkCurrent) {
+                        context.ensureActive()
+                    }
                     try {
                         context.ensureActive()
                         checkCurrent()
@@ -69,7 +58,7 @@ internal class OfflineMediaResolver(
                             handle.close()
                             null
                         } else {
-                            OfflineResolvedRead(handle, revisionKey, lease).also {
+                            OfflineResolvedRead(handle, metadata.revisionKey, lease).also {
                                 handoff.set(it)
                                 handedOff = true
                             }
@@ -105,7 +94,42 @@ internal class OfflineMediaResolver(
             throw failure
         }
     }
+
+    private fun permitsOfflineRead(
+        media: OfflineMediaEntity,
+        source: NetworkLibrarySource,
+        sourceId: String,
+        path: String,
+    ): Boolean {
+        if (media.sourceId != sourceId || media.sourceScope != OfflineMediaIdentity.sourceScope(source) ||
+            media.relativePath != path) return false
+        val credential = credentials.read(source.id, source.credentialKey) as? NetworkCredentialReadResult.Available
+            ?: return false
+        return credential.credentials.username.trim() == source.username.trim()
+    }
+
+    private fun snapshotMetadata(media: OfflineMediaEntity, expectedRevisionKey: String?): OfflineSnapshotMetadata? {
+        val hash = media.sha256?.decodeOfflineSha256() ?: run {
+            onUnavailableFile(IOException("Offline snapshot metadata is invalid"))
+            return null
+        }
+        val size = media.sizeBytes?.takeIf { it >= 0L } ?: run {
+            onUnavailableFile(IOException("Offline snapshot metadata is invalid"))
+            return null
+        }
+        val name = media.fileName ?: return null
+        val revisionKey = media.revisionKey ?: return null
+        if (expectedRevisionKey != null && revisionKey != expectedRevisionKey) return null
+        return OfflineSnapshotMetadata(hash, size, name, revisionKey)
+    }
 }
+
+private class OfflineSnapshotMetadata(
+    val hash: ByteArray,
+    val size: Long,
+    val name: String,
+    val revisionKey: String,
+)
 
 internal class OfflineResolvedRead(
     private val handle: OfflineFileHandle,

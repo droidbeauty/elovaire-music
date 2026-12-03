@@ -11,6 +11,14 @@ import kotlinx.coroutines.flow.Flow
 
 internal data class OfflinePublishResult(val published: Boolean, val previousFileName: String?)
 internal data class OfflinePinRemovalResult(val removed: Boolean, val cleanupRequestId: String?)
+internal data class OfflineCollectionQueueItem(val media: OfflineMediaEntity, val requestId: String)
+internal data class OfflineCollectionOwner(val ownerKind: String, val ownerId: String)
+internal data class OfflineCollectionRecord(
+    val pinned: Int,
+    val completed: Int,
+    val active: Int,
+    val needsAttention: Int,
+)
 
 internal data class OfflineTrackRecord(
     @Embedded val media: OfflineMediaEntity,
@@ -45,9 +53,57 @@ internal interface OfflineDownloadDao {
 
     @Query("SELECT * FROM offline_downloads WHERE itemKey > :afterItemKey " +
         "AND state IN ('Queued', 'Downloading', 'RetryableFailure') " +
-        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey) " +
+        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey " +
+        "AND p.ownerKind NOT IN ('album', 'playlist')) " +
         "ORDER BY itemKey LIMIT 128")
     suspend fun pendingDownloads(afterItemKey: String): List<OfflineDownloadEntity>
+
+    @Query("SELECT * FROM offline_downloads d WHERE d.itemKey > :afterItemKey " +
+        "AND ((:retryable = 1 AND d.state = 'RetryableFailure') OR " +
+        "(:retryable = 0 AND d.state IN ('Queued', 'Downloading'))) " +
+        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = d.itemKey " +
+        "AND p.ownerKind = :ownerKind AND p.ownerId = :ownerId) ORDER BY d.itemKey LIMIT 128")
+    suspend fun pendingCollectionDownloads(
+        ownerKind: String, ownerId: String, afterItemKey: String, retryable: Boolean,
+    ): List<OfflineDownloadEntity>
+
+    @Query("SELECT DISTINCT p.ownerKind, p.ownerId FROM offline_pins p JOIN offline_downloads d ON d.itemKey = p.itemKey " +
+        "WHERE p.ownerKind IN ('album', 'playlist') AND d.state IN ('Queued', 'Downloading', 'RetryableFailure') " +
+        "AND (p.ownerKind > :afterKind OR (p.ownerKind = :afterKind AND p.ownerId > :afterId)) " +
+        "ORDER BY p.ownerKind, p.ownerId LIMIT 128")
+    suspend fun pendingCollectionOwners(afterKind: String, afterId: String): List<OfflineCollectionOwner>
+
+    @Query("SELECT COUNT(*) AS pinned, " +
+        "COALESCE(SUM(CASE WHEN d.state = 'Complete' THEN 1 ELSE 0 END), 0) AS completed, " +
+        "COALESCE(SUM(CASE WHEN d.state IN ('Queued', 'Downloading', 'RetryableFailure') THEN 1 ELSE 0 END), 0) AS active, " +
+        "COALESCE(SUM(CASE WHEN d.state IS NULL OR d.state NOT IN " +
+        "('Complete', 'Queued', 'Downloading', 'RetryableFailure') THEN 1 ELSE 0 END), 0) AS needsAttention " +
+        "FROM offline_pins p LEFT JOIN offline_downloads d ON d.itemKey = p.itemKey " +
+        "WHERE p.ownerKind = :ownerKind AND p.ownerId = :ownerId")
+    fun observeCollection(ownerKind: String, ownerId: String): Flow<OfflineCollectionRecord>
+
+    @Query("UPDATE offline_downloads SET state = 'Removing' WHERE itemKey IN " +
+        "(SELECT itemKey FROM offline_pins WHERE ownerKind = :ownerKind AND ownerId = :ownerId) " +
+        "AND NOT EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey " +
+        "AND (p.ownerKind != :ownerKind OR p.ownerId != :ownerId))")
+    suspend fun markCollectionOnlyItemsRemoving(ownerKind: String, ownerId: String): Int
+
+    @Query("DELETE FROM offline_pins WHERE ownerKind = :ownerKind AND ownerId = :ownerId")
+    suspend fun deleteCollectionPins(ownerKind: String, ownerId: String): Int
+
+    /** Remove this ownership atomically, retaining items still pinned by another owner. */
+    @Transaction
+    suspend fun removeCollection(ownerKind: String, ownerId: String): Int {
+        require(ownerKind in setOf("album", "playlist") && ownerId.isNotBlank())
+        markCollectionOnlyItemsRemoving(ownerKind, ownerId)
+        return deleteCollectionPins(ownerKind, ownerId)
+    }
+
+    @Query("UPDATE offline_downloads SET requestId = :requestId, state = 'Queued', failureKind = NULL " +
+        "WHERE state IN ('Paused', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed') " +
+        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey " +
+        "AND p.ownerKind = :ownerKind AND p.ownerId = :ownerId)")
+    suspend fun queueCollectionRetries(ownerKind: String, ownerId: String, requestId: String): Int
 
     @Query("SELECT * FROM offline_downloads WHERE itemKey > :afterItemKey AND state = 'Removing' " +
         "ORDER BY itemKey LIMIT 128")
@@ -72,6 +128,10 @@ internal interface OfflineDownloadDao {
     @Query("SELECT COUNT(*) FROM offline_pins WHERE itemKey = :itemKey")
     suspend fun pinCount(itemKey: String): Int
 
+    @Query("SELECT EXISTS(SELECT 1 FROM offline_pins WHERE itemKey = :itemKey " +
+        "AND ownerKind NOT IN ('album', 'playlist'))")
+    suspend fun hasNonCollectionPin(itemKey: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedia(media: OfflineMediaEntity): Long
 
@@ -94,6 +154,16 @@ internal interface OfflineDownloadDao {
         "AND EXISTS (SELECT 1 FROM offline_pins WHERE itemKey = :itemKey)")
     suspend fun queueRefresh(itemKey: String, requestId: String): Int
 
+    /** A stale integrity check must never demote a newer or already-refreshing snapshot. */
+    @Query("UPDATE offline_downloads SET state = 'Failed', failureKind = 'SnapshotUnavailable' " +
+        "WHERE itemKey = :itemKey AND state = 'Complete' AND EXISTS " +
+        "(SELECT 1 FROM offline_media m WHERE m.itemKey = :itemKey AND m.fileName = :fileName " +
+        "AND m.sizeBytes = :sizeBytes AND m.sha256 = :sha256 AND m.revisionKey = :revisionKey) " +
+        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = :itemKey)")
+    suspend fun markSnapshotUnavailable(
+        itemKey: String, fileName: String, sizeBytes: Long, sha256: String, revisionKey: String,
+    ): Int
+
     @Query("SELECT stageName FROM offline_downloads WHERE stageName IN (:stageNames) " +
         "UNION ALL SELECT fileName FROM offline_media WHERE fileName IN (:mediaNames)")
     suspend fun referencedOfflineFiles(stageNames: List<String>, mediaNames: List<String>): List<String>
@@ -114,6 +184,15 @@ internal interface OfflineDownloadDao {
         insertDownload(OfflineDownloadEntity(media.itemKey, requestId, OfflineDownloadState.Queued.name))
         if (download(media.itemKey)?.state == OfflineDownloadState.Removing.name) {
             check(requeueIfRemoving(media.itemKey, requestId) == 1) { "Offline request identity must be renewed" }
+        }
+    }
+
+    /** Persist the entire requested membership before any transfer is scheduled. */
+    @Transaction
+    suspend fun enqueueCollection(items: List<OfflineCollectionQueueItem>, ownerKind: String, ownerId: String) {
+        require(items.isNotEmpty() && ownerKind in setOf("album", "playlist") && ownerId.isNotBlank())
+        items.forEach { item ->
+            enqueue(item.media, OfflinePinEntity(item.media.itemKey, ownerKind, ownerId), item.requestId)
         }
     }
 

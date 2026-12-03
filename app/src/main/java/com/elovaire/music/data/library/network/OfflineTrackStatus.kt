@@ -130,7 +130,11 @@ internal class OfflineTrackStatusReader(
                 when {
                     credentials.generation(source.credentialKey) != generation -> OfflineSnapshotAvailability.AuthorizationUnavailable
                     valid -> OfflineSnapshotAvailability.Verified
-                    else -> OfflineSnapshotAvailability.MissingOrCorrupt
+                    else -> {
+                        context.ensureActive()
+                        dao.markSnapshotUnavailable(media.itemKey, name, size, checkNotNull(media.sha256), media.revisionKey)
+                        OfflineSnapshotAvailability.MissingOrCorrupt
+                    }
                 }
             }
         }

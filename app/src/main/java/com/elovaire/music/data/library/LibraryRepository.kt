@@ -766,6 +766,16 @@ internal class LibraryRepository internal constructor(
         attempt: LibraryScanAttempt,
         prepared: PreparedLibrarySnapshot,
     ) {
+        if (scanResult.continuationNetworkSourceIds.isNotEmpty()) {
+            refreshRequests.enqueue(
+                LibraryRefreshRequest(
+                    enrichMetadata = false,
+                    targetedSafTreeIds = emptySet(),
+                    targetedNetworkSourceIds = scanResult.continuationNetworkSourceIds,
+                    reuseLocalState = true,
+                ),
+            )
+        }
         val retrySafProviderLoading =
             scanResult.retryableSafTreeIds.isNotEmpty() &&
                 attempt.request.safProviderRetryAttempt < MAX_SAF_PROVIDER_LOADING_RETRIES
@@ -778,7 +788,7 @@ internal class LibraryRepository internal constructor(
                     safProviderRetryAttempt = attempt.request.safProviderRetryAttempt + 1,
                 ),
             )
-        } else if (prepared.needsMetadata) {
+        } else if (prepared.needsMetadata && scanResult.continuationNetworkSourceIds.isEmpty()) {
             refreshRequests.enqueue(enrichMetadata = true)
         }
     }

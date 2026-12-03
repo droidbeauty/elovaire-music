@@ -22,6 +22,7 @@ import elovaire.music.droidbeauty.app.data.library.network.remoteIoFailureKind
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
+import java.io.Closeable
 import kotlinx.coroutines.runBlocking
 
 /** Routes only Elovaire's network URI scheme to the protocol adapters. */
@@ -78,6 +79,86 @@ private class RoutingDataSource(
             ?: throw IOException("Network media source is missing its source identity")
         val path = NetworkResourceUri.path(dataSpec.uri)
             ?: throw IOException("Network media source is missing its path")
+        openOffline(dataSpec, sourceId, path)?.let { return it }
+        transferInitializing(dataSpec)
+        val handle = try {
+            registryProvider().openBlocking(
+                sourceId = sourceId,
+                path = path,
+                position = dataSpec.position,
+                length = dataSpec.length,
+                purpose = NetworkReadPurpose.Playback,
+                expectedIdentity = readIdentity,
+            )
+        } catch (failure: IOException) {
+            throw failure.asNetworkDataSourceException()
+        }
+        if (readIdentity == null) readIdentity = handle.readIdentity
+        if (handle.readIdentity == null) unverifiedRemoteOpened = true
+        networkBytesRemaining = handle.length
+        networkStartPosition = dataSpec.position
+        networkSourceId = sourceId
+        networkPath = path
+        openNetworkCache(dataSpec, sourceId, path, handle)
+        transferStarted(dataSpec)
+        networkTransferStarted = true
+        return handle.length ?: C_LENGTH_UNKNOWN
+    }
+
+    private fun openNetworkCache(
+        dataSpec: DataSpec, sourceId: String, path: String, handle: NetworkReadHandle,
+    ) {
+        val identity = handle.readIdentity
+        var acquired = false
+        val cacheLease = Closeable { if (!acquired) handle.close() }.use {
+            val lease = if (identity != null && handle.length != null && handle.length > 0L && dataSpec.uriPositionOffset == 0L) {
+                cacheProvider()?.acquire(sourceId)
+            } else null
+            acquired = true
+            lease
+        }
+        if (cacheLease == null || identity == null) {
+            networkHandle = handle
+        } else {
+            val cached = try {
+                NetworkCachedRead(cacheLease, registryProvider(), sourceId, path, identity, dataSpec, handle) {
+                    bytesTransferred(it)
+                }
+            } catch (failure: Throwable) {
+                try {
+                    handle.close()
+                } catch (closeFailure: Throwable) {
+                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+                } finally {
+                    cacheLease.close()
+                }
+                throw failure
+            }
+            try {
+                cached.open()
+                cachedRead = cached
+            } catch (failure: Throwable) {
+                try {
+                    cached.close()
+                } catch (closeFailure: Throwable) {
+                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+                }
+                if (failure !is IOException) throw failure
+                if (!isNetworkCacheFailure(failure)) {
+                    throw failure.asNetworkDataSourceException()
+                }
+                networkHandle = try {
+                    registryProvider().openBlocking(sourceId, path, dataSpec.position, dataSpec.length,
+                        NetworkReadPurpose.Playback, expectedIdentity = identity)
+                } catch (reopenFailure: IOException) {
+                    if (reopenFailure !== failure) reopenFailure.addSuppressed(failure)
+                    throw reopenFailure.asNetworkDataSourceException()
+                }
+            }
+        }
+    }
+
+    private fun openOffline(dataSpec: DataSpec, sourceId: String, path: String): Long? {
         val offline = if (!unverifiedRemoteOpened) {
             offlineResolverProvider()?.let { resolver ->
                 try {
@@ -110,82 +191,7 @@ private class RoutingDataSource(
             throw DataSourceException(NetworkRemoteIoException(RemoteIoFailureKind.Protocol,
                 "Offline media snapshot is unavailable"), PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
         }
-        transferInitializing(dataSpec)
-        val handle = try {
-            registryProvider().openBlocking(
-                sourceId = sourceId,
-                path = path,
-                position = dataSpec.position,
-                length = dataSpec.length,
-                purpose = NetworkReadPurpose.Playback,
-                expectedIdentity = readIdentity,
-            )
-        } catch (failure: IOException) {
-            val remoteFailure = failure.asNetworkPlaybackFailure()
-            throw DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())
-        }
-        if (readIdentity == null) readIdentity = handle.readIdentity
-        if (handle.readIdentity == null) unverifiedRemoteOpened = true
-        networkBytesRemaining = handle.length
-        networkStartPosition = dataSpec.position
-        networkSourceId = sourceId
-        networkPath = path
-        val identity = handle.readIdentity
-        val cacheLease = try {
-            if (identity != null && handle.length != null && handle.length > 0L && dataSpec.uriPositionOffset == 0L) {
-                cacheProvider()?.acquire(sourceId)
-            } else null
-        } catch (failure: Throwable) {
-            try {
-                handle.close()
-            } catch (closeFailure: Throwable) {
-                if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-            }
-            throw failure
-        }
-        if (cacheLease == null || identity == null) {
-            networkHandle = handle
-        } else {
-            val cached = try {
-                NetworkCachedRead(cacheLease, registryProvider(), sourceId, path, identity, dataSpec, handle) {
-                    bytesTransferred(it)
-                }
-            } catch (failure: Throwable) {
-                try {
-                    handle.close()
-                } catch (closeFailure: Throwable) {
-                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-                } finally {
-                    cacheLease.close()
-                }
-                throw failure
-            }
-            try {
-                cached.open()
-                cachedRead = cached
-            } catch (failure: Throwable) {
-                try {
-                    cached.close()
-                } catch (closeFailure: Throwable) {
-                    if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-                }
-                if (failure !is IOException) throw failure
-                if (!isNetworkCacheFailure(failure)) {
-                    val remoteFailure = failure.asNetworkPlaybackFailure()
-                    throw DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())
-                }
-                networkHandle = try {
-                    registryProvider().openBlocking(sourceId, path, dataSpec.position, dataSpec.length,
-                        NetworkReadPurpose.Playback, expectedIdentity = identity)
-                } catch (reopenFailure: IOException) {
-                    val remoteFailure = reopenFailure.asNetworkPlaybackFailure()
-                    throw DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())
-                }
-            }
-        }
-        transferStarted(dataSpec)
-        networkTransferStarted = true
-        return handle.length ?: C_LENGTH_UNKNOWN
+        return null
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -203,8 +209,7 @@ private class RoutingDataSource(
                 }
             } catch (failure: IOException) {
                 if (!isNetworkCacheFailure(failure)) {
-                    val remoteFailure = failure.asNetworkPlaybackFailure()
-                    throw DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())
+                    throw failure.asNetworkDataSourceException()
                 }
                 try {
                     cached.close()
@@ -219,8 +224,8 @@ private class RoutingDataSource(
                     registryProvider().openBlocking(source, path, Math.addExact(networkStartPosition, networkBytesConsumed),
                         networkBytesRemaining ?: -1L, NetworkReadPurpose.Playback, expectedIdentity = identity)
                 } catch (reopenFailure: IOException) {
-                    val remoteFailure = reopenFailure.asNetworkPlaybackFailure()
-                    throw DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())
+                    if (reopenFailure !== failure) reopenFailure.addSuppressed(failure)
+                    throw reopenFailure.asNetworkDataSourceException()
                 }
                 return read(buffer, offset, length)
             }
@@ -327,6 +332,11 @@ private fun NetworkRemoteIoException.media3ErrorCode(): Int = when (kind) {
     RemoteIoFailureKind.Interrupted,
     RemoteIoFailureKind.Unknown,
     -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+}
+
+private fun IOException.asNetworkDataSourceException(): DataSourceException {
+    val remoteFailure = asNetworkPlaybackFailure()
+    return DataSourceException(remoteFailure, remoteFailure.media3ErrorCode())
 }
 
 private fun IOException.asNetworkPlaybackFailure(): NetworkRemoteIoException =

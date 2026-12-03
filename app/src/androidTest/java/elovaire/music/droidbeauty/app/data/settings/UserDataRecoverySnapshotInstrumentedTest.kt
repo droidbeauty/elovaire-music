@@ -1,0 +1,61 @@
+package elovaire.music.droidbeauty.app.data.settings
+
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.core.AppClock
+import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
+import elovaire.music.droidbeauty.app.domain.model.Playlist
+import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
+import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class UserDataRecoverySnapshotInstrumentedTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun userDataRecoverySnapshotRoundTripsAndRejectsCorruption() {
+        val fileName = "user_data_recovery_test_${java.util.UUID.randomUUID()}.json"
+        val file = context.filesDir.resolve(fileName)
+        file.delete()
+        file.resolveSibling("${file.name}.bak").delete()
+        val recovery = UserDataRecoverySnapshot(context, FixedClock, fileName)
+        val expected = UserDataSnapshot(
+            playlists = listOf(Playlist(41L, "Saved", listOf(11L, -22L))),
+            favoriteSongIds = listOf(11L, -22L),
+            songPlayCounts = mapOf(11L to 3, -22L to 2),
+            albumPlayCounts = mapOf(7L to 4, -70L to 1),
+            recentSongIds = listOf(-22L, 11L),
+            recentAlbumIds = listOf(-70L, 7L),
+            lastPlayedCollectionKind = PlaybackCollectionKind.Album,
+            lastPlayedCollectionId = -70L,
+            searchHistory = listOf(
+                SearchHistoryEntry(
+                    key = "album:-70",
+                    kind = SearchHistoryKind.Album,
+                    title = "Saved",
+                    subtitle = "Artist",
+                    artUri = Uri.parse("content://art/-70"),
+                    albumId = -70L,
+                    query = "saved",
+                ),
+            ),
+        )
+
+        assertEquals(null, recovery.read())
+        recovery.write(expected)
+        assertEquals(expected, recovery.read())
+
+        file.writeText(file.readText().replace("\"checksum\":\"", "\"checksum\":\"broken"))
+        assertEquals(null, recovery.read())
+        file.delete()
+    }
+
+    private object FixedClock : AppClock {
+        override fun wallTimeMs(): Long = 1_000L
+        override fun elapsedTimeMs(): Long = 500L
+    }
+}

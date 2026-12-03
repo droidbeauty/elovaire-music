@@ -19,6 +19,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
@@ -36,6 +37,7 @@ internal class WebDavNetworkFileSystem(
         url.openConnection() as? HttpURLConnection ?: throw IOException("Unsupported WebDAV connection")
     },
 ) : NetworkFileSystem {
+    override val supportsDirectoryListing: Boolean get() = true
     private val activeConnections = ConcurrentHashMap<HttpURLConnection, String>()
     private val activePropFindCalls = ConcurrentHashMap<Call, String>()
     private val released = AtomicBoolean(false)
@@ -83,16 +85,22 @@ internal class WebDavNetworkFileSystem(
                 incompleteReason = "directory-budget"
                 break
             }
-            val directoryEntries = propFind(source, credentials, normalized, depth = 1)
-            requireWebDavDirectory(directoryEntries, normalized)
-            directoryEntries.forEach { entry ->
-                if (entry.path == normalized) return@forEach
+            val directoryEntries = try {
+                listDirectoryBlocking(source, credentials, normalized)
+            } catch (failure: IOException) {
+                // A failed child does not invalidate already confirmed siblings, but it can
+                // never establish that missing paths were deleted.
+                if (results.isEmpty() || Thread.currentThread().isInterrupted) throw failure
+                return NetworkListingResult.Incomplete(results, "directory-failure", failure)
+            }
+            directoryEntries.forEach { child ->
+                val entry = child.entry
                 if (results.size >= maxEntries) {
                     incompleteReason = "entry-budget"
                     return@forEach
                 }
                 results += entry
-                if (entry.isDirectory) {
+                if (child.canDescend) {
                     if (depth < maxDepth) {
                         pending.addLast(entry.path to depth + 1)
                     } else {
@@ -101,9 +109,28 @@ internal class WebDavNetworkFileSystem(
                 }
             }
         }
-        if (results.size >= maxEntries) incompleteReason = incompleteReason ?: "entry-budget"
+        if (results.size >= maxEntries && pending.isNotEmpty()) incompleteReason = incompleteReason ?: "entry-budget"
         return incompleteReason?.let { NetworkListingResult.Incomplete(results, it) }
             ?: NetworkListingResult.Complete(results)
+    }
+
+    override fun listDirectoryBlocking(
+        source: NetworkLibrarySource,
+        credentials: NetworkCredentials,
+        directory: String,
+    ): List<NetworkDirectoryChild> {
+        checkNotReleased()
+        val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath)
+            ?: throw IOException("Invalid WebDAV root path")
+        val normalized = NetworkPathPolicy.validateRelativePath(directory)
+            ?: throw IOException("Invalid WebDAV directory path")
+        if (root.isNotEmpty() && normalized != root && !normalized.startsWith("$root/")) {
+            throw IOException("WebDAV directory is outside the configured root")
+        }
+        val entries = propFind(source, credentials, normalized, depth = 1)
+        requireWebDavDirectory(entries, normalized)
+        return entries.asSequence().filter { it.path != normalized }
+            .map { NetworkDirectoryChild(it, canDescend = it.isDirectory) }.toList()
     }
 
     override fun openBlocking(
@@ -152,42 +179,16 @@ internal class WebDavNetworkFileSystem(
             if (released.get()) throw IllegalStateException("WebDAV file system is released")
             val status = connection.responseCode
             if (status == HTTP_RANGE_NOT_SATISFIABLE) {
-                if (expected != null) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
-                val totalLength = parseUnsatisfiedContentRange(connection.getHeaderField("Content-Range"))
-                disconnect(connection)
-                if (totalLength != null && position == totalLength) {
-                    return NetworkReadHandle(
-                        input = ByteArrayInputStream(ByteArray(0)),
-                        length = 0L,
-                        closeHandle = {},
-                    )
-                }
-                if (totalLength != null && position > totalLength) {
-                    throw NetworkRangeException("WebDAV read position is outside the file")
-                }
-                throw IOException("WebDAV media range is not satisfiable")
+                return handleUnsatisfiedRange(connection, expected, position)
             }
-            if (status !in 200..299) throw WebDavHttpException(status, connection.getHeaderField("Retry-After"))
-            val encoding = connection.getHeaderField("Content-Encoding")?.trim()
-            if (!encoding.isNullOrEmpty() && !encoding.equals("identity", ignoreCase = true)) {
-                throw IOException("WebDAV media response used an unsupported content encoding")
-            }
+            requireIdentityResponse(connection, status)
             val responseLength = connection.contentLengthLong.takeIf { it >= 0L }
             val handleLength: Long?
             val totalLength: Long?
             when (status) {
                 HttpURLConnection.HTTP_PARTIAL -> {
-                    val contentRange = parseWebDavContentRange(connection.getHeaderField("Content-Range"))
-                    val rangeLength = contentRange?.length
-                    val valid = contentRange != null &&
-                        contentRange.start == position &&
-                        rangeLength != null &&
-                        (requestedEnd == null || contentRange.end <= requestedEnd) &&
-                        (responseLength == null || responseLength == rangeLength) &&
-                        (contentRange.totalLength == null || contentRange.end == minOf(
-                            requestedEnd ?: Long.MAX_VALUE, contentRange.totalLength - 1L,
-                        ))
-                    if (!valid) throw IOException("WebDAV server returned an invalid Content-Range")
+                    val contentRange = validatedContentRange(connection, position, requestedEnd, responseLength)
+                    val rangeLength = checkNotNull(contentRange.length)
                     totalLength = contentRange.totalLength
                     input = connection.openInputStreamOrDisconnect()
                     handleLength = if (length >= 0L) minOf(length, rangeLength) else rangeLength
@@ -210,13 +211,7 @@ internal class WebDavNetworkFileSystem(
                 else -> throw IOException("WebDAV media request returned unsupported HTTP $status")
             }
             val etag = connection.getHeaderField("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
-            if (expected != null) {
-                if (status != HttpURLConnection.HTTP_PARTIAL || etag != expected.etag ||
-                    totalLength != expected.totalLength || expected.resourceUrl == null ||
-                    connection.url.toExternalForm() != expected.resourceUrl) {
-                    throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
-                }
-            }
+            validateExpectedRevision(connection, expected, status, etag, totalLength)
             val revision = if (etag != null && totalLength != null) NetworkWebDavRevision(etag, totalLength, connection.url.toExternalForm()) else null
             val activeRequest = resourceTracker.acquire(BackendResourceKind.ActiveWebDavRequest)
             requestResource = activeRequest
@@ -251,6 +246,65 @@ internal class WebDavNetworkFileSystem(
         } finally {
             cancellation?.detach()
         }
+    }
+
+    private fun requireIdentityResponse(connection: HttpURLConnection, status: Int) {
+        if (status !in 200..299) throw WebDavHttpException(status, connection.getHeaderField("Retry-After"))
+        val encoding = connection.getHeaderField("Content-Encoding")?.trim()
+        if (!encoding.isNullOrEmpty() && !encoding.equals("identity", ignoreCase = true)) {
+            throw IOException("WebDAV media response used an unsupported content encoding")
+        }
+    }
+
+    private fun validateExpectedRevision(
+        connection: HttpURLConnection,
+        expected: NetworkWebDavRevision?,
+        status: Int,
+        etag: String?,
+        totalLength: Long?,
+    ) {
+        if (expected != null) {
+            if (status != HttpURLConnection.HTTP_PARTIAL || etag != expected.etag ||
+                totalLength != expected.totalLength || expected.resourceUrl == null ||
+                connection.url.toExternalForm() != expected.resourceUrl) {
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
+            }
+        }
+    }
+
+    private fun handleUnsatisfiedRange(
+        connection: HttpURLConnection,
+        expected: NetworkWebDavRevision?,
+        position: Long,
+    ): NetworkReadHandle {
+        if (expected != null) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "WebDAV media revision changed")
+        val totalLength = parseUnsatisfiedContentRange(connection.getHeaderField("Content-Range"))
+        disconnect(connection)
+        if (totalLength != null && position == totalLength) {
+            return NetworkReadHandle(input = ByteArrayInputStream(ByteArray(0)), length = 0L, closeHandle = {})
+        }
+        if (totalLength != null && position > totalLength) {
+            throw NetworkRangeException("WebDAV read position is outside the file")
+        }
+        throw IOException("WebDAV media range is not satisfiable")
+    }
+
+    private fun validatedContentRange(
+        connection: HttpURLConnection,
+        position: Long,
+        requestedEnd: Long?,
+        responseLength: Long?,
+    ): WebDavContentRange {
+        val contentRange = parseWebDavContentRange(connection.getHeaderField("Content-Range"))
+        val rangeLength = contentRange?.length
+        val valid = contentRange != null && contentRange.start == position && rangeLength != null &&
+            (requestedEnd == null || contentRange.end <= requestedEnd) &&
+            (responseLength == null || responseLength == rangeLength) &&
+            (contentRange.totalLength == null || contentRange.end == minOf(
+                requestedEnd ?: Long.MAX_VALUE, contentRange.totalLength - 1L,
+            ))
+        if (!valid) throw IOException("WebDAV server returned an invalid Content-Range")
+        return checkNotNull(contentRange)
     }
 
     override fun replaceBlocking(
@@ -395,12 +449,7 @@ internal class WebDavNetworkFileSystem(
                 call.execute().use { response ->
                     val status = response.code
                     if (status !in REDIRECT_STATUSES) {
-                        if (status !in 200..299) throw WebDavHttpException(status)
-                        val body = response.body ?: throw IOException("WebDAV response has no body")
-                        return parseMultiStatusStream(
-                            WebDavBoundedInputStream(body.byteStream(), MAX_PROPFIND_BYTES),
-                            source, path, requireComplete = true,
-                        )
+                        return parsePropFindResponse(response, source, path)
                     }
                     val next = response.header("Location")?.let { resolveRedirect(url, it, source) }
                     if (++redirects > MAX_REDIRECTS || next == null || !visited.add(next.toString())) {
@@ -412,6 +461,15 @@ internal class WebDavNetworkFileSystem(
                 activePropFindCalls.remove(call)
             }
         }
+    }
+
+    private fun parsePropFindResponse(response: Response, source: NetworkLibrarySource, path: String): List<NetworkFileEntry> {
+        if (response.code !in 200..299) throw WebDavHttpException(response.code)
+        val body = response.body ?: throw IOException("WebDAV response has no body")
+        return parseMultiStatusStream(
+            WebDavBoundedInputStream(body.byteStream(), MAX_PROPFIND_BYTES),
+            source, path, requireComplete = true,
+        )
     }
 
     private fun openConnection(url: URL, credentials: NetworkCredentials, sourceId: String): HttpURLConnection {

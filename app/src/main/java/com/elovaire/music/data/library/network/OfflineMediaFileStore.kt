@@ -94,7 +94,8 @@ internal class OfflineMediaFileStore(private val directory: File) {
             channel.position(expectedOffset)
             val buffer = ByteArray(BUFFER_SIZE)
             var position = expectedOffset
-            try {
+            var synced = false
+            java.io.Closeable { if (!synced) channel.force(true) }.use {
                 while (position < expectedTotal) {
                     checkCancelled()
                     val wanted = minOf(buffer.size.toLong(), expectedTotal - position).toInt()
@@ -109,12 +110,8 @@ internal class OfflineMediaFileStore(private val directory: File) {
                     position += count
                 }
                 channel.force(true)
+                synced = true
                 position
-            } catch (failure: Throwable) {
-                try { channel.force(true) } catch (syncFailure: Throwable) {
-                    if (syncFailure !== failure) failure.addSuppressed(syncFailure)
-                }
-                throw failure
             }
         }
     }
@@ -195,7 +192,8 @@ internal class OfflineMediaFileStore(private val directory: File) {
         require(expectedSize >= 0L && expectedDigest.size == DIGEST_SIZE && position >= 0L && (length == -1L || length >= 0L))
         if (position > expectedSize) throw NetworkRangeException("Offline position is beyond the snapshot")
         val channel = FileChannel.open(resolve(name, MEDIA_SUFFIX).toPath(), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
-        try {
+        var handedOff = false
+        java.io.Closeable { if (!handedOff) channel.close() }.use {
             if (channel.size() != expectedSize) throw IOException("Offline snapshot length is invalid")
             val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteBuffer.allocate(BUFFER_SIZE)
@@ -239,12 +237,7 @@ internal class OfflineMediaFileStore(private val directory: File) {
                 }
                 override fun close() = delegate.close()
             }
-            return OfflineFileHandle(input, boundedLength)
-        } catch (failure: Throwable) {
-            try { channel.close() } catch (closeFailure: Throwable) {
-                if (closeFailure !== failure) failure.addSuppressed(closeFailure)
-            }
-            throw failure
+            return OfflineFileHandle(input, boundedLength).also { handedOff = true }
         }
     }
 

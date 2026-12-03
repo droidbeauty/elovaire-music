@@ -77,29 +77,9 @@ internal fun BoxScope.RootChromeHost(
                 .zIndex(RootLayerZ.BottomNavigation),
         )
     }
-    if (showSharedTopBarBackdrop && sharedTopBarSpec != null) {
-        FrostedTopBarBackground(
-            darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = contentPaneStart)
-                .width(contentPaneWidth)
-                .height(sharedTopBarHeight)
-                .zIndex(RootLayerZ.ChromeBackdrop),
-        )
-    }
-    if (sharedTopBarSpec != null) {
-        CompositionLocalProvider(LocalRenderSharedTopBarContent provides true) {
-            SharedTopBarOverlay(
-                spec = sharedTopBarSpec,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = contentPaneStart)
-                    .width(contentPaneWidth)
-                    .zIndex(RootLayerZ.SharedTopBar),
-            )
-        }
-    }
+    SharedTopBarChrome(
+        sharedTopBarSpec, showSharedTopBarBackdrop, sharedTopBarHeight, contentPaneStart, contentPaneWidth,
+    )
     if (canHostCompactNowPlaying) {
         playbackState.currentSong?.let { song: Song ->
             val dockModifier = if (nowPlayingBarStyle == NowPlayingBarStyle.Compact) {
@@ -174,6 +154,39 @@ internal fun BoxScope.RootChromeHost(
                 .offset(x = contentPaneStart)
                 .width(contentPaneWidth),
         )
+    }
+}
+
+@Composable
+private fun BoxScope.SharedTopBarChrome(
+    sharedTopBarSpec: SharedTopBarSpec?,
+    showSharedTopBarBackdrop: Boolean,
+    sharedTopBarHeight: Dp,
+    contentPaneStart: Dp,
+    contentPaneWidth: Dp,
+) {
+    if (showSharedTopBarBackdrop && sharedTopBarSpec != null) {
+        FrostedTopBarBackground(
+            darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = contentPaneStart)
+                .width(contentPaneWidth)
+                .height(sharedTopBarHeight)
+                .zIndex(RootLayerZ.ChromeBackdrop),
+        )
+    }
+    if (sharedTopBarSpec != null) {
+        CompositionLocalProvider(LocalRenderSharedTopBarContent provides true) {
+            SharedTopBarOverlay(
+                spec = sharedTopBarSpec,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset(x = contentPaneStart)
+                    .width(contentPaneWidth)
+                    .zIndex(RootLayerZ.SharedTopBar),
+            )
+        }
     }
 }
 

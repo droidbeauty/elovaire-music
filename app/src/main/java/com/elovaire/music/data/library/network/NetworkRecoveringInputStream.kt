@@ -51,47 +51,51 @@ internal class NetworkRecoveringInputStream(
                 consumed += count
                 return count
             } catch (failure: IOException) {
-                var lastFailure = failure
-                try {
-                    handle.close()
-                } catch (closeFailure: IOException) {
-                    failure.addSuppressed(closeFailure)
-                    throw failure
-                }
-                while (true) {
-                    val serverDelay = retryDelay(lastFailure) ?: throw lastFailure
-                    if (retries >= MAX_RETRIES || serverDelay > MAX_SERVER_DELAY_MS) throw lastFailure
-                    retries++
-                    val waitMs = maxOf(serverDelay, retries * BASE_DELAY_MS + ThreadLocalRandom.current().nextLong(JITTER_MS))
-                    try {
-                        if (delay != null) delay.invoke(waitMs) else closedSignal.await(waitMs, TimeUnit.MILLISECONDS)
-                    } catch (interrupted: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        throw InterruptedIOException("Network playback recovery interrupted").apply { initCause(interrupted) }
-                    }
-                    checkCurrent()
-                    val replacement = try {
-                        reopen(Math.addExact(start, consumed), remaining, revision)
-                    } catch (reopenFailure: IOException) {
-                        lastFailure = reopenFailure
-                        continue
-                    }
-                    if (replacement.length != remaining || replacement.webDavRevision != revision) {
-                        replacement.close()
-                        throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network media revision changed")
-                    }
-                    if (closed.get() || !isCurrent()) {
-                        replacement.close()
-                        checkCurrent()
-                    }
-                    handle = replacement
-                    if (closed.get()) {
-                        replacement.close()
-                        throw IOException("Network playback stream is closed")
-                    }
-                    break
-                }
+                recover(failure, remaining)
             }
+        }
+    }
+
+    private fun recover(failure: IOException, remaining: Long) {
+        var lastFailure = failure
+        try {
+            handle.close()
+        } catch (closeFailure: IOException) {
+            failure.addSuppressed(closeFailure)
+            throw failure
+        }
+        while (true) {
+            val serverDelay = retryDelay(lastFailure) ?: throw lastFailure
+            if (retries >= MAX_RETRIES || serverDelay > MAX_SERVER_DELAY_MS) throw lastFailure
+            retries++
+            val waitMs = maxOf(serverDelay, retries * BASE_DELAY_MS + ThreadLocalRandom.current().nextLong(JITTER_MS))
+            try {
+                if (delay != null) delay.invoke(waitMs) else closedSignal.await(waitMs, TimeUnit.MILLISECONDS)
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw InterruptedIOException("Network playback recovery interrupted").apply { initCause(interrupted) }
+            }
+            checkCurrent()
+            val replacement = try {
+                reopen(Math.addExact(start, consumed), remaining, revision)
+            } catch (reopenFailure: IOException) {
+                lastFailure = reopenFailure
+                continue
+            }
+            if (replacement.length != remaining || replacement.webDavRevision != revision) {
+                replacement.close()
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network media revision changed")
+            }
+            if (closed.get() || !isCurrent()) {
+                replacement.close()
+                checkCurrent()
+            }
+            handle = replacement
+            if (closed.get()) {
+                replacement.close()
+                throw IOException("Network playback stream is closed")
+            }
+            return
         }
     }
 

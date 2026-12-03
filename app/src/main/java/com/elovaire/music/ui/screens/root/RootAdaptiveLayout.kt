@@ -36,10 +36,9 @@ internal fun narrowSeparatingFoldPane(
     minimumPaneWidthPx: Float,
     isRtl: Boolean,
 ): Pair<Float, Float>? {
-    if (!separating || bounds == null || hinge == null ||
-        hinge.top >= bounds.bottom || hinge.bottom <= bounds.top ||
-        hinge.left <= bounds.left || hinge.right >= bounds.right
-    ) return null
+    if (!separating || bounds == null || hinge == null) return null
+    if (hinge.top >= bounds.bottom || hinge.bottom <= bounds.top) return null
+    if (hinge.left <= bounds.left || hinge.right >= bounds.right) return null
     val leftWidth = hinge.left - bounds.left
     val rightWidth = bounds.right - hinge.right
     if (leftWidth >= minimumPaneWidthPx && rightWidth >= minimumPaneWidthPx) return null

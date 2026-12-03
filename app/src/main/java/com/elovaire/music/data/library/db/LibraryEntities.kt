@@ -80,3 +80,26 @@ internal data class NetworkInventorySourceEntity(
     val availability: String,
     val locationFingerprint: String?,
 )
+
+@Entity(tableName = "network_scan_epochs")
+internal data class NetworkScanEpochEntity(
+    @PrimaryKey val sourceId: String,
+    val epochId: String,
+    val sourceScope: String,
+    val locationFingerprint: String,
+    val inventoryGeneration: Long?,
+    val inventoryCommittedAtMs: Long?,
+    val metadataAfterPath: String? = null,
+)
+
+@Entity(
+    tableName = "network_scan_directories",
+    primaryKeys = ["sourceId", "path"],
+    indices = [Index(value = ["sourceId", "complete", "depth", "path"])],
+)
+internal data class NetworkScanDirectoryEntity(
+    val sourceId: String,
+    val path: String,
+    val depth: Int,
+    val complete: Boolean,
+)

@@ -13,15 +13,33 @@ internal object OfflineItemCoordination {
     private val storageLock = Mutex()
 
     suspend fun <T> withSource(sourceId: String, block: suspend () -> T): T =
-        sourceLocks[(sourceId.hashCode() and Int.MAX_VALUE) % sourceLocks.size].withLock { block() }
+        sourceLocks[lockIndex(sourceId, sourceLocks.size)].withLock { block() }
+
+    suspend fun <T> withSources(sourceIds: Collection<String>, block: suspend () -> T): T =
+        withLocks(sourceLocks, sourceIds, block)
 
     suspend fun <T> withItem(itemKey: String, block: suspend () -> T): T =
-        itemLocks[(itemKey.hashCode() and Int.MAX_VALUE) % itemLocks.size].withLock { block() }
+        itemLocks[lockIndex(itemKey, itemLocks.size)].withLock { block() }
 
     suspend fun <T> withOwnership(itemKey: String, block: suspend () -> T): T =
-        ownershipLocks[(itemKey.hashCode() and Int.MAX_VALUE) % ownershipLocks.size].withLock { block() }
+        ownershipLocks[lockIndex(itemKey, ownershipLocks.size)].withLock { block() }
+
+    suspend fun <T> withOwnerships(itemKeys: Collection<String>, block: suspend () -> T): T =
+        withLocks(ownershipLocks, itemKeys, block)
 
     suspend fun <T> withStorage(block: suspend () -> T): T = storageLock.withLock { block() }
+
+    private fun lockIndex(key: String, count: Int): Int = (key.hashCode() and Int.MAX_VALUE) % count
+
+    private suspend fun <T> withLocks(locks: Array<Mutex>, keys: Collection<String>, block: suspend () -> T): T {
+        val selected = BooleanArray(locks.size)
+        keys.forEach { selected[lockIndex(it, locks.size)] = true }
+        val indices = selected.indices.filter { selected[it] }
+        suspend fun acquire(index: Int): T = if (index == indices.size) block() else {
+            locks[indices[index]].withLock { acquire(index + 1) }
+        }
+        return acquire(0)
+    }
 }
 
 /** A deletion permit excludes new readers and is granted only after existing readers close. */

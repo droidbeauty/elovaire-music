@@ -42,6 +42,14 @@ internal class AppDependencies(
     }
 
     val libraryActionDependencies: LibraryActionDependencies = object : LibraryActionDependencies {
+        override val offlineCollectionActions = object : OfflineCollectionActions {
+            override fun supports(song: Song) = NetworkResourceUri.isNetworkUri(song.uri) &&
+                NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.path(song.uri) != null
+            override fun observe(kind: String, id: Long) = services.observeOfflineCollection(kind, id)
+            override suspend fun download(kind: String, id: Long, songs: List<Song>) = services.queueOfflineCollection(kind, id, songs)
+            override suspend fun retry(kind: String, id: Long) = services.retryOfflineCollection(kind, id)
+            override suspend fun remove(kind: String, id: Long) = services.removeOfflineCollection(kind, id)
+        }
         override val offlineTrackActions = object : OfflineTrackActions {
             override fun supports(song: Song): Boolean = NetworkResourceUri.isNetworkUri(song.uri) &&
                 NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.path(song.uri) != null

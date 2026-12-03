@@ -5,6 +5,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import elovaire.music.droidbeauty.app.data.playback.PlaybackQueueCommands
 import elovaire.music.droidbeauty.app.core.OfflineTrackActions
+import elovaire.music.droidbeauty.app.core.OfflineCollectionActions
 import elovaire.music.droidbeauty.app.data.settings.PlaylistStore
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Album
@@ -14,6 +15,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 
 internal data class SongMenuActions(
     val offline: OfflineTrackActions? = null,
+    val offlineCollections: OfflineCollectionActions? = null,
     val playlists: List<Playlist> = emptyList(),
     val songsById: Map<Long, Song> = emptyMap(),
     val onAddToPlaylist: (playlistId: Long, song: Song) -> PlaylistMutationRequest = { _, _ ->
@@ -34,6 +36,7 @@ internal val LocalSongMenuActions = compositionLocalOf { SongMenuActions() }
 internal fun rememberRootSongMenuActions(
     playlists: List<Playlist>,
     offline: OfflineTrackActions,
+    offlineCollections: OfflineCollectionActions,
     songsById: Map<Long, Song>,
     albumsById: Map<Long, Album>,
     playbackManager: PlaybackQueueCommands,
@@ -42,9 +45,10 @@ internal fun rememberRootSongMenuActions(
     openAlbum: (Album, ExpandOrigin, AlbumOpenSource) -> Unit,
     navigateToAlbumId: (Long) -> Unit,
 ): SongMenuActions {
-    return remember(playlists, offline, songsById, albumsById, playbackManager, playlistStore, onDeleteSongsFromDevice) {
+    return remember(playlists, offline, offlineCollections, songsById, albumsById, playbackManager, playlistStore, onDeleteSongsFromDevice) {
         SongMenuActions(
             offline = offline,
+            offlineCollections = offlineCollections,
             playlists = playlists.filterNot { it.isSystem },
             songsById = songsById,
             onAddToPlaylist = { playlistId, song ->

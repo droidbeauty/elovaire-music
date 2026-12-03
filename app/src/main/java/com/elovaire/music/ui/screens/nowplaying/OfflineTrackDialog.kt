@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +38,12 @@ import elovaire.music.droidbeauty.app.core.OfflineTrackActions
 import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackTransferState
 import elovaire.music.droidbeauty.app.data.library.network.OfflineSnapshotAvailability
 import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackStatus
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.ui.i18n.OfflineFailureCopy
+import elovaire.music.droidbeauty.app.ui.i18n.OfflineTrackCopy
+import elovaire.music.droidbeauty.app.ui.i18n.NetworkSourcesCopy
+import elovaire.music.droidbeauty.app.ui.i18n.UpdateActionCopy
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.aboutUpdateCopy
@@ -66,11 +72,7 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
     val update = remember(language) { updateActionCopy(language) }
     val network = remember(language) { networkSourcesCopy(language) }
     val statusFlow: kotlinx.coroutines.flow.Flow<OfflineStatusLoad> = remember(actions, song.uri) {
-        actions.observe(song).map<OfflineTrackStatus?, OfflineStatusLoad> { OfflineStatusLoad.Loaded(it) }
-            .catch { failure ->
-                if (failure is CancellationException || failure !is Exception) throw failure
-                emit(OfflineStatusLoad.Failed)
-            }
+        observeOfflineStatus(actions, song)
     }
     val loaded by statusFlow.collectAsStateWithLifecycle(initialValue = OfflineStatusLoad.Loading)
     val status = (loaded as? OfflineStatusLoad.Loaded)?.status
@@ -121,64 +123,27 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
                     )
                     Text(text = song.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     if (confirmRemoval) {
-                        Text(copy.removeMessage, style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
-                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { confirmRemoval = false }, enabled = !busy, colors = actionColors) {
-                                Text(uiPhrase(language, UiPhrase.Cancel))
-                            }
-                            TextButton(onClick = {
-                                val item = status?.itemKey ?: return@TextButton
+                        OfflineRemovalConfirmation(
+                            copy = copy, network = network, language = language, busy = busy,
+                            canRemove = status?.explicitlyPinned == true, actionColors = actionColors,
+                            destructiveColor = destructiveColor, onCancel = { confirmRemoval = false },
+                            onRemove = {
+                                val item = status?.itemKey ?: return@OfflineRemovalConfirmation
                                 confirmRemoval = false
                                 runAction { actions.removeExplicitPin(item) }
-                            }, enabled = !busy && status?.explicitlyPinned == true, colors = actionColors) {
-                                Text(network.remove, color = destructiveColor)
-                            }
-                        }
+                            },
+                        )
                     } else {
                         val current = status
                         if (current == null) {
-                            Text(when (loaded) {
-                                OfflineStatusLoad.Loading -> update.checking
-                                OfflineStatusLoad.Failed -> copy.failed
-                                is OfflineStatusLoad.Loaded -> network.sourceUnavailable
-                            },
+                            Text(offlineUnavailableText(loaded, update, copy, network),
                                 style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
                         } else {
-                            val stateText = when {
-                                !current.sourceEnabled -> network.sourceUnavailable
-                                current.snapshot == OfflineSnapshotAvailability.AuthorizationUnavailable -> network.authenticationRequired
-                                current.snapshot == OfflineSnapshotAvailability.Checking -> update.checking
-                                current.isAvailableOffline -> copy.available
-                                current.downloadState == OfflineTrackTransferState.Queued ||
-                                    current.downloadState == OfflineTrackTransferState.RetryableFailure -> copy.queued
-                                current.downloadState == OfflineTrackTransferState.Downloading -> update.downloading
-                                current.downloadState == OfflineTrackTransferState.Paused -> copy.paused
-                                current.downloadState == OfflineTrackTransferState.Removing -> copy.removing
-                                current.downloadState == OfflineTrackTransferState.WaitingForAuthentication -> network.authenticationRequired
-                                current.downloadState == OfflineTrackTransferState.WaitingForStorage -> failureCopy.storage
-                                current.downloadState == OfflineTrackTransferState.Failed &&
-                                    current.failureKind == "RevisionUnavailable" -> failureCopy.unverifiable
-                                current.downloadState == OfflineTrackTransferState.WaitingForPermission ||
-                                    current.downloadState == OfflineTrackTransferState.Failed ||
-                                    current.downloadState == OfflineTrackTransferState.Unknown -> copy.failed
-                                current.snapshot == OfflineSnapshotAvailability.MissingOrCorrupt -> failureCopy.corrupt
-                                else -> audiobookCopy(language).notStarted
-                            }
+                            val stateText = offlineStatusText(current, copy, failureCopy, update, network, language)
                             Text(stateText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
                             if (current.isAvailableOffline) {
-                                val transferText = when (current.downloadState) {
-                                    OfflineTrackTransferState.Queued, OfflineTrackTransferState.RetryableFailure -> copy.queued
-                                    OfflineTrackTransferState.Downloading -> update.downloading
-                                    OfflineTrackTransferState.Paused -> copy.paused
-                                    OfflineTrackTransferState.WaitingForAuthentication -> network.authenticationRequired
-                                    OfflineTrackTransferState.WaitingForStorage -> failureCopy.storage
-                                    OfflineTrackTransferState.Failed -> if (current.failureKind == "RevisionUnavailable")
-                                        failureCopy.unverifiable else copy.failed
-                                    OfflineTrackTransferState.WaitingForPermission, OfflineTrackTransferState.Unknown -> copy.failed
-                                    OfflineTrackTransferState.Removing -> copy.removing
-                                    else -> null
-                                }
+                                val transferText = offlineTransferText(current, copy, failureCopy, update, network)
                                 if (transferText != null) Text(transferText, style = MaterialTheme.typography.bodyMedium,
                                     color = readableSecondaryTextColor())
                             }
@@ -194,19 +159,12 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
                                 TextButton(onClick = { runAction { actions.download(song); true } },
                                     enabled = !busy && current.sourceEnabled, colors = actionColors) { Text(aboutUpdateCopy(language).download) }
                             }
-                            if (current != null && current.explicitlyPinned && current.pinCount == 1 &&
-                                current.downloadState in setOf(OfflineTrackTransferState.Queued, OfflineTrackTransferState.Downloading,
-                                    OfflineTrackTransferState.RetryableFailure)) {
+                            if (current != null && canPauseOfflineTransfer(current)) {
                                 TextButton(onClick = { runAction { actions.pause(current.itemKey) } }, enabled = !busy, colors = actionColors) {
                                     Text(pauseLabel(language))
                                 }
                             }
-                            if (current != null && current.explicitlyPinned && (current.downloadState in setOf(
-                                    OfflineTrackTransferState.Paused, OfflineTrackTransferState.Failed,
-                                    OfflineTrackTransferState.WaitingForAuthentication, OfflineTrackTransferState.WaitingForPermission,
-                                    OfflineTrackTransferState.WaitingForStorage) ||
-                                    (current.downloadState == OfflineTrackTransferState.Complete &&
-                                        current.snapshot == OfflineSnapshotAvailability.MissingOrCorrupt))) {
+                            if (current != null && canRetryOfflineTransfer(current)) {
                                 TextButton(onClick = { runAction { actions.retry(current.itemKey) } },
                                     enabled = !busy && current.sourceEnabled, colors = actionColors) { Text(update.retry) }
                             }
@@ -219,6 +177,115 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
                 }
             }
         }
+    }
+}
+
+private fun offlineUnavailableText(
+    loaded: OfflineStatusLoad,
+    update: UpdateActionCopy,
+    copy: OfflineTrackCopy,
+    network: NetworkSourcesCopy,
+): String = when (loaded) {
+    OfflineStatusLoad.Loading -> update.checking
+    OfflineStatusLoad.Failed -> copy.failed
+    is OfflineStatusLoad.Loaded -> network.sourceUnavailable
+}
+
+@Composable
+private fun OfflineRemovalConfirmation(
+    copy: OfflineTrackCopy,
+    network: NetworkSourcesCopy,
+    language: AppLanguage,
+    busy: Boolean,
+    canRemove: Boolean,
+    actionColors: ButtonColors,
+    destructiveColor: androidx.compose.ui.graphics.Color,
+    onCancel: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Text(copy.removeMessage, style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        TextButton(onClick = onCancel, enabled = !busy, colors = actionColors) {
+            Text(uiPhrase(language, UiPhrase.Cancel))
+        }
+        TextButton(onClick = onRemove, enabled = !busy && canRemove, colors = actionColors) {
+            Text(network.remove, color = destructiveColor)
+        }
+    }
+}
+
+private fun observeOfflineStatus(actions: OfflineTrackActions, song: Song): kotlinx.coroutines.flow.Flow<OfflineStatusLoad> =
+    actions.observe(song).map<OfflineTrackStatus?, OfflineStatusLoad> { OfflineStatusLoad.Loaded(it) }
+        .catch { failure ->
+            if (failure is CancellationException || failure !is Exception) throw failure
+            emit(OfflineStatusLoad.Failed)
+        }
+
+private fun canPauseOfflineTransfer(status: OfflineTrackStatus): Boolean =
+    status.explicitlyPinned && status.pinCount == 1 && status.downloadState in setOf(
+        OfflineTrackTransferState.Queued,
+        OfflineTrackTransferState.Downloading,
+        OfflineTrackTransferState.RetryableFailure,
+    )
+
+private fun canRetryOfflineTransfer(status: OfflineTrackStatus): Boolean =
+    status.explicitlyPinned && (status.downloadState in setOf(
+        OfflineTrackTransferState.Paused,
+        OfflineTrackTransferState.Failed,
+        OfflineTrackTransferState.WaitingForAuthentication,
+        OfflineTrackTransferState.WaitingForPermission,
+        OfflineTrackTransferState.WaitingForStorage,
+    ) || (status.downloadState == OfflineTrackTransferState.Complete &&
+        status.snapshot == OfflineSnapshotAvailability.MissingOrCorrupt))
+
+private fun offlineStatusText(
+    current: OfflineTrackStatus,
+    copy: OfflineTrackCopy,
+    failureCopy: OfflineFailureCopy,
+    update: UpdateActionCopy,
+    network: NetworkSourcesCopy,
+    language: AppLanguage,
+): String {
+    return when {
+        !current.sourceEnabled -> network.sourceUnavailable
+        current.snapshot == OfflineSnapshotAvailability.AuthorizationUnavailable -> network.authenticationRequired
+        current.snapshot == OfflineSnapshotAvailability.Checking -> update.checking
+        current.isAvailableOffline -> copy.available
+        current.downloadState == OfflineTrackTransferState.Queued ||
+            current.downloadState == OfflineTrackTransferState.RetryableFailure -> copy.queued
+        current.downloadState == OfflineTrackTransferState.Downloading -> update.downloading
+        current.downloadState == OfflineTrackTransferState.Paused -> copy.paused
+        current.downloadState == OfflineTrackTransferState.Removing -> copy.removing
+        current.downloadState == OfflineTrackTransferState.WaitingForAuthentication -> network.authenticationRequired
+        current.downloadState == OfflineTrackTransferState.WaitingForStorage -> failureCopy.storage
+        current.downloadState == OfflineTrackTransferState.Failed &&
+            current.failureKind == "RevisionUnavailable" -> failureCopy.unverifiable
+        current.downloadState == OfflineTrackTransferState.WaitingForPermission ||
+            current.downloadState == OfflineTrackTransferState.Failed ||
+            current.downloadState == OfflineTrackTransferState.Unknown -> copy.failed
+        current.snapshot == OfflineSnapshotAvailability.MissingOrCorrupt -> failureCopy.corrupt
+        else -> audiobookCopy(language).notStarted
+    }
+}
+
+private fun offlineTransferText(
+    current: OfflineTrackStatus,
+    copy: OfflineTrackCopy,
+    failureCopy: OfflineFailureCopy,
+    update: UpdateActionCopy,
+    network: NetworkSourcesCopy,
+): String? {
+    return when (current.downloadState) {
+        OfflineTrackTransferState.Queued, OfflineTrackTransferState.RetryableFailure -> copy.queued
+        OfflineTrackTransferState.Downloading -> update.downloading
+        OfflineTrackTransferState.Paused -> copy.paused
+        OfflineTrackTransferState.WaitingForAuthentication -> network.authenticationRequired
+        OfflineTrackTransferState.WaitingForStorage -> failureCopy.storage
+        OfflineTrackTransferState.Failed -> if (current.failureKind == "RevisionUnavailable")
+            failureCopy.unverifiable else copy.failed
+        OfflineTrackTransferState.WaitingForPermission, OfflineTrackTransferState.Unknown -> copy.failed
+        OfflineTrackTransferState.Removing -> copy.removing
+        else -> null
     }
 }
 

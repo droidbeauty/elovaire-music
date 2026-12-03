@@ -52,8 +52,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlin.coroutines.EmptyCoroutineContext
 
 internal fun resolveSavedAppLanguage(saved: String?, deviceLanguage: () -> AppLanguage): AppLanguage =
@@ -138,49 +136,49 @@ class PreferenceStore internal constructor(
         }.coerceAtLeast(0L),
     )
 
-    private val _themeMode = MutableStateFlow(loadThemeMode())
+    private val _themeMode = MutableStateFlow(preferences.loadThemeMode())
     override val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _textSizePreset = MutableStateFlow(loadTextSizePreset())
+    private val _textSizePreset = MutableStateFlow(preferences.loadTextSizePreset())
     override val textSizePreset: StateFlow<TextSizePreset> = _textSizePreset.asStateFlow()
 
     private val _appLanguage = MutableStateFlow(loadAppLanguage())
     override val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
 
-    private val _eqSettings = MutableStateFlow(loadEqSettings())
+    private val _eqSettings = MutableStateFlow(preferences.loadEqSettings())
     override val eqSettings: StateFlow<EqSettings> = _eqSettings.asStateFlow()
-    private val _eqCustomPresets = MutableStateFlow(loadEqCustomPresets())
+    private val _eqCustomPresets = MutableStateFlow(preferences.loadEqCustomPresets())
     override val eqCustomPresets: StateFlow<List<EqCustomPreset>> = _eqCustomPresets.asStateFlow()
 
-    private val _playbackVolume = MutableStateFlow(loadPlaybackVolume())
+    private val _playbackVolume = MutableStateFlow(preferences.loadPlaybackVolume())
     val playbackVolume: StateFlow<Float> = _playbackVolume.asStateFlow()
 
-    private val _audiobookPlaybackSpeed = MutableStateFlow(loadAudiobookPlaybackSpeed())
+    private val _audiobookPlaybackSpeed = MutableStateFlow(preferences.loadAudiobookPlaybackSpeed())
     override val audiobookPlaybackSpeed: StateFlow<Float> = _audiobookPlaybackSpeed.asStateFlow()
 
     private val _crossfadeEnabled = MutableStateFlow(loadCrossfadeEnabled())
     override val crossfadeEnabled: StateFlow<Boolean> = _crossfadeEnabled.asStateFlow()
 
-    private val _crossfadeDurationMs = MutableStateFlow(loadCrossfadeDurationMs())
+    private val _crossfadeDurationMs = MutableStateFlow(preferences.loadCrossfadeDurationMs())
     override val crossfadeDurationMs: StateFlow<Long> = _crossfadeDurationMs.asStateFlow()
 
-    private val _crossfadeSilenceThresholdDb = MutableStateFlow(loadCrossfadeSilenceThresholdDb())
+    private val _crossfadeSilenceThresholdDb = MutableStateFlow(preferences.loadCrossfadeSilenceThresholdDb())
     override val crossfadeSilenceThresholdDb: StateFlow<Float> = _crossfadeSilenceThresholdDb.asStateFlow()
 
-    private val _upscalerSettings = MutableStateFlow(loadUpscalerSettings())
+    private val _upscalerSettings = MutableStateFlow(preferences.loadUpscalerSettings())
     override val upscalerSettings: StateFlow<UpscalerSettings> = _upscalerSettings.asStateFlow()
 
-    private val _audiobookSettings = MutableStateFlow(loadAudiobookSettings())
+    private val _audiobookSettings = MutableStateFlow(preferences.loadAudiobookSettings())
     override val audiobookSettings: StateFlow<AudiobookSettings> = _audiobookSettings.asStateFlow()
 
-    private val _smartPlaylistEnabledTypes = MutableStateFlow(loadSmartPlaylistEnabledTypes())
+    private val _smartPlaylistEnabledTypes = MutableStateFlow(preferences.loadSmartPlaylistEnabledTypes())
     override val smartPlaylistEnabledTypes: StateFlow<Set<BuiltInSmartPlaylistType>> =
         _smartPlaylistEnabledTypes.asStateFlow()
 
-    private val _smartPlaylistMaxSongs = MutableStateFlow(loadSmartPlaylistMaxSongs())
+    private val _smartPlaylistMaxSongs = MutableStateFlow(preferences.loadSmartPlaylistMaxSongs())
     override val smartPlaylistMaxSongs: StateFlow<Int> = _smartPlaylistMaxSongs.asStateFlow()
 
-    private val _volumeNormalizationEnabled = MutableStateFlow(loadVolumeNormalizationEnabled())
+    private val _volumeNormalizationEnabled = MutableStateFlow(preferences.loadVolumeNormalizationEnabled())
     override val volumeNormalizationEnabled: StateFlow<Boolean> = _volumeNormalizationEnabled.asStateFlow()
 
     private val _onlineLyricsEnabled = MutableStateFlow(preferences.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true))
@@ -209,19 +207,19 @@ class PreferenceStore internal constructor(
     override val initialConfigurationOnlineChoiceMade: StateFlow<Boolean> =
         _initialConfigurationOnlineChoiceMade.asStateFlow()
 
-    private val _nowPlayingBarStyle = MutableStateFlow(loadNowPlayingBarStyle())
+    private val _nowPlayingBarStyle = MutableStateFlow(preferences.loadNowPlayingBarStyle())
     override val nowPlayingBarStyle: StateFlow<NowPlayingBarStyle> = _nowPlayingBarStyle.asStateFlow()
 
     private val _albumCollectionLayoutMode = MutableStateFlow(loadAlbumCollectionLayoutMode())
     override val albumCollectionLayoutMode: StateFlow<String> = _albumCollectionLayoutMode.asStateFlow()
 
-    private val _songCollectionGridEnabled = MutableStateFlow(loadSongCollectionGridEnabled())
+    private val _songCollectionGridEnabled = MutableStateFlow(preferences.loadSongCollectionGridEnabled())
     override val songCollectionGridEnabled: StateFlow<Boolean> = _songCollectionGridEnabled.asStateFlow()
 
-    private val _albumCollectionSortMode = MutableStateFlow(loadAlbumCollectionSortMode())
+    private val _albumCollectionSortMode = MutableStateFlow(preferences.loadAlbumCollectionSortMode())
     override val albumCollectionSortMode: StateFlow<String> = _albumCollectionSortMode.asStateFlow()
 
-    private val _songCollectionSortMode = MutableStateFlow(loadSongCollectionSortMode())
+    private val _songCollectionSortMode = MutableStateFlow(preferences.loadSongCollectionSortMode())
     override val songCollectionSortMode: StateFlow<String> = _songCollectionSortMode.asStateFlow()
 
     private val _libraryFolders = MutableStateFlow(loadLibraryFolders())
@@ -707,7 +705,7 @@ class PreferenceStore internal constructor(
                 }
             }
             .takeLast(EqCustomPreset.MAX_COUNT)
-        val serialized = serializeEqCustomPresets(normalized)
+        val serialized = EqPresetCodec.encode(normalized)
         _eqCustomPresets.value = normalized
         checkpointBootSettings(KEY_EQ_CUSTOM_PRESETS to serialized)
         settingsWriteSequencer.replaceLatest("equalizer-presets") {
@@ -791,26 +789,26 @@ class PreferenceStore internal constructor(
                     .getOrDefault(0L),
             ).coerceAtLeast(0L),
         )
-        _themeMode.value = loadThemeMode()
-        _textSizePreset.value = loadTextSizePreset()
+        _themeMode.value = preferences.loadThemeMode()
+        _textSizePreset.value = preferences.loadTextSizePreset()
         _appLanguage.value = loadAppLanguage()
-        _eqSettings.value = loadEqSettings()
-        _eqCustomPresets.value = loadEqCustomPresets()
-        _playbackVolume.value = loadPlaybackVolume()
-        _audiobookPlaybackSpeed.value = loadAudiobookPlaybackSpeed()
+        _eqSettings.value = preferences.loadEqSettings()
+        _eqCustomPresets.value = preferences.loadEqCustomPresets()
+        _playbackVolume.value = preferences.loadPlaybackVolume()
+        _audiobookPlaybackSpeed.value = preferences.loadAudiobookPlaybackSpeed()
         if (nextSettings.contains(KEY_AUDIOBOOK_PLAYBACK_SPEED)) {
             legacyAudiobookPreferences.edit()
                 .remove(AudiobookProgressStore.LEGACY_SPEED_KEY)
                 .apply()
         }
         _crossfadeEnabled.value = loadCrossfadeEnabled()
-        _crossfadeDurationMs.value = loadCrossfadeDurationMs()
-        _crossfadeSilenceThresholdDb.value = loadCrossfadeSilenceThresholdDb()
-        _upscalerSettings.value = loadUpscalerSettings()
-        _audiobookSettings.value = loadAudiobookSettings()
-        _smartPlaylistEnabledTypes.value = loadSmartPlaylistEnabledTypes()
-        _smartPlaylistMaxSongs.value = loadSmartPlaylistMaxSongs()
-        _volumeNormalizationEnabled.value = loadVolumeNormalizationEnabled()
+        _crossfadeDurationMs.value = preferences.loadCrossfadeDurationMs()
+        _crossfadeSilenceThresholdDb.value = preferences.loadCrossfadeSilenceThresholdDb()
+        _upscalerSettings.value = preferences.loadUpscalerSettings()
+        _audiobookSettings.value = preferences.loadAudiobookSettings()
+        _smartPlaylistEnabledTypes.value = preferences.loadSmartPlaylistEnabledTypes()
+        _smartPlaylistMaxSongs.value = preferences.loadSmartPlaylistMaxSongs()
+        _volumeNormalizationEnabled.value = preferences.loadVolumeNormalizationEnabled()
         _onlineLyricsEnabled.value = nextSettings.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true)
         _onlineServicesEnabled.value = nextSettings.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true)
         _networkPlaybackCacheEnabled.value = nextSettings.getBoolean(KEY_NETWORK_CACHE_ENABLED, true)
@@ -824,11 +822,11 @@ class PreferenceStore internal constructor(
         }
         _initialConfigurationOnlineChoiceMade.value =
             nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, false)
-        _nowPlayingBarStyle.value = loadNowPlayingBarStyle()
+        _nowPlayingBarStyle.value = preferences.loadNowPlayingBarStyle()
         _albumCollectionLayoutMode.value = loadAlbumCollectionLayoutMode()
-        _songCollectionGridEnabled.value = loadSongCollectionGridEnabled()
-        _albumCollectionSortMode.value = loadAlbumCollectionSortMode()
-        _songCollectionSortMode.value = loadSongCollectionSortMode()
+        _songCollectionGridEnabled.value = preferences.loadSongCollectionGridEnabled()
+        _albumCollectionSortMode.value = preferences.loadAlbumCollectionSortMode()
+        _songCollectionSortMode.value = preferences.loadSongCollectionSortMode()
         _libraryFolders.value = loadLibraryFolders()
         portableSettingsBackup?.checkpointBootSettings(currentSettingsValues())
     }
@@ -867,7 +865,7 @@ class PreferenceStore internal constructor(
             this[KEY_REVERB_PROFILE] = _eqSettings.value.reverbProfile.name
             this[KEY_HARMONIC_ENABLED] = _eqSettings.value.harmonicEnabled
             this[KEY_HARMONIC_AMOUNT] = _eqSettings.value.harmonicAmount
-            this[KEY_EQ_CUSTOM_PRESETS] = serializeEqCustomPresets(_eqCustomPresets.value)
+            this[KEY_EQ_CUSTOM_PRESETS] = EqPresetCodec.encode(_eqCustomPresets.value)
             this[KEY_PLAYBACK_VOLUME] = _playbackVolume.value
             this[KEY_AUDIOBOOK_PLAYBACK_SPEED] = _audiobookPlaybackSpeed.value
             this[KEY_CROSSFADE_ENABLED] = _crossfadeEnabled.value
@@ -946,177 +944,12 @@ class PreferenceStore internal constructor(
         }
     }
 
-    private fun loadThemeMode(): ThemeMode {
-        return preferences.getString(KEY_THEME_MODE, ThemeMode.System.name)
-            ?.let { saved -> ThemeMode.entries.firstOrNull { it.name == saved } }
-            ?: ThemeMode.System
-    }
-
-    private fun loadEqSettings(): EqSettings {
-        val parsedBands = preferences.getString(KEY_BANDS, null)
-            ?.split(",")
-            ?.mapNotNull { it.toFloatOrNull() }
-            .orEmpty()
-        val bands = List(BAND_COUNT) { index -> parsedBands.getOrNull(index) ?: 0f }
-        return EqValuePolicy.sanitize(EqSettings(
-            bands = bands,
-            preampDb = preferences.getFloat(KEY_PREAMP, 0f),
-            bass = preferences.getFloat(KEY_BASS, 0f),
-            midrange = preferences.getFloat(KEY_MIDRANGE, 0f),
-            treble = preferences.getFloat(KEY_TREBLE, 0f),
-            spaciousness = preferences.getFloat(KEY_SPACIOUSNESS, 0f),
-            spaciousnessMode = preferences.getString(KEY_SPACIOUSNESS_MODE, SpaciousnessMode.StereoWidth.name)
-                ?.let { saved -> SpaciousnessMode.entries.firstOrNull { it.name == saved } }
-                ?: SpaciousnessMode.StereoWidth,
-            reverbDurationMs = normalizeReverbDurationMs(preferences.getInt(KEY_REVERB_DURATION_MS, 0)),
-            reverbProfile = preferences.getString(KEY_REVERB_PROFILE, ReverbProfile.Dry.name)
-                ?.let { saved -> ReverbProfile.entries.firstOrNull { it.name == saved } }
-                ?: ReverbProfile.Dry,
-            harmonicEnabled = preferences.getBoolean(KEY_HARMONIC_ENABLED, false),
-            harmonicAmount = preferences.getFloat(KEY_HARMONIC_AMOUNT, 0.5f),
-        ))
-    }
-
-    private fun loadEqCustomPresets(): List<EqCustomPreset> {
-        val raw = preferences.getString(KEY_EQ_CUSTOM_PRESETS, null) ?: return emptyList()
-        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
-        return buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val name = normalizeEqPresetName(item.optString("name")).take(EqCustomPreset.MAX_NAME_LENGTH)
-                if (name.isBlank()) continue
-                val id = item.optString("id").trim().takeIf(String::isNotBlank) ?: stableEqPresetId(name)
-                val settings = item.optJSONObject("settings") ?: continue
-                val bandsArray = settings.optJSONArray("bands")
-                val bands = List(BAND_COUNT) { bandIndex ->
-                    bandsArray?.optDouble(bandIndex, 0.0)?.toFloat() ?: 0f
-                }
-                val mode = settings.optString("spaciousnessMode", SpaciousnessMode.Off.name)
-                    .let { saved -> SpaciousnessMode.entries.firstOrNull { it.name == saved } }
-                    ?: SpaciousnessMode.Off
-                add(
-                    EqCustomPreset(
-                        id = id,
-                        name = name,
-                        settings = EqValuePolicy.sanitize(
-                            EqSettings(
-                                bands = bands,
-                                preampDb = settings.optDouble("preampDb", 0.0).toFloat(),
-                                bass = settings.optDouble("bass", 0.0).toFloat(),
-                                midrange = settings.optDouble("midrange", 0.0).toFloat(),
-                                treble = settings.optDouble("treble", 0.0).toFloat(),
-                                spaciousness = settings.optDouble("spaciousness", 0.0).toFloat(),
-                                spaciousnessMode = mode,
-                                reverbDurationMs = settings.optInt("reverbDurationMs", 0),
-                                reverbProfile = settings.optString("reverbProfile", ReverbProfile.Dry.name)
-                                    .let { saved -> ReverbProfile.entries.firstOrNull { it.name == saved } }
-                                    ?: ReverbProfile.Dry,
-                                harmonicEnabled = settings.optBoolean("harmonicEnabled", false),
-                                harmonicAmount = settings.optDouble("harmonicAmount", 0.5).toFloat(),
-                            ),
-                        ),
-                    ),
-                )
-            }
-        }.distinctBy { it.name.lowercase(java.util.Locale.ROOT) }.takeLast(EqCustomPreset.MAX_COUNT)
-    }
-
-    private fun serializeEqCustomPresets(presets: List<EqCustomPreset>): String {
-        return JSONArray().apply {
-            presets.forEach { preset ->
-                val settings = preset.settings
-                put(
-                    JSONObject().apply {
-                        put("version", EQ_PRESET_CODEC_VERSION)
-                        put("id", preset.id)
-                        put("name", preset.name)
-                        put(
-                            "settings",
-                            JSONObject().apply {
-                                put("bands", JSONArray(settings.bands))
-                                put("preampDb", settings.preampDb)
-                                put("bass", settings.bass)
-                                put("midrange", settings.midrange)
-                                put("treble", settings.treble)
-                                put("spaciousness", settings.spaciousness)
-                                put("spaciousnessMode", settings.spaciousnessMode.name)
-                                put("reverbDurationMs", settings.reverbDurationMs)
-                                put("reverbProfile", settings.reverbProfile.name)
-                                put("harmonicEnabled", settings.harmonicEnabled)
-                                put("harmonicAmount", settings.harmonicAmount)
-                            },
-                        )
-                    },
-                )
-            }
-        }.toString()
-    }
-
-    private fun loadTextSizePreset(): TextSizePreset {
-        return preferences.getString(KEY_TEXT_SIZE_PRESET, TextSizePreset.Default.name)
-            ?.let { saved -> TextSizePreset.entries.firstOrNull { it.name == saved } }
-            ?: TextSizePreset.Default
-    }
-
     private fun loadAppLanguage(): AppLanguage {
         return resolveSavedAppLanguage(preferences.getString(KEY_APP_LANGUAGE, null), ::resolveDeviceLanguage)
     }
 
-    private fun resolveDeviceLanguage(): AppLanguage {
-        val locale = appContext.resources.configuration.locales[0] ?: return AppLanguage.English
-        return when (locale.language.lowercase()) {
-            "sq" -> AppLanguage.Albanian
-            "bn" -> AppLanguage.Bengali
-            "bs" -> AppLanguage.Bosnian
-            "bg" -> AppLanguage.Bulgarian
-            "ca" -> AppLanguage.Catalan
-            "hr" -> AppLanguage.Croatian
-            "cs" -> AppLanguage.Czech
-            "da" -> AppLanguage.Danish
-            "nl" -> AppLanguage.Dutch
-            "et" -> AppLanguage.Estonian
-            "fr" -> AppLanguage.French
-            "fi" -> AppLanguage.Finnish
-            "de" -> AppLanguage.German
-            "el" -> AppLanguage.Greek
-            "hi" -> AppLanguage.Hindi
-            "hu" -> AppLanguage.Hungarian
-            "id", "in" -> AppLanguage.Indonesian
-            "it" -> AppLanguage.Italian
-            "ja" -> AppLanguage.Japanese
-            "ko" -> AppLanguage.Korean
-            "lv" -> AppLanguage.Latvian
-            "lt" -> AppLanguage.Lithuanian
-            "ms" -> AppLanguage.Malay
-            "mk" -> AppLanguage.Macedonian
-            "no", "nb", "nn" -> AppLanguage.Norwegian
-            "pl" -> AppLanguage.Polish
-            "pa" -> AppLanguage.Punjabi
-            "pt" -> AppLanguage.Portuguese
-            "ru" -> AppLanguage.Russian
-            "ro" -> AppLanguage.Romanian
-            "sl" -> AppLanguage.Slovenian
-            "sk" -> AppLanguage.Slovak
-            "sr" -> AppLanguage.Serbian
-            "zh" -> AppLanguage.ChineseSimplified
-            "es" -> AppLanguage.Spanish
-            "sv" -> AppLanguage.Swedish
-            "th" -> AppLanguage.Thai
-            "uk" -> AppLanguage.Ukrainian
-            "ur" -> AppLanguage.Urdu
-            "en" -> AppLanguage.English
-            else -> AppLanguage.English
-        }
-    }
-
-    private fun loadPlaybackVolume(): Float {
-        return preferences.getFloat(KEY_PLAYBACK_VOLUME, 1f).coerceIn(0f, 1f)
-    }
-
-    private fun loadAudiobookPlaybackSpeed(): Float {
-        val value = preferences.getFloat(KEY_AUDIOBOOK_PLAYBACK_SPEED, 1f)
-        return value.takeIf(Float::isFinite)?.let { kotlin.math.round(it.coerceIn(0.5f, 2f) * 4f) / 4f } ?: 1f
-    }
+    private fun resolveDeviceLanguage(): AppLanguage =
+        appLanguageForDeviceLocale(appContext.resources.configuration.locales[0])
 
     private fun migrateLegacyAudiobookPlaybackSpeed() {
         persistenceScope.launch {
@@ -1167,54 +1000,6 @@ class PreferenceStore internal constructor(
         return enabled
     }
 
-    private fun loadCrossfadeDurationMs(): Long {
-        return CrossfadeDurationPolicy.sanitizeSettingsDuration(
-            preferences.getLong(
-                KEY_CROSSFADE_DURATION_MS,
-                CrossfadeDurationPolicy.DEFAULT_DURATION_MS,
-            ),
-        )
-    }
-
-    private fun loadCrossfadeSilenceThresholdDb(): Float {
-        return CrossfadeSilencePolicy.sanitizeLevelDb(
-            preferences.getFloat(
-                KEY_CROSSFADE_SILENCE_THRESHOLD_DB,
-                CrossfadeSilencePolicy.BASE_LEVEL_DB,
-            ),
-        )
-    }
-
-    private fun loadUpscalerSettings() = UpscalerSettings(
-        enabled = preferences.getBoolean(KEY_UPSCALER_ENABLED, false),
-        multiplier = preferences.getInt(KEY_UPSCALER_MULTIPLIER, 2),
-        highPrecision = preferences.getBoolean(KEY_UPSCALER_HIGH_PRECISION, false),
-        headroomDb = preferences.getInt(KEY_UPSCALER_HEADROOM_DB, 3),
-    ).sanitized()
-
-    private fun loadAudiobookSettings(): AudiobookSettings {
-        return AudiobookSettings(
-            rewindSeconds = preferences.getInt(KEY_AUDIOBOOK_REWIND_SECONDS, 15).sanitizeAudiobookSeekSeconds(),
-            forwardSeconds = preferences.getInt(KEY_AUDIOBOOK_FORWARD_SECONDS, 15).sanitizeAudiobookSeekSeconds(),
-            resumePlayback = preferences.getBoolean(KEY_AUDIOBOOK_RESUME_PLAYBACK, true),
-            rewindOnResume = preferences.getBoolean(KEY_AUDIOBOOK_REWIND_ON_RESUME, false),
-        )
-    }
-
-    private fun loadSmartPlaylistEnabledTypes(): Set<BuiltInSmartPlaylistType> {
-        return preferences.getString(KEY_SMART_PLAYLIST_ENABLED_TYPES, null)
-            ?.split(",")
-            ?.mapNotNull { saved -> BuiltInSmartPlaylistType.entries.firstOrNull { it.name == saved } }
-            ?.toSet()
-            ?: BuiltInSmartPlaylistType.entries.toSet()
-    }
-
-    private fun loadSmartPlaylistMaxSongs(): Int {
-        return SmartPlaylistSettingsPolicy.sanitizeSongLimit(
-            preferences.getInt(KEY_SMART_PLAYLIST_MAX_SONGS, SmartPlaylistSettingsPolicy.MIN_SONG_LIMIT),
-        )
-    }
-
     private fun updateAudiobookSettings(settings: AudiobookSettings) {
         val normalized = settings.copy(
             rewindSeconds = settings.rewindSeconds.sanitizeAudiobookSeekSeconds(),
@@ -1233,16 +1018,6 @@ class PreferenceStore internal constructor(
             putBoolean(KEY_AUDIOBOOK_RESUME_PLAYBACK, normalized.resumePlayback)
             putBoolean(KEY_AUDIOBOOK_REWIND_ON_RESUME, normalized.rewindOnResume)
         }
-    }
-
-    private fun loadVolumeNormalizationEnabled(): Boolean {
-        return preferences.getBoolean(KEY_VOLUME_NORMALIZATION_ENABLED, false)
-    }
-
-    private fun loadNowPlayingBarStyle(): NowPlayingBarStyle {
-        return preferences.getString(KEY_NOW_PLAYING_BAR_STYLE, NowPlayingBarStyle.Floating.name)
-            ?.let { saved -> NowPlayingBarStyle.entries.firstOrNull { it.name == saved } }
-            ?: NowPlayingBarStyle.Floating
     }
 
     private fun loadAlbumCollectionLayoutMode(): String {
@@ -1266,24 +1041,6 @@ class PreferenceStore internal constructor(
         } else {
             "Compact"
         }
-    }
-
-    private fun loadSongCollectionGridEnabled(): Boolean {
-        return preferences.getBoolean(KEY_SONG_COLLECTION_GRID_ENABLED, false)
-    }
-
-    private fun loadAlbumCollectionSortMode(): String {
-        return preferences.getString(
-            KEY_ALBUM_COLLECTION_SORT_MODE,
-            DEFAULT_ALBUM_COLLECTION_SORT_MODE,
-        )?.trim().takeUnless { it.isNullOrBlank() } ?: DEFAULT_ALBUM_COLLECTION_SORT_MODE
-    }
-
-    private fun loadSongCollectionSortMode(): String {
-        return preferences.getString(
-            KEY_SONG_COLLECTION_SORT_MODE,
-            DEFAULT_SONG_COLLECTION_SORT_MODE,
-        )?.trim().takeUnless { it.isNullOrBlank() } ?: DEFAULT_SONG_COLLECTION_SORT_MODE
     }
 
     private fun loadLibraryFolders(): List<LibraryFolderSelection> {
@@ -1325,66 +1082,190 @@ class PreferenceStore internal constructor(
         return normalized
     }
 
-    private companion object {
-        const val BAND_COUNT = 18
-        const val KEY_THEME_MODE = "theme_mode"
-        const val KEY_TEXT_SIZE_PRESET = "text_size_preset"
-        const val KEY_APP_LANGUAGE = "app_language"
-        const val KEY_PLAYBACK_VOLUME = "playback_volume"
-        const val KEY_AUDIOBOOK_PLAYBACK_SPEED = "audiobook_playback_speed"
-        const val KEY_UPSCALER_ENABLED = "upscaler_enabled"
-        const val KEY_UPSCALER_MULTIPLIER = "upscaler_multiplier"
-        const val KEY_UPSCALER_HIGH_PRECISION = "upscaler_high_precision"
-        const val KEY_UPSCALER_HEADROOM_DB = "upscaler_headroom_db"
-        const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
-        const val KEY_CROSSFADE_DURATION_MS = "crossfade_duration_ms"
-        const val KEY_CROSSFADE_SILENCE_THRESHOLD_DB = "crossfade_silence_threshold_db"
-        const val KEY_AUDIOBOOK_REWIND_SECONDS = "audiobook_rewind_seconds"
-        const val KEY_AUDIOBOOK_FORWARD_SECONDS = "audiobook_forward_seconds"
-        const val KEY_AUDIOBOOK_RESUME_PLAYBACK = "audiobook_resume_playback"
-        const val KEY_AUDIOBOOK_REWIND_ON_RESUME = "audiobook_rewind_on_resume"
-        const val KEY_SMART_PLAYLIST_ENABLED_TYPES = "smart_playlist_enabled_types"
-        const val KEY_SMART_PLAYLIST_MAX_SONGS = "smart_playlist_max_songs"
-        const val CROSSFADE_SETTINGS_PERSIST_DEBOUNCE_MS = 250L
-        const val KEY_GAPLESS_PLAYBACK_ENABLED = "gapless_playback_enabled"
-        const val KEY_VOLUME_NORMALIZATION_ENABLED = "volume_normalization_enabled"
-        const val KEY_ONLINE_LYRICS_ENABLED = "online_lyrics_enabled"
-        const val KEY_ONLINE_SERVICES_ENABLED = "online_services_enabled"
-        const val KEY_NETWORK_CACHE_ENABLED = "network_playback_cache_enabled"
-        const val KEY_NETWORK_CACHE_SIZE_MIB = "network_playback_cache_size_mib"
-        const val KEY_INITIAL_CONFIGURATION_PENDING = "initial_configuration_pending"
-        const val KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE = "initial_configuration_online_choice_made"
-        const val KEY_NOW_PLAYING_BAR_STYLE = "now_playing_bar_style"
-        const val KEY_ALBUM_COLLECTION_GRID_ENABLED = "album_collection_grid_enabled"
-        const val KEY_ALBUM_COLLECTION_LAYOUT_MODE = "album_collection_layout_mode"
-        const val KEY_ALBUM_COLLECTION_LAYOUT_MODE_USER_SELECTED = "album_collection_layout_mode_user_selected"
-        const val KEY_SONG_COLLECTION_GRID_ENABLED = "song_collection_grid_enabled"
-        const val KEY_ALBUM_COLLECTION_SORT_MODE = "album_collection_sort_mode"
-        const val KEY_SONG_COLLECTION_SORT_MODE = "song_collection_sort_mode"
-        const val KEY_LIBRARY_FOLDER_URI = "library_folder_uri"
-        const val KEY_LIBRARY_FOLDER_PATH = "library_folder_path"
-        const val KEY_LIBRARY_FOLDERS = "library_folders"
-        const val KEY_BANDS = "eq_bands"
-        const val KEY_PREAMP = "eq_preamp_db"
-        const val KEY_BASS = "eq_bass"
-        const val KEY_MIDRANGE = "eq_midrange"
-        const val KEY_TREBLE = "eq_treble"
-        const val KEY_SPACIOUSNESS = "eq_spaciousness"
-        const val KEY_SPACIOUSNESS_MODE = "eq_spaciousness_mode"
-        const val KEY_REVERB_DURATION_MS = "eq_reverb_duration_ms"
-        const val KEY_REVERB_PROFILE = "eq_reverb_profile"
-        const val KEY_HARMONIC_ENABLED = "eq_harmonic_enabled"
-        const val KEY_HARMONIC_AMOUNT = "eq_harmonic_amount"
-        const val KEY_EQ_CUSTOM_PRESETS = "eq_custom_presets"
-        const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
-        const val KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS = "last_automatic_update_check_at_ms"
-        const val DEFAULT_ALBUM_COLLECTION_LAYOUT_MODE = "Grid"
-        const val DEFAULT_ALBUM_COLLECTION_SORT_MODE = "Artist"
-        const val DEFAULT_SONG_COLLECTION_SORT_MODE = "Title"
-        const val EQ_PRESET_CODEC_VERSION = 2
-        const val TAG = "PreferenceStore"
-    }
+
 }
+
+private fun SettingsSnapshot.loadThemeMode(): ThemeMode {
+    return this.getString(KEY_THEME_MODE, ThemeMode.System.name)
+        ?.let { saved -> ThemeMode.entries.firstOrNull { it.name == saved } }
+        ?: ThemeMode.System
+}
+
+private fun SettingsSnapshot.loadEqSettings(): EqSettings {
+    val parsedBands = this.getString(KEY_BANDS, null)
+        ?.split(",")
+        ?.mapNotNull { it.toFloatOrNull() }
+        .orEmpty()
+    val bands = List(BAND_COUNT) { index -> parsedBands.getOrNull(index) ?: 0f }
+    return EqValuePolicy.sanitize(EqSettings(
+        bands = bands,
+        preampDb = this.getFloat(KEY_PREAMP, 0f),
+        bass = this.getFloat(KEY_BASS, 0f),
+        midrange = this.getFloat(KEY_MIDRANGE, 0f),
+        treble = this.getFloat(KEY_TREBLE, 0f),
+        spaciousness = this.getFloat(KEY_SPACIOUSNESS, 0f),
+        spaciousnessMode = this.getString(KEY_SPACIOUSNESS_MODE, SpaciousnessMode.StereoWidth.name)
+            ?.let { saved -> SpaciousnessMode.entries.firstOrNull { it.name == saved } }
+            ?: SpaciousnessMode.StereoWidth,
+        reverbDurationMs = normalizeReverbDurationMs(this.getInt(KEY_REVERB_DURATION_MS, 0)),
+        reverbProfile = this.getString(KEY_REVERB_PROFILE, ReverbProfile.Dry.name)
+            ?.let { saved -> ReverbProfile.entries.firstOrNull { it.name == saved } }
+            ?: ReverbProfile.Dry,
+        harmonicEnabled = this.getBoolean(KEY_HARMONIC_ENABLED, false),
+        harmonicAmount = this.getFloat(KEY_HARMONIC_AMOUNT, 0.5f),
+    ))
+}
+
+private fun SettingsSnapshot.loadEqCustomPresets(): List<EqCustomPreset> =
+    EqPresetCodec.decode(this.getString(KEY_EQ_CUSTOM_PRESETS, null), BAND_COUNT)
+
+private fun SettingsSnapshot.loadTextSizePreset(): TextSizePreset {
+    return this.getString(KEY_TEXT_SIZE_PRESET, TextSizePreset.Default.name)
+        ?.let { saved -> TextSizePreset.entries.firstOrNull { it.name == saved } }
+        ?: TextSizePreset.Default
+}
+
+private fun SettingsSnapshot.loadPlaybackVolume(): Float {
+    return this.getFloat(KEY_PLAYBACK_VOLUME, 1f).coerceIn(0f, 1f)
+}
+
+private fun SettingsSnapshot.loadAudiobookPlaybackSpeed(): Float {
+    val value = this.getFloat(KEY_AUDIOBOOK_PLAYBACK_SPEED, 1f)
+    return value.takeIf(Float::isFinite)?.let { kotlin.math.round(it.coerceIn(0.5f, 2f) * 4f) / 4f } ?: 1f
+}
+
+private fun SettingsSnapshot.loadCrossfadeDurationMs(): Long {
+    return CrossfadeDurationPolicy.sanitizeSettingsDuration(
+        this.getLong(
+            KEY_CROSSFADE_DURATION_MS,
+            CrossfadeDurationPolicy.DEFAULT_DURATION_MS,
+        ),
+    )
+}
+
+private fun SettingsSnapshot.loadCrossfadeSilenceThresholdDb(): Float {
+    return CrossfadeSilencePolicy.sanitizeLevelDb(
+        this.getFloat(
+            KEY_CROSSFADE_SILENCE_THRESHOLD_DB,
+            CrossfadeSilencePolicy.BASE_LEVEL_DB,
+        ),
+    )
+}
+
+private fun SettingsSnapshot.loadUpscalerSettings() = UpscalerSettings(
+    enabled = this.getBoolean(KEY_UPSCALER_ENABLED, false),
+    multiplier = this.getInt(KEY_UPSCALER_MULTIPLIER, 2),
+    highPrecision = this.getBoolean(KEY_UPSCALER_HIGH_PRECISION, false),
+    headroomDb = this.getInt(KEY_UPSCALER_HEADROOM_DB, 3),
+).sanitized()
+
+private fun SettingsSnapshot.loadAudiobookSettings(): AudiobookSettings {
+    return AudiobookSettings(
+        rewindSeconds = this.getInt(KEY_AUDIOBOOK_REWIND_SECONDS, 15).sanitizeAudiobookSeekSeconds(),
+        forwardSeconds = this.getInt(KEY_AUDIOBOOK_FORWARD_SECONDS, 15).sanitizeAudiobookSeekSeconds(),
+        resumePlayback = this.getBoolean(KEY_AUDIOBOOK_RESUME_PLAYBACK, true),
+        rewindOnResume = this.getBoolean(KEY_AUDIOBOOK_REWIND_ON_RESUME, false),
+    )
+}
+
+private fun SettingsSnapshot.loadSmartPlaylistEnabledTypes(): Set<BuiltInSmartPlaylistType> {
+    return this.getString(KEY_SMART_PLAYLIST_ENABLED_TYPES, null)
+        ?.split(",")
+        ?.mapNotNull { saved -> BuiltInSmartPlaylistType.entries.firstOrNull { it.name == saved } }
+        ?.toSet()
+        ?: BuiltInSmartPlaylistType.entries.toSet()
+}
+
+private fun SettingsSnapshot.loadSmartPlaylistMaxSongs(): Int {
+    return SmartPlaylistSettingsPolicy.sanitizeSongLimit(
+        this.getInt(KEY_SMART_PLAYLIST_MAX_SONGS, SmartPlaylistSettingsPolicy.MIN_SONG_LIMIT),
+    )
+}
+
+private fun SettingsSnapshot.loadVolumeNormalizationEnabled(): Boolean {
+    return this.getBoolean(KEY_VOLUME_NORMALIZATION_ENABLED, false)
+}
+
+private fun SettingsSnapshot.loadNowPlayingBarStyle(): NowPlayingBarStyle {
+    return this.getString(KEY_NOW_PLAYING_BAR_STYLE, NowPlayingBarStyle.Floating.name)
+        ?.let { saved -> NowPlayingBarStyle.entries.firstOrNull { it.name == saved } }
+        ?: NowPlayingBarStyle.Floating
+}
+
+private fun SettingsSnapshot.loadSongCollectionGridEnabled(): Boolean {
+    return this.getBoolean(KEY_SONG_COLLECTION_GRID_ENABLED, false)
+}
+
+private fun SettingsSnapshot.loadAlbumCollectionSortMode(): String {
+    return this.getString(
+        KEY_ALBUM_COLLECTION_SORT_MODE,
+        DEFAULT_ALBUM_COLLECTION_SORT_MODE,
+    )?.trim().takeUnless { it.isNullOrBlank() } ?: DEFAULT_ALBUM_COLLECTION_SORT_MODE
+}
+
+private fun SettingsSnapshot.loadSongCollectionSortMode(): String {
+    return this.getString(
+        KEY_SONG_COLLECTION_SORT_MODE,
+        DEFAULT_SONG_COLLECTION_SORT_MODE,
+    )?.trim().takeUnless { it.isNullOrBlank() } ?: DEFAULT_SONG_COLLECTION_SORT_MODE
+}
+
+private const val BAND_COUNT = 18
+private const val KEY_THEME_MODE = "theme_mode"
+private const val KEY_TEXT_SIZE_PRESET = "text_size_preset"
+private const val KEY_APP_LANGUAGE = "app_language"
+private const val KEY_PLAYBACK_VOLUME = "playback_volume"
+private const val KEY_AUDIOBOOK_PLAYBACK_SPEED = "audiobook_playback_speed"
+private const val KEY_UPSCALER_ENABLED = "upscaler_enabled"
+private const val KEY_UPSCALER_MULTIPLIER = "upscaler_multiplier"
+private const val KEY_UPSCALER_HIGH_PRECISION = "upscaler_high_precision"
+private const val KEY_UPSCALER_HEADROOM_DB = "upscaler_headroom_db"
+private const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
+private const val KEY_CROSSFADE_DURATION_MS = "crossfade_duration_ms"
+private const val KEY_CROSSFADE_SILENCE_THRESHOLD_DB = "crossfade_silence_threshold_db"
+private const val KEY_AUDIOBOOK_REWIND_SECONDS = "audiobook_rewind_seconds"
+private const val KEY_AUDIOBOOK_FORWARD_SECONDS = "audiobook_forward_seconds"
+private const val KEY_AUDIOBOOK_RESUME_PLAYBACK = "audiobook_resume_playback"
+private const val KEY_AUDIOBOOK_REWIND_ON_RESUME = "audiobook_rewind_on_resume"
+private const val KEY_SMART_PLAYLIST_ENABLED_TYPES = "smart_playlist_enabled_types"
+private const val KEY_SMART_PLAYLIST_MAX_SONGS = "smart_playlist_max_songs"
+private const val CROSSFADE_SETTINGS_PERSIST_DEBOUNCE_MS = 250L
+private const val KEY_GAPLESS_PLAYBACK_ENABLED = "gapless_playback_enabled"
+private const val KEY_VOLUME_NORMALIZATION_ENABLED = "volume_normalization_enabled"
+private const val KEY_ONLINE_LYRICS_ENABLED = "online_lyrics_enabled"
+private const val KEY_ONLINE_SERVICES_ENABLED = "online_services_enabled"
+private const val KEY_NETWORK_CACHE_ENABLED = "network_playback_cache_enabled"
+private const val KEY_NETWORK_CACHE_SIZE_MIB = "network_playback_cache_size_mib"
+private const val KEY_INITIAL_CONFIGURATION_PENDING = "initial_configuration_pending"
+private const val KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE = "initial_configuration_online_choice_made"
+private const val KEY_NOW_PLAYING_BAR_STYLE = "now_playing_bar_style"
+private const val KEY_ALBUM_COLLECTION_GRID_ENABLED = "album_collection_grid_enabled"
+private const val KEY_ALBUM_COLLECTION_LAYOUT_MODE = "album_collection_layout_mode"
+private const val KEY_ALBUM_COLLECTION_LAYOUT_MODE_USER_SELECTED = "album_collection_layout_mode_user_selected"
+private const val KEY_SONG_COLLECTION_GRID_ENABLED = "song_collection_grid_enabled"
+private const val KEY_ALBUM_COLLECTION_SORT_MODE = "album_collection_sort_mode"
+private const val KEY_SONG_COLLECTION_SORT_MODE = "song_collection_sort_mode"
+private const val KEY_LIBRARY_FOLDER_URI = "library_folder_uri"
+private const val KEY_LIBRARY_FOLDER_PATH = "library_folder_path"
+private const val KEY_LIBRARY_FOLDERS = "library_folders"
+private const val KEY_BANDS = "eq_bands"
+private const val KEY_PREAMP = "eq_preamp_db"
+private const val KEY_BASS = "eq_bass"
+private const val KEY_MIDRANGE = "eq_midrange"
+private const val KEY_TREBLE = "eq_treble"
+private const val KEY_SPACIOUSNESS = "eq_spaciousness"
+private const val KEY_SPACIOUSNESS_MODE = "eq_spaciousness_mode"
+private const val KEY_REVERB_DURATION_MS = "eq_reverb_duration_ms"
+private const val KEY_REVERB_PROFILE = "eq_reverb_profile"
+private const val KEY_HARMONIC_ENABLED = "eq_harmonic_enabled"
+private const val KEY_HARMONIC_AMOUNT = "eq_harmonic_amount"
+private const val KEY_EQ_CUSTOM_PRESETS = "eq_custom_presets"
+private const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
+private const val KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS = "last_automatic_update_check_at_ms"
+private const val DEFAULT_ALBUM_COLLECTION_LAYOUT_MODE = "Grid"
+private const val DEFAULT_ALBUM_COLLECTION_SORT_MODE = "Artist"
+private const val DEFAULT_SONG_COLLECTION_SORT_MODE = "Title"
+private const val TAG = "PreferenceStore"
 
 private fun Int.sanitizeAudiobookSeekSeconds(): Int = coerceIn(5, 30)
 

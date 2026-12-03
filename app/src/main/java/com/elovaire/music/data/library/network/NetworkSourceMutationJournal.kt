@@ -266,7 +266,8 @@ internal suspend fun NetworkSourceMutationJournal.recover(
                                     ?.takeIf { it != marker.newCredentialKey }
                                     ?.let { unreferencedCredentialKeys(sourceStore.sources.value, listOf(it)) }
                                     ?.forEach(credentialStore::remove)
-                                if (marker.previousLocationFingerprint != marker.newLocationFingerprint) {
+                                if (marker.previousLocationFingerprint != marker.newLocationFingerprint ||
+                                    marker.previousCredentialKey != marker.newCredentialKey) {
                                     inventoryStore.remove(marker.sourceId)
                                 }
                                 reconcileOfflineOwnership?.invoke(marker.sourceId, current)

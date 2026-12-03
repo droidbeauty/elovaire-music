@@ -51,6 +51,7 @@ internal fun SteppedSlider(
     onSelectedIndexChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
     mirrorTouchInRtl: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val currentOnSelectedIndexChanged by rememberUpdatedState(onSelectedIndexChanged)
@@ -120,7 +121,8 @@ internal fun SteppedSlider(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(maxWidthPx, maxIndex, reverseTouch) {
+                .pointerInput(maxWidthPx, maxIndex, reverseTouch, enabled) {
+                    if (!enabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastReportedIndex = currentSelectedIndex.value

@@ -5,17 +5,26 @@ import android.net.Uri
 import elovaire.music.droidbeauty.app.data.library.db.NetworkInventoryDao
 import elovaire.music.droidbeauty.app.data.library.db.NetworkInventoryEntity
 import elovaire.music.droidbeauty.app.data.library.db.NetworkInventorySourceEntity
+import elovaire.music.droidbeauty.app.data.library.db.NetworkScanEpochEntity
+import elovaire.music.droidbeauty.app.data.library.db.NetworkScanDirectoryEntity
 import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.data.library.AudioMediaKindClassifier
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+
+internal data class NetworkInventoryFreshnessToken(val generation: Long, val committedAtMs: Long)
+internal data class NetworkInventorySnapshot(
+    val entries: List<NetworkInventoryEntry>,
+    val token: NetworkInventoryFreshnessToken?,
+)
 
 /** Durable, source-scoped listing state. A committed generation is authoritative only after listing succeeds. */
 internal class NetworkInventoryStore(
@@ -31,19 +40,97 @@ internal class NetworkInventoryStore(
     private var legacyRoot: JSONObject? = null
     private val legacyMigrationLock = Mutex()
 
-    suspend fun load(source: NetworkLibrarySource): List<NetworkInventoryEntry> {
+    suspend fun load(source: NetworkLibrarySource): List<NetworkInventoryEntry> = loadSnapshot(source).entries
+
+    suspend fun loadSnapshot(source: NetworkLibrarySource): NetworkInventorySnapshot {
         migrateLegacyCache(source)
-        val state = dao.networkInventorySource(source.id) ?: return emptyList()
-        if (state.locationFingerprint != NetworkSourceIdentity.locationFingerprint(source)) return emptyList()
-        return dao.networkInventory(source.id).map { it.toInventoryEntry(source) }
+        val (state, entries) = dao.networkInventorySnapshot(source.id)
+        if (state == null || state.locationFingerprint != NetworkSourceIdentity.locationFingerprint(source)) {
+            return NetworkInventorySnapshot(emptyList(), null)
+        }
+        return NetworkInventorySnapshot(entries.map { it.toInventoryEntry(source) },
+            NetworkInventoryFreshnessToken(state.generation, state.committedAtMs))
     }
 
     suspend fun hasFreshListing(source: NetworkLibrarySource, nowMs: Long): Boolean {
-        val state = dao.networkInventorySource(source.id) ?: return false
-        if (state.locationFingerprint != NetworkSourceIdentity.locationFingerprint(source)) return false
-        return state.committedAtMs > 0L && nowMs >= state.committedAtMs &&
-            nowMs - state.committedAtMs <= FRESHNESS_WINDOW_MS
+        return isFresh(freshnessToken(source), nowMs)
     }
+
+    fun isFresh(token: NetworkInventoryFreshnessToken?, nowMs: Long): Boolean =
+        token != null && token.committedAtMs > 0L && nowMs >= token.committedAtMs &&
+            nowMs - token.committedAtMs <= FRESHNESS_WINDOW_MS
+
+    suspend fun freshnessToken(source: NetworkLibrarySource): NetworkInventoryFreshnessToken? {
+        val state = dao.networkInventorySource(source.id) ?: return null
+        if (state.locationFingerprint != NetworkSourceIdentity.locationFingerprint(source)) return null
+        return NetworkInventoryFreshnessToken(state.generation, state.committedAtMs)
+    }
+
+    suspend fun invalidateFreshness(source: NetworkLibrarySource, token: NetworkInventoryFreshnessToken?) {
+        if (token == null) return
+        dao.invalidateNetworkInventoryFreshness(source.id, NetworkSourceIdentity.locationFingerprint(source),
+            token.generation, token.committedAtMs)
+    }
+
+    suspend fun retainPartial(
+        source: NetworkLibrarySource,
+        token: NetworkInventoryFreshnessToken?,
+        entries: List<NetworkInventoryEntry>,
+    ): Boolean {
+        val previousGeneration = token?.generation ?: 0L
+        check(previousGeneration < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        val generation = previousGeneration + 1L
+        return dao.mergePartialNetworkInventory(
+            source = NetworkInventorySourceEntity(source.id, generation, 0L, NetworkAvailability.Available.name,
+                NetworkSourceIdentity.locationFingerprint(source)),
+            expectedGeneration = token?.generation,
+            expectedCommittedAtMs = token?.committedAtMs,
+            entries = entries.map { it.toEntity(source.id, generation) },
+        )
+    }
+
+    suspend fun scanEpoch(sourceId: String): NetworkScanEpochEntity? = dao.networkScanEpoch(sourceId)
+
+    suspend fun loadPaths(source: NetworkLibrarySource, paths: List<String>): List<NetworkInventoryEntry> =
+        paths.chunked(400).flatMap { batch -> dao.networkInventoryByPaths(source.id, batch) }
+            .map { it.toInventoryEntry(source) }
+
+    suspend fun unresolvedAfter(source: NetworkLibrarySource, path: String, limit: Int): List<NetworkInventoryEntry> =
+        dao.unresolvedNetworkInventory(source.id, path, limit).map { it.toInventoryEntry(source) }
+
+    suspend fun commitScanMetadata(epoch: NetworkScanEpochEntity, nextPath: String?, entries: List<NetworkInventoryEntry>): Boolean {
+        val previous = checkNotNull(epoch.inventoryGeneration)
+        if (entries.isNotEmpty()) check(previous < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        return dao.commitNetworkScanMetadata(epoch, nextPath, entries.map { it.toEntity(epoch.sourceId, previous + 1L) })
+    }
+
+    suspend fun nextScanDirectory(sourceId: String): NetworkScanDirectoryEntity? = dao.nextNetworkScanDirectory(sourceId)
+
+    suspend fun beginScan(source: NetworkLibrarySource, token: NetworkInventoryFreshnessToken?): NetworkScanEpochEntity? {
+        val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath) ?: return null
+        val epoch = NetworkScanEpochEntity(source.id, UUID.randomUUID().toString(),
+            NetworkSourceIdentity.configurationFingerprint(source), NetworkSourceIdentity.locationFingerprint(source),
+            token?.generation, token?.committedAtMs)
+        return epoch.takeIf { dao.beginNetworkScan(it, NetworkScanDirectoryEntity(source.id, root, 0, false)) }
+    }
+
+    suspend fun commitScanDirectory(
+        epoch: NetworkScanEpochEntity,
+        directory: NetworkScanDirectoryEntity,
+        children: List<NetworkDirectoryChild>,
+        entries: List<NetworkInventoryEntry>,
+    ): Boolean {
+        val previous = epoch.inventoryGeneration ?: 0L
+        check(previous < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        check(directory.depth in 0 until Int.MAX_VALUE) { "Network directory depth exhausted" }
+        val generation = previous + 1L
+        return dao.commitNetworkScanDirectory(epoch, directory,
+            children.filter(NetworkDirectoryChild::canDescend).map {
+                NetworkScanDirectoryEntity(epoch.sourceId, it.entry.path, directory.depth + 1, false)
+            }, entries.map { it.toEntity(epoch.sourceId, generation) })
+    }
+
+    suspend fun discardScan(sourceId: String) = dao.discardNetworkScan(sourceId)
 
     suspend fun replace(
         source: NetworkLibrarySource,
@@ -52,7 +139,9 @@ internal class NetworkInventoryStore(
         nowMs: Long,
     ) {
         val previous = dao.networkInventorySource(source.id)
-        val generation = (previous?.generation ?: 0L).coerceAtMost(Long.MAX_VALUE - 1L) + 1L
+        val previousGeneration = previous?.generation ?: 0L
+        check(previousGeneration < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        val generation = previousGeneration + 1L
         dao.replaceNetworkInventory(
             source = NetworkInventorySourceEntity(
                 sourceId = source.id,
@@ -66,15 +155,15 @@ internal class NetworkInventoryStore(
     }
 
     suspend fun refresh(source: NetworkLibrarySource, availability: NetworkAvailability, nowMs: Long) {
-        dao.refreshNetworkInventorySource(
+        check(dao.refreshNetworkInventorySource(
             sourceId = source.id,
             committedAtMs = nowMs,
             availability = availability.name,
             locationFingerprint = NetworkSourceIdentity.locationFingerprint(source),
-        )
+        ) == 1) { "Network inventory changed before refresh" }
     }
 
-    suspend fun applyVerifiedTags(source: NetworkLibrarySource, songs: List<Song>) {
+    suspend fun applyVerifiedTags(source: NetworkLibrarySource, songs: List<Song>, isCurrent: () -> Boolean = { true }) {
         val context = currentCoroutineContext()
         val entries = songs.mapIndexedNotNull { index, song ->
             if (index % 128 == 0) context.ensureActive()
@@ -85,7 +174,9 @@ internal class NetworkInventoryStore(
             }
         }
         if (entries.isEmpty()) return
-        dao.updateVerifiedNetworkTagsBatch(source.id, NetworkSourceIdentity.locationFingerprint(source), entries)
+        OfflineItemCoordination.withSource(source.id) {
+            if (isCurrent()) dao.updateVerifiedNetworkTagsBatch(source.id, NetworkSourceIdentity.locationFingerprint(source), entries)
+        }
     }
 
     suspend fun remove(sourceId: String) {
@@ -117,7 +208,7 @@ internal class NetworkInventoryStore(
             ?.optLong(source.id, 0L)
             ?.takeIf { it > 0L }
             ?: 0L
-        dao.replaceNetworkInventory(
+        dao.importLegacyNetworkInventory(
             source = NetworkInventorySourceEntity(
                 sourceId = source.id,
                 generation = 1L,
@@ -154,7 +245,7 @@ internal class NetworkInventoryStore(
                         .removePrefix("network/${source.id}/")
                         .takeIf(String::isNotBlank)
                     ?: return@repeat
-                if (!NetworkResourceUri.isNetworkUri(uri)) return@repeat
+                if (!NetworkResourceUri.isNetworkUri(uri) || NetworkResourceUri.sourceId(uri) != source.id) return@repeat
                 val normalizedPath = NetworkPathPolicy.normalizeRelativePath(path)
                 val song = Song(
                     id = item.optLong("id"),

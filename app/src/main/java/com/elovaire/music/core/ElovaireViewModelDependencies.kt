@@ -90,9 +90,26 @@ internal interface OfflineTrackActions {
     suspend fun removeExplicitPin(itemKey: String): Boolean
 }
 
+/** Transfer counts are durable database state, not a verification of the retained files. */
+internal data class OfflineCollectionStatus(
+    val pinned: Int,
+    val transferred: Int,
+    val active: Int,
+    val needsAttention: Int,
+)
+
+internal interface OfflineCollectionActions {
+    fun supports(song: Song): Boolean
+    fun observe(kind: String, id: Long): Flow<OfflineCollectionStatus>
+    suspend fun download(kind: String, id: Long, songs: List<Song>): Int
+    suspend fun retry(kind: String, id: Long): Int
+    suspend fun remove(kind: String, id: Long): Int
+}
+
 internal interface LibraryActionDependencies {
     val libraryController: LibraryActionController
     val offlineTrackActions: OfflineTrackActions
+    val offlineCollectionActions: OfflineCollectionActions
     val networkSources: StateFlow<List<NetworkLibrarySource>>
     val networkProbeResults: StateFlow<Map<String, NetworkProbeResult>>
     fun saveNetworkSource(source: NetworkLibrarySource, credentials: NetworkCredentials)

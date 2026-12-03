@@ -239,6 +239,7 @@ internal class LibraryScanCoordinator(
             isComplete = isComplete,
             incompleteMessage = incompleteMessage,
             retryableSafTreeIds = retryableSafTreeIds,
+            continuationNetworkSourceIds = networkScan.continuationSourceIds,
             mediaStoreReconciled = !canReuseLocalState && !canReuseMediaStoreState,
         )
     }
@@ -412,6 +413,7 @@ internal data class CoordinatedLibraryScan(
     val isComplete: Boolean,
     val incompleteMessage: String? = null,
     val retryableSafTreeIds: Set<String> = emptySet(),
+    val continuationNetworkSourceIds: Set<String> = emptySet(),
     val mediaStoreSyncStateAtStart: LibraryMediaStoreSyncState? = null,
     val mediaStoreReconciled: Boolean = true,
 )

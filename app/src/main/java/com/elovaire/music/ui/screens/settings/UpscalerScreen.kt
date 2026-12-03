@@ -21,11 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -82,6 +84,7 @@ internal fun UpscalerScreen(
                         title = copy.enabled,
                         subtitle = copy.subtitle,
                         checked = value.enabled,
+                        contentAlpha = if (value.enabled) 1f else 0.45f,
                         onChanged = { onSettingsChanged(value.copy(enabled = it)) },
                     )
                     if (value.enabled && unavailableAfterSinkError) {
@@ -98,7 +101,7 @@ internal fun UpscalerScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(copy.multiplier, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface)
                         UpscalerSlider(
@@ -106,6 +109,7 @@ internal fun UpscalerScreen(
                             stepCount = factors.size,
                             title = copy.multiplier,
                             stateLabel = "${value.multiplier}×",
+                            enabled = value.enabled,
                             onChanged = { onSettingsChanged(value.copy(multiplier = factors[it])) },
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -116,18 +120,19 @@ internal fun UpscalerScreen(
                 }
             }
             item(key = "precision", contentType = "settings") {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                     UpscalerToggleRow(
                         title = copy.precision,
                         subtitle = copy.precisionSubtitle,
                         checked = value.highPrecision,
+                        enabled = value.enabled,
                         onChanged = { onSettingsChanged(value.copy(highPrecision = it)) },
                     )
                 }
             }
             item(key = "headroom", contentType = "settings") {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("${copy.headroom} · ${value.headroomDb} dB", style = MaterialTheme.typography.bodyLarge,
@@ -139,13 +144,14 @@ internal fun UpscalerScreen(
                             stepCount = 7,
                             title = copy.headroom,
                             stateLabel = "${value.headroomDb} dB",
+                            enabled = value.enabled,
                             onChanged = { onSettingsChanged(value.copy(headroomDb = it)) },
                         )
                     }
                 }
             }
             item {
-                Text(copy.explanation, style = MaterialTheme.typography.labelLarge,
+                Text(copy.explanation, modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -167,6 +173,7 @@ internal fun UpscalerScreen(
             SettingsActionPill(
                 text = upscalerSetToDefault(LocalAppLanguage.current),
                 iconResId = R.drawable.ic_lucide_rotate_ccw,
+                enabled = value.enabled,
                 onClick = { if (value != defaults) onSettingsChanged(defaults) },
                 modifier = Modifier.padding(bottom = bottomPadding + navigationBarInsetDp() + 20.dp),
             )
@@ -180,15 +187,19 @@ private fun UpscalerToggleRow(
     subtitle: String,
     checked: Boolean,
     onChanged: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    contentAlpha: Float = 1f,
 ) {
     SettingToggleRow(
         title, subtitle, checked, onChanged,
-        Modifier.fillMaxWidth().elovaireClickable { onChanged(!checked) }.clearAndSetSemantics {
+        Modifier.fillMaxWidth().elovaireClickable(enabled = enabled) { onChanged(!checked) }.clearAndSetSemantics {
             contentDescription = "$title. $subtitle"
             role = Role.Switch
             toggleableState = ToggleableState(checked)
-            onClick { onChanged(!checked); true }
+            if (enabled) onClick { onChanged(!checked); true } else disabled()
         },
+        interactionEnabled = enabled,
+        contentAlpha = contentAlpha,
     )
 }
 
@@ -199,20 +210,24 @@ private fun UpscalerSlider(
     title: String,
     stateLabel: String,
     onChanged: (Int) -> Unit,
+    enabled: Boolean,
 ) {
     SteppedSlider(
         selectedIndex = selected,
         stepCount = stepCount,
         onSelectedIndexChanged = onChanged,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().semantics {
             contentDescription = title
             stateDescription = stateLabel
             progressBarRangeInfo = ProgressBarRangeInfo(selected.toFloat(), 0f..(stepCount - 1).toFloat(), stepCount - 2)
-            setProgress { value ->
-                if (!value.isFinite()) return@setProgress false
-                onChanged(value.roundToInt().coerceIn(0, stepCount - 1))
-                true
-            }
+            if (enabled) {
+                setProgress { value ->
+                    if (!value.isFinite()) return@setProgress false
+                    onChanged(value.roundToInt().coerceIn(0, stepCount - 1))
+                    true
+                }
+            } else disabled()
         },
     )
 }

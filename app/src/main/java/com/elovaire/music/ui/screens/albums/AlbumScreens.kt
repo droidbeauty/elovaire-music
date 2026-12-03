@@ -755,6 +755,8 @@ internal fun AlbumScreen(
                                 iconSize = 18.dp,
                                 onClick = { onShuffleAlbum(album) },
                             )
+                            OfflineCollectionControl("album", album.id, album.title, album.songs,
+                                membershipComplete = albumLookupComplete && !albumLookupFailed)
                         }
                     }
                 }

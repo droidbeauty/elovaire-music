@@ -103,6 +103,7 @@ internal fun PlaylistDetailScreen(
     playlist: Playlist?,
     lookupComplete: Boolean = true,
     lookupFailed: Boolean = false,
+    libraryAuthoritative: Boolean = true,
     librarySongs: List<Song>,
     songsById: Map<Long, Song>,
     favoriteSongIds: Set<Long>,
@@ -392,6 +393,9 @@ internal fun PlaylistDetailScreen(
                                 iconSize = 18.dp,
                                 onClick = { onShufflePlaylist(playlistSongs, playlistState.name) },
                             )
+                            if (!editMode) OfflineCollectionControl("playlist", playlistState.id, playlistState.name,
+                                playlistSongs, membershipComplete = libraryAuthoritative && lookupComplete &&
+                                    !lookupFailed && detailState.missingSongIds.isEmpty())
                         }
                     }
                 }

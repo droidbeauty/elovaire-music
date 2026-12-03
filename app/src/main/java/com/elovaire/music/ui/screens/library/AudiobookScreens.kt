@@ -302,20 +302,12 @@ internal fun AudiobooksScreen(
     }
     val sortedBooks = rememberSortedAudiobooksForDisplay(books, progressByBookKey, sortMode)
     val selectionModeActive = selectedBookKeys.isNotEmpty()
-    val selectedBooks = remember(books, selectedBookKeys) {
-        if (selectedBookKeys.isEmpty()) emptyList() else books.filter { it.stableKey in selectedBookKeys }
-    }
-    val selectedSongs = remember(books, selectedBookKeys) {
-        selectedAudiobookSongs(books, selectedBookKeys)
+    val (selectedBooks, selectedSongs) = remember(books, selectedBookKeys) {
+        summarizeAudiobookSelection(books, selectedBookKeys)
     }
     val motionTransitions = rememberMotionTransitions()
-    val motionSpecs = rememberMotionSpecs()
     val selectionHazeState = rememberHazeState()
-    val selectionTopInset by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (selectionModeActive) 50.dp else 0.dp,
-        animationSpec = motionSpecs.contentSize(),
-        label = "audiobook_selection_top_inset",
-    )
+    val selectionTopInset by rememberAudiobookSelectionTopInset(selectionModeActive)
     val bookKeys = remember(books) { books.map(Audiobook::stableKey) }
     LaunchedEffect(bookKeys) {
         selectedBookKeys = pruneAudiobookSelection(selectedBookKeys, books)
@@ -331,9 +323,6 @@ internal fun AudiobooksScreen(
         } else {
             onBookSelected(book)
         }
-    }
-    fun onBookLongPress(book: Audiobook) {
-        selectedBookKeys = selectedBookKeys + book.stableKey
     }
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -359,7 +348,7 @@ internal fun AudiobooksScreen(
                     showSortOptions = false
                 },
                 onBookClick = ::onBookClick,
-                onBookLongPress = ::onBookLongPress,
+                onBookLongPress = { selectedBookKeys = selectedBookKeys + it.stableKey },
             )
         }
         DetailListTopBar(
@@ -403,6 +392,16 @@ internal fun AudiobooksScreen(
 }
 
 @Composable
+private fun rememberAudiobookSelectionTopInset(active: Boolean): androidx.compose.runtime.State<Dp> {
+    val motionSpecs = rememberMotionSpecs()
+    return androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (active) 50.dp else 0.dp,
+        animationSpec = motionSpecs.contentSize(),
+        label = "audiobook_selection_top_inset",
+    )
+}
+
+@Composable
 internal fun AudiobookCollectionContent(
     books: List<Audiobook>,
     progressByBookKey: Map<String, AudiobookProgress>,
@@ -425,6 +424,17 @@ internal fun AudiobookCollectionContent(
     val widthClass = LocalRootWindowSizeClass.current.width
     val audiobookGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
     val denseAudiobookGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(3) else GridCells.Adaptive(130.dp)
+    @Composable
+    fun CollectionControls() {
+        AudiobookCollectionControls(
+            sortMode = sortMode,
+            sortOptionsExpanded = sortOptionsExpanded,
+            layoutMode = layoutMode,
+            onSortOptionsToggle = onSortOptionsToggle,
+            onSortModeChanged = onSortModeChanged,
+            onLayoutModeChanged = onLayoutModeChanged,
+        )
+    }
     Box(modifier = Modifier.fillMaxSize().elovaireContentChangeMotion(layoutMode)) {
         when (layoutMode) {
         AlbumLayoutMode.Compact -> {
@@ -440,14 +450,7 @@ internal fun AudiobookCollectionContent(
                 ),
             ) {
                 item(key = "audiobooks_view_switcher") {
-                    AudiobookCollectionControls(
-                        sortMode = sortMode,
-                        sortOptionsExpanded = sortOptionsExpanded,
-                        layoutMode = layoutMode,
-                        onSortOptionsToggle = onSortOptionsToggle,
-                        onSortModeChanged = onSortModeChanged,
-                        onLayoutModeChanged = onLayoutModeChanged,
-                    )
+                    CollectionControls()
                 }
                 itemsIndexed(
                     items = books,
@@ -473,35 +476,29 @@ internal fun AudiobookCollectionContent(
             )
         }
 
-        AlbumLayoutMode.Grid -> {
+        AlbumLayoutMode.Grid, AlbumLayoutMode.DenseGrid -> {
+            val dense = layoutMode == AlbumLayoutMode.DenseGrid
             LazyVerticalGrid(
                 state = gridState,
-                columns = audiobookGridCells,
+                columns = if (dense) denseAudiobookGridCells else audiobookGridCells,
                 modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(gridState),
                 overscrollEffect = null,
                 contentPadding = PaddingValues(
-                    start = 20.dp,
+                    start = if (dense) 16.dp else 20.dp,
                     top = detailTopBarOccupiedHeight() + 8.dp + selectionTopInset,
-                    end = 20.dp,
+                    end = if (dense) 16.dp else 20.dp,
                     bottom = bottomPadding,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (dense) 12.dp else 16.dp),
             ) {
                 item(key = "audiobooks_view_switcher", span = { GridItemSpan(maxLineSpan) }) {
-                    AudiobookCollectionControls(
-                        sortMode = sortMode,
-                        sortOptionsExpanded = sortOptionsExpanded,
-                        layoutMode = layoutMode,
-                        onSortOptionsToggle = onSortOptionsToggle,
-                        onSortModeChanged = onSortModeChanged,
-                        onLayoutModeChanged = onLayoutModeChanged,
-                    )
+                    CollectionControls()
                 }
                 items(
                     items = books,
                     key = Audiobook::stableKey,
-                    contentType = { "audiobook_grid_card" },
+                    contentType = { if (dense) "audiobook_dense_grid_card" else "audiobook_grid_card" },
                 ) { book ->
                     AudiobookGridCard(
                         book = book,
@@ -519,53 +516,6 @@ internal fun AudiobookCollectionContent(
                 bottomInset = bottomPadding + 16.dp,
             )
         }
-
-            AlbumLayoutMode.DenseGrid -> {
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = denseAudiobookGridCells,
-                    modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(gridState),
-                    overscrollEffect = null,
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = detailTopBarOccupiedHeight() + 8.dp + selectionTopInset,
-                        end = 16.dp,
-                        bottom = bottomPadding,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item(key = "audiobooks_view_switcher", span = { GridItemSpan(maxLineSpan) }) {
-                        AudiobookCollectionControls(
-                            sortMode = sortMode,
-                            sortOptionsExpanded = sortOptionsExpanded,
-                            layoutMode = layoutMode,
-                            onSortOptionsToggle = onSortOptionsToggle,
-                            onSortModeChanged = onSortModeChanged,
-                            onLayoutModeChanged = onLayoutModeChanged,
-                        )
-                    }
-                    items(
-                        items = books,
-                        key = Audiobook::stableKey,
-                        contentType = { "audiobook_dense_grid_card" },
-                    ) { book ->
-                        AudiobookGridCard(
-                            book = book,
-                            selectionMode = selectionModeActive,
-                            selected = book.stableKey in selectedBookKeys,
-                            modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
-                            onClick = { onBookClick(book) },
-                            onLongPress = { onBookLongPress(book) },
-                        )
-                    }
-                }
-                FastScrollbar(
-                    state = gridState,
-                    topInset = detailTopBarOccupiedHeight() + 16.dp + selectionTopInset,
-                    bottomInset = bottomPadding + 16.dp,
-                )
-            }
         }
     }
 }
@@ -947,6 +897,41 @@ private fun AudiobookGridCard(
     }
 }
 
+internal data class AudiobookDetailLayout(val wide: Boolean, val summaryWidth: Dp, val paneGap: Dp)
+
+internal fun audiobookDetailLayout(
+    contentBounds: androidx.compose.ui.geometry.Rect?,
+    windowHinges: RootWindowHinges?,
+    isRtl: Boolean,
+    density: androidx.compose.ui.unit.Density,
+    maxWidth: Dp,
+    maxHeight: Dp,
+): AudiobookDetailLayout {
+    val bounds = contentBounds
+    val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
+    val separatingHinge = hinge?.takeIf {
+        bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
+            it.left > bounds.left && it.right < bounds.right
+    }
+    val hingePaneWidths = separatingHinge?.let {
+        val left = it.left - bounds!!.left
+        val right = bounds.right - it.right
+        val summary = if (isRtl) right else left
+        val chapters = if (isRtl) left else right
+        if (summary >= with(density) { 300.dp.toPx() } && chapters >= with(density) { 300.dp.toPx() }) {
+            with(density) { summary.toDp() to chapters.toDp() }
+        } else null
+    }
+    val wideBookLayout = if (separatingHinge != null) {
+        hingePaneWidths != null
+    } else {
+        maxWidth >= 840.dp && maxHeight >= 480.dp
+    }
+    val summaryWidth = hingePaneWidths?.first ?: (maxWidth * 0.42f).coerceIn(320.dp, 420.dp)
+    val paneGap = separatingHinge?.let { with(density) { it.width.toDp() } } ?: 20.dp
+    return AudiobookDetailLayout(wideBookLayout, summaryWidth, paneGap)
+}
+
 @Suppress("LongMethod")
 @Composable
 internal fun AudiobookDetailScreen(
@@ -996,28 +981,9 @@ internal fun AudiobookDetailScreen(
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier.fillMaxSize().onGloballyPositioned { bookContentBounds = it.boundsInWindow() },
         ) {
-            val bounds = bookContentBounds
-            val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
-            val separatingHinge = hinge?.takeIf {
-                bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
-                    it.left > bounds.left && it.right < bounds.right
-            }
-            val hingePaneWidths = separatingHinge?.let {
-                val left = it.left - bounds!!.left
-                val right = bounds.right - it.right
-                val summary = if (isRtl) right else left
-                val chapters = if (isRtl) left else right
-                if (summary >= with(density) { 300.dp.toPx() } && chapters >= with(density) { 300.dp.toPx() }) {
-                    with(density) { summary.toDp() to chapters.toDp() }
-                } else null
-            }
-            val wideBookLayout = if (separatingHinge != null) {
-                hingePaneWidths != null
-            } else {
-                maxWidth >= 840.dp && maxHeight >= 480.dp
-            }
-            val summaryWidth = hingePaneWidths?.first ?: (maxWidth * 0.42f).coerceIn(320.dp, 420.dp)
-            val paneGap = separatingHinge?.let { with(density) { it.width.toDp() } } ?: 20.dp
+            val (wideBookLayout, summaryWidth, paneGap) = audiobookDetailLayout(
+                bookContentBounds, windowHinges, isRtl, density, maxWidth, maxHeight,
+            )
             val heroContent: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier

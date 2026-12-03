@@ -76,14 +76,7 @@ internal class NetworkSourceCoordinator(
                 null
             }
         }
-        val effectiveCredentials = if (credentials.password.isBlank() && previous != null) {
-            previous.copy(
-                username = credentials.username.ifBlank { previous.username },
-                domain = credentials.domain ?: previous.domain,
-            )
-        } else {
-            credentials
-        }
+        val effectiveCredentials = retainedNetworkCredentials(credentials, previous)
         val normalizedInput = sourceStore.normalized(source)
         val credentialKey = if (shouldRotateCredentialKey(
                 previousSource = previousSource,
@@ -187,6 +180,16 @@ private data class PersistedNetworkSourceSave(
     val credentials: NetworkCredentials,
     val refreshRequired: Boolean,
 )
+
+internal fun retainedNetworkCredentials(requested: NetworkCredentials, previous: NetworkCredentials?): NetworkCredentials =
+    if (requested.password.isBlank() && previous != null) {
+        previous.copy(
+            username = requested.username.ifBlank { previous.username },
+            domain = requested.domain ?: previous.domain,
+        )
+    } else {
+        requested
+    }
 
 internal fun hasCredentialKeyConflict(
     sources: List<NetworkLibrarySource>,

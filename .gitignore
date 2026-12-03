@@ -17,14 +17,6 @@ externalNativeBuild/
 *.apk
 *.aab
 
-# Test-only source and fixtures stay local and are excluded from version control
-**/src/test/
-**/src/androidTest/
-**/src/benchmark/
-macrobenchmark/src/main/
-/app/src/debug/AndroidManifest.xml
-/app/src/debug/java/elovaire/music/droidbeauty/app/ui/screens/playlists/PlaylistTestActivity.kt
-
 # Local machine config
 local.properties
 /prompts/

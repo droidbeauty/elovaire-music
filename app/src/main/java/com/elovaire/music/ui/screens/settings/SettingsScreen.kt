@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.contentDescription
@@ -1056,6 +1057,8 @@ internal fun SettingToggleRow(
     enabled: Boolean,
     onEnabledChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    interactionEnabled: Boolean = true,
+    contentAlpha: Float = 1f,
 ) {
     Row(
         modifier = modifier,
@@ -1063,7 +1066,7 @@ internal fun SettingToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alpha(contentAlpha),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
         ) {
             Text(
@@ -1082,6 +1085,7 @@ internal fun SettingToggleRow(
             checked = enabled,
             onCheckedChange = onEnabledChanged,
             label = title,
+            enabled = interactionEnabled,
         )
     }
 }
@@ -1266,6 +1270,7 @@ private fun SettingsToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     label: String,
+    enabled: Boolean = true,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val knobColor by animateColorAsState(targetValue = if (checked) {
@@ -1291,7 +1296,7 @@ private fun SettingsToggle(
     )
     Surface(
         modifier = Modifier
-            .elovaireClickable(role = androidx.compose.ui.semantics.Role.Switch) { onCheckedChange(!checked) }
+            .elovaireClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch) { onCheckedChange(!checked) }
             .semantics {
                 toggleableState = androidx.compose.ui.state.ToggleableState(checked)
                 contentDescription = label

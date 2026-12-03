@@ -2115,10 +2115,7 @@ internal fun ThinContinuousSlider(
                             false
                         } else {
                             val raw = requested.coerceIn(valueRange)
-                            val next = if (step != null && centerValue == null) {
-                                valueRange.start + ((raw - valueRange.start) / step).roundToInt() * step
-                            } else raw
-                            currentOnValueChange(next.coerceIn(valueRange))
+                            currentOnValueChange(sliderValueAtStep(raw, valueRange, step, centerValue))
                             true
                         }
                     }
@@ -2133,10 +2130,7 @@ internal fun ThinContinuousSlider(
                 fun update(x: Float) {
                     val raw = valueRange.start + ((x - inset) / width).coerceIn(0f, 1f) * range
                     // Centered controls apply their magnetic value policy in the callback.
-                    val next = if (step != null && centerValue == null) {
-                        valueRange.start + ((raw - valueRange.start) / step).roundToInt() * step
-                    } else raw
-                    currentOnValueChange(next.coerceIn(valueRange))
+                    currentOnValueChange(sliderValueAtStep(raw, valueRange, step, centerValue))
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -2195,6 +2189,19 @@ internal fun ThinContinuousSlider(
         drawCircle(knobColor.copy(alpha = if (fullOpacityKnob) 1f else alpha), inset, Offset(x, y))
     }
 }
+
+private fun sliderValueAtStep(
+    raw: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    step: Float?,
+    centerValue: Float?,
+): Float {
+    val next = if (step != null && centerValue == null) {
+        valueRange.start + ((raw - valueRange.start) / step).roundToInt() * step
+    } else raw
+    return next.coerceIn(valueRange)
+}
+
 private fun eqBandFractions(): List<Float> {
     val count = EqualizerDspModel.BAND_COUNT
     if (count <= 1) return emptyList()

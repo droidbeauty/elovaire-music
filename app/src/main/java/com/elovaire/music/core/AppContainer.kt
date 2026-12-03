@@ -99,6 +99,8 @@ class AppContainer internal constructor(
     internal suspend fun retryOfflineDownload(itemKey: String) = services.retryOfflineDownload(itemKey)
     internal suspend fun queueOfflineDownload(sourceId: String, path: String, songId: Long, ownerKind: String, ownerId: String) =
         services.queueOfflineDownload(sourceId, path, songId, ownerKind, ownerId)
+    internal suspend fun queueOfflineCollection(ownerKind: String, ownerId: Long, songs: List<elovaire.music.droidbeauty.app.domain.model.Song>) =
+        services.queueOfflineCollection(ownerKind, ownerId, songs)
     internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String) =
         services.removeOfflinePin(itemKey, ownerKind, ownerId)
     internal val updateController get() = services.updateController

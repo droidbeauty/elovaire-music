@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.util.AtomicFile
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSink
@@ -22,11 +23,13 @@ import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.FileVisitResult
 import java.util.TreeSet
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Sidecar digests detect missing, truncated, or changed disposable cache spans. */
 @UnstableApi
 internal class NetworkCacheIntegrity(private val cacheDirectory: File, private val digestDirectory: File) {
     private val pending = ThreadLocal<PendingDigest?>()
+    private val digestFailureReported = AtomicBoolean(false)
 
     fun <T> withPending(value: PendingDigest?, block: () -> T): T {
         pending.set(value)
@@ -38,7 +41,10 @@ internal class NetworkCacheIntegrity(private val cacheDirectory: File, private v
         if (span.key != expected.key || span.position != expected.position || span.length != expected.length) return
         val file = span.file ?: return
         try {
-            if (!digestDirectory.isDirectory && !digestDirectory.mkdirs()) return
+            if (!digestDirectory.isDirectory && !digestDirectory.mkdirs()) {
+                reportDigestFailure("directory unavailable")
+                return
+            }
             val atomic = AtomicFile(digestFile(file))
             val output = atomic.startWrite()
             try {
@@ -46,9 +52,17 @@ internal class NetworkCacheIntegrity(private val cacheDirectory: File, private v
                 atomic.finishWrite(output)
             } catch (failure: IOException) {
                 atomic.failWrite(output)
+                reportDigestFailure(failure.javaClass.simpleName)
             }
-        } catch (_: IOException) {
+        } catch (failure: IOException) {
             // A missing digest makes this span unusable; playback falls back to the source.
+            reportDigestFailure(failure.javaClass.simpleName)
+        }
+    }
+
+    private fun reportDigestFailure(reason: String) {
+        if (digestFailureReported.compareAndSet(false, true)) {
+            Log.w("NetworkCacheIntegrity", "Cache integrity metadata could not be stored: $reason")
         }
     }
 

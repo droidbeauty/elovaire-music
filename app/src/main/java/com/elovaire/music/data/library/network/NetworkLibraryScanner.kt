@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 import elovaire.music.droidbeauty.app.platform.readWithProgress
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import elovaire.music.droidbeauty.app.data.audio.MetadataSourceValues
 import com.hierynomus.smbj.common.SMBRuntimeException
@@ -80,6 +81,8 @@ internal class NetworkLibraryScanner(
             NetworkLibraryScanResult(
                 songs = sourceResults.flatMap(NetworkLibrarySourceScanResult::songs),
                 isComplete = sourceResults.all(NetworkLibrarySourceScanResult::isComplete),
+                continuationSourceIds = enabledSources.zip(sourceResults).filter { it.second.needsContinuation }
+                    .mapTo(linkedSetOf()) { it.first.id },
             )
         } finally {
             networkRead.close()
@@ -97,26 +100,44 @@ internal class NetworkLibraryScanner(
         val sourceGeneration = registry.sourceGeneration(source.id)
         val credentialGeneration = registry.credentialGeneration(source)
         val transportGeneration = registry.networkGeneration()
+        var snapshot: NetworkInventorySnapshot? = null
         return try {
-            scanSource(source, forceRefresh, enrichMetadata, metadataSemaphore, sourceGeneration, credentialGeneration, transportGeneration)
+            snapshot = inventory.loadSnapshot(source)
+            scanSource(source, forceRefresh, enrichMetadata, metadataSemaphore, sourceGeneration, credentialGeneration,
+                transportGeneration, snapshot)
         } catch (_: NetworkScanSupersededException) {
             cachedInventoryFallback(source, sourceGeneration)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: IOException) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
         } catch (failure: SMBRuntimeException) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
         } catch (failure: SecurityException) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
         } catch (failure: IllegalArgumentException) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
         } catch (failure: IllegalStateException) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
         } catch (failure: XmlPullParserException) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
         } catch (failure: Exception) {
-            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, failure)
+            publishSourceFailure(source, sourceGeneration, credentialGeneration, transportGeneration, snapshot, failure)
+        }
+    }
+
+    private suspend fun recordFailedListing(
+        source: NetworkLibrarySource,
+        sourceGeneration: Long,
+        credentialGeneration: Long,
+        transportGeneration: Long,
+        token: NetworkInventoryFreshnessToken?,
+        result: NetworkProbeResult,
+    ) = OfflineItemCoordination.withSource(source.id) {
+        if (isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration) &&
+            inventory.freshnessToken(source) == token) {
+            inventory.invalidateFreshness(source, token)
+            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, result)
         }
     }
 
@@ -125,9 +146,17 @@ internal class NetworkLibraryScanner(
         sourceGeneration: Long,
         credentialGeneration: Long,
         transportGeneration: Long,
+        snapshot: NetworkInventorySnapshot?,
         failure: Throwable,
     ): NetworkLibrarySourceScanResult {
-        publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+        if (snapshot != null && failure !is SQLiteException) {
+            try {
+                recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration,
+                    snapshot.token, failure.toProbeResult())
+            } catch (databaseFailure: SQLiteException) {
+                failure.addSuppressed(databaseFailure)
+            }
+        }
         return cachedInventoryFallback(source, sourceGeneration)
     }
 
@@ -151,7 +180,13 @@ internal class NetworkLibraryScanner(
         songs.filter { NetworkResourceUri.isNetworkUri(it.uri) }
             .groupBy { NetworkResourceUri.sourceId(it.uri) }
             .forEach { (sourceId, entries) ->
-                sourceId?.let(registry::source)?.let { source -> inventory.applyVerifiedTags(source, entries) }
+                sourceId?.let(registry::source)?.let { source ->
+                    val generation = registry.sourceGeneration(source.id)
+                    val credentials = registry.credentialGeneration(source)
+                    inventory.applyVerifiedTags(source, entries) {
+                        registry.isCurrent(source, generation) && registry.credentialGeneration(source) == credentials
+                    }
+                }
             }
     }
 
@@ -176,34 +211,56 @@ internal class NetworkLibraryScanner(
         sourceGeneration: Long,
         credentialGeneration: Long,
         transportGeneration: Long,
+        snapshot: NetworkInventorySnapshot,
     ): NetworkLibrarySourceScanResult {
-        val cached = inventory.load(source)
+        val cached = snapshot.entries
+        val freshnessToken = snapshot.token
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
             return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
         }
         val hasUnresolvedCachedMetadata = cached.any { !it.song.metadataResolved }
-        if (!forceRefresh && inventory.hasFreshListing(source, clock.wallTimeMs())) {
+        if (!forceRefresh && inventory.isFresh(freshnessToken, clock.wallTimeMs())) {
             if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
                 return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
             }
             if (!enrichMetadata || !hasUnresolvedCachedMetadata) {
-                return NetworkLibrarySourceScanResult(cached.map(NetworkInventoryEntry::song), isComplete = true)
+                return OfflineItemCoordination.withSource(source.id) {
+                    ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                    if (inventory.freshnessToken(source) != freshnessToken) cachedInventoryFallback(source, sourceGeneration)
+                    else NetworkLibrarySourceScanResult(cached.map(NetworkInventoryEntry::song), isComplete = true)
+                }
             }
-            return enrichCommittedInventory(source, sourceGeneration, credentialGeneration, transportGeneration, cached, metadataSemaphore)
+            return enrichCommittedInventory(source, sourceGeneration, credentialGeneration, transportGeneration,
+                cached, freshnessToken, metadataSemaphore)
         }
         val credentials = registry.credentials(source)
         if (credentials == null) {
-            publishAvailability(
-                source = source,
-                sourceGeneration = sourceGeneration,
-                credentialGeneration = credentialGeneration,
-                transportGeneration = transportGeneration,
-                result = NetworkProbeResult(NetworkAvailability.AuthenticationRequired),
-            )
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, freshnessToken,
+                NetworkProbeResult(NetworkAvailability.AuthenticationRequired))
             return cachedInventoryFallback(source, sourceGeneration)
         }
-        val listing = listSourceOrNull(source, sourceGeneration, credentialGeneration, transportGeneration, credentials)
-            ?: return cachedInventoryFallback(source, sourceGeneration)
+        if (registry.supportsDirectoryListing(source)) {
+            val epoch = inventory.scanEpoch(source.id)
+            if (epoch != null) {
+                val compatible = epoch.sourceScope == NetworkSourceIdentity.configurationFingerprint(source) &&
+                    epoch.locationFingerprint == NetworkSourceIdentity.locationFingerprint(source) &&
+                    epoch.inventoryGeneration == freshnessToken?.generation &&
+                    epoch.inventoryCommittedAtMs == freshnessToken?.committedAtMs
+                if (!compatible || (forceRefresh && inventory.nextScanDirectory(source.id) == null)) {
+                    OfflineItemCoordination.withSource(source.id) {
+                        ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                        if (inventory.scanEpoch(source.id) == epoch) inventory.discardScan(source.id)
+                    }
+                } else {
+                    return resumeDirectoryScan(source, credentials, sourceGeneration, credentialGeneration,
+                        transportGeneration, enrichMetadata, metadataSemaphore)
+                }
+            }
+        }
+        val listing = listSourceOrNull(source, sourceGeneration, credentialGeneration, transportGeneration, credentials, freshnessToken)
+        if (listing == null) {
+            return cachedInventoryFallback(source, sourceGeneration)
+        }
         val entries = listing.entries
         val incompleteReason = (listing as? NetworkListingResult.Incomplete)?.reason
         // A source edit/removal may have completed while the blocking listing was in flight.
@@ -211,16 +268,6 @@ internal class NetworkLibraryScanner(
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
             return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
         }
-        publishAvailability(
-            source,
-            sourceGeneration,
-            credentialGeneration,
-            transportGeneration,
-            NetworkProbeResult(
-                availability = NetworkAvailability.Available,
-                message = incompleteReason?.let { "scan-incomplete:$it" },
-            ),
-        )
         val audioEntries = normalizeAudioEntries(entries)
         val cachedIndexes = buildNetworkInventoryIndexes(cached)
         val artworkByDirectory = if (enrichMetadata) {
@@ -268,29 +315,119 @@ internal class NetworkLibraryScanner(
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
             return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
         }
-        if (incompleteReason != null) {
-            // A bounded traversal proves only the entries it saw. Preserve the previous
-            // inventory for unseen paths and leave its freshness unchanged so a later scan
-            // retries the source instead of treating truncation as authoritative deletion.
-            return NetworkLibrarySourceScanResult(
-                mergePartialNetworkInventory(cached, inventoryEntries),
-                isComplete = false,
-            )
+        return OfflineItemCoordination.withSource(source.id) {
+            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+            if (inventory.freshnessToken(source) != freshnessToken) {
+                return@withSource cachedInventoryFallback(source, sourceGeneration)
+            }
+            val listingFailure = (listing as? NetworkListingResult.Incomplete)?.failure
+            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration,
+                listingFailure?.toProbeResult()
+                    ?: NetworkProbeResult(NetworkAvailability.Available, incompleteReason?.let { "scan-incomplete:$it" }))
+            if (incompleteReason != null) {
+                // Persist only observed paths and never delete unseen inventory. A different
+                // source scope or newer generation refuses the merge rather than mixing data.
+                if (!inventory.retainPartial(source, freshnessToken, inventoryEntries)) {
+                    return@withSource cachedInventoryFallback(source, sourceGeneration)
+                }
+                ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                val shouldContinue = incompleteReason in setOf("entry-budget", "directory-budget", "depth-budget") &&
+                    source.protocol == NetworkLibraryProtocol.WebDav && registry.supportsDirectoryListing(source) &&
+                    inventory.beginScan(source, inventory.freshnessToken(source)) != null
+                NetworkLibrarySourceScanResult(mergePartialNetworkInventory(cached, inventoryEntries),
+                    isComplete = false, needsContinuation = shouldContinue)
+            } else {
+                if (inventoryChanged || freshnessToken == null) {
+                    inventory.replace(source, inventoryEntries, NetworkAvailability.Available, nowMs)
+                } else {
+                    inventory.refresh(source, NetworkAvailability.Available, nowMs)
+                }
+                ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                NetworkLibrarySourceScanResult(inventoryEntries.map(NetworkInventoryEntry::song), isComplete = true)
+            }
         }
-        if (inventoryChanged) {
-            inventory.replace(
-                source = source,
-                entries = inventoryEntries,
-                availability = NetworkAvailability.Available,
-                nowMs = nowMs,
-            )
-        } else {
-            inventory.refresh(source, NetworkAvailability.Available, nowMs)
+    }
+
+    private suspend fun resumeDirectoryScan(
+        source: NetworkLibrarySource,
+        credentials: NetworkCredentials,
+        sourceGeneration: Long,
+        credentialGeneration: Long,
+        transportGeneration: Long,
+        enrichMetadata: Boolean,
+        metadataSemaphore: Semaphore,
+    ): NetworkLibrarySourceScanResult {
+        repeat(MAX_DIRECTORIES_PER_SCAN_BATCH) {
+            currentCoroutineContext().ensureActive()
+            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+            val epoch = inventory.scanEpoch(source.id) ?: return cachedInventoryFallback(source, sourceGeneration)
+            val directory = inventory.nextScanDirectory(source.id)
+                ?: return if (enrichMetadata || epoch.metadataAfterPath != null) {
+                    enrichCheckpointBatch(source, sourceGeneration, credentialGeneration, transportGeneration,
+                        epoch, metadataSemaphore)
+                } else cachedInventoryFallback(source, sourceGeneration)
+            val children = try {
+                runInterruptibleNetworkWork(ioDispatcher) {
+                    registry.listDirectoryBlocking(source, credentials, directory.path)
+                }
+            } catch (failure: IOException) {
+                OfflineItemCoordination.withSource(source.id) {
+                    if (isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration) &&
+                        inventory.scanEpoch(source.id) == epoch) {
+                        publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration,
+                            failure.toProbeResult())
+                    }
+                }
+                return cachedInventoryFallback(source, sourceGeneration)
+            }
+            val audioEntries = normalizeAudioEntries(children.map { it.entry })
+            val indexes = buildNetworkInventoryIndexes(inventory.loadPaths(source, audioEntries.map { it.path }))
+            val entries = buildInventoryEntries(source, audioEntries,
+                indexes.byPath, indexes.bySourceEntryId, allowRelocation = false, artworkByDirectory = emptyMap(),
+                enrichMetadata = enrichMetadata, forceRefresh = false, metadataSemaphore = metadataSemaphore,
+                isCurrent = { isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration) })
+            val committed = OfflineItemCoordination.withSource(source.id) {
+                ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+                inventory.commitScanDirectory(epoch, directory, children, entries).also { success ->
+                    if (success) publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration,
+                        NetworkProbeResult(NetworkAvailability.Available, "scan-incomplete:reconciliation-pending"))
+                }
+            }
+            if (!committed) return cachedInventoryFallback(source, sourceGeneration)
         }
-        return NetworkLibrarySourceScanResult(
-            inventoryEntries.map(NetworkInventoryEntry::song),
-            isComplete = true,
-        )
+        val hasMore = inventory.nextScanDirectory(source.id) != null
+        if (!hasMore && enrichMetadata) {
+            val epoch = inventory.scanEpoch(source.id) ?: return cachedInventoryFallback(source, sourceGeneration)
+            return enrichCheckpointBatch(source, sourceGeneration, credentialGeneration, transportGeneration,
+                epoch, metadataSemaphore)
+        }
+        val cached = cachedInventoryFallback(source, sourceGeneration)
+        return cached.copy(needsContinuation = hasMore)
+    }
+
+    private suspend fun enrichCheckpointBatch(
+        source: NetworkLibrarySource,
+        sourceGeneration: Long,
+        credentialGeneration: Long,
+        transportGeneration: Long,
+        epoch: elovaire.music.droidbeauty.app.data.library.db.NetworkScanEpochEntity,
+        metadataSemaphore: Semaphore,
+    ): NetworkLibrarySourceScanResult {
+        val cursor = epoch.metadataAfterPath ?: ""
+        val previous = inventory.unresolvedAfter(source, cursor, MAX_METADATA_PER_SCAN_BATCH)
+        val indexes = buildNetworkInventoryIndexes(previous)
+        val enriched = buildInventoryEntries(source, previous.map(NetworkInventoryEntry::entry),
+            indexes.byPath, indexes.bySourceEntryId, allowRelocation = false, artworkByDirectory = emptyMap(),
+            enrichMetadata = true, forceRefresh = false, metadataSemaphore = metadataSemaphore,
+            isCurrent = { isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration) })
+        val changed = enriched.filterIndexed { index, entry -> entry != previous[index] }
+        val nextPath = previous.lastOrNull()?.entry?.path.takeIf { previous.size == MAX_METADATA_PER_SCAN_BATCH }
+        val committed = OfflineItemCoordination.withSource(source.id) {
+            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+            inventory.commitScanMetadata(epoch, nextPath, changed)
+        }
+        if (!committed) return cachedInventoryFallback(source, sourceGeneration)
+        return cachedInventoryFallback(source, sourceGeneration).copy(needsContinuation = nextPath != null)
     }
 
     private suspend fun enrichCommittedInventory(
@@ -299,17 +436,13 @@ internal class NetworkLibraryScanner(
         credentialGeneration: Long,
         transportGeneration: Long,
         cached: List<NetworkInventoryEntry>,
+        freshnessToken: NetworkInventoryFreshnessToken?,
         metadataSemaphore: Semaphore,
     ): NetworkLibrarySourceScanResult {
         val credentials = registry.credentials(source)
         if (credentials == null) {
-            publishAvailability(
-                source = source,
-                sourceGeneration = sourceGeneration,
-                credentialGeneration = credentialGeneration,
-                transportGeneration = transportGeneration,
-                result = NetworkProbeResult(NetworkAvailability.AuthenticationRequired),
-            )
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, freshnessToken,
+                NetworkProbeResult(NetworkAvailability.AuthenticationRequired))
             return cachedInventoryFallback(source, sourceGeneration)
         }
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
@@ -333,15 +466,17 @@ internal class NetworkLibraryScanner(
         if (!isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)) {
             return NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
         }
-        if (enriched != cached) {
-            inventory.replace(
-                source = source,
-                entries = enriched,
-                availability = NetworkAvailability.Available,
-                nowMs = clock.wallTimeMs(),
-            )
+        return OfflineItemCoordination.withSource(source.id) {
+            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+            if (inventory.freshnessToken(source) != freshnessToken) {
+                return@withSource cachedInventoryFallback(source, sourceGeneration)
+            }
+            if (enriched != cached) {
+                inventory.replace(source, enriched, NetworkAvailability.Available, clock.wallTimeMs())
+            }
+            ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
+            NetworkLibrarySourceScanResult(enriched.map(NetworkInventoryEntry::song), isComplete = true)
         }
-        return NetworkLibrarySourceScanResult(enriched.map(NetworkInventoryEntry::song), isComplete = true)
     }
 
     private suspend fun buildInventoryEntries(
@@ -440,6 +575,7 @@ internal class NetworkLibraryScanner(
         credentialGeneration: Long,
         transportGeneration: Long,
         credentials: NetworkCredentials,
+        token: NetworkInventoryFreshnessToken?,
     ): NetworkListingResult? {
         return try {
             runInterruptibleNetworkWork(ioDispatcher) {
@@ -450,22 +586,22 @@ internal class NetworkLibraryScanner(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: IOException) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, token, failure.toProbeResult())
             null
         } catch (failure: SMBRuntimeException) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, token, failure.toProbeResult())
             null
         } catch (failure: IllegalArgumentException) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, token, failure.toProbeResult())
             null
         } catch (failure: SecurityException) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, token, failure.toProbeResult())
             null
         } catch (failure: IllegalStateException) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, token, failure.toProbeResult())
             null
         } catch (failure: XmlPullParserException) {
-            publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration, failure.toProbeResult())
+            recordFailedListing(source, sourceGeneration, credentialGeneration, transportGeneration, token, failure.toProbeResult())
             null
         }
     }
@@ -567,6 +703,8 @@ internal class NetworkLibraryScanner(
         const val MAX_ARTWORKS_PER_SCAN = 256
         const val MAX_CONCURRENT_SOURCE_SCANS = 2
         const val MAX_CONCURRENT_METADATA_READS = 2
+        const val MAX_DIRECTORIES_PER_SCAN_BATCH = 32
+        const val MAX_METADATA_PER_SCAN_BATCH = 32
     }
 
     private fun Throwable.toProbeResult(): NetworkProbeResult {
@@ -645,7 +783,7 @@ private class NetworkArtworkCache(
         registry: NetworkFileSystemRegistry,
     ): Uri? {
         val extension = entry.path.substringAfterLast('.', "bin").lowercase(Locale.ROOT)
-        val target = directory.resolve("${cacheKey(source.id, entry)}.$extension")
+        val target = directory.resolve("${networkArtworkCacheKey(source, entry)}.$extension")
         if (target.isFile && target.length() in 1..MAX_ARTWORK_BYTES) return Uri.fromFile(target)
         return try {
             directory.mkdirs()
@@ -715,10 +853,6 @@ private class NetworkArtworkCache(
         }
     }
 
-    private fun cacheKey(sourceId: String, entry: NetworkFileEntry): String {
-        return networkArtworkCacheKey(sourceId, entry)
-    }
-
     private companion object {
         const val MAX_ARTWORK_BYTES = 4L * 1024L * 1024L
         const val MAX_ARTWORK_FILES = 256
@@ -737,9 +871,12 @@ internal fun removeStaleNetworkArtworkTemps(directory: File, nowMs: Long) {
     }
 }
 
-internal fun networkArtworkCacheKey(sourceId: String, entry: NetworkFileEntry): String {
+internal fun networkArtworkCacheKey(source: NetworkLibrarySource, entry: NetworkFileEntry): String {
     val fields = listOf(
-        sourceId,
+        source.id,
+        NetworkSourceIdentity.locationFingerprint(source),
+        source.username,
+        source.credentialKey,
         entry.path,
         entry.sizeBytes?.toString(),
         entry.modifiedAtMs?.toString(),
@@ -779,6 +916,7 @@ internal fun trimNetworkArtworkFiles(
 internal data class NetworkLibraryScanResult(
     val songs: List<Song>,
     val isComplete: Boolean,
+    val continuationSourceIds: Set<String> = emptySet(),
 )
 
 private class NetworkScanSupersededException : IOException("Network scan was superseded")
@@ -786,6 +924,7 @@ private class NetworkScanSupersededException : IOException("Network scan was sup
 private data class NetworkLibrarySourceScanResult(
     val songs: List<Song>,
     val isComplete: Boolean,
+    val needsContinuation: Boolean = false,
 )
 
 /** Revision validators are resource-scoped and cannot establish a rename. */

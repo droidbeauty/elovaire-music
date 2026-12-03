@@ -1,0 +1,167 @@
+package elovaire.music.droidbeauty.app.ui.screens
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.HazeState
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
+import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
+import elovaire.music.droidbeauty.app.domain.model.ThemeMode
+import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
+import elovaire.music.droidbeauty.app.ui.theme.rememberElovaireOverscrollFactory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AdaptiveNavigationRailTest {
+    @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun narrowFoldKeepsRootChromeInSafePaneWithoutLosingDraft() {
+        var separating by mutableStateOf(true)
+        rule.setContent {
+            val density = LocalDensity.current
+            val hinge = with(density) { Rect(200.dp.toPx(), 0f, 210.dp.toPx(), 10_000.dp.toPx()) }
+            CompositionLocalProvider(LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = separating)) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    ElovaireRootShell(
+                        overscrollFactory = rememberElovaireOverscrollFactory(), songMenuActions = SongMenuActions(),
+                        chromeHazeState = remember { HazeState() },
+                        sharedBackIconPainter = remember { ColorPainter(Color.Transparent) },
+                        sharedTopMenuIconPainter = remember { ColorPainter(Color.Transparent) },
+                        appLanguage = AppLanguage.English,
+                        chromeVisibility = rootChromeVisibility(HOME_ROUTE, false, false, false, PlayerLayerState.Compact),
+                        sharedTopBarController = remember { SharedTopBarController() }, navHostBlur = 0.dp, navHostScrimAlpha = 0f,
+                        routeHost = { _, modifier ->
+                            var draft by rememberSaveable { mutableStateOf("") }
+                            Box(modifier.testTag("safe_route")) {
+                                BasicTextField(draft, { draft = it }, Modifier.testTag("draft"))
+                            }
+                        },
+                        chromeHost = { Text("Chrome", Modifier.align(Alignment.TopEnd).testTag("safe_chrome")) },
+                        overlayHost = { Text("Overlay", Modifier.align(Alignment.BottomEnd).testTag("safe_overlay")) },
+                        playerLayerHost = {},
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("draft").performTextInput("Unfinished")
+        listOf("safe_route", "safe_chrome", "safe_overlay").forEach { tag ->
+            assertTrue("$tag must remain on the safe side", rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().left.value >= 210f)
+        }
+        rule.runOnIdle { separating = false }
+        rule.onNodeWithTag("draft").assertTextContains("Unfinished")
+        assertTrue(rule.onNodeWithTag("safe_route").getUnclippedBoundsInRoot().left.value < 210f)
+        rule.runOnIdle { separating = true }
+        rule.onNodeWithTag("draft").assertTextContains("Unfinished")
+        assertTrue(rule.onNodeWithTag("safe_route").getUnclippedBoundsInRoot().left.value >= 210f)
+    }
+
+    @Test
+    fun reportsRealTabletopHingeOnHalfOpenFoldable() {
+        assumeTrue(
+            InstrumentationRegistry.getArguments().getString("class")
+                ?.contains("#reportsRealTabletopHingeOnHalfOpenFoldable") == true,
+        )
+        rule.setContent {
+            Text(if (rememberTabletopHinge() != null) "tabletop hinge" else "no tabletop hinge")
+        }
+        rule.waitUntil(15_000L) {
+            rule.onAllNodesWithText("tabletop hinge").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText("tabletop hinge").assertIsDisplayed()
+    }
+
+    @Test
+    fun compactLandscapeUsesRailInTheActualRootShell() {
+        rule.setContent {
+            CompositionLocalProvider(LocalRootWindowHinges provides RootWindowHinges()) {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredWidth(520.dp).height(320.dp)) {
+                    ElovaireRootShell(
+                        overscrollFactory = rememberElovaireOverscrollFactory(),
+                        songMenuActions = SongMenuActions(),
+                        chromeHazeState = remember { HazeState() },
+                        sharedBackIconPainter = remember { ColorPainter(Color.Transparent) },
+                        sharedTopMenuIconPainter = remember { ColorPainter(Color.Transparent) },
+                        appLanguage = AppLanguage.English,
+                        chromeVisibility = rootChromeVisibility(HOME_ROUTE, false, false, false, PlayerLayerState.Compact),
+                        sharedTopBarController = remember { SharedTopBarController() },
+                        navHostBlur = 0.dp,
+                        navHostScrimAlpha = 0f,
+                        routeHost = { _, modifier -> Box(modifier) },
+                        chromeHost = { layout -> Text(if (layout.showNavigationRail) "rail" else "bottom") },
+                        overlayHost = {},
+                        playerLayerHost = {},
+                    )
+                }
+            }
+            }
+        }
+
+        rule.onNodeWithText("rail").assertIsDisplayed()
+    }
+
+    @Test
+    fun allDestinationsRemainReachableInShortWindows() {
+        var destination: String? = null
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                Box(Modifier.width(80.dp).height(160.dp)) {
+                    TabletNavigationRail(
+                        currentRoute = HOME_ROUTE,
+                        destinations = DefaultTopLevelDestinations,
+                        onNavigate = { destination = it },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
+        }
+
+        listOf(
+            "Search" to SEARCH_ROUTE,
+            "Playlists" to PLAYLISTS_ROUTE,
+            "Library" to ALBUMS_ROUTE,
+            "Home" to HOME_ROUTE,
+        ).forEach { (label, route) ->
+            rule.onNodeWithContentDescription(label).performScrollTo().assertIsDisplayed().performClick()
+            rule.runOnIdle { assertEquals(route, destination) }
+        }
+    }
+}

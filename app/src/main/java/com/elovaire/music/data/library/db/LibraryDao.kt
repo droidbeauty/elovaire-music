@@ -100,20 +100,39 @@ internal interface NetworkInventoryDao {
         fingerprint: String,
         entries: List<Pair<String, Song>>,
     ) {
+        var updated = 0
         entries.forEach { (path, song) ->
-            updateVerifiedNetworkTags(
+            updated += updateVerifiedNetworkTags(
                 sourceId, path, song.id, fingerprint, song.title, song.artist, song.album,
                 song.albumArtist, song.releaseYear, song.genre, song.trackNumber, song.discNumber,
                 song.description,
             )
         }
+        if (updated > 0) check(advanceNetworkInventoryGeneration(sourceId, fingerprint) == 1)
     }
 
     @Query("SELECT * FROM network_inventory WHERE sourceId = :sourceId ORDER BY relativePath ASC")
     suspend fun networkInventory(sourceId: String): List<NetworkInventoryEntity>
 
+    @Query("SELECT * FROM network_inventory WHERE sourceId = :sourceId AND relativePath IN (:paths)")
+    suspend fun networkInventoryByPaths(sourceId: String, paths: List<String>): List<NetworkInventoryEntity>
+
+    @Query("SELECT * FROM network_inventory WHERE sourceId = :sourceId AND metadataResolved = 0 AND relativePath > :afterPath ORDER BY relativePath LIMIT :limit")
+    suspend fun unresolvedNetworkInventory(sourceId: String, afterPath: String, limit: Int): List<NetworkInventoryEntity>
+
     @Query("SELECT * FROM network_inventory_sources WHERE sourceId = :sourceId")
     suspend fun networkInventorySource(sourceId: String): NetworkInventorySourceEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM network_inventory WHERE sourceId = :sourceId)")
+    suspend fun hasNetworkInventory(sourceId: String): Boolean
+
+    @Transaction
+    suspend fun networkInventorySnapshot(sourceId: String): Pair<NetworkInventorySourceEntity?, List<NetworkInventoryEntity>> =
+        networkInventorySource(sourceId) to networkInventory(sourceId)
+
+    @Query("UPDATE network_inventory_sources SET generation = generation + 1 " +
+        "WHERE sourceId = :sourceId AND locationFingerprint = :fingerprint AND generation < 9223372036854775807")
+    suspend fun advanceNetworkInventoryGeneration(sourceId: String, fingerprint: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNetworkInventory(entries: List<NetworkInventoryEntity>)
@@ -121,13 +140,22 @@ internal interface NetworkInventoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNetworkInventorySource(source: NetworkInventorySourceEntity)
 
-    @Query("UPDATE network_inventory_sources SET committedAtMs = :committedAtMs, availability = :availability, locationFingerprint = :locationFingerprint WHERE sourceId = :sourceId")
+    @Query("UPDATE network_inventory_sources SET generation = generation + 1, committedAtMs = :committedAtMs, " +
+        "availability = :availability WHERE sourceId = :sourceId AND locationFingerprint = :locationFingerprint " +
+        "AND generation < 9223372036854775807")
     suspend fun refreshNetworkInventorySource(
         sourceId: String,
         committedAtMs: Long,
         availability: String,
         locationFingerprint: String,
-    )
+    ): Int
+
+    @Query("UPDATE network_inventory_sources SET generation = generation + 1, committedAtMs = 0 WHERE sourceId = :sourceId " +
+        "AND locationFingerprint = :fingerprint AND generation = :generation AND committedAtMs = :committedAtMs " +
+        "AND generation < 9223372036854775807")
+    suspend fun invalidateNetworkInventoryFreshness(
+        sourceId: String, fingerprint: String, generation: Long, committedAtMs: Long,
+    ): Int
 
     @Query("DELETE FROM network_inventory WHERE sourceId = :sourceId AND lastSeenGeneration != :generation")
     suspend fun deleteUnseenNetworkInventory(sourceId: String, generation: Long)
@@ -140,8 +168,109 @@ internal interface NetworkInventoryDao {
 
     @Transaction
     suspend fun removeNetworkInventory(sourceId: String) {
+        deleteNetworkScanDirectories(sourceId)
+        deleteNetworkScanEpoch(sourceId)
         deleteNetworkInventory(sourceId)
         deleteNetworkInventorySource(sourceId)
+    }
+
+    @Query("SELECT * FROM network_scan_epochs WHERE sourceId = :sourceId")
+    suspend fun networkScanEpoch(sourceId: String): NetworkScanEpochEntity?
+
+    @Query("SELECT * FROM network_scan_directories WHERE sourceId = :sourceId AND complete = 0 ORDER BY depth, path LIMIT 1")
+    suspend fun nextNetworkScanDirectory(sourceId: String): NetworkScanDirectoryEntity?
+
+    @Query("SELECT * FROM network_scan_directories WHERE sourceId = :sourceId AND path = :path")
+    suspend fun networkScanDirectory(sourceId: String, path: String): NetworkScanDirectoryEntity?
+
+    @Query("DELETE FROM network_scan_directories WHERE sourceId = :sourceId")
+    suspend fun deleteNetworkScanDirectories(sourceId: String)
+
+    @Query("DELETE FROM network_scan_epochs WHERE sourceId = :sourceId")
+    suspend fun deleteNetworkScanEpoch(sourceId: String)
+
+    @Transaction
+    suspend fun discardNetworkScan(sourceId: String) {
+        deleteNetworkScanDirectories(sourceId)
+        deleteNetworkScanEpoch(sourceId)
+    }
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putNetworkScanEpoch(epoch: NetworkScanEpochEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addNetworkScanDirectories(directories: List<NetworkScanDirectoryEntity>)
+
+    @Query("UPDATE network_scan_directories SET complete = 1 WHERE sourceId = :sourceId AND path = :path AND complete = 0")
+    suspend fun completeNetworkScanDirectory(sourceId: String, path: String): Int
+
+    @Query("SELECT :nextPath > :previousPath COLLATE BINARY")
+    suspend fun networkPathFollows(nextPath: String, previousPath: String): Boolean
+
+    @Transaction
+    suspend fun beginNetworkScan(epoch: NetworkScanEpochEntity, root: NetworkScanDirectoryEntity): Boolean {
+        require(root.sourceId == epoch.sourceId && root.depth == 0 && !root.complete)
+        require((epoch.inventoryGeneration == null) == (epoch.inventoryCommittedAtMs == null))
+        val current = networkInventorySource(epoch.sourceId)
+        if (epoch.inventoryGeneration == null) {
+            if (current != null || hasNetworkInventory(epoch.sourceId)) return false
+        } else if (current == null || current.locationFingerprint != epoch.locationFingerprint ||
+            current.generation != epoch.inventoryGeneration || current.committedAtMs != epoch.inventoryCommittedAtMs) return false
+        deleteNetworkScanDirectories(epoch.sourceId)
+        putNetworkScanEpoch(epoch)
+        addNetworkScanDirectories(listOf(root))
+        return true
+    }
+
+    /** Publish one complete directory and its frontier together; unseen inventory is retained. */
+    @Transaction
+    suspend fun commitNetworkScanDirectory(
+        epoch: NetworkScanEpochEntity,
+        directory: NetworkScanDirectoryEntity,
+        children: List<NetworkScanDirectoryEntity>,
+        entries: List<NetworkInventoryEntity>,
+    ): Boolean {
+        if (networkScanEpoch(epoch.sourceId) != epoch || epoch.metadataAfterPath != null || directory.sourceId != epoch.sourceId || directory.complete ||
+            networkScanDirectory(epoch.sourceId, directory.path) != directory) return false
+        val current = networkInventorySource(epoch.sourceId)
+        if (epoch.inventoryGeneration == null) {
+            if (current != null || hasNetworkInventory(epoch.sourceId)) return false
+        } else if (current == null || current.locationFingerprint != epoch.locationFingerprint ||
+            current.generation != epoch.inventoryGeneration || current.committedAtMs != epoch.inventoryCommittedAtMs) return false
+        val previous = epoch.inventoryGeneration ?: 0L
+        check(previous < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        val generation = previous + 1L
+        require(directory.depth in 0 until Int.MAX_VALUE)
+        require(entries.all { it.sourceId == epoch.sourceId && it.lastSeenGeneration == generation &&
+            it.relativePath.substringBeforeLast('/', "") == directory.path })
+        require(children.all { it.sourceId == epoch.sourceId && !it.complete && it.depth == directory.depth + 1 &&
+            it.path.substringBeforeLast('/', "") == directory.path && it.path != directory.path })
+        if (entries.isNotEmpty()) upsertNetworkInventory(entries)
+        upsertNetworkInventorySource(NetworkInventorySourceEntity(epoch.sourceId, generation, 0L, "Available", epoch.locationFingerprint))
+        addNetworkScanDirectories(children)
+        check(completeNetworkScanDirectory(epoch.sourceId, directory.path) == 1)
+        putNetworkScanEpoch(epoch.copy(inventoryGeneration = generation, inventoryCommittedAtMs = 0L))
+        return true
+    }
+
+    /** Enrich entries without granting authority to delete anything omitted by a partial crawl. */
+    @Transaction
+    suspend fun commitNetworkScanMetadata(epoch: NetworkScanEpochEntity, nextPath: String?, entries: List<NetworkInventoryEntity>): Boolean {
+        if (networkScanEpoch(epoch.sourceId) != epoch || nextNetworkScanDirectory(epoch.sourceId) != null) return false
+        require(nextPath == null || networkPathFollows(nextPath, epoch.metadataAfterPath.orEmpty()))
+        val current = networkInventorySource(epoch.sourceId) ?: return false
+        if (current.locationFingerprint != epoch.locationFingerprint || current.generation != epoch.inventoryGeneration ||
+            current.committedAtMs != epoch.inventoryCommittedAtMs || current.committedAtMs != 0L) return false
+        val generation = if (entries.isEmpty()) current.generation else {
+            check(current.generation < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+            val next = current.generation + 1L
+            require(entries.all { it.sourceId == epoch.sourceId && it.lastSeenGeneration == next })
+            upsertNetworkInventory(entries)
+            upsertNetworkInventorySource(current.copy(generation = next, committedAtMs = 0L))
+            next
+        }
+        putNetworkScanEpoch(epoch.copy(inventoryGeneration = generation, inventoryCommittedAtMs = 0L, metadataAfterPath = nextPath))
+        return true
     }
 
     @Transaction
@@ -152,5 +281,40 @@ internal interface NetworkInventoryDao {
         if (entries.isNotEmpty()) upsertNetworkInventory(entries)
         deleteUnseenNetworkInventory(source.sourceId, source.generation)
         upsertNetworkInventorySource(source)
+    }
+
+    /** Import a legacy cache only if no newer inventory has appeared. */
+    @Transaction
+    suspend fun importLegacyNetworkInventory(
+        source: NetworkInventorySourceEntity,
+        entries: List<NetworkInventoryEntity>,
+    ): Boolean {
+        if (networkInventorySource(source.sourceId) != null || hasNetworkInventory(source.sourceId)) return false
+        require(entries.all { it.sourceId == source.sourceId && it.lastSeenGeneration == source.generation })
+        if (entries.isNotEmpty()) upsertNetworkInventory(entries)
+        upsertNetworkInventorySource(source)
+        return true
+    }
+
+    /** Add observed entries without treating any unseen path as deleted. */
+    @Transaction
+    suspend fun mergePartialNetworkInventory(
+        source: NetworkInventorySourceEntity,
+        expectedGeneration: Long?,
+        expectedCommittedAtMs: Long?,
+        entries: List<NetworkInventoryEntity>,
+    ): Boolean {
+        val current = networkInventorySource(source.sourceId)
+        if (expectedGeneration == null) {
+            if (current != null || hasNetworkInventory(source.sourceId)) return false
+        } else if (current == null || current.locationFingerprint != source.locationFingerprint ||
+            current.generation != expectedGeneration || current.committedAtMs != expectedCommittedAtMs) {
+            return false
+        }
+        require((expectedGeneration ?: 0L) < Long.MAX_VALUE && source.generation == (expectedGeneration ?: 0L) + 1L)
+        require(source.committedAtMs == 0L && entries.all { it.sourceId == source.sourceId && it.lastSeenGeneration == source.generation })
+        if (entries.isNotEmpty()) upsertNetworkInventory(entries)
+        upsertNetworkInventorySource(source)
+        return true
     }
 }
