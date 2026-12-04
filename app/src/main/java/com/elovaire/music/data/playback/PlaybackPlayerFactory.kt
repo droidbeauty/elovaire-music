@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.playback
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.TrackSelectionParameters
@@ -15,6 +16,8 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.common.util.UnstableApi
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
+import java.io.Closeable
+import kotlinx.coroutines.CancellationException
 
 @UnstableApi
 internal class PlaybackPlayerFactory(
@@ -34,8 +37,11 @@ internal class PlaybackPlayerFactory(
         return ElovaireTrace.section("playback_player_create") {
             try {
                 createConfiguredPlayer(enableSignalProcessing)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 if (!enableSignalProcessing) throw failure
+                Log.w("PlaybackPlayerFactory", "Player configuration failed (${failure.javaClass.simpleName}); trying fallback")
                 try {
                     createFallbackPlayer()
                 } catch (fallbackFailure: Exception) {
@@ -71,16 +77,13 @@ internal class PlaybackPlayerFactory(
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setHandleAudioBecomingNoisy(false)
             .build()
-        try {
+        var handedOff = false
+        return Closeable { if (!handedOff) configuredPlayer.release() }.use {
             configuredPlayer.repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
             configuredPlayer.applyAudioOffloadPreferences(offloadPreferences)
             applyPreferredOutputDevice(configuredPlayer)
-            return configuredPlayer
-        } catch (failure: Exception) {
-            runCatching { configuredPlayer.release() }.onFailure { cleanupFailure ->
-                if (cleanupFailure !== failure) failure.addSuppressed(cleanupFailure)
-            }
-            throw failure
+            handedOff = true
+            configuredPlayer
         }
     }
 
@@ -101,15 +104,12 @@ internal class PlaybackPlayerFactory(
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setHandleAudioBecomingNoisy(false)
             .build()
-        try {
+        var handedOff = false
+        return Closeable { if (!handedOff) fallbackPlayer.release() }.use {
             fallbackPlayer.repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
             applyPreferredOutputDevice(fallbackPlayer)
-            return fallbackPlayer
-        } catch (failure: Exception) {
-            runCatching { fallbackPlayer.release() }.onFailure { cleanupFailure ->
-                if (cleanupFailure !== failure) failure.addSuppressed(cleanupFailure)
-            }
-            throw failure
+            handedOff = true
+            fallbackPlayer
         }
     }
 
@@ -128,7 +128,8 @@ internal class PlaybackPlayerFactory(
             } else {
                 PlaybackOffloadPolicy.Disabled.toAudioOffloadPreferences()
             }
-        }.getOrDefault(PlaybackOffloadPolicy.Disabled.toAudioOffloadPreferences())
+        }.onFailure { if (it is CancellationException || it !is Exception) throw it }
+            .getOrDefault(PlaybackOffloadPolicy.Disabled.toAudioOffloadPreferences())
     }
 
     private fun createTrackSelector(): DefaultTrackSelector = DefaultTrackSelector(context).apply {
@@ -136,8 +137,10 @@ internal class PlaybackPlayerFactory(
     }
 
     private fun applyPreferredOutputDevice(player: ExoPlayer) {
-        val preferredDevice = runCatching { preferredOutputDevice() }.getOrNull()
+        val preferredDevice = runCatching { preferredOutputDevice() }
+            .onFailure { if (it is CancellationException || it !is Exception) throw it }.getOrNull()
         runCatching { preferredDevice?.let(player::setPreferredAudioDevice) }
+            .onFailure { if (it is CancellationException || it !is Exception) throw it }
     }
 }
 

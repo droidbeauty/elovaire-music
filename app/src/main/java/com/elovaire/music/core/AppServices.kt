@@ -462,6 +462,10 @@ internal class AppServices(
                 readExecutor = mediaLibraryReadExecutor,
                 catalog = mediaTree,
                 language = { preferenceStore.appLanguage.value },
+                accessGeneration = {
+                    (applicationContext as? elovaire.music.droidbeauty.app.ElovaireApp)
+                        ?.integrityCoordinator?.accessGeneration()
+                },
                 readiness = StartupReadinessPort(
                     ready = startupCoordinator.durableStartupReady,
                     operational = { startupCoordinator.durableStartupState.value.allowsMediaButton() },

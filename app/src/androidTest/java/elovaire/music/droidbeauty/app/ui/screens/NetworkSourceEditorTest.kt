@@ -48,12 +48,13 @@ class NetworkSourceEditorTest {
         val source = NetworkLibrarySource("fixture", "My Server", NetworkLibraryProtocol.Jellyfin,
             "https://server.example", "", "user", "key", serverLibraryId = "library")
         var saved: NetworkLibrarySource? = null
+        var savedCredentials: NetworkCredentials? = null
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 LibraryFoldersScreen(
                     appLanguage = AppLanguage.English, folders = emptyList(), networkSources = listOf(source),
                     networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
-                    onAddFolder = {}, onAddNetworkSource = { value, _ -> saved = value }, onRemoveFolder = {},
+                    onAddFolder = {}, onAddNetworkSource = { value, credentials -> saved = value; savedCredentials = credentials }, onRemoveFolder = {},
                     onRemoveNetworkSource = {}, onRefresh = {},
                 )
             }
@@ -62,9 +63,12 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_path").assertDoesNotExist()
         rule.onNodeWithTag("network_source_name").performTextReplacement("Renamed")
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
-        rule.onNodeWithTag("network_source_password").performTextInput("secret")
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled()
         rule.onNodeWithTag("network_source_confirm").performClick()
-        rule.runOnIdle { assertEquals(source.copy(name = "Renamed"), saved) }
+        rule.runOnIdle {
+            assertEquals(source.copy(name = "Renamed"), saved)
+            assertEquals(NetworkCredentials("user", ""), savedCredentials)
+        }
     }
 
     @Test

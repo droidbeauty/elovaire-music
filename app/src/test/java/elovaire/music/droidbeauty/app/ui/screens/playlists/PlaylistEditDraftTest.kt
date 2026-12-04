@@ -28,8 +28,8 @@ class PlaylistEditDraftTest {
     fun addRemoveAndReorderProduceOneFinalOrderedList() {
         val draft = PlaylistEditDraft.fromPersisted(playlist)
             .addSongs(listOf(3L, 4L, 5L))
-            .toggleRemoval(2L)
-            .move(5L, -3)
+            .toggleRemoval(1)
+            .move(4, -3)
 
         assertEquals(listOf(1L, 5L, 3L, 4L), draft.finalSongIds)
         assertTrue(draft.dirty)
@@ -51,5 +51,14 @@ class PlaylistEditDraftTest {
             listOf(1L, 2L, 3L, 4L),
             PlaylistEditDraft.fromPersisted(playlist).addSongs(listOf(2L, 4L, 4L)).songIds,
         )
+    }
+
+    @Test
+    fun repeatedEntriesCanBeMovedAndRemovedIndependently() {
+        val repeated = playlist.copy(songIds = listOf(1L, 2L, 1L, 3L))
+        val draft = PlaylistEditDraft.fromPersisted(repeated).toggleRemoval(2).move(2, -1)
+        assertEquals(listOf(1L, 1L, 2L, 3L), draft.songIds)
+        assertEquals(listOf(1L, 2L, 3L), draft.finalSongIds)
+        assertEquals(listOf(1L, 2L, 1L, 3L, 4L), PlaylistEditDraft.fromPersisted(repeated).addSongs(listOf(4L)).songIds)
     }
 }

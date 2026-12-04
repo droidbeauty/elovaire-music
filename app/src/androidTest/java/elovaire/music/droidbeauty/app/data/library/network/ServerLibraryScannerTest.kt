@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
+import elovaire.music.droidbeauty.app.data.library.db.ServerScanCheckpointEntity
+import elovaire.music.droidbeauty.app.data.library.db.ServerScanChangedException
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.backend.NoOpBackendResourceTracker
@@ -28,9 +30,172 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.MediaType.Companion.toMediaType
 
 @RunWith(AndroidJUnit4::class)
 class ServerLibraryScannerTest {
+    @Test
+    fun staleIndexerCannotOverwriteOrClearANewerCheckpoint(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        try {
+            val dao = database.networkInventoryDao()
+            val old = ServerScanCheckpointEntity("source", "old-epoch", "scope", 0, 0, "", null, null, null, null)
+            val replacement = old.copy(epochId = "new-epoch")
+            assertTrue(dao.resetServerScan("source", null, old))
+            assertTrue(dao.resetServerScan("source", old, replacement))
+            assertFalse(dao.resetServerScan("source", old, null))
+            val failure = runCatching { dao.commitServerScanPage(old, old.copy(offset = 1), listOf("item"), emptyList()) }.exceptionOrNull()
+            assertTrue(failure is ServerScanChangedException)
+            assertEquals(replacement, dao.serverScanCheckpoint("source"))
+        } finally { database.close() }
+    }
+
+    @Test
+    fun jellyfinIndexResumesAcrossLibrariesAndRejectsChangedPageCounts(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "Server", NetworkLibraryProtocol.Jellyfin,
+            "https://server.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        var changed = false
+        val requests = mutableListOf<Pair<String, Int>>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val payload = when (request.url.encodedPath) {
+                "/UserViews" -> """{"Items":[{"Id":"b","Name":"B","CollectionType":"music"},{"Id":"a","Name":"A","CollectionType":"music"}]}"""
+                "/Items" -> {
+                    val bucket = requireNotNull(request.url.queryParameter("ParentId"))
+                    val offset = requireNotNull(request.url.queryParameter("StartIndex")).toInt()
+                    requests += bucket to offset
+                    val total = if (bucket == "a") if (changed) 13 else 12 else 3
+                    val item = if (offset >= total) "" else {
+                        val itemId = if (offset == 0) "shared" else "$bucket-$offset"
+                        """{"Id":"$itemId","Name":"Track $offset"}"""
+                    }
+                    """{"TotalRecordCount":$total,"Items":[$item]}"""
+                }
+                else -> throw AssertionError("Unexpected Jellyfin request")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body(payload.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val backend = JellyfinMusicSource(JellyfinClient(source.server, "device", http), JellyfinSession("user", "token"))
+        val registry = NetworkFileSystemRegistry(sources, credentials, emptyMap())
+        val inventory = NetworkInventoryStore(context, database.networkInventoryDao())
+        fun scanner() = NetworkLibraryScanner(context, registry, inventory, serverSourceProvider = { _, _ -> backend })
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val first = scanner().scanWithStatus(listOf(source), forceRefresh = true)
+            assertFalse(first.isComplete)
+            assertEquals(10, first.songs.size)
+            assertEquals("a", database.networkInventoryDao().serverScanCheckpoint(id)?.bucketId)
+            var result = scanner().scanWithStatus(listOf(source))
+            var attempts = 0
+            while (!result.isComplete && attempts++ < 10) result = scanner().scanWithStatus(listOf(source))
+            assertTrue(result.isComplete)
+            assertEquals(14, result.songs.size)
+            assertTrue(requests.contains("b" to 0))
+            assertEquals(null, database.networkInventoryDao().serverScanCheckpoint(id))
+            assertFalse(scanner().scanWithStatus(listOf(source), forceRefresh = true).isComplete)
+            changed = true
+            val incomplete = scanner().scanWithStatus(listOf(source))
+            assertFalse(incomplete.isComplete)
+            assertEquals(14, incomplete.songs.size)
+            assertEquals(null, database.networkInventoryDao().serverScanCheckpoint(id))
+        } finally {
+            backend.close()
+            registry.release()
+            database.close()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
+    fun subsonicIndexResumesAcrossDatabaseReopenAndVerifiesEveryPage(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val databaseName = "server-scan-$id"
+        val source = NetworkLibrarySource(id, "Server", NetworkLibraryProtocol.OpenSubsonic,
+            "https://server.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val offsets = mutableListOf<Int>()
+        var changed = false
+        var failOffset: Int? = null
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val extension = request.url.encodedPath.endsWith("getOpenSubsonicExtensions.view")
+            val offset = request.url.queryParameter("songOffset")?.toIntOrNull()
+            if (offset != null) offsets += offset
+            val payload = if (extension) "{}" else if (offset != null && offset < 22) {
+                val itemId = if (changed && offset == 9) "replacement" else "track-$offset"
+                """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"$itemId","title":"Track $offset"}]}}}"""
+            } else """{"subsonic-response":{"status":"ok","searchResult3":{}}}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (extension) 404 else if (offset == failOffset) 503 else 200)
+                .message("fixture").body(payload.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val backend = OpenSubsonicMusicSource(OpenSubsonicClient(source.server, "user", "secret", http))
+        val registry = NetworkFileSystemRegistry(sources, credentials, emptyMap())
+        var database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            fun scanner() = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, database.networkInventoryDao()),
+                serverSourceProvider = { _, _ -> backend })
+            val first = scanner().scanWithStatus(listOf(source), forceRefresh = true)
+            assertFalse(first.isComplete)
+            assertEquals(setOf(id), first.continuationSourceIds)
+            assertEquals(10, first.songs.size)
+            failOffset = 10
+            val failed = scanner().scanWithStatus(listOf(source))
+            assertFalse(failed.isComplete)
+            assertEquals(10, failed.songs.size)
+            assertEquals(10, database.networkInventoryDao().serverScanCheckpoint(id)?.offset)
+            failOffset = null
+            database.close()
+            database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
+            var result = scanner().scanWithStatus(listOf(source))
+            var attempts = 0
+            while (!result.isComplete && attempts++ < 10) result = scanner().scanWithStatus(listOf(source))
+            assertTrue(result.isComplete)
+            assertEquals((0 until 22).map { "track-$it" }.toSet(), result.songs.mapNotNull { NetworkResourceUri.itemId(it.uri) }.toSet())
+            assertTrue(offsets.count { it == 0 } >= 2)
+            assertTrue(offsets.contains(9))
+            assertEquals(null, database.networkInventoryDao().serverScanCheckpoint(id))
+            assertFalse(scanner().scanWithStatus(listOf(source), forceRefresh = true).isComplete)
+            changed = true
+            val interrupted = scanner().scanWithStatus(listOf(source))
+            assertFalse(interrupted.isComplete)
+            assertEquals(22, interrupted.songs.size)
+            assertEquals(null, database.networkInventoryDao().serverScanCheckpoint(id))
+            changed = false
+            assertFalse(scanner().scanWithStatus(listOf(source), forceRefresh = true).isComplete)
+            assertFalse(scanner().scanWithStatus(listOf(source)).isComplete)
+            assertFalse(scanner().scanWithStatus(listOf(source)).isComplete)
+            changed = true
+            val changedDuringVerification = scanner().scanWithStatus(listOf(source))
+            assertFalse(changedDuringVerification.isComplete)
+            assertEquals(22, changedDuringVerification.songs.size)
+            assertEquals(null, database.networkInventoryDao().serverScanCheckpoint(id))
+        } finally {
+            backend.close()
+            registry.release()
+            database.close()
+            context.deleteDatabase(databaseName)
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
     @Test
     fun invalidatedServerSessionPreservesItsCloseFailure(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

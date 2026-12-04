@@ -1,9 +1,9 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import androidx.media3.common.util.UnstableApi
+import elovaire.music.droidbeauty.app.data.library.network.networkOperationResult
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -52,13 +52,10 @@ internal class NetworkPlaybackCacheRuntime(
         try {
             while (true) {
                 synchronized(lock) { requested = false }
-                try {
-                    cache.recoverPendingRemovals()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    onCleanupFailure(failure)
-                }
+                networkOperationResult(
+                    attempt = { cache.recoverPendingRemovals() },
+                    onFailure = onCleanupFailure,
+                )
                 synchronized(lock) {
                     if (!requested || closing) {
                         cleanupJob = null

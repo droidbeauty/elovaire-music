@@ -14,6 +14,7 @@ import elovaire.music.droidbeauty.app.core.security.IntegrityCoordinator
 import elovaire.music.droidbeauty.app.core.security.KnownToolDetection
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.widget.WidgetProviderRegistry
+import elovaire.music.droidbeauty.app.data.playback.clearPendingMediaButtonResumption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ class ElovaireApp : Application(), Configuration.Provider {
     }
 
     private suspend fun releaseContainerForIntegrity() {
+        clearPendingMediaButtonResumption()
         val oldDelegate = synchronized(containerLock) { containerDelegate }
         if (!oldDelegate.isInitialized()) return
         val result = withContext(Dispatchers.Main.immediate) { oldDelegate.value.release().await() }

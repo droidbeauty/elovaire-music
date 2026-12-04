@@ -1,8 +1,12 @@
 package elovaire.music.droidbeauty.app.core.security
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +34,9 @@ class FixtureBlockInstrumentedTest {
         val copy = integrityWarningCopy(appLanguageForDeviceLocale(activity.resources.configuration.locales[0]))
         composeRule.onNodeWithText(copy.title).assertIsDisplayed()
         composeRule.onNodeWithText(copy.detectedTool).assertIsDisplayed()
+        requireNotNull(activity.getExternalFilesDir(null)).resolve("integrity-fixture-blocked.png").outputStream().use { output ->
+            check(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output))
+        }
         val result = InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("pm uninstall --user 0 elovaire.music.securityfixture.tool")
         val output = android.os.ParcelFileDescriptor.AutoCloseInputStream(result).bufferedReader().use { it.readText() }

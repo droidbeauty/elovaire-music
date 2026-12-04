@@ -8,6 +8,7 @@ import elovaire.music.droidbeauty.app.data.library.db.NetworkInventorySourceEnti
 import elovaire.music.droidbeauty.app.data.library.db.NetworkScanEpochEntity
 import elovaire.music.droidbeauty.app.data.library.db.NetworkScanDirectoryEntity
 import elovaire.music.droidbeauty.app.data.library.db.ServerLibraryTrackEntity
+import elovaire.music.droidbeauty.app.data.library.db.ServerScanCheckpointEntity
 import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.data.library.AudioMediaKindClassifier
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
@@ -197,13 +198,27 @@ internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
         ?.takeIf { it.locationFingerprint == serverInventoryScope(source) }?.generation ?: 0L
 
     suspend fun merge(source: NetworkLibrarySource, tracks: List<RemoteMusicTrack>) {
-        val scope = serverInventoryScope(source)
-        dao.upsertServerLibraryTracks(tracks.map { track ->
-            ServerLibraryTrackEntity(source.id, track.id, scope, track.albumId, track.title, track.artist,
-                track.album, track.durationMs, track.trackNumber, track.artworkId, track.releaseYear,
-                track.genre, track.discNumber, track.audioFormat, track.albumArtist)
-        })
+        dao.upsertServerLibraryTracks(tracks.map { it.toEntity(source) })
     }
+
+    suspend fun checkpoint(source: NetworkLibrarySource): ServerScanCheckpointEntity? = dao.serverScanCheckpoint(source.id)
+
+    suspend fun startCheckpoint(source: NetworkLibrarySource, expected: ServerScanCheckpointEntity?,
+        bucketId: String = "", librarySetHash: String? = null) {
+        if (!dao.resetServerScan(source.id, expected, ServerScanCheckpointEntity(source.id, UUID.randomUUID().toString(), serverInventoryScope(source), 0, 0,
+                bucketId, librarySetHash, null, null, null))) throw elovaire.music.droidbeauty.app.data.library.db.ServerScanChangedException()
+    }
+
+    suspend fun clearCheckpoint(expected: ServerScanCheckpointEntity) {
+        dao.resetServerScan(expected.sourceId, expected, null)
+    }
+
+    suspend fun commitPage(source: NetworkLibrarySource, expected: ServerScanCheckpointEntity,
+        next: ServerScanCheckpointEntity, ids: List<String>, tracks: List<RemoteMusicTrack>) {
+        dao.commitServerScanPage(expected, next, ids, tracks.map { it.toEntity(source) })
+    }
+
+    suspend fun finishCheckpoint(expected: ServerScanCheckpointEntity, nowMs: Long) = dao.finishServerScan(expected, nowMs)
 
     suspend fun hasFreshWalk(source: NetworkLibrarySource, nowMs: Long): Boolean {
         val state = dao.networkInventorySource(source.id) ?: return false
@@ -227,6 +242,11 @@ internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
         }
     }
 }
+
+private fun RemoteMusicTrack.toEntity(source: NetworkLibrarySource) = ServerLibraryTrackEntity(
+    source.id, id, serverInventoryScope(source), albumId, title, artist, album, durationMs, trackNumber, artworkId,
+    releaseYear, genre, discNumber, audioFormat, albumArtist,
+)
 
 private const val SERVER_WALK_FRESHNESS_MS = 15 * 60 * 1_000L
 

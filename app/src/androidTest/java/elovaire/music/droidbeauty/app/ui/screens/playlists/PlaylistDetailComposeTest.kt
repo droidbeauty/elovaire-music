@@ -8,12 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -35,6 +37,35 @@ class PlaylistDetailComposeTest {
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun repeatedSongsRenderAndRemainInTheSavedOrder() {
+        val first = testSong(1L)
+        val second = testSong(2L)
+        var saved: List<Long>? = null
+        var selectedIndex: Int? = null
+        composeRule.setContent {
+            MaterialTheme {
+                PlaylistDetailScreen(
+                    playlist = Playlist(42L, "Repeated", listOf(1L, 2L, 1L)),
+                    librarySongs = listOf(first, second), songsById = mapOf(1L to first, 2L to second),
+                    favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
+                    bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
+                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, index -> selectedIndex = index },
+                    onUpdateSongOrder = { saved = it; CompletableDeferred(PlaylistMutationResult.Success(42L)) },
+                    onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
+                    onToggleFavorite = {},
+                )
+            }
+        }
+        composeRule.onAllNodesWithText("Song 1").assertCountEquals(2)
+        composeRule.onAllNodesWithText("Song 1")[1].performClick()
+        composeRule.runOnIdle { assertEquals(2, selectedIndex) }
+        composeRule.onNodeWithContentDescription("Edit playlist").performClick()
+        composeRule.onNodeWithContentDescription("Save playlist changes").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) { saved != null }
+        assertEquals(listOf(1L, 2L, 1L), saved)
+    }
+
+    @Test
     fun unavailableStoreShowsErrorInsteadOfEndlessLoading() {
         composeRule.setContent {
             MaterialTheme {
@@ -43,7 +74,7 @@ class PlaylistDetailComposeTest {
                     librarySongs = emptyList(), songsById = emptyMap(), favoriteSongIds = emptySet(),
                     currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp,
                     onBack = {}, onPlayPlaylist = { _, _ -> }, onShufflePlaylist = { _, _ -> },
-                    onSongSelected = { _, _ -> },
+                    onSongSelected = { _, _, _ -> },
                     onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                     onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                     onToggleFavorite = {},
@@ -65,7 +96,7 @@ class PlaylistDetailComposeTest {
                     librarySongs = listOf(song), songsById = mapOf(song.id to song),
                     favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
                     bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
-                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _ -> },
+                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
                     onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                     onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                     onToggleFavorite = {},
@@ -91,7 +122,7 @@ class PlaylistDetailComposeTest {
                     librarySongs = listOf(song), songsById = mapOf(song.id to song),
                     favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
                     bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
-                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _ -> },
+                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
                     onUpdateSongOrder = { saveCount++; pendingSave },
                     onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                     onToggleFavorite = {},
@@ -123,7 +154,7 @@ class PlaylistDetailComposeTest {
                     librarySongs = listOf(song), songsById = mapOf(song.id to song),
                     favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
                     bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
-                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _ -> },
+                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
                     onUpdateSongOrder = { saveCount++; pendingSave },
                     onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                     onToggleFavorite = {},
@@ -155,7 +186,7 @@ class PlaylistDetailComposeTest {
                     librarySongs = listOf(song), songsById = mapOf(song.id to song),
                     favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
                     bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
-                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _ -> },
+                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
                     onUpdateSongOrder = {
                         saveCount++
                         if (saveCount == 1) pendingSave else CompletableDeferred(PlaylistMutationResult.Success(42L))
@@ -195,7 +226,7 @@ class PlaylistDetailComposeTest {
                     onBack = {},
                     onPlayPlaylist = { _, _ -> },
                     onShufflePlaylist = { _, _ -> },
-                    onSongSelected = { _, _ -> },
+                    onSongSelected = { _, _, _ -> },
                     onUpdateSongOrder = { ids ->
                         submittedSongIds = ids
                         CompletableDeferred<PlaylistMutationResult>(PlaylistMutationResult.Success(42L))

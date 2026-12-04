@@ -809,7 +809,9 @@ private fun NetworkSourceEditorScreen(
     val probeResult = probeResults[sourceId]
     val canContinue = canContinueNetworkSource(name, server, path, protocol)
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
-    val canConfirm = canConfirmNetworkSource(canContinue, password.isNotEmpty(), isChecking, saveRequested)
+    val canConfirm = canConfirmNetworkSource(canContinue,
+        password.isNotEmpty() || canReuseNetworkCredentials(source, protocol, server.trim(), username.trim()),
+        isChecking, saveRequested)
     val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
     val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
@@ -1111,6 +1113,11 @@ private fun BoxScope.NetworkEditorAction(
 
 internal fun canContinueNetworkSource(name: String, server: String, path: String, protocol: NetworkLibraryProtocol): Boolean =
     name.isNotBlank() && server.isNotBlank() && (protocol != NetworkLibraryProtocol.Smb || path.isNotBlank())
+
+internal fun canReuseNetworkCredentials(
+    source: NetworkLibrarySource?, protocol: NetworkLibraryProtocol, server: String, username: String,
+): Boolean = source != null && protocol in setOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic,
+    NetworkLibraryProtocol.Jellyfin) && source.protocol == protocol && source.server == server && source.username == username
 
 internal fun networkSourceForEdit(
     previous: NetworkLibrarySource?,

@@ -10,6 +10,7 @@ import elovaire.music.droidbeauty.app.data.playback.NetworkCacheCleanupJournal
 import elovaire.music.droidbeauty.app.data.playback.NetworkPlaybackCacheRuntime
 import elovaire.music.droidbeauty.app.data.playback.networkCacheSourcePrefix
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +65,56 @@ class NetworkPlaybackCacheMaintenanceInstrumentedTest {
             checkNotNull(owner.acquire("source")).close()
         } finally {
             owner.closeWhenIdle()
+            directory.deleteRecursively()
+            context.cacheDir.resolve("${directory.name}-digests").deleteRecursively()
+            backing.edit().clear().commit()
+            context.deleteSharedPreferences(preferenceName)
+        }
+    }
+
+    @Test
+    fun runtimeReportsCleanupFailureAndRetriesTheDurableMarker(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val directory = context.cacheDir.resolve("network-runtime-failure-$id")
+        val preferenceName = "network-runtime-failure-$id"
+        val backing = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
+        val failCommit = AtomicBoolean(false)
+        val preferences = object : SharedPreferences by backing {
+            override fun edit(): SharedPreferences.Editor {
+                val editor = backing.edit()
+                return object : SharedPreferences.Editor by editor {
+                    override fun putString(key: String?, value: String?): SharedPreferences.Editor {
+                        editor.putString(key, value)
+                        return this
+                    }
+                    override fun commit(): Boolean = if (failCommit.get()) false else editor.commit()
+                }
+            }
+        }
+        val journal = NetworkCacheCleanupJournal(preferences)
+        val owner = NetworkPlaybackCache(context, 4L * 1024 * 1024, 0, directory, journal)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val failures = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val runtime = NetworkPlaybackCacheRuntime(owner, scope, Dispatchers.IO) { failures.add(it) }
+        try {
+            owner.markSourceForRemoval("source")
+            failCommit.set(true)
+            runtime.requestCleanup()
+            runtime.awaitCleanup()
+            assertEquals(1, failures.size)
+            assertTrue(failures.single() is IllegalStateException)
+            assertTrue(journal.read().containsKey("source"))
+
+            failCommit.set(false)
+            runtime.requestCleanup()
+            runtime.awaitCleanup()
+            assertEquals(1, failures.size)
+            assertTrue(journal.read().isEmpty())
+        } finally {
+            failCommit.set(false)
+            runtime.closeWhenIdle()
+            scope.cancel()
             directory.deleteRecursively()
             context.cacheDir.resolve("${directory.name}-digests").deleteRecursively()
             backing.edit().clear().commit()

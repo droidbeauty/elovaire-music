@@ -113,7 +113,7 @@ internal fun PlaylistDetailScreen(
     onBack: () -> Unit,
     onPlayPlaylist: (List<Song>, String) -> Unit,
     onShufflePlaylist: (List<Song>, String) -> Unit,
-    onSongSelected: (Song, List<Song>) -> Unit,
+    onSongSelected: (Song, List<Song>, Int) -> Unit,
     onUpdateSongOrder: (List<Long>) -> PlaylistMutationRequest,
     onRenamePlaylist: (Long, String) -> PlaylistMutationRequest,
     onToggleFavorite: (Long) -> Unit,
@@ -178,7 +178,7 @@ internal fun PlaylistDetailScreen(
                 }
                 val originalSongIds = songIds(1) ?: return@restore null
                 val songIds = songIds(2) ?: return@restore null
-                val markedForRemoval = songIds(3) ?: return@restore null
+                val markedForRemoval = (values.getOrNull(3) as? List<*>)?.filterIsInstance<Int>() ?: return@restore null
                 PlaylistEditDraft(
                     playlistId = playlistId,
                     originalSongIds = originalSongIds,
@@ -191,7 +191,7 @@ internal fun PlaylistDetailScreen(
     var editDraft by rememberSaveable(playlistState.id, stateSaver = draftSaver) {
         mutableStateOf(PlaylistEditDraft.fromPersisted(playlistState))
     }
-    var activelyDraggedSongId by remember(playlistState.id) { mutableStateOf<Long?>(null) }
+    var activelyDraggedSongId by remember(playlistState.id) { mutableStateOf<String?>(null) }
     var showEditModeMenu by rememberSaveable(playlistState.id) { mutableStateOf(false) }
     var showRenameDialog by rememberSaveable(playlistState.id) { mutableStateOf(false) }
     val saveViewModel: PlaylistSaveViewModel = viewModel(key = "playlist-save-${playlistState.id}")
@@ -222,19 +222,18 @@ internal fun PlaylistDetailScreen(
         }
     }
     val displayedSongIds = if (editMode) editDraft.songIds else playlistState.songIds
-    val playlistSongMenuActions = remember(defaultSongMenuActions, playlistState.id, playlistState.songIds) {
-        defaultSongMenuActions.copy(
-            onDeleteFromLibrary = { song ->
-                scope.launch {
-                    onUpdateSongOrder(playlistState.songIds.filterNot { it == song.id }).await()
-                }
-            },
-            deletePhrase = UiPhrase.RemoveFromList,
-        )
+    val playlistSongMenuActions = remember(defaultSongMenuActions) {
+        defaultSongMenuActions.copy(deletePhrase = UiPhrase.RemoveFromList)
     }
-    val playlistSongs = remember(displayedSongIds, songsById) {
-        displayedSongIds.mapNotNull(songsById::get)
+    val playlistRows = remember(displayedSongIds, songsById) {
+        val occurrences = mutableMapOf<Long, Int>()
+        displayedSongIds.mapIndexedNotNull { index, id ->
+            val occurrence = occurrences.getOrDefault(id, 0)
+            occurrences[id] = occurrence + 1
+            songsById[id]?.let { Triple(index, "$id:$occurrence", it) }
+        }
     }
+    val playlistSongs = remember(playlistRows) { playlistRows.map { it.third } }
     val playlistDurationMs = remember(playlistSongs) { playlistSongs.sumDurationMs() }
     val detailTopPadding = detailTopBarOccupiedHeight()
     val editMenuTopInset by animateDpAsState(
@@ -430,10 +429,20 @@ internal fun PlaylistDetailScreen(
                     }
                 } else {
                     itemsIndexed(
-                        items = playlistSongs,
-                        key = { _, song -> song.id },
+                        items = playlistRows,
+                        key = { _, row -> row.second },
                         contentType = { _, _ -> "playlist_song_row" },
-                    ) { index, song ->
+                    ) { index, row ->
+                        val (sourceIndex, rowKey, song) = row
+                        val rowMenuActions = remember(playlistSongMenuActions, playlistState.songIds, sourceIndex, onUpdateSongOrder) {
+                            playlistSongMenuActions.copy(onDeleteFromLibrary = { selected ->
+                                scope.launch {
+                                    if (playlistState.songIds.getOrNull(sourceIndex) == selected.id) {
+                                        onUpdateSongOrder(playlistState.songIds.toMutableList().apply { removeAt(sourceIndex) }).await()
+                                    }
+                                }
+                            })
+                        }
                         GroupedListRowContainer(
                             index = index,
                             lastIndex = playlistSongs.lastIndex,
@@ -448,79 +457,81 @@ internal fun PlaylistDetailScreen(
                                     enabled = !editMode,
                                 ),
                         ) {
-                            PlaylistSongRow(
-                                song = song,
-                                isFavorite = song.id in favoriteSongIds,
-                                isCurrentSong = song.id == currentSongId,
-                                isPlaybackActive = isCurrentSongPlaying,
-                                editMode = editMode,
-                                onClick = {
-                                    if (!editMode) {
-                                        onSongSelected(song, playlistSongs)
-                                    }
-                                },
-                                markedForRemoval = song.id in editDraft.markedForRemoval,
-                                onLongPress = {
-                                    if (!playlistState.isSystem && playlistSongs.isNotEmpty() && !editMode) {
-                                        editDraft = PlaylistEditDraft.fromPersisted(playlistState)
-                                        editMode = true
-                                        showEditModeMenu = true
-                                    }
-                                },
-                                onToggleMarkedForRemoval = {
-                                    editDraft = editDraft.toggleRemoval(song.id)
-                                },
-                                isDragged = activelyDraggedSongId == song.id,
-                                onDragActiveChanged = { isActive ->
-                                    if (!isActive) {
-                                        autoScrollJob?.cancel()
-                                        autoScrollJob = null
-                                    }
-                                    activelyDraggedSongId = when {
-                                        isActive -> song.id
-                                        activelyDraggedSongId == song.id -> null
-                                        else -> activelyDraggedSongId
-                                    }
-                                },
-                                onToggleFavorite = { onToggleFavorite(song.id) },
-                                onMoveBy = { delta ->
-                                    if (editMode && delta != 0) {
-                                        editDraft = editDraft.move(song.id, delta)
-                                    }
-                                },
-                                onReorderDrag = { dragAmount ->
-                                    if (editMode && editDraft.songIds.size > 1) {
-                                        val layoutInfo = listState.layoutInfo
-                                        val draggedItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == song.id }
-                                        if (draggedItem != null) {
-                                            val edgeThresholdPx = with(density) { 84.dp.toPx() }
-                                            val canScrollUp =
-                                                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-                                            val canScrollDown =
-                                                layoutInfo.visibleItemsInfo.lastOrNull()?.index != layoutInfo.totalItemsCount - 1
-                                            val nearTop = draggedItem.offset <= layoutInfo.viewportStartOffset + edgeThresholdPx
-                                            val nearBottom = draggedItem.offset + draggedItem.size >=
-                                                layoutInfo.viewportEndOffset - edgeThresholdPx
-                                            when {
-                                                dragAmount < 0f && nearTop && canScrollUp -> {
-                                                    autoScrollJob?.cancel()
-                                                    autoScrollJob = scope.launch {
-                                                        listState.scrollBy((dragAmount * 0.72f).coerceAtLeast(-22f))
+                            CompositionLocalProvider(LocalSongMenuActions provides rowMenuActions) {
+                                PlaylistSongRow(
+                                    song = song,
+                                    isFavorite = song.id in favoriteSongIds,
+                                    isCurrentSong = song.id == currentSongId,
+                                    isPlaybackActive = isCurrentSongPlaying,
+                                    editMode = editMode,
+                                    onClick = {
+                                        if (!editMode) {
+                                            onSongSelected(song, playlistSongs, index)
+                                        }
+                                    },
+                                    markedForRemoval = sourceIndex in editDraft.markedForRemoval,
+                                    onLongPress = {
+                                        if (!playlistState.isSystem && playlistSongs.isNotEmpty() && !editMode) {
+                                            editDraft = PlaylistEditDraft.fromPersisted(playlistState)
+                                            editMode = true
+                                            showEditModeMenu = true
+                                        }
+                                    },
+                                    onToggleMarkedForRemoval = {
+                                        editDraft = editDraft.toggleRemoval(sourceIndex)
+                                    },
+                                    isDragged = activelyDraggedSongId == rowKey,
+                                    onDragActiveChanged = { isActive ->
+                                        if (!isActive) {
+                                            autoScrollJob?.cancel()
+                                            autoScrollJob = null
+                                        }
+                                        activelyDraggedSongId = when {
+                                            isActive -> rowKey
+                                            activelyDraggedSongId == rowKey -> null
+                                            else -> activelyDraggedSongId
+                                        }
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(song.id) },
+                                    onMoveBy = { delta ->
+                                        if (editMode && delta != 0) {
+                                            editDraft = editDraft.move(sourceIndex, delta)
+                                        }
+                                    },
+                                    onReorderDrag = { dragAmount ->
+                                        if (editMode && editDraft.songIds.size > 1) {
+                                            val layoutInfo = listState.layoutInfo
+                                            val draggedItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == rowKey }
+                                            if (draggedItem != null) {
+                                                val edgeThresholdPx = with(density) { 84.dp.toPx() }
+                                                val canScrollUp =
+                                                    listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+                                                val canScrollDown =
+                                                    layoutInfo.visibleItemsInfo.lastOrNull()?.index != layoutInfo.totalItemsCount - 1
+                                                val nearTop = draggedItem.offset <= layoutInfo.viewportStartOffset + edgeThresholdPx
+                                                val nearBottom = draggedItem.offset + draggedItem.size >=
+                                                    layoutInfo.viewportEndOffset - edgeThresholdPx
+                                                when {
+                                                    dragAmount < 0f && nearTop && canScrollUp -> {
+                                                        autoScrollJob?.cancel()
+                                                        autoScrollJob = scope.launch {
+                                                            listState.scrollBy((dragAmount * 0.72f).coerceAtLeast(-22f))
+                                                        }
                                                     }
-                                                }
-                                                dragAmount > 0f && nearBottom && canScrollDown -> {
-                                                    autoScrollJob?.cancel()
-                                                    autoScrollJob = scope.launch {
-                                                        listState.scrollBy((dragAmount * 0.72f).coerceAtMost(22f))
+                                                    dragAmount > 0f && nearBottom && canScrollDown -> {
+                                                        autoScrollJob?.cancel()
+                                                        autoScrollJob = scope.launch {
+                                                            listState.scrollBy((dragAmount * 0.72f).coerceAtMost(22f))
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
-                                    }
-                                },
-                                showOverflowMenu = !editMode,
-                                showDivider = index != playlistSongs.lastIndex,
-                            )
+                                    },
+                                    showOverflowMenu = !editMode,
+                                    showDivider = index != playlistSongs.lastIndex,
+                                )
+                            }
                         }
                     }
                 }

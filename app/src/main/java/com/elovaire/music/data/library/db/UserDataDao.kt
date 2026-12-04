@@ -100,7 +100,7 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         check(this.playlist(playlist.playlistId) == playlist) {
             "Playlist create readback failed for ${playlist.playlistId}."
         }
-        check(songIdsForPlaylist(playlist.playlistId) == songIds.distinct()) {
+        check(songIdsForPlaylist(playlist.playlistId) == songIds) {
             "Playlist entry create readback failed for ${playlist.playlistId}."
         }
     }
@@ -272,7 +272,7 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Transaction
     suspend fun replacePlaylistEntries(playlistId: Long, songIds: List<Long>) {
         deletePlaylistEntries(playlistId)
-        val entries = songIds.distinct().mapIndexed { position, songId ->
+        val entries = songIds.mapIndexed { position, songId ->
             UserPlaylistEntryEntity(playlistId, songId, position)
         }
         if (entries.isNotEmpty()) insertPlaylistEntries(entries)
@@ -281,7 +281,7 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Transaction
     suspend fun replacePlaylistEntriesAndVerify(playlistId: Long, songIds: List<Long>) {
         replacePlaylistEntries(playlistId, songIds)
-        check(songIdsForPlaylist(playlistId) == songIds.distinct()) {
+        check(songIdsForPlaylist(playlistId) == songIds) {
             "Playlist entry write readback failed for $playlistId."
         }
     }
@@ -298,7 +298,6 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
                 val normalizedSongIds = entriesByPlaylist[playlist.playlistId].orEmpty()
                     .sortedWith(compareBy(UserPlaylistEntryEntity::position, UserPlaylistEntryEntity::songId))
                     .map(UserPlaylistEntryEntity::songId)
-                    .distinct()
                 replacePlaylistEntries(playlist.playlistId, normalizedSongIds)
             }
         }
@@ -386,9 +385,7 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         affectedPlaylistIds.chunked(500).forEach { playlistIds ->
             playlistEntriesByIds(playlistIds).groupBy(UserPlaylistEntryEntity::playlistId).forEach { (playlistId, entries) ->
                 val currentIds = entries.map(UserPlaylistEntryEntity::songId)
-                val relocatedIds = currentIds
-                    .map(::resolve)
-                    .distinct()
+                val relocatedIds = currentIds.map(::resolve)
                 if (relocatedIds != currentIds) {
                     replacePlaylistEntries(playlistId, relocatedIds)
                 }

@@ -123,3 +123,25 @@ internal data class NetworkScanDirectoryEntity(
     val depth: Int,
     val complete: Boolean,
 )
+
+@Entity(tableName = "server_scan_checkpoints")
+internal data class ServerScanCheckpointEntity(
+    @PrimaryKey val sourceId: String,
+    val epochId: String,
+    val scope: String,
+    val phase: Int,
+    val offset: Int,
+    val bucketId: String,
+    val librarySetHash: String?,
+    val expectedTotal: Int?,
+    val anchorOffset: Int?,
+    val anchorHash: String?,
+)
+
+@Entity(tableName = "server_scan_seen", primaryKeys = ["sourceId", "bucketId", "itemId"])
+internal data class ServerScanSeenEntity(
+    val sourceId: String,
+    val bucketId: String,
+    val itemId: String,
+    val verified: Boolean = false,
+)

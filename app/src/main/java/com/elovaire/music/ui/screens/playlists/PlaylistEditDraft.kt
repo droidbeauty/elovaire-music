@@ -6,23 +6,23 @@ internal data class PlaylistEditDraft(
     val playlistId: Long,
     val originalSongIds: List<Long>,
     val songIds: List<Long>,
-    val markedForRemoval: Set<Long> = emptySet(),
+    val markedForRemoval: Set<Int> = emptySet(),
 ) {
     val dirty: Boolean
         get() = songIds != originalSongIds || markedForRemoval.isNotEmpty()
 
     val finalSongIds: List<Long>
-        get() = songIds.filterNot(markedForRemoval::contains)
+        get() = songIds.filterIndexed { index, _ -> index !in markedForRemoval }
 
     fun addSongs(ids: List<Long>): PlaylistEditDraft = copy(
-        songIds = (songIds + ids).distinct(),
+        songIds = songIds + ids.distinct().filterNot(songIds.toSet()::contains),
     )
 
-    fun toggleRemoval(songId: Long): PlaylistEditDraft = copy(
-        markedForRemoval = if (songId in markedForRemoval) {
-            markedForRemoval - songId
+    fun toggleRemoval(index: Int): PlaylistEditDraft = copy(
+        markedForRemoval = if (index in markedForRemoval) {
+            markedForRemoval - index
         } else {
-            markedForRemoval + songId
+            markedForRemoval + index
         },
     )
 
@@ -31,14 +31,21 @@ internal data class PlaylistEditDraft(
         markedForRemoval = emptySet(),
     )
 
-    fun move(songId: Long, delta: Int): PlaylistEditDraft {
-        val fromIndex = songIds.indexOf(songId)
-        if (fromIndex < 0 || delta == 0) return this
+    fun move(fromIndex: Int, delta: Int): PlaylistEditDraft {
+        if (fromIndex !in songIds.indices || delta == 0) return this
         val targetIndex = (fromIndex + delta).coerceIn(0, songIds.lastIndex)
         if (targetIndex == fromIndex) return this
         return copy(
             songIds = songIds.toMutableList().apply {
                 add(targetIndex, removeAt(fromIndex))
+            },
+            markedForRemoval = markedForRemoval.mapTo(mutableSetOf()) { index ->
+                when {
+                    index == fromIndex -> targetIndex
+                    fromIndex < targetIndex && index in (fromIndex + 1)..targetIndex -> index - 1
+                    targetIndex < fromIndex && index in targetIndex until fromIndex -> index + 1
+                    else -> index
+                }
             },
         )
     }

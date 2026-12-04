@@ -30,6 +30,11 @@ class NetworkSourceStatusTest {
         assertEquals("fingerprint", edit(sftp, username = "other").sftpHostKeyFingerprint)
         assertNull(edit(sftp, server = "other.example").sftpHostKeyFingerprint)
         assertNull(edit(sftp, server = "other.example").sftpTrustEndpoint)
+        assertTrue(canReuseNetworkCredentials(source, source.protocol, source.server, source.username))
+        assertFalse(canReuseNetworkCredentials(source, source.protocol, "https://other.example", source.username))
+        assertFalse(canReuseNetworkCredentials(source, source.protocol, source.server, "other"))
+        assertFalse(canReuseNetworkCredentials(null, source.protocol, source.server, source.username))
+        assertFalse(canReuseNetworkCredentials(source, NetworkLibraryProtocol.WebDav, source.server, source.username))
     }
 
     @Test

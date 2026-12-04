@@ -102,6 +102,8 @@ class ElovaireDatabaseMigrationTest {
             ElovaireDatabase.MIGRATION_14_15,
             ElovaireDatabase.MIGRATION_15_16,
             ElovaireDatabase.MIGRATION_16_17,
+            ElovaireDatabase.MIGRATION_17_18,
+            ElovaireDatabase.MIGRATION_18_19,
         ).build()
         try {
             roomDatabase.openHelper.readableDatabase.query(
@@ -118,6 +120,40 @@ class ElovaireDatabaseMigrationTest {
             }
         } finally {
             roomDatabase.close()
+        }
+    }
+
+    @Test
+    fun migrateEighteenToNineteenPreservesOrderAndAllowsRepeatedSongs() {
+        val name = "migration-test-v18-playlist-order"
+        helper.createDatabase(name, 18).use { database ->
+            database.execSQL("INSERT INTO user_playlists(playlistId, name, isSystem) VALUES(91, 'Saved', 0)")
+            database.execSQL("INSERT INTO user_playlist_entries(playlistId, songId, position) VALUES(91, 11, 0), (91, 22, 1)")
+        }
+        helper.runMigrationsAndValidate(name, 19, true, ElovaireDatabase.MIGRATION_18_19).use { database ->
+            database.execSQL("INSERT INTO user_playlist_entries(playlistId, songId, position) VALUES(91, 11, 2)")
+            database.query("SELECT songId FROM user_playlist_entries WHERE playlistId = 91 ORDER BY position").use { cursor ->
+                val songs = mutableListOf<Long>()
+                while (cursor.moveToNext()) songs.add(cursor.getLong(0))
+                assertEquals(listOf(11L, 22L, 11L), songs)
+            }
+            database.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+        }
+    }
+
+    @Test
+    fun migrateSeventeenToEighteenPreservesExistingServerLibrary() {
+        val name = "migration-test-v17-server-checkpoint"
+        helper.createDatabase(name, 17).use { database ->
+            database.execSQL("INSERT INTO user_playlists(playlistId, name, isSystem) VALUES(91, 'Saved', 0)")
+            database.execSQL("INSERT INTO server_library_tracks(sourceId, itemId, sourceScope, albumItemId, title, artist, album, durationMs, trackNumber, artworkId) VALUES('source', 'opaque', 'scope', NULL, 'Saved', 'Artist', 'Album', 1000, 2, NULL)")
+        }
+        helper.runMigrationsAndValidate(name, 18, true, ElovaireDatabase.MIGRATION_17_18).use { database ->
+            assertRowCount(database, "user_playlists", 1)
+            assertRowCount(database, "server_library_tracks", 1)
+            assertRowCount(database, "server_scan_checkpoints", 0)
+            assertRowCount(database, "server_scan_seen", 0)
+            database.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
         }
     }
 

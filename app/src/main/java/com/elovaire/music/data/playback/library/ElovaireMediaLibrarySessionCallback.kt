@@ -41,6 +41,7 @@ internal class ElovaireMediaLibrarySessionCallback(
     private val readExecutor: MediaLibraryReadExecutor = MediaLibraryReadExecutor(),
     private val readiness: MediaLibraryReadinessPort = StartupReadinessPort(),
     private val language: () -> AppLanguage = { AppLanguage.English },
+    private val accessGeneration: () -> Long?,
 ) : MediaLibrarySession.Callback {
     private val queueResolutionGeneration = AtomicLong(0L)
     private val searchResults = MediaLibrarySearchCache()
@@ -108,12 +109,17 @@ internal class ElovaireMediaLibrarySessionCallback(
         if (!MediaLibraryRequestPolicy.acceptsSearchQuery(query)) {
             return Futures.immediateFuture(LibraryResult.ofError(invalidMediaIdError()))
         }
+        val generation = accessGeneration()
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         val count = submitRead {
             searchResults.getCount(browser, query, catalog.searchRevision()) {
                 catalog.searchCount(query)
             }
         }
         return transformOnPlayerLooper(count) { itemCount ->
+            if (accessGeneration() != generation) {
+                return@transformOnPlayerLooper LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            }
             session.notifySearchResultChanged(browser, query, itemCount, params)
             LibraryResult.ofVoid(params)
         }
@@ -164,6 +170,7 @@ internal class ElovaireMediaLibrarySessionCallback(
         if (!MediaLibraryRequestPolicy.acceptsStartPositionMs(startPositionMs)) {
             return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
         }
+        val generation = accessGeneration() ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
         val requested = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: mediaItems.firstOrNull()
         val requestGeneration = queueResolutionGeneration.incrementAndGet()
         val resolved = submitRead {
@@ -176,7 +183,7 @@ internal class ElovaireMediaLibrarySessionCallback(
             } ?: catalog.defaultPlayableQueue().takeIf { requested == null }
         }
         return transformOnPlayerLooper(resolved) { queue ->
-            if (requestGeneration != queueResolutionGeneration.get()) {
+            if (accessGeneration() != generation || requestGeneration != queueResolutionGeneration.get()) {
                 return@transformOnPlayerLooper emptyMediaItemsWithStartPosition()
             }
             if (queue == null) return@transformOnPlayerLooper emptyMediaItemsWithStartPosition()
@@ -192,11 +199,12 @@ internal class ElovaireMediaLibrarySessionCallback(
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val pending = pendingMediaButtonResumption(consume = isForPlayback)
+        val generation = accessGeneration() ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        val pending = pendingMediaButtonResumption(consume = isForPlayback, generation = generation)
         val requestGeneration = queueResolutionGeneration.incrementAndGet()
         val resolved = submitRead { pending?.queue ?: catalog.resumptionQueue() }
         return transformOnPlayerLooper(resolved) { queue ->
-            if (requestGeneration != queueResolutionGeneration.get()) {
+            if (accessGeneration() != generation || requestGeneration != queueResolutionGeneration.get()) {
                 return@transformOnPlayerLooper emptyMediaItemsWithStartPosition()
             }
             if (queue == null) return@transformOnPlayerLooper emptyMediaItemsWithStartPosition()
@@ -227,7 +235,9 @@ internal class ElovaireMediaLibrarySessionCallback(
             return false
         }
         if (!readiness.ready.completedSuccessfully() || !readiness.isOperational()) return false
-        val pending = pendingMediaButtonResumption(consume = true) ?: return false
+        val generation = accessGeneration() ?: return false
+        val pending = pendingMediaButtonResumption(consume = true, generation = generation) ?: return false
+        if (accessGeneration() != generation) return false
         val startIndex = pending.queue.queue.indexOfFirst { it.id == pending.queue.startSong.id }
             .coerceAtLeast(0)
         playback.restoreSession(pending.queue.queue, startIndex, pending.persisted)
@@ -399,7 +409,7 @@ internal class MediaLibraryReadExecutor private constructor(
 }
 
 @OptIn(UnstableApi::class)
-internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolean) : MediaLibrarySession.Callback {
+internal class MediaLibraryCallbackRouter(private val accessGeneration: () -> Long?) : MediaLibrarySession.Callback {
     @Volatile
     private var delegate: MediaLibrarySession.Callback? = null
 
@@ -411,11 +421,13 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): ListenableFuture<MediaSession.ConnectionResult> {
-        if (!allowsAccess() || !MediaLibraryControllerPolicy.allows(controller)) {
+        if (!MediaLibraryControllerPolicy.allows(controller)) {
             return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
         }
-        return delegate?.onConnectAsync(session, controller)
-            ?: Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+        val generation = accessGeneration() ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+        val result = delegate?.onConnectAsync(session, controller)
+            ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+        return guardedResult(result, generation) { MediaSession.ConnectionResult.reject() }
     }
 
     override fun onGetLibraryRoot(
@@ -423,9 +435,10 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
-        return delegate?.onGetLibraryRoot(session, browser, params)
-            ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        val generation = accessGeneration() ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        val result = delegate?.onGetLibraryRoot(session, browser, params)
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        return guardedResult(result, generation) { LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED) }
     }
 
     override fun onGetChildren(
@@ -436,9 +449,10 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
-        return delegate?.onGetChildren(session, browser, parentId, page, pageSize, params)
-            ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        val generation = accessGeneration() ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        val result = delegate?.onGetChildren(session, browser, parentId, page, pageSize, params)
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        return guardedResult(result, generation) { LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED) }
     }
 
     override fun onGetItem(
@@ -446,9 +460,10 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         browser: MediaSession.ControllerInfo,
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
-        return delegate?.onGetItem(session, browser, mediaId)
-            ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        val generation = accessGeneration() ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        val result = delegate?.onGetItem(session, browser, mediaId)
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        return guardedResult(result, generation) { LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED) }
     }
 
     override fun onSearch(
@@ -457,9 +472,10 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         query: String,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> {
-        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
-        return delegate?.onSearch(session, browser, query, params)
-            ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        val generation = accessGeneration() ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        val result = delegate?.onSearch(session, browser, query, params)
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        return guardedResult(result, generation) { LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED) }
     }
 
     override fun onGetSearchResult(
@@ -470,9 +486,10 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        if (!allowsAccess()) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
-        return delegate?.onGetSearchResult(session, browser, query, page, pageSize, params)
-            ?: Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        val generation = accessGeneration() ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        val result = delegate?.onGetSearchResult(session, browser, query, page, pageSize, params)
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_SESSION_SETUP_REQUIRED))
+        return guardedResult(result, generation) { LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED) }
     }
 
     override fun onSetMediaItems(
@@ -482,9 +499,10 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        if (!allowsAccess()) return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
-        return delegate?.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
-            ?: Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        val generation = accessGeneration() ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        val result = delegate?.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        return guardedResult(result, generation, ::emptyMediaItemsWithStartPosition)
     }
 
     override fun onPlaybackResumption(
@@ -492,20 +510,38 @@ internal class MediaLibraryCallbackRouter(private val allowsAccess: () -> Boolea
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        if (!allowsAccess()) return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
-        return delegate?.onPlaybackResumption(mediaSession, controller, isForPlayback)
-            ?: Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        val generation = accessGeneration() ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        val result = delegate?.onPlaybackResumption(mediaSession, controller, isForPlayback)
+            ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        return guardedResult(result, generation, ::emptyMediaItemsWithStartPosition)
     }
+
+    private fun <T> guardedResult(
+        source: ListenableFuture<T>,
+        generation: Long,
+        denied: () -> T,
+    ): ListenableFuture<T> = guardMediaResult(source, generation, accessGeneration, denied)
 
     override fun onMediaButtonEvent(
         session: MediaSession,
         controllerInfo: MediaSession.ControllerInfo,
         intent: Intent,
     ): Boolean {
-        if (!allowsAccess()) return false
+        if (accessGeneration() == null) return false
         return delegate?.onMediaButtonEvent(session, controllerInfo, intent) ?: false
     }
 }
+
+internal fun <T> guardMediaResult(
+    source: ListenableFuture<T>,
+    generation: Long,
+    accessGeneration: () -> Long?,
+    denied: () -> T,
+): ListenableFuture<T> = Futures.transform(
+    source,
+    { value -> if (accessGeneration() == generation) value else denied() },
+    MoreExecutors.directExecutor(),
+)
 
 @OptIn(UnstableApi::class)
 internal object MediaLibraryControllerPolicy {

@@ -16,6 +16,10 @@ class NetworkSourceCoordinatorTest {
         assertEquals(replacement, retainedNetworkCredentials(replacement, previous))
         assertEquals(NetworkCredentials("new-user", ""),
             retainedNetworkCredentials(NetworkCredentials("new-user", ""), null))
+        val privateKey = NetworkCredentials("user", "", privateKey = "private-key", privateKeyPassphrase = "passphrase")
+        val apiKey = NetworkCredentials("user", "", apiKey = "api-key")
+        assertEquals(privateKey, retainedNetworkCredentials(NetworkCredentials("user", ""), privateKey))
+        assertEquals(apiKey, retainedNetworkCredentials(NetworkCredentials("user", ""), apiKey))
     }
 
     @Test

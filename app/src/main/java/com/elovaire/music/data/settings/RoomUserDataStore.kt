@@ -40,6 +40,7 @@ import elovaire.music.droidbeauty.app.data.playlists.deserializePlaylists
 import elovaire.music.droidbeauty.app.data.playlists.distinctImportedPlaylists
 import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistName
 import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistSongIds
+import elovaire.music.droidbeauty.app.data.playlists.validPlaylistSongIds
 import elovaire.music.droidbeauty.app.data.playlists.removeSongReferencesFromPlaylists
 import elovaire.music.droidbeauty.app.data.playlists.renamePlaylistEntry
 import elovaire.music.droidbeauty.app.data.playlists.updatePlaylistSongIdsEntry
@@ -358,7 +359,7 @@ internal class RoomUserDataStore(
         val current = _userPlaylists.value.firstOrNull { it.id == playlistId }
             ?: return@enqueueMutation PlaylistMutationResult.NotFound
         if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
-        val normalizedSongIds = normalizePlaylistSongIds(songIds)
+        val normalizedSongIds = validPlaylistSongIds(songIds)
         val updated = updatePlaylistSongIdsEntry(_userPlaylists.value, playlistId, normalizedSongIds)
             ?: return@enqueueMutation PlaylistMutationResult.Success(playlistId, changed = false)
         if (updated == _userPlaylists.value) {
@@ -528,9 +529,7 @@ internal class RoomUserDataStore(
             relocatedSongIds.set(normalized)
             val playlists = _userPlaylists.value.map { playlist ->
                 playlist.copy(
-                    songIds = playlist.songIds
-                        .map { resolveRelocatedSongId(it, normalized) }
-                        .distinct(),
+                    songIds = playlist.songIds.map { resolveRelocatedSongId(it, normalized) },
                 )
             }
             publishPlaylists(playlists)
@@ -1380,7 +1379,7 @@ private fun AudiobookProgressEntity.toDomain(): AudiobookProgress = AudiobookPro
 )
 
 
-private fun Playlist.toEntryEntities(): List<UserPlaylistEntryEntity> = songIds.distinct().mapIndexed { index, songId ->
+private fun Playlist.toEntryEntities(): List<UserPlaylistEntryEntity> = songIds.mapIndexed { index, songId ->
     UserPlaylistEntryEntity(id, songId, index)
 }
 

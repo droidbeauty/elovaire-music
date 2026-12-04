@@ -192,7 +192,7 @@ internal fun PlaylistDetailRouteHost(
                 )
             }
         },
-        onSongSelected = { song, queue ->
+        onSongSelected = { song, queue, index ->
             routeActions.playback.playSongQueue(
                 song = song,
                 queue = queue,
@@ -200,6 +200,7 @@ internal fun PlaylistDetailRouteHost(
                     fallbackAlbum = song.album,
                 ),
                 sourcePlaylistId = playlist?.id,
+                startIndex = index,
             )
         },
         onUpdateSongOrder = { songIds ->

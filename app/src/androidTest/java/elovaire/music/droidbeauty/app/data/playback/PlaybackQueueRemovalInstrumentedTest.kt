@@ -28,6 +28,26 @@ import kotlin.coroutines.CoroutineContext
 @RunWith(AndroidJUnit4::class)
 class PlaybackQueueRemovalInstrumentedTest {
     @Test
+    fun queueStartsAtTheSelectedRepeatedOccurrence() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val player = ExoPlayer.Builder(instrumentation.targetContext).build()
+            try {
+                val songs = listOf(song(1L), song(2L), song(1L))
+                val runtime = QueueRuntime(player, PlaybackUiState())
+                PlaybackQueueController(runtime, PlaybackQueueMetadataRefresher()).setQueue(
+                    songs, 2, "Playlist", false, 42L, 80L,
+                )
+                assertEquals(2, player.currentMediaItemIndex)
+                assertEquals(2, runtime.state.currentIndex)
+                assertEquals(listOf(1L, 2L, 1L), runtime.state.queue.map(Song::id))
+            } finally {
+                player.release()
+            }
+        }
+    }
+
+    @Test
     fun incrementalRefreshUpdatesTheQueuedPlayerMetadata() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {

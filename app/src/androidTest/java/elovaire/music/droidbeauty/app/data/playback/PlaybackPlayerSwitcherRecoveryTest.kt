@@ -23,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -415,6 +416,129 @@ class PlaybackPlayerSwitcherRecoveryTest {
             instrumentation.runOnMainSync { manager?.release() }
             scope.cancel()
             file.delete()
+        }
+    }
+
+    @Test
+    fun playerCreationPropagatesCancellationWithoutStartingFallback() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val cancelled = CancellationException("cancel player creation")
+            var providerCalls = 0
+            val factory = PlaybackPlayerFactory(
+                context = context,
+                dataSourceFactory = DefaultDataSource.Factory(context),
+                extractorsFactory = DefaultExtractorsFactory(),
+                playbackAudioAttributes = AudioAttributes.DEFAULT,
+                audioProcessorsProvider = { providerCalls++; throw cancelled },
+                preferredOutputDevice = { null },
+            )
+            var unexpectedPlayer: ExoPlayer? = null
+            try {
+                var actual: CancellationException? = null
+                try {
+                    unexpectedPlayer = factory.create(enableSignalProcessing = true)
+                } catch (failure: CancellationException) {
+                    actual = failure
+                }
+                assertSame(cancelled, actual)
+                assertEquals(1, providerCalls)
+            } finally {
+                unexpectedPlayer?.release()
+            }
+        }
+    }
+
+    @Test
+    fun playerCreationPropagatesCancellationFromOutputPolicies() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val propagated = mutableListOf<Boolean>()
+            for (cancelOffload in listOf(true, false)) {
+                val cancelled = CancellationException("cancel output policy")
+                val factory = PlaybackPlayerFactory(
+                    context = context,
+                    dataSourceFactory = DefaultDataSource.Factory(context),
+                    extractorsFactory = DefaultExtractorsFactory(),
+                    playbackAudioAttributes = AudioAttributes.DEFAULT,
+                    audioProcessorsProvider = { emptyArray() },
+                    preferredOutputDevice = { if (!cancelOffload) throw cancelled else null },
+                    offloadPolicyProvider = { if (cancelOffload) throw cancelled else PlaybackOffloadPolicy.Disabled },
+                )
+                var unexpectedPlayer: ExoPlayer? = null
+                try {
+                    var actual: CancellationException? = null
+                    try {
+                        unexpectedPlayer = factory.create(enableSignalProcessing = true)
+                    } catch (failure: CancellationException) {
+                        actual = failure
+                    }
+                    propagated += actual === cancelled
+                } finally {
+                    unexpectedPlayer?.release()
+                }
+            }
+            assertEquals(listOf(true, true), propagated)
+        }
+    }
+
+    @Test
+    fun playerCreationDoesNotHideFatalOutputPolicyFailures() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val propagated = mutableListOf<Boolean>()
+            for (failOffload in listOf(true, false)) {
+                val fatal = AssertionError("fatal output policy failure")
+                val factory = PlaybackPlayerFactory(
+                    context = context,
+                    dataSourceFactory = DefaultDataSource.Factory(context),
+                    extractorsFactory = DefaultExtractorsFactory(),
+                    playbackAudioAttributes = AudioAttributes.DEFAULT,
+                    audioProcessorsProvider = { emptyArray() },
+                    preferredOutputDevice = { if (!failOffload) throw fatal else null },
+                    offloadPolicyProvider = { if (failOffload) throw fatal else PlaybackOffloadPolicy.Disabled },
+                )
+                var unexpectedPlayer: ExoPlayer? = null
+                try {
+                    var actual: AssertionError? = null
+                    try {
+                        unexpectedPlayer = factory.create(enableSignalProcessing = true)
+                    } catch (failure: AssertionError) {
+                        actual = failure
+                    }
+                    propagated += actual === fatal
+                } finally {
+                    unexpectedPlayer?.release()
+                }
+            }
+            assertEquals(listOf(true, true), propagated)
+        }
+    }
+
+    @Test
+    fun playerCreationStillFallsBackAfterConfigurationFailure() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            var attempts = 0
+            val factory = PlaybackPlayerFactory(
+                context = context,
+                dataSourceFactory = DefaultDataSource.Factory(context),
+                extractorsFactory = DefaultExtractorsFactory(),
+                playbackAudioAttributes = AudioAttributes.DEFAULT,
+                audioProcessorsProvider = { emptyArray() },
+                preferredOutputDevice = { null },
+                allowHighResolutionOutput = {
+                    attempts++
+                    if (attempts == 1) throw IllegalStateException("synthetic configuration failure")
+                    true
+                },
+            )
+            val player = factory.create(enableSignalProcessing = true)
+            try {
+                assertEquals(2, attempts)
+            } finally {
+                player.release()
+            }
         }
     }
 

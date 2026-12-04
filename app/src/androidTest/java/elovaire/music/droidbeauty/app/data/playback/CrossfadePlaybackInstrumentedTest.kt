@@ -1,21 +1,22 @@
 package elovaire.music.droidbeauty.app.data.playback
 
-import android.content.ContentValues
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.quality.deleteTestOwnedRows
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
@@ -37,8 +38,8 @@ import org.junit.runner.RunWith
 class CrossfadePlaybackInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-    private val resolver = context.contentResolver
-    private val fixtureUris = mutableListOf<Uri>()
+    private val fixtureFiles = mutableListOf<File>()
+    private val mutedPcmBytes = AtomicLong()
     private lateinit var firstUri: Uri
     private lateinit var secondUri: Uri
     private lateinit var scope: CoroutineScope
@@ -48,9 +49,9 @@ class CrossfadePlaybackInstrumentedTest {
 
     @Before
     fun setUp() {
-        firstUri = insertFixture("elovaire-crossfade-outgoing.wav")
-        secondUri = insertFixture("elovaire-crossfade-incoming.wav")
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        firstUri = insertFixture()
+        secondUri = insertFixture()
     }
 
     @After
@@ -94,13 +95,10 @@ class CrossfadePlaybackInstrumentedTest {
             failures += failure
         }
         attempt(scope::cancel)
-        try {
-            resolver.deleteTestOwnedRows(fixtureUris, "crossfade playback")
-        } catch (failure: AssertionError) {
-            failures += failure
-        } finally {
-            fixtureUris.clear()
+        fixtureFiles.forEach { file ->
+            if (file.exists() && !file.delete()) failures += IllegalStateException("Failed to delete synthetic audio")
         }
+        fixtureFiles.clear()
         if (failures.isNotEmpty()) {
             throw AssertionError("Crossfade playback fixture cleanup failed.").apply {
                 failures.forEach(::addSuppressed)
@@ -123,8 +121,7 @@ class CrossfadePlaybackInstrumentedTest {
         )
 
         instrumentation.runOnMainSync {
-            playbackManager = PlaybackManager(context, scope)
-            playbackManager.setVolume(0f)
+            playbackManager = PlaybackManager(context, scope, playbackDataSourceFactory = silentWaveFactory())
             playbackManager.setProgressConsumerActive(PlaybackProgressConsumer.NowPlaying, true)
             playbackManager.setCrossfadeDurationMs(5_000L)
             playbackManager.setCrossfadeSilenceThresholdDb(-90f)
@@ -156,6 +153,7 @@ class CrossfadePlaybackInstrumentedTest {
         }
         assertTrue(advancedPosition >= positionAfterPromotion + 2_500L)
         assertEquals(incoming.id, playbackManager.state.value.currentSong?.id)
+        assertTrue("Playback source did not supply muted PCM", mutedPcmBytes.get() > 0)
     }
 
     @Test
@@ -198,8 +196,7 @@ class CrossfadePlaybackInstrumentedTest {
         alarmFocusRequest = focusRequest
 
         instrumentation.runOnMainSync {
-            playbackManager = PlaybackManager(context, scope)
-            playbackManager.setVolume(0f)
+            playbackManager = PlaybackManager(context, scope, playbackDataSourceFactory = silentWaveFactory())
             playbackManager.setProgressConsumerActive(PlaybackProgressConsumer.NowPlaying, true)
             playbackManager.playAlbum(album)
         }
@@ -236,30 +233,37 @@ class CrossfadePlaybackInstrumentedTest {
                 playbackManager.state.first { state -> state.isPlaying }
             }
         }
+        assertTrue("Playback source did not supply muted PCM", mutedPcmBytes.get() > 0)
     }
 
-    private fun insertFixture(name: String): Uri {
-        val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-            put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
-            put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/ElovaireCrossfadeTest")
-            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Audio.Media.IS_PENDING, 1)
+    private fun insertFixture(): Uri {
+        val file = File.createTempFile("crossfade-", ".wav", context.cacheDir)
+        fixtureFiles += file
+        file.writeBytes(createWaveFixture())
+        return Uri.fromFile(file)
+    }
+
+    // Cue analysis reads the real fixture; playback receives silence without changing system volume.
+    private fun silentWaveFactory(): DataSource.Factory = DataSource.Factory {
+        val upstream = DefaultDataSource.Factory(context).createDataSource()
+        object : DataSource by upstream {
+            private var position = 0L
+            override fun open(dataSpec: DataSpec): Long {
+                check(dataSpec.uri == firstUri || dataSpec.uri == secondUri)
+                position = dataSpec.position
+                return upstream.open(dataSpec)
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                val count = upstream.read(buffer, offset, length)
+                if (count > 0) {
+                    val headerBytes = (44L - position).coerceIn(0L, count.toLong()).toInt()
+                    java.util.Arrays.fill(buffer, offset + headerBytes, offset + count, 0.toByte())
+                    mutedPcmBytes.addAndGet((count - headerBytes).toLong())
+                    position += count
+                }
+                return count
+            }
         }
-        val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-            ?: error("Unable to create crossfade fixture")
-        fixtureUris += uri
-        resolver.openOutputStream(uri)?.use { output ->
-            output.write(createWaveFixture())
-        } ?: error("Unable to write crossfade fixture")
-        if (Build.VERSION.SDK_INT >= 29) {
-            resolver.update(
-                uri,
-                ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) },
-                null,
-                null,
-            )
-        }
-        return uri
     }
 
     private fun fixtureSong(id: Long, uri: Uri, durationMs: Long) = Song(

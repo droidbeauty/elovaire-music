@@ -23,6 +23,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserDataRevisionEntity::class,
         NetworkInventoryEntity::class,
         ServerLibraryTrackEntity::class,
+        ServerScanCheckpointEntity::class,
+        ServerScanSeenEntity::class,
         NetworkInventorySourceEntity::class,
         NetworkScanEpochEntity::class,
         NetworkScanDirectoryEntity::class,
@@ -32,7 +34,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OfflineDownloadEntity::class,
         OfflinePinEntity::class,
     ],
-    version = 17,
+    version = 19,
     exportSchema = true,
 )
 internal abstract class ElovaireDatabase : RoomDatabase() {
@@ -73,8 +75,28 @@ internal abstract class ElovaireDatabase : RoomDatabase() {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
+                    MIGRATION_17_18,
+                    MIGRATION_18_19,
                 )
                 .build()
+        }
+
+        internal val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE `user_playlist_entries_new` (`playlistId` INTEGER NOT NULL, `songId` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`playlistId`, `position`), FOREIGN KEY(`playlistId`) REFERENCES `user_playlists`(`playlistId`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("INSERT INTO `user_playlist_entries_new` (`playlistId`, `songId`, `position`) SELECT `playlistId`, `songId`, `position` FROM `user_playlist_entries`")
+                db.execSQL("DROP TABLE `user_playlist_entries`")
+                db.execSQL("ALTER TABLE `user_playlist_entries_new` RENAME TO `user_playlist_entries`")
+                db.execSQL("CREATE UNIQUE INDEX `index_user_playlist_entries_playlistId_position` ON `user_playlist_entries` (`playlistId`, `position`)")
+                db.execSQL("CREATE INDEX `index_user_playlist_entries_songId` ON `user_playlist_entries` (`songId`)")
+            }
+        }
+
+        internal val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `server_scan_checkpoints` (`sourceId` TEXT NOT NULL, `epochId` TEXT NOT NULL, `scope` TEXT NOT NULL, `phase` INTEGER NOT NULL, `offset` INTEGER NOT NULL, `bucketId` TEXT NOT NULL, `librarySetHash` TEXT, `expectedTotal` INTEGER, `anchorOffset` INTEGER, `anchorHash` TEXT, PRIMARY KEY(`sourceId`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `server_scan_seen` (`sourceId` TEXT NOT NULL, `bucketId` TEXT NOT NULL, `itemId` TEXT NOT NULL, `verified` INTEGER NOT NULL, PRIMARY KEY(`sourceId`, `bucketId`, `itemId`))")
+            }
         }
 
         internal val MIGRATION_16_17 = object : Migration(16, 17) {

@@ -26,7 +26,7 @@ internal fun serializePlaylists(playlists: List<Playlist>): String {
             listOf(
                 playlist.id.toString(),
                 playlist.name.encodePlaylistField(),
-                normalizePlaylistSongIds(playlist.songIds).joinToString(","),
+                validPlaylistSongIds(playlist.songIds).joinToString(","),
                 false.toString(),
             ).joinToString(PlaylistFieldSeparator)
         }
@@ -57,7 +57,7 @@ private fun deserializePlaylistsV2(value: String): List<Playlist> {
             Playlist(
                 id = id,
                 name = normalizedName,
-                songIds = normalizePlaylistSongIds(songIds),
+                songIds = validPlaylistSongIds(songIds),
                 isSystem = parts[3].toBooleanStrictOrNull() ?: false,
             )
         }

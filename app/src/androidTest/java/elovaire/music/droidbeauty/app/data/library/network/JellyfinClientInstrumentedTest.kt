@@ -21,6 +21,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class JellyfinClientInstrumentedTest {
     @Test
+    fun probeRejectsASelectedMusicLibraryThatIsNotAvailableToTheAccount() {
+        val http = fixture { chain ->
+            response(chain, """{"Items":[{"Id":"music-id","Name":"Music","CollectionType":"music"},{"Id":"books-id","Name":"Books","CollectionType":"books"}]}""")
+        }
+        val session = JellyfinSession("user-id", "token")
+        JellyfinMusicSource(JellyfinClient("https://nas.example", "device", http), session, "music-id").use { it.probe() }
+        JellyfinMusicSource(JellyfinClient("https://nas.example", "device", http), session, "books-id").use {
+            assertThrows(IOException::class.java) { it.probe() }
+        }
+        JellyfinMusicSource(JellyfinClient("https://nas.example", "device", http), session, "missing-id").use {
+            assertThrows(IOException::class.java) { it.probe() }
+        }
+    }
+
+    @Test
     fun closedClientCannotAuthenticateAgain() {
         val client = JellyfinClient("https://nas.example", "device", fixture { chain ->
             response(chain, """{"AccessToken":"token","User":{"Id":"user"}}""")

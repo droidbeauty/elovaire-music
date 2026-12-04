@@ -12,6 +12,19 @@ import org.junit.Test
 
 class PortableUserDataBackupTest {
     @Test
+    fun playlistBackupRetainsRepeatedEntriesAndRepeatedRestoreIsIdempotent() {
+        val first = song(1L).copy(title = "First")
+        val second = song(2L).copy(title = "Second")
+        val songs = listOf(first, second)
+        val bytes = encodePortableUserData(UserDataSnapshot(playlists = listOf(Playlist(40L, "Saved", listOf(1L, 2L, 1L)))),
+            songs, 100L, "test")
+        val backup = requireNotNull(decodePortableUserData(bytes))
+        val restored = backup.mergeInto(UserDataSnapshot(), songs).snapshot
+        assertEquals(listOf(1L, 2L, 1L), restored.playlists.single().songIds)
+        assertEquals(restored.playlists, backup.mergeInto(restored, songs).snapshot.playlists)
+    }
+
+    @Test
     fun explicitExportRejectsMissingSongReferences() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val backup = PortableUserDataBackup(context)

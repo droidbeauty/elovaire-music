@@ -25,7 +25,7 @@ class PlaylistOperationStateMachineTest {
         val twice = deserializePlaylists(serializePlaylists(once))
 
         assertEquals(once, twice)
-        assertEquals(listOf(4L, -2L), once.single().songIds)
+        assertEquals(listOf(4L, 4L, -2L), once.single().songIds)
         assertEquals("Café 🎵", once.single().name)
     }
 
@@ -75,7 +75,7 @@ class PlaylistOperationStateMachineTest {
                     if (normalized.isNotEmpty()) {
                         reference = reference.map { playlist ->
                             if (playlist.id == playlistId && !playlist.isSystem) {
-                                playlist.copy(songIds = normalizePlaylistSongIds(playlist.songIds + normalized))
+                                playlist.copy(songIds = playlist.songIds + normalized.filterNot(playlist.songIds.toSet()::contains))
                             } else {
                                 playlist
                             }
@@ -87,7 +87,7 @@ class PlaylistOperationStateMachineTest {
                     val songIds = randomSongIds(random)
                     val result = updatePlaylistSongIdsEntry(production, playlistId, songIds)
                     if (result != null) production = result
-                    val normalized = normalizePlaylistSongIds(songIds)
+                    val normalized = songIds.filterNot { it == 0L }
                     reference = reference.map { playlist ->
                         if (playlist.id == playlistId && !playlist.isSystem) {
                             playlist.copy(songIds = normalized)

@@ -7,6 +7,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import elovaire.music.droidbeauty.app.domain.model.Song
+import java.io.IOException
+
+internal class ServerScanChangedException(val checkpoint: ServerScanCheckpointEntity? = null) :
+    IOException("Server listing changed during indexing")
 
 @Dao
 internal interface MediaMutationDao {
@@ -79,6 +83,27 @@ internal interface ServerLibraryQueries {
 
     @Query("DELETE FROM server_library_tracks WHERE sourceId = :sourceId")
     suspend fun deleteServerLibraryTracks(sourceId: String)
+
+    @Query("SELECT * FROM server_scan_checkpoints WHERE sourceId = :sourceId")
+    suspend fun serverScanCheckpoint(sourceId: String): ServerScanCheckpointEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putServerScanCheckpoint(checkpoint: ServerScanCheckpointEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertServerScanSeen(entries: List<ServerScanSeenEntity>): List<Long>
+
+    @Query("UPDATE server_scan_seen SET verified = 1 WHERE sourceId = :sourceId AND bucketId = :bucketId AND verified = 0 AND itemId IN (:itemIds)")
+    suspend fun verifyServerScanSeen(sourceId: String, bucketId: String, itemIds: List<String>): Int
+
+    @Query("SELECT COUNT(*) FROM server_scan_seen WHERE sourceId = :sourceId AND verified = 0")
+    suspend fun unverifiedServerScanCount(sourceId: String): Int
+
+    @Query("DELETE FROM server_scan_seen WHERE sourceId = :sourceId")
+    suspend fun deleteServerScanSeen(sourceId: String)
+
+    @Query("DELETE FROM server_scan_checkpoints WHERE sourceId = :sourceId")
+    suspend fun deleteServerScanCheckpoint(sourceId: String)
 }
 
 @Dao
@@ -228,11 +253,57 @@ internal interface NetworkInventoryDao : NetworkInventoryQueries, NetworkScanQue
 
     @Transaction
     suspend fun removeNetworkInventory(sourceId: String) {
+        deleteServerScanSeen(sourceId)
+        deleteServerScanCheckpoint(sourceId)
         deleteServerLibraryTracks(sourceId)
         deleteNetworkScanDirectories(sourceId)
         deleteNetworkScanEpoch(sourceId)
         deleteNetworkInventory(sourceId)
         deleteNetworkInventorySource(sourceId)
+    }
+
+    @Transaction
+    suspend fun resetServerScan(sourceId: String, expected: ServerScanCheckpointEntity?, checkpoint: ServerScanCheckpointEntity?): Boolean {
+        if (serverScanCheckpoint(sourceId) != expected) return false
+        deleteServerScanSeen(sourceId)
+        deleteServerScanCheckpoint(sourceId)
+        if (checkpoint != null) putServerScanCheckpoint(checkpoint)
+        return true
+    }
+
+    @Transaction
+    suspend fun commitServerScanPage(
+        expected: ServerScanCheckpointEntity,
+        next: ServerScanCheckpointEntity,
+        itemIds: List<String>,
+        entries: List<ServerLibraryTrackEntity>,
+    ) {
+        if (serverScanCheckpoint(expected.sourceId) != expected || itemIds.size != itemIds.distinct().size) {
+            throw ServerScanChangedException(expected)
+        }
+        if (expected.phase == 0) {
+            if (insertServerScanSeen(itemIds.map { ServerScanSeenEntity(expected.sourceId, expected.bucketId, it) }).any { it == -1L }) {
+                throw ServerScanChangedException(expected)
+            }
+        } else if (itemIds.isNotEmpty() && verifyServerScanSeen(expected.sourceId, expected.bucketId, itemIds) != itemIds.size) {
+            throw ServerScanChangedException(expected)
+        }
+        upsertServerLibraryTracks(entries)
+        putServerScanCheckpoint(next)
+    }
+
+    @Transaction
+    suspend fun finishServerScan(expected: ServerScanCheckpointEntity, nowMs: Long) {
+        if (serverScanCheckpoint(expected.sourceId) != expected || unverifiedServerScanCount(expected.sourceId) != 0) {
+            throw ServerScanChangedException(expected)
+        }
+        val previous = networkInventorySource(expected.sourceId)
+        val generation = previous?.generation ?: 0L
+        check(generation < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        upsertNetworkInventorySource(NetworkInventorySourceEntity(expected.sourceId, generation + 1, nowMs,
+            "Available", expected.scope))
+        deleteServerScanSeen(expected.sourceId)
+        deleteServerScanCheckpoint(expected.sourceId)
     }
 
     @Transaction

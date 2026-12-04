@@ -317,20 +317,23 @@ internal fun PortableUserData.mergeInto(
         return id
     }
     playlists.forEach { portable ->
-        val resolvedSongs = linkedSetOf<Long>()
-        portable.songs.forEach { identity -> resolve(identity)?.let(resolvedSongs::add) }
+        val resolvedSongs = portable.songs.mapNotNull(::resolve)
         val existingIndex = playlistIndexByName[normalizePlaylistName(portable.name)]
         if (existingIndex != null) {
             val existing = mergedPlaylists[existingIndex]
-            val mergedSongIds = linkedSetOf<Long>().apply {
-                addAll(existing.songIds)
-                addAll(resolvedSongs)
+            val remaining = existing.songIds.groupingBy { it }.eachCount().toMutableMap()
+            val additional = resolvedSongs.filter { id ->
+                val count = remaining[id] ?: 0
+                if (count > 0) {
+                    remaining[id] = count - 1
+                    false
+                } else true
             }
-            mergedPlaylists[existingIndex] = existing.copy(songIds = mergedSongIds.toList())
+            mergedPlaylists[existingIndex] = existing.copy(songIds = existing.songIds + additional)
         } else {
             val id = allocateUserDataId(portable.id)
             val index = mergedPlaylists.size
-            mergedPlaylists += Playlist(id = id, name = portable.name, songIds = resolvedSongs.toList())
+            mergedPlaylists += Playlist(id = id, name = portable.name, songIds = resolvedSongs)
             playlistIndexByName.putIfAbsent(normalizePlaylistName(portable.name), index)
         }
     }

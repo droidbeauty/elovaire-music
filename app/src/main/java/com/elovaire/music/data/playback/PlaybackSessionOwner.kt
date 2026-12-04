@@ -22,7 +22,7 @@ internal class PlaybackSessionOwner(
 ) {
     private val callbackRouter = MediaLibraryCallbackRouter {
         (context.applicationContext as? elovaire.music.droidbeauty.app.ElovaireApp)
-            ?.integrityCoordinator?.allowsAccess() == true
+            ?.integrityCoordinator?.accessGeneration()
     }
     private val session = MediaLibrarySession.Builder(context, initialPlayer, callbackRouter)
         .setId("elovaire_playback")

@@ -2,3 +2,5 @@
 -keepclassmembers class elovaire.music.droidbeauty.app.ElovaireApp {
     kotlin.Lazy containerDelegate;
 }
+# The separately optimized test APK calls Kotlin continuation default methods.
+-keep class kotlin.coroutines.** { *; }

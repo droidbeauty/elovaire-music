@@ -21,6 +21,39 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OpenSubsonicClientInstrumentedTest {
     @Test
+    fun readsServerPlaylistsInOrderIncludingRepeatedAndUnsupportedEntries(): Unit = runBlocking {
+        val http = fixture { chain ->
+            when (chain.request().url.encodedPath) {
+                "/rest/getPlaylists.view" -> response(chain, """{"subsonic-response":{"status":"ok","playlists":{"playlist":[{"id":"list/one","name":"Mix","songCount":3}]}}}""")
+                "/rest/getPlaylist.view" -> {
+                    assertEquals("list/one", chain.request().url.queryParameter("id"))
+                    response(chain, """{"subsonic-response":{"status":"ok","playlist":{"id":"list/one","name":"Mix","songCount":3,"entry":[{"id":"song"},{"id":"video","isVideo":true},{"id":"song"}]}}}""")
+                }
+                else -> throw AssertionError("Unexpected playlist request")
+            }
+        }
+        OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http)).use { source ->
+            val summary = source.playlists().single()
+            assertEquals(RemotePlaylistSummary("list/one", "Mix", 3), summary)
+            assertEquals(RemotePlaylist(summary, listOf(RemotePlaylistEntry("song", true),
+                RemotePlaylistEntry("video", false), RemotePlaylistEntry("song", true))), source.playlist(summary.id))
+        }
+    }
+
+    @Test
+    fun rejectsMalformedOrIncompleteServerPlaylists() {
+        for (body in listOf(
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":2,"entry":[{"id":"song"}]}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"other","name":"Mix","songCount":0}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":0,"entry":{}}}}""",
+        )) {
+            OpenSubsonicClient("https://nas.example", "user", "secret", fixture { chain -> response(chain, body) }).use { client ->
+                assertThrows(IOException::class.java) { client.playlist("list") }
+            }
+        }
+    }
+
+    @Test
     fun closedClientCannotStartAnotherRequest() {
         val client = OpenSubsonicClient("https://nas.example", "user", "secret", fixture { chain ->
             response(chain, """{"subsonic-response":{"status":"ok"}}""")
@@ -37,8 +70,11 @@ class OpenSubsonicClientInstrumentedTest {
             assertEquals("", url.queryParameter("query"))
             assertEquals("0", url.queryParameter("artistCount"))
             assertEquals("0", url.queryParameter("albumCount"))
-            assertEquals("0", url.queryParameter("songOffset"))
-            response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"single","title":"Single","genre":"Rock"},{"id":"album-track","title":"Track","album":"Album","albumId":"album-id","year":2021,"genre":"Jazz","genres":[{"name":"Jazz"},{"name":"Soul"}],"artist":"Artist","displayArtist":"Artist featuring Guest","discNumber":2,"suffix":"flac","displayAlbumArtist":"Album Artist"},{"id":"video","title":"Video","isVideo":true}]}}}""")
+            when (url.queryParameter("songOffset")) {
+                "0" -> response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"single","title":"Single","genre":"Rock"},{"id":"album-track","title":"Track","album":"Album","albumId":"album-id","year":2021,"genre":"Jazz","genres":[{"name":"Jazz"},{"name":"Soul"}],"artist":"Artist","displayArtist":"Artist featuring Guest","discNumber":2,"suffix":"flac","displayAlbumArtist":"Album Artist"},{"id":"video","title":"Video","isVideo":true}]}}}""")
+                "3" -> response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{}}}""")
+                else -> throw AssertionError("Unexpected page offset")
+            }
         }
         val tracks = mutableListOf<RemoteMusicTrack>()
         OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http))
@@ -53,6 +89,39 @@ class OpenSubsonicClientInstrumentedTest {
         assertEquals(2, tracks.last().discNumber)
         assertEquals("flac", tracks.last().audioFormat)
         assertEquals("Album Artist", tracks.last().albumArtist)
+    }
+
+    @Test
+    fun continuesAfterAShortServerPageUntilTheServerReportsNoMoreSongs(): Unit = runBlocking {
+        val offsets = mutableListOf<String?>()
+        val http = fixture { chain ->
+            val offset = chain.request().url.queryParameter("songOffset")
+            offsets += offset
+            val song = when (offset) {
+                "0" -> """[{"id":"first","title":"First"}]"""
+                "1" -> """[{"id":"second","title":"Second"}]"""
+                "2" -> "[]"
+                else -> throw AssertionError("Unexpected page offset")
+            }
+            response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":$song}}}""")
+        }
+        val tracks = mutableListOf<RemoteMusicTrack>()
+        OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http)).use { source ->
+            source.visitTracks { tracks.addAll(it) }
+        }
+        assertEquals(listOf("first", "second"), tracks.map { it.id })
+        assertEquals(listOf("0", "1", "2"), offsets)
+    }
+
+    @Test
+    fun rejectsAServerThatRepeatsTheSamePageInsteadOfHonoringItsOffset(): Unit = runBlocking {
+        val http = fixture { chain ->
+            response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"first","title":"First"}]}}}""")
+        }
+        OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http)).use { source ->
+            val failure = runCatching { source.visitTracks { } }.exceptionOrNull()
+            assertTrue(failure is IOException)
+        }
     }
 
     @Test
@@ -106,6 +175,26 @@ class OpenSubsonicClientInstrumentedTest {
             val client = OpenSubsonicClient("https://nas.example", "user", "secret", http)
             val failure = assertThrows(NetworkRemoteIoException::class.java) { client.ping() }
             assertEquals(RemoteIoFailureKind.Authentication, failure.kind)
+        }
+    }
+
+    @Test
+    fun malformedSongPageIsNotTreatedAsAnEmptyLibrary() {
+        for (song in listOf("{}", "\"invalid\"", "42", "false")) {
+            val http = fixture { chain ->
+                response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{"song":$song}}}""")
+            }
+            OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+                assertThrows(IOException::class.java) { client.allTracks(0, 10) }
+            }
+        }
+        for (fields in listOf("", "\"song\":null", "\"song\":[]")) {
+            val http = fixture { chain ->
+                response(chain, """{"subsonic-response":{"status":"ok","searchResult3":{$fields}}}""")
+            }
+            OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+                assertTrue(client.allTracks(0, 10).isEmpty())
+            }
         }
     }
 

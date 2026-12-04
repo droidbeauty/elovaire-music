@@ -6,12 +6,14 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
+import java.io.Closeable
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.ArrayDeque
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -65,20 +67,12 @@ internal class NetworkServiceDiscovery(context: Context) {
                     }
                 }
                 resolving = listener
-                try {
-                    manager.resolveService(info, listener)
-                    return
-                } catch (_: IllegalArgumentException) {
-                    resolving = null
-                } catch (_: SecurityException) {
-                    resolving = null
-                    close(NetworkLocalNetworkPermissionException())
-                    return
-                } catch (failure: RuntimeException) {
-                    resolving = null
-                    close(IOException("Network service resolution failed", failure))
-                    return
-                }
+                val startedOrClosed = resolveNetworkDiscovery(
+                    start = { manager.resolveService(info, listener) },
+                    close = { failure -> resolving = null; close(failure) },
+                )
+                if (startedOrClosed) return
+                resolving = null
             }
         }
         val listener = object : NsdManager.DiscoveryListener {
@@ -155,15 +149,43 @@ private fun startDiscovery(
     listener: NsdManager.DiscoveryListener,
     multicast: WifiManager.MulticastLock?,
 ) {
-    try {
-        manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
-    } catch (failure: SecurityException) {
-        multicast?.release()
-        throw NetworkLocalNetworkPermissionException().apply { addSuppressed(failure) }
-    } catch (failure: RuntimeException) {
-        multicast?.release()
-        throw IOException("Network service discovery could not start", failure)
+    startNetworkDiscovery(
+        start = { manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener) },
+        cleanup = { multicast?.release() },
+    )
+}
+
+internal fun startNetworkDiscovery(start: () -> Unit, cleanup: () -> Unit) {
+    var started = false
+    Closeable { if (!started) cleanup() }.use {
+        networkOperationResult(
+            attempt = { start(); started = true },
+            onFailure = { failure ->
+                when (failure) {
+                    is SecurityException -> throw NetworkLocalNetworkPermissionException().apply { addSuppressed(failure) }
+                    is RuntimeException -> throw IOException("Network service discovery could not start", failure)
+                    else -> throw failure
+                }
+            },
+        )
     }
+}
+
+internal fun resolveNetworkDiscovery(start: () -> Unit, close: (Throwable) -> Unit): Boolean = try {
+    networkOperationResult(
+        attempt = { start(); true },
+        onFailure = { failure ->
+            when (failure) {
+                is IllegalArgumentException -> false
+                is SecurityException -> { close(NetworkLocalNetworkPermissionException()); true }
+                is RuntimeException -> { close(IOException("Network service resolution failed", failure)); true }
+                else -> throw failure
+            }
+        },
+    )
+} catch (cancelled: CancellationException) {
+    close(cancelled)
+    true
 }
 
 private fun stopResolution(manager: NsdManager, listener: NsdManager.ResolveListener?) {

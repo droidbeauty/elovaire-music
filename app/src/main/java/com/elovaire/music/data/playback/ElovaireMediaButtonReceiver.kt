@@ -47,16 +47,43 @@ internal class DefaultPlaybackResumptionGateway(
     }
 }
 
-private val pendingMediaButtonResumption = AtomicReference<MediaButtonPlaybackResumption?>()
+internal class PendingMediaButtonResumptionStore {
+    private data class Entry(val generation: Long, val value: MediaButtonPlaybackResumption)
+    private val pending = AtomicReference<Entry?>()
+
+    fun store(generation: Long, value: MediaButtonPlaybackResumption) {
+        pending.set(Entry(generation, value))
+    }
+
+    fun take(generation: Long, consume: Boolean): MediaButtonPlaybackResumption? {
+        while (true) {
+            val entry = pending.get() ?: return null
+            if (entry.generation > generation) return null
+            if (entry.generation < generation) {
+                if (pending.compareAndSet(entry, null)) return null
+            } else if (!consume || pending.compareAndSet(entry, null)) {
+                return entry.value
+            }
+        }
+    }
+
+    fun clear() { pending.set(null) }
+
+    fun clear(generation: Long) {
+        while (true) {
+            val entry = pending.get() ?: return
+            if (entry.generation != generation || pending.compareAndSet(entry, null)) return
+        }
+    }
+}
+
+private val pendingMediaButtonResumption = PendingMediaButtonResumptionStore()
 private val mediaButtonResumptionInFlight = AtomicBoolean()
 
-internal fun pendingMediaButtonResumption(consume: Boolean): MediaButtonPlaybackResumption? {
-    return if (consume) pendingMediaButtonResumption.getAndSet(null) else pendingMediaButtonResumption.get()
-}
+internal fun pendingMediaButtonResumption(consume: Boolean, generation: Long): MediaButtonPlaybackResumption? =
+    pendingMediaButtonResumption.take(generation, consume)
 
-internal fun storePendingMediaButtonResumption(resumption: MediaButtonPlaybackResumption?) {
-    pendingMediaButtonResumption.set(resumption)
-}
+internal fun clearPendingMediaButtonResumption() = pendingMediaButtonResumption.clear()
 
 internal fun resolveMediaButtonResumption(
     persisted: PersistedPlaybackSession?,
@@ -127,11 +154,19 @@ class ElovaireMediaButtonReceiver : MediaButtonReceiver() {
                 if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
                     !app.integrityCoordinator.allowsAccess()
                 ) return@launch
+                val generation = app.integrityCoordinator.accessGeneration() ?: return@launch
                 val resumption = app.container.playbackResumptionGateway.resolve()
-                storePendingMediaButtonResumption(resumption)
-                if (resumption != null && app.integrityCoordinator.allowsAccess()) {
-                    withContext(Dispatchers.Main.immediate) {
+                if (resumption == null) {
+                    pendingMediaButtonResumption.clear(generation)
+                    return@launch
+                }
+                if (app.integrityCoordinator.accessGeneration() != generation) return@launch
+                pendingMediaButtonResumption.store(generation, resumption)
+                withContext(Dispatchers.Main.immediate) {
+                    if (app.integrityCoordinator.accessGeneration() == generation) {
                         handleIntentAndMaybeStartTheService(applicationContext, serviceIntent)
+                    } else {
+                        pendingMediaButtonResumption.clear(generation)
                     }
                 }
             } finally {

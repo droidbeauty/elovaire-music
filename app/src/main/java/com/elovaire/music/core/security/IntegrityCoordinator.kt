@@ -11,6 +11,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal sealed interface IntegrityDecision {
     data object Checking : IntegrityDecision
@@ -26,15 +28,24 @@ internal class IntegrityCoordinator(
     private val detectTool: () -> KnownToolDetection.Result,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val revokeRuntime: suspend () -> Unit = {},
+    private val checkTimeoutMillis: Long = 5_000L,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val lock = Any()
+    private val signatureCheckRunning = AtomicBoolean(false)
+    private val toolCheckRunning = AtomicBoolean(false)
     private var inFlight: Deferred<IntegrityDecision>? = null
+    private var generation = 0L
     private var cleanupRequired = false
     private val mutableDecision = MutableStateFlow<IntegrityDecision>(IntegrityDecision.Checking)
     val decision: StateFlow<IntegrityDecision> = mutableDecision.asStateFlow()
 
     fun allowsAccess(): Boolean = decision.value == IntegrityDecision.Allowed
+
+    /** A token is valid only for the current uninterrupted allowed decision. */
+    fun accessGeneration(): Long? = synchronized(lock) {
+        generation.takeIf { mutableDecision.value == IntegrityDecision.Allowed }
+    }
 
     suspend fun ensureEvaluated(): IntegrityDecision {
         val current = decision.value
@@ -46,8 +57,10 @@ internal class IntegrityCoordinator(
             val wasAllowed = mutableDecision.value == IntegrityDecision.Allowed
             inFlight?.takeUnless { it.isCompleted } ?: scope.async(start = CoroutineStart.LAZY) {
                 var decision = try {
-                    when (verify()) {
-                        SigningIdentityPolicy.Result.Authorized -> when (detectToolSafely()) {
+                    when (boundedCheck(signatureCheckRunning, SigningIdentityPolicy.Result.Inconclusive, verify)) {
+                        SigningIdentityPolicy.Result.Authorized -> when (
+                            boundedCheck(toolCheckRunning, KnownToolDetection.Result.Inconclusive, ::detectToolSafely)
+                        ) {
                             KnownToolDetection.Result.Detected -> IntegrityDecision.DisallowedTool
                             KnownToolDetection.Result.NotObserved,
                             KnownToolDetection.Result.Inconclusive -> IntegrityDecision.Allowed
@@ -74,12 +87,30 @@ internal class IntegrityCoordinator(
                 mutableDecision.value = decision
                 decision
             }.also {
+                generation += 1
                 mutableDecision.value = IntegrityDecision.Checking
                 inFlight = it
             }
         }
         check.start()
         return check.await()
+    }
+
+    /** At most one potentially stuck platform call per check; late results are never published. */
+    private suspend fun <T : Any> boundedCheck(
+        running: AtomicBoolean,
+        unavailable: T,
+        check: () -> T,
+    ): T {
+        if (!running.compareAndSet(false, true)) return unavailable
+        val result = scope.async(Dispatchers.IO) {
+            try {
+                check()
+            } finally {
+                running.set(false)
+            }
+        }
+        return withTimeoutOrNull(checkTimeoutMillis) { result.await() } ?: unavailable
     }
 
     private fun detectToolSafely(): KnownToolDetection.Result = try {

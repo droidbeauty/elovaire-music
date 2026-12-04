@@ -42,6 +42,7 @@ class MediaLibrarySessionCommandTest {
                 ElovaireMediaLibrarySessionCallback(
                     catalog = TestMediaCatalog(EmptyBrowser, FixedCommandResolver(song)),
                     playback = PlaybackManagerMediaPlaybackPort(playbackManager),
+                    accessGeneration = { 0L },
                 ),
             )
         }

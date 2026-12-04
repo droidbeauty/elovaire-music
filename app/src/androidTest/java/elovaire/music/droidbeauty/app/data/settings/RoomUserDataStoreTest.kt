@@ -110,6 +110,22 @@ class RoomUserDataStoreTest {
     }
 
     @Test
+    fun importedPlaylistRetainsRepeatedEntriesAcrossReloadAndFurtherEdits() = runBlocking {
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
+        assertTrue(store.importPlaylists(listOf(Playlist(99L, "Server", listOf(11L, 22L, 11L)))).await() is PlaylistMutationResult.Success)
+        val imported = store.playlists.value.single { it.name == "Server" }
+        assertEquals(listOf(11L, 22L, 11L), imported.songIds)
+        assertTrue(store.addSongsToPlaylist(imported.id, listOf(22L, 33L)).await() is PlaylistMutationResult.Success)
+        assertEquals(listOf(11L, 22L, 11L, 33L), database.userDataDao().songIdsForPlaylist(imported.id))
+        val drained = CompletableDeferred<Unit>()
+        store.release { drained.complete(Unit) }
+        withTimeout(10_000L) { drained.await() }
+        database.close()
+        database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
+        assertEquals(listOf(11L, 22L, 11L, 33L), database.userDataDao().songIdsForPlaylist(imported.id))
+    }
+
+    @Test
     fun acknowledgedEditsReadBackExactlyAndStoreContinuesAfterFailure() = runBlocking {
         val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
         val created = store.createPlaylist("Interaction Test").await() as PlaylistMutationResult.Success
@@ -117,8 +133,8 @@ class RoomUserDataStoreTest {
         val expectedOrder = List(500) { index -> index.toLong() + 1L }
 
         assertTrue(store.updatePlaylistSongIds(playlistId, expectedOrder + expectedOrder.take(20)).await() is PlaylistMutationResult.Success)
-        assertEquals(expectedOrder, database.userDataDao().playlistEntries(playlistId).map { it.songId })
-        assertEquals((0 until expectedOrder.size).toList(), database.userDataDao().playlistEntries(playlistId).map { it.position })
+        assertEquals(expectedOrder + expectedOrder.take(20), database.userDataDao().playlistEntries(playlistId).map { it.songId })
+        assertEquals((0 until expectedOrder.size + 20).toList(), database.userDataDao().playlistEntries(playlistId).map { it.position })
 
         assertTrue(store.updatePlaylistSongIds(999_999L, listOf(1L)).await() is PlaylistMutationResult.NotFound)
         assertTrue(store.renamePlaylist(playlistId, "  Interaction   Test  ").await() is PlaylistMutationResult.Success)
@@ -130,7 +146,7 @@ class RoomUserDataStoreTest {
 
         database.close()
         database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
-        assertEquals(expectedOrder, database.userDataDao().playlistEntries(playlistId).map { it.songId })
+        assertEquals(expectedOrder + expectedOrder.take(20), database.userDataDao().playlistEntries(playlistId).map { it.songId })
         assertEquals("Interaction Test", database.userDataDao().playlist(playlistId)?.name)
     }
 
@@ -176,10 +192,10 @@ class RoomUserDataStoreTest {
 
         dao.relocateSongReferences(replacements)
 
-        assertEquals(listOf(22L, 44L), dao.songIdsForPlaylist(41L))
+        assertEquals(listOf(22L, 22L, 44L), dao.songIdsForPlaylist(41L))
         assertEquals(listOf(22L, 44L), dao.songIdsForPlaylist(42L))
         assertEquals(listOf(55L), dao.songIdsForPlaylist(43L))
-        assertEquals(listOf(0, 1), dao.playlistEntries(41L).map(UserPlaylistEntryEntity::position))
+        assertEquals(listOf(0, 1, 2), dao.playlistEntries(41L).map(UserPlaylistEntryEntity::position))
     }
 
     @Test

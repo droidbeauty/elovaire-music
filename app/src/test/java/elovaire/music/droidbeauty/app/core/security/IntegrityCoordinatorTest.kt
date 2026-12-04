@@ -30,6 +30,70 @@ class IntegrityCoordinatorTest {
     }
 
     @Test
+    fun recheckInvalidatesAnEarlierAccessGeneration() = runBlocking {
+        val coordinator = IntegrityCoordinator(
+            { SigningIdentityPolicy.Result.Authorized },
+            { KnownToolDetection.Result.NotObserved },
+            Dispatchers.Unconfined,
+        )
+        assertEquals(null, coordinator.accessGeneration())
+        coordinator.evaluate()
+        val before = coordinator.accessGeneration()
+        assertTrue(before != null)
+        coordinator.evaluate()
+        assertTrue(coordinator.accessGeneration() != before)
+    }
+
+    @Test
+    fun stalledSignatureCheckTimesOutWithoutApprovingLateResult() = runBlocking {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val coordinator = IntegrityCoordinator(
+            verify = {
+                calls.incrementAndGet()
+                entered.countDown()
+                release.await()
+                SigningIdentityPolicy.Result.Authorized
+            },
+            detectTool = { KnownToolDetection.Result.NotObserved },
+            checkTimeoutMillis = 50,
+        )
+        try {
+            assertEquals(IntegrityDecision.VerificationUnavailable, coordinator.evaluate())
+            assertTrue(entered.await(1, TimeUnit.SECONDS))
+            assertEquals(IntegrityDecision.VerificationUnavailable, coordinator.evaluate())
+            assertEquals(1, calls.get())
+        } finally {
+            release.countDown()
+        }
+        assertFalse(coordinator.allowsAccess())
+    }
+
+    @Test
+    fun stalledOptionalToolCheckDoesNotAccuseOrLockOutAnAuthorizedInstallation() = runBlocking {
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val coordinator = IntegrityCoordinator(
+            verify = { SigningIdentityPolicy.Result.Authorized },
+            detectTool = {
+                calls.incrementAndGet()
+                release.await()
+                KnownToolDetection.Result.Detected
+            },
+            checkTimeoutMillis = 50,
+        )
+        try {
+            assertEquals(IntegrityDecision.Allowed, coordinator.evaluate())
+            assertEquals(IntegrityDecision.Allowed, coordinator.evaluate())
+            assertEquals(1, calls.get())
+        } finally {
+            release.countDown()
+        }
+        assertTrue(coordinator.allowsAccess())
+    }
+
+    @Test
     fun concurrentCallersShareTheSameCheck() = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)

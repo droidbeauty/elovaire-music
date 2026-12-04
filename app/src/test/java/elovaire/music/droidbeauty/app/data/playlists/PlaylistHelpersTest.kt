@@ -54,7 +54,10 @@ class PlaylistHelpersTest {
         )
 
         assertEquals(
-            listOf(Playlist(id = 100L, name = "Road Trip", songIds = listOf(7L))),
+            listOf(
+                Playlist(id = 99L, name = "Road Trip", songIds = listOf(7L, 3L, 3L)),
+                Playlist(id = 100L, name = "Road Trip", songIds = listOf(7L)),
+            ),
             result,
         )
     }
@@ -91,7 +94,7 @@ class PlaylistHelpersTest {
         )
 
         requireNotNull(result)
-        assertEquals(listOf(-5L, 3L, 2L, 1L), result.single().songIds)
+        assertEquals(listOf(-5L, 3L, 3L, 2L, 1L), result.single().songIds)
     }
 
     @Test
@@ -167,7 +170,7 @@ class PlaylistHelpersTest {
 
         assertEquals(
             listOf(
-                Playlist(id = 1L, name = "Road \u001F Trip \u001E Mix", songIds = listOf(5L, 2L, -4L), isSystem = false),
+                Playlist(id = 1L, name = "Road \u001F Trip \u001E Mix", songIds = listOf(5L, 5L, 2L, -4L), isSystem = false),
                 Playlist(id = 2L, name = "Late Night \uD83C\uDF19", songIds = listOf(9L, 1L), isSystem = false),
             ),
             deserialized,
@@ -184,7 +187,7 @@ class PlaylistHelpersTest {
         val imported = deserializePlaylists(serializePlaylists(source))
 
         assertEquals(
-            listOf(Playlist(id = 42L, name = "Road Trip", songIds = listOf(7L, 3L))),
+            listOf(Playlist(id = 42L, name = "Road Trip", songIds = listOf(7L, 3L, 3L))),
             imported,
         )
     }

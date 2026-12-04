@@ -13,7 +13,7 @@ internal data class UserPlaylistEntity(
 
 @Entity(
     tableName = "user_playlist_entries",
-    primaryKeys = ["playlistId", "songId"],
+    primaryKeys = ["playlistId", "position"],
     foreignKeys = [
         ForeignKey(
             entity = UserPlaylistEntity::class,

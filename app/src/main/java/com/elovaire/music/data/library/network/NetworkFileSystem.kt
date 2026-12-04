@@ -7,18 +7,13 @@ import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.io.IOException
-import java.io.Closeable
 import java.io.File
-import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.IdentityHashMap
-import java.util.WeakHashMap
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -194,33 +189,17 @@ private fun acquireHandleResource(
 }
 
 internal class NetworkFileSystemRegistry(
-    private val sourceStore: NetworkLibrarySourceStore,
-    private val credentialStore: NetworkCredentialStore,
+    sourceStore: NetworkLibrarySourceStore,
+    credentialStore: NetworkCredentialStore,
     private val fileSystems: Map<NetworkLibraryProtocol, NetworkFileSystem>,
-    private val localNetworkAccessAllowed: () -> Boolean = { true },
+    localNetworkAccessAllowed: () -> Boolean = { true },
     applicationContext: Context? = null,
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
-    private val serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = ::remoteMusicSource,
-) {
+    serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = ::remoteMusicSource,
+) : NetworkSourceSessionRegistry(sourceStore, credentialStore, localNetworkAccessAllowed, serverSourceProvider) {
     private val operationAdmission = NetworkOperationAdmission(resourceTracker = resourceTracker)
-    private val released = AtomicBoolean(false)
     private val activeHandlesLock = Any()
     private val activeHandles = Collections.newSetFromMap(IdentityHashMap<NetworkReadHandle, Boolean>())
-    private class ServerCacheEpoch(val sourceId: String) { val generation = AtomicLong() }
-    private data class CachedServerSource(
-        val source: NetworkLibrarySource,
-        val sourceGeneration: Long,
-        val credentialGeneration: Long,
-        val networkGeneration: Long,
-        val cacheEpoch: ServerCacheEpoch,
-        val cacheGeneration: Long,
-        val backend: RemoteMusicSource,
-    )
-    private val serverSources = ConcurrentHashMap<String, CachedServerSource>()
-    private val serverCreationLocks = Array(64) { ReentrantLock() }
-    private val serverCacheGenerations = WeakHashMap<String, WeakReference<ServerCacheEpoch>>()
-    private val permissionAllowed = AtomicBoolean(localNetworkAccessAllowed())
-    private val networkGeneration = AtomicLong(0L)
     private val _recoveryGeneration = MutableStateFlow(0L)
     val recoveryGeneration = _recoveryGeneration.asStateFlow()
     private val connectivityStateLock = Any()
@@ -245,12 +224,6 @@ internal class NetworkFileSystemRegistry(
             },
         )
     }
-
-    fun source(sourceId: String): NetworkLibrarySource? = sourceStore.sources.value.firstOrNull { it.id == sourceId }
-
-    fun sourceGeneration(sourceId: String): Long = sourceStore.generation(sourceId)
-
-    fun credentialGeneration(source: NetworkLibrarySource): Long = credentialStore.generation(source.credentialKey)
 
     fun isCurrentServerArtwork(reference: ServerArtworkReference): Boolean {
         if (released.get()) return false
@@ -298,11 +271,6 @@ internal class NetworkFileSystemRegistry(
         }
     }
 
-    fun networkGeneration(): Long = networkGeneration.get()
-
-    fun isCurrent(source: NetworkLibrarySource, generation: Long): Boolean =
-        sourceStore.isCurrent(source, generation)
-
     fun requireListingAccess() {
         checkLocalNetworkAccess()
     }
@@ -315,65 +283,6 @@ internal class NetworkFileSystemRegistry(
             credentialsCurrent = credentialStore.generation(identity.source.credentialKey) == identity.credentialGeneration,
             networkCurrent = networkGeneration.get() == identity.networkGeneration,
         )?.let { throw it }
-    }
-
-    fun credentials(source: NetworkLibrarySource): NetworkCredentials? {
-        if (released.get()) return null
-        return credentialStore.get(source.id, source.credentialKey)
-    }
-
-    fun serverSourceBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials): RemoteMusicSource {
-        checkLocalNetworkAccess()
-        val sourceGeneration = sourceGeneration(source.id)
-        val credentialGeneration = credentialGeneration(source)
-        val transportGeneration = networkGeneration()
-        val cacheIndex = serverCacheIndex(source.id)
-        val cacheEpoch = serverCacheEpoch(source.id)
-        val cacheGeneration = cacheEpoch.generation.get()
-        fun matches(entry: CachedServerSource) = entry.source == source && entry.sourceGeneration == sourceGeneration &&
-            entry.credentialGeneration == credentialGeneration && entry.networkGeneration == transportGeneration &&
-            entry.cacheEpoch === cacheEpoch && entry.cacheGeneration == cacheGeneration
-        fun requireCurrent() {
-            if (released.get() || !isCurrent(source, sourceGeneration) || credentialGeneration(source) != credentialGeneration ||
-                networkGeneration() != transportGeneration
-            ) throw networkSourceChangedFailure()
-            if (cacheEpoch.generation.get() != cacheGeneration || !localNetworkAccessAllowed() ||
-                this.credentials(source) != credentials
-            ) throw networkSourceChangedFailure()
-        }
-        requireCurrent()
-        serverSources[source.id]?.takeIf(::matches)?.let { return it.backend }
-        val lock = serverCreationLocks[cacheIndex]
-        try {
-            if (!lock.tryLock(10, TimeUnit.SECONDS)) throw IOException("Server session creation is busy")
-        } catch (interrupted: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw IOException("Server session creation interrupted", interrupted)
-        }
-        try {
-            requireCurrent()
-            serverSources[source.id]?.takeIf(::matches)?.let { return it.backend }
-            val backend = serverSourceProvider(source, credentials)
-            var stored = false
-            var handedOff = false
-            return Closeable {
-                if (!handedOff) {
-                    if (stored) evictServerSource(source.id, backend) else backend.close()
-                }
-            }.use {
-                requireCurrent()
-                val entry = CachedServerSource(source, sourceGeneration, credentialGeneration, transportGeneration, cacheEpoch, cacheGeneration, backend)
-                val previous = serverSources.put(source.id, entry)
-                stored = true
-                previous?.backend?.close()
-                requireCurrent()
-                if (serverSources[source.id] !== entry) throw networkSourceChangedFailure()
-                handedOff = true
-                backend
-            }
-        } finally {
-            lock.unlock()
-        }
     }
 
     suspend fun <T> withServerListingPermit(block: suspend () -> T): T = withContext(Dispatchers.IO) {
@@ -748,21 +657,6 @@ internal class NetworkFileSystemRegistry(
         fileSystems.values.forEach { it.invalidate(sourceId) }
     }
 
-    private fun serverCacheIndex(sourceId: String): Int = (sourceId.hashCode() and Int.MAX_VALUE) % serverCreationLocks.size
-
-    private fun serverCacheEpoch(sourceId: String): ServerCacheEpoch = synchronized(serverCacheGenerations) {
-        serverCacheGenerations[sourceId]?.get() ?: ServerCacheEpoch(sourceId).also {
-            serverCacheGenerations[sourceId] = WeakReference(it)
-        }
-    }
-
-    private fun evictServerSource(sourceId: String, expected: RemoteMusicSource? = null) {
-        val entry = serverSources[sourceId]
-        if (expected != null && entry?.backend !== expected) return
-        serverCacheEpoch(sourceId).generation.incrementAndGet()
-        if (entry != null && serverSources.remove(sourceId, entry)) entry.backend.close()
-    }
-
     fun invalidateAll() {
         invalidateNetworkEmbeddedArtwork()
         try {
@@ -770,23 +664,6 @@ internal class NetworkFileSystemRegistry(
         } finally {
             fileSystems.values.forEach(NetworkFileSystem::invalidateAll)
         }
-    }
-
-    // Every session must be closed even when a different session fails during cleanup.
-    @Suppress("TooGenericExceptionCaught")
-    private fun clearServerSources() {
-        synchronized(serverCacheGenerations) {
-            serverCacheGenerations.values.forEach { it.get()?.generation?.incrementAndGet() }
-        }
-        var failure: Throwable? = null
-        serverSources.entries.forEach { (sourceId, entry) ->
-            if (serverSources.remove(sourceId, entry)) try {
-                entry.backend.close()
-            } catch (closeFailure: Throwable) {
-                if (failure == null) failure = closeFailure else if (failure !== closeFailure) failure.addSuppressed(closeFailure)
-            }
-        }
-        failure?.let { throw it }
     }
 
     fun start() {
@@ -811,7 +688,7 @@ internal class NetworkFileSystemRegistry(
         }
     }
 
-    private fun checkLocalNetworkAccess(throwOnDenied: Boolean = true): Boolean {
+    override fun checkLocalNetworkAccess(throwOnDenied: Boolean): Boolean {
         check(!released.get()) { "Network file-system registry is released" }
         connectivityObserver?.syncPermission()
         val allowed = synchronized(connectivityStateLock) {

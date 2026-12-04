@@ -24,6 +24,8 @@ internal fun normalizePlaylistSongIds(songIds: List<Long>): List<Long> {
     return seen.toList()
 }
 
+internal fun validPlaylistSongIds(songIds: List<Long>): List<Long> = songIds.filterNot { it == 0L }
+
 internal fun distinctImportedPlaylists(
     existing: List<Playlist>,
     incoming: List<Playlist>,
@@ -36,7 +38,7 @@ internal fun distinctImportedPlaylists(
         if (name.isBlank()) return@mapNotNull null
         val normalized = source.copy(
             name = name,
-            songIds = normalizePlaylistSongIds(source.songIds),
+            songIds = validPlaylistSongIds(source.songIds),
             isSystem = false,
         )
         normalized.takeIf { knownKeys.add(playlistIdentity(it)) }
@@ -47,7 +49,7 @@ private fun playlistIdentity(playlist: Playlist): String {
     return buildString {
         append(normalizePlaylistName(playlist.name))
         append('\u001F')
-        append(normalizePlaylistSongIds(playlist.songIds).joinToString(","))
+        append(validPlaylistSongIds(playlist.songIds).joinToString(","))
     }
 }
 
@@ -91,7 +93,8 @@ internal fun addSongsToPlaylistEntries(
         if (playlist.isSystem) {
             playlist
         } else {
-            val updatedSongIds = normalizePlaylistSongIds(playlist.songIds + normalizedSongIds)
+            val existingIds = playlist.songIds.toSet()
+            val updatedSongIds = playlist.songIds + normalizedSongIds.filterNot(existingIds::contains)
             if (updatedSongIds == playlist.songIds) playlist else playlist.copy(songIds = updatedSongIds)
         }
     }
@@ -118,7 +121,7 @@ internal fun updatePlaylistSongIdsEntry(
     playlistId: Long,
     songIds: List<Long>,
 ): List<Playlist>? {
-    val normalizedIds = normalizePlaylistSongIds(songIds)
+    val normalizedIds = validPlaylistSongIds(songIds)
     return playlists.replacePlaylist(playlistId) { playlist ->
         if (playlist.isSystem || playlist.songIds == normalizedIds) {
             playlist

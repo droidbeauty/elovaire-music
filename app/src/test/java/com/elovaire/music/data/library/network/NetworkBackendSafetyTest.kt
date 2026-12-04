@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertSame
@@ -66,6 +67,75 @@ class NetworkBackendSafetyTest {
                 onFailure = { "failed" },
             )
         }
+    }
+
+    @Test
+    fun discoveryStartupPreservesCancellation() {
+        val cancelled = CancellationException("cancel discovery")
+        var cleanups = 0
+        val actualCancellation = assertThrows(CancellationException::class.java) {
+            startNetworkDiscovery(start = { throw cancelled }, cleanup = { cleanups++ })
+        }
+        assertSame(cancelled, actualCancellation)
+        assertEquals(1, cleanups)
+    }
+
+    @Test
+    fun discoveryStartupPreservesPrimaryFailureWhenCleanupFails() {
+        val primary = IllegalStateException("discovery failed")
+        val cleanup = IllegalStateException("cleanup failed")
+        val actualFailure = assertThrows(IOException::class.java) {
+            startNetworkDiscovery(start = { throw primary }, cleanup = { throw cleanup })
+        }
+        assertSame(primary, actualFailure.cause)
+        assertEquals(listOf(cleanup), actualFailure.suppressed.toList())
+    }
+
+    @Test
+    fun discoveryStartupTransfersCleanupOnlyAfterSuccess() {
+        var cleanups = 0
+        startNetworkDiscovery(start = {}, cleanup = { cleanups++ })
+        assertEquals(0, cleanups)
+
+        val denied = SecurityException("permission denied")
+        val permissionFailure = assertThrows(NetworkLocalNetworkPermissionException::class.java) {
+            startNetworkDiscovery(start = { throw denied }, cleanup = { cleanups++ })
+        }
+        assertEquals(1, cleanups)
+        assertEquals(listOf(denied), permissionFailure.suppressed.toList())
+
+        val fatal = AssertionError("fatal failure")
+        val actualFatal = assertThrows(AssertionError::class.java) {
+            startNetworkDiscovery(start = { throw fatal }, cleanup = { cleanups++ })
+        }
+        assertSame(fatal, actualFatal)
+        assertEquals(2, cleanups)
+    }
+
+    @Test
+    fun discoveryResolutionPropagatesCancellationToTheFlow() {
+        val cancelled = CancellationException("cancel resolution")
+        val failures = mutableListOf<Throwable>()
+        assertTrue(resolveNetworkDiscovery(start = { throw cancelled }, close = failures::add))
+        assertSame(cancelled, failures.single())
+    }
+
+    @Test
+    fun discoveryResolutionClassifiesExpectedFailuresAndPropagatesFatalErrors() {
+        val failures = mutableListOf<Throwable>()
+        assertTrue(resolveNetworkDiscovery(start = {}, close = failures::add))
+        assertFalse(resolveNetworkDiscovery(start = { throw IllegalArgumentException("invalid") }, close = failures::add))
+        assertTrue(failures.isEmpty())
+        assertTrue(resolveNetworkDiscovery(start = { throw SecurityException("denied") }, close = failures::add))
+        assertTrue(failures.single() is NetworkLocalNetworkPermissionException)
+        failures.clear()
+        val platformFailure = IllegalStateException("platform failure")
+        assertTrue(resolveNetworkDiscovery(start = { throw platformFailure }, close = failures::add))
+        assertSame(platformFailure, failures.single().cause)
+        val fatal = AssertionError("fatal failure")
+        assertSame(fatal, assertThrows(AssertionError::class.java) {
+            resolveNetworkDiscovery(start = { throw fatal }, close = failures::add)
+        })
     }
 
     @Test

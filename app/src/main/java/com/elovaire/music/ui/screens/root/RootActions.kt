@@ -97,7 +97,12 @@ internal class RootPlaybackActions internal constructor(
         queue: List<Song>,
         sourceLabel: String? = null,
         sourcePlaylistId: Long? = null,
+        startIndex: Int? = null,
     ) {
+        if (startIndex != null && queue.getOrNull(startIndex)?.id == song.id) {
+            playbackManager.playSongAtIndex(queue, startIndex, sourceLabel ?: song.album, sourcePlaylistId)
+            return
+        }
         playbackManager.playSong(
             song = song,
             collection = queue,

@@ -79,12 +79,65 @@ internal class OpenSubsonicClient(
         }
     }
 
+    fun playlists(): List<RemotePlaylistSummary> {
+        val response = json("getPlaylists")
+        return parseJson {
+            val container = response.getJSONObject("playlists")
+            if (!container.has("playlist") || container.isNull("playlist")) return@parseJson emptyList()
+            val entries = container.getJSONArray("playlist")
+            if (entries.length() > MAX_PLAYLISTS) throw IOException("OpenSubsonic playlist list is too large")
+            val seen = HashSet<String>()
+            (0 until entries.length()).map { index ->
+                playlistSummary(entries.getJSONObject(index)).also {
+                    if (!seen.add(it.id)) throw IOException("Duplicate OpenSubsonic playlist ID")
+                }
+            }
+        }
+    }
+
+    fun playlist(id: String): RemotePlaylist {
+        require(validOpenSubsonicId(id))
+        val response = json("getPlaylist", "id" to id)
+        return parseJson {
+            val item = response.getJSONObject("playlist")
+            val summary = playlistSummary(item)
+            if (summary.id != id) throw IOException("OpenSubsonic playlist ID does not match the request")
+            val entries = if (!item.has("entry") || item.isNull("entry")) emptyList() else {
+                val values = item.getJSONArray("entry")
+                if (values.length() > MAX_PLAYLIST_ENTRIES) throw IOException("OpenSubsonic playlist is too large")
+                (0 until values.length()).map { index ->
+                    val entry = values.getJSONObject(index)
+                    val itemId = entry.getString("id")
+                    if (!validOpenSubsonicId(itemId)) throw IOException("Invalid OpenSubsonic playlist item ID")
+                    val type = entry.optionalString("type")
+                    val mediaType = entry.optionalString("mediaType")
+                    RemotePlaylistEntry(itemId, !entry.optBoolean("isDir", false) && !entry.optBoolean("isVideo", false) &&
+                        (type == null || type.equals("music", ignoreCase = true)) &&
+                        (mediaType == null || mediaType.equals("song", ignoreCase = true)))
+                }
+            }
+            if (entries.size != summary.songCount) throw IOException("Incomplete OpenSubsonic playlist")
+            RemotePlaylist(summary, entries)
+        }
+    }
+
+    private fun playlistSummary(item: JSONObject): RemotePlaylistSummary {
+        val id = item.getString("id")
+        val name = item.getString("name")
+        val count = item.getInt("songCount")
+        if (!validOpenSubsonicId(id) || name.isBlank() || name.length > 4096 || name.any(Char::isISOControl) ||
+            count !in 0..MAX_PLAYLIST_ENTRIES) throw IOException("Invalid OpenSubsonic playlist")
+        return RemotePlaylistSummary(id, name, count)
+    }
+
     fun allTracks(offset: Int, limit: Int): List<OpenSubsonicTrack> {
         require(offset >= 0 && limit in 1..500)
         val response = json("search3", "query" to "", "artistCount" to "0", "albumCount" to "0",
             "songCount" to limit.toString(), "songOffset" to offset.toString())
         return parseJson {
-            val songs = response.getJSONObject("searchResult3").optJSONArray("song") ?: return@parseJson emptyList()
+            val result = response.getJSONObject("searchResult3")
+            if (!result.has("song") || result.isNull("song")) return@parseJson emptyList()
+            val songs = result.getJSONArray("song")
             if (songs.length() > limit) throw IOException("Invalid OpenSubsonic track page")
             (0 until songs.length()).map { parseTrack(songs.getJSONObject(it)) }
         }
@@ -234,6 +287,8 @@ internal class OpenSubsonicClient(
 
     private companion object {
         const val MAX_JSON_BYTES = 4L * 1024 * 1024
+        const val MAX_PLAYLISTS = 10_000
+        const val MAX_PLAYLIST_ENTRIES = 100_000
     }
 }
 

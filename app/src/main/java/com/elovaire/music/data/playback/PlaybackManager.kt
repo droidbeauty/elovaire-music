@@ -1024,6 +1024,13 @@ internal class PlaybackManager internal constructor(
         }
     }
 
+    override fun playSongAtIndex(collection: List<Song>, index: Int, sourceLabel: String?, sourcePlaylistId: Long?) {
+        if (released.get() || !integrityAllowsAccess() || index !in collection.indices) return
+        recordManualPlaybackStart()
+        setQueue(collection, index, sourceLabel, false, sourcePlaylistId, libraryBacked = true,
+            startPositionMs = 0L, audiobookContext = null)
+    }
+
     override fun playSong(
         song: Song,
         collection: List<Song>,
@@ -1051,7 +1058,7 @@ internal class PlaybackManager internal constructor(
         sourcePlaylistId: Long?,
         audiobookContext: AudiobookPlaybackContext?,
     ) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         recordManualPlaybackStart()
         val startIndex = collection.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
         setQueue(
@@ -1067,7 +1074,7 @@ internal class PlaybackManager internal constructor(
     }
 
     internal fun playExternalSong(song: Song) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         recordManualPlaybackStart()
         setQueue(
             songs = listOf(song),
@@ -1087,7 +1094,7 @@ internal class PlaybackManager internal constructor(
         sourcePlaylistId: Long?,
         audiobookContext: AudiobookPlaybackContext? = null,
     ) {
-        if (released.get() || songs.isEmpty()) return
+        if (released.get() || !integrityAllowsAccess() || songs.isEmpty()) return
         activeAudiobookContext = audiobookContext
             ?.takeIf {
                 it.bookKey.isNotBlank() &&
@@ -1203,7 +1210,7 @@ internal class PlaybackManager internal constructor(
         shuffleEnabled: Boolean,
         sourcePlaylistId: Long?,
     ) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         recordManualPlaybackStart()
         val startIndex = if (startSongId == null) {
             0
@@ -1305,7 +1312,6 @@ internal class PlaybackManager internal constructor(
             playbackHandler.post { dispatchPlaybackCommand(command, origin) }
             return
         }
-        beginPlaybackOperation()
         val resolvedCommand = if (command == PlaybackCommand.Toggle) {
             if (isManualPausePending) {
                 PlaybackCommand.Play
@@ -1317,6 +1323,8 @@ internal class PlaybackManager internal constructor(
         } else {
             command
         }
+        if (resolvedCommand == PlaybackCommand.Play && !integrityAllowsAccess()) return
+        beginPlaybackOperation()
         when (resolvedCommand) {
             PlaybackCommand.Play -> {
                 if (origin != PlaybackCommandOrigin.AudioInterruption) {
@@ -1369,7 +1377,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun seekTo(positionMs: Long) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
         _progressState.value = playbackProgressController.cancelScrub()
         progressDemandController.setActive(PlaybackProgressConsumer.Scrubbing, false)
@@ -1452,7 +1460,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun skipNext() {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
         cancelPauseFade()
         clearInterruptionResumeState()
@@ -1465,7 +1473,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun skipPrevious() {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
         cancelPauseFade()
         clearInterruptionResumeState()
@@ -1480,7 +1488,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun playQueueIndex(index: Int) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         queueController.playQueueIndex(index)
     }
 
@@ -1814,7 +1822,7 @@ internal class PlaybackManager internal constructor(
         startPositionMs: Long = 0L,
         audiobookContext: AudiobookPlaybackContext? = null,
     ) {
-        if (songs.isEmpty()) return
+        if (songs.isEmpty() || !integrityAllowsAccess()) return
         beginPlaybackOperation()
         crossfadeController.cancel()
         activeAudiobookContext = audiobookContext

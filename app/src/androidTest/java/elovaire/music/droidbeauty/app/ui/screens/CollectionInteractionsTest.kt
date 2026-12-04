@@ -236,7 +236,7 @@ class CollectionInteractionsTest {
                 librarySongs = songs, songsById = songs.associateBy(Song::id), favoriteSongIds = emptySet(),
                 currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp, onBack = {},
                 onPlayPlaylist = { _, _ -> played++ }, onShufflePlaylist = { _, _ -> shuffled++ },
-                onSongSelected = { _, _ -> }, onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.Success(42L)) },
+                onSongSelected = { _, _, _ -> }, onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.Success(42L)) },
                 onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) }, onToggleFavorite = {},
             )
         }
