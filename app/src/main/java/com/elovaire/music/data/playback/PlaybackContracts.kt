@@ -52,9 +52,12 @@ interface PlaybackQueueCommands {
     fun enqueueSong(song: Song)
 }
 
-/** The smallest playback surface needed by the player screen and its state holder. */
-interface NowPlayingPlayback : PlaybackReader, PlaybackController, PlaybackQueueCommands {
+interface PlaybackQueueIndexCommands {
     fun playSongAtIndex(collection: List<Song>, index: Int, sourceLabel: String?, sourcePlaylistId: Long?)
+}
+
+/** The smallest playback surface needed by the player screen and its state holder. */
+interface NowPlayingPlayback : PlaybackReader, PlaybackController, PlaybackQueueCommands, PlaybackQueueIndexCommands {
     val progressState: StateFlow<PlaybackProgressState>
     val sleepTimerState: StateFlow<PlaybackSleepTimerState>
     val audiobookProgressRevision: StateFlow<Long>

@@ -28,6 +28,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
+import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrary
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
@@ -56,6 +57,7 @@ class NetworkSourceEditorTest {
                     networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
                     onAddFolder = {}, onAddNetworkSource = { value, credentials -> saved = value; savedCredentials = credentials }, onRemoveFolder = {},
                     onRemoveNetworkSource = {}, onRefresh = {},
+                    onListJellyfinLibraries = { _, _, _, _ -> listOf(JellyfinLibrary("library", "Music")) },
                 )
             }
         }
@@ -65,10 +67,66 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
         rule.onNodeWithTag("network_source_confirm").assertIsEnabled()
         rule.onNodeWithTag("network_source_confirm").performClick()
+        rule.onNodeWithText("Music").performClick()
         rule.runOnIdle {
             assertEquals(source.copy(name = "Renamed"), saved)
             assertEquals(NetworkCredentials("user", ""), savedCredentials)
         }
+    }
+
+    @Test
+    fun jellyfinLibrarySelectionSavesOnlyAfterExplicitChoice() {
+        val source = NetworkLibrarySource("fixture", "My Server", NetworkLibraryProtocol.Jellyfin,
+            "https://server.example", "", "user", "key", serverLibraryId = "old")
+        var saved: NetworkLibrarySource? = null
+        var credentialArgs: List<String>? = null
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                LibraryFoldersScreen(
+                    appLanguage = AppLanguage.English, folders = emptyList(), networkSources = listOf(source),
+                    networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
+                    onAddFolder = {}, onAddNetworkSource = { value, _ -> saved = value }, onRemoveFolder = {},
+                    onRemoveNetworkSource = {}, onRefresh = {},
+                    onListJellyfinLibraries = { id, server, username, password ->
+                        credentialArgs = listOf(id, server, username, password)
+                        listOf(JellyfinLibrary("old", "Old library"), JellyfinLibrary("new", "New library"))
+                    },
+                )
+            }
+        }
+        rule.onNodeWithText("My Server").performClick()
+        rule.onNodeWithTag("network_source_continue").performClick()
+        rule.onNodeWithTag("network_source_confirm").performClick()
+        rule.onNodeWithText("New library").assertIsDisplayed()
+        rule.runOnIdle {
+            assertEquals(null, saved)
+            assertEquals(listOf("fixture", "https://server.example", "user", ""), credentialArgs)
+        }
+        rule.onNodeWithText("New library").performClick()
+        rule.runOnIdle { assertEquals(source.copy(serverLibraryId = "new"), saved) }
+    }
+
+    @Test
+    fun jellyfinCanUseAllAvailableMusicLibraries() {
+        val source = NetworkLibrarySource("fixture", "My Server", NetworkLibraryProtocol.Jellyfin,
+            "https://server.example", "", "user", "key", serverLibraryId = "old")
+        var saved: NetworkLibrarySource? = null
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                LibraryFoldersScreen(
+                    appLanguage = AppLanguage.English, folders = emptyList(), networkSources = listOf(source),
+                    networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp, onBack = {},
+                    onAddFolder = {}, onAddNetworkSource = { value, _ -> saved = value }, onRemoveFolder = {},
+                    onRemoveNetworkSource = {}, onRefresh = {},
+                    onListJellyfinLibraries = { _, _, _, _ -> listOf(JellyfinLibrary("old", "Music")) },
+                )
+            }
+        }
+        rule.onNodeWithText("My Server").performClick()
+        rule.onNodeWithTag("network_source_continue").performClick()
+        rule.onNodeWithTag("network_source_confirm").performClick()
+        rule.onNodeWithText("all songs").performClick()
+        rule.runOnIdle { assertEquals(source.copy(serverLibraryId = null), saved) }
     }
 
     @Test

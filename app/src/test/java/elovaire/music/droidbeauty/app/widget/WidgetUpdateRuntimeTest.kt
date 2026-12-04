@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.widget
 
 import elovaire.music.droidbeauty.app.core.AppClock
+import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.data.playback.PlaybackNowPlayingState
 import elovaire.music.droidbeauty.app.data.playback.PlaybackQueueState
@@ -8,6 +9,7 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackReader
 import elovaire.music.droidbeauty.app.data.playback.PlaybackTransportState
 import elovaire.music.droidbeauty.app.data.playback.PlaybackVolumeState
 import elovaire.music.droidbeauty.app.data.playback.RecentPlaybackState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceTimeBy
@@ -15,10 +17,48 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetUpdateRuntimeTest {
+    @Test
+    fun providerFailureIsRecordedAndLaterProvidersStillUpdate() = runTest {
+        val diagnostics = BackendDiagnosticsRuntime()
+        var updates = 0
+        val failing = updater { throw IllegalStateException("private detail") }
+        val succeeding = updater { updates++ }
+
+        updateWidgetProviders(listOf(failing, succeeding), diagnostics, "widget-test")
+
+        assertEquals(1, updates)
+        assertEquals("widget-test", diagnostics.snapshot().single().fields["owner"])
+        assertEquals("IllegalStateException", diagnostics.snapshot().single().fields["error_type"])
+    }
+
+    @Test
+    fun cancellationAndFatalFailuresStopProviderUpdates() = runTest {
+        val diagnostics = BackendDiagnosticsRuntime()
+        listOf(CancellationException("cancelled"), AssertionError("fatal")).forEach { expected ->
+            var updates = 0
+            val actual = runCatching {
+                updateWidgetProviders(
+                    listOf(updater { throw expected }, updater { updates++ }),
+                    diagnostics,
+                    "widget-test",
+                )
+            }.exceptionOrNull()
+            assertSame(expected, actual)
+            assertEquals(0, updates)
+        }
+        assertEquals(emptyList<Any>(), diagnostics.snapshot())
+    }
+
+    private fun updater(update: suspend () -> Unit): WidgetProviderUpdater = object : WidgetProviderUpdater {
+        override suspend fun activeInstanceCount(): Int = 1
+        override suspend fun updateAll() = update()
+    }
+
     @Test
     fun emptyRegistryDoesNoPersistenceOrPlaybackObservationWork() = runTest {
         val store = FakeStore()

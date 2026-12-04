@@ -1,6 +1,16 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isHeading
@@ -24,6 +34,29 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class IntegrityStartupSurfaceTest {
     @get:Rule val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun warningRemainsReadableWithRtlAndLargeTextInShortWindow() {
+        val copy = integrityWarningCopy(AppLanguage.Urdu)
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(
+                LocalDensity provides Density(density, fontScale = 2f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    Box(Modifier.size(width = 240.dp, height = 320.dp)) {
+                        IntegrityStartupSurface(IntegrityDecision.UnauthorizedSignature, AppLanguage.Urdu) {
+                            Text("Allowed content")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithText(copy.title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(copy.unauthorizedSignature).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Allowed content").assertDoesNotExist()
+    }
 
     @Test
     fun blockedPresentationExcludesAllowedContent() {

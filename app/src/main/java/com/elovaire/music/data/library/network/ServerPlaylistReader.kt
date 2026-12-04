@@ -21,8 +21,8 @@ internal data class ServerPlaylistListing(
 
 internal sealed interface ServerPlaylistItem {
     data class Resolved(val songId: Long) : ServerPlaylistItem
-    data class Unresolved(val itemId: String) : ServerPlaylistItem
-    data class Unsupported(val itemId: String) : ServerPlaylistItem
+    data class Unresolved(val itemId: String, val title: String? = null) : ServerPlaylistItem
+    data class Unsupported(val itemId: String, val title: String? = null) : ServerPlaylistItem
 }
 
 internal data class ServerPlaylistPreview(
@@ -78,9 +78,9 @@ internal class ServerPlaylistReader(private val registry: NetworkFileSystemRegis
         val items = playlist.entries.mapIndexed { index, entry ->
             if (index % 256 == 0) context.ensureActive()
             when {
-                !entry.isAudio -> ServerPlaylistItem.Unsupported(entry.itemId)
+                !entry.isAudio -> ServerPlaylistItem.Unsupported(entry.itemId, entry.title)
                 indexed[entry.itemId] != null -> ServerPlaylistItem.Resolved(indexed.getValue(entry.itemId))
-                else -> ServerPlaylistItem.Unresolved(entry.itemId)
+                else -> ServerPlaylistItem.Unresolved(entry.itemId, entry.title)
             }
         }
         requireCurrent(listing)

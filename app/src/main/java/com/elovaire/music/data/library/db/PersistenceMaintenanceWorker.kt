@@ -13,6 +13,7 @@ import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.core.backend.classifyBackendFailure
 import elovaire.music.droidbeauty.app.core.backend.shouldRetry
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.mutation.MediaMutationJournal
 import elovaire.music.droidbeauty.app.data.mutation.MediaFileMutationRunner
 import java.util.concurrent.TimeUnit
@@ -43,6 +44,12 @@ class PersistenceMaintenanceWorker(
             )
             if (!maintenance.recoverCritical()) {
                 return if (runAttemptCount < MAX_RETRY_COUNT) Result.retry() else Result.failure()
+            }
+            // Journal recovery may finish an interrupted mutation while access is blocked.
+            // Optional health checks and pruning are deferred until the next authorized startup.
+            val integrity = (applicationContext as ElovaireApp).integrityCoordinator
+            if (integrity.ensureEvaluated() != IntegrityDecision.Allowed || !integrity.allowsAccess()) {
+                return Result.success()
             }
             if (!healthCheckDue()) {
                 return Result.success()

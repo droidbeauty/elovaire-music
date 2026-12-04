@@ -24,7 +24,7 @@ internal data class RemoteMusicTrack(
 )
 
 internal data class RemotePlaylistSummary(val id: String, val name: String, val songCount: Int)
-internal data class RemotePlaylistEntry(val itemId: String, val isAudio: Boolean)
+internal data class RemotePlaylistEntry(val itemId: String, val isAudio: Boolean, val title: String? = null)
 internal data class RemotePlaylist(val summary: RemotePlaylistSummary, val entries: List<RemotePlaylistEntry>)
 
 internal interface RemoteMusicSource : java.io.Closeable {

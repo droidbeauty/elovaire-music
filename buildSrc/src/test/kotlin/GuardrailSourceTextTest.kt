@@ -4,6 +4,13 @@ import org.junit.Test
 
 class GuardrailSourceTextTest {
     @Test
+    fun playerBuilderCheckDistinguishesConstructionFromConstants() {
+        assertTrue(constructsExoPlayerBuilder("ExoPlayer.Builder(context)"))
+        assertTrue(constructsExoPlayerBuilder("ExoPlayer . Builder (context)"))
+        assertTrue(!constructsExoPlayerBuilder("ExoPlayer.Builder.DEFAULT_STUCK_PLAYING_DETECTION_TIMEOUT_MS"))
+    }
+
+    @Test
     fun commentsAreRemovedWithoutChangingLinePositionsOrLiterals() {
         val source = """
             // GlobalScope in a comment

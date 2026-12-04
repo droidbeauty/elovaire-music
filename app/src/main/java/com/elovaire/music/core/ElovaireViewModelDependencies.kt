@@ -8,6 +8,10 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
 import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackStatus
+import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistListing
+import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistPreview
+import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrary
+import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Song
 import kotlinx.coroutines.flow.Flow
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsReader
@@ -110,10 +114,18 @@ internal interface LibraryActionDependencies {
     val libraryController: LibraryActionController
     val offlineTrackActions: OfflineTrackActions
     val offlineCollectionActions: OfflineCollectionActions
+    val serverPlaylistActions: ServerPlaylistActions
     val networkSources: StateFlow<List<NetworkLibrarySource>>
     val networkProbeResults: StateFlow<Map<String, NetworkProbeResult>>
+    suspend fun jellyfinLibraries(sourceId: String, server: String, username: String, password: String): List<JellyfinLibrary>
     fun saveNetworkSource(source: NetworkLibrarySource, credentials: NetworkCredentials)
     fun removeNetworkSource(source: NetworkLibrarySource)
+}
+
+internal interface ServerPlaylistActions {
+    suspend fun list(sourceId: String): ServerPlaylistListing
+    suspend fun preview(listing: ServerPlaylistListing, playlistId: String, songs: List<Song>): ServerPlaylistPreview
+    suspend fun import(preview: ServerPlaylistPreview): PlaylistMutationResult
 }
 
 internal interface SettingsActionDependencies {

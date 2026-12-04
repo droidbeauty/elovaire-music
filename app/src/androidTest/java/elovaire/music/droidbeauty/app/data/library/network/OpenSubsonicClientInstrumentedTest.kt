@@ -27,7 +27,7 @@ class OpenSubsonicClientInstrumentedTest {
                 "/rest/getPlaylists.view" -> response(chain, """{"subsonic-response":{"status":"ok","playlists":{"playlist":[{"id":"list/one","name":"Mix","songCount":3}]}}}""")
                 "/rest/getPlaylist.view" -> {
                     assertEquals("list/one", chain.request().url.queryParameter("id"))
-                    response(chain, """{"subsonic-response":{"status":"ok","playlist":{"id":"list/one","name":"Mix","songCount":3,"entry":[{"id":"song"},{"id":"video","isVideo":true},{"id":"song"}]}}}""")
+                    response(chain, """{"subsonic-response":{"status":"ok","playlist":{"id":"list/one","name":"Mix","songCount":3,"entry":[{"id":"song"},{"id":"video","title":"Concert","isVideo":true},{"id":"song"}]}}}""")
                 }
                 else -> throw AssertionError("Unexpected playlist request")
             }
@@ -36,7 +36,7 @@ class OpenSubsonicClientInstrumentedTest {
             val summary = source.playlists().single()
             assertEquals(RemotePlaylistSummary("list/one", "Mix", 3), summary)
             assertEquals(RemotePlaylist(summary, listOf(RemotePlaylistEntry("song", true),
-                RemotePlaylistEntry("video", false), RemotePlaylistEntry("song", true))), source.playlist(summary.id))
+                RemotePlaylistEntry("video", false, "Concert"), RemotePlaylistEntry("song", true))), source.playlist(summary.id))
         }
     }
 

@@ -15,6 +15,7 @@ class IntegrityTimingDeviceTest {
         val coordinator = IntegrityCoordinator(
             verify = InstalledSigningIdentity(context)::evaluate,
             detectTool = KnownToolDetection(context.packageManager)::evaluate,
+            scope = (context.applicationContext as elovaire.music.droidbeauty.app.ElovaireApp).integrityScope,
         )
         val samples = List(30) {
             val start = SystemClock.elapsedRealtimeNanos()

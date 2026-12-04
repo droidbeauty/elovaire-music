@@ -1,6 +1,12 @@
 package elovaire.music.droidbeauty.app.core.security
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -13,10 +19,22 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class IntegrityCoordinatorTest {
+    private val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @After fun closeScope() { testScope.cancel() }
+
+    private fun coordinator(
+        verify: () -> SigningIdentityPolicy.Result,
+        detectTool: () -> KnownToolDetection.Result,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        revokeRuntime: suspend () -> Unit = {},
+        checkTimeoutMillis: Long = 5_000L,
+    ) = IntegrityCoordinator(verify, detectTool, dispatcher, revokeRuntime, checkTimeoutMillis, testScope)
+
     @Test
     fun publishesEachDecisionAndAllowsRecovery() = runBlocking {
         var result = SigningIdentityPolicy.Result.Unauthorized
-        val coordinator = IntegrityCoordinator({ result }, { KnownToolDetection.Result.NotObserved }, Dispatchers.Unconfined)
+        val coordinator = coordinator({ result }, { KnownToolDetection.Result.NotObserved }, Dispatchers.Unconfined)
         assertEquals(IntegrityDecision.Checking, coordinator.decision.value)
         assertFalse(coordinator.allowsAccess())
         assertEquals(IntegrityDecision.UnauthorizedSignature, coordinator.evaluate())
@@ -30,8 +48,63 @@ class IntegrityCoordinatorTest {
     }
 
     @Test
+    fun verificationCannotInvalidateAccessDuringProtectedAdmission() = runBlocking {
+        val inAdmission = CountDownLatch(1)
+        val releaseAdmission = CountDownLatch(1)
+        val verificationAttempted = CountDownLatch(1)
+        val secondVerificationStarted = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val coordinator = coordinator(
+            verify = {
+                if (calls.incrementAndGet() > 1) secondVerificationStarted.countDown()
+                SigningIdentityPolicy.Result.Authorized
+            },
+            detectTool = { KnownToolDetection.Result.NotObserved },
+        )
+        coordinator.evaluate()
+        val admitted = async(Dispatchers.IO) {
+            coordinator.ifAllowed {
+                inAdmission.countDown()
+                check(releaseAdmission.await(5, TimeUnit.SECONDS))
+                "admitted"
+            }
+        }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { inAdmission.await(5, TimeUnit.SECONDS) })
+            val recheck = async(Dispatchers.IO) {
+                verificationAttempted.countDown()
+                coordinator.evaluate()
+            }
+            assertTrue(withContext(Dispatchers.IO) { verificationAttempted.await(5, TimeUnit.SECONDS) })
+            assertFalse(withContext(Dispatchers.IO) { secondVerificationStarted.await(200, TimeUnit.MILLISECONDS) })
+            releaseAdmission.countDown()
+            assertEquals("admitted", admitted.await())
+            assertEquals(IntegrityDecision.Allowed, recheck.await())
+            assertTrue(secondVerificationStarted.await(5, TimeUnit.SECONDS))
+        } finally {
+            releaseAdmission.countDown()
+        }
+    }
+
+    @Test
+    fun protectedAdmissionRunsOnlyForAnAllowedDecision() = runBlocking {
+        var signature = SigningIdentityPolicy.Result.Authorized
+        var admissions = 0
+        val coordinator = coordinator(
+            { signature }, { KnownToolDetection.Result.NotObserved }, Dispatchers.Unconfined,
+        )
+        assertEquals(null, coordinator.ifAllowed { ++admissions })
+        coordinator.evaluate()
+        assertEquals(1, coordinator.ifAllowed { ++admissions })
+        signature = SigningIdentityPolicy.Result.Unauthorized
+        coordinator.evaluate()
+        assertEquals(null, coordinator.ifAllowed { ++admissions })
+        assertEquals(1, admissions)
+    }
+
+    @Test
     fun recheckInvalidatesAnEarlierAccessGeneration() = runBlocking {
-        val coordinator = IntegrityCoordinator(
+        val coordinator = coordinator(
             { SigningIdentityPolicy.Result.Authorized },
             { KnownToolDetection.Result.NotObserved },
             Dispatchers.Unconfined,
@@ -42,6 +115,9 @@ class IntegrityCoordinatorTest {
         assertTrue(before != null)
         coordinator.evaluate()
         assertTrue(coordinator.accessGeneration() != before)
+        var staleActionRan = false
+        assertEquals(null, coordinator.ifAllowed(requireNotNull(before)) { staleActionRan = true; true })
+        assertFalse(staleActionRan)
     }
 
     @Test
@@ -49,7 +125,7 @@ class IntegrityCoordinatorTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val calls = AtomicInteger()
-        val coordinator = IntegrityCoordinator(
+        val coordinator = coordinator(
             verify = {
                 calls.incrementAndGet()
                 entered.countDown()
@@ -74,7 +150,7 @@ class IntegrityCoordinatorTest {
     fun stalledOptionalToolCheckDoesNotAccuseOrLockOutAnAuthorizedInstallation() = runBlocking {
         val release = CountDownLatch(1)
         val calls = AtomicInteger()
-        val coordinator = IntegrityCoordinator(
+        val coordinator = coordinator(
             verify = { SigningIdentityPolicy.Result.Authorized },
             detectTool = {
                 calls.incrementAndGet()
@@ -98,7 +174,7 @@ class IntegrityCoordinatorTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val calls = AtomicInteger()
-        val coordinator = IntegrityCoordinator({
+        val coordinator = coordinator({
             calls.incrementAndGet()
             entered.countDown()
             check(release.await(5, TimeUnit.SECONDS))
@@ -120,7 +196,7 @@ class IntegrityCoordinatorTest {
     @Test
     fun onlyAConfirmedToolBlocksAnAuthorizedInstallation() = runBlocking {
         var tool = KnownToolDetection.Result.Detected
-        val coordinator = IntegrityCoordinator(
+        val coordinator = coordinator(
             { SigningIdentityPolicy.Result.Authorized },
             { tool },
             Dispatchers.Unconfined,
@@ -134,12 +210,12 @@ class IntegrityCoordinatorTest {
 
     @Test
     fun exceptionsInMandatoryAndOptionalChecksHaveDifferentOutcomes() = runBlocking {
-        val signatureFailure = IntegrityCoordinator(
+        val signatureFailure = coordinator(
             { throw IllegalStateException("unavailable") },
             { KnownToolDetection.Result.NotObserved },
             Dispatchers.Unconfined,
         )
-        val toolFailure = IntegrityCoordinator(
+        val toolFailure = coordinator(
             { SigningIdentityPolicy.Result.Authorized },
             { throw IllegalStateException("unavailable") },
             Dispatchers.Unconfined,
@@ -151,7 +227,7 @@ class IntegrityCoordinatorTest {
     @Test
     fun repeatedAdmissionReusesTheDecisionUntilExplicitRecheck() = runBlocking {
         var calls = 0
-        val coordinator = IntegrityCoordinator(
+        val coordinator = coordinator(
             { calls++; SigningIdentityPolicy.Result.Authorized },
             { KnownToolDetection.Result.NotObserved },
             Dispatchers.Unconfined,
@@ -164,11 +240,11 @@ class IntegrityCoordinatorTest {
     }
 
     @Test
-    fun revokedRuntimeIsReleasedBeforeBlockedDecisionAndBeforeRecovery() = runBlocking {
+    fun failedRuntimeCleanupPreventsRecoveryUntilItSucceeds() = runBlocking {
         var tool = KnownToolDetection.Result.NotObserved
         var cleanupCalls = 0
         var cleanupFails = true
-        val coordinator = IntegrityCoordinator(
+        val coordinator = coordinator(
             { SigningIdentityPolicy.Result.Authorized },
             { tool },
             Dispatchers.Unconfined,
@@ -185,5 +261,32 @@ class IntegrityCoordinatorTest {
         cleanupFails = false
         assertEquals(IntegrityDecision.Allowed, coordinator.evaluate())
         assertEquals(2, cleanupCalls)
+    }
+
+    @Test
+    fun confirmedBlockIsPublishedBeforeCleanupFinishesAndRecoveryWaits() = runBlocking {
+        val cleanupStarted = CompletableDeferred<Unit>()
+        val finishCleanup = CompletableDeferred<Unit>()
+        val toolDetected = java.util.concurrent.atomic.AtomicBoolean(false)
+        val coordinator = coordinator(
+            { SigningIdentityPolicy.Result.Authorized },
+            { if (toolDetected.get()) KnownToolDetection.Result.Detected else KnownToolDetection.Result.NotObserved },
+            revokeRuntime = {
+                cleanupStarted.complete(Unit)
+                finishCleanup.await()
+            },
+        )
+        assertEquals(IntegrityDecision.Allowed, coordinator.evaluate())
+        toolDetected.set(true)
+        val blocking = async { coordinator.evaluate() }
+        cleanupStarted.await()
+        assertEquals(IntegrityDecision.DisallowedTool, coordinator.decision.value)
+        assertFalse(coordinator.allowsAccess())
+        toolDetected.set(false)
+        val recovery = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { coordinator.evaluate() }
+        finishCleanup.complete(Unit)
+        assertEquals(IntegrityDecision.DisallowedTool, blocking.await())
+        assertEquals(IntegrityDecision.DisallowedTool, recovery.await())
+        assertEquals(IntegrityDecision.Allowed, coordinator.evaluate())
     }
 }

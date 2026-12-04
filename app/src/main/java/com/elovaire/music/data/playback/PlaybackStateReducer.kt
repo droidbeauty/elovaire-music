@@ -164,3 +164,9 @@ internal fun hasSelectedDolbyAtmosTrack(tracks: Tracks): Boolean = tracks.groups
 
 internal fun isDolbyAtmosAudioTrack(selected: Boolean, mimeType: String?): Boolean =
     selected && mimeType == MimeTypes.AUDIO_E_AC3_JOC
+
+/** An empty track list is still loading; a selected track may be playable beyond its reported capability. */
+internal fun hasUnplayableAudioTracks(tracks: Tracks): Boolean =
+    tracks.containsType(C.TRACK_TYPE_AUDIO) &&
+        !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO) &&
+        !tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)

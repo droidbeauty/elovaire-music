@@ -16,11 +16,15 @@ internal class MainIntentHandler(
 ) {
     private var externalAudioJob: Job? = null
 
-    fun handle(intent: Intent?) {
-        if (!(activity.application as ElovaireApp).integrityCoordinator.allowsAccess()) return
-        handleAppShortcut(intent)
-        handleNotificationIntent(intent)
-        handleExternalAudioIntent(intent)
+    fun handle(intent: Intent?): Boolean {
+        val integrity = (activity.application as ElovaireApp).integrityCoordinator
+        val generation = integrity.accessGeneration() ?: return false
+        return integrity.ifAllowed(generation) {
+            handleAppShortcut(intent)
+            handleNotificationIntent(intent)
+            handleExternalAudioIntent(intent, generation)
+            true
+        } ?: false
     }
 
     fun release() {
@@ -47,7 +51,7 @@ internal class MainIntentHandler(
         intent.action = Intent.ACTION_MAIN
     }
 
-    private fun handleExternalAudioIntent(intent: Intent?) {
+    private fun handleExternalAudioIntent(intent: Intent?, generation: Long) {
         if (!ExternalAudioIntentHandler.canHandle(intent)) return
         val request = intent?.let(::Intent) ?: return
         externalAudioJob?.cancel()
@@ -58,16 +62,18 @@ internal class MainIntentHandler(
                 ioDispatcher = container.dispatchers.io,
                 resourceTracker = container.backendDiagnosticsRuntime.resources,
             ) ?: return@launch
-            if (!(activity.application as ElovaireApp).integrityCoordinator.allowsAccess()) return@launch
-            container.startPlayback()
-            container.externalIntentPlayback(song)
-            container.requestOpenNowPlaying()
-            activity.setIntent(
-                Intent(activity, MainActivity::class.java).apply {
-                    action = Intent.ACTION_MAIN
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                },
-            )
+            val integrity = (activity.application as ElovaireApp).integrityCoordinator
+            integrity.ifAllowed(generation) {
+                container.startPlayback()
+                container.externalIntentPlayback(song)
+                container.requestOpenNowPlaying()
+                activity.setIntent(
+                    Intent(activity, MainActivity::class.java).apply {
+                        action = Intent.ACTION_MAIN
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                    },
+                )
+            }
         }
         externalAudioJob = job
         job.invokeOnCompletion {

@@ -82,11 +82,14 @@ abstract class ElovaireWidget : GlanceAppWidget() {
         app.integrityCoordinator.ensureEvaluated()
         provideContent {
             val integrity by app.integrityCoordinator.decision.collectAsState()
-            if (integrity != IntegrityDecision.Allowed) {
+            val container = if (integrity == IntegrityDecision.Allowed) {
+                app.integrityCoordinator.ifAllowed { app.container }
+            } else null
+            if (container == null) {
                 Box(GlanceModifier.fillMaxSize().background(Panel)) {}
             } else {
                 val revision by WidgetRenderUpdates.revision.collectAsState()
-                val currentLanguage by app.container.rootSettingsReader.appLanguage.collectAsState()
+                val currentLanguage by container.rootSettingsReader.appLanguage.collectAsState()
                 val data by produceState(WidgetRenderData(null, null), revision) {
                     val snapshot = AtomicWidgetSnapshotStore(context).readLatest()
                     value = WidgetRenderData(snapshot, null)

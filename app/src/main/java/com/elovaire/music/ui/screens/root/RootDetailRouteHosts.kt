@@ -639,6 +639,7 @@ internal fun LibraryFoldersRouteHost(
         onRemoveFolder = routeActions::removeLibraryFolder,
         onRemoveNetworkSource = routeActions::removeNetworkSource,
         onRefresh = routeActions::refreshLibrary,
+        onListJellyfinLibraries = routeActions::jellyfinLibraries,
     )
 }
 
@@ -648,6 +649,7 @@ internal fun ManagePlaylistsRouteHost(
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
 ) {
+    val networkSources by routeActions.networkSources.collectAsStateWithLifecycle()
     ManagePlaylistsScreen(
         appLanguage = routeState.appState.appLanguage,
         playlists = routeState.appState.playlists,
@@ -655,6 +657,8 @@ internal fun ManagePlaylistsRouteHost(
         bottomPadding = padding.detailBottom,
         onBack = routeActions::navigateUp,
         onImportPlaylists = routeActions::importPlaylists,
+        serverSources = networkSources,
+        serverPlaylistActions = routeActions.serverPlaylistActions,
     )
 }
 

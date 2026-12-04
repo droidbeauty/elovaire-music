@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -50,6 +51,8 @@ class EncodedReselectionInstrumentedTest {
         instrumentation.context.assets.open("media-metadata/ac3-6ch.m4a").use { input -> file.outputStream().use(input::copyTo) }
         val active = AtomicBoolean()
         val encodedBuffers = AtomicInteger()
+        val playbackState = AtomicInteger(Player.STATE_IDLE)
+        val audioTracks = AtomicReference("")
         val processed = CountDownLatch(1)
         val failure = AtomicReference<PlaybackException?>()
                 var player: ExoPlayer? = null
@@ -105,6 +108,15 @@ class EncodedReselectionInstrumentedTest {
                 player = ExoPlayer.Builder(context).setRenderersFactory(renderers).setTrackSelector(selector).build().apply {
                     volume = 0f
                     addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(state: Int) { playbackState.set(state) }
+                        override fun onTracksChanged(tracks: Tracks) {
+                            audioTracks.set(tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.joinToString { group ->
+                                (0 until group.length).joinToString { index ->
+                                    "${group.getTrackFormat(index).sampleMimeType}:supported=${group.isTrackSupported(index)}" +
+                                        ":selected=${group.isTrackSelected(index)}"
+                                }
+                            })
+                        }
                         override fun onPlayerError(error: PlaybackException) { failure.set(error); processed.countDown() }
                     })
                     setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
@@ -112,7 +124,13 @@ class EncodedReselectionInstrumentedTest {
                     play()
                 }
             }
-            assertTrue("decoded processor never activated", processed.await(8, TimeUnit.SECONDS))
+            val decoded = processed.await(8, TimeUnit.SECONDS)
+            assertTrue(
+                "decoded processor never activated; encoded buffers=${encodedBuffers.get()}, processing requested=${active.get()}, " +
+                    "playback state=${playbackState.get()}, audio tracks=${audioTracks.get()}, " +
+                    "player error=${failure.get()?.errorCodeName}",
+                decoded,
+            )
             assertNull(failure.get())
             assertTrue("encoded bypass was not selected", encodedBuffers.get() >= 3)
         } finally {

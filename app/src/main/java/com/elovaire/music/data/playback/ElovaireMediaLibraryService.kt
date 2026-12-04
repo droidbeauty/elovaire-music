@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -15,9 +16,11 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.BuildConfig
+import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.data.playback.library.MediaLibraryControllerPolicy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
@@ -26,8 +29,7 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
     private var removeForegroundNotificationOnDestroy = true
     private val mediaButtonStateCheck = Runnable {
         val app = application as ElovaireApp
-        if (!app.integrityCoordinator.allowsAccess()) return@Runnable
-        val player = app.container.playbackPlayer
+        val player = app.integrityCoordinator.ifAllowed { app.container.playbackPlayer } ?: return@Runnable
         if (!player.playWhenReady && !isPlaybackOngoing) {
             pauseAllPlayersAndStopSelf()
         }
@@ -43,7 +45,31 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
         val app = application as ElovaireApp
         if (!app.integrityCoordinator.allowsAccess()) {
             app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
-            stopSelf(startId)
+            foregroundRequests.invalidate(intent?.getLongExtra(EXTRA_REQUEST_GENERATION, 0L) ?: 0L)
+            // A foreground start can already be in flight when access is revoked. Satisfy
+            // the platform deadline with an app-owned notification before stopping;
+            // never display a notification supplied by an untrusted intent here.
+            removeForegroundNotificationOnDestroy = true
+            try {
+                PlaybackNotificationController.ensureNotificationChannel(this)
+                val notification = NotificationCompat.Builder(this, PlaybackNotificationController.NOTIFICATION_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_lucide_disc_3)
+                    .setContentTitle(getString(R.string.app_name))
+                    .build()
+                ServiceCompat.startForeground(
+                    this, DEFAULT_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: SecurityException) {
+                logForegroundFailure("Unable to finish rejected foreground start", failure)
+            } catch (failure: IllegalStateException) {
+                logForegroundFailure("Unable to finish rejected foreground start", failure)
+            } catch (failure: IllegalArgumentException) {
+                logForegroundFailure("Unable to finish rejected foreground start", failure)
+            } finally {
+                stopSelf(startId)
+            }
             return START_NOT_STICKY
         }
         val result = super.onStartCommand(intent, flags, startId)
@@ -128,10 +154,9 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
             app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
             return null
         }
-        return app.container
-            .also { it.startPlayback() }
-            .playbackRuntime
-            .mediaLibrarySession
+        return app.integrityCoordinator.ifAllowed {
+            app.container.also { it.startPlayback() }.playbackRuntime.mediaLibrarySession
+        }
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
@@ -140,10 +165,11 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
             super.onTaskRemoved(rootIntent)
             return
         }
-        val playbackManager = (application as ElovaireApp).container
-            .also { it.startPlayback() }
-            .playbackRuntime
-        if (!playbackManager.state.value.transportShowsPause) {
+        val app = application as ElovaireApp
+        val playbackManager = app.integrityCoordinator.ifAllowed {
+            app.container.also { it.startPlayback() }.playbackRuntime
+        }
+        if (playbackManager == null || !playbackManager.state.value.transportShowsPause) {
             stopSelf()
             super.onTaskRemoved(rootIntent)
         }

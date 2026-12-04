@@ -20,6 +20,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -526,6 +527,7 @@ internal class PlaybackManager internal constructor(
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (released.get()) return
+            if (playbackState == Player.STATE_ENDED && handleUnplayableAudioTracks(player.currentTracks)) return
             if (sleepTimerState.value.option == SleepTimerOption.EndOfSong && isPausedAtEndOfCurrentSong()) {
                 sleepTimerController.onEndOfSongReached(currentSong()?.id)
             } else if (
@@ -569,6 +571,7 @@ internal class PlaybackManager internal constructor(
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (released.get()) return
+            if (events.contains(Player.EVENT_TRACKS_CHANGED)) handleUnplayableAudioTracks(player.currentTracks)
             if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                 updateSignalProcessingRequirements()
                 updateOffloadPreferences()
@@ -1388,7 +1391,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun setPlaybackSpeed(speed: Float) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         if (currentSong()?.mediaKind != AudioMediaKind.Audiobook) return
         audiobookPlaybackSpeed = speed.coerceIn(0.5f, 2.5f)
         onAudiobookPlaybackSpeedChanged(audiobookPlaybackSpeed)
@@ -1396,19 +1399,23 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun beginScrub() {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         progressDemandController.setActive(PlaybackProgressConsumer.Scrubbing, true)
         _progressState.value = playbackProgressController.beginScrub()
         syncProgressUpdateLoop()
     }
 
     override fun updateScrubPosition(positionMs: Long) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         _progressState.value = playbackProgressController.updateScrubPosition(positionMs)
     }
 
     override fun finishScrub(positionMs: Long) {
         if (released.get()) return
+        if (!integrityAllowsAccess()) {
+            cancelScrub()
+            return
+        }
         val result = playbackProgressController.finishScrub(positionMs)
         _progressState.value = result.state
         result.seekPositionMs?.let(player::seekTo)
@@ -1441,7 +1448,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun cycleRepeatMode() {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
         player.repeatMode = when (_state.value.repeatMode) {
             PlaybackRepeatMode.Off -> Player.REPEAT_MODE_ONE
@@ -1452,7 +1459,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun toggleShuffle() {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         if (_state.value.queue.any { it.mediaKind == AudioMediaKind.Audiobook }) return
         crossfadeController.cancel()
         player.shuffleModeEnabled = !player.shuffleModeEnabled
@@ -1493,13 +1500,13 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun enqueueSong(song: Song) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
         queueController.enqueueSong(song)
     }
 
     override fun removeQueueIndex(index: Int) {
-        if (released.get()) return
+        if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
         queueController.removeQueueIndex(index)
     }
@@ -1948,6 +1955,13 @@ internal class PlaybackManager internal constructor(
                 crossfadeHasSecondary = crossfadeController.hasSecondaryPlayer,
                 released = released.get(),
             ),
+        )
+    }
+
+    private fun handleUnplayableAudioTracks(tracks: Tracks): Boolean {
+        if (!hasUnplayableAudioTracks(tracks)) return false
+        return handleUnsupportedPlaybackFormat(
+            PlaybackException("No supported audio track", null, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED),
         )
     }
 

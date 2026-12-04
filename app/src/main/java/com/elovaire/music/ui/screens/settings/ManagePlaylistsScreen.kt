@@ -54,6 +54,9 @@ import elovaire.music.droidbeauty.app.data.playlists.serializePlaylists
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.core.ServerPlaylistActions
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.ui.i18n.PlaylistManagementCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playlistManagementCopy
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
@@ -65,6 +68,9 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 
 internal class PlaylistExportViewModel : ViewModel() {
     var pendingExport: String? = null
@@ -88,11 +94,17 @@ internal fun ManagePlaylistsScreen(
     bottomPadding: Dp,
     onBack: () -> Unit,
     onImportPlaylists: (List<Playlist>) -> PlaylistMutationRequest,
+    serverSources: List<NetworkLibrarySource> = emptyList(),
+    serverPlaylistActions: ServerPlaylistActions? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val copy = remember(appLanguage) { playlistManagementCopy(appLanguage) }
     val userPlaylists = remember(playlists) { playlists.filterNot(Playlist::isSystem) }
+    val availableServers = remember(serverSources) {
+        serverSources.filter { it.enabled && it.protocol == NetworkLibraryProtocol.OpenSubsonic }
+    }
+    var showServerPlaylists by remember { mutableStateOf(false) }
     val listState = rememberElovaireLazyListState("manage_playlists_screen")
     val exportState: PlaylistExportViewModel = viewModel()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -183,7 +195,12 @@ internal fun ManagePlaylistsScreen(
             title = copy.title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            actions = listOf(
+            actions = listOfNotNull(
+                if (availableServers.isNotEmpty() && serverPlaylistActions != null) TopBarActionSpec(
+                    iconResId = R.drawable.ic_lucide_server,
+                    contentDescription = "${copy.importAction} · OpenSubsonic",
+                    onClick = { showServerPlaylists = true },
+                ) else null,
                 TopBarActionSpec(
                     iconResId = R.drawable.ic_lucide_plus,
                     contentDescription = copy.importAction,
@@ -191,6 +208,15 @@ internal fun ManagePlaylistsScreen(
                 ),
             ),
         )
+        if (showServerPlaylists && serverPlaylistActions != null) {
+            ServerPlaylistImportDialog(
+                appLanguage = appLanguage,
+                sources = availableServers,
+                songs = songsById.values.toList(),
+                actions = serverPlaylistActions,
+                onDismiss = { showServerPlaylists = false },
+            )
+        }
     }
 }
 

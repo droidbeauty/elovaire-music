@@ -76,8 +76,9 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch { startupLanguage = startupLanguage(app) }
         lifecycleScope.launch {
-            if (app.integrityCoordinator.evaluate() == IntegrityDecision.Allowed) attachAllowedRuntime(app)
-            else pendingIntents.clear()
+            val result = app.integrityCoordinator.evaluate()
+            if (result == IntegrityDecision.Allowed) attachAllowedRuntime(app)
+            else if (app.integrityCoordinator.decision.value == result) discardBlockedIntents()
         }
     }
 
@@ -85,12 +86,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val handler = intentHandler
-        if (handler != null && (application as ElovaireApp).integrityCoordinator.allowsAccess()) {
-            handler.handle(intent)
-        } else if ((application as ElovaireApp).integrityCoordinator.decision.value in
+        if (handler?.handle(intent) == true) return
+        if ((application as ElovaireApp).integrityCoordinator.decision.value in
             setOf(IntegrityDecision.Checking, IntegrityDecision.Allowed)
         ) {
             pendingIntents.add(intent)
+        } else {
+            discardBlockedIntents()
         }
     }
 
@@ -108,20 +110,15 @@ class MainActivity : ComponentActivity() {
         }
         stoppedSinceResume = false
         if (shouldRecheck) lifecycleScope.launch {
-            if (app.integrityCoordinator.evaluate() == IntegrityDecision.Allowed) {
+            val result = app.integrityCoordinator.evaluate()
+            if (result == IntegrityDecision.Allowed) {
                 attachAllowedRuntime(app)
-            } else {
+            } else if (app.integrityCoordinator.decision.value == result) {
                 intentHandler?.release()
                 intentHandler = null
-                if (allowedRuntime != null) {
-                    viewModelStore.clear()
-                    setIntent(Intent(this@MainActivity, MainActivity::class.java).apply {
-                        action = Intent.ACTION_MAIN
-                        addCategory(Intent.CATEGORY_LAUNCHER)
-                    })
-                }
+                if (allowedRuntime != null) viewModelStore.clear()
                 allowedRuntime = null
-                pendingIntents.clear()
+                discardBlockedIntents()
             }
         }
     }
@@ -131,13 +128,21 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private fun discardBlockedIntents() {
+        pendingIntents.clear()
+        setIntent(Intent(this, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        })
+    }
+
     private fun attachAllowedRuntime(app: ElovaireApp) {
         if (!app.integrityCoordinator.allowsAccess()) return
         intentHandler?.let {
             pendingIntents.drain(it::handle)
             return
         }
-        val container = app.container
+        val container = app.integrityCoordinator.ifAllowed { app.container } ?: return
         val handler = MainIntentHandler(this, container)
         intentHandler = handler
         pendingIntents.drain(handler::handle)
@@ -176,8 +181,11 @@ internal class PendingLaunchIntents : ViewModel() {
     }
 
     fun add(intent: Intent) { intents.addLast(intent) }
-    fun drain(handle: (Intent) -> Unit) {
-        while (intents.isNotEmpty()) handle(intents.removeFirst())
+    fun drain(handle: (Intent) -> Boolean) {
+        while (intents.isNotEmpty()) {
+            if (!handle(intents.first())) return
+            intents.removeFirst()
+        }
     }
     fun clear() { intents.clear() }
 }

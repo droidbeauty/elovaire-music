@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +28,8 @@ internal class IntegrityCoordinator(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val revokeRuntime: suspend () -> Unit = {},
     private val checkTimeoutMillis: Long = 5_000L,
+    private val scope: CoroutineScope,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val lock = Any()
     private val signatureCheckRunning = AtomicBoolean(false)
     private val toolCheckRunning = AtomicBoolean(false)
@@ -47,6 +46,13 @@ internal class IntegrityCoordinator(
         generation.takeIf { mutableDecision.value == IntegrityDecision.Allowed }
     }
 
+    /** Linearizes admission with the start of a new verification. */
+    fun <T : Any> ifAllowed(expectedGeneration: Long? = null, block: () -> T): T? = synchronized(lock) {
+        if (mutableDecision.value == IntegrityDecision.Allowed &&
+            (expectedGeneration == null || generation == expectedGeneration)
+        ) block() else null
+    }
+
     suspend fun ensureEvaluated(): IntegrityDecision {
         val current = decision.value
         return if (current == IntegrityDecision.Checking) evaluate() else current
@@ -55,7 +61,7 @@ internal class IntegrityCoordinator(
     suspend fun evaluate(): IntegrityDecision {
         val check = synchronized(lock) {
             val wasAllowed = mutableDecision.value == IntegrityDecision.Allowed
-            inFlight?.takeUnless { it.isCompleted } ?: scope.async(start = CoroutineStart.LAZY) {
+            inFlight?.takeUnless { it.isCompleted } ?: scope.async(dispatcher, start = CoroutineStart.LAZY) {
                 var decision = try {
                     when (boundedCheck(signatureCheckRunning, SigningIdentityPolicy.Result.Inconclusive, verify)) {
                         SigningIdentityPolicy.Result.Authorized -> when (
@@ -75,6 +81,9 @@ internal class IntegrityCoordinator(
                 }
                 if (wasAllowed && decision != IntegrityDecision.Allowed) cleanupRequired = true
                 if (cleanupRequired) {
+                    // Deny and notify active consumers immediately; recovery is not admitted
+                    // until this single-flight evaluation has finished releasing the runtime.
+                    if (decision != IntegrityDecision.Allowed) mutableDecision.value = decision
                     try {
                         revokeRuntime()
                         cleanupRequired = false

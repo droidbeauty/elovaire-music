@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -201,9 +202,9 @@ class CrossfadePlaybackInstrumentedTest {
             playbackManager.playAlbum(album)
         }
         runBlocking {
-            withTimeout(5_000L) {
+            checkNotNull(withTimeoutOrNull(5_000L) {
                 playbackManager.state.first { state -> state.currentSong?.id == outgoing.id && state.isPlaying }
-            }
+            }) { "Music did not start before the interruption" }
         }
         instrumentation.runOnMainSync {
             check(audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
@@ -214,9 +215,9 @@ class CrossfadePlaybackInstrumentedTest {
         }
 
         runBlocking {
-            withTimeout(5_000L) {
+            checkNotNull(withTimeoutOrNull(5_000L) {
                 playbackManager.state.first { state -> state.currentSong?.id == outgoing.id && !state.isPlaying }
-            }
+            }) { "Music did not pause after transient focus loss" }
             kotlinx.coroutines.delay(2_600L)
         }
         assertFalse(playbackManager.state.value.isPlaying)
@@ -229,9 +230,9 @@ class CrossfadePlaybackInstrumentedTest {
             alarmFocusRequest = null
         }
         runBlocking {
-            withTimeout(5_000L) {
+            checkNotNull(withTimeoutOrNull(5_000L) {
                 playbackManager.state.first { state -> state.isPlaying }
-            }
+            }) { "Music did not resume after focus was abandoned" }
         }
         assertTrue("Playback source did not supply muted PCM", mutedPcmBytes.get() > 0)
     }

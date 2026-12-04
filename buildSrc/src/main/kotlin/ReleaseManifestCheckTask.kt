@@ -72,6 +72,7 @@ abstract class ReleaseManifestCheckTask : DefaultTask() {
             }
         }
         val forbiddenEntries = listOf(
+            "android.permission.QUERY_ALL_PACKAGES",
             "android.permission.MANAGE_EXTERNAL_STORAGE",
             "android:usesCleartextTraffic=\"true\"",
             "android:debuggable=\"true\"",
@@ -139,14 +140,9 @@ abstract class ReleaseManifestCheckTask : DefaultTask() {
             throw GradleException("Release application must not be test-only.")
         }
 
-        val visiblePackages = document.getElementsByTagName("queries").asElementSequence()
-            .flatMap { it.getElementsByTagName("package").asElementSequence() }
-            .map { it.androidAttribute(androidNamespace, "name") }
-            .toList()
-        if (visiblePackages.toSet() != setOf("com.chelpus.lackypatch") || visiblePackages.size != 1) {
-            throw GradleException("Release package queries must match the reviewed standalone tool policy.")
-        }
+        validateReleaseVisibilityQueries(document)
 
+        validateReleasePermissionDeclarationForms(document)
         val permissionNames = document.getElementsByTagName("uses-permission")
             .asElementSequence()
             .map { it.androidAttribute(androidNamespace, "name") }
@@ -162,6 +158,7 @@ abstract class ReleaseManifestCheckTask : DefaultTask() {
         if (legacyStorage?.androidAttribute(androidNamespace, "maxSdkVersion") != "32") {
             throw GradleException("READ_EXTERNAL_STORAGE must be capped at API 32.")
         }
+        validateReleaseMulticastPermission(document)
 
         val exported = sequenceOf("activity", "service", "receiver", "provider")
             .flatMap { tag -> document.getElementsByTagName(tag).asElementSequence() }
@@ -215,6 +212,7 @@ abstract class ReleaseManifestCheckTask : DefaultTask() {
             "android.permission.READ_MEDIA_AUDIO",
             "android.permission.ACCESS_LOCAL_NETWORK",
             "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.CHANGE_WIFI_MULTICAST_STATE",
             "android.permission.READ_EXTERNAL_STORAGE",
             "android.permission.WAKE_LOCK",
             "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -240,5 +238,47 @@ abstract class ReleaseManifestCheckTask : DefaultTask() {
             "${AppBuildConfig.Application.packageName}.widget.StudioWidgetReceiver" to "@xml/widget_studio_info",
             "${AppBuildConfig.Application.packageName}.widget.ControlsWidgetReceiver" to "@xml/widget_controls_info",
         )
+    }
+}
+
+/** Restricts all package-visibility query forms, including merged dependency declarations. */
+internal fun validateReleaseVisibilityQueries(document: org.w3c.dom.Document) {
+    val androidNamespace = "http://schemas.android.com/apk/res/android"
+    fun children(element: Element): List<Element> = (0 until element.childNodes.length)
+        .mapNotNull { element.childNodes.item(it) as? Element }
+
+    val queries = document.getElementsByTagName("queries")
+    if (queries.length != 1) throw GradleException("Release must have exactly one reviewed queries block.")
+    val entries = children(queries.item(0) as Element)
+    val packages = entries.filter { it.tagName == "package" }
+    if (packages.size != 1 || packages.single().getAttributeNS(androidNamespace, "name") != "com.chelpus.lackypatch") {
+        throw GradleException("Release package queries must match the reviewed standalone tool policy.")
+    }
+    val intents = entries.filter { it.tagName == "intent" }
+    if (entries.any { it.tagName != "package" && it.tagName != "intent" } || intents.size > 1 ||
+        intents.any { intent ->
+            val parts = children(intent)
+            parts.size != 1 || parts.single().tagName != "action" ||
+                parts.single().getAttributeNS(androidNamespace, "name") !=
+                "android.service.notification.NotificationListenerService"
+        }
+    ) {
+        throw GradleException("Release contains an unreviewed package visibility query.")
+    }
+}
+
+internal fun validateReleasePermissionDeclarationForms(document: org.w3c.dom.Document) {
+    if (document.getElementsByTagName("uses-permission-sdk-23").length != 0) {
+        throw GradleException("Release must declare reviewed permissions using uses-permission.")
+    }
+}
+
+internal fun validateReleaseMulticastPermission(document: org.w3c.dom.Document) {
+    val androidNamespace = "http://schemas.android.com/apk/res/android"
+    val permissions = document.getElementsByTagName("uses-permission")
+    val multicast = (0 until permissions.length).mapNotNull { permissions.item(it) as? Element }
+        .filter { it.getAttributeNS(androidNamespace, "name") == "android.permission.CHANGE_WIFI_MULTICAST_STATE" }
+    if (multicast.size != 1 || multicast.single().getAttributeNS(androidNamespace, "maxSdkVersion") != "33") {
+        throw GradleException("CHANGE_WIFI_MULTICAST_STATE must be capped at API 33.")
     }
 }

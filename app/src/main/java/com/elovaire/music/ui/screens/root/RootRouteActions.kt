@@ -45,6 +45,9 @@ internal class RootRouteActions(
     val libraryFolders = librarySettings.libraryFolders
     val networkSources = libraryDependencies.networkSources
     val networkProbeResults = libraryDependencies.networkProbeResults
+    val serverPlaylistActions = libraryDependencies.serverPlaylistActions
+    suspend fun jellyfinLibraries(sourceId: String, server: String, username: String, password: String) =
+        libraryDependencies.jellyfinLibraries(sourceId, server, username, password)
 
     fun navigateUp() {
         navigationState.navigateUp()

@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.work.Configuration
 import elovaire.music.droidbeauty.app.core.AppContainer
+import elovaire.music.droidbeauty.app.core.AppRuntimeScope
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
 import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.PlatformCompatibilityGuard
@@ -14,12 +15,9 @@ import elovaire.music.droidbeauty.app.core.security.IntegrityCoordinator
 import elovaire.music.droidbeauty.app.core.security.KnownToolDetection
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.widget.WidgetProviderRegistry
+import elovaire.music.droidbeauty.app.widget.updateWidgetProviders
 import elovaire.music.droidbeauty.app.data.playback.clearPendingMediaButtonResumption
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
@@ -27,12 +25,14 @@ import kotlinx.coroutines.flow.collectLatest
 class ElovaireApp : Application(), Configuration.Provider {
     @Volatile internal var diagnosticsRuntime = BackendDiagnosticsRuntime()
         private set
-    internal val integrityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val integrityRuntimeScope = AppRuntimeScope(diagnosticsRuntime)
+    internal val integrityScope = integrityRuntimeScope.scope
     internal val integrityCoordinator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         IntegrityCoordinator(
             InstalledSigningIdentity(this)::evaluate,
             KnownToolDetection(packageManager)::evaluate,
             revokeRuntime = ::releaseContainerForIntegrity,
+            scope = integrityScope,
         )
     }
     private val containerLock = Any()
@@ -77,22 +77,18 @@ class ElovaireApp : Application(), Configuration.Provider {
         integrityScope.launch {
             integrityCoordinator.decision.collectLatest { decision ->
                 if (decision != IntegrityDecision.Checking && decision != IntegrityDecision.Allowed) {
-                    WidgetProviderRegistry.productionProviders(this@ElovaireApp).forEach { provider ->
-                        try {
-                            provider.updateAll()
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (failure: Exception) {
-                            diagnosticsRuntime.recordWorkerFailure("integrity-widget-clear", failure)
-                        }
-                    }
+                    updateWidgetProviders(
+                        WidgetProviderRegistry.productionProviders(this@ElovaireApp),
+                        diagnosticsRuntime,
+                        "integrity-widget-clear",
+                    )
                 }
             }
         }
     }
 
     override fun onTerminate() {
-        integrityScope.cancel()
+        integrityRuntimeScope.close()
         existingContainer()?.let { runCatching { it.release() } }
         super.onTerminate()
     }

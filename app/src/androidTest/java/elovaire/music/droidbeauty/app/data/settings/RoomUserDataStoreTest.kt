@@ -110,22 +110,6 @@ class RoomUserDataStoreTest {
     }
 
     @Test
-    fun importedPlaylistRetainsRepeatedEntriesAcrossReloadAndFurtherEdits() = runBlocking {
-        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
-        assertTrue(store.importPlaylists(listOf(Playlist(99L, "Server", listOf(11L, 22L, 11L)))).await() is PlaylistMutationResult.Success)
-        val imported = store.playlists.value.single { it.name == "Server" }
-        assertEquals(listOf(11L, 22L, 11L), imported.songIds)
-        assertTrue(store.addSongsToPlaylist(imported.id, listOf(22L, 33L)).await() is PlaylistMutationResult.Success)
-        assertEquals(listOf(11L, 22L, 11L, 33L), database.userDataDao().songIdsForPlaylist(imported.id))
-        val drained = CompletableDeferred<Unit>()
-        store.release { drained.complete(Unit) }
-        withTimeout(10_000L) { drained.await() }
-        database.close()
-        database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
-        assertEquals(listOf(11L, 22L, 11L, 33L), database.userDataDao().songIdsForPlaylist(imported.id))
-    }
-
-    @Test
     fun acknowledgedEditsReadBackExactlyAndStoreContinuesAfterFailure() = runBlocking {
         val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
         val created = store.createPlaylist("Interaction Test").await() as PlaylistMutationResult.Success

@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.core.security
 
 import android.content.pm.PackageManager
+import android.os.Build
 import elovaire.music.droidbeauty.app.BuildConfig
 
 /** Queries only explicitly reviewed package identities in the current Android profile. */
@@ -13,8 +14,11 @@ internal class KnownToolDetection(
 
     constructor(packageManager: PackageManager, packageNames: List<String> = PACKAGE_NAMES) : this(packageNames, { packageName ->
         try {
-            @Suppress("DEPRECATION")
-            val info = packageManager.getPackageInfo(packageName, 0)
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                packageManager.getPackageInfo(packageName, 0)
+            }
             if (info.packageName == packageName && info.applicationInfo != null) {
                 Observation.Installed
             } else {

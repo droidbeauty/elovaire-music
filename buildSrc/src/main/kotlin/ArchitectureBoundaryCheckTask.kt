@@ -82,7 +82,7 @@ abstract class ArchitectureBoundaryCheckTask : DefaultTask() {
                 violations += "$path constructs the application graph outside ElovaireApp"
             }
             if (
-                "ExoPlayer.Builder" in code &&
+                constructsExoPlayerBuilder(code) &&
                 !isGuardrailPathAllowed(
                     path,
                     setOf(
@@ -246,3 +246,6 @@ abstract class ArchitectureBoundaryCheckTask : DefaultTask() {
         )
     }
 }
+
+internal fun constructsExoPlayerBuilder(code: String): Boolean =
+    Regex("\\bExoPlayer\\s*\\.\\s*Builder\\s*\\(").containsMatchIn(code)

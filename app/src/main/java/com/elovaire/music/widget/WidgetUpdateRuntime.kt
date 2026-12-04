@@ -33,6 +33,20 @@ internal interface WidgetProviderUpdater {
     suspend fun updateAll()
 }
 
+internal suspend fun updateWidgetProviders(
+    providers: List<WidgetProviderUpdater>,
+    diagnostics: BackendDiagnosticRecorder,
+    owner: String,
+) {
+    providers.forEach { provider ->
+        val failure = runCatching { provider.updateAll() }.exceptionOrNull()
+        if (failure != null) {
+            if (failure is CancellationException || failure !is Exception) throw failure
+            diagnostics.recordWorkerFailure(owner, failure)
+        }
+    }
+}
+
 internal class GlanceWidgetProviderUpdater(
     context: Context,
     private val widget: GlanceAppWidget,
@@ -198,15 +212,7 @@ internal class WidgetUpdateRuntime(
                     previous = snapshot
                     WidgetRenderUpdates.notifyChanged()
                 }
-                activeProviders.forEach { provider ->
-                    try {
-                        provider.updateAll()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        diagnostics.recordWorkerFailure("widget-provider-update", failure)
-                    }
-                }
+                updateWidgetProviders(activeProviders, diagnostics, "widget-provider-update")
             }
         }
     }

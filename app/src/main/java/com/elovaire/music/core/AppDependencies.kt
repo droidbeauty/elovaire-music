@@ -8,6 +8,10 @@ import elovaire.music.droidbeauty.app.data.library.LibraryRefreshIntent
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistReader
+import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistListing
+import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistPreview
+import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrarySelector
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagArtworkInvalidator
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagMutationCoordinator
@@ -42,6 +46,16 @@ internal class AppDependencies(
     }
 
     val libraryActionDependencies: LibraryActionDependencies = object : LibraryActionDependencies {
+        private val jellyfinSelector by lazy { JellyfinLibrarySelector(services.offlineNetworkRegistry()) }
+        override suspend fun jellyfinLibraries(sourceId: String, server: String, username: String, password: String) =
+            jellyfinSelector.libraries(sourceId, server, username, password)
+        override val serverPlaylistActions: ServerPlaylistActions = object : ServerPlaylistActions {
+            private val reader by lazy { ServerPlaylistReader(services.offlineNetworkRegistry()) }
+            override suspend fun list(sourceId: String) = reader.list(sourceId)
+            override suspend fun preview(listing: ServerPlaylistListing, playlistId: String, songs: List<Song>) =
+                reader.preview(listing, playlistId, songs)
+            override suspend fun import(preview: ServerPlaylistPreview) = reader.import(preview, services.userDataStore)
+        }
         override val offlineCollectionActions = object : OfflineCollectionActions {
             override fun supports(song: Song) = NetworkResourceUri.isNetworkUri(song.uri) &&
                 NetworkResourceUri.sourceId(song.uri) != null && NetworkResourceUri.resource(song.uri) != null

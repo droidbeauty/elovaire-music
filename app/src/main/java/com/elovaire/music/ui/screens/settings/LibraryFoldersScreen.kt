@@ -99,6 +99,8 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkProbeResult
 import elovaire.music.droidbeauty.app.data.library.network.NetworkServiceDiscovery
 import elovaire.music.droidbeauty.app.data.library.network.DiscoveredNetworkService
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLocalNetworkPermissionException
+import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrary
+import elovaire.music.droidbeauty.app.data.library.network.toProbeResult
 import elovaire.music.droidbeauty.app.core.AndroidCapabilities
 import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -111,6 +113,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.NetworkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playbackNavigationAccessibilityCopy
+import elovaire.music.droidbeauty.app.ui.i18n.localizedAllSongsSource
 import elovaire.music.droidbeauty.app.ui.i18n.sleepTimerCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
@@ -132,6 +135,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.rememberCoroutineScope
 
 @OptIn(ExperimentalHazeApi::class)
 @Suppress("LongMethod")
@@ -149,6 +156,7 @@ internal fun LibraryFoldersScreen(
     onRemoveFolder: (LibraryFolderSelection) -> Unit,
     onRemoveNetworkSource: (NetworkLibrarySource) -> Unit,
     onRefresh: () -> Unit,
+    onListJellyfinLibraries: (suspend (String, String, String, String) -> List<JellyfinLibrary>)? = null,
 ) {
     val context = LocalContext.current
     val copy = remember(appLanguage) { libraryFoldersCopy(appLanguage) }
@@ -412,6 +420,7 @@ internal fun LibraryFoldersScreen(
                 onSave = { source, credentials ->
                     onAddNetworkSource(source, credentials)
                 },
+                onListJellyfinLibraries = onListJellyfinLibraries,
             )
         }
     }
@@ -777,6 +786,7 @@ private fun NetworkSourceEditorScreen(
     copy: NetworkSourcesCopy,
     onDismiss: () -> Unit,
     onSave: (NetworkLibrarySource, NetworkCredentials) -> Unit,
+    onListJellyfinLibraries: (suspend (String, String, String, String) -> List<JellyfinLibrary>)?,
 ) {
     var protocolName by rememberSaveable(source?.id) { mutableStateOf(source?.protocol?.name ?: NetworkLibraryProtocol.Smb.name) }
     var name by rememberSaveable(source?.id) { mutableStateOf(source?.name.orEmpty()) }
@@ -790,63 +800,33 @@ private fun NetworkSourceEditorScreen(
     var attemptedSave by rememberSaveable(source?.id) { mutableStateOf(false) }
     var passwordStep by rememberSaveable(source?.id) { mutableStateOf(false) }
     var showDiscovery by rememberSaveable(source?.id) { mutableStateOf(false) }
-    var discoveredServices by remember { mutableStateOf(emptyList<DiscoveredNetworkService>()) }
-    var searching by remember { mutableStateOf(false) }
-    var discoveryFailure by remember { mutableStateOf<String?>(null) }
     var subtitleHeight by remember { mutableStateOf(20.dp) }
+    val scope = rememberCoroutineScope()
+    val jellyfinSelection = remember(scope) { JellyfinLibrarySelectionState(scope) }
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val discovery = remember(context) { NetworkServiceDiscovery(context) }
     val discoveryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         showDiscovery = true
     }
-    var discoveryForeground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val sourceId = rememberSaveable(source?.id) { mutableStateOf(source?.id ?: UUID.randomUUID().toString()) }.value
     val credentialKey = source?.credentialKey ?: "network-credential-$sourceId"
     val protocol = NetworkLibraryProtocol.entries.first { it.name == protocolName }
+    val discoveryState = rememberNetworkDiscoveryState(showDiscovery, protocol, copy)
     val probeResult = probeResults[sourceId]
     val canContinue = canContinueNetworkSource(name, server, path, protocol)
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
     val canConfirm = canConfirmNetworkSource(canContinue,
         password.isNotEmpty() || canReuseNetworkCredentials(source, protocol, server.trim(), username.trim()),
-        isChecking, saveRequested)
+        isChecking || jellyfinSelection.requesting, saveRequested)
     val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
     val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
     val listState = rememberElovaireLazyListState("network_source_editor", sourceId, passwordStep)
 
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) discoveryForeground = true
-            if (event == Lifecycle.Event.ON_STOP) discoveryForeground = false
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    LaunchedEffect(showDiscovery, protocol, discoveryForeground) {
-        if (!showDiscovery || !discoveryForeground) return@LaunchedEffect
-        discoveredServices = emptyList()
-        discoveryFailure = null
-        searching = true
-        try {
-            withTimeoutOrNull(10_000) {
-                discovery.discover(protocol).collect { discoveredServices = it }
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: NetworkLocalNetworkPermissionException) {
-            discoveryFailure = copy.allowLocalNetworkSettings
-        } catch (_: java.io.IOException) {
-            discoveryFailure = copy.sourceUnavailable
-        } finally {
-            searching = false
-        }
-    }
-
     fun leaveCurrentStep() {
         if (saveRequested) return
+        jellyfinSelection.cancel()
         if (passwordStep) passwordStep = false else onDismiss()
     }
 
@@ -864,7 +844,7 @@ private fun NetworkSourceEditorScreen(
         },
     )
 
-    val submit = {
+    fun saveSource(libraryId: String? = null) {
         if (canConfirm) {
             focusManager.clearFocus()
             attemptedSave = true
@@ -880,10 +860,16 @@ private fun NetworkSourceEditorScreen(
                     shareOrPath = path.trim(),
                     username = username.trim(),
                     credentialKey = credentialKey,
-                ),
+                ).withSelectedServerLibrary(libraryId),
                 NetworkCredentials(username.trim(), password, domain.trim().ifBlank { null }),
             )
         }
+    }
+    val submit = {
+        if (canConfirm && protocol == NetworkLibraryProtocol.Jellyfin) {
+            focusManager.clearFocus()
+            jellyfinSelection.load(onListJellyfinLibraries, sourceId, server.trim(), username.trim(), password)
+        } else if (canConfirm) saveSource()
     }
     val advanceToPassword = {
         if (canContinue) {
@@ -950,13 +936,14 @@ private fun NetworkSourceEditorScreen(
                     onPasswordChange = {
                         password = it
                         attemptedSave = false
+                        jellyfinSelection.failure = null
                     },
                     nameModifier = Modifier.testTag("network_source_name"),
                     serverModifier = Modifier.testTag("network_source_server"),
                     pathModifier = Modifier.testTag("network_source_path"),
                     passwordModifier = Modifier.testTag("network_source_password"),
-                    passwordEnabled = !saveRequested && !isChecking,
-                    probeResult = visibleNetworkProbeResult(
+                    passwordEnabled = !saveRequested && !isChecking && !jellyfinSelection.requesting,
+                    probeResult = jellyfinSelection.failure ?: visibleNetworkProbeResult(
                         probeResult, isPasswordStep, attemptedSave, observedCheckingAfterSubmit, saveRequested,
                     ),
                     onProtocolSelected = {
@@ -990,8 +977,7 @@ private fun NetworkSourceEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { size ->
-                            val measuredHeight = with(density) { size.height.toDp() }
-                            if (subtitleHeight != measuredHeight) subtitleHeight = measuredHeight
+                            subtitleHeight = with(density) { size.height.toDp() }
                         },
                 )
             }
@@ -1002,7 +988,7 @@ private fun NetworkSourceEditorScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         NetworkEditorAction(
-            saveRequested, passwordStep, copy.testingConnection, confirmLabel, continueLabel,
+            saveRequested || jellyfinSelection.requesting, passwordStep, copy.testingConnection, confirmLabel, continueLabel,
             canConfirm, canContinue, submit, advanceToPassword, bottomPadding,
         )
         FastScrollbar(
@@ -1010,23 +996,203 @@ private fun NetworkSourceEditorScreen(
             topInset = topBarOccupiedHeight() + 20.dp + subtitleHeight + 20.dp,
             bottomInset = bottomPadding,
         )
-        if (showDiscovery) {
-            NetworkDiscoveryDialog(
-                title = "${protocol.displayName()} · ${commonUiCopy(appLanguage).search}",
-                cancel = uiPhrase(appLanguage, UiPhrase.Cancel),
-                searchingLabel = "${commonUiCopy(appLanguage).search}…",
-                emptyLabel = searchCopy(appLanguage).noResultsTitle,
-                services = discoveredServices,
-                searching = searching,
-                failure = discoveryFailure,
-                onDismiss = { showDiscovery = false },
-                onSelect = { service ->
-                    if (name.isBlank()) name = service.name
-                    server = service.server
-                    attemptedSave = false
-                    showDiscovery = false
-                },
-            )
+        NetworkSourceEditorDialogs(
+            appLanguage = appLanguage,
+            protocol = protocol,
+            showDiscovery = showDiscovery,
+            discoveryState = discoveryState,
+            jellyfinSelection = jellyfinSelection,
+            onDismissDiscovery = { showDiscovery = false },
+            onDiscoverySelected = { service ->
+                if (name.isBlank()) name = service.name
+                server = service.server
+                attemptedSave = false
+                showDiscovery = false
+            },
+            onLibrarySelected = ::saveSource,
+        )
+    }
+}
+
+private fun NetworkLibrarySource.withSelectedServerLibrary(libraryId: String?): NetworkLibrarySource =
+    if (protocol == NetworkLibraryProtocol.Jellyfin) copy(serverLibraryId = libraryId) else this
+
+@Composable
+private fun NetworkSourceEditorDialogs(
+    appLanguage: AppLanguage,
+    protocol: NetworkLibraryProtocol,
+    showDiscovery: Boolean,
+    discoveryState: NetworkDiscoveryUiState,
+    jellyfinSelection: JellyfinLibrarySelectionState,
+    onDismissDiscovery: () -> Unit,
+    onDiscoverySelected: (DiscoveredNetworkService) -> Unit,
+    onLibrarySelected: (String?) -> Unit,
+) {
+    if (showDiscovery) {
+        NetworkDiscoveryDialog(
+            title = "${protocol.displayName()} · ${commonUiCopy(appLanguage).search}",
+            cancel = uiPhrase(appLanguage, UiPhrase.Cancel),
+            searchingLabel = "${commonUiCopy(appLanguage).search}…",
+            emptyLabel = searchCopy(appLanguage).noResultsTitle,
+            services = discoveryState.services,
+            searching = discoveryState.searching,
+            failure = discoveryState.failure,
+            onDismiss = onDismissDiscovery,
+            onSelect = onDiscoverySelected,
+        )
+    }
+    if (jellyfinSelection.showLibraries) {
+        JellyfinLibrarySelectionDialog(
+            title = commonUiCopy(appLanguage).library,
+            cancel = uiPhrase(appLanguage, UiPhrase.Cancel),
+            emptyLabel = searchCopy(appLanguage).noResultsTitle,
+            allSongsLabel = localizedAllSongsSource(appLanguage),
+            libraries = jellyfinSelection.libraries,
+            onDismiss = { jellyfinSelection.showLibraries = false },
+            onSelect = { libraryId ->
+                jellyfinSelection.showLibraries = false
+                onLibrarySelected(libraryId)
+            },
+        )
+    }
+}
+
+private class NetworkDiscoveryUiState {
+    var services by mutableStateOf(emptyList<DiscoveredNetworkService>())
+    var searching by mutableStateOf(false)
+    var failure by mutableStateOf<String?>(null)
+}
+
+@Composable
+private fun rememberNetworkDiscoveryState(
+    showDiscovery: Boolean,
+    protocol: NetworkLibraryProtocol,
+    copy: NetworkSourcesCopy,
+): NetworkDiscoveryUiState {
+    val state = remember { NetworkDiscoveryUiState() }
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val discovery = remember(context) { NetworkServiceDiscovery(context) }
+    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) foreground = true
+            if (event == Lifecycle.Event.ON_STOP) foreground = false
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(showDiscovery, protocol, foreground) {
+        if (!showDiscovery || !foreground) return@LaunchedEffect
+        state.services = emptyList()
+        state.failure = null
+        state.searching = true
+        try {
+            withTimeoutOrNull(10_000) {
+                discovery.discover(protocol).collect { state.services = it }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: NetworkLocalNetworkPermissionException) {
+            state.failure = copy.allowLocalNetworkSettings
+        } catch (_: java.io.IOException) {
+            state.failure = copy.sourceUnavailable
+        } finally {
+            state.searching = false
+        }
+    }
+    return state
+}
+
+private class JellyfinLibrarySelectionState(private val scope: CoroutineScope) {
+    var requesting by mutableStateOf(false)
+        private set
+    var showLibraries by mutableStateOf(false)
+    var libraries by mutableStateOf(emptyList<JellyfinLibrary>())
+        private set
+    var failure by mutableStateOf<NetworkProbeResult?>(null)
+    private var request: Job? = null
+    private var generation = 0L
+
+    fun cancel() {
+        generation++
+        request?.cancel()
+        requesting = false
+        showLibraries = false
+        failure = null
+    }
+
+    fun load(
+        loader: (suspend (String, String, String, String) -> List<JellyfinLibrary>)?,
+        sourceId: String,
+        server: String,
+        username: String,
+        password: String,
+    ) {
+        if (requesting) return
+        if (loader == null) {
+            failure = NetworkProbeResult(NetworkAvailability.Unavailable)
+            return
+        }
+        failure = null
+        requesting = true
+        val requestGeneration = ++generation
+        request = scope.launch {
+            try {
+                val result = loader(sourceId, server, username, password)
+                if (requestGeneration == generation) {
+                    libraries = result
+                    showLibraries = true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: java.io.IOException) {
+                if (requestGeneration == generation) failure = error.toProbeResult()
+            } finally {
+                if (requestGeneration == generation) requesting = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun JellyfinLibrarySelectionDialog(
+    title: String,
+    cancel: String,
+    emptyLabel: String,
+    allSongsLabel: String,
+    libraries: List<JellyfinLibrary>,
+    onDismiss: () -> Unit,
+    onSelect: (String?) -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        DynamicBackdropSurface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(ElovaireRadii.card),
+            overlayAlpha = 0.95f,
+            borderColor = blurSurfaceBorderColor(),
+        ) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface)
+                if (libraries.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
+                else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                    item(key = "all-libraries") {
+                        Text(allSongsLabel, modifier = Modifier.fillMaxWidth().clickable { onSelect(null) }
+                            .defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    items(libraries, key = { "library:${it.id}" }) { library ->
+                        Text(library.name.ifBlank { library.id }, modifier = Modifier.fillMaxWidth()
+                            .clickable { onSelect(library.id) }.defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
+                }
+            }
         }
     }
 }

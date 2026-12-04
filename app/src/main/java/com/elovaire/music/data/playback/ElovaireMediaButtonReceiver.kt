@@ -155,7 +155,9 @@ class ElovaireMediaButtonReceiver : MediaButtonReceiver() {
                     !app.integrityCoordinator.allowsAccess()
                 ) return@launch
                 val generation = app.integrityCoordinator.accessGeneration() ?: return@launch
-                val resumption = app.container.playbackResumptionGateway.resolve()
+                val gateway = app.integrityCoordinator.ifAllowed { app.container.playbackResumptionGateway }
+                    ?: return@launch
+                val resumption = gateway.resolve()
                 if (resumption == null) {
                     pendingMediaButtonResumption.clear(generation)
                     return@launch

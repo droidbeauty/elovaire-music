@@ -111,9 +111,10 @@ internal class OpenSubsonicClient(
                     if (!validOpenSubsonicId(itemId)) throw IOException("Invalid OpenSubsonic playlist item ID")
                     val type = entry.optionalString("type")
                     val mediaType = entry.optionalString("mediaType")
+                    val title = entry.optionalString("title")?.takeIf { it.length <= 4096 && it.none(Char::isISOControl) }
                     RemotePlaylistEntry(itemId, !entry.optBoolean("isDir", false) && !entry.optBoolean("isVideo", false) &&
                         (type == null || type.equals("music", ignoreCase = true)) &&
-                        (mediaType == null || mediaType.equals("song", ignoreCase = true)))
+                        (mediaType == null || mediaType.equals("song", ignoreCase = true)), title)
                 }
             }
             if (entries.size != summary.songCount) throw IOException("Incomplete OpenSubsonic playlist")
