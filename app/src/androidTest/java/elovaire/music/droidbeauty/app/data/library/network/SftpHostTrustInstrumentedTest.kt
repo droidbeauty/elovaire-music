@@ -19,8 +19,8 @@ import java.io.StringWriter
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import java.security.Security
-import java.util.Base64
 import java.util.UUID
+import javax.crypto.SecretKeyFactory
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -33,15 +33,27 @@ import org.junit.runner.RunWith
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.generators.SCrypt
 import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil
 import org.bouncycastle.openssl.PKCS8Generator
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter
 import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8EncryptorBuilder
 import org.bouncycastle.util.io.pem.PemObject
+import org.bouncycastle.util.io.pem.PemWriter
+import org.bouncycastle.jcajce.spec.ScryptKeySpec
 import net.schmizz.sshj.common.Buffer
 
 @RunWith(AndroidJUnit4::class)
 class SftpHostTrustInstrumentedTest {
+    @Test
+    fun privateKeyProviderSupportsScryptDerivation() {
+        val password = "fixture-pass"
+        val salt = ByteArray(16) { it.toByte() }
+        val actual = SecretKeyFactory.getInstance("SCRYPT", sftpEd25519Provider)
+            .generateSecret(ScryptKeySpec(password.toCharArray(), salt, 16, 1, 1, 128)).encoded
+        assertArrayEquals(SCrypt.generate(password.toByteArray(), salt, 16, 1, 1, 16), actual)
+    }
+
     @Test
     fun ed25519SignatureRejectsChangedMessages() {
         val providers = Security.getProviders().toList()
@@ -99,9 +111,9 @@ class SftpHostTrustInstrumentedTest {
         try {
             assertEquals(NetworkAvailability.Available, fs.probeBlocking(source, credentials).availability)
             val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-            val key = "-----BEGIN PRIVATE KEY-----\n" +
-                Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte())).encodeToString(pair.private.encoded) +
-                "\n-----END PRIVATE KEY-----\n"
+            val key = StringWriter().also { output ->
+                PemWriter(output).use { it.writeObject(PemObject("PRIVATE KEY", pair.private.encoded)) }
+            }.toString()
             val keyCredentials = NetworkCredentials("test", "", privateKey = key)
             assertEquals(NetworkAvailability.Available, fs.probeBlocking(source, keyCredentials).availability)
             val encryptedKey = StringWriter().also { output ->
@@ -113,6 +125,17 @@ class SftpHostTrustInstrumentedTest {
             assertEquals(NetworkAvailability.Available, fs.probeBlocking(source, encryptedCredentials).availability)
             assertEquals(NetworkAvailability.AuthenticationRequired,
                 fs.probeBlocking(source, encryptedCredentials.copy(privateKeyPassphrase = "wrong")).availability)
+            for (algorithm in listOf(PKCS8Generator.AES_128_CBC, PKCS8Generator.AES_192_CBC,
+                PKCS8Generator.DES3_CBC, PKCS8Generator.SM4_CBC, PKCS8Generator.PBE_SHA1_3DES,
+                PKCS8Generator.PBE_SHA1_RC2_128, PKCS8Generator.PBE_SHA1_RC4_128)) {
+                val alternateKey = StringWriter().also { output ->
+                    val encryptor = JceOpenSSLPKCS8EncryptorBuilder(algorithm)
+                        .setProvider(BouncyCastleProvider()).setPassword("fixture-pass".toCharArray()).build()
+                    JcaPEMWriter(output).use { it.writeObject(PKCS8Generator(PrivateKeyInfo.getInstance(pair.private.encoded), encryptor)) }
+                }.toString()
+                assertEquals("Encrypted PKCS#8 algorithm $algorithm", NetworkAvailability.Available,
+                    fs.probeBlocking(source, encryptedCredentials.copy(privateKey = alternateKey)).availability)
+            }
             val opensshKey = StringWriter().also { output ->
                 val privateKey = Ed25519PrivateKeyParameters(SecureRandom())
                 JcaPEMWriter(output).use {

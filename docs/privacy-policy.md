@@ -13,7 +13,7 @@ Elovaire does not upload audio files, full file paths, playlists, search history
 
 ## Installation verification
 
-Elovaire checks the signing certificate of its own installation locally. The standalone release also asks Android whether one specifically identified app-modification tool package is visible in the current Android user profile. This is a narrow package check, not a scan of all installed apps. The check does not read other apps' files, collect device identifiers, or send an app inventory or the result to Droid Beauty. Android may limit package visibility, so a tool that is hidden, renamed, or installed in another profile may not be detected.
+Elovaire checks the signing certificate of its own installation locally. The standalone release also asks Android whether one specifically identified app-modification tool package is visible in the current Android user profile. This is a narrow package check, not a scan of all installed apps. A disabled tool can still be detected while it remains installed. The check does not read other apps' files, collect device identifiers, or send an app inventory or the result to Droid Beauty. Android may limit package visibility, so a tool that is hidden, renamed, or installed in another profile may not be detected.
 
 An installation that does not match the authorized signing identity is blocked. If the identified tool is detected, remove it and reopen Elovaire to try again. A temporary failure to verify the installation is shown separately. No account or internet connection is required for these local checks.
 

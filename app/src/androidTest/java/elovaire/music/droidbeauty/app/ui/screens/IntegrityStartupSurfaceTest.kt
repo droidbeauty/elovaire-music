@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -75,6 +77,36 @@ class IntegrityStartupSurfaceTest {
         val directory = requireNotNull(composeRule.activity.getExternalFilesDir(null))
         directory.resolve("integrity-warning.png").outputStream().use { output ->
             check(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output))
+        }
+    }
+
+    @Test
+    fun lightWarningFitsLandscapeWindow() {
+        val originalOrientation = composeRule.activity.requestedOrientation
+        try {
+            composeRule.activity.runOnUiThread {
+                composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            }
+            val copy = integrityWarningCopy(AppLanguage.English)
+            composeRule.setContent {
+                ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
+                    IntegrityStartupSurface(IntegrityDecision.DisallowedTool, AppLanguage.English) {
+                        Text("Allowed content")
+                    }
+                }
+            }
+            composeRule.onNodeWithText(copy.title).assertIsDisplayed()
+            composeRule.onNodeWithText(copy.detectedTool).assertIsDisplayed()
+            composeRule.onNodeWithText("Allowed content").assertDoesNotExist()
+            val directory = requireNotNull(composeRule.activity.getExternalFilesDir(null))
+            directory.resolve("integrity-warning-landscape-light.png").outputStream().use { output ->
+                check(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output))
+            }
+        } finally {
+            composeRule.activity.runOnUiThread { composeRule.activity.requestedOrientation = originalOrientation }
         }
     }
 }

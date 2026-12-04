@@ -413,6 +413,11 @@ internal class MediaLibraryCallbackRouter(
     private val accessGeneration: () -> Long?,
     private val awaitAdmission: (() -> ListenableFuture<Boolean>)? = null,
 ) : MediaLibrarySession.Callback {
+    private val connectionHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val connectionExecutor = Executor { command ->
+        if (android.os.Looper.myLooper() == connectionHandler.looper) command.run()
+        else if (!connectionHandler.post(command)) throw RejectedExecutionException("Player looper is unavailable")
+    }
     @Volatile
     private var delegate: MediaLibrarySession.Callback? = null
 
@@ -427,19 +432,6 @@ internal class MediaLibraryCallbackRouter(
         if (!MediaLibraryControllerPolicy.allows(controller)) {
             return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
         }
-        if (accessGeneration() == null) {
-            val admission = awaitAdmission?.invoke()
-                ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
-            return Futures.transformAsync(admission, { allowed ->
-                if (allowed == true) connectAllowed(session, controller)
-                else {
-                    // Media3 keeps trusted controllers connected even after rejection, with
-                    // no commands. Releasing the inert session prevents that connection.
-                    session.release()
-                    Futures.immediateFuture(MediaSession.ConnectionResult.reject())
-                }
-            }, MoreExecutors.directExecutor())
-        }
         return connectAllowed(session, controller)
     }
 
@@ -447,10 +439,33 @@ internal class MediaLibraryCallbackRouter(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): ListenableFuture<MediaSession.ConnectionResult> {
-        val generation = accessGeneration() ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
-        val result = delegate?.onConnectAsync(session, controller)
-            ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
-        return guardedResult(result, generation) { MediaSession.ConnectionResult.reject() }
+        val generation = accessGeneration()
+        val currentDelegate = delegate
+        if (generation == null || currentDelegate == null) return awaitConnectionAdmission(session, controller)
+        val result = currentDelegate.onConnectAsync(session, controller)
+        return Futures.transformAsync(result, { connection ->
+            if (accessGeneration() == generation) Futures.immediateFuture(connection)
+            else awaitConnectionAdmission(session, controller)
+        }, connectionExecutor)
+    }
+
+    private fun awaitConnectionAdmission(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaSession.ConnectionResult> {
+        val admission = awaitAdmission?.invoke() ?: run {
+            session.release()
+            return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+        }
+        return Futures.transformAsync(admission, { allowed ->
+            if (allowed == true && delegate != null) connectAllowed(session, controller)
+            else {
+                // Media3 keeps trusted controllers connected after rejection unless the
+                // session is released. No protected runtime is exposed on this path.
+                session.release()
+                Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+            }
+        }, connectionExecutor)
     }
 
     override fun onGetLibraryRoot(

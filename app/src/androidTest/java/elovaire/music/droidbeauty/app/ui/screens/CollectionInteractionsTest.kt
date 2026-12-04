@@ -112,6 +112,40 @@ class CollectionInteractionsTest {
     }
 
     @Test
+    fun recentlyAddedSearchRemainsUsableAfterScrollingInDarkTheme() {
+        verifyRecentlyAddedSearchAfterScrolling(ThemeMode.Dark, "recently-added-dark.png")
+    }
+
+    @Test
+    fun recentlyAddedSearchRemainsUsableAfterScrollingInLightTheme() {
+        verifyRecentlyAddedSearchAfterScrolling(ThemeMode.Light, "recently-added-light.png")
+    }
+
+    private fun verifyRecentlyAddedSearchAfterScrolling(theme: ThemeMode, screenshot: String) {
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(theme, TextSizePreset.Default) {
+                    Box(Modifier.fillMaxSize().testTag("collection_fixture")) {
+                        RecentlyAddedAlbumsScreen(
+                            albums = songs.map(::album), playlists = emptyList(), playlistSongsById = songs.associateBy(Song::id),
+                            favoriteSongIds = emptySet(), bottomPadding = 0.dp, onBack = {}, onAlbumSelected = { _, _ -> },
+                            onAddAlbumToQueue = {}, onAddAlbumToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                            onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                            onSetAlbumFavorite = { _, _ -> }, onDeleteAlbumFromDevice = {},
+                        )
+                    }
+                }
+            }
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        capture(screenshot)
+        rule.onNode(hasSetTextAction()).performTextInput("42")
+        rule.onNodeWithText("Album 42").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Clear search").performClick()
+        rule.onNodeWithText("60 albums").assertIsDisplayed()
+    }
+
+    @Test
     fun recentlyAddedSelectionUsesPolishPluralInPlaylistDialog() {
         rule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Polish) {

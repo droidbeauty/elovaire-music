@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.core.security
 
 import android.content.pm.PackageManager
+import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -9,6 +10,14 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class InstalledSigningIdentityDeviceTest {
+    @Test fun unexpectedApplicationIdentityIsRejected() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val mismatchedContext = object : ContextWrapper(context) {
+            override fun getPackageName(): String = "elovaire.security.fixture.other"
+        }
+        assertEquals(SigningIdentityPolicy.Result.Unauthorized, InstalledSigningIdentity(mismatchedContext).evaluate())
+    }
+
     @Suppress("DEPRECATION")
     @Test fun installedTestSignerIsAuthorizedOnlyByItsProvisionedPolicy() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

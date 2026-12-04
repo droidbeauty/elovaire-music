@@ -46,7 +46,8 @@ internal class KnownToolDetection(
     }
 
     internal companion object {
-        // Ping Identity's published Android detector identifies this exact package as Lucky Patcher.
+        // Reviewed 2026-12-04: Ping Identity identifies this exact package as Lucky Patcher;
+        // confidence is high for the package identity. No reliable signer fingerprint is pinned.
         // https://developer.pingidentity.com/reference/sdks/android/unified/api-reference-2-1-0/foundation/device/device-root/com.pingidentity.device.root.detector/-root-required-app-detector/index.html
         val PACKAGE_NAMES = listOf(BuildConfig.INTEGRITY_TOOL_PACKAGE)
     }

@@ -5,13 +5,13 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.StringReader
+import java.io.StringWriter
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.nio.CharBuffer
 import java.security.KeyFactory
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
-import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.sftp.FileAttributes
@@ -32,6 +32,8 @@ import org.bouncycastle.openssl.PEMParser
 import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8DecryptorProviderBuilder
 import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo
 import org.bouncycastle.util.io.pem.PemReader
+import org.bouncycastle.util.io.pem.PemObject
+import org.bouncycastle.util.io.pem.PemWriter
 
 /** Read-only SFTP; no size/mtime pair is treated as a strong media revision. */
 internal class SftpNetworkFileSystem : NetworkFileSystem {
@@ -181,9 +183,10 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
         } else {
             val passphrase = credentials.privateKeyPassphrase?.toCharArray()
             try {
-                val encryptedPkcs8 = key.trimStart().startsWith("-----BEGIN ENCRYPTED PRIVATE KEY-----")
+                val pemType = sftpPemType(key)
+                val encryptedPkcs8 = pemType == "ENCRYPTED PRIVATE KEY"
                 val usableKey = if (encryptedPkcs8) decryptSftpPkcs8(key, passphrase) else key
-                val opensshEd25519 = if (key.trimStart().startsWith("-----BEGIN OPENSSH PRIVATE KEY-----")) {
+                val opensshEd25519 = if (pemType == "OPENSSH PRIVATE KEY") {
                     loadOpenSshEd25519(key, passphrase)
                 } else null
                 val provider = opensshEd25519 ?: client.loadKeys(usableKey, null,
@@ -294,12 +297,19 @@ private fun decryptSftpPkcs8(key: String, passphrase: CharArray?): String {
         throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "Unable to decrypt SFTP key")
     }
     return try {
-        "-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte())).encodeToString(encoded) +
-            "\n-----END PRIVATE KEY-----\n"
+        sftpPrivateKeyPem(encoded)
     } finally {
         encoded.fill(0)
     }
 }
+
+private val SFTP_PEM_HEADER = Regex("^-----BEGIN ([A-Z0-9 ]+)-----")
+
+internal fun sftpPemType(key: String): String? = SFTP_PEM_HEADER.find(key.trimStart())?.groupValues?.get(1)
+
+internal fun sftpPrivateKeyPem(encoded: ByteArray): String = StringWriter().also { output ->
+    PemWriter(output).use { it.writeObject(PemObject("PRIVATE KEY", encoded)) }
+}.toString()
 
 private fun sameSftpObservation(first: FileAttributes, second: FileAttributes): Boolean =
     first.has(FileAttributes.Flag.MODE) && second.has(FileAttributes.Flag.MODE) && first.type == second.type &&

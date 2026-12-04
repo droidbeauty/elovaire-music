@@ -33,6 +33,8 @@ internal class PlaybackPlayerFactory(
     private val allowHighResolutionOutput: () -> Boolean = { true },
     private val repeatAwareStallDetection: Boolean = false,
 ) {
+    // Preserve the fallback failure and attach the original configuration failure.
+    @Suppress("TooGenericExceptionCaught")
     fun create(enableSignalProcessing: Boolean): ExoPlayer {
         return ElovaireTrace.section("playback_player_create") {
             try {

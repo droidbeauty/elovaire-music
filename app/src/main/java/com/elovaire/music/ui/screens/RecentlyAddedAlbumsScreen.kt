@@ -137,7 +137,6 @@ internal fun RecentlyAddedAlbumsScreen(
         label = "recently_added_selection_top_inset",
     )
     val searchBarAreaHeight = 96.dp
-    val searchBarFadeHeight = 10.dp
     val contentTopInset = detailTopBarOccupiedHeight() + selectionTopInset + searchBarAreaHeight
     val searchBarHazeState = rememberHazeState()
 
@@ -242,6 +241,18 @@ internal fun RecentlyAddedAlbumsScreen(
                 .height(searchBarAreaHeight),
             contentAlignment = Alignment.Center,
         ) {
+            val background = MaterialTheme.colorScheme.background
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to background,
+                            0.68f to background,
+                            1f to background.copy(alpha = 0f),
+                        ),
+                    ),
+            )
             Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 RecentlyAddedSearchControls(
@@ -253,19 +264,7 @@ internal fun RecentlyAddedAlbumsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp),
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(searchBarFadeHeight)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface,
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.2f),
-                                ),
-                            ),
-                        ),
-                )
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
         AnimatedVisibility(

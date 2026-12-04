@@ -9,6 +9,40 @@
 -dontwarn javax.el.**
 -dontwarn org.ietf.jgss.**
 
+# The private SFTP Bouncy Castle provider loads algorithm mappings and JCA service
+# implementations by name. Preserve the algorithms used for encrypted PKCS#8 and Ed25519.
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.digest.SHA1
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.digest.SHA1$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.AES
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.AES$Mappings { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.AES$ECB { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.AES$CBC* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.AES$AlgParams { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.AES$AlgParamGen { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.PBEPBKDF2
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.PBEPBKDF2$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.PBEPBKDF1
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.PBEPBKDF1$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.PBEPKCS12
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.PBEPKCS12$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.SCRYPT
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.SCRYPT$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.DES
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.DES$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.DESede
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.DESede$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.RC2
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.RC2$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.ARC4
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.ARC4$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.SM4
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.SM4$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.util.IvAlgorithmParameters { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.EdEC$Mappings { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.SignatureSpi$* { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$Ed25519 { public <init>(); }
+
 # jaudiotagger clones tag frame/data objects through public copy constructors.
 # R8 cannot see those reflective calls, so keep constructors while allowing normal obfuscation.
 -keepclassmembers,allowobfuscation class org.jaudiotagger.** {

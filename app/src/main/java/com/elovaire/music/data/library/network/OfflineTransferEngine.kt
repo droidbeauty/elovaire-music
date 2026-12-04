@@ -32,6 +32,8 @@ internal class OfflineTransferEngine(
 ) {
     init { require(freeSpaceReserveBytes >= 0L) }
 
+    // Preserve the original failure, including cancellation and fatal errors, across bookkeeping.
+    @Suppress("TooGenericExceptionCaught")
     suspend fun transfer(itemKey: String, requestId: String): OfflineTransferResult = withContext(ioDispatcher) {
         OfflineItemCoordination.withItem(itemKey) {
             // WorkManager and playback use the app process; after its death no old transfer

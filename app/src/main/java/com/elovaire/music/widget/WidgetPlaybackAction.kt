@@ -70,7 +70,10 @@ internal class WidgetPlaybackActionDispatcher(
     }
 }
 
-internal class Media3WidgetPlaybackCommandGateway(context: Context) : WidgetPlaybackCommandGateway {
+internal class Media3WidgetPlaybackCommandGateway(
+    context: Context,
+    private val admissionGeneration: Long,
+) : WidgetPlaybackCommandGateway {
     private val applicationContext = context.applicationContext
 
     override suspend fun dispatch(action: WidgetPlaybackAction) {
@@ -82,12 +85,15 @@ internal class Media3WidgetPlaybackCommandGateway(context: Context) : WidgetPlay
         val controller = awaitController(future)
         try {
             withContext(Dispatchers.Main.immediate) {
-                when (action) {
-                    WidgetPlaybackAction.TogglePlayback -> {
-                        if (controller.playWhenReady) controller.pause() else controller.play()
+                val app = applicationContext as ElovaireApp
+                app.integrityCoordinator.ifAllowed(admissionGeneration) {
+                    when (action) {
+                        WidgetPlaybackAction.TogglePlayback -> {
+                            if (controller.playWhenReady) controller.pause() else controller.play()
+                        }
+                        WidgetPlaybackAction.SkipPrevious -> controller.seekToPreviousMediaItem()
+                        WidgetPlaybackAction.SkipNext -> controller.seekToNextMediaItem()
                     }
-                    WidgetPlaybackAction.SkipPrevious -> controller.seekToPreviousMediaItem()
-                    WidgetPlaybackAction.SkipNext -> controller.seekToNextMediaItem()
                 }
             }
         } finally {
@@ -141,8 +147,9 @@ class WidgetPlaybackActionCallback : ActionCallback {
             elovaire.music.droidbeauty.app.core.security.IntegrityDecision.Allowed ||
             !app.integrityCoordinator.allowsAccess()
         ) return
+        val generation = app.integrityCoordinator.accessGeneration() ?: return
         val result = try {
-            WidgetPlaybackActionDispatcher(Media3WidgetPlaybackCommandGateway(context))
+            WidgetPlaybackActionDispatcher(Media3WidgetPlaybackCommandGateway(context, generation))
                 .dispatch(parameters[WIDGET_PLAYBACK_ACTION_PARAMETER])
         } catch (cancelled: CancellationException) {
             throw cancelled
