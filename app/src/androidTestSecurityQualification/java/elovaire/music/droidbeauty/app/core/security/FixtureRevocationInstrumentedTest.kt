@@ -7,7 +7,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.MainActivity
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,7 +29,7 @@ class FixtureRevocationInstrumentedTest {
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         composeRule.waitUntil(30_000) { app.integrityCoordinator.decision.value == IntegrityDecision.DisallowedTool }
-        assertFalse(delegate().isInitialized())
+        composeRule.waitUntil(30_000) { !delegate().isInitialized() }
 
         assertTrue(shell("pm uninstall --user 0 elovaire.music.securityfixture.tool").contains("Success"))
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)

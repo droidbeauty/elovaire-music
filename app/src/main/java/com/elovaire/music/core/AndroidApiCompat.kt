@@ -9,11 +9,14 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Parcelable
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import java.net.InetAddress
 
 internal object AndroidCapabilities {
     const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -51,6 +54,13 @@ internal fun Context.hasLocalNetworkPermission(): Boolean {
         AndroidCapabilities.LOCAL_NETWORK_PERMISSION,
     ) == PackageManager.PERMISSION_GRANTED
 }
+
+internal fun NsdManager.resolveServiceCompat(info: NsdServiceInfo, listener: NsdManager.ResolveListener) {
+    resolveService(info, listener)
+}
+
+internal fun NsdServiceInfo.hostAddressesCompat(): List<InetAddress> =
+    if (Build.VERSION.SDK_INT >= 34) hostAddresses else listOfNotNull(host)
 
 internal fun AudioManager.safeOutputDevices(): List<AudioDeviceInfo> {
     return runCatching {

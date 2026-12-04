@@ -13,17 +13,22 @@ import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.playback.library.MediaLibraryCallbackRouter
 import java.util.concurrent.atomic.AtomicBoolean
+import com.google.common.util.concurrent.ListenableFuture
 
 @OptIn(UnstableApi::class)
 internal class PlaybackSessionOwner(
     context: Context,
     initialPlayer: Player,
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    awaitAdmission: (() -> ListenableFuture<Boolean>)? = null,
 ) {
-    private val callbackRouter = MediaLibraryCallbackRouter {
-        (context.applicationContext as? elovaire.music.droidbeauty.app.ElovaireApp)
-            ?.integrityCoordinator?.accessGeneration()
-    }
+    private val callbackRouter = MediaLibraryCallbackRouter(
+        accessGeneration = {
+            (context.applicationContext as? elovaire.music.droidbeauty.app.ElovaireApp)
+                ?.integrityCoordinator?.accessGeneration()
+        },
+        awaitAdmission = awaitAdmission,
+    )
     private val session = MediaLibrarySession.Builder(context, initialPlayer, callbackRouter)
         .setId("elovaire_playback")
         .setSessionActivity(

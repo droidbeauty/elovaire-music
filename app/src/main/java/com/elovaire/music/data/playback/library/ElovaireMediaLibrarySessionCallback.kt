@@ -409,7 +409,10 @@ internal class MediaLibraryReadExecutor private constructor(
 }
 
 @OptIn(UnstableApi::class)
-internal class MediaLibraryCallbackRouter(private val accessGeneration: () -> Long?) : MediaLibrarySession.Callback {
+internal class MediaLibraryCallbackRouter(
+    private val accessGeneration: () -> Long?,
+    private val awaitAdmission: (() -> ListenableFuture<Boolean>)? = null,
+) : MediaLibrarySession.Callback {
     @Volatile
     private var delegate: MediaLibrarySession.Callback? = null
 
@@ -424,6 +427,26 @@ internal class MediaLibraryCallbackRouter(private val accessGeneration: () -> Lo
         if (!MediaLibraryControllerPolicy.allows(controller)) {
             return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
         }
+        if (accessGeneration() == null) {
+            val admission = awaitAdmission?.invoke()
+                ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+            return Futures.transformAsync(admission, { allowed ->
+                if (allowed == true) connectAllowed(session, controller)
+                else {
+                    // Media3 keeps trusted controllers connected even after rejection, with
+                    // no commands. Releasing the inert session prevents that connection.
+                    session.release()
+                    Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+                }
+            }, MoreExecutors.directExecutor())
+        }
+        return connectAllowed(session, controller)
+    }
+
+    private fun connectAllowed(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaSession.ConnectionResult> {
         val generation = accessGeneration() ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
         val result = delegate?.onConnectAsync(session, controller)
             ?: return Futures.immediateFuture(MediaSession.ConnectionResult.reject())

@@ -740,7 +740,12 @@ internal class PlaybackManager internal constructor(
         get() = sessionOwner.platformMediaSessionToken
     internal val mediaLibrarySession: MediaLibrarySession
         get() = sessionOwner.mediaLibrarySession
-    private val sessionOwner = PlaybackSessionOwner(context, commandGatewayPlayer, resourceTracker)
+    private val sessionOwner = (appContext as? elovaire.music.droidbeauty.app.ElovaireApp)
+        ?.claimPendingPlaybackSession(commandGatewayPlayer)
+        ?: PlaybackSessionOwner(
+            context, commandGatewayPlayer, resourceTracker,
+            (appContext as? elovaire.music.droidbeauty.app.ElovaireApp)?.let { it::awaitPlaybackAdmission },
+        )
     internal fun setMediaLibrarySessionCallback(callback: MediaLibrarySession.Callback) {
         sessionOwner.setMediaLibrarySessionCallback(callback)
     }

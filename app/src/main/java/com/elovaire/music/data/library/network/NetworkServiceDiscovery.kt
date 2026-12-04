@@ -6,6 +6,8 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
+import elovaire.music.droidbeauty.app.core.hostAddressesCompat
+import elovaire.music.droidbeauty.app.core.resolveServiceCompat
 import java.io.Closeable
 import java.io.IOException
 import java.net.Inet4Address
@@ -26,12 +28,10 @@ internal class NetworkServiceDiscovery(context: Context) {
     private val appContext = context.applicationContext
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    @Suppress("DEPRECATION")
     fun discover(protocol: NetworkLibraryProtocol): Flow<List<DiscoveredNetworkService>> =
         if (protocol == NetworkLibraryProtocol.Jellyfin) discoverJellyfinServices(appContext) else discoverNsd(protocol)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    @Suppress("DEPRECATION")
     private fun discoverNsd(protocol: NetworkLibraryProtocol): Flow<List<DiscoveredNetworkService>> = callbackFlow {
         if (!appContext.hasLocalNetworkPermission()) throw NetworkLocalNetworkPermissionException()
         val manager = appContext.getSystemService(NsdManager::class.java)
@@ -68,7 +68,7 @@ internal class NetworkServiceDiscovery(context: Context) {
                 }
                 resolving = listener
                 val startedOrClosed = resolveNetworkDiscovery(
-                    start = { manager.resolveService(info, listener) },
+                    start = { manager.resolveServiceCompat(info, listener) },
                     close = { failure -> resolving = null; close(failure) },
                 )
                 if (startedOrClosed) return
@@ -201,11 +201,10 @@ private fun stopDiscovery(manager: NsdManager, listener: NsdManager.DiscoveryLis
     try { multicast?.release() } catch (_: IllegalStateException) { } catch (_: SecurityException) { }
 }
 
-@Suppress("DEPRECATION")
 internal fun discoveredNetworkService(protocol: NetworkLibraryProtocol, info: NsdServiceInfo): DiscoveredNetworkService? {
     val name = info.serviceName?.trim()?.takeIf { it.isNotEmpty() && it.length <= 255 && it.none(Char::isUnsafeDiscoveryCharacter) } ?: return null
     val port = info.port.takeIf { it in 1..65535 } ?: return null
-    val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
+    val addresses = info.hostAddressesCompat()
     val address = addresses.firstOrNull { it is Inet4Address && it.isUsableDiscoveryAddress() }
         ?: addresses.firstOrNull { it is Inet6Address && !it.isLinkLocalAddress && it.isUsableDiscoveryAddress() }
         ?: return null

@@ -19,6 +19,7 @@ import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.playback.library.MediaLibraryControllerPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -128,6 +129,7 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        (application as ElovaireApp).discardPendingPlaybackSession()
         if (removeForegroundNotificationOnDestroy) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
@@ -150,13 +152,18 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
     ): MediaLibrarySession? {
         if (!MediaLibraryControllerPolicy.allows(controllerInfo)) return null
         val app = application as ElovaireApp
-        if (!app.integrityCoordinator.allowsAccess()) {
-            app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
-            return null
-        }
+        val decision = app.integrityCoordinator.decision.value
+        if (decision == IntegrityDecision.Checking) return sessionWhileChecking(app)
+        if (decision != IntegrityDecision.Allowed) return null
         return app.integrityCoordinator.ifAllowed {
             app.container.also { it.startPlayback() }.playbackRuntime.mediaLibrarySession
-        }
+        } ?: if (app.integrityCoordinator.decision.value == IntegrityDecision.Checking) sessionWhileChecking(app) else null
+    }
+
+    private fun sessionWhileChecking(app: ElovaireApp): MediaLibrarySession {
+        app.integrityScope.launch { app.integrityCoordinator.ensureEvaluated() }
+        return app.existingContainer()?.playbackRuntime?.mediaLibrarySession
+            ?: app.inertPlaybackSession().mediaLibrarySession
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
