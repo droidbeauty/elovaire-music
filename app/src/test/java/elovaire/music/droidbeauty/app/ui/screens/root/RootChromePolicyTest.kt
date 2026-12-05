@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.geometry.Rect
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
@@ -12,6 +13,22 @@ import org.junit.Test
 
 class RootChromePolicyTest {
     @Test
+    fun detailPanesUseWindowRelativeFoldAndExcludeRoundingMargin() {
+        val density = Density(2f)
+        val bounds = Rect(100f, 50f, 2100f, 1650f)
+        val hinge = Rect(900f, 50f, 940f, 1650f)
+        val ltr = detailPaneLayout(1000.dp, 800.dp, bounds, hinge, true, false, density)!!
+        val rtl = detailPaneLayout(1000.dp, 800.dp, bounds, hinge, true, true, density)!!
+        assertEquals(399.dp, ltr.summaryWidth)
+        assertEquals(579.dp, rtl.summaryWidth)
+        assertEquals(22.dp, ltr.gap)
+        assertNull(detailPaneLayout(1000.dp, 800.dp, bounds, Rect(400f, 50f, 440f, 1650f), true, false, density))
+        assertNull(detailPaneLayout(839.dp, 800.dp, bounds, hinge, false, false, density))
+        assertNull(detailPaneLayout(840.dp, 479.dp, bounds, null, false, false, density))
+        assertEquals(352.8f, detailPaneLayout(840.dp, 480.dp, bounds, null, false, false, density)!!.summaryWidth.value, 0.001f)
+    }
+
+    @Test
     fun narrowFoldUsesWindowRelativeSafePaneAndRespectsDirection() {
         val bounds = Rect(100f, 50f, 600f, 850f)
         val hinge = Rect(345f, 50f, 355f, 850f)
@@ -20,6 +37,12 @@ class RootChromePolicyTest {
         assertNull(narrowSeparatingFoldPane(bounds, hinge, false, 300f, false))
         assertNull(narrowSeparatingFoldPane(bounds, hinge, true, 200f, false))
         assertNull(narrowSeparatingFoldPane(bounds, Rect(700f, 50f, 710f, 850f), true, 300f, false))
+        val railBounds = Rect(0f, 0f, 700f, 800f)
+        val railHinge = Rect(310f, 0f, 320f, 800f)
+        assertNull(narrowSeparatingFoldPane(railBounds, railHinge, true, 300f, false))
+        assertEquals(320f to 380f, narrowSeparatingFoldPane(railBounds, railHinge, true, 300f, false, 80f))
+        val rtlHinge = Rect(380f, 0f, 390f, 800f)
+        assertEquals(0f to 380f, narrowSeparatingFoldPane(railBounds, rtlHinge, true, 300f, true, 80f))
     }
 
     @Test

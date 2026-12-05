@@ -36,6 +36,20 @@ class BenchmarkRegressionPolicyTest {
     }
 
     @Test
+    fun incompleteDeviceIdentityCannotEstablishBenchmarkCompatibility() {
+        listOf(
+            "iterations=5",
+            "fingerprint=build-a",
+            "model=Pixel",
+            "fingerprint=|model=Pixel",
+            "fingerprint=null|model=Pixel",
+            "fingerprint=build-a|model=unknown",
+        ).forEach { signature ->
+            assertFalse("incomplete identity must be rejected: $signature", benchmarkEnvironmentsCompatible(signature, signature))
+        }
+    }
+
+    @Test
     fun signedFrameOverrunHandlesNegativeHealthyMargins() {
         assertEquals(
             BenchmarkRegressionClassification.PASS,

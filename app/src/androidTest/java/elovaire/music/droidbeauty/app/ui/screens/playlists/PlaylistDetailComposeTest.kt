@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens.playlists
 
 import android.net.Uri
+import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -17,16 +18,34 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.screens.PlaylistDetailScreen
+import elovaire.music.droidbeauty.app.ui.screens.LocalRootWindowHinges
+import elovaire.music.droidbeauty.app.ui.screens.RootWindowHinges
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +54,94 @@ import org.junit.runner.RunWith
 class PlaylistDetailComposeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun longPlaylistKeepsVisibleSongWhenFoldingAndUnfolding() {
+        val folded = mutableStateOf(false)
+        val songs = (1L..40L).map(::testSong)
+        val playlist = Playlist(81L, "Long playlist", songs.map { it.id })
+        composeRule.setContent {
+            val density = LocalDensity.current
+            val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
+            CompositionLocalProvider(
+                LocalRootWindowHinges provides if (folded.value) RootWindowHinges() else RootWindowHinges(book = hinge, bookSeparating = true),
+            ) {
+                MaterialTheme {
+                    Box(Modifier.width(if (folded.value) 600.dp else 840.dp).height(800.dp)) {
+                        PlaylistDetailScreen(
+                            playlist = playlist, librarySongs = songs, songsById = songs.associateBy { it.id },
+                            favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
+                            bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
+                            onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
+                            onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.Success(playlist.id)) },
+                            onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(playlist.id)) },
+                            onToggleFavorite = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("playlist_detail_songs").performScrollToKey("20:0")
+        composeRule.onNodeWithText("Song 20").assertIsDisplayed()
+        val initialTop = composeRule.onNodeWithText("Song 20").getUnclippedBoundsInRoot().top.value
+        composeRule.runOnIdle { folded.value = true }
+        composeRule.onNodeWithText("Song 20").assertIsDisplayed()
+        val foldedTop = composeRule.onNodeWithText("Song 20").getUnclippedBoundsInRoot().top.value
+        assertTrue("Song anchor shifted while folding: $initialTop -> $foldedTop", kotlin.math.abs(initialTop - foldedTop) < 5f)
+        composeRule.runOnIdle { folded.value = false }
+        composeRule.onNodeWithText("Song 20").assertIsDisplayed()
+        val unfoldedTop = composeRule.onNodeWithText("Song 20").getUnclippedBoundsInRoot().top.value
+        assertTrue("Song anchor shifted while unfolding: $foldedTop -> $unfoldedTop", kotlin.math.abs(foldedTop - unfoldedTop) < 5f)
+    }
+
+    @Test
+    fun bookPostureKeepsPlaylistAndSongsInSafePanesAndPreservesEditMode() {
+        val song = testSong(1L)
+        val rtl = mutableStateOf(false)
+        val folded = mutableStateOf(false)
+        var selected: Int? = null
+        composeRule.setContent {
+            val density = LocalDensity.current
+            val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalRootWindowHinges provides if (folded.value) RootWindowHinges() else RootWindowHinges(book = hinge, bookSeparating = true),
+            ) {
+                MaterialTheme {
+                    Box(Modifier.width(if (folded.value) 600.dp else 840.dp).height(800.dp)) {
+                        PlaylistDetailScreen(
+                            playlist = Playlist(42L, "Foldable playlist", listOf(song.id)),
+                            librarySongs = listOf(song), songsById = mapOf(song.id to song),
+                            favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
+                            bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
+                            onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, index -> selected = index },
+                            onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.Success(42L)) },
+                            onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
+                            onToggleFavorite = {},
+                        )
+                    }
+                }
+            }
+        }
+        val summary = composeRule.onNodeWithTag("playlist_detail_summary").getUnclippedBoundsInRoot()
+        val songs = composeRule.onNodeWithTag("playlist_detail_songs").getUnclippedBoundsInRoot()
+        assertTrue("Summary overlaps hinge: $summary", summary.right.value <= 420f)
+        assertTrue("Songs overlap hinge: $songs", songs.left.value >= 430f)
+        composeRule.activity.cacheDir.resolve("playlist-book-layout.png").outputStream().use {
+            assertTrue(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        composeRule.onNodeWithText("Song 1").performClick()
+        composeRule.runOnIdle { assertEquals(0, selected) }
+        composeRule.onNodeWithContentDescription("Edit playlist").performClick()
+        composeRule.runOnIdle { folded.value = true }
+        composeRule.onNodeWithContentDescription("Save playlist changes").assertIsDisplayed()
+        composeRule.runOnIdle { folded.value = false; rtl.value = true }
+        val rtlSummary = composeRule.onNodeWithTag("playlist_detail_summary").getUnclippedBoundsInRoot()
+        val rtlSongs = composeRule.onNodeWithTag("playlist_detail_songs").getUnclippedBoundsInRoot()
+        assertTrue("RTL summary overlaps hinge: $rtlSummary", rtlSummary.left.value >= 430f)
+        assertTrue("RTL songs overlap hinge: $rtlSongs", rtlSongs.right.value <= 420f)
+        composeRule.onNodeWithContentDescription("Save playlist changes").assertIsDisplayed()
+    }
 
     @Test
     fun repeatedSongsRenderAndRemainInTheSavedOrder() {

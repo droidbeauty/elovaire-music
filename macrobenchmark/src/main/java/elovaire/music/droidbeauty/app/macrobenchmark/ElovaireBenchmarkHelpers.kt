@@ -27,6 +27,12 @@ internal fun MacrobenchmarkScope.waitForAppVisible() {
     acceptFirstLaunchStoragePermissionIfVisible()
 }
 
+internal fun MacrobenchmarkScope.waitForHomeNavigation() {
+    check(uiDevice.wait(Until.hasObject(topLevelSelector("Home")), 30_000)) {
+        "Home navigation did not become visible: $TARGET_PACKAGE"
+    }
+}
+
 private fun MacrobenchmarkScope.findSearchInput(): UiObject2? {
     return uiDevice.findObject(By.pkg(TARGET_PACKAGE).clazz("android.widget.EditText"))
         ?: uiDevice.findObject(By.res("search_query_input"))
@@ -299,6 +305,10 @@ internal fun MacrobenchmarkScope.searchJourney() {
     clickIfAvailable(By.desc("Clear search"))
     uiDevice.waitForIdle()
     pressHome()
+    check(uiDevice.wait(Until.gone(By.pkg(TARGET_PACKAGE)), CLICK_TIMEOUT_MS)) {
+        "App remained visible after returning to the launcher"
+    }
+    uiDevice.waitForIdle()
 }
 
 internal fun MacrobenchmarkScope.searchRapidInputJourney() {

@@ -6,9 +6,10 @@
       2. Edit the bullet points inside that release.
       3. Add newer releases above older ones.
     -->
-    <release version="3.3.1">
-        <item>UI tweaks for foldable devices</item>
-        <item>Further performance tweaks targeted for older devices</item>
-        <item>Bug fixes in search tab</item>
+    <release version="3.3.2">
+        <item>UI tweaks in NAS settings screen</item>
+        <item>Refined NAS playback buffer with adjustable range from 64MB up to 4GB in 128MB increments</item>
+        <item>General performance improvements</item>
+        <item>Bug fixes</item>
     </release>
 </changelog>

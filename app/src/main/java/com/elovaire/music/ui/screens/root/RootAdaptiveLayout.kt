@@ -52,10 +52,40 @@ internal data class FoldSafePopupPlacement(
     val containerModifier: Modifier,
     val cardModifier: Modifier,
     val ready: Boolean,
+    val verticallyPartitioned: Boolean,
 )
 
+internal data class DetailPaneLayout(val summaryWidth: Dp, val gap: Dp)
+
+internal fun detailPaneLayout(
+    width: Dp,
+    height: Dp,
+    bounds: Rect?,
+    hinge: Rect?,
+    separating: Boolean,
+    isRtl: Boolean,
+    density: Density,
+): DetailPaneLayout? {
+    val fold = hinge?.takeIf {
+        separating && bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
+            it.left > bounds.left && it.right < bounds.right
+    }
+    if (fold != null && bounds != null) {
+        val left = fold.left - bounds.left
+        val right = bounds.right - fold.right
+        val minimum = with(density) { 300.dp.toPx() }
+        if (left < minimum || right < minimum) return null
+        return with(density) {
+            DetailPaneLayout((if (isRtl) right else left).toDp() - 1.dp, fold.width.toDp() + 2.dp)
+        }
+    }
+    return if (width >= 840.dp && height >= 480.dp) {
+        DetailPaneLayout((width * 0.42f).coerceIn(320.dp, 420.dp), 20.dp)
+    } else null
+}
+
 @Composable
-internal fun rememberFoldSafePopupPlacement(maxWidth: Dp): FoldSafePopupPlacement {
+internal fun rememberFoldSafePopupPlacement(maxWidth: Dp, centerVertically: Boolean = false): FoldSafePopupPlacement {
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val density = LocalDensity.current
     val hinges = LocalRootWindowHinges.current
@@ -68,7 +98,10 @@ internal fun rememberFoldSafePopupPlacement(maxWidth: Dp): FoldSafePopupPlacemen
         bounds?.let { ((pane.first + pane.second) / 2f - it.center.x).roundToInt() }
     } ?: 0
     val verticalOffset = safeVertical?.let { pane ->
-        bounds?.let { (pane.second - it.bottom).roundToInt() }
+        bounds?.let {
+            if (centerVertically) ((pane.first + pane.second) / 2f - it.center.y).roundToInt()
+            else (pane.second - it.bottom).roundToInt()
+        }
     } ?: 0
     val widthModifier = safeHorizontal?.let { pane ->
         val widthPx = (pane.second - pane.first - with(density) { 2.dp.toPx() }).coerceAtLeast(0f)
@@ -82,6 +115,7 @@ internal fun rememberFoldSafePopupPlacement(maxWidth: Dp): FoldSafePopupPlacemen
         cardModifier = Modifier.absoluteOffset { IntOffset(horizontalOffset, verticalOffset) }
             .then(widthModifier).then(heightModifier),
         ready = (book == null && tabletop == null) || bounds != null,
+        verticallyPartitioned = safeVertical != null,
     )
 }
 
@@ -119,14 +153,17 @@ internal fun narrowSeparatingFoldPane(
     separating: Boolean,
     minimumPaneWidthPx: Float,
     isRtl: Boolean,
+    leadingInsetPx: Float = 0f,
 ): Pair<Float, Float>? {
     if (!separating || bounds == null || hinge == null) return null
     if (hinge.top >= bounds.bottom || hinge.bottom <= bounds.top) return null
     if (hinge.left <= bounds.left || hinge.right >= bounds.right) return null
     val leftWidth = hinge.left - bounds.left
     val rightWidth = bounds.right - hinge.right
-    if (leftWidth >= minimumPaneWidthPx && rightWidth >= minimumPaneWidthPx) return null
-    return if (leftWidth > rightWidth || (leftWidth == rightWidth && !isRtl)) {
+    val leftUsable = leftWidth - if (isRtl) 0f else leadingInsetPx.coerceAtLeast(0f)
+    val rightUsable = rightWidth - if (isRtl) leadingInsetPx.coerceAtLeast(0f) else 0f
+    if (leftUsable >= minimumPaneWidthPx && rightUsable >= minimumPaneWidthPx) return null
+    return if (leftUsable > rightUsable || (leftUsable == rightUsable && !isRtl)) {
         0f to leftWidth
     } else {
         (hinge.right - bounds.left) to rightWidth

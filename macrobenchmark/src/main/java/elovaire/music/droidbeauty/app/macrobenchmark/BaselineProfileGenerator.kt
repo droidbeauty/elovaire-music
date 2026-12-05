@@ -26,6 +26,7 @@ class BaselineProfileGenerator : BenchmarkFixtureOwner() {
             pressHome()
             startActivityAndWait()
             waitForAppVisible()
+            waitForHomeNavigation()
         }
     }
 

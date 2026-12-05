@@ -15,6 +15,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -54,6 +57,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -298,24 +304,12 @@ internal fun PlaylistDetailScreen(
         ) {
             val listState = rememberElovaireLazyListState(playlistState.id, "playlist_detail")
             val density = androidx.compose.ui.platform.LocalDensity.current
-            LazyColumn(
-                state = listState,
-                overscrollEffect = null,
-                userScrollEnabled = true,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .ensureSingleItemRubberBand(listState),
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap + editMenuTopInset,
-                    end = 20.dp,
-                    bottom = bottomPadding,
-                ),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            val summaryScrollState = rememberScrollState()
+            val hinges = LocalRootWindowHinges.current
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            var contentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            val playlistHeader: @Composable () -> Unit = {
+                    Column(modifier = Modifier.testTag("playlist_detail_summary"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val artworkWidth = (maxWidth * 0.38f) - 30.dp
                             Row(
@@ -397,8 +391,30 @@ internal fun PlaylistDetailScreen(
                                     !lookupFailed && detailState.missingSongIds.isEmpty())
                         }
                     }
-                }
-                if (playlistSongs.isNotEmpty()) {
+            }
+            BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { contentBounds = it.boundsInWindow() }) {
+                val paneLayout = detailPaneLayout(maxWidth, maxHeight, contentBounds, hinges?.book,
+                    hinges?.bookSeparating == true, rtl, density)
+                val playlistContent: @Composable (Boolean) -> Unit = { includeHeader ->
+            LazyColumn(
+                state = listState,
+                overscrollEffect = null,
+                userScrollEnabled = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("playlist_detail_songs")
+                    .navigationBarsPadding()
+                    .ensureSingleItemRubberBand(listState),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap + editMenuTopInset,
+                    end = 20.dp,
+                    bottom = bottomPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                if (includeHeader) item(key = "playlist_header") { playlistHeader() }
+                if (includeHeader && playlistSongs.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.size(18.dp))
                     }
@@ -534,6 +550,23 @@ internal fun PlaylistDetailScreen(
                             }
                         }
                     }
+                }
+            }
+                }
+                if (paneLayout != null) {
+                    Row(Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
+                                .verticalScroll(summaryScrollState)
+                                .padding(start = 20.dp, end = 20.dp,
+                                    top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap + editMenuTopInset,
+                                    bottom = bottomPadding),
+                        ) { playlistHeader() }
+                        Spacer(Modifier.width(paneLayout.gap))
+                        Box(Modifier.weight(1f).fillMaxHeight()) { playlistContent(false) }
+                    }
+                } else {
+                    playlistContent(true)
                 }
             }
 

@@ -5,16 +5,21 @@ import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextCol
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.smartplaylists.NumericOperator
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
@@ -119,22 +130,16 @@ internal fun SmartPlaylistDetailScreen(
         return
     }
     val listState = rememberElovaireLazyListState(playlist.id, "smart_playlist_detail")
+    val summaryScrollState = rememberScrollState()
     var showDeleteConfirm by rememberSaveable(playlist.id) { mutableStateOf(false) }
     BackHandler(enabled = showDeleteConfirm) { showDeleteConfirm = false }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyColumn(
-            state = listState,
-            overscrollEffect = null,
-            modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                top = detailTopBarOccupiedHeight() + ElovaireSpacing.albumHeaderTopGap,
-                end = 20.dp,
-                bottom = bottomPadding,
-            ),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            item {
+        val density = LocalDensity.current
+        val hinges = LocalRootWindowHinges.current
+        val rtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        var contentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val summary: @Composable () -> Unit = {
+            Box(Modifier.testTag("smart_playlist_summary")) {
                 SmartPlaylistDetailHeader(
                     playlist = playlist,
                     songs = result.songs,
@@ -143,7 +148,28 @@ internal fun SmartPlaylistDetailScreen(
                     onShuffle = { onPlay(playlist, result.songs, true) },
                 )
             }
-            item { Spacer(modifier = Modifier.size(18.dp)) }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { contentBounds = it.boundsInWindow() }) {
+        val paneLayout = detailPaneLayout(maxWidth, maxHeight, contentBounds, hinges?.book,
+            hinges?.bookSeparating == true, rtl, density)
+        val songPane: @Composable (Boolean) -> Unit = { includeHeader ->
+        Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            overscrollEffect = null,
+            modifier = Modifier.fillMaxSize().testTag("smart_playlist_songs").ensureSingleItemRubberBand(listState),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                top = detailTopBarOccupiedHeight() + ElovaireSpacing.albumHeaderTopGap,
+                end = 20.dp,
+                bottom = bottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            if (includeHeader) {
+                item(key = "smart_playlist_header") { summary() }
+                item(key = "smart_playlist_gap") { Spacer(modifier = Modifier.size(18.dp)) }
+            }
             if (result.songs.isEmpty()) {
                 item {
                     SmartPlaylistEmptyResult()
@@ -170,6 +196,29 @@ internal fun SmartPlaylistDetailScreen(
                 }
             }
         }
+        FastScrollbar(
+            state = listState,
+            topInset = detailTopBarOccupiedHeight() + ElovaireSpacing.detailCompactTopGap,
+            bottomInset = bottomPadding + 16.dp,
+        )
+        }
+        }
+        if (paneLayout != null) {
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
+                        .verticalScroll(summaryScrollState)
+                        .padding(start = 20.dp, end = 20.dp,
+                            top = detailTopBarOccupiedHeight() + ElovaireSpacing.albumHeaderTopGap,
+                            bottom = bottomPadding),
+                ) { summary() }
+                Spacer(Modifier.width(paneLayout.gap))
+                Box(Modifier.weight(1f).fillMaxHeight()) { songPane(false) }
+            }
+        } else {
+            songPane(true)
+        }
+        }
         SmartPlaylistDetailTopBar(
             playlist = playlist,
             songCountLabel = localizedCountLabel(result.songs.size, "song", language),
@@ -177,11 +226,6 @@ internal fun SmartPlaylistDetailScreen(
             onEdit = { onEdit(playlist) },
             onDelete = { showDeleteConfirm = true },
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        FastScrollbar(
-            state = listState,
-            topInset = detailTopBarOccupiedHeight() + ElovaireSpacing.detailCompactTopGap,
-            bottomInset = bottomPadding + 16.dp,
         )
         SimpleConfirmDialog(
             visible = showDeleteConfirm,
@@ -192,7 +236,6 @@ internal fun SmartPlaylistDetailScreen(
             onConfirm = {
                 showDeleteConfirm = false
                 onDelete(playlist.id)
-                onBack()
             },
         )
     }
@@ -661,19 +704,28 @@ private fun SimpleConfirmDialog(
         if (visible) mounted = true
     }
     if (!mounted) return
-    Dialog(onDismissRequest = onDismiss) {
+    val hinges = LocalRootWindowHinges.current
+    val useFoldPlacement = (hinges?.bookSeparating == true && hinges.book != null) || hinges?.tabletop != null
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = !useFoldPlacement,
+            decorFitsSystemWindows = !useFoldPlacement,
+        ),
+    ) {
+        val placement = rememberFoldSafePopupPlacement(maxWidth = 560.dp, centerVertically = true)
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (useFoldPlacement) placement.containerModifier else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             PopupCardMotionHost(
                 surfaceId = "playlists.delete_confirmation",
-                visible = visible,
+                visible = visible && (!useFoldPlacement || placement.ready),
                 onExitFinished = { if (!visible) mounted = false },
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = (if (useFoldPlacement) placement.cardModifier else Modifier).padding(horizontal = 20.dp),
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("smart_playlist_delete_dialog"),
                     shape = RoundedCornerShape(ElovaireRadii.card),
                     color = MaterialTheme.colorScheme.surface,
                 ) {

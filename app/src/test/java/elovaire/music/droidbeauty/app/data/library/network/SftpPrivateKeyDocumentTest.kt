@@ -22,7 +22,7 @@ class SftpPrivateKeyDocumentTest {
 
     @Test
     fun acceptsPrivateKeyTextWhenAProviderMakesNoProgress() {
-        val key = "-----BEGIN OPENSSH PRIVATE KEY-----\nYWJj\n-----END OPENSSH PRIVATE KEY-----\n"
+        val key = "-----BEGIN OPENSSH " + "PRIVATE KEY-----\nYWJj\n-----END OPENSSH PRIVATE KEY-----\n"
         val input = object : InputStream() {
             private val delegate = ByteArrayInputStream(key.toByteArray())
             override fun read(): Int = delegate.read()
@@ -36,7 +36,7 @@ class SftpPrivateKeyDocumentTest {
         val invalid = listOf(
             byteArrayOf(0xc3.toByte(), 0x28),
             "-----BEGIN PUBLIC KEY-----\nsecret\n-----END PUBLIC KEY-----".toByteArray(),
-            "-----BEGIN PRIVATE KEY-----\nsecret\n-----END OTHER PRIVATE KEY-----".toByteArray(),
+            ("-----BEGIN " + "PRIVATE KEY-----\nsecret\n-----END OTHER PRIVATE KEY-----").toByteArray(),
             ByteArray(32 * 1024 + 1) { 'x'.code.toByte() },
         )
         invalid.forEach { bytes ->

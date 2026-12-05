@@ -105,6 +105,33 @@ class BenchmarkRegressionEvaluatorTaskTest {
     }
 
     @Test
+    fun rejectsAnyResultWithoutCompleteDeviceIdentityEvenWhenAnotherIsCompatible() {
+        val baseline = temporaryFolder.newFolder("baseline")
+        val current = temporaryFolder.newFolder("current")
+        fun write(directory: File, name: String, context: Map<String, String>) {
+            val result = mapOf(
+                "context" to context,
+                "benchmarks" to listOf(mapOf("className" to "ExampleBenchmark", "name" to name,
+                    "metrics" to mapOf("timeToInitialDisplayMs" to mapOf("median" to 10.0)))),
+            )
+            File(directory, "$name.json").writeText(JsonOutput.toJson(result))
+        }
+        listOf(baseline, current).forEach { directory ->
+            write(directory, "valid", mapOf("model" to "test-device", "fingerprint" to "test-build"))
+            write(directory, "missing-device", mapOf("iterations" to "5"))
+        }
+        val project = ProjectBuilder.builder().withProjectDir(temporaryFolder.root).build()
+        val task = project.tasks.register("regression", BenchmarkRegressionEvaluatorTask::class.java).get()
+        task.baselineResultsDir.set(baseline)
+        task.currentResultsDir.set(current)
+        task.repositoryPath.set(temporaryFolder.root.absolutePath)
+        task.comparisonSummaryFile.set(File(temporaryFolder.root, "summary.json"))
+
+        val failure = assertThrows(IllegalStateException::class.java) { task.evaluate() }
+        assertTrue(failure.message.orEmpty().contains("device"))
+    }
+
+    @Test
     fun reportsChangedTraceWorkloadSeparatelyFromPerformanceRegression() {
         val baseline = temporaryFolder.newFolder("baseline")
         val current = temporaryFolder.newFolder("current")

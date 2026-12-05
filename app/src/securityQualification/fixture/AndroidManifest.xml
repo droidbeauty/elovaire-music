@@ -2,5 +2,6 @@
     package="elovaire.music.securityfixture.tool"
     android:versionCode="1"
     android:versionName="1">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37" />
     <application android:hasCode="false" android:label="Elovaire security test fixture" />
 </manifest>

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -9,13 +10,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -80,7 +87,13 @@ class FoldSafeUpdateDialogTest {
         assertTrue(rule.onNodeWithText(copy.later).getUnclippedBoundsInRoot().left.value >= 430f)
         rule.runOnIdle { rtl.value = false; mode.value = 2 }
         checkActions()
-        assertTrue(rule.onNodeWithText(copy.updateAvailable).getUnclippedBoundsInRoot().top.value >= 410f)
+        val headerBounds = rule.onNodeWithText(copy.updateAvailable, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Tabletop header must remain below the hinge: $headerBounds", headerBounds.top.value >= 410f)
+        rule.activity.cacheDir.resolve("adaptive-update-tabletop.png").outputStream().use {
+            assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.onNodeWithTag("update_changelog_list", useUnmergedTree = true).performTouchInput { swipeUp() }
+        rule.onNodeWithText("Change 8", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText(copy.later).performClick()
         rule.runOnIdle { assertEquals(1, controller.dismissed) }
     }

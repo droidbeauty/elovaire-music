@@ -829,10 +829,10 @@ private fun NetworkSourceEditorScreen(
     val probeResult = probeResults[sourceId]
     val canContinue = canContinueNetworkSource(name, server, path, protocol)
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
-    val canConfirm = canConfirmNetworkSource(canContinue,
-        password.isNotEmpty() || (protocol == NetworkLibraryProtocol.Sftp && sftpKey.key != null) ||
-            canReuseNetworkCredentials(source, protocol, server.trim(), username.trim()),
-        isChecking || jellyfinSelection.requesting || sftpKey.loading || sftpKey.failed, saveRequested)
+    val canConfirm = canConfirmNetworkSourceEditor(
+        canContinue, password, protocol, sftpKey, source, server, username,
+        isChecking, jellyfinSelection.requesting, saveRequested,
+    )
     val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
     val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
@@ -880,8 +880,7 @@ private fun NetworkSourceEditorScreen(
                     username = username.trim(),
                     credentialKey = credentialKey,
                 ).withSelectedServerLibrary(libraryId),
-                NetworkCredentials(username.trim(), if (selectedKey == null) password else "", domain.trim().ifBlank { null },
-                    privateKey = selectedKey, privateKeyPassphrase = password.takeIf { selectedKey != null && it.isNotEmpty() }),
+                networkSourceEditorCredentials(selectedKey, username, password, domain),
             )
         }
     }
@@ -963,7 +962,9 @@ private fun NetworkSourceEditorScreen(
                     serverModifier = Modifier.testTag("network_source_server"),
                     pathModifier = Modifier.testTag("network_source_path"),
                     passwordModifier = Modifier.testTag("network_source_password"),
-                    passwordEnabled = !saveRequested && !isChecking && !jellyfinSelection.requesting && !sftpKey.loading,
+                    passwordEnabled = canEditNetworkCredentials(
+                        saveRequested, isChecking, jellyfinSelection.requesting, sftpKey.loading,
+                    ),
                     sftpKeyEditor = if (protocol == NetworkLibraryProtocol.Sftp) SftpKeyEditorUi(
                         privateKeyLabel = sftpCopy.privateKey,
                         passphraseLabel = sftpCopy.passphrase,
@@ -1037,7 +1038,7 @@ private fun NetworkSourceEditorScreen(
             jellyfinSelection = jellyfinSelection,
             onDismissDiscovery = { showDiscovery = false },
             onDiscoverySelected = { service ->
-                if (name.isBlank()) name = service.name
+                name = name.ifBlank { service.name }
                 server = service.server
                 attemptedSave = false
                 showDiscovery = false
@@ -1046,6 +1047,45 @@ private fun NetworkSourceEditorScreen(
         )
     }
 }
+
+private fun canConfirmNetworkSourceEditor(
+    canContinue: Boolean,
+    password: String,
+    protocol: NetworkLibraryProtocol,
+    sftpKey: SftpKeySelectionState,
+    source: NetworkLibrarySource?,
+    server: String,
+    username: String,
+    isChecking: Boolean,
+    requesting: Boolean,
+    saveRequested: Boolean,
+): Boolean = canConfirmNetworkSource(
+    canContinue,
+    password.isNotEmpty() || (protocol == NetworkLibraryProtocol.Sftp && sftpKey.key != null) ||
+        canReuseNetworkCredentials(source, protocol, server.trim(), username.trim()),
+    isChecking || requesting || sftpKey.loading || sftpKey.failed,
+    saveRequested,
+)
+
+private fun networkSourceEditorCredentials(
+    selectedKey: String?,
+    username: String,
+    password: String,
+    domain: String,
+): NetworkCredentials {
+    return NetworkCredentials(
+        username.trim(), if (selectedKey == null) password else "", domain.trim().ifBlank { null },
+        privateKey = selectedKey,
+        privateKeyPassphrase = password.takeIf { selectedKey != null && it.isNotEmpty() },
+    )
+}
+
+private fun canEditNetworkCredentials(
+    saveRequested: Boolean,
+    isChecking: Boolean,
+    requesting: Boolean,
+    keyLoading: Boolean,
+): Boolean = !saveRequested && !isChecking && !requesting && !keyLoading
 
 private fun NetworkLibrarySource.withSelectedServerLibrary(libraryId: String?): NetworkLibrarySource =
     if (protocol == NetworkLibraryProtocol.Jellyfin) copy(serverLibraryId = libraryId) else this

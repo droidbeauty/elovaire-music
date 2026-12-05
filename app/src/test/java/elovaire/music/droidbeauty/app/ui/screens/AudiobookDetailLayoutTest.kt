@@ -18,9 +18,9 @@ class AudiobookDetailLayoutTest {
         val ltr = audiobookDetailLayout(bounds, hinges, false, density, 1000.dp, 800.dp)
         val rtl = audiobookDetailLayout(bounds, hinges, true, density, 1000.dp, 800.dp)
         assertTrue(ltr.wide)
-        assertEquals(400.dp, ltr.summaryWidth)
-        assertEquals(580.dp, rtl.summaryWidth)
-        assertEquals(20.dp, ltr.paneGap)
+        assertEquals(399.dp, ltr.summaryWidth)
+        assertEquals(579.dp, rtl.summaryWidth)
+        assertEquals(22.dp, ltr.paneGap)
     }
 
     @Test

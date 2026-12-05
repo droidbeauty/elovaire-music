@@ -48,6 +48,26 @@ class ServerSettingsScreenInstrumentedTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun cacheSliderUsesTheRequestedStepsAndRetainsLegacyValues() {
+        val actions = FakeServerSettings().apply { cacheSizeMiB.value = 1_000 }
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                    ServerSettingsScreen(actions, 0.dp, {})
+                }
+            }
+        }
+        assertEquals(1_000, actions.cacheSizeMiB.value)
+        val slider = rule.onNodeWithContentDescription("Cache size")
+        listOf(Triple(0f, 64, "64 MiB"), Triple(1f, 128, "128 MiB"),
+            Triple(2f, 256, "256 MiB"), Triple(32f, 4_096, "4 GiB")).forEach { (index, expected, label) ->
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(index) }
+            assertEquals(expected, actions.cacheSizeMiB.value)
+            rule.onNodeWithText(label).assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun cacheControlsUseTheSuppliedActionsAndConfirmClearing() {
         val actions = FakeServerSettings()
         var wentBack = false
@@ -62,7 +82,7 @@ class ServerSettingsScreenInstrumentedTest {
         saveScreenshot("server-settings-en.png")
         rule.onNodeWithContentDescription("Playback cache").performClick()
         assertEquals(false, actions.cacheEnabled.value)
-        rule.onNodeWithContentDescription("Cache size").performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
+        rule.onNodeWithContentDescription("Cache size").performSemanticsAction(SemanticsActions.SetProgress) { it(32f) }
         assertEquals(4096, actions.cacheSizeMiB.value)
         rule.onNode(hasText("Clear cache") and hasClickAction()).performScrollTo().performClick()
         rule.onNodeWithTag("clear_server_cache_explanation").assertIsDisplayed()

@@ -36,6 +36,7 @@ class AppStartupBenchmark : BenchmarkFixtureOwner() {
         ) {
             startActivityAndWait()
             waitForAppVisible()
+            waitForHomeNavigation()
         }
     }
 
@@ -55,6 +56,7 @@ class AppStartupBenchmark : BenchmarkFixtureOwner() {
         ) {
             startActivityAndWait()
             waitForAppVisible()
+            waitForHomeNavigation()
         }
     }
 
@@ -76,6 +78,7 @@ class AppStartupBenchmark : BenchmarkFixtureOwner() {
         ) {
             startActivityAndWait()
             waitForAppVisible()
+            waitForHomeNavigation()
         }
     }
 

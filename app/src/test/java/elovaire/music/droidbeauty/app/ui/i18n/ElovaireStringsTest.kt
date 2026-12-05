@@ -2431,19 +2431,19 @@ class ElovaireStringsTest {
             assertTrue("Missing audiobook context for $language", audiobookExtraCopy(language).speedSubtitle.contains(term))
         }
         assertTrue(audiobookExtraCopy(AppLanguage.Urdu).speedSubtitle.contains("قرأت"))
-        assertEquals("Numri maksimal i këngëve për përzierje", smartPlaylistSettingsCopy(AppLanguage.Albanian).maximumSongs)
-        val perMixTerms = mapOf(
-            AppLanguage.Finnish to "miksauksessa", AppLanguage.Romanian to "per mix",
-            AppLanguage.Polish to "w miksie", AppLanguage.German to "pro Mix",
-            AppLanguage.French to "par mix", AppLanguage.Spanish to "por mix",
-            AppLanguage.Italian to "per mix", AppLanguage.Portuguese to "por mix",
-            AppLanguage.Russian to "в миксе", AppLanguage.Ukrainian to "у міксі",
-            AppLanguage.Czech to "v mixu", AppLanguage.Slovak to "v mixe",
-            AppLanguage.Dutch to "per mix", AppLanguage.Swedish to "per mix",
-            AppLanguage.Danish to "pr. mix", AppLanguage.Norwegian to "per miks",
+        val playlistLengthLabels = mapOf(
+            AppLanguage.Albanian to "Gjatësia e listës së luajtjes",
+            AppLanguage.Finnish to "Soittolistan pituus", AppLanguage.Romanian to "Lungimea listei de redare",
+            AppLanguage.Polish to "Długość playlisty", AppLanguage.German to "Playlist-Länge",
+            AppLanguage.French to "Longueur de la playlist", AppLanguage.Spanish to "Longitud de la lista de reproducción",
+            AppLanguage.Italian to "Lunghezza playlist", AppLanguage.Portuguese to "Comprimento da playlist",
+            AppLanguage.Russian to "Длина плейлиста", AppLanguage.Ukrainian to "Довжина плейлиста",
+            AppLanguage.Czech to "Délka playlistu", AppLanguage.Slovak to "Dĺžka playlistu",
+            AppLanguage.Dutch to "Lengte van afspeellijst", AppLanguage.Swedish to "Spellistans längd",
+            AppLanguage.Danish to "Afspilningslistens længde", AppLanguage.Norwegian to "Spillelistens lengde",
         )
-        perMixTerms.forEach { (language, term) ->
-            assertTrue("Missing per-mix limit for $language", smartPlaylistSettingsCopy(language).maximumSongs.contains(term))
+        playlistLengthLabels.forEach { (language, label) ->
+            assertEquals("Incorrect playlist length label for $language", label, smartPlaylistSettingsCopy(language).maximumSongs)
         }
         assertEquals("Filtrowana zmiana częstotliwości próbkowania podczas odtwarzania", upscalerCopy(AppLanguage.Polish).subtitle)
         assertTrue(upscalerCopy(AppLanguage.Finnish).precisionSubtitle.contains("Kun asetus on pois päältä"))

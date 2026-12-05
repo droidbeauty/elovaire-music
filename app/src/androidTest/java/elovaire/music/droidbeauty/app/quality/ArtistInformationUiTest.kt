@@ -32,6 +32,18 @@ import elovaire.music.droidbeauty.app.ui.screens.ArtistDiscographyPopup
 import elovaire.music.droidbeauty.app.ui.screens.ArtistDetailScreen
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.LayoutDirection
+import elovaire.music.droidbeauty.app.ui.screens.LocalRootWindowHinges
+import elovaire.music.droidbeauty.app.ui.screens.RootWindowHinges
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -41,6 +53,65 @@ import org.junit.runner.RunWith
 class ArtistInformationUiTest {
     @get:Rule
     val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun artistDetailSeparatesArtworkAndMusicAcrossBookHinge() {
+        val display = rule.activity.resources.displayMetrics
+        val fixtureDensity = androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = rule.activity.resources.configuration.fontScale,
+        )
+        val rtl = mutableStateOf(false)
+        val folded = mutableStateOf(false)
+        val song = Song(
+            id = 1, title = "Example song", isExplicit = false, artist = "Example artist",
+            album = "Example album", releaseYear = 2020, genre = "Rock", audioFormat = "AAC",
+            audioQuality = null, fileName = "example.m4a", albumId = 1, durationMs = 120_000,
+            trackNumber = 1, discNumber = 1, dateAddedSeconds = 1, uri = Uri.EMPTY, artUri = null,
+        )
+        val album = Album(1, "Example album", "Example artist", null, 1, 120_000, listOf(song))
+        var selected: Long? = null
+        rule.setContent {
+            val density = fixtureDensity
+            val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
+            CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
+                LocalAppLanguage provides AppLanguage.English,
+                LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalRootWindowHinges provides if (folded.value) RootWindowHinges() else RootWindowHinges(book = hinge, bookSeparating = true),
+            ) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    Box(Modifier.width(if (folded.value) 600.dp else 840.dp).height(800.dp)) {
+                        ArtistDetailScreen(
+                            artistName = "Example artist", artistSongs = listOf(song), artistAlbums = listOf(album),
+                            artistBackdropState = ArtistBackdropState.Fallback(null, "example"),
+                            onOpenArtistInfo = {}, songPlayCounts = emptyMap(), favoriteSongIds = emptySet(),
+                            currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp, onBack = {},
+                            onSongSelected = { chosen, _ -> selected = chosen.id }, onPlayArtist = {},
+                            onShuffleArtist = {}, onAlbumSelected = { _, _ -> }, onToggleFavorite = {},
+                        )
+                    }
+                }
+            }
+        }
+        val hero = rule.onNodeWithTag("artist_detail_hero").getUnclippedBoundsInRoot()
+        val list = rule.onNodeWithTag("artist_detail_list").getUnclippedBoundsInRoot()
+        assertTrue("Artwork must stay left of the hinge: $hero", hero.right.value <= 420f)
+        assertTrue("Music must stay right of the hinge: $list", list.left.value >= 430f)
+        rule.onNodeWithText("Example song").performClick()
+        rule.runOnIdle { assertEquals(1L, selected) }
+        capture("artist-book-layout.png")
+        rule.runOnIdle { rtl.value = true }
+        val rtlHero = rule.onNodeWithTag("artist_detail_hero").getUnclippedBoundsInRoot()
+        val rtlList = rule.onNodeWithTag("artist_detail_list").getUnclippedBoundsInRoot()
+        assertTrue("RTL artwork must stay right of the hinge: $rtlHero", rtlHero.left.value >= 430f)
+        assertTrue("RTL music must stay left of the hinge: $rtlList", rtlList.right.value <= 420f)
+        rule.onNodeWithText("Example song").assertIsDisplayed()
+        rule.runOnIdle { rtl.value = false; folded.value = true }
+        rule.onNodeWithTag("artist_detail_list").performScrollToKey("artist_information")
+        rule.runOnIdle { folded.value = false }
+        rule.onNodeWithText("Artist information").assertIsDisplayed()
+    }
 
     @Test
     fun artistPreviewShowsLibrarySectionsAndOpensInformation() {

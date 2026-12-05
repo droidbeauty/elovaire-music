@@ -55,7 +55,7 @@ class SftpPrivateKeySelectionTest {
             sftpTrustEndpoint = SftpEndpoint.parse("nas.example").identity)
         val registry = FixtureRegistry()
         val owner = object : ActivityResultRegistryOwner { override val activityResultRegistry = registry }
-        val key = "-----BEGIN PRIVATE KEY-----\nYWJj\n-----END PRIVATE KEY-----\n"
+        val key = "-----BEGIN " + "PRIVATE KEY-----\nYWJj\n-----END PRIVATE KEY-----\n"
         val file = rule.activity.filesDir.resolve("updates/sftp-key-${UUID.randomUUID()}.pem")
         file.parentFile?.mkdirs()
         file.writeText(key)

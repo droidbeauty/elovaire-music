@@ -558,28 +558,11 @@ internal fun AlbumScreen(
                 .hazeSource(selectionHazeState, zIndex = -1f)
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            val bounds = albumContentBounds
-            val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
-            val separatingHinge = hinge?.takeIf {
-                bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
-                    it.left > bounds.left && it.right < bounds.right
-            }
-            val hingePaneWidths = separatingHinge?.let {
-                val left = it.left - bounds!!.left
-                val right = bounds.right - it.right
-                val summary = if (isRtl) right else left
-                val tracks = if (isRtl) left else right
-                if (summary >= with(density) { 300.dp.toPx() } && tracks >= with(density) { 300.dp.toPx() }) {
-                    with(density) { if (isRtl) right.toDp() to left.toDp() else left.toDp() to right.toDp() }
-                } else null
-            }
-            val wideAlbumLayout = if (separatingHinge != null) {
-                hingePaneWidths != null
-            } else {
-                maxWidth >= 840.dp && maxHeight >= 480.dp
-            }
-            val headerWidth = hingePaneWidths?.first ?: (maxWidth * 0.42f).coerceIn(320.dp, 420.dp)
-            val paneGap = separatingHinge?.let { with(density) { it.width.toDp() } } ?: 20.dp
+            val paneLayout = detailPaneLayout(maxWidth, maxHeight, albumContentBounds, windowHinges?.book,
+                windowHinges?.bookSeparating == true, isRtl, density)
+            val wideAlbumLayout = paneLayout != null
+            val headerWidth = paneLayout?.summaryWidth ?: 0.dp
+            val paneGap = paneLayout?.gap ?: 0.dp
             val albumHeader: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),

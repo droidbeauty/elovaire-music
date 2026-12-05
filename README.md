@@ -66,6 +66,27 @@ Choose light, dark or system appearance, adjust text size and arrange the home s
   <img src="renders/8.png" alt="Equalizer, playlists and album library" width="100%">
 </p>
 
+## Audio format support
+
+Elovaire supports these audio formats. Bit depth and bitrate follow the source file; the app adds no bitrate cap. Some formats depend on an Android decoder being available on your device.
+
+| Format / codecs | Bit depth | Supported bitrate | Bit-perfect USB playback |
+| --- | --- | --- | :---: |
+| MP3 (`.mp3`) | N/A (lossy) | Source bitrate; decoder-dependent | ✅ |
+| M4A/M4B/MP4 audio: AAC, ALAC, MP3, Opus, AC-3, E-AC-3/JOC | Codec-dependent | Source bitrate; decoder-dependent | ✅ |
+| AAC (`.aac`, ADTS) | N/A (lossy) | Source bitrate; decoder-dependent | ✅ |
+| FLAC (`.flac`) | Source PCM depth | Source bitrate; decoder-dependent | ✅ |
+| WAV (`.wav`): PCM, G.711 A-law/μ-law | Source-defined | Source bitrate; decoder-dependent | ✅ |
+| Ogg/OGA: Vorbis | N/A (lossy) | Source bitrate; decoder-dependent | ✅ |
+| Ogg/OGA: Opus | N/A (lossy) | Source bitrate; decoder-dependent | ✅ |
+| Ogg/OGA: FLAC | Source PCM depth | Source bitrate; decoder-dependent | ✅ |
+| Opus (`.opus`) | N/A (lossy) | Source bitrate; decoder-dependent | ✅ |
+| AMR (`.amr`) | N/A (lossy) | Device-decoder dependent | ✅ |
+| 3GP audio (`.3gp`): AAC, AMR | Codec-dependent | Device-decoder dependent | ✅ |
+| Matroska audio (`.mka`): Vorbis, Opus, FLAC, MP3, AAC | Codec-dependent | Device-decoder dependent | ✅ |
+
+Bit-perfect USB playback requires Android 13 or later, a compatible USB DAC that reports direct support for the output format, and signal-processing effects turned off. Availability depends on the device and current audio route.
+
 ## Support
 
 Elovaire is an independent project for people who care about their music collection. It has no ads or subscriptions. If you enjoy using it, a tip helps support its continued development. Thank you for listening.

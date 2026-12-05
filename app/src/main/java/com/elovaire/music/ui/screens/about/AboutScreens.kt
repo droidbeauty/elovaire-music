@@ -444,11 +444,13 @@ internal fun UpdateAvailableDialog(
     val changes = remember(release.notes) { releaseNotesAsChanges(release.notes) }
     val language = LocalAppLanguage.current
     val copy = remember(language) { aboutUpdateCopy(language) }
+    val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 600.dp)
     BackHandler(onBack = controller::dismissAvailableUpdate)
     Box(
         modifier = Modifier
             .then(modifier)
             .fillMaxSize()
+            .then(popupPlacement.containerModifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -471,11 +473,11 @@ internal fun UpdateAvailableDialog(
         }
         PopupCardMotionHost(
             surfaceId = "root.update_dialog.card",
-            visible = visible,
+            visible = visible && popupPlacement.ready,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(0.5f),
+                .then(popupPlacement.cardModifier)
+                .fillMaxHeight(if (popupPlacement.verticallyPartitioned) 0.9f else 0.5f),
         ) {
             DynamicBackdropSurface(
                 modifier = Modifier
@@ -522,17 +524,18 @@ internal fun UpdateAvailableDialog(
                             )
                         }
                     }
-                    val visibleChangeCount = minOf(changes.size, 6).coerceAtLeast(1)
                     val changelogListState = rememberLazyListState()
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height((visibleChangeCount * 24 + (visibleChangeCount - 1) * 18).dp),
+                            .weight(1f),
                     ) {
                         LazyColumn(
                             state = changelogListState,
                             overscrollEffect = null,
-                            modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(changelogListState),
+                            modifier = Modifier.fillMaxSize()
+                                .testTag("update_changelog_list")
+                                .ensureSingleItemRubberBand(changelogListState),
                             contentPadding = PaddingValues.Zero,
                         ) {
                             item {
@@ -547,7 +550,6 @@ internal fun UpdateAvailableDialog(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
                     if (state.isDownloading || state.isInstalling) {
                         LinearProgressIndicator(
                             progress = { state.downloadProgress ?: 0f },

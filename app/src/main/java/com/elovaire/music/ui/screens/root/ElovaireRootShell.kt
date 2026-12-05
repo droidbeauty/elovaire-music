@@ -71,13 +71,6 @@ internal fun ElovaireRootShell(
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var rootBounds by remember { mutableStateOf<Rect?>(null) }
-    val singleFoldPane = narrowSeparatingFoldPane(
-        bounds = rootBounds,
-        hinge = hinges.book,
-        separating = hinges.bookSeparating,
-        minimumPaneWidthPx = with(density) { 300.dp.toPx() },
-        isRtl = isRtl,
-    )
     CompositionLocalProvider(
         LocalOverscrollFactory provides overscrollFactory,
         LocalSongMenuActions provides songMenuActions,
@@ -94,6 +87,15 @@ internal fun ElovaireRootShell(
                 .clipToBounds(),
         ) {
             val fullWindowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
+            val railWidth = if (useNavigationRail(chromeVisibility.showBottomNavigation, maxWidth, fullWindowSizeClass)) 80.dp else 0.dp
+            val singleFoldPane = narrowSeparatingFoldPane(
+                bounds = rootBounds,
+                hinge = hinges.book,
+                separating = hinges.bookSeparating,
+                minimumPaneWidthPx = with(density) { 300.dp.toPx() },
+                isRtl = isRtl,
+                leadingInsetPx = with(density) { railWidth.toPx() },
+            )
             CompositionLocalProvider(LocalRootWindowSizeClass provides fullWindowSizeClass) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().then(if (singleFoldPane != null) Modifier.layout { measurable, constraints ->

@@ -909,29 +909,9 @@ internal fun audiobookDetailLayout(
     maxWidth: Dp,
     maxHeight: Dp,
 ): AudiobookDetailLayout {
-    val bounds = contentBounds
-    val hinge = windowHinges?.book?.takeIf { windowHinges.bookSeparating }
-    val separatingHinge = hinge?.takeIf {
-        bounds != null && it.top < bounds.bottom && it.bottom > bounds.top &&
-            it.left > bounds.left && it.right < bounds.right
-    }
-    val hingePaneWidths = separatingHinge?.let {
-        val left = it.left - bounds!!.left
-        val right = bounds.right - it.right
-        val summary = if (isRtl) right else left
-        val chapters = if (isRtl) left else right
-        if (summary >= with(density) { 300.dp.toPx() } && chapters >= with(density) { 300.dp.toPx() }) {
-            with(density) { summary.toDp() to chapters.toDp() }
-        } else null
-    }
-    val wideBookLayout = if (separatingHinge != null) {
-        hingePaneWidths != null
-    } else {
-        maxWidth >= 840.dp && maxHeight >= 480.dp
-    }
-    val summaryWidth = hingePaneWidths?.first ?: (maxWidth * 0.42f).coerceIn(320.dp, 420.dp)
-    val paneGap = separatingHinge?.let { with(density) { it.width.toDp() } } ?: 20.dp
-    return AudiobookDetailLayout(wideBookLayout, summaryWidth, paneGap)
+    val paneLayout = detailPaneLayout(maxWidth, maxHeight, contentBounds, windowHinges?.book,
+        windowHinges?.bookSeparating == true, isRtl, density)
+    return AudiobookDetailLayout(paneLayout != null, paneLayout?.summaryWidth ?: 0.dp, paneLayout?.gap ?: 0.dp)
 }
 
 @Suppress("LongMethod")

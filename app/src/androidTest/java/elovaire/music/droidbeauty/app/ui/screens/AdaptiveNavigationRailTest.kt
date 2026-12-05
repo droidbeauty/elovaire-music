@@ -53,31 +53,70 @@ class AdaptiveNavigationRailTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun railSpaceIsConsideredBeforeChoosingFoldPanes() {
+        val display = rule.activity.resources.displayMetrics
+        val fixtureDensity = androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = rule.activity.resources.configuration.fontScale,
+        )
+        rule.setContent {
+            val density = fixtureDensity
+            val hinge = with(density) { Rect(310.dp.toPx(), 0f, 320.dp.toPx(), 800.dp.toPx()) }
+            CompositionLocalProvider(LocalDensity provides fixtureDensity, LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = true)) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    Box(Modifier.width(700.dp).height(800.dp)) {
+                        ElovaireRootShell(
+                            overscrollFactory = rememberElovaireOverscrollFactory(), songMenuActions = SongMenuActions(),
+                            chromeHazeState = remember { HazeState() },
+                            sharedBackIconPainter = remember { ColorPainter(Color.Transparent) },
+                            sharedTopMenuIconPainter = remember { ColorPainter(Color.Transparent) },
+                            appLanguage = AppLanguage.English,
+                            chromeVisibility = rootChromeVisibility(HOME_ROUTE, false, false, false, PlayerLayerState.Compact),
+                            sharedTopBarController = remember { SharedTopBarController() }, navHostBlur = 0.dp, navHostScrimAlpha = 0f,
+                            routeHost = { _, modifier -> Box(modifier.testTag("rail_safe_route")) },
+                            chromeHost = {}, overlayHost = {}, playerLayerHost = {},
+                        )
+                    }
+                }
+            }
+        }
+        val bounds = rule.onNodeWithTag("rail_safe_route").getUnclippedBoundsInRoot()
+        assertTrue("Content must use the pane clear of the hinge: $bounds", bounds.left.value >= 320f)
+    }
+
+    @Test
     fun narrowFoldKeepsRootChromeInSafePaneWithoutLosingDraft() {
+        val display = rule.activity.resources.displayMetrics
+        val fixtureDensity = androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = rule.activity.resources.configuration.fontScale,
+        )
         var separating by mutableStateOf(true)
         rule.setContent {
-            val density = LocalDensity.current
+            val density = fixtureDensity
             val hinge = with(density) { Rect(200.dp.toPx(), 0f, 210.dp.toPx(), 10_000.dp.toPx()) }
-            CompositionLocalProvider(LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = separating)) {
+            CompositionLocalProvider(LocalDensity provides fixtureDensity, LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = separating)) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
-                    ElovaireRootShell(
-                        overscrollFactory = rememberElovaireOverscrollFactory(), songMenuActions = SongMenuActions(),
-                        chromeHazeState = remember { HazeState() },
-                        sharedBackIconPainter = remember { ColorPainter(Color.Transparent) },
-                        sharedTopMenuIconPainter = remember { ColorPainter(Color.Transparent) },
-                        appLanguage = AppLanguage.English,
-                        chromeVisibility = rootChromeVisibility(HOME_ROUTE, false, false, false, PlayerLayerState.Compact),
-                        sharedTopBarController = remember { SharedTopBarController() }, navHostBlur = 0.dp, navHostScrimAlpha = 0f,
-                        routeHost = { _, modifier ->
-                            var draft by rememberSaveable { mutableStateOf("") }
-                            Box(modifier.testTag("safe_route")) {
-                                BasicTextField(draft, { draft = it }, Modifier.testTag("draft"))
-                            }
-                        },
-                        chromeHost = { Text("Chrome", Modifier.align(Alignment.TopEnd).testTag("safe_chrome")) },
-                        overlayHost = { Text("Overlay", Modifier.align(Alignment.BottomEnd).testTag("safe_overlay")) },
-                        playerLayerHost = {},
-                    )
+                    Box(Modifier.width(840.dp).height(800.dp)) {
+                        ElovaireRootShell(
+                            overscrollFactory = rememberElovaireOverscrollFactory(), songMenuActions = SongMenuActions(),
+                            chromeHazeState = remember { HazeState() },
+                            sharedBackIconPainter = remember { ColorPainter(Color.Transparent) },
+                            sharedTopMenuIconPainter = remember { ColorPainter(Color.Transparent) },
+                            appLanguage = AppLanguage.English,
+                            chromeVisibility = rootChromeVisibility(HOME_ROUTE, false, false, false, PlayerLayerState.Compact),
+                            sharedTopBarController = remember { SharedTopBarController() }, navHostBlur = 0.dp, navHostScrimAlpha = 0f,
+                            routeHost = { _, modifier ->
+                                var draft by rememberSaveable { mutableStateOf("") }
+                                Box(modifier.testTag("safe_route")) {
+                                    BasicTextField(draft, { draft = it }, Modifier.testTag("draft"))
+                                }
+                            },
+                            chromeHost = { Text("Chrome", Modifier.align(Alignment.TopEnd).testTag("safe_chrome")) },
+                            overlayHost = { Text("Overlay", Modifier.align(Alignment.BottomEnd).testTag("safe_overlay")) },
+                            playerLayerHost = {},
+                        )
+                    }
                 }
             }
         }

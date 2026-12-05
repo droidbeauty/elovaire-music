@@ -2514,9 +2514,33 @@ internal fun ArtistDetailScreen(
     val topSongs = remember(artistSongs, songPlayCounts) {
         topArtistSongs(artistSongs, songPlayCounts)
     }
+    val artistArtworkCandidates = remember(artistAlbums, artistSongs) {
+        (artistAlbums.map { it.artUri } + artistSongs.map { it.artUri }).filterNotNull().distinct()
+    }
+    val localArtwork = rememberAvailableArtworkUri(artistArtworkCandidates)
+    val artistHero: @Composable () -> Unit = {
+        ArtistHeroHeader(
+            artistName = normalizedArtist,
+            subtitle = buildArtistScreenSubtitle(artistSongs.size, artistAlbums.size, language),
+            backdropState = artistBackdropState,
+            localArtworkUri = localArtwork,
+            enabled = artistSongs.isNotEmpty(),
+            onPlay = { onPlayArtist(artistSongs) },
+            onShuffle = { onShuffleArtist(artistSongs) },
+        )
+    }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val listState = rememberElovaireLazyListState(normalizedArtist, "artist_detail")
+        val summaryScrollState = rememberScrollState()
+        val density = LocalDensity.current
+        val hinges = LocalRootWindowHinges.current
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        var contentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { contentBounds = it.boundsInWindow() }) {
+        val paneLayout = detailPaneLayout(maxWidth, maxHeight, contentBounds, hinges?.book,
+            hinges?.bookSeparating == true, rtl, density)
+        val artistSections: @Composable (Boolean) -> Unit = { includeHero ->
         LazyColumn(
             state = listState,
             overscrollEffect = null,
@@ -2525,31 +2549,14 @@ internal fun ArtistDetailScreen(
                 .testTag("artist_detail_list")
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                top = 0.dp,
+                top = if (includeHero) 0.dp else topBarOccupiedHeight() + 20.dp,
                 bottom = bottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            item("artist_hero") {
-                val artistArtworkCandidates = remember(artistAlbums, artistSongs) {
-                    (artistAlbums.map { it.artUri } + artistSongs.map { it.artUri }).filterNotNull().distinct()
-                }
-                ArtistHeroHeader(
-                    artistName = normalizedArtist,
-                    subtitle = buildArtistScreenSubtitle(
-                        songCount = artistSongs.size,
-                        albumCount = artistAlbums.size,
-                        language = LocalAppLanguage.current,
-                    ),
-                    backdropState = artistBackdropState,
-                    localArtworkUri = rememberAvailableArtworkUri(artistArtworkCandidates),
-                    enabled = artistSongs.isNotEmpty(),
-                    onPlay = { onPlayArtist(artistSongs) },
-                    onShuffle = { onShuffleArtist(artistSongs) },
-                )
-            }
+            if (includeHero) item("artist_hero") { artistHero() }
             if (topSongs.isNotEmpty()) {
-                item {
+                item(key = "artist_top_songs") {
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -2577,7 +2584,7 @@ internal fun ArtistDetailScreen(
             }
 
             if (artistAlbums.isNotEmpty()) {
-                item {
+                item(key = "artist_albums") {
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -2627,6 +2634,20 @@ internal fun ArtistDetailScreen(
                     }
                 }
             }
+        }
+        }
+        if (paneLayout != null) {
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
+                        .verticalScroll(summaryScrollState).padding(bottom = bottomPadding),
+                ) { artistHero() }
+                Spacer(Modifier.width(paneLayout.gap))
+                Box(Modifier.weight(1f).fillMaxHeight()) { artistSections(false) }
+            }
+        } else {
+            artistSections(true)
+        }
         }
 
         DetailListTopBar(
@@ -3003,6 +3024,7 @@ private fun ArtistHeroHeader(
         modifier = Modifier
             .fillMaxWidth()
             .height(356.dp)
+            .testTag("artist_detail_hero")
             .clip(
                 RoundedCornerShape(
                     bottomStart = ElovaireRadii.dialog,

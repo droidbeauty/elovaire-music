@@ -44,7 +44,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import elovaire.music.droidbeauty.app.core.ServerSettingsActions
+import elovaire.music.droidbeauty.app.data.settings.NetworkPlaybackCacheSizePolicy
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.appLocale
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
 import elovaire.music.droidbeauty.app.ui.i18n.serverSettingsCopy
@@ -55,6 +58,15 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import kotlin.math.roundToInt
 
+internal fun formatNetworkPlaybackCacheSize(sizeMiB: Int, language: AppLanguage): String {
+    val number = java.text.NumberFormat.getNumberInstance(language.appLocale()).apply {
+        maximumFractionDigits = 3
+        isGroupingUsed = false
+    }
+    return if (sizeMiB >= 1_024) "${number.format(sizeMiB / 1_024.0)} GiB"
+    else "${number.format(sizeMiB)} MiB"
+}
+
 @Composable
 internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding: Dp, onBack: () -> Unit) {
     val language = LocalAppLanguage.current
@@ -62,7 +74,8 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
     val folders = remember(language) { libraryFoldersCopy(language) }
     val enabled by actions.cacheEnabled.collectAsStateWithLifecycle()
     val sizeMiB by actions.cacheSizeMiB.collectAsStateWithLifecycle()
-    val sizes = remember(sizeMiB) { (listOf(64, 128, 256, 512, 1024, 2048, 4096) + sizeMiB).distinct().sorted() }
+    val sizes = NetworkPlaybackCacheSizePolicy.sliderValues
+    val selectedSizeIndex = remember(sizeMiB) { NetworkPlaybackCacheSizePolicy.sliderIndex(sizeMiB) }
     val listState = rememberElovaireLazyListState("server_settings")
     val context = LocalContext.current
     val navigationInset = navigationBarInsetDp()
@@ -87,18 +100,18 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                     SettingToggleRow(copy.cache, copy.cacheDescription, enabled, actions::setCacheEnabled,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val formattedSize = Formatter.formatShortFileSize(context, sizeMiB.toLong() * 1024L * 1024L)
+                        val formattedSize = remember(sizeMiB, language) { formatNetworkPlaybackCacheSize(sizeMiB, language) }
                         Text(copy.size, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface)
                         Text(formattedSize, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                        SteppedSlider(selectedIndex = sizes.indexOf(sizeMiB), stepCount = sizes.size,
+                        SteppedSlider(selectedIndex = selectedSizeIndex, stepCount = sizes.size,
                             onSelectedIndexChanged = { actions.setCacheSizeMiB(sizes[it]) },
                             mirrorTouchInRtl = true,
                             modifier = Modifier.semantics {
                                 contentDescription = copy.size
                                 stateDescription = formattedSize
-                                progressBarRangeInfo = ProgressBarRangeInfo(sizes.indexOf(sizeMiB).toFloat(),
+                                progressBarRangeInfo = ProgressBarRangeInfo(selectedSizeIndex.toFloat(),
                                     0f..sizes.lastIndex.toFloat(), sizes.size - 2)
                                 setProgress { value -> actions.setCacheSizeMiB(sizes[value.roundToInt().coerceIn(sizes.indices)]); true }
                             })

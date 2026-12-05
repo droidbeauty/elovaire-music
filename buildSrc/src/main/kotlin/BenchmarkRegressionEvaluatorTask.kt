@@ -70,6 +70,9 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
 
         val baselineSamples = baselineFiles.flatMap(::readSamples)
         val currentSamples = currentFiles.flatMap(::readSamples)
+        check((baselineSamples + currentSamples).all { benchmarkEnvironmentsCompatible(it.environment, it.environment) }) {
+            "Benchmark regression evaluation requires a model and build fingerprint for every device result."
+        }
         check(currentSamples.distinctBy { it.key to it.environment }.size == currentSamples.size) {
             "Benchmark regression evaluation found duplicate current samples; results are ambiguous."
         }
@@ -329,7 +332,15 @@ internal fun benchmarkEnvironmentSignature(value: Any?): String {
 }
 
 internal fun benchmarkEnvironmentsCompatible(current: String, baseline: String): Boolean {
-    return current.isNotBlank() && baseline.isNotBlank() && current == baseline
+    if (current.isBlank() || current != baseline) return false
+    val identity = current.split('|').mapNotNull { entry ->
+        val separator = entry.indexOf('=')
+        if (separator <= 0) null else entry.substring(0, separator).lowercase(Locale.US) to entry.substring(separator + 1).trim()
+    }
+    return listOf("model", "fingerprint").all { required ->
+        val value = identity.filter { it.first == required }.map { it.second }.distinct().singleOrNull()
+        !value.isNullOrBlank() && !value.equals("null", ignoreCase = true) && !value.equals("unknown", ignoreCase = true)
+    }
 }
 
 private fun collectBenchmarkEnvironment(value: Any?, entries: MutableList<String>) {
