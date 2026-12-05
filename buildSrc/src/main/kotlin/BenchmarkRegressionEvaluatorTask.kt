@@ -207,7 +207,11 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
         val parsed = runCatching { JsonSlurper().parse(file) }.getOrElse { failure ->
             error("Unable to parse benchmark result ${file.absolutePath}: ${failure.message}")
         }
-        val environment = benchmarkEnvironmentSignature(parsed)
+        val environment = if (parsed is Map<*, *> && parsed["benchmarks"] is List<*>) {
+            benchmarkEnvironmentSignature(parsed.filterKeys { it != "benchmarks" })
+        } else {
+            benchmarkEnvironmentSignature(parsed)
+        }
         val samples = mutableListOf<Sample>()
         collectSamples(parsed, file.nameWithoutExtension, "", environment, samples)
         check(samples.isNotEmpty()) {
@@ -268,7 +272,15 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
                 val identity = if (path == "benchmarks" && className != null && name != null) {
                     "${className.length}:$className:${name.length}:$name"
                 } else index.toString()
-                collectSamples(child, scenario, "$path[$identity]", environment, samples)
+                val childEnvironment = if (path == "benchmarks" && benchmark != null) {
+                    val metadata = benchmark.filterKeys { it !in setOf("metrics", "sampledMetrics", "profilerOutputs") }
+                    listOf(environment, benchmarkEnvironmentSignature(metadata))
+                        .filter(String::isNotBlank)
+                        .flatMap { it.split('|') }
+                        .sorted()
+                        .joinToString("|")
+                } else environment
+                collectSamples(child, scenario, "$path[$identity]", childEnvironment, samples)
             }
         }
     }

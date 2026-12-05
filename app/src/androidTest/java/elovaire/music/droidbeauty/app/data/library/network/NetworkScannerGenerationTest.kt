@@ -495,7 +495,12 @@ class NetworkScannerGenerationTest {
             val result = NetworkLibraryScanner(context, registry, inventory)
                 .scanWithStatus(listOf(source), forceRefresh = true, enrichMetadata = true)
             assertTrue(result.isComplete)
-            assertEquals(null, result.songs.single().artUri)
+            val artwork = requireNotNull(ServerArtworkUri.parse(requireNotNull(result.songs.single().artUri)))
+            assertTrue(artwork.embedded)
+            assertEquals("song.mp3", artwork.artworkId)
+            val cover = NetworkFileEntry("cover.jpg", false)
+            val cachedCover = context.filesDir.resolve("network_artwork_v1/${networkArtworkCacheKey(source, cover)}.jpg")
+            assertFalse(cachedCover.exists())
         } finally {
             registry.release()
             sources.remove(id)

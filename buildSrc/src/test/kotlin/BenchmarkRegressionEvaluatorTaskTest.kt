@@ -13,6 +13,38 @@ class BenchmarkRegressionEvaluatorTaskTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun scenarioIterationsRemainScopedWhenResultsAreSplitAcrossFiles() {
+        val baseline = temporaryFolder.newFolder("baseline")
+        val current = temporaryFolder.newFolder("current")
+        val context = mapOf("model" to "test-device", "fingerprint" to "test-build")
+        fun benchmark(name: String, iterations: Int) = mapOf(
+            "className" to "ExampleBenchmark",
+            "name" to name,
+            "repeatIterations" to iterations,
+            "metrics" to mapOf("timeToInitialDisplayMs" to mapOf("median" to 10.0)),
+        )
+        fun write(directory: File, file: String, benchmarks: List<Map<String, Any>>) {
+            File(directory, file).writeText(JsonOutput.toJson(mapOf("context" to context, "benchmarks" to benchmarks)))
+        }
+        write(baseline, "combined.json", listOf(benchmark("cold", 5), benchmark("warm", 7)))
+        write(current, "cold.json", listOf(benchmark("cold", 5)))
+        write(current, "warm.json", listOf(benchmark("warm", 7)))
+        val project = ProjectBuilder.builder().withProjectDir(temporaryFolder.root).build()
+        val task = project.tasks.register("regression", BenchmarkRegressionEvaluatorTask::class.java).get()
+        task.baselineResultsDir.set(baseline)
+        task.currentResultsDir.set(current)
+        task.repositoryPath.set(temporaryFolder.root.absolutePath)
+        task.comparisonSummaryFile.set(File(temporaryFolder.root, "summary.json"))
+
+        task.evaluate()
+
+        write(current, "cold.json", listOf(benchmark("cold", 7)))
+        write(current, "warm.json", listOf(benchmark("warm", 5)))
+        val failure = assertThrows(IllegalStateException::class.java) { task.evaluate() }
+        assertTrue(failure.message.orEmpty().contains("changed metric set"))
+    }
+
+    @Test
     fun rejectsRegressionInMacrobenchmarkMedian() {
         val baseline = temporaryFolder.newFolder("baseline")
         val current = temporaryFolder.newFolder("current")

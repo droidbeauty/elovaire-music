@@ -51,6 +51,7 @@ class AppServicesTlsNasFixtureInstrumentedTest {
     @Test fun collectionWorkerKeepsSharedPinsAndDoesNotDeleteNasFiles(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexTlsFixture") == "true")
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ElovaireApp
+        grantLocalNetworkPermission(app)
         val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         assumeTrue("Collection downloads require an unmetered connection", !connectivity.isActiveNetworkMetered)
         val id = UUID.randomUUID().toString()
@@ -104,6 +105,7 @@ class AppServicesTlsNasFixtureInstrumentedTest {
     @Test fun configuredSourceDownloadsThroughWorkerAndPreparesOffline(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexTlsFixture") == "true")
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ElovaireApp
+        grantLocalNetworkPermission(app)
         val cert = InstrumentationRegistry.getInstrumentation().context.assets.open("nas_fixture_cert.pem").use {
             CertificateFactory.getInstance("X.509").generateCertificate(it)
         }
@@ -173,6 +175,15 @@ class AppServicesTlsNasFixtureInstrumentedTest {
             withContext(Dispatchers.Main) { library.removeNetworkSource(source) }
             withTimeout(30_000) { library.networkSources.first { values -> values.none { it.id == id } } }
             database.close()
+        }
+    }
+
+    private fun grantLocalNetworkPermission(context: Context) {
+        if (!context.hasLocalNetworkPermission()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                context.packageName,
+                AndroidCapabilities.LOCAL_NETWORK_PERMISSION,
+            )
         }
     }
 

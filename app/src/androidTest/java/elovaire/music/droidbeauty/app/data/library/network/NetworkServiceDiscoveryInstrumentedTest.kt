@@ -7,6 +7,8 @@ import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.core.AndroidCapabilities
+import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
 import java.net.InetAddress
 import java.net.DatagramSocket
 import java.net.DatagramPacket
@@ -44,6 +46,7 @@ class NetworkServiceDiscoveryInstrumentedTest {
     @Test fun discoversJellyfinBroadcastAndStops(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexJellyfinDiscovery") == "true")
         val context = ApplicationProvider.getApplicationContext<Context>()
+        grantLocalNetworkPermission(context)
         val socket = DatagramSocket(7359).apply { soTimeout = 5000 }
         val server = launch(Dispatchers.IO) {
             val packet = DatagramPacket(ByteArray(256), 256)
@@ -91,6 +94,7 @@ class NetworkServiceDiscoveryInstrumentedTest {
     @Test fun discoversAndStopsARealNsdAdvertisement(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexNsdFixture") == "true")
         val context = ApplicationProvider.getApplicationContext<Context>()
+        grantLocalNetworkPermission(context)
         val manager = context.getSystemService(NsdManager::class.java)
         for ((protocol, serviceType, port) in listOf(
             Triple(NetworkLibraryProtocol.Smb, "_smb._tcp.", 1445),
@@ -131,6 +135,14 @@ class NetworkServiceDiscoveryInstrumentedTest {
             } finally {
                 if (!unregistered) manager.unregisterService(registration)
             }
+        }
+    }
+    private fun grantLocalNetworkPermission(context: Context) {
+        if (!context.hasLocalNetworkPermission()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                context.packageName,
+                AndroidCapabilities.LOCAL_NETWORK_PERMISSION,
+            )
         }
     }
 }

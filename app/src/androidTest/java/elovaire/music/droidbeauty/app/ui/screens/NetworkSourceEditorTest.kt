@@ -23,6 +23,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.core.AndroidCapabilities
+import elovaire.music.droidbeauty.app.core.hasLocalNetworkPermission
 import elovaire.music.droidbeauty.app.data.library.network.NetworkAvailability
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
@@ -43,6 +45,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NetworkSourceEditorTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    private fun grantDiscoveryPermissionUnlessTestingPermissionFlow() {
+        val arguments = InstrumentationRegistry.getArguments()
+        if (arguments.getString("codexPermissionPrompt") == "true" ||
+            arguments.getString("codexPermissionDenied") == "true"
+        ) return
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        if (!context.hasLocalNetworkPermission()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, AndroidCapabilities.LOCAL_NETWORK_PERMISSION)
+        }
+    }
 
     @Test
     fun editingJellyfinRetainsTheSelectedLibraryWithoutAskingForAFolder() {
@@ -131,6 +145,7 @@ class NetworkSourceEditorTest {
 
     @Test
     fun discoveryCanBeDismissedWithoutChangingTheSource() {
+        grantDiscoveryPermissionUnlessTestingPermissionFlow()
         val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
@@ -164,6 +179,7 @@ class NetworkSourceEditorTest {
 
     @Test
     fun discoveryDialogAndDraftSurviveRestoration() {
+        grantDiscoveryPermissionUnlessTestingPermissionFlow()
         val source = NetworkLibrarySource("fixture", "My NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "key")
         val restoration = StateRestorationTester(rule)
         restoration.setContent {
@@ -187,6 +203,7 @@ class NetworkSourceEditorTest {
     @Test
     fun discoveredServerCanBeSelectedInTheEditor() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexNsdFixture") == "true")
+        grantDiscoveryPermissionUnlessTestingPermissionFlow()
         val context = rule.activity.applicationContext
         val manager = context.getSystemService(android.net.nsd.NsdManager::class.java)
         val name = "Elovaire-Fixture-${java.util.UUID.randomUUID()}"

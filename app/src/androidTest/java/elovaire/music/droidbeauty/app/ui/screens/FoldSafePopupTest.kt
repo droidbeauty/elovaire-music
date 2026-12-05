@@ -50,11 +50,17 @@ class FoldSafePopupTest {
         val reader = object : ArtistDiscographyReader {
             override suspend fun discography(artistName: String): ArtistDiscographyResult = ArtistDiscographyResult.NotFound
         }
+        val display = rule.activity.resources.displayMetrics
+        val fixtureDensity = androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = rule.activity.resources.configuration.fontScale,
+        )
         rule.setContent {
-            val density = LocalDensity.current
+            val density = fixtureDensity
             val book = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
             val tabletop = with(density) { Rect(0f, 400.dp.toPx(), 840.dp.toPx(), 410.dp.toPx()) }
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalRootWindowHinges provides when (mode.value) {

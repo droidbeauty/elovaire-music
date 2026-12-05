@@ -96,14 +96,20 @@ class PlaylistDetailComposeTest {
 
     @Test
     fun bookPostureKeepsPlaylistAndSongsInSafePanesAndPreservesEditMode() {
+        val display = composeRule.activity.resources.displayMetrics
+        val fixtureDensity = androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = composeRule.activity.resources.configuration.fontScale,
+        )
         val song = testSong(1L)
         val rtl = mutableStateOf(false)
         val folded = mutableStateOf(false)
         var selected: Int? = null
         composeRule.setContent {
-            val density = LocalDensity.current
+            val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalRootWindowHinges provides if (folded.value) RootWindowHinges() else RootWindowHinges(book = hinge, bookSeparating = true),
             ) {

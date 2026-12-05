@@ -42,6 +42,12 @@ class AppServicesSmbNasFixtureInstrumentedTest {
     @Test fun prepare(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("codexSmbPhase") == "prepare")
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ElovaireApp
+        if (!app.hasLocalNetworkPermission()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                app.packageName,
+                AndroidCapabilities.LOCAL_NETWORK_PERMISSION,
+            )
+        }
         val container = withContext(Dispatchers.Main) { app.container.also { it.start() } }
         val library = container.libraryActionDependencies
         val db = ElovaireDatabase.create(app)

@@ -11,8 +11,9 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -50,12 +51,19 @@ class NetworkArtworkScopeInstrumentedTest {
             sources.upsert(source)
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
             val scanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, db.networkInventoryDao()))
-            assertNull(scanner.scanWithStatus(listOf(source), true, true).songs.single().artUri)
+            suspend fun assertOnlyEmbeddedFallback() {
+                val uri = requireNotNull(scanner.scanWithStatus(listOf(source), true, true).songs.single().artUri)
+                val reference = requireNotNull(ServerArtworkUri.parse(uri))
+                assertTrue(reference.embedded)
+                assertEquals("Music/song.flac", reference.artworkId)
+                assertTrue(directory.resolve("network_artwork_v1").listFiles().orEmpty().isEmpty())
+            }
+            assertOnlyEmbeddedFallback()
             servedTag = null
-            assertNull(scanner.scanWithStatus(listOf(source), true, true).songs.single().artUri)
+            assertOnlyEmbeddedFallback()
             servedTag = "\"old\""
             bytes = byteArrayOf(1, 2)
-            assertNull(scanner.scanWithStatus(listOf(source), true, true).songs.single().artUri)
+            assertOnlyEmbeddedFallback()
             bytes = byteArrayOf(1, 2, 3)
             val art = requireNotNull(scanner.scanWithStatus(listOf(source), true, true).songs.single().artUri)
             assertArrayEquals(byteArrayOf(1, 2, 3), File(requireNotNull(art.path)).readBytes())

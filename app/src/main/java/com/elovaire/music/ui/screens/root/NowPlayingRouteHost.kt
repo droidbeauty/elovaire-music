@@ -38,6 +38,7 @@ internal data class RootWindowHinges(
     val tabletop: androidx.compose.ui.geometry.Rect? = null,
     val book: androidx.compose.ui.geometry.Rect? = null,
     val bookSeparating: Boolean = false,
+    val ready: Boolean = true,
 )
 
 internal val LocalRootWindowHinges = compositionLocalOf<RootWindowHinges?> { null }
@@ -65,6 +66,7 @@ internal fun rememberWindowHinges(): RootWindowHinges {
     }
     val windowInfo by windowInfoFlow.collectAsStateWithLifecycle(initialValue = null)
     return rootWindowHinges(windowInfo?.displayFeatures?.filterIsInstance<FoldingFeature>().orEmpty())
+        .copy(ready = windowInfo != null || activity == null)
 }
 
 @Composable
@@ -97,7 +99,7 @@ internal fun NowPlayingRouteHost(
     val lyricsEditorUiState by viewModel.lyricsEditorUiState.collectAsStateWithLifecycle()
     val activeLyricsLineIndex = viewModel.activeLyricsLineIndex.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val (tabletopHinge, bookHinge, bookHingeSeparating) = LocalRootWindowHinges.current ?: rememberWindowHinges()
+    val (tabletopHinge, bookHinge, bookHingeSeparating, windowLayoutReady) = LocalRootWindowHinges.current ?: rememberWindowHinges()
     PerformanceScreenState("now_playing")
     PerformanceState(
         key = "interaction",
@@ -186,6 +188,7 @@ internal fun NowPlayingRouteHost(
             tabletopHinge = tabletopHinge,
             bookHinge = bookHinge,
             bookHingeSeparating = bookHingeSeparating,
+            windowLayoutReady = windowLayoutReady,
             modifier = modifier,
         )
     }

@@ -432,6 +432,7 @@ internal fun NowPlayingScreen(
     tabletopHinge: androidx.compose.ui.geometry.Rect? = null,
     bookHinge: androidx.compose.ui.geometry.Rect? = null,
     bookHingeSeparating: Boolean = true,
+    windowLayoutReady: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val liveCurrentSong = playerUiState.currentSong
@@ -608,8 +609,8 @@ internal fun NowPlayingScreen(
         paneWidth to paneWidth
     }
     var bookQueueInitialized by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(bookPaneWidths != null) {
-        if (bookPaneWidths != null && !bookQueueInitialized) {
+    LaunchedEffect(bookPaneWidths != null, windowLayoutReady) {
+        if (windowLayoutReady && bookPaneWidths != null && !bookQueueInitialized) {
             if (!showLyricsSheet) showQueueSheet = true
             bookQueueInitialized = true
         }

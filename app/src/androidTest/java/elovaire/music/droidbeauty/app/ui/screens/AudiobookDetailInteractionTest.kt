@@ -122,10 +122,16 @@ class AudiobookDetailInteractionTest {
             AudiobookPart(song, number)
         }
         val book = Audiobook("book", "Book Title", "Book Author", null, 2_000_000L, parts)
+        val display = rule.activity.resources.displayMetrics
+        val fixtureDensity = androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = rule.activity.resources.configuration.fontScale,
+        )
         rule.setContent {
-            val density = LocalDensity.current
+            val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 1000.dp.toPx()) }
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalRootWindowHinges provides if (bookMode.value) RootWindowHinges(book = hinge, bookSeparating = true) else RootWindowHinges(),

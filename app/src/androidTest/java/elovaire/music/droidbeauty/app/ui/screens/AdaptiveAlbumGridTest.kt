@@ -60,15 +60,25 @@ import org.junit.runner.RunWith
 class AdaptiveAlbumGridTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
+    private fun wideFixtureDensity(): androidx.compose.ui.unit.Density {
+        val display = rule.activity.resources.displayMetrics
+        return androidx.compose.ui.unit.Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = rule.activity.resources.configuration.fontScale,
+        )
+    }
+
     @Test
     fun dualSelectionActionsAvoidHingeAndRemainUsable() {
         val rtl = mutableStateOf(false)
         var firstClicks = 0
         var secondClicks = 0
+        val fixtureDensity = wideFixtureDensity()
         rule.setContent {
-            val density = LocalDensity.current
+            val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = true),
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
@@ -106,10 +116,12 @@ class AdaptiveAlbumGridTest {
                 discNumber = 1, dateAddedSeconds = 1L, uri = Uri.parse("content://album-test/$id"), artUri = null)
         }
         val album = Album(1L, "Album", "Artist", null, songs.size, 3_600_000L, songs)
+        val fixtureDensity = wideFixtureDensity()
         rule.setContent {
-            val density = LocalDensity.current
+            val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 1000.dp.toPx()) }
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalRootWindowSizeClass provides RootWindowSizeClass(RootWindowWidthClass.Expanded, RootWindowHeightClass.Expanded),
                 LocalRootWindowHinges provides if (book.value) RootWindowHinges(book = hinge, bookSeparating = true) else RootWindowHinges(),
@@ -176,8 +188,10 @@ class AdaptiveAlbumGridTest {
     fun gridReflowsWithinSameWidthClass() {
         val width = mutableStateOf(650.dp)
         val albums = (1L..8L).map { id -> Album(id, "Album $id", "Artist", null, 0, 0L, emptyList()) }
+        val fixtureDensity = wideFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalRootWindowSizeClass provides RootWindowSizeClass(RootWindowWidthClass.Medium, RootWindowHeightClass.Expanded),
             ) {
@@ -297,8 +311,10 @@ class AdaptiveAlbumGridTest {
     fun audiobookGridReflowsWithinSameWidthClass() {
         val width = mutableStateOf(650.dp)
         val books = (1..8).map { id -> Audiobook("book-$id", "Book $id", "Author", null, 0L, emptyList()) }
+        val fixtureDensity = wideFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalRootWindowSizeClass provides RootWindowSizeClass(RootWindowWidthClass.Medium, RootWindowHeightClass.Expanded),
             ) {
@@ -364,8 +380,10 @@ class AdaptiveAlbumGridTest {
     fun playlistGridReflowsWithinSameWidthClass() {
         val width = mutableStateOf(650.dp)
         val playlists = (1L..8L).map { id -> Playlist(id, "Playlist $id") }
+        val fixtureDensity = wideFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalRootWindowSizeClass provides RootWindowSizeClass(RootWindowWidthClass.Medium, RootWindowHeightClass.Expanded),
             ) {
@@ -399,8 +417,10 @@ class AdaptiveAlbumGridTest {
         val width = mutableStateOf(780.dp)
         val sizeClass = mutableStateOf(RootWindowWidthClass.Medium)
         val album = Album(1L, "Album", "Artist", null, 0, 0L, emptyList())
+        val fixtureDensity = wideFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalRootWindowSizeClass provides RootWindowSizeClass(sizeClass.value, RootWindowHeightClass.Expanded),
             ) {

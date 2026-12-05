@@ -3,6 +3,8 @@ package elovaire.music.droidbeauty.app.quality
 import androidx.compose.runtime.Composable
 import android.net.Uri
 import android.graphics.Bitmap
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -22,6 +24,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -72,13 +75,14 @@ import elovaire.music.droidbeauty.app.ui.screens.LyricsUiState
 import elovaire.music.droidbeauty.app.ui.screens.NowPlayingScreen
 import elovaire.music.droidbeauty.app.ui.screens.NowPlayingTransitionSnapshot
 import elovaire.music.droidbeauty.app.ui.screens.PlayerUiState
-import elovaire.music.droidbeauty.app.ui.screens.rememberTabletopHinge
-import elovaire.music.droidbeauty.app.ui.screens.rememberBookHinge
+import elovaire.music.droidbeauty.app.ui.screens.RootWindowHinges
+import elovaire.music.droidbeauty.app.ui.screens.rememberWindowHinges
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
@@ -171,13 +175,20 @@ class PlayerFoldLayoutInstrumentedTest {
             override suspend fun chapters(song: Song): List<AudiobookChapter> = emptyList()
         }
         val observedHinge = AtomicReference<Rect?>(null)
+        val observedLayoutReady = AtomicBoolean(false)
         val currentState = mutableStateOf(if (transitionCheck) PlayerUiState() else PlayerUiState(currentSong = song, queue = listOf(song), currentIndex = 0))
+        val fixtureDensity = syntheticWindowDensity(wide, narrow, mediumFlat)
         if (transitionCheck) composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            val density = LocalDensity.current
-            val hinge = fixtureHinge(mediumFlat, narrow, book)
-            SideEffect { observedHinge.set(hinge) }
+            val density = currentFixtureDensity(fixtureDensity)
+            val windowHinges = rememberWindowHinges()
+            val hinge = fixtureHinge(mediumFlat, narrow, book, windowHinges, density)
+            SideEffect {
+                observedHinge.set(hinge)
+                observedLayoutReady.set(windowHinges.ready)
+            }
             CompositionLocalProvider(
+                LocalDensity provides density,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
@@ -199,6 +210,7 @@ class PlayerFoldLayoutInstrumentedTest {
                         } else null,
                         tabletopHinge = if (book) null else hinge, bookHinge = if (book && (!wide || narrow)) hinge else null,
                         bookHingeSeparating = !nonSeparating,
+                        windowLayoutReady = windowHinges.ready,
                         modifier = if (mediumFlat) Modifier.width(700.dp) else Modifier,
                     )
                 }
@@ -220,6 +232,8 @@ class PlayerFoldLayoutInstrumentedTest {
             verifyWideLayout()
             return
         }
+        composeRule.waitUntil(15_000L) { observedLayoutReady.get() }
+        assumeFoldHardwareOrObservedHinge(observedHinge.get())
         composeRule.waitUntil(15_000L) { observedHinge.get() != null }
         if (book) {
             verifyBookHinge(observedHinge, rtl)
@@ -228,14 +242,29 @@ class PlayerFoldLayoutInstrumentedTest {
         verifyTabletopHinge(observedHinge)
     }
 
+    private fun syntheticWindowDensity(wide: Boolean, narrow: Boolean, mediumFlat: Boolean): Density? {
+        if (!wide && !narrow && !mediumFlat) return null
+        val display = composeRule.activity.resources.displayMetrics
+        return Density(
+            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
+            fontScale = composeRule.activity.resources.configuration.fontScale,
+        )
+    }
+
+    private fun assumeFoldHardwareOrObservedHinge(hinge: Rect?) {
+        val sensors = composeRule.activity.getSystemService(SensorManager::class.java)
+        assumeTrue("Requires a real or emulated foldable posture", hinge != null || sensors.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) != null)
+    }
+
     @Composable
-    private fun fixtureHinge(mediumFlat: Boolean, narrow: Boolean, book: Boolean): Rect? {
-        val density = LocalDensity.current
+    private fun currentFixtureDensity(fixtureDensity: Density?): Density = fixtureDensity ?: LocalDensity.current
+
+    private fun fixtureHinge(mediumFlat: Boolean, narrow: Boolean, book: Boolean, windowHinges: RootWindowHinges, density: Density): Rect? {
         return if (mediumFlat) with(density) {
             Rect(350.dp.toPx(), 0f, 360.dp.toPx(), 10_000.dp.toPx())
         } else if (narrow) with(density) {
             Rect(200.dp.toPx(), 0f, 210.dp.toPx(), 10_000.dp.toPx())
-        } else if (book) rememberBookHinge() else rememberTabletopHinge()
+        } else if (book) windowHinges.book else windowHinges.tabletop
     }
 
 

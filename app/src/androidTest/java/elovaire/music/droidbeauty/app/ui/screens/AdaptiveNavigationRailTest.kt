@@ -1,5 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -12,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class AdaptiveNavigationRailTest {
@@ -138,9 +142,15 @@ class AdaptiveNavigationRailTest {
             InstrumentationRegistry.getArguments().getString("class")
                 ?.contains("#reportsRealTabletopHingeOnHalfOpenFoldable") == true,
         )
+        val observed = AtomicReference<RootWindowHinges?>(null)
         rule.setContent {
-            Text(if (rememberTabletopHinge() != null) "tabletop hinge" else "no tabletop hinge")
+            val hinges = rememberWindowHinges()
+            SideEffect { observed.set(hinges) }
+            Text(if (hinges.tabletop != null) "tabletop hinge" else "no tabletop hinge")
         }
+        rule.waitUntil(15_000L) { observed.get()?.ready == true }
+        val sensors = rule.activity.getSystemService(SensorManager::class.java)
+        assumeTrue("Requires a real or emulated foldable posture", observed.get()?.tabletop != null || sensors.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) != null)
         rule.waitUntil(15_000L) {
             rule.onAllNodesWithText("tabletop hinge").fetchSemanticsNodes().isNotEmpty()
         }
