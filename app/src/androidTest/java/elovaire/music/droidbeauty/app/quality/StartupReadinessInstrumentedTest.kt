@@ -3,31 +3,37 @@ package elovaire.music.droidbeauty.app.quality
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.MainActivity
+import elovaire.music.droidbeauty.app.ElovaireApp
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StartupReadinessInstrumentedTest {
-    @Test fun fullyDrawnWaitsForColdStartSplash() {
+    @Test fun fullyDrawnWaitsForLibraryReadiness() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val application = instrumentation.targetContext.applicationContext as Application
         val reported = CountDownLatch(1)
-        val reportDelayMs = AtomicLong(-1L)
+        val readyAtReport = AtomicReference(false)
         val callbacks = object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
                 if (activity is MainActivity) {
-                    val createdAt = SystemClock.elapsedRealtime()
                     activity.fullyDrawnReporter.addOnReportDrawnListener {
-                        reportDelayMs.set(SystemClock.elapsedRealtime() - createdAt)
+                        val reader = (application as ElovaireApp).existingContainer()?.rootLibraryReader
+                        val scan = reader?.scanState?.value
+                        val content = reader?.contentState?.value
+                        readyAtReport.set(scan != null && (
+                            !scan.permissionGranted || !scan.isLoading ||
+                                content?.songs?.isNotEmpty() == true || content?.albums?.isNotEmpty() == true ||
+                                scan.errorMessage != null
+                            ))
                         reported.countDown()
                     }
                 }
@@ -43,8 +49,7 @@ class StartupReadinessInstrumentedTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 assertTrue("Fully drawn was not reported", reported.await(10, TimeUnit.SECONDS))
-                // The app deliberately keeps its cold-start splash visible for 1,250 ms.
-                assertTrue("Fully drawn preceded the splash exit: ${reportDelayMs.get()} ms", reportDelayMs.get() >= 1_000L)
+                assertTrue("Fully drawn preceded library readiness", readyAtReport.get())
             }
         } finally {
             instrumentation.runOnMainSync { application.unregisterActivityLifecycleCallbacks(callbacks) }

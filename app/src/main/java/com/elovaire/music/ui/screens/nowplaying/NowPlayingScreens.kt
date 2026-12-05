@@ -372,6 +372,7 @@ import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
 import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireResolvedColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
+import elovaire.music.droidbeauty.app.ui.theme.LocalTextScale
 import elovaire.music.droidbeauty.app.ui.theme.rememberElovaireOverscrollFactory
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
@@ -747,6 +748,11 @@ internal fun NowPlayingScreen(
         val compactArtworkLayout = compactQueueLayout || compactLandscape
         val screenWidthPx = with(density) { maxWidth.toPx() }
         val screenHeightPx = with(density) { maxHeight.toPx() }
+        val textScale = LocalTextScale.current
+        var fitControlsToHeight by remember(maxWidth, maxHeight, density.fontScale, textScale, compactQueueLayout, activeTabletopHinge, currentSong?.id) {
+            mutableStateOf(false)
+        }
+        val fitPlayerToHeight = bookPaneWidths != null || fitControlsToHeight
         val fullSurfaceBounds = remember(screenWidthPx, screenHeightPx) {
             androidx.compose.ui.geometry.Rect(
                 left = 0f,
@@ -1058,7 +1064,8 @@ internal fun NowPlayingScreen(
 
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .then(if (fitPlayerToHeight) Modifier.weight(1f, fill = false) else Modifier),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 6.dp else 18.dp)) {
                     Box(
@@ -1110,11 +1117,13 @@ internal fun NowPlayingScreen(
                     ) {
                         val artworkContainerWidth = maxWidth
                         val landscape = maxWidth > maxHeight * 1.15f
-                        val defaultArtworkWidth = (if (landscape) {
-                            minOf(maxWidth, maxHeight * 0.34f).coerceAtLeast(120.dp)
+                        val defaultArtworkWidth = if (fitPlayerToHeight) {
+                            (minOf(maxWidth, maxHeight) - 10.dp).coerceAtLeast(0.dp)
+                        } else if (landscape) {
+                            minOf(maxWidth, maxHeight * 0.34f).coerceAtLeast(120.dp) - 10.dp
                         } else {
-                            maxWidth
-                        }) - 10.dp
+                            maxWidth - 10.dp
+                        }
                         val availableArtworkHeight = activeTabletopHinge?.let { hinge ->
                             if (artworkTopInWindow >= 0f) {
                                 with(density) {
@@ -1475,7 +1484,7 @@ internal fun NowPlayingScreen(
                     .align(Alignment.CenterHorizontally)
                     .offset(y = (-2).dp)
                     .then(playerSwipePushModifier)
-                    .weight(1f)
+                    .then(if (fitPlayerToHeight) Modifier else Modifier.weight(1f))
                     .onGloballyPositioned { coordinates ->
                         queueRegionBottomInRootPx = coordinates.boundsInRoot().bottom
                         if (
@@ -1488,17 +1497,17 @@ internal fun NowPlayingScreen(
                     },
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (fitPlayerToHeight) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .then(if (fitPlayerToHeight) Modifier else Modifier.weight(1f)),
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .then(if (fitPlayerToHeight) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                                 .graphicsLayer {
                                     alpha = progressSectionProgress * (1f - queueProgressTransition)
                                 },
@@ -1521,7 +1530,16 @@ internal fun NowPlayingScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(1f),
+                                    .then(if (fitPlayerToHeight) Modifier else Modifier.weight(1f))
+                                    .onGloballyPositioned { coordinates ->
+                                        // Keep the normal spacing until the measured transport area cannot fit its buttons.
+                                        if (!fitPlayerToHeight && !compactLandscape && !compactQueueLayout &&
+                                            activeTabletopHinge == null &&
+                                            coordinates.size.height < with(density) { PlayerTransportSize.roundToPx() }
+                                        ) {
+                                            fitControlsToHeight = true
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
@@ -3418,6 +3436,8 @@ private fun seekCurrentPlaybackBy(
     playbackManager.seekTo(progress.durationMs.takeIf { it > 0L }?.let(target::coerceAtMost) ?: target)
 }
 
+private val PlayerTransportSize = 72.dp
+
 @Composable
 private fun AudiobookTransportButton(
     iconResId: Int,
@@ -3457,7 +3477,7 @@ private fun PlayerTransportButton(
     val motionSpecs = rememberMotionSpecs()
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(PlayerTransportSize)
             .elovairePressScale(
                 pressedScale = 0.9f,
                 animationSpec = motionSpecs.tween(

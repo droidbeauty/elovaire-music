@@ -102,10 +102,10 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
                             intent.getLongExtra(EXTRA_REQUEST_GENERATION, 0L),
                         )
                     }.onFailure { throwable ->
-                        logForegroundFailure("Unable to promote media library service", throwable)
                         foregroundRequests.invalidate(
                             intent.getLongExtra(EXTRA_REQUEST_GENERATION, 0L),
                         )
+                        logForegroundFailure("Unable to promote media library service", throwable)
                         if (!foregroundRequests.hasActiveRequest()) stopSelf(startId)
                     }
                 }
@@ -235,6 +235,7 @@ class ElovaireMediaLibraryService : MediaLibraryService() {
         }
 
         private fun logForegroundFailure(message: String, throwable: Throwable) {
+            if (throwable is CancellationException || throwable !is Exception) throw throwable
             if (BuildConfig.DEBUG) Log.w(TAG, safePrivacyFailureMessage(message, throwable))
         }
 

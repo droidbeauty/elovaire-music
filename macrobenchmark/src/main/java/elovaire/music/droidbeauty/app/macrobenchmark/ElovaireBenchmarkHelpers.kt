@@ -364,6 +364,9 @@ internal fun MacrobenchmarkScope.playerJourney() {
     check(clickedDock) { "Playing fixture was not visible in the compact player" }
     waitForAppVisible()
     requireClickDescription("Minimize")
+    check(uiDevice.wait(Until.gone(By.pkg(TARGET_PACKAGE).desc("Minimize")), CLICK_TIMEOUT_MS)) {
+        "Player did not finish minimizing"
+    }
 }
 
 internal fun MacrobenchmarkScope.routeOpenBackJourney() {

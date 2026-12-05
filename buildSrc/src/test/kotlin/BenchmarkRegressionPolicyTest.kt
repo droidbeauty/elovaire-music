@@ -26,6 +26,16 @@ class BenchmarkRegressionPolicyTest {
     }
 
     @Test
+    fun differentMacrobenchmarkIterationCountsAreNotComparable() {
+        fun signature(iterations: Int) = benchmarkEnvironmentSignature(mapOf(
+            "context" to mapOf("model" to "test-device", "fingerprint" to "test-build"),
+            "benchmarks" to listOf(mapOf("repeatIterations" to iterations)),
+        ))
+
+        assertFalse(benchmarkEnvironmentsCompatible(signature(10), signature(3)))
+    }
+
+    @Test
     fun signedFrameOverrunHandlesNegativeHealthyMargins() {
         assertEquals(
             BenchmarkRegressionClassification.PASS,

@@ -8,6 +8,7 @@ import android.util.Log
 import android.view.FrameMetrics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -21,6 +22,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,9 +32,11 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -188,7 +193,9 @@ class PlayerBackdropInstrumentedTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Queue").performClick()
+        if (composeRule.onAllNodesWithTag("now_playing_queue_list").fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithContentDescription("Queue").performClick()
+        }
         composeRule.onNodeWithTag("now_playing_queue_list").performScrollToIndex(20)
         composeRule.onNodeWithText("Queued 20").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
@@ -211,27 +218,29 @@ class PlayerBackdropInstrumentedTest {
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Add lyrics").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Hide lyrics").performClick()
+        val hingeTopDp = minOf(450f, composeRule.onRoot().getUnclippedBoundsInRoot().bottom.value - 320f)
         composeRule.runOnIdle {
             val density = composeRule.density.density
-            hinge.value = Rect(0f, 450f * density, 1000f * density, 460f * density)
+            hinge.value = Rect(0f, hingeTopDp * density, 1000f * density, (hingeTopDp + 10f) * density)
         }
         val artworkBounds = composeRule.onNodeWithTag("player_queue_artwork").getUnclippedBoundsInRoot()
         val metadataBounds = composeRule.onNodeWithTag("player_primary_metadata").getUnclippedBoundsInRoot()
         val playBounds = composeRule.onNodeWithContentDescription("Play").getUnclippedBoundsInRoot()
-        assertTrue("Artwork should remain above the hinge", artworkBounds.bottom.value <= 450f)
-        assertTrue("Track metadata should remain above the hinge", metadataBounds.bottom.value <= 450f)
-        assertTrue("Playback controls should remain below the hinge", playBounds.top.value >= 430f)
+        assertTrue("Artwork should remain above the hinge", artworkBounds.bottom.value <= hingeTopDp + 1f / composeRule.density.density)
+        assertTrue("Track metadata should remain above the hinge: $metadataBounds",
+            metadataBounds.bottom.value <= hingeTopDp + 1f / composeRule.density.density)
+        assertTrue("Playback controls should remain below the hinge", playBounds.top.value >= hingeTopDp - 20f)
         composeRule.onNodeWithContentDescription("Lyrics").performClick()
         val lyricsBounds = composeRule.onNodeWithTag("lyrics_content_viewport", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val hideBounds = composeRule.onNodeWithContentDescription("Hide lyrics").getUnclippedBoundsInRoot()
-        assertTrue("Lyrics should remain above the hinge", lyricsBounds.bottom.value <= 450f)
-        assertTrue("Lyrics controls should remain below the hinge", hideBounds.top.value >= 430f)
+        assertTrue("Lyrics should remain above the hinge", lyricsBounds.bottom.value <= hingeTopDp + 1f / composeRule.density.density)
+        assertTrue("Lyrics controls should remain below the hinge", hideBounds.top.value >= hingeTopDp - 20f)
         composeRule.onNodeWithContentDescription("Hide lyrics").performClick()
         composeRule.onNodeWithContentDescription("Queue").performClick()
         val summaryBounds = composeRule.onNodeWithTag("queue_progress_summary").getUnclippedBoundsInRoot()
         val queueBounds = composeRule.onNodeWithTag("now_playing_queue_list").getUnclippedBoundsInRoot()
-        assertTrue("Queue progress should remain above the hinge", summaryBounds.bottom.value <= 450f)
-        assertTrue("Queue should remain below the hinge", queueBounds.top.value >= 430f)
+        assertTrue("Queue progress should remain above the hinge", summaryBounds.bottom.value <= hingeTopDp + 1f / composeRule.density.density)
+        assertTrue("Queue should remain below the hinge", queueBounds.top.value >= hingeTopDp - 20f)
     }
 
     @Test
@@ -292,6 +301,7 @@ class PlayerBackdropInstrumentedTest {
                 .outputStream().use { composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
             composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
             composeRule.onNodeWithContentDescription("Queue").assertIsDisplayed()
+            val startsInTwoPanes = prepareQueueMotionTest()
             val before = composeRule.onNodeWithTag("player_queue_artwork").getUnclippedBoundsInRoot()
             composeRule.onNodeWithContentDescription("Queue").performClick()
             composeRule.mainClock.advanceTimeByFrame()
@@ -299,11 +309,11 @@ class PlayerBackdropInstrumentedTest {
             assertTrue("Artwork should not jump at queue entry", kotlin.math.abs(start.left.value - before.left.value) < 20f)
             composeRule.mainClock.advanceTimeBy(600)
             val compact = composeRule.onNodeWithTag("player_queue_artwork", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue(compact.right - compact.left < before.right - before.left)
+            assertQueueArtworkWidth(startsInTwoPanes, (before.right - before.left).value, (compact.right - compact.left).value)
             composeRule.onNodeWithTag("now_playing_queue_list").assertIsDisplayed()
             requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)).resolve("adaptive-phone-queue.png")
                 .outputStream().use { composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
-            if (composeRule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            if (!startsInTwoPanes && composeRule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                 composeRule.onNodeWithContentDescription("Play").assertDoesNotExist()
                 var closeQueueFocused = false
                 repeat(12) {
@@ -330,6 +340,23 @@ class PlayerBackdropInstrumentedTest {
             assertTrue("Artwork should not jump at queue exit", kotlin.math.abs(closing.left.value - compact.left.value) < 20f)
         } finally {
             composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun prepareQueueMotionTest(): Boolean {
+        val startsInTwoPanes = composeRule.onAllNodesWithTag("now_playing_queue_list").fetchSemanticsNodes().isNotEmpty()
+        if (startsInTwoPanes) {
+            composeRule.onNodeWithContentDescription("Close queue").performClick()
+            composeRule.mainClock.advanceTimeBy(600)
+        }
+        return startsInTwoPanes
+    }
+
+    private fun assertQueueArtworkWidth(startsInTwoPanes: Boolean, before: Float, after: Float) {
+        if (startsInTwoPanes) {
+            assertTrue("Artwork should retain its size in two panes", kotlin.math.abs(after - before) < 1f)
+        } else {
+            assertTrue(after < before)
         }
     }
 
@@ -436,7 +463,12 @@ class PlayerBackdropInstrumentedTest {
     }
 
     @Test
-    fun audiobookChapterQueueSeeksToSelectedChapter() {
+    fun audiobookChapterQueueSeeksToSelectedChapter() = verifyAudiobookChapterQueue(wideWindow = false)
+
+    @Test
+    fun audiobookControlsAndChaptersRemainUsableAcrossWindowResize() = verifyAudiobookChapterQueue(wideWindow = true)
+
+    private fun verifyAudiobookChapterQueue(wideWindow: Boolean) {
         val song = Song(
             id = 1L, title = "A Book", isExplicit = false, artist = "Author", album = "Book",
             releaseYear = null, genre = "", audioFormat = "M4B", audioQuality = null,
@@ -466,9 +498,14 @@ class PlayerBackdropInstrumentedTest {
                 AudiobookChapter("Third chapter", 130_000L, 180_000L),
             )
         }
+        val playerWidth = mutableStateOf<Dp?>(null)
+        val display = composeRule.activity.resources.displayMetrics
+        val wideWindowDensity = Density(minOf(1f, display.widthPixels / 1050f, display.heightPixels / 738f))
         composeRule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+            val density = if (wideWindow) wideWindowDensity else LocalDensity.current
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English, LocalDensity provides density) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    Box(if (wideWindow) Modifier.width(1050.dp).height(738.dp) else Modifier.fillMaxSize()) {
                     NowPlayingScreen(
                         playbackManager = playback, audiobookChapterReader = chapters, isPlayerVisible = true,
                         playerUiState = PlayerUiState(currentSong = song, queue = listOf(song), currentIndex = 0),
@@ -483,16 +520,36 @@ class PlayerBackdropInstrumentedTest {
                         onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
                         onQueueItemSelected = {}, onQueueItemRemoved = {}, onOpenEqualizer = {},
                         onToggleCrossfade = {}, onSleepTimerSelected = {}, onVolumeChanged = {}, transitionSnapshot = null,
+                        modifier = playerWidth.value?.let { Modifier.width(it) } ?: Modifier,
                     )
+                    }
                 }
             }
         }
         composeRule.onNodeWithContentDescription("Rewind").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Forward").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Queue").performClick()
+        listOf("Rewind", "Forward").forEach { description ->
+            val bounds = composeRule.onNodeWithContentDescription(description).getBoundsInRoot()
+            assertTrue("$description must retain a usable height", bounds.bottom - bounds.top >= 48.dp)
+        }
+        val startsInTwoPanes = composeRule.onAllNodes(hasText("Chapters")).fetchSemanticsNodes().isNotEmpty()
+        if (wideWindow) assertTrue("The expanded fixture must use two panes", startsInTwoPanes)
+        if (!startsInTwoPanes) {
+            composeRule.onNodeWithContentDescription("Queue").performClick()
+        }
         composeRule.onNodeWithText("Chapters").assertIsDisplayed()
         composeRule.onNodeWithText("Second chapter").assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals(70_000L, seekPosition) }
+        if (startsInTwoPanes) {
+            composeRule.onNodeWithContentDescription("Close queue").performClick()
+            composeRule.runOnIdle { playerWidth.value = 400.dp }
+            composeRule.onNodeWithContentDescription("Rewind").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Forward").assertIsDisplayed()
+            composeRule.runOnIdle { playerWidth.value = null }
+            composeRule.onNodeWithContentDescription("Rewind").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Queue").performClick()
+            composeRule.onNodeWithText("Chapters").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -546,7 +603,9 @@ class PlayerBackdropInstrumentedTest {
                 }
             }
         }
-        composeRule.onNodeWithContentDescription("Queue").performClick()
+        if (composeRule.onAllNodesWithTag("now_playing_queue_list").fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithContentDescription("Queue").performClick()
+        }
         composeRule.waitForIdle()
         capture("player-queue-blur.png")
         composeRule.onNodeWithContentDescription("Sleep timer").performClick()

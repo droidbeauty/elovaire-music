@@ -97,19 +97,29 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
         }
 
         val hardRegressions = mutableListOf<String>()
+        val workloadMismatches = mutableListOf<String>()
+        val observationsByKey = observations.associateBy { it.first.key to it.first.environment }
         val comparisonRecords = mutableListOf<Map<String, Any>>()
         observations.forEach { (current, baseline) ->
-            val classification = classifyBenchmarkRegression(
-                metric = current.metric,
-                baseline = baseline.value,
-                current = current.value,
-            ).name
+            val metricName = current.metric.substringAfterLast('.')
+            val traceMetric = metricName.startsWith("trace_") || metricName.startsWith("startup_trace_") ||
+                metricName.startsWith("route_")
+            val associatedCount = if (traceMetric && metricName.endsWith("SumMs")) {
+                observationsByKey[current.key.removeSuffix("SumMs") + "Count" to current.environment]
+            } else null
+            val classification = when {
+                metricName == "gfxFrameTotalCount" -> "DIAGNOSTIC"
+                traceMetric && metricName.endsWith("Count") && !sameWorkload(current, baseline) -> "WORKLOAD_MISMATCH"
+                traceMetric && metricName.endsWith("Count") -> "PASS"
+                associatedCount != null && !sameWorkload(associatedCount.first, associatedCount.second) -> "WORKLOAD_MISMATCH"
+                else -> classifyBenchmarkRegression(current.metric, baseline.value, current.value).name
+            }
             val delta = regressionDelta(
                 metric = current.metric,
                 baseline = baseline.value,
                 current = current.value,
             )
-            comparisonRecords += mapOf(
+            val comparisonRecord = mutableMapOf<String, Any>(
                 "scenario" to current.scenario,
                 "metric" to current.metric,
                 "environment" to current.environment,
@@ -118,7 +128,12 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
                 "delta" to delta,
                 "classification" to classification,
             )
-            if (classification != "PASS") {
+            if (classification == "WORKLOAD_MISMATCH" && metricName.endsWith("Count")) {
+                baseline.runs?.let { comparisonRecord["baselineRuns"] = it }
+                current.runs?.let { comparisonRecord["currentRuns"] = it }
+            }
+            comparisonRecords += comparisonRecord
+            if (classification != "PASS" && classification != "DIAGNOSTIC") {
                 logger.lifecycle(
                     "scenario=${current.scenario} metric=${current.metric} " +
                         "baseline=${format(baseline.value)} current=${format(current.value)} " +
@@ -130,19 +145,29 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
                     "${current.scenario}/${current.metric} ${formatDelta(current.metric, delta)} " +
                     "(${format(baseline.value)} -> ${format(current.value)})"
             }
+            if (classification == "WORKLOAD_MISMATCH") {
+                val runs = if (metricName.endsWith("Count") && baseline.runs != current.runs) {
+                    "; runs=${baseline.runs} -> ${current.runs}"
+                } else ""
+                workloadMismatches += "${current.scenario}/${current.metric} (${format(baseline.value)} -> ${format(current.value)}$runs)"
+            }
         }
         writeSummary(
             mapOf(
-                "status" to if (hardRegressions.isEmpty()) "PASS" else "FAIL",
+                "status" to if (hardRegressions.isEmpty() && workloadMismatches.isEmpty()) "PASS" else "FAIL",
                 "candidateCommit" to currentCommit(),
                 "baselineCommit" to (baselineCommit.orNull ?: "unknown"),
                 "environmentSignatures" to observations.map { it.first.environment }.distinct().sorted(),
                 "observations" to comparisonRecords,
                 "hardRegressions" to hardRegressions,
+                "workloadMismatches" to workloadMismatches,
             ),
         )
         check(hardRegressions.isEmpty()) {
             "Benchmark hard regression detected (P2):\n${hardRegressions.joinToString("\n")}"
+        }
+        check(workloadMismatches.isEmpty()) {
+            "Benchmark workload mismatch prevents comparison:\n${workloadMismatches.joinToString("\n")}"
         }
     }
 
@@ -191,10 +216,18 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
         when (value) {
             is Map<*, *> -> value.forEach { (rawKey, child) ->
                 val key = rawKey?.toString().orEmpty()
-                val childScenario = if (key.equals("name", ignoreCase = true) && child is String) child else scenario
+                if (key == "totalRunTimeNs" && value.containsKey("metrics")) return@forEach
+                val childScenario = (value["name"] as? String) ?: scenario
                 val childPath = if (path.isBlank()) key else "$path.$key"
-                if (child is Number && isMetricKey(key)) {
-                    val numericValue = child.toDouble()
+                val isMetric = path.endsWith(".metrics") || isMetricKey(key)
+                val metricValue = when {
+                    isMetric && child is Number -> child
+                    isMetric && child is Map<*, *> && child.containsKey("median") ->
+                        child["median"] as? Number ?: error("Benchmark result contains an invalid median for $childPath.")
+                    else -> null
+                }
+                if (metricValue != null) {
+                    val numericValue = metricValue.toDouble()
                     check(isUsableBenchmarkMetric(key, numericValue)) {
                         "Benchmark result contains an invalid value for $childPath."
                     }
@@ -204,13 +237,28 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
                         metric = childPath,
                         value = numericValue,
                         environment = environment,
+                        runs = if (child is Map<*, *> && child.containsKey("runs")) {
+                            val runs = child["runs"] as? List<*> ?: error("Invalid benchmark runs for $childPath.")
+                            check(runs.isNotEmpty()) { "Empty benchmark runs for $childPath." }
+                            runs.map { run ->
+                                val sample = (run as? Number)?.toDouble() ?: error("Invalid benchmark run for $childPath.")
+                                check(isUsableBenchmarkMetric(key, sample)) { "Invalid benchmark run for $childPath." }
+                                sample
+                            }
+                        } else null,
                     )
                 } else {
                     collectSamples(child, childScenario, childPath, environment, samples)
                 }
             }
             is List<*> -> value.forEachIndexed { index, child ->
-                collectSamples(child, scenario, "$path[$index]", environment, samples)
+                val benchmark = child as? Map<*, *>
+                val className = benchmark?.get("className") as? String
+                val name = benchmark?.get("name") as? String
+                val identity = if (path == "benchmarks" && className != null && name != null) {
+                    "${className.length}:$className:${name.length}:$name"
+                } else index.toString()
+                collectSamples(child, scenario, "$path[$identity]", environment, samples)
             }
         }
     }
@@ -229,6 +277,9 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
     }
 
     private fun format(value: Double): String = "%.2f".format(Locale.US, value)
+
+    private fun sameWorkload(current: Sample, baseline: Sample): Boolean =
+        current.value == baseline.value && current.runs?.sorted() == baseline.runs?.sorted()
 
     private fun formatPercent(value: Double): String = "%.1f%%".format(Locale.US, value * 100.0)
 
@@ -256,6 +307,7 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
         val metric: String,
         val value: Double,
         val environment: String,
+        val runs: List<Double>?,
     )
 
     private companion object {
@@ -306,6 +358,7 @@ private val BENCHMARK_ENVIRONMENT_KEYS = setOf(
     "buildtype",
     "appbuildtype",
     "iterations",
+    "repeatiterations",
     "fixture",
     "fixtureprofile",
     "battery",
