@@ -242,7 +242,7 @@ internal object SlovakTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Skladby nedávno pridané do tvojej knižnice"
     const val settingsFeature_smartPlaylistDescription_2 = "Skladby, ktoré počúvaš najčastejšie"
     const val settingsFeature_smartPlaylistDescription_3 = "Skladby, ktoré si označil ako obľúbené"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Inteligentné playlisty", "Upravte správanie inteligentných playlistov", "Dostupné mixy", "Maximálny počet skladieb v mixe", "Vyberte, koľko skladieb môže každý inteligentný mix zobraziť")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Inteligentné playlisty", "Upravte správanie inteligentných playlistov", "Dostupné mixy", "Dĺžka playlistu", "Vyberte, koľko skladieb môže každý inteligentný mix zobraziť")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s prelínania · ticho $silence dB"
     const val settingsScreen_languageFlag_1 = "🇸🇰"
     const val settingsScreen_updateActionLabel_1 = "Skontrolovať"

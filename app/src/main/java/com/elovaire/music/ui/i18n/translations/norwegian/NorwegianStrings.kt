@@ -194,7 +194,7 @@ internal object NorwegianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Sanger som nylig ble lagt til i biblioteket ditt"
     const val settingsFeature_smartPlaylistDescription_2 = "Sanger du hører på oftest"
     const val settingsFeature_smartPlaylistDescription_3 = "Sanger du har merket som favoritter"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarte spillelister", "Tilpass hvordan smarte spillelister fungerer", "Tilgjengelige mikser", "Maksimalt antall sanger per miks", "Velg hvor mange sanger hver smart miks kan vise")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarte spillelister", "Tilpass hvordan smarte spillelister fungerer", "Tilgjengelige mikser", "Spillelistens lengde", "Velg hvor mange sanger hver smart miks kan vise")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s kryssfade · stillhet $silence dB"
     const val settingsScreen_languageFlag_1 = "🇳🇴"
     const val settingsScreen_updateActionLabel_1 = "Sjekk"

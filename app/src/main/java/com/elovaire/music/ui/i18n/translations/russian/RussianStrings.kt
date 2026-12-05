@@ -213,7 +213,7 @@ internal object RussianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Песни, недавно добавленные в вашу медиатеку"
     const val settingsFeature_smartPlaylistDescription_2 = "Песни, которые вы слушаете чаще всего"
     const val settingsFeature_smartPlaylistDescription_3 = "Песни, отмеченные вами как избранные"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Умные плейлисты", "Настройте поведение умных плейлистов", "Доступные миксы", "Максимум треков в миксе", "Выберите, сколько треков может показывать каждый умный микс")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Умные плейлисты", "Настройте поведение умных плейлистов", "Доступные миксы", "Длина плейлиста", "Выберите, сколько треков может показывать каждый умный микс")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кроссфейда · тишина $silence дБ"
     const val settingsScreen_languageFlag_1 = "🇷🇺"
     const val settingsScreen_updateActionLabel_1 = "Проверить"

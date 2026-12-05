@@ -222,7 +222,7 @@ internal object MalayTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Lagu yang baru ditambahkan ke pustaka anda"
     const val settingsFeature_smartPlaylistDescription_2 = "Lagu yang paling kerap anda dengar"
     const val settingsFeature_smartPlaylistDescription_3 = "Lagu yang anda tandakan sebagai kegemaran"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Senarai main pintar", "Laraskan cara senarai main pintar berfungsi", "Campuran tersedia", "Lagu maksimum setiap campuran", "Pilih bilangan lagu yang boleh dipaparkan oleh setiap campuran pintar")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Senarai main pintar", "Laraskan cara senarai main pintar berfungsi", "Campuran tersedia", "Panjang senarai main", "Pilih bilangan lagu yang boleh dipaparkan oleh setiap campuran pintar")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · senyap $silence dB"
     const val settingsScreen_languageFlag_1 = "🇲🇾"
     const val settingsScreen_updateActionLabel_1 = "Semak"

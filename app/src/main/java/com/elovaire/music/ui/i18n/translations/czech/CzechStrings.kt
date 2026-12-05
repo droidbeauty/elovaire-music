@@ -211,7 +211,7 @@ internal object CzechTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Skladby nedávno přidané do tvé knihovny"
     const val settingsFeature_smartPlaylistDescription_2 = "Skladby, které posloucháš nejčastěji"
     const val settingsFeature_smartPlaylistDescription_3 = "Skladby, které sis označil jako oblíbené"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Chytré playlisty", "Upravte chování chytrých playlistů", "Dostupné mixy", "Maximální počet skladeb v mixu", "Zvolte, kolik skladeb může každý chytrý mix zobrazit")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Chytré playlisty", "Upravte chování chytrých playlistů", "Dostupné mixy", "Délka playlistu", "Zvolte, kolik skladeb může každý chytrý mix zobrazit")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s prolínání · ticho $silence dB"
     const val settingsScreen_languageFlag_1 = "🇨🇿"
     const val settingsScreen_updateActionLabel_1 = "Zkontrolovat"

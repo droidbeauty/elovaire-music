@@ -210,7 +210,7 @@ internal object AlbanianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Këngët e shtuara së fundmi në bibliotekën tënde"
     const val settingsFeature_smartPlaylistDescription_2 = "Këngët që i dëgjon më shpesh"
     const val settingsFeature_smartPlaylistDescription_3 = "Këngët që i ke shënuar si të preferuara"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Lista inteligjente", "Përshtat sjelljen e listave inteligjente", "Përzierjet e disponueshme", "Numri maksimal i këngëve për përzierje", "Zgjidh sa këngë mund të shfaqë çdo përzierje inteligjente")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Lista inteligjente", "Përshtat sjelljen e listave inteligjente", "Përzierjet e disponueshme", "Gjatësia e listës së luajtjes", "Zgjidh sa këngë mund të shfaqë çdo përzierje inteligjente")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s kalim gradual · heshtje $silence dB"
     const val settingsScreen_languageFlag_1 = "🇦🇱"
     const val settingsScreen_updateActionLabel_1 = "Kontrollo"

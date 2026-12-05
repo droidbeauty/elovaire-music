@@ -200,7 +200,7 @@ internal object SlovenianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Skladbe, nedavno dodane v knjižnico"
     const val settingsFeature_smartPlaylistDescription_2 = "Skladbe, ki jih najpogosteje poslušate"
     const val settingsFeature_smartPlaylistDescription_3 = "Skladbe, označene kot priljubljene"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Pametni seznami", "Prilagodite delovanje pametnih seznamov", "Razpoložljive mešanice", "Največ skladb v mešanici", "Izberite, koliko skladb lahko prikaže posamezna mešanica")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Pametni seznami", "Prilagodite delovanje pametnih seznamov", "Razpoložljive mešanice", "Dolžina seznama predvajanja", "Izberite, koliko skladb lahko prikaže posamezna mešanica")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s prehoda · tišina $silence dB"
     const val settingsScreen_languageFlag_1 = "🇸🇮"
     const val settingsScreen_updateActionLabel_1 = "Preveri"

@@ -216,7 +216,7 @@ internal object LithuanianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Neseniai į tavo biblioteką įtrauktos dainos"
     const val settingsFeature_smartPlaylistDescription_2 = "Dainos, kurių dažniausiai klausaisi"
     const val settingsFeature_smartPlaylistDescription_3 = "Dainos, kurias pažymėjai kaip mėgstamas"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Išmanieji grojaraščiai", "Pritaikyk išmaniųjų grojaraščių veikimą", "Galimi rinkiniai", "Didžiausias dainų skaičius rinkinyje", "Pasirink, kiek dainų gali rodyti kiekvienas išmanusis rinkinys")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Išmanieji grojaraščiai", "Pritaikyk išmaniųjų grojaraščių veikimą", "Galimi rinkiniai", "Grojaraščio ilgis", "Pasirink, kiek dainų gali rodyti kiekvienas išmanusis rinkinys")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s suliejimo · tyla $silence dB"
     const val settingsScreen_languageFlag_1 = "🇱🇹"
     const val settingsScreen_updateActionLabel_1 = "Tikrinti"

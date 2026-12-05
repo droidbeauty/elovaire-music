@@ -193,7 +193,7 @@ internal object JapaneseTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "ライブラリに最近追加された曲"
     const val settingsFeature_smartPlaylistDescription_2 = "最もよく再生する曲"
     const val settingsFeature_smartPlaylistDescription_3 = "お気に入りに登録した曲"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("スマートプレイリスト", "スマートプレイリストの動作を調整", "利用可能なミックス", "ミックスごとの最大曲数", "各スマートミックスに表示する曲数を選択")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("スマートプレイリスト", "スマートプレイリストの動作を調整", "利用可能なミックス", "プレイリストの長さ", "各スマートミックスに表示する曲数を選択")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration 秒クロスフェード · 無音 $silence dB"
     const val settingsScreen_languageFlag_1 = "🇯🇵"
     const val settingsScreen_updateActionLabel_1 = "確認"

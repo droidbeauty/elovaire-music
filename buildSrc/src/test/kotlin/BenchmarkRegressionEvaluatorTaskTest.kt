@@ -203,6 +203,45 @@ class BenchmarkRegressionEvaluatorTaskTest {
         assertTrue(routeFailure.message.orEmpty().contains("route_change_countCount"))
     }
 
+    @Test
+    fun treatsArtworkDecodeCountsAsMeasuredWorkRatherThanAWorkloadIdentity() {
+        val baseline = temporaryFolder.newFolder("baseline")
+        val current = temporaryFolder.newFolder("current")
+        fun write(directory: File, median: Int, runs: List<Int>) {
+            val metrics = mapOf(
+                "route_change_countCount" to mapOf("median" to 19, "runs" to listOf(19, 19, 19)),
+                "trace_artwork_decode_countCount" to mapOf("median" to median, "runs" to runs),
+                "trace_artwork_decode_duration_msCount" to mapOf("median" to median, "runs" to runs),
+                "trace_artwork_decode_duration_msSumMs" to mapOf("median" to 500.0),
+            )
+            File(directory, "benchmark.json").writeText(JsonOutput.toJson(mapOf(
+                "context" to mapOf("model" to "test-device", "fingerprint" to "test-build"),
+                "benchmarks" to listOf(mapOf("className" to "ExampleBenchmark", "name" to "interaction", "metrics" to metrics)),
+            )))
+        }
+        write(baseline, 100, listOf(98, 100, 101))
+        write(current, 101, listOf(99, 101, 102))
+        val project = ProjectBuilder.builder().withProjectDir(temporaryFolder.root).build()
+        val task = project.tasks.register("regression", BenchmarkRegressionEvaluatorTask::class.java).get()
+        task.baselineResultsDir.set(baseline)
+        task.currentResultsDir.set(current)
+        task.repositoryPath.set(temporaryFolder.root.absolutePath)
+        task.comparisonSummaryFile.set(File(temporaryFolder.root, "summary.json"))
+
+        task.evaluate()
+        write(current, 140, listOf(139, 140, 141))
+        val failure = assertThrows(IllegalStateException::class.java) { task.evaluate() }
+        assertTrue(failure.message.orEmpty().contains("hard regression"))
+        assertTrue(failure.message.orEmpty().contains("trace_artwork_decode_countCount"))
+        write(baseline, 0, listOf(0, 0, 0))
+        write(current, 1, listOf(1, 1, 1))
+        val newWorkFailure = assertThrows(IllegalStateException::class.java) { task.evaluate() }
+        assertTrue(newWorkFailure.message.orEmpty().contains("workload"))
+        write(current, 0, listOf(0, 0, 3))
+        val intermittentWorkFailure = assertThrows(IllegalStateException::class.java) { task.evaluate() }
+        assertTrue(intermittentWorkFailure.message.orEmpty().contains("workload"))
+    }
+
     private fun writeBenchmark(directory: File, median: Double) {
         val benchmark = mapOf(
             "context" to mapOf("model" to "test-device", "fingerprint" to "test-build"),

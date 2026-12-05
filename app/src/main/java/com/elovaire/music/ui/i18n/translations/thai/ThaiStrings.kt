@@ -194,7 +194,7 @@ internal object ThaiTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "เพลงที่เพิ่มลงในคลังของคุณเมื่อไม่นานมานี้"
     const val settingsFeature_smartPlaylistDescription_2 = "เพลงที่คุณกลับมาฟังบ่อยที่สุด"
     const val settingsFeature_smartPlaylistDescription_3 = "เพลงที่คุณทำเครื่องหมายเป็นรายการโปรด"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("เพลย์ลิสต์อัจฉริยะ", "ปรับการทำงานของเพลย์ลิสต์อัจฉริยะ", "มิกซ์ที่พร้อมใช้งาน", "จำนวนเพลงสูงสุดต่อมิกซ์", "เลือกจำนวนเพลงที่แสดงในแต่ละมิกซ์อัจฉริยะ")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("เพลย์ลิสต์อัจฉริยะ", "ปรับการทำงานของเพลย์ลิสต์อัจฉริยะ", "มิกซ์ที่พร้อมใช้งาน", "ความยาวเพลย์ลิสต์", "เลือกจำนวนเพลงที่แสดงในแต่ละมิกซ์อัจฉริยะ")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration วินาทีครอสเฟด · เงียบ $silence dB"
     const val settingsScreen_languageFlag_1 = "🇹🇭"
     const val settingsScreen_updateActionLabel_1 = "ตรวจสอบ"

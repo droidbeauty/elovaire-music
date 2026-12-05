@@ -176,7 +176,7 @@ internal object IndonesianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Lagu yang baru ditambahkan ke pustaka"
     const val settingsFeature_smartPlaylistDescription_2 = "Lagu yang paling sering Anda dengarkan"
     const val settingsFeature_smartPlaylistDescription_3 = "Lagu yang Anda tandai sebagai favorit"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Daftar putar pintar", "Atur cara kerja daftar putar pintar", "Campuran tersedia", "Jumlah lagu maksimum per campuran", "Pilih jumlah lagu yang dapat ditampilkan setiap campuran pintar")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Daftar putar pintar", "Atur cara kerja daftar putar pintar", "Campuran tersedia", "Panjang daftar putar", "Pilih jumlah lagu yang dapat ditampilkan setiap campuran pintar")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration dtk crossfade · hening $silence dB"
     const val settingsScreen_languageFlag_1 = "🇮🇩"
     const val settingsScreen_updateActionLabel_1 = "Periksa"

@@ -224,7 +224,7 @@ internal object KoreanTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "라이브러리에 최근 추가된 노래"
     const val settingsFeature_smartPlaylistDescription_2 = "가장 자주 다시 듣는 노래"
     const val settingsFeature_smartPlaylistDescription_3 = "즐겨찾기로 표시한 노래"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("스마트 플레이리스트", "스마트 플레이리스트 동작 조정", "사용 가능한 믹스", "믹스당 최대 곡 수", "각 스마트 믹스에 표시할 곡 수 선택")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("스마트 플레이리스트", "스마트 플레이리스트 동작 조정", "사용 가능한 믹스", "재생목록 길이", "각 스마트 믹스에 표시할 곡 수 선택")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "${formattedDuration}초 크로스페이드 · 무음 $silence dB"
     const val settingsScreen_languageFlag_1 = "🇰🇷"
     const val settingsScreen_updateActionLabel_1 = "확인"

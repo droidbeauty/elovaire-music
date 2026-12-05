@@ -197,7 +197,7 @@ internal object HindiTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "आपकी लाइब्रेरी में हाल ही में जोड़े गए गाने"
     const val settingsFeature_smartPlaylistDescription_2 = "वे गाने जिन्हें आप सबसे अधिक सुनते हैं"
     const val settingsFeature_smartPlaylistDescription_3 = "वे गाने जिन्हें आपने पसंदीदा के रूप में चिह्नित किया है"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("स्मार्ट प्लेलिस्ट", "स्मार्ट प्लेलिस्ट का व्यवहार बदलें", "उपलब्ध मिक्स", "हर मिक्स में अधिकतम गाने", "चुनें कि हर स्मार्ट मिक्स में कितने गाने दिखें")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("स्मार्ट प्लेलिस्ट", "स्मार्ट प्लेलिस्ट का व्यवहार बदलें", "उपलब्ध मिक्स", "प्लेलिस्ट की लंबाई", "चुनें कि हर स्मार्ट मिक्स में कितने गाने दिखें")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration सेकंड क्रॉसफ़ेड · मौन $silence dB"
     const val settingsScreen_languageFlag_1 = "🇮🇳"
     const val settingsScreen_updateActionLabel_1 = "जाँचें"

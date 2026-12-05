@@ -195,7 +195,7 @@ internal object EstonianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Hiljuti sinu teeki lisatud laulud"
     const val settingsFeature_smartPlaylistDescription_2 = "Laulud, mida sa kõige sagedamini kuulad"
     const val settingsFeature_smartPlaylistDescription_3 = "Laulud, mille oled lemmikuteks märkinud"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Nutikad esitusloendid", "Kohanda nutikate esitusloendite käitumist", "Saadaolevad miksid", "Lugude ülempiir miksis", "Vali, mitu lugu iga nutikas miks võib näidata")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Nutikad esitusloendid", "Kohanda nutikate esitusloendite käitumist", "Saadaolevad miksid", "Esitusloendi pikkus", "Vali, mitu lugu iga nutikas miks võib näidata")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s sujuvat üleminekut · vaikus $silence dB"
     const val settingsScreen_languageFlag_1 = "🇪🇪"
     const val settingsScreen_updateActionLabel_1 = "Kontrolli"

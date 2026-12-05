@@ -181,7 +181,7 @@ internal object CatalanTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Cançons afegides recentment a la biblioteca"
     const val settingsFeature_smartPlaylistDescription_2 = "Les cançons que escoltes més sovint"
     const val settingsFeature_smartPlaylistDescription_3 = "Les cançons que has marcat com a preferides"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Llistes intel·ligents", "Ajusta el comportament de les llistes intel·ligents", "Mescles disponibles", "Màxim de cançons per mescla", "Tria quantes cançons pot mostrar cada mescla")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Llistes intel·ligents", "Ajusta el comportament de les llistes intel·ligents", "Mescles disponibles", "Longitud de la llista de reproducció", "Tria quantes cançons pot mostrar cada mescla")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s de transició · silenci $silence dB"
     const val settingsScreen_languageFlag_1 = "🇦🇩"
     const val settingsScreen_updateActionLabel_1 = "Comprova"

@@ -230,7 +230,7 @@ internal object UrduTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "آپ کی لائبریری میں حال ہی میں شامل کیے گئے گانے"
     const val settingsFeature_smartPlaylistDescription_2 = "وہ گانے جنہیں آپ سب سے زیادہ سنتے ہیں"
     const val settingsFeature_smartPlaylistDescription_3 = "وہ گانے جنہیں آپ نے پسندیدہ کے طور پر نشان زد کیا ہے"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("اسمارٹ پلے لسٹس", "اسمارٹ پلے لسٹس کا رویہ تبدیل کریں", "دستیاب مکس", "ہر مکس میں زیادہ سے زیادہ گانے", "منتخب کریں کہ ہر اسمارٹ مکس میں کتنے گانے دکھائے جائیں")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("اسمارٹ پلے لسٹس", "اسمارٹ پلے لسٹس کا رویہ تبدیل کریں", "دستیاب مکس", "پلے لسٹ کی لمبائی", "منتخب کریں کہ ہر اسمارٹ مکس میں کتنے گانے دکھائے جائیں")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration سیکنڈ کراس فیڈ · خاموشی $silence dB"
     const val settingsScreen_languageFlag_1 = "🇵🇰"
     const val settingsScreen_updateActionLabel_1 = "چیک کریں"

@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -91,7 +90,8 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                         val formattedSize = Formatter.formatShortFileSize(context, sizeMiB.toLong() * 1024L * 1024L)
                         Text(copy.size, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface)
-                        Text(formattedSize, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
+                        Text(formattedSize, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                         SteppedSlider(selectedIndex = sizes.indexOf(sizeMiB), stepCount = sizes.size,
                             onSelectedIndexChanged = { actions.setCacheSizeMiB(sizes[it]) },
                             mirrorTouchInRtl = true,
@@ -165,9 +165,8 @@ private fun ServerCacheActionRow(
                 Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface)
                 Text(subtitle, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor())
-                Button(onClick = onAction, enabled = enabled, modifier = Modifier.align(Alignment.End),
-                    shape = RoundedCornerShape(ElovaireRadii.pill)) { Text(actionLabel) }
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                SettingActionButton(actionLabel, onAction, enabled, modifier = Modifier.align(Alignment.End))
             }
         } else {
             SettingActionRow(title, subtitle, actionLabel, onAction = onAction,

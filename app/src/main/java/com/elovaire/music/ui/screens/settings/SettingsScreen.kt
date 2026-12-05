@@ -1100,7 +1100,6 @@ internal fun SettingActionRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1122,41 +1121,53 @@ internal fun SettingActionRow(
             )
         }
         Spacer(modifier = Modifier.width(18.dp))
-        Surface(
-            modifier = Modifier.elovairePillActionMotion(
-                interactionSource = interactionSource,
-                pressedScale = 0.9f,
-                label = "${actionLabel}_setting_action_scale",
-            ),
-            shape = RoundedCornerShape(ElovaireRadii.pill),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
-            contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = if (enabled) 1f else 0.65f),
+        SettingActionButton(actionLabel, onAction, enabled, actionIconResId)
+    }
+}
+
+@Composable
+internal fun SettingActionButton(
+    actionLabel: String,
+    onAction: () -> Unit,
+    enabled: Boolean = true,
+    @DrawableRes actionIconResId: Int? = null,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        modifier = modifier.elovairePillActionMotion(
+            interactionSource = interactionSource,
+            pressedScale = 0.9f,
+            label = "${actionLabel}_setting_action_scale",
+        ),
+        shape = RoundedCornerShape(ElovaireRadii.pill),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
+        contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = if (enabled) 1f else 0.65f),
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(ElovaireRadii.pill))
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onAction,
+                )
+                .padding(horizontal = 16.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(ElovaireRadii.pill))
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            enabled = enabled,
-                            onClick = onAction,
-                    )
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                actionIconResId?.let { iconResId ->
-                    Icon(
-                        painter = painterResource(id = iconResId),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            actionIconResId?.let { iconResId ->
+                Icon(
+                    painter = painterResource(id = iconResId),
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
                 )
             }
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }

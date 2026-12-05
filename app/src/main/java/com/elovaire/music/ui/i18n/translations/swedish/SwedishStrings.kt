@@ -194,7 +194,7 @@ internal object SwedishTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Låtar som nyligen lagts till i ditt bibliotek"
     const val settingsFeature_smartPlaylistDescription_2 = "Låtarna du lyssnar mest på"
     const val settingsFeature_smartPlaylistDescription_3 = "Låtar du har markerat som favoriter"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarta spellistor", "Anpassa hur smarta spellistor fungerar", "Tillgängliga mixar", "Maximalt antal låtar per mix", "Välj hur många låtar varje smart mix får visa")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarta spellistor", "Anpassa hur smarta spellistor fungerar", "Tillgängliga mixar", "Spellistans längd", "Välj hur många låtar varje smart mix får visa")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s övertoning · tystnad $silence dB"
     const val settingsScreen_languageFlag_1 = "🇸🇪"
     const val settingsScreen_updateActionLabel_1 = "Kontrollera"

@@ -180,7 +180,7 @@ internal object BulgarianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Песни, добавени наскоро в библиотеката"
     const val settingsFeature_smartPlaylistDescription_2 = "Песните, които слушате най-често"
     const val settingsFeature_smartPlaylistDescription_3 = "Песните, отбелязани като любими"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Интелигентни плейлисти", "Настройте поведението на интелигентните плейлисти", "Налични миксове", "Максимум песни в микс", "Изберете колко песни може да показва всеки микс")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Интелигентни плейлисти", "Настройте поведението на интелигентните плейлисти", "Налични миксове", "Дължина на плейлиста", "Изберете колко песни може да показва всеки микс")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration сек преливане · тишина $silence dB"
     const val settingsScreen_languageFlag_1 = "🇧🇬"
     const val settingsScreen_updateActionLabel_1 = "Провери"

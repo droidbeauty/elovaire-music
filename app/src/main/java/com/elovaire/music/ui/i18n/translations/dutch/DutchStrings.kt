@@ -196,7 +196,7 @@ internal object DutchTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Nummers die onlangs aan je bibliotheek zijn toegevoegd"
     const val settingsFeature_smartPlaylistDescription_2 = "De nummers waar je het vaakst naar luistert"
     const val settingsFeature_smartPlaylistDescription_3 = "Nummers die je als favoriet hebt gemarkeerd"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Slimme afspeellijsten", "Pas het gedrag van slimme afspeellijsten aan", "Beschikbare mixen", "Maximaal aantal nummers per mix", "Kies hoeveel nummers elke slimme mix mag tonen")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Slimme afspeellijsten", "Pas het gedrag van slimme afspeellijsten aan", "Beschikbare mixen", "Lengte van afspeellijst", "Kies hoeveel nummers elke slimme mix mag tonen")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · stilte $silence dB"
     const val settingsScreen_languageFlag_1 = "🇳🇱"
     const val settingsScreen_updateActionLabel_1 = "Controleren"

@@ -194,7 +194,7 @@ internal object DanishTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Sange, der for nylig er føjet til dit bibliotek"
     const val settingsFeature_smartPlaylistDescription_2 = "De sange, du lytter mest til"
     const val settingsFeature_smartPlaylistDescription_3 = "Sange, du har markeret som favoritter"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarte afspilningslister", "Tilpas, hvordan smarte afspilningslister fungerer", "Tilgængelige mix", "Maksimalt antal sange pr. mix", "Vælg, hvor mange sange hvert smart mix må vise")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarte afspilningslister", "Tilpas, hvordan smarte afspilningslister fungerer", "Tilgængelige mix", "Afspilningslistens længde", "Vælg, hvor mange sange hvert smart mix må vise")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · stilhed $silence dB"
     const val settingsScreen_languageFlag_1 = "🇩🇰"
     const val settingsScreen_updateActionLabel_1 = "Søg"

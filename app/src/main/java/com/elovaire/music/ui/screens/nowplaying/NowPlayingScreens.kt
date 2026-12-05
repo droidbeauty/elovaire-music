@@ -821,11 +821,14 @@ internal fun NowPlayingScreen(
         ) 0f else contentRevealProgress
         val playerSurfaceCorner = lerpFloat(with(density) { ElovaireRadii.card.toPx() }, 0f, effectiveTransitionProgress)
         val sharedArtworkBounds = lerpRect(sourceArtworkBounds, targetArtworkBounds, artworkRevealProgress).coerceWithin(fullSurfaceBounds)
-        val volumeSectionProgress = ((effectiveTransitionProgress - 0.22f) / 0.16f).coerceIn(0f, 1f)
-        val actionsSectionProgress = ((effectiveTransitionProgress - 0.34f) / 0.16f).coerceIn(0f, 1f)
-        val transportSectionProgress = ((effectiveTransitionProgress - 0.48f) / 0.16f).coerceIn(0f, 1f)
-        val progressSectionProgress = ((effectiveTransitionProgress - 0.6f) / 0.15f).coerceIn(0f, 1f)
-        val metadataSectionProgress = ((effectiveTransitionProgress - 0.72f) / 0.14f).coerceIn(0f, 1f)
+        fun sectionReveal(start: Float): Float = FastOutSlowInEasing.transform(
+            ((effectiveTransitionProgress - start) / 0.25f).coerceIn(0f, 1f),
+        )
+        val metadataSectionProgress = sectionReveal(0.30f)
+        val progressSectionProgress = sectionReveal(0.39f)
+        val transportSectionProgress = sectionReveal(0.48f)
+        val actionsSectionProgress = sectionReveal(0.57f)
+        val volumeSectionProgress = sectionReveal(0.66f)
         val useSharedArtworkOverlay =
             activeTransitionSnapshot != null &&
                 activeTabletopHinge == null && bookPaneWidths == null &&

@@ -184,7 +184,7 @@ internal object RomanianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Melodii adăugate recent în bibliotecă"
     const val settingsFeature_smartPlaylistDescription_2 = "Melodiile pe care le asculți cel mai des"
     const val settingsFeature_smartPlaylistDescription_3 = "Melodiile marcate ca favorite"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Liste inteligente", "Configurează comportamentul listelor inteligente", "Mixuri disponibile", "Număr maxim de melodii per mix", "Alege câte melodii poate afișa fiecare mix")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Liste inteligente", "Configurează comportamentul listelor inteligente", "Mixuri disponibile", "Lungimea listei de redare", "Alege câte melodii poate afișa fiecare mix")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s tranziție · liniște $silence dB"
     const val settingsScreen_languageFlag_1 = "🇷🇴"
     const val settingsScreen_updateActionLabel_1 = "Verifică"

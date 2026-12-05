@@ -193,7 +193,7 @@ internal object ChineseSimplifiedTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "最近添加到媒体库的歌曲"
     const val settingsFeature_smartPlaylistDescription_2 = "你最常播放的歌曲"
     const val settingsFeature_smartPlaylistDescription_3 = "你标记为收藏的歌曲"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("智能播放列表", "调整智能播放列表的行为", "可用混音", "每个混音的歌曲上限", "选择每个智能混音可显示的歌曲数量")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("智能播放列表", "调整智能播放列表的行为", "可用混音", "播放列表长度", "选择每个智能混音可显示的歌曲数量")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration 秒淡化 · 静音 $silence dB"
     const val settingsScreen_languageFlag_1 = "🇨🇳"
     const val settingsScreen_updateActionLabel_1 = "检查"

@@ -229,7 +229,7 @@ internal object BengaliTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "তোমার লাইব্রেরিতে সম্প্রতি যোগ করা গান"
     const val settingsFeature_smartPlaylistDescription_2 = "যে গানগুলো তুমি সবচেয়ে বেশি শোনো"
     const val settingsFeature_smartPlaylistDescription_3 = "তোমার পছন্দের হিসেবে চিহ্নিত গানগুলো"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("স্মার্ট প্লেলিস্ট", "স্মার্ট প্লেলিস্টের আচরণ বদলান", "উপলব্ধ মিক্স", "প্রতি মিক্সে সর্বোচ্চ গান", "প্রতিটি স্মার্ট মিক্সে কত গান দেখাবে তা বেছে নিন")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("স্মার্ট প্লেলিস্ট", "স্মার্ট প্লেলিস্টের আচরণ বদলান", "উপলব্ধ মিক্স", "প্লেলিস্টের দৈর্ঘ্য", "প্রতিটি স্মার্ট মিক্সে কত গান দেখাবে তা বেছে নিন")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration সেকেন্ড ক্রসফেড · নীরবতা $silence dB"
     const val settingsScreen_languageFlag_1 = "🇧🇩"
     const val settingsScreen_updateActionLabel_1 = "পরীক্ষা করুন"

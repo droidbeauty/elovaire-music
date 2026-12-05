@@ -259,7 +259,7 @@ internal object PolishTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Utwory niedawno dodane do Twojej biblioteki"
     const val settingsFeature_smartPlaylistDescription_2 = "Utwory, których słuchasz najczęściej"
     const val settingsFeature_smartPlaylistDescription_3 = "Utwory oznaczone przez Ciebie jako ulubione"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Inteligentne playlisty", "Dostosuj działanie inteligentnych playlist", "Dostępne miksy", "Maksymalna liczba utworów w miksie", "Wybierz, ile utworów może wyświetlać każdy inteligentny miks")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Inteligentne playlisty", "Dostosuj działanie inteligentnych playlist", "Dostępne miksy", "Długość playlisty", "Wybierz, ile utworów może wyświetlać każdy inteligentny miks")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s przenikania · cisza $silence dB"
     const val settingsScreen_languageFlag_1 = "🇵🇱"
     const val settingsScreen_updateActionLabel_1 = "Sprawdź"

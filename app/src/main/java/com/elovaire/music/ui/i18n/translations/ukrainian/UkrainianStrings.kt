@@ -217,7 +217,7 @@ internal object UkrainianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Пісні, нещодавно додані до вашої бібліотеки"
     const val settingsFeature_smartPlaylistDescription_2 = "Пісні, які ви слухаєте найчастіше"
     const val settingsFeature_smartPlaylistDescription_3 = "Пісні, які ви позначили як улюблені"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Розумні плейлисти", "Налаштуйте роботу розумних плейлистів", "Доступні мікси", "Максимум треків у міксі", "Виберіть, скільки треків може показувати кожен розумний мікс")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Розумні плейлисти", "Налаштуйте роботу розумних плейлистів", "Доступні мікси", "Довжина плейлиста", "Виберіть, скільки треків може показувати кожен розумний мікс")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кросфейду · тиша $silence дБ"
     const val settingsScreen_languageFlag_1 = "🇺🇦"
     const val settingsScreen_updateActionLabel_1 = "Перевірити"

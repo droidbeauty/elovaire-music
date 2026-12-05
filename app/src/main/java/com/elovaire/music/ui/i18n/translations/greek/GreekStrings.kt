@@ -200,7 +200,7 @@ internal object GreekTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Τραγούδια που προστέθηκαν πρόσφατα στη βιβλιοθήκη σου"
     const val settingsFeature_smartPlaylistDescription_2 = "Τραγούδια που ακούς πιο συχνά"
     const val settingsFeature_smartPlaylistDescription_3 = "Τραγούδια που έχεις σημειώσει ως αγαπημένα"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Έξυπνες λίστες", "Προσαρμόστε τη συμπεριφορά των έξυπνων λιστών", "Διαθέσιμες μίξεις", "Μέγιστος αριθμός τραγουδιών ανά μίξη", "Επιλέξτε πόσα τραγούδια μπορεί να εμφανίζει κάθε έξυπνη μίξη")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Έξυπνες λίστες", "Προσαρμόστε τη συμπεριφορά των έξυπνων λιστών", "Διαθέσιμες μίξεις", "Μήκος λίστας αναπαραγωγής", "Επιλέξτε πόσα τραγούδια μπορεί να εμφανίζει κάθε έξυπνη μίξη")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s ομαλής μετάβασης · σιωπή $silence dB"
     const val settingsScreen_languageFlag_1 = "🇬🇷"
     const val settingsScreen_updateActionLabel_1 = "Έλεγχος"

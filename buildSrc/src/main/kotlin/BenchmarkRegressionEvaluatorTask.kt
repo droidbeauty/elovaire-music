@@ -102,13 +102,20 @@ abstract class BenchmarkRegressionEvaluatorTask : DefaultTask() {
         val comparisonRecords = mutableListOf<Map<String, Any>>()
         observations.forEach { (current, baseline) ->
             val metricName = current.metric.substringAfterLast('.')
-            val traceMetric = metricName.startsWith("trace_") || metricName.startsWith("startup_trace_") ||
-                metricName.startsWith("route_")
+            // Decode counts are an outcome of scrolling and cache behavior, not a fixed input to
+            // the journey. Compare them as costs while retaining strict checks for trace workloads.
+            val artworkDecodeMetric = metricName.startsWith("trace_artwork_decode_")
+            val traceMetric = !artworkDecodeMetric && (metricName.startsWith("trace_") ||
+                metricName.startsWith("startup_trace_") || metricName.startsWith("route_"))
             val associatedCount = if (traceMetric && metricName.endsWith("SumMs")) {
                 observationsByKey[current.key.removeSuffix("SumMs") + "Count" to current.environment]
             } else null
             val classification = when {
                 metricName == "gfxFrameTotalCount" -> "DIAGNOSTIC"
+                artworkDecodeMetric && metricName.endsWith("Count") && baseline.value == 0.0 &&
+                    (current.value > 0.0 ||
+                        (baseline.runs?.all { it == 0.0 } == true && current.runs?.any { it > 0.0 } == true)) ->
+                    "WORKLOAD_MISMATCH"
                 traceMetric && metricName.endsWith("Count") && !sameWorkload(current, baseline) -> "WORKLOAD_MISMATCH"
                 traceMetric && metricName.endsWith("Count") -> "PASS"
                 associatedCount != null && !sameWorkload(associatedCount.first, associatedCount.second) -> "WORKLOAD_MISMATCH"

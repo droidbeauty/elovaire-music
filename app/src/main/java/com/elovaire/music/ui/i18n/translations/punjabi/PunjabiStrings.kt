@@ -183,7 +183,7 @@ internal object PunjabiTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਹਾਲ ਹੀ ਵਿੱਚ ਜੋੜੇ ਗੀਤ"
     const val settingsFeature_smartPlaylistDescription_2 = "ਗੀਤ ਜੋ ਤੁਸੀਂ ਸਭ ਤੋਂ ਵੱਧ ਸੁਣਦੇ ਹੋ"
     const val settingsFeature_smartPlaylistDescription_3 = "ਗੀਤ ਜਿਨ੍ਹਾਂ ਨੂੰ ਤੁਸੀਂ ਮਨਪਸੰਦ ਬਣਾਇਆ ਹੈ"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("ਸਮਾਰਟ ਪਲੇਲਿਸਟਾਂ", "ਸਮਾਰਟ ਪਲੇਲਿਸਟਾਂ ਦਾ ਵਿਹਾਰ ਬਦਲੋ", "ਉਪਲਬਧ ਮਿਕਸ", "ਹਰ ਮਿਕਸ ਵਿੱਚ ਵੱਧ ਤੋਂ ਵੱਧ ਗੀਤ", "ਚੁਣੋ ਕਿ ਹਰ ਸਮਾਰਟ ਮਿਕਸ ਵਿੱਚ ਕਿੰਨੇ ਗੀਤ ਦਿਖਾਏ ਜਾਣ")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("ਸਮਾਰਟ ਪਲੇਲਿਸਟਾਂ", "ਸਮਾਰਟ ਪਲੇਲਿਸਟਾਂ ਦਾ ਵਿਹਾਰ ਬਦਲੋ", "ਉਪਲਬਧ ਮਿਕਸ", "ਪਲੇਲਿਸਟ ਦੀ ਲੰਬਾਈ", "ਚੁਣੋ ਕਿ ਹਰ ਸਮਾਰਟ ਮਿਕਸ ਵਿੱਚ ਕਿੰਨੇ ਗੀਤ ਦਿਖਾਏ ਜਾਣ")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration ਸਕਿੰਟ ਕ੍ਰਾਸਫੇਡ · ਖਾਮੋਸ਼ੀ $silence dB"
     const val settingsScreen_languageFlag_1 = "🇮🇳"
     const val settingsScreen_updateActionLabel_1 = "ਜਾਂਚੋ"

@@ -192,7 +192,7 @@ internal object HungarianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "A nemrég hozzáadott dalok a könyvtáradban"
     const val settingsFeature_smartPlaylistDescription_2 = "A leggyakrabban hallgatott dalaid"
     const val settingsFeature_smartPlaylistDescription_3 = "A kedvencként megjelölt dalaid"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Intelligens lejátszási listák", "Állítsd be az intelligens listák működését", "Elérhető mixek", "Dalok maximális száma mixenként", "Válaszd ki, hány dalt jeleníthet meg egy intelligens mix")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Intelligens lejátszási listák", "Állítsd be az intelligens listák működését", "Elérhető mixek", "Lejátszási lista hossza", "Válaszd ki, hány dalt jeleníthet meg egy intelligens mix")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration mp átkeverés · csend $silence dB"
     const val settingsScreen_languageFlag_1 = "🇭🇺"
     const val settingsScreen_updateActionLabel_1 = "Ellenőrzés"

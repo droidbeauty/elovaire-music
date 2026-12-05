@@ -229,7 +229,7 @@ internal object SerbianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Песме недавно додате у твоју библиотеку"
     const val settingsFeature_smartPlaylistDescription_2 = "Песме које најчешће слушаш"
     const val settingsFeature_smartPlaylistDescription_3 = "Песме које си означио као омиљене"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Паметне плејлисте", "Прилагодите рад паметних плејлиста", "Доступни миксеви", "Највише песама по миксу", "Изаберите колико песама сваки паметни микс може да прикаже")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Паметне плејлисте", "Прилагодите рад паметних плејлиста", "Доступни миксеви", "Дужина листе за репродукцију", "Изаберите колико песама сваки паметни микс може да прикаже")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s унакрсног преливања · тишина $silence dB"
     const val settingsScreen_languageFlag_1 = "🇷🇸"
     const val settingsScreen_updateActionLabel_1 = "Провери"

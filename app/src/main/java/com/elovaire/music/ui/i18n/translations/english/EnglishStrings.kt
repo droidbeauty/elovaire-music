@@ -245,7 +245,7 @@ internal object EnglishTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Songs added to your library recently"
     const val settingsFeature_smartPlaylistDescription_2 = "Songs you return to most often"
     const val settingsFeature_smartPlaylistDescription_3 = "Songs you have marked as favorites"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smart playlists", "Adjust how smart playlists behave", "Available mixes", "Maximum songs per mix", "Choose how many songs each smart mix can show")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smart playlists", "Adjust how smart playlists behave", "Available mixes", "Playlist length", "Choose how many songs each smart mix can show")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s fade · $silence dB silence"
     const val settingsScreen_languageFlag_1 = "🇬🇧"
     const val settingsScreen_updateActionLabel_1 = "Check"

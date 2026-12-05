@@ -195,7 +195,7 @@ internal object MacedonianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Песни неодамна додадени во твојата библиотека"
     const val settingsFeature_smartPlaylistDescription_2 = "Песните што најчесто ги слушаш"
     const val settingsFeature_smartPlaylistDescription_3 = "Песните што ги означи како омилени"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Паметни плејлисти", "Приспособете го однесувањето на паметните плејлисти", "Достапни миксови", "Најмногу песни по микс", "Изберете колку песни може да прикаже секој паметен микс")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Паметни плејлисти", "Приспособете го однесувањето на паметните плејлисти", "Достапни миксови", "Должина на плејлистата", "Изберете колку песни може да прикаже секој паметен микс")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s вкрстено прелевање · тишина $silence dB"
     const val settingsScreen_languageFlag_1 = "🇲🇰"
     const val settingsScreen_updateActionLabel_1 = "Провери"

@@ -203,7 +203,7 @@ internal object CroatianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Pjesme nedavno dodane u tvoju biblioteku"
     const val settingsFeature_smartPlaylistDescription_2 = "Pjesme koje najčešće slušaš"
     const val settingsFeature_smartPlaylistDescription_3 = "Pjesme koje si označio kao omiljene"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Pametne playliste", "Prilagodite rad pametnih playlista", "Dostupni miksevi", "Najviše pjesama po miksu", "Odaberite koliko pjesama svaki pametni miks može prikazati")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Pametne playliste", "Prilagodite rad pametnih playlista", "Dostupni miksevi", "Duljina popisa za reprodukciju", "Odaberite koliko pjesama svaki pametni miks može prikazati")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s pretapanja · tišina $silence dB"
     const val settingsScreen_languageFlag_1 = "🇭🇷"
     const val settingsScreen_updateActionLabel_1 = "Provjeri"

@@ -183,7 +183,7 @@ internal object FinnishTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Äskettäin kirjastoon lisätyt kappaleet"
     const val settingsFeature_smartPlaylistDescription_2 = "Useimmin kuuntelemasi kappaleet"
     const val settingsFeature_smartPlaylistDescription_3 = "Suosikeiksi merkitsemäsi kappaleet"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Älykkäät soittolistat", "Mukauta älykkäiden soittolistojen toimintaa", "Saatavilla olevat miksaukset", "Kappaleiden enimmäismäärä miksauksessa", "Valitse kuinka monta kappaletta kukin miksaus voi näyttää")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Älykkäät soittolistat", "Mukauta älykkäiden soittolistojen toimintaa", "Saatavilla olevat miksaukset", "Soittolistan pituus", "Valitse kuinka monta kappaletta kukin miksaus voi näyttää")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s ristiinhäivytys · hiljaisuus $silence dB"
     const val settingsScreen_languageFlag_1 = "🇫🇮"
     const val settingsScreen_updateActionLabel_1 = "Tarkista"

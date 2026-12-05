@@ -214,7 +214,7 @@ internal object LatvianTranslations {
     const val settingsFeature_smartPlaylistDescription_1 = "Dziesmas, kas nesen pievienotas tavai bibliotēkai"
     const val settingsFeature_smartPlaylistDescription_2 = "Dziesmas, kuras tu klausies visbiežāk"
     const val settingsFeature_smartPlaylistDescription_3 = "Dziesmas, kuras atzīmēji kā iecienītās"
-    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Viedie atskaņošanas saraksti", "Pielāgo viedo sarakstu darbību", "Pieejamie miksi", "Maksimālais dziesmu skaits miksā", "Izvēlies, cik dziesmu katrs viedais mikss var rādīt")
+    val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Viedie atskaņošanas saraksti", "Pielāgo viedo sarakstu darbību", "Pieejamie miksi", "Atskaņošanas saraksta garums", "Izvēlies, cik dziesmu katrs viedais mikss var rādīt")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s sapludināšanas · klusums $silence dB"
     const val settingsScreen_languageFlag_1 = "🇱🇻"
     const val settingsScreen_updateActionLabel_1 = "Pārbaudīt"
