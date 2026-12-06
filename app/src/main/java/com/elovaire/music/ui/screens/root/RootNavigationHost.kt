@@ -1,10 +1,12 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,8 +14,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -102,18 +107,41 @@ internal fun RootNavigationHost(
 
 @Composable
 internal fun DeferBackUntilNavigationSettles(navState: RootNavigationState) {
+    val dispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+    val lifecycleOwner = LocalLifecycleOwner.current
     val visibleEntries by navState.navController.visibleEntries.collectAsState()
-    val transitionInProgress = visibleEntries.size > 1
+    val currentEntry by navState.navController.currentBackStackEntryAsState()
+    val entryState = currentEntry?.lifecycle?.currentStateFlow?.collectAsState()?.value
     var backRequested by remember { mutableStateOf(false) }
-
-    LaunchedEffect(transitionInProgress, backRequested) {
-        if (!transitionInProgress && backRequested) {
-            backRequested = false
-            navState.navigateUp()
+    val callback = remember {
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                backRequested = true
+            }
         }
     }
 
-    BackHandler(enabled = transitionInProgress) {
-        if (!backRequested) backRequested = true
+    DisposableEffect(dispatcher, lifecycleOwner, navState) {
+        dispatcher.addCallback(lifecycleOwner, callback)
+        // Enable synchronously: another back event can arrive before Compose observes the transition.
+        navState.guardBackForNavigation = { callback.isEnabled = true }
+        onDispose {
+            navState.guardBackForNavigation = null
+            callback.remove()
+        }
+    }
+
+    LaunchedEffect(visibleEntries, currentEntry, entryState, navState.navigationEpoch, backRequested) {
+        val settled = currentEntry === navState.navController.currentBackStackEntry &&
+            entryState == Lifecycle.State.RESUMED && navState.navController.visibleEntries.value.size <= 1
+        if (settled && backRequested) {
+            backRequested = false
+            callback.isEnabled = false
+            navState.navigateUp()
+        } else if (settled) {
+            callback.isEnabled = false
+        } else if (visibleEntries.size > 1) {
+            callback.isEnabled = true
+        }
     }
 }

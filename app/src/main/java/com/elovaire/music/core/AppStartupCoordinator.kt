@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 internal enum class DurableStartupPhase {
     NotStarted,
@@ -50,6 +51,12 @@ internal fun DurableStartupState.allowsMediaButton(): Boolean = when (phase) {
     DurableStartupPhase.Failed,
     DurableStartupPhase.Released,
     -> false
+}
+
+internal fun MutableStateFlow<DurableStartupState>.publishStartupState(next: DurableStartupState) {
+    update { current ->
+        if (current.phase == DurableStartupPhase.Released) current else next
+    }
 }
 
 internal fun startupStateAfterRecovery(
@@ -179,7 +186,7 @@ internal class AppStartupCoordinator(
 
     private fun transitionStartupState(next: DurableStartupState) {
         if (released.get() && next.phase != DurableStartupPhase.Released) return
-        _durableStartupState.value = next
+        _durableStartupState.publishStartupState(next)
         when (next.phase) {
             DurableStartupPhase.Ready,
             DurableStartupPhase.Degraded,

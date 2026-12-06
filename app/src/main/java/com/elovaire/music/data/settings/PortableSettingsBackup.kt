@@ -344,6 +344,7 @@ private val portableSettingKeys = setOf(
             "audiobook_playback_speed",
             "smart_playlist_enabled_types",
             "smart_playlist_max_songs",
+            "keep_screen_awake",
             "volume_normalization_enabled",
             "online_lyrics_enabled",
             "online_services_enabled",

@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.ui.components
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -11,6 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
@@ -23,6 +28,9 @@ import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
+import elovaire.music.droidbeauty.app.ui.screens.ArtistEntry
+import elovaire.music.droidbeauty.app.ui.screens.ArtistRow
+import elovaire.music.droidbeauty.app.ui.screens.HomeRecentSongRow
 import elovaire.music.droidbeauty.app.ui.screens.artistEntriesFor
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.atomic.AtomicReference
@@ -39,6 +47,24 @@ import org.junit.runner.RunWith
 class ArtworkStateInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun smallSongAndArtistRowsUseMatchingPlaceholderSizes() {
+        val song = Song(id = 1L, title = "Track", isExplicit = false, artist = "Singer", album = "Album",
+            releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null,
+            fileName = "track.mp3", albumId = 1L, durationMs = 1000, trackNumber = 1,
+            discNumber = 1, dateAddedSeconds = 0, uri = Uri.EMPTY, artUri = null)
+        composeRule.setContent {
+            MaterialTheme {
+                Column {
+                    HomeRecentSongRow(song, isFavorite = false, onClick = {}, onToggleFavorite = {}, showDivider = false)
+                    ArtistRow(ArtistEntry("Singer", null, 1, 1), onClick = {})
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("Track", useUnmergedTree = true).assertWidthIsEqualTo(20.dp).assertHeightIsEqualTo(20.dp)
+        composeRule.onNodeWithContentDescription("Singer", useUnmergedTree = true).assertWidthIsEqualTo(20.dp).assertHeightIsEqualTo(20.dp)
+    }
 
     @Test
     fun albumAndAudiobookUseEmbeddedArtworkFromLaterTrack() {

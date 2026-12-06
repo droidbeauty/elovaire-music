@@ -76,6 +76,7 @@ import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
+import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
@@ -833,6 +834,7 @@ internal fun PlaylistSongRow(
                     title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
                     modifier = Modifier.matchParentSize(),
                     cornerRadius = ElovaireRadii.artworkSmall,
+                    placeholderIconSize = SmallArtworkPlaceholderIconSize,
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = isCurrentSong && isPlaybackActive,

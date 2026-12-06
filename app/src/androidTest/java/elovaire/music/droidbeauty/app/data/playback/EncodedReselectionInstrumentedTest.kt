@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.content.Context
+import android.media.MediaCodecList
 import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.C
@@ -30,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -45,6 +47,10 @@ class EncodedReselectionInstrumentedTest {
     }
 
     private fun verifyReselection(floatOutputEnabled: Boolean) {
+        val hasAc3Decoder = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
+            !codec.isEncoder && codec.supportedTypes.any { it.equals(MimeTypes.AUDIO_AC3, ignoreCase = true) }
+        }
+        assumeTrue("This scenario requires a device with an AC-3 decoder", hasAc3Decoder)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val file = File.createTempFile("encoded-switch-", ".m4a", context.cacheDir)

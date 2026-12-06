@@ -274,6 +274,7 @@ import elovaire.music.droidbeauty.app.domain.search.searchAlbumsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
+import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
@@ -1387,7 +1388,7 @@ private fun SearchPlaylistListRow(
             songs = previewSongs,
             title = playlist.name,
             modifier = Modifier.size(50.dp),
-            placeholderIconSize = 18.dp,
+            placeholderIconSize = SmallArtworkPlaceholderIconSize,
             cornerRadius = ElovaireRadii.artworkSmall,
         )
         Column(
@@ -1479,6 +1480,8 @@ private fun SearchHistoryListRow(
                 if (entry.kind == SearchHistoryKind.Artist) 50.dp else 46.dp,
             ),
             cornerRadius = if (entry.kind == SearchHistoryKind.Artist) ElovaireRadii.pill else ElovaireRadii.artworkSmall,
+            placeholderIconSize = SmallArtworkPlaceholderIconSize,
+            placeholderIconResId = if (entry.kind == SearchHistoryKind.Artist) R.drawable.ic_lucide_mic_vocal else R.drawable.ic_lucide_music,
             showArtworkGlow = entry.kind == SearchHistoryKind.Album,
         )
         Column(

@@ -294,6 +294,7 @@ import elovaire.music.droidbeauty.app.domain.search.searchAlbumsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
+import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberAvailableArtworkUri
@@ -3438,6 +3439,7 @@ private fun FavoriteAlbumCompactCell(
                         sourceToken = sharedSourceToken,
                     ),
                 cornerRadius = ElovaireRadii.artworkSmall,
+                placeholderIconSize = SmallArtworkPlaceholderIconSize,
                 showArtworkGlow = true,
             )
             Column(
@@ -3493,6 +3495,7 @@ private fun CompactSongTile(
                 title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
                 modifier = Modifier.size(48.dp),
                 cornerRadius = ElovaireRadii.artworkSmall,
+                placeholderIconSize = SmallArtworkPlaceholderIconSize,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -3583,7 +3586,7 @@ private fun ArtistGridCard(
                 .fillMaxWidth()
                 .aspectRatio(1f),
             cornerRadius = ElovaireRadii.pill,
-            placeholderIconSize = 20.dp,
+            placeholderIconSize = SmallArtworkPlaceholderIconSize,
             placeholderIconResId = R.drawable.ic_lucide_mic_vocal,
         )
         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
@@ -3633,7 +3636,7 @@ internal fun ArtistRow(
                 modifier = Modifier.size(50.dp),
                 cornerRadius = ElovaireRadii.pill,
                 requestedSizePx = 256,
-                placeholderIconSize = 20.dp,
+                placeholderIconSize = SmallArtworkPlaceholderIconSize,
                 placeholderIconResId = R.drawable.ic_lucide_mic_vocal,
             )
         }
@@ -3957,6 +3960,7 @@ internal fun HomeRecentSongRow(
                     title = song.title,
                     modifier = Modifier.matchParentSize(),
                     cornerRadius = ElovaireRadii.artworkSmall,
+                    placeholderIconSize = SmallArtworkPlaceholderIconSize,
                     showArtworkGlow = true,
                 )
                 androidx.compose.animation.AnimatedVisibility(

@@ -479,6 +479,7 @@ internal fun SettingsRouteHost(
     val textSizePreset by settings.textSizePreset.collectAsStateWithLifecycle()
     val appLanguage by settings.appLanguage.collectAsStateWithLifecycle()
     val eqSettings by settings.eqSettings.collectAsStateWithLifecycle()
+    val keepScreenAwake by settings.keepScreenAwake.collectAsStateWithLifecycle()
     val volumeNormalizationEnabled by settings.volumeNormalizationEnabled.collectAsStateWithLifecycle()
     val onlineLyricsPreferenceEnabled by settings.onlineLyricsEnabled.collectAsStateWithLifecycle()
     val onlineServicesEnabled by settings.onlineServicesEnabled.collectAsStateWithLifecycle()
@@ -497,6 +498,7 @@ internal fun SettingsRouteHost(
         libraryScanError = routeState.appState.library.errorMessage,
         libraryScanPermissionGranted = routeState.appState.library.permissionGranted,
         libraryContentRevision = routeState.appState.library.contentRevision,
+        keepScreenAwake = keepScreenAwake,
         volumeNormalizationEnabled = volumeNormalizationEnabled,
         onlineLyricsEnabled = onlineLyricsEnabled,
         crossfadeDurationMs = crossfadeDurationMs,
@@ -506,6 +508,7 @@ internal fun SettingsRouteHost(
         onThemeModeSelected = routeActions.settings::setThemeMode,
         onTextSizePresetSelected = routeActions.settings::setTextSizePreset,
         onAppLanguageSelected = routeActions.settings::setAppLanguage,
+        onKeepScreenAwakeChanged = routeActions.settings::setKeepScreenAwake,
         onVolumeNormalizationChanged = routeActions.settings::setVolumeNormalizationEnabled,
         onOnlineLyricsChanged = routeActions.settings::setOnlineLyricsEnabled,
         onOpenEqualizer = routeActions::openEqualizer,

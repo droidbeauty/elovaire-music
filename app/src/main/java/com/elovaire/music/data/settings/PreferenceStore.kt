@@ -187,6 +187,9 @@ class PreferenceStore internal constructor(
         SettingsCheckpoint { changes -> checkpointBootSettings(*changes) },
     )
 
+    private val _keepScreenAwake = MutableStateFlow(preferences.getBoolean(KEY_KEEP_SCREEN_AWAKE, false))
+    override val keepScreenAwake: StateFlow<Boolean> = _keepScreenAwake.asStateFlow()
+
     private val _volumeNormalizationEnabled = MutableStateFlow(preferences.loadVolumeNormalizationEnabled())
     override val volumeNormalizationEnabled: StateFlow<Boolean> = _volumeNormalizationEnabled.asStateFlow()
 
@@ -363,6 +366,12 @@ class PreferenceStore internal constructor(
         smartPlaylistUpdates.setSmartPlaylistEnabled(type, enabled)
     override fun setSmartPlaylistMaxSongs(value: Int) = smartPlaylistUpdates.setSmartPlaylistMaxSongs(value)
 
+    override fun setKeepScreenAwake(enabled: Boolean) {
+        updateStateAndPreference(_keepScreenAwake, enabled, KEY_KEEP_SCREEN_AWAKE to enabled) {
+            putBoolean(KEY_KEEP_SCREEN_AWAKE, enabled)
+        }
+    }
+
     override fun setVolumeNormalizationEnabled(enabled: Boolean) {
         updateStateAndPreference(
             _volumeNormalizationEnabled,
@@ -467,6 +476,7 @@ class PreferenceStore internal constructor(
         _audiobookSettings.value = preferences.loadAudiobookSettings()
         _smartPlaylistEnabledTypes.value = preferences.loadSmartPlaylistEnabledTypes()
         _smartPlaylistMaxSongs.value = preferences.loadSmartPlaylistMaxSongs()
+        _keepScreenAwake.value = nextSettings.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
         _volumeNormalizationEnabled.value = preferences.loadVolumeNormalizationEnabled()
         _onlineLyricsEnabled.value = nextSettings.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true)
         _onlineServicesEnabled.value = nextSettings.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true)
@@ -541,6 +551,7 @@ class PreferenceStore internal constructor(
             this[KEY_SMART_PLAYLIST_ENABLED_TYPES] = _smartPlaylistEnabledTypes.value
                 .joinToString(",") { it.name }
             this[KEY_SMART_PLAYLIST_MAX_SONGS] = _smartPlaylistMaxSongs.value
+            this[KEY_KEEP_SCREEN_AWAKE] = _keepScreenAwake.value
             this[KEY_VOLUME_NORMALIZATION_ENABLED] = _volumeNormalizationEnabled.value
             this[KEY_ONLINE_LYRICS_ENABLED] = _onlineLyricsEnabled.value
             this[KEY_ONLINE_SERVICES_ENABLED] = _onlineServicesEnabled.value
@@ -1379,6 +1390,7 @@ private const val KEY_SMART_PLAYLIST_ENABLED_TYPES = "smart_playlist_enabled_typ
 private const val KEY_SMART_PLAYLIST_MAX_SONGS = "smart_playlist_max_songs"
 private const val CROSSFADE_SETTINGS_PERSIST_DEBOUNCE_MS = 250L
 private const val KEY_GAPLESS_PLAYBACK_ENABLED = "gapless_playback_enabled"
+private const val KEY_KEEP_SCREEN_AWAKE = "keep_screen_awake"
 private const val KEY_VOLUME_NORMALIZATION_ENABLED = "volume_normalization_enabled"
 private const val KEY_ONLINE_LYRICS_ENABLED = "online_lyrics_enabled"
 private const val KEY_ONLINE_SERVICES_ENABLED = "online_services_enabled"

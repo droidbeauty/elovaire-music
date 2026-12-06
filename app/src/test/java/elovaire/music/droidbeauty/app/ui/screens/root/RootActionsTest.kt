@@ -155,6 +155,7 @@ private class FakeAppearanceSettingsStore : AppearanceSettingsStore {
     override val songCollectionGridEnabled = MutableStateFlow(false)
     override val albumCollectionSortMode = MutableStateFlow("Title")
     override val songCollectionSortMode = MutableStateFlow("Title")
+    override val keepScreenAwake = MutableStateFlow(false)
     override val volumeNormalizationEnabled = MutableStateFlow(false)
     override val onlineLyricsEnabled = MutableStateFlow(false)
     override val onlineServicesEnabled = MutableStateFlow(true)
@@ -192,6 +193,7 @@ private class FakePlaybackSettingsWriter : PlaybackSettingsWriter {
     override fun setCrossfadeEnabled(enabled: Boolean) = Unit
     override fun setCrossfadeDurationMs(value: Long) = Unit
     override fun setCrossfadeSilenceThresholdDb(value: Float) = Unit
+    override fun setKeepScreenAwake(enabled: Boolean) = Unit
     override fun setVolumeNormalizationEnabled(enabled: Boolean) = Unit
     override fun setOnlineLyricsEnabled(enabled: Boolean) { onlineLyricsEnabled = enabled }
     override fun setOnlineServicesEnabled(enabled: Boolean) { onlineServicesEnabled = enabled }

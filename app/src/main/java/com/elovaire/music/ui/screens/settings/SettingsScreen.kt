@@ -135,6 +135,7 @@ internal fun SettingsScreen(
     libraryScanError: String?,
     libraryScanPermissionGranted: Boolean,
     libraryContentRevision: String,
+    keepScreenAwake: Boolean,
     volumeNormalizationEnabled: Boolean,
     onlineLyricsEnabled: Boolean,
     crossfadeDurationMs: Long,
@@ -147,6 +148,7 @@ internal fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit,
     onTextSizePresetSelected: (TextSizePreset) -> Unit,
     onAppLanguageSelected: (AppLanguage) -> Unit,
+    onKeepScreenAwakeChanged: (Boolean) -> Unit,
     onVolumeNormalizationChanged: (Boolean) -> Unit,
     onOnlineLyricsChanged: (Boolean) -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -442,6 +444,13 @@ internal fun SettingsScreen(
                 ModuleCard {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         SettingToggleRow(title = copy.onlineLyricsTitle, subtitle = copy.onlineLyricsSubtitle, enabled = onlineLyricsEnabled, onEnabledChanged = onOnlineLyricsChanged, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
+                        SettingToggleRow(
+                            title = keepScreenAwakeCopy(appLanguage).first,
+                            subtitle = keepScreenAwakeCopy(appLanguage).second,
+                            enabled = keepScreenAwake,
+                            onEnabledChanged = onKeepScreenAwakeChanged,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        )
                         SettingActionRow(title = copy.checkForUpdatesTitle, subtitle = copy.checkForUpdatesSubtitle, actionLabel = updateActionLabel(updateState, appLanguage), actionIconResId = R.drawable.ic_lucide_refresh_cw, enabled = !updateState.isChecking && !updateState.isDownloading && !updateState.isInstalling, onAction = { if (updateState.availableRelease == null) updateController.checkForUpdates(force = true) else updateController.startUpdate() }, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
                         SettingNavigationRow(title = privacyPolicyCopy(appLanguage).title, subtitle = privacyPolicySettingsSubtitle(appLanguage), onClick = onOpenPrivacyPolicy, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), testTag = "settings_privacy_policy")
                     }

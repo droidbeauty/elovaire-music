@@ -298,6 +298,7 @@ import elovaire.music.droidbeauty.app.domain.search.searchAlbumsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
+import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
@@ -3271,6 +3272,7 @@ private fun QueueSongRow(
                     title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
                     modifier = Modifier.matchParentSize(),
                     cornerRadius = ElovaireRadii.artworkSmall,
+                    placeholderIconSize = SmallArtworkPlaceholderIconSize,
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = active && isPlaying,

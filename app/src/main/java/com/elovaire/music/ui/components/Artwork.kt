@@ -100,6 +100,8 @@ internal fun rememberAvailableArtworkUri(candidates: List<Uri>): Uri? {
     }.value
 }
 
+internal val SmallArtworkPlaceholderIconSize = 20.dp
+
 @Composable
 fun ArtworkImage(
     uri: Uri?,

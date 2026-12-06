@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,6 +43,14 @@ internal class RootNavigationState(
     var lastSearchTabRoute by lastSearchTabRouteState
     var pendingTopLevelRoute by pendingTopLevelRouteState
     val routeOwnerOverrides = mutableStateMapOf<String, String>()
+    var guardBackForNavigation: (() -> Unit)? = null
+    var navigationEpoch by mutableIntStateOf(0)
+        private set
+
+    private fun beginNavigationGuard() {
+        navigationEpoch += 1
+        guardBackForNavigation?.invoke()
+    }
 
     var detailExpandOrigin by mutableStateOf(ExpandOrigin())
     var detailRouteTransitionMode by mutableStateOf(DetailRouteTransitionMode.TileExpand)
@@ -171,6 +180,7 @@ internal class RootNavigationState(
         currentRoute: String?,
     ) {
         require(route in TopLevelRoutes) { "Unknown top-level route: $route" }
+        if (route != activeBottomRoute || currentRoute != route) beginNavigationGuard()
         applyPolicyState(
             RootNavigationReducer.reduce(
                 state = policyState(),
@@ -229,6 +239,7 @@ internal class RootNavigationState(
             val currentRoute = navController.currentBackStackEntry?.destination?.route
             routeOwnerOverrides[route] = activeBottomRoute(currentConcreteRoute, currentRoute)
         }
+        beginNavigationGuard()
         navController.navigate(route) {
             launchSingleTop = true
         }
@@ -236,6 +247,7 @@ internal class RootNavigationState(
     }
 
     fun navigateUp() {
+        if (navController.previousBackStackEntry != null) beginNavigationGuard()
         pendingTopLevelRoute = null
         if (navController.navigateUp()) {
             RootInteractionState.begin("back")

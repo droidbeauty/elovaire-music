@@ -69,6 +69,7 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackProgressConsumer
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
+import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
 import elovaire.music.droidbeauty.app.ui.components.ArtworkPaletteShadow
@@ -422,7 +423,7 @@ private fun CompactNowPlayingBar(
                                         painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
                                         contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
                                         tint = contentColor.copy(alpha = 0.72f),
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                                     )
                                 }
                             }
@@ -687,7 +688,7 @@ private fun NowPlayingBar(
                                 painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
                                 contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
                                 tint = controlIconTint.copy(alpha = 0.72f),
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                             )
                         }
                     }

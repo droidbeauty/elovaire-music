@@ -7,8 +7,18 @@ import org.junit.Test
 import elovaire.music.droidbeauty.app.data.settings.UserDataSnapshot
 import elovaire.music.droidbeauty.app.data.settings.hasMissingPortableSongReferences
 import elovaire.music.droidbeauty.app.domain.model.Playlist
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class AppStartupCoordinatorTest {
+    @Test
+    fun lateRecoveryCannotPublishReadyAfterRelease() {
+        val state = MutableStateFlow(DurableStartupState(DurableStartupPhase.Recovering))
+        state.publishStartupState(DurableStartupState(DurableStartupPhase.Released))
+        state.publishStartupState(DurableStartupState(DurableStartupPhase.Ready))
+        assertEquals(DurableStartupPhase.Released, state.value.phase)
+        assertFalse(state.value.allowsMediaButton())
+    }
+
     @Test
     fun portableBackupMustNotDiscardReferencesMissingFromTheCurrentLibrary() {
         val snapshot = UserDataSnapshot(

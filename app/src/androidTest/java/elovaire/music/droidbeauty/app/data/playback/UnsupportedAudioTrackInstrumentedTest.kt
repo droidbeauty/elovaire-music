@@ -7,11 +7,13 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -118,7 +120,9 @@ class UnsupportedAudioTrackInstrumentedTest {
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         var manager: PlaybackManager? = null
+        var scenario: ActivityScenario<PlaylistTestActivity>? = null
         try {
+            scenario = ActivityScenario.launch(PlaylistTestActivity::class.java)
             instrumentation.runOnMainSync {
                 manager = PlaybackManager(app, scope).also {
                     if (repeatOne) it.cycleRepeatMode()
@@ -140,6 +144,7 @@ class UnsupportedAudioTrackInstrumentedTest {
         } finally {
             instrumentation.runOnMainSync { manager?.release() }
             scope.cancel()
+            scenario?.close()
             file.delete()
             nextFile?.delete()
         }

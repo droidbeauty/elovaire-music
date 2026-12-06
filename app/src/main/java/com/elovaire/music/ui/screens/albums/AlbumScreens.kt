@@ -279,6 +279,7 @@ import elovaire.music.droidbeauty.app.domain.search.buildPickerArtistSearchIndex
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
+import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
@@ -1744,6 +1745,7 @@ private fun SelectableSongRow(
                     title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
                     modifier = Modifier.matchParentSize(),
                     cornerRadius = ElovaireRadii.artworkSmall,
+                    placeholderIconSize = SmallArtworkPlaceholderIconSize,
                 )
                 if (!selectionIndicatorOnRight) {
                     SelectionIndicatorIcon(

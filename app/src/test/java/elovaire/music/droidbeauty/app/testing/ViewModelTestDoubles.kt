@@ -115,6 +115,7 @@ internal class FakeRootSettingsReader : AppearanceSettingsStore, CollectionSetti
     override val songCollectionGridEnabled = MutableStateFlow(true)
     override val albumCollectionSortMode = MutableStateFlow("Artist")
     override val songCollectionSortMode = MutableStateFlow("Title")
+    override val keepScreenAwake = MutableStateFlow(false)
     override val volumeNormalizationEnabled = MutableStateFlow(false)
     override val onlineLyricsEnabled = MutableStateFlow(true)
     override val onlineServicesEnabled = MutableStateFlow(true)

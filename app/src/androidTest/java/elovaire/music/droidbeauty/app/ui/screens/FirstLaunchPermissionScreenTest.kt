@@ -113,11 +113,10 @@ class FirstLaunchPermissionScreenTest {
         val english = initialConfigurationCopy(AppLanguage.English)
         assertEquals("Online services", english.onlineServicesTitle)
         assertEquals(
-            "When enabled, Elovaire may send limited song, artist, or audiobook details to LRCLIB, " +
-                "YouTube Music, MusicBrainz, Wikidata, Wikipedia, Google Books, or Open Library for lyrics, " +
-                "artist details and images, or audiobook descriptions. These providers also receive your IP " +
-                "address and request time; GitHub update checks are separate; you can change this choice " +
-                "later in Settings",
+            "With online services on, Elovaire may send limited song, artist or audiobook details to LRCLIB, " +
+                "YouTube Music, MusicBrainz, Wikidata, Wikipedia, Google Books and Open Library for lyrics, " +
+                "artist info and images, or audiobook info. These services receive your IP and request time; " +
+                "GitHub checks are separate, and you can change this in Settings",
             english.onlineServicesMessage,
         )
         assertEquals("Ultimately that's the most important thing", english.enjoyMusicMessage)

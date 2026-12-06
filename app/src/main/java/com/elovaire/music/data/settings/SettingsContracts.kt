@@ -27,6 +27,7 @@ internal interface AppearanceSettingsStore {
     val songCollectionGridEnabled: StateFlow<Boolean>
     val albumCollectionSortMode: StateFlow<String>
     val songCollectionSortMode: StateFlow<String>
+    val keepScreenAwake: StateFlow<Boolean>
     val volumeNormalizationEnabled: StateFlow<Boolean>
     val onlineLyricsEnabled: StateFlow<Boolean>
     val onlineServicesEnabled: StateFlow<Boolean>
@@ -120,6 +121,7 @@ internal interface PlaybackSettingsWriter {
     fun setCrossfadeEnabled(enabled: Boolean)
     fun setCrossfadeDurationMs(value: Long)
     fun setCrossfadeSilenceThresholdDb(value: Float)
+    fun setKeepScreenAwake(enabled: Boolean)
     fun setVolumeNormalizationEnabled(enabled: Boolean)
     fun setOnlineLyricsEnabled(enabled: Boolean)
     fun setOnlineServicesEnabled(enabled: Boolean)

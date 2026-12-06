@@ -307,6 +307,10 @@ internal class SettingsRouteActions(
         settingsDependencies.playbackSettings.updateTreble(value)
     }
 
+    fun setKeepScreenAwake(enabled: Boolean) {
+        settingsDependencies.playbackSettings.setKeepScreenAwake(enabled)
+    }
+
     fun setVolumeNormalizationEnabled(enabled: Boolean) {
         settingsDependencies.playbackSettings.setVolumeNormalizationEnabled(enabled)
     }

@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -65,11 +66,15 @@ class MainActivity : ComponentActivity() {
                     language = language,
                 ) {
                     if (runtime != null) {
+                        val keepScreenAwake by runtime.container.rootSettingsReader.keepScreenAwake.collectAsStateWithLifecycle()
+                        val transport by runtime.container.playbackManager.transportState.collectAsStateWithLifecycle()
+                        KeepScreenAwake(window, keepScreenAwake, transport.isPlaying)
                         ElovaireAppShell(
                             container = runtime.container,
-                            shouldShowColdStartSplash = false,
+                            shouldShowColdStartSplash = runtime.splashPending,
                             resetHomeScrollOnColdStart = runtime.resetHomeScroll,
                         )
+                        SideEffect { runtime.splashPending = false }
                     }
                 }
             }
@@ -167,7 +172,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class AllowedRuntime(val container: AppContainer, val resetHomeScroll: Boolean)
+private class AllowedRuntime(val container: AppContainer, val resetHomeScroll: Boolean) {
+    var splashPending = resetHomeScroll
+}
 
 internal class PendingLaunchIntents : ViewModel() {
     private val intents = ArrayDeque<Intent>()

@@ -113,6 +113,7 @@ internal val settingsPreferenceKeys = setOf(
     "smart_playlist_enabled_types",
     "smart_playlist_max_songs",
     "gapless_playback_enabled",
+    "keep_screen_awake",
     "volume_normalization_enabled",
     "online_lyrics_enabled",
     "online_services_enabled",
