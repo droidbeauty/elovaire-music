@@ -45,6 +45,9 @@ internal fun preampLabel(language: AppLanguage): String = when (language) {
     AppLanguage.Urdu -> UrduTranslations.equalizer_preampLabel_1
 }
 
+internal fun equalizerGainLabel(language: AppLanguage): String =
+    if (language == AppLanguage.English) "Gain" else preampLabel(language)
+
 internal data class EqualizerCopy(
     val presets: String,
     val savePreset: String,
