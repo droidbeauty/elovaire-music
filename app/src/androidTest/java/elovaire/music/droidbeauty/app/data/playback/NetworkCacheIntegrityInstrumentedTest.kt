@@ -29,7 +29,7 @@ class NetworkCacheIntegrityInstrumentedTest {
                 integrity.onSpanAdded(cached)
                 integrity.onSpanAdded(cached)
             }
-            assertThrows(Cache.CacheException::class.java) { integrity.verify(span) }
+            assertThrows(Cache.CacheException::class.java) { integrity.readVerified(span) }
         } finally {
             assertTrue(root.deleteRecursively())
         }

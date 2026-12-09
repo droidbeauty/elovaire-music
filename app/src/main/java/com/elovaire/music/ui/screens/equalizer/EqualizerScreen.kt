@@ -7,7 +7,11 @@ import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -69,6 +73,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
@@ -171,6 +176,7 @@ internal fun EqualizerScreen(
     onDeleteCustomPreset: (String) -> Unit,
     onReset: () -> Unit,
 ) {
+    var presetExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val graphScrollState = rememberScrollState()
     val reverbScrollState = rememberScrollState()
@@ -220,6 +226,8 @@ internal fun EqualizerScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             EqPresetSelector(
+                                expanded = presetExpanded,
+                                onExpandedChange = { presetExpanded = it },
                                 currentSettings = settings,
                                 selectedPresetName = selectedPresetName,
                                 customPresets = customPresets,
@@ -501,6 +509,9 @@ internal fun EqualizerScreen(
             },
             modifier = Modifier.align(Alignment.TopCenter),
         )
+        if (presetExpanded) {
+            Box(Modifier.fillMaxSize().zIndex(100f).background(Color.Black.copy(alpha = 0.5f)).clickable { presetExpanded = false })
+        }
     }
 }
 
@@ -1096,7 +1107,6 @@ private fun EqMacroKnob(
     modifier: Modifier = Modifier,
 ) {
     val safeValue = value.takeIf(Float::isFinite)?.coerceIn(valueRange) ?: 0f.coerceIn(valueRange)
-    val currentValue by rememberUpdatedState(safeValue)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val range = valueRange.endInclusive - valueRange.start
     val normalized = ((safeValue - valueRange.start) / range).coerceIn(0f, 1f)
@@ -1120,73 +1130,50 @@ private fun EqMacroKnob(
                     }
                 }
                 .pointerInput(valueRange) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                            ?: return@awaitEachGesture
-                        var dragValue = currentValue.coerceIn(valueRange)
-                        var lastX = drag.position.x
-                        horizontalDrag(drag.id) { change ->
-                            val deltaX = change.position.x - lastX
-                            lastX = change.position.x
-                            change.consume()
-                            val fullRangeDragPx = size.width * 5f
-                            dragValue = snapEqMacroValue(
-                                dragValue + (deltaX / fullRangeDragPx) * range,
-                                valueRange,
-                            )
-                            currentOnValueChange(dragValue)
-                        }
+                    detectDragGestures { change, _ ->
+                        change.consume()
+                        val fraction = circularKnobValueForOffset(change.position, Size(size.width.toFloat(), size.height.toFloat()), 135f, 270f)
+                        currentOnValueChange(snapEqMacroValue(valueRange.start + fraction * range, valueRange))
+                    }
+                }
+                .pointerInput(valueRange) {
+                    detectTapGestures { offset ->
+                        val fraction = circularKnobValueForOffset(offset, Size(size.width.toFloat(), size.height.toFloat()), 135f, 270f)
+                        currentOnValueChange(snapEqMacroValue(valueRange.start + fraction * range, valueRange))
                     }
                 },
             contentAlignment = Alignment.Center,
         ) {
+            val face = readableCardSurfaceColor()
+            val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+            val ticks = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
             Canvas(Modifier.fillMaxSize()) {
-                val stroke = 2.4.dp.toPx()
                 val radius = size.minDimension / 2f - 3.dp.toPx()
                 val center = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(
-                    color = accent.copy(alpha = 0.1f),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 4.dp.toPx()),
-                )
-                drawCircle(
-                    color = accent.copy(alpha = 0.36f),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = stroke),
-                )
-                val angle = Math.toRadians((-135f + 270f * normalized).toDouble()).toFloat()
-                val markerCenter = Offset(
-                    x = center.x + cos(angle) * radius,
-                    y = center.y + kotlin.math.sin(angle) * radius,
-                )
-                drawCircle(
-                    color = accent.copy(alpha = 0.2f),
-                    radius = 5.dp.toPx(),
-                    center = markerCenter,
-                )
-                drawCircle(
-                    color = accent,
-                    radius = 2.5.dp.toPx(),
-                    center = markerCenter,
-                )
+                drawCircle(face, radius, center)
+                drawCircle(outline, radius, center, style = Stroke(width = 2.dp.toPx()))
+                repeat(31) { index ->
+                    val angle = Math.toRadians((135f + 270f * index / 30f).toDouble())
+                    val inner = radius + 3.dp.toPx()
+                    val outer = radius + (if (index % 5 == 0) 8.dp else 6.dp).toPx()
+                    drawLine(ticks, Offset(center.x + cos(angle).toFloat() * inner, center.y + sin(angle).toFloat() * inner),
+                        Offset(center.x + cos(angle).toFloat() * outer, center.y + sin(angle).toFloat() * outer), 1.dp.toPx())
+                }
+                val angle = Math.toRadians((135f + 270f * normalized).toDouble())
+                drawCircle(accent, 2.5.dp.toPx(), Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius))
             }
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = elovaireScaledSp(14f),
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-            )
+            AnimatedContent(
+                targetState = valueText,
+                transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
+                label = "eq_value",
+            ) { displayed ->
+                Text(displayed, style = MaterialTheme.typography.labelLarge.copy(fontSize = elovaireScaledSp(14f), fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+            }
         }
         Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp),
             color = readableSecondaryTextColor(),
             maxLines = 1,
             softWrap = false,
@@ -1229,6 +1216,8 @@ private data class EqPresetDefinition(
 
 @Composable
 private fun EqPresetSelector(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     currentSettings: EqSettings,
     selectedPresetName: String?,
     customPresets: List<EqCustomPreset>,
@@ -1244,7 +1233,7 @@ private fun EqPresetSelector(
     val motionSpecs = rememberMotionSpecs()
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteName by rememberSaveable { mutableStateOf<String?>(null) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val presetListState = rememberLazyListState()
     val sanitized = remember(currentSettings) { EqValuePolicy.sanitize(currentSettings) }
     val activeCustom = customPresets.firstOrNull {
         it.name == selectedPresetName && EqValuePolicy.sanitize(it.settings) == sanitized
@@ -1269,7 +1258,7 @@ private fun EqPresetSelector(
 
     Box(modifier = modifier) {
         Surface(
-            onClick = { expanded = !expanded },
+            onClick = { onExpandedChange(!expanded) },
             interactionSource = interactionSource,
             shape = RoundedCornerShape(ElovaireRadii.pill),
             color = readableCardSurfaceColor(),
@@ -1307,7 +1296,7 @@ private fun EqPresetSelector(
 
         SortOptionsPopup(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = { onExpandedChange(false) },
         ) {
             Surface(
                 shape = RoundedCornerShape(ElovaireRadii.card),
@@ -1336,10 +1325,12 @@ private fun EqPresetSelector(
                             onClick = { showSaveDialog = true },
                         )
                     }
+                    Box(Modifier.fillMaxWidth().heightIn(max = minOf(popupListMaxHeight, 212.dp))) {
                     LazyColumn(
+                        state = presetListState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = popupListMaxHeight)
+                            .heightIn(max = minOf(popupListMaxHeight, 212.dp))
                             .testTag("eq_preset_list"),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -1350,7 +1341,7 @@ private fun EqPresetSelector(
                                 selected = preset.name == activeBuiltIn,
                                 onClick = {
                                     onApplyPreset(preset.name, currentSettings.copy(bands = preset.settings.bands))
-                                    expanded = false
+                                    onExpandedChange(false)
                                 },
                             )
                         }
@@ -1370,12 +1361,14 @@ private fun EqPresetSelector(
                                     selected = preset.id == selectedCustom?.id,
                                     onClick = {
                                         onApplyPreset(preset.name, preset.settings)
-                                        expanded = false
+                                        onExpandedChange(false)
                                     },
                                     onDelete = { pendingDeleteName = preset.name },
                                 )
                             }
                         }
+                    }
+                    FastScrollbar(state = presetListState, topInset = 0.dp, bottomInset = 0.dp)
                     }
                 }
             }
@@ -1444,7 +1437,8 @@ private fun EqPresetMenuItem(
                 onClick = onClick,
             )
             .semantics { this.selected = selected }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .height(50.dp)
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

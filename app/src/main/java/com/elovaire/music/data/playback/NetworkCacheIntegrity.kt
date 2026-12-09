@@ -4,11 +4,10 @@ import android.util.AtomicFile
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSink
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.FileDataSource
-import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheEvictor
@@ -16,12 +15,16 @@ import androidx.media3.datasource.cache.CacheSpan
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
-import java.security.MessageDigest
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.StandardOpenOption
 import java.nio.file.FileVisitResult
+import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.util.TreeSet
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -79,7 +82,8 @@ internal class NetworkCacheIntegrity(private val cacheDirectory: File, private v
         }
     }
 
-    fun verify(file: File) {
+    /** Return the exact bounded bytes whose digest was verified, never reopening the span path. */
+    fun readVerified(file: File): ByteArray {
         val root = cacheDirectory.canonicalFile.path + File.separator
         if (!file.canonicalFile.path.startsWith(root)) throw Cache.CacheException("Invalid cache span location")
         val digestFile = digestFile(file)
@@ -98,22 +102,43 @@ internal class NetworkCacheIntegrity(private val cacheDirectory: File, private v
         } catch (failure: IOException) {
             throw Cache.CacheException("Cache span digest is unavailable", failure)
         }
-        val actual = try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(file).use { input ->
-                val buffer = ByteArray(32 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (count == 0) throw IOException("Cache span made no read progress")
-                    digest.update(buffer, 0, count)
-                }
-            }
-            digest.digest()
+        val bytes = try {
+            readSpan(file)
         } catch (failure: IOException) {
             throw Cache.CacheException("Cache span cannot be read", failure)
         }
-        if (!MessageDigest.isEqual(expected, actual)) throw Cache.CacheException("Cache span failed integrity verification")
+        var verified = false
+        try {
+            val actual = MessageDigest.getInstance("SHA-256").digest(bytes)
+            if (!MessageDigest.isEqual(expected, actual)) throw Cache.CacheException("Cache span failed integrity verification")
+            verified = true
+            return bytes
+        } finally {
+            if (!verified) VerifiedSpanBuffers.release(bytes)
+        }
+    }
+
+    private fun readSpan(file: File): ByteArray =
+        FileChannel.open(file.toPath(), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
+            val size = channel.size()
+            if (size < 0 || size > CACHE_FRAGMENT_BYTES) throw IOException("Cache span exceeds verified buffer limit")
+            val bytes = VerifiedSpanBuffers.acquire(size.toInt())
+            var complete = false
+            try {
+                readSpanBytes(channel, bytes)
+                complete = true
+                bytes
+            } finally {
+                if (!complete) VerifiedSpanBuffers.release(bytes)
+            }
+        }
+
+    private fun readSpanBytes(channel: FileChannel, bytes: ByteArray) {
+        val buffer = ByteBuffer.wrap(bytes)
+        while (buffer.hasRemaining()) {
+            if (channel.read(buffer) <= 0) throw IOException("Cache span made no read progress")
+        }
+        if (channel.size() != bytes.size.toLong()) throw IOException("Cache span length changed")
     }
 
     fun reconcile(cache: Cache) {
@@ -254,30 +279,79 @@ internal class NetworkCacheSink(
         integrity.withPending(complete) { sink.close() }
     }
 
-    private companion object { const val FRAGMENT_BYTES = 2L * 1024 * 1024 }
+    private companion object { const val FRAGMENT_BYTES = CACHE_FRAGMENT_BYTES.toLong() }
 }
 
 @UnstableApi
-internal class VerifiedCacheFileDataSource(private val integrity: NetworkCacheIntegrity) : DataSource {
-    private val delegate = FileDataSource()
+internal class VerifiedCacheFileDataSource(private val integrity: NetworkCacheIntegrity) : BaseDataSource(false) {
+    private var data: ByteArray? = null
+    private var position = 0
     private var remaining = 0L
-    override fun addTransferListener(transferListener: TransferListener) = delegate.addTransferListener(transferListener)
+    private var currentUri: android.net.Uri? = null
+
+    @Synchronized
     override fun open(dataSpec: DataSpec): Long {
+        check(data == null) { "Cache span is already open" }
         val path = dataSpec.uri.path ?: throw Cache.CacheException("Invalid cache span")
-        integrity.verify(File(path))
-        val result = delegate.open(dataSpec)
-        remaining = result
-        return result
+        transferInitializing(dataSpec)
+        val verified = integrity.readVerified(File(path))
+        if (dataSpec.position > verified.size.toLong()) {
+            VerifiedSpanBuffers.release(verified)
+            throw Cache.CacheException("Cache span position is out of range")
+        }
+        position = dataSpec.position.toInt()
+        remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) verified.size.toLong() - position else dataSpec.length
+        data = verified
+        currentUri = dataSpec.uri
+        transferStarted(dataSpec)
+        return remaining
     }
+
+    @Synchronized
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        val count = delegate.read(buffer, offset, length)
-        if (count < 0 && remaining > 0L) throw Cache.CacheException("Cache span ended early")
-        if (count > 0) remaining -= count
+        if (length == 0) return 0
+        if (offset < 0 || length < 0 || offset > buffer.size - length) throw IndexOutOfBoundsException()
+        if (remaining == 0L) return C.RESULT_END_OF_INPUT
+        val verified = checkNotNull(data) { "Cache span is not open" }
+        val count = minOf(length.toLong(), remaining, (verified.size - position).toLong()).toInt()
+        if (count <= 0) throw Cache.CacheException("Cache span ended early")
+        verified.copyInto(buffer, offset, position, position + count)
+        position += count
+        remaining -= count
+        bytesTransferred(count)
         return count
     }
-    override fun getUri() = delegate.uri
-    override fun getResponseHeaders() = delegate.responseHeaders
-    override fun close() = delegate.close()
+
+    @Synchronized
+    override fun getUri(): android.net.Uri? = currentUri
+
+    @Synchronized
+    override fun close() {
+        currentUri = null
+        if (data != null) {
+            val released = checkNotNull(data)
+            data = null
+            VerifiedSpanBuffers.release(released)
+            remaining = 0
+            position = 0
+            transferEnded()
+        }
+    }
+}
+
+private const val CACHE_FRAGMENT_BYTES = 2 * 1024 * 1024
+
+// Only cleared buffers are retained, and at most two full-sized spans stay idle.
+private object VerifiedSpanBuffers {
+    private val buffers = ArrayDeque<ByteArray>()
+    fun acquire(size: Int): ByteArray = if (size == CACHE_FRAGMENT_BYTES) {
+        synchronized(buffers) { if (buffers.isEmpty()) null else buffers.removeFirst() } ?: ByteArray(size)
+    } else ByteArray(size)
+    fun release(bytes: ByteArray) {
+        if (bytes.size != CACHE_FRAGMENT_BYTES) return
+        bytes.fill(0)
+        synchronized(buffers) { if (buffers.size < 2) buffers.addLast(bytes) }
+    }
 }
 
 /** Includes in-progress files and never follows symbolic links outside the cache. */
