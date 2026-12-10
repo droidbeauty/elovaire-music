@@ -84,6 +84,11 @@ internal interface ServerLibraryQueries {
     @Query("DELETE FROM server_library_tracks WHERE sourceId = :sourceId")
     suspend fun deleteServerLibraryTracks(sourceId: String)
 
+    @Query("""DELETE FROM server_library_tracks WHERE sourceId = :sourceId AND sourceScope = :sourceScope
+        AND NOT EXISTS (SELECT 1 FROM server_scan_seen WHERE server_scan_seen.sourceId = :sourceId
+            AND server_scan_seen.itemId = server_library_tracks.itemId AND server_scan_seen.verified = 1)""")
+    suspend fun deleteUnseenServerLibraryTracks(sourceId: String, sourceScope: String)
+
     @Query("SELECT * FROM server_scan_checkpoints WHERE sourceId = :sourceId")
     suspend fun serverScanCheckpoint(sourceId: String): ServerScanCheckpointEntity?
 
@@ -300,6 +305,7 @@ internal interface NetworkInventoryDao : NetworkInventoryQueries, NetworkScanQue
         val previous = networkInventorySource(expected.sourceId)
         val generation = previous?.generation ?: 0L
         check(generation < Long.MAX_VALUE) { "Network inventory generation exhausted" }
+        deleteUnseenServerLibraryTracks(expected.sourceId, expected.scope)
         upsertNetworkInventorySource(NetworkInventorySourceEntity(expected.sourceId, generation + 1, nowMs,
             "Available", expected.scope))
         deleteServerScanSeen(expected.sourceId)

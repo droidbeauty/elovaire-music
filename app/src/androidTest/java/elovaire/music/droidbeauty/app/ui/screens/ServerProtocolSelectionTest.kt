@@ -76,6 +76,18 @@ class ServerProtocolSelectionTest {
         rule.onNodeWithTag("network_protocol_OpenSubsonic").assertIsDisplayed().assertIsSelected()
     }
 
+    @Test fun pickerArrowsScrollWithoutChangingTheSelection() {
+        openEditor()
+        rule.onNodeWithTag("network_protocol_previous").assertDoesNotExist()
+        rule.onNodeWithTag("network_protocol_next").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("network_protocol_previous").assertIsDisplayed()
+        rule.onNodeWithTag("network_protocol_OpenSubsonic").assertIsDisplayed()
+        rule.onNodeWithTag("network_protocol_previous").performClick()
+        rule.onNodeWithTag("network_protocol_previous").assertDoesNotExist()
+        rule.onNodeWithTag("network_protocol_Smb").assertIsDisplayed().assertIsSelected()
+        rule.onNodeWithTag("network_protocol_next").assertIsDisplayed()
+    }
+
     @Test fun pickerScrollsToTheRemainingServerTypes() {
         openEditor()
         rule.onNodeWithTag("network_protocol_selector").performTouchInput { swipeLeft() }
