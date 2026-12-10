@@ -60,7 +60,11 @@ class LibraryReconciliationInstrumentedTest {
         val safOnly = coordinator.scanWithStatus(
             enrichMetadata = false, targetedSafTreeIds = emptySet(), baseSnapshot = base,
         )
+        val refreshedMediaStoreWithTargetedSaf = coordinator.scanWithStatus(
+            enrichMetadata = true, targetedSafTreeIds = emptySet(), baseSnapshot = base,
+        )
         assertFalse(networkOnly.mediaStoreReconciled)
         assertFalse(safOnly.mediaStoreReconciled)
+        assertFalse(refreshedMediaStoreWithTargetedSaf.absenceAuthoritative)
     }
 }

@@ -11,6 +11,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryScanner
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceIdentity
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
 import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.io.File
@@ -53,6 +54,10 @@ internal class LibraryScanCoordinator(
                 .mapTo(linkedSetOf(), NetworkLibrarySource::id),
         )
     }
+
+    fun currentNetworkSourceScopes(): Map<String, String> = networkSources.asSequence()
+        .filter { it.enabled && it.id !in blockedNetworkSourceIds }
+        .associate { it.id to OfflineMediaIdentity.sourceScope(it) }
 
     fun setLibraryFolders(selections: List<LibraryFolderSelection>): Boolean {
         val changed = localScanner.setLibraryFolders(selections)
@@ -143,6 +148,7 @@ internal class LibraryScanCoordinator(
         targetedNetworkSourceIds: Set<String>? = null,
         baseSnapshot: LibrarySnapshot? = null,
         reuseLocalState: Boolean = false,
+        onLocalSnapshot: (suspend (LibrarySnapshot, Set<Long>) -> Unit)? = null,
         onProgress: ((current: Int, total: Int) -> Unit)? = null,
     ): CoordinatedLibraryScan {
         val baseSources = baseSnapshot?.songs
@@ -164,9 +170,13 @@ internal class LibraryScanCoordinator(
             baseSnapshot != null &&
             !refreshMediaIndex &&
             !enrichMetadata
+        val fullMediaStoreScan = !canReuseMediaStoreState && mediaStoreGenerationFloor == null &&
+            mediaStoreGenerationFloors.isEmpty()
+        val fullLocalScan = targetedSafTreeIds == null && refreshMediaPaths.isEmpty() && fullMediaStoreScan
         var isComplete = true
         var incompleteMessage: String? = null
         var retryableSafTreeIds = emptySet<String>()
+        var verifiedLocalSongIds = emptySet<Long>()
         val localSongs = if (canReuseLocalState) {
             baseSources.nonNetworkSongs
         } else {
@@ -184,6 +194,7 @@ internal class LibraryScanCoordinator(
             isComplete = localResult.isComplete
             incompleteMessage = localResult.incompleteMessage
             retryableSafTreeIds = localResult.retryableSafTreeIds
+            if (localResult.isComplete && fullLocalScan) verifiedLocalSongIds = localResult.songs.mapTo(hashSetOf(), Song::id)
             localResult.songs
         }
         if (networkSources.none(NetworkLibrarySource::enabled)) {
@@ -193,18 +204,21 @@ internal class LibraryScanCoordinator(
                     songsAlreadyDeduplicated = true,
                 ),
                 isComplete = isComplete,
+                absenceAuthoritative = isComplete && !canReuseLocalState && fullLocalScan,
+                verifiedSongIds = verifiedLocalSongIds,
+                retainExistingLocalEvidence = canReuseLocalState,
                 incompleteMessage = incompleteMessage,
                 retryableSafTreeIds = retryableSafTreeIds,
                 mediaStoreReconciled = !canReuseLocalState && !canReuseMediaStoreState,
             )
         }
 
-        val availableNetworkSources = networkSources.filter {
-            it.enabled && it.id !in blockedNetworkSourceIds
+        if (verifiedLocalSongIds.isNotEmpty() && onLocalSnapshot != null) {
+            onLocalSnapshot(mergeLibrarySongs(localSongs, baseSources.networkSongsBySource), verifiedLocalSongIds)
         }
-        val sourcesToScan = if (targetedNetworkSourceIds == null) {
-            availableNetworkSources
-        } else if (!canReuseNetworkState) {
+
+        val availableNetworkSources = networkSources.filter { it.enabled && it.id !in blockedNetworkSourceIds }
+        val sourcesToScan = if (targetedNetworkSourceIds == null || !canReuseNetworkState) {
             availableNetworkSources
         } else {
             availableNetworkSources.filter { it.id in targetedNetworkSourceIds }
@@ -213,35 +227,47 @@ internal class LibraryScanCoordinator(
         val preservedNetworkSourceIds = networkSources
             .filter { it.enabled && it.id !in sourcesToScanIds }
             .mapTo(hashSetOf(), NetworkLibrarySource::id)
-        val existingNetworkSongs = baseSources.networkSongsBySource
-            .filterKeys(preservedNetworkSourceIds::contains)
+        val existingNetworkSongs = baseSources.networkSongsBySource.filterKeys(preservedNetworkSourceIds::contains)
         val networkScan = networkScannerProvider().scanWithStatus(
             sources = sourcesToScan,
-            forceRefresh = refreshMediaIndex,
+            forceRefresh = refreshMediaIndex || targetedNetworkSourceIds != null,
             enrichMetadata = enrichMetadata,
         )
         isComplete = isComplete && networkScan.isComplete &&
             networkSources.none { it.enabled && it.id in blockedNetworkSourceIds }
-        val networkSongsBySource = existingNetworkSongs.toMutableMap()
-        sourcesToScan.forEach { source -> networkSongsBySource[source.id] = emptyList() }
-        networkScan.songs
-            .groupBy { song -> NetworkResourceUri.sourceId(song.uri) }
-            .forEach { (sourceId, songs) ->
-                if (sourceId != null) networkSongsBySource[sourceId] = songs
-            }
-        val networkSongCount = networkSongsBySource.values.sumOf { it.size }
-        val allSongs = ArrayList<Song>(localSongs.size + networkSongCount).apply {
-            addAll(localSongs)
-            networkSongsBySource.values.forEach(::addAll)
-        }
+        val networkSongsBySource = mergeNetworkSongs(existingNetworkSongs, sourcesToScan, networkScan.songs)
         return CoordinatedLibraryScan(
-            snapshot = assembleFinalLibrarySnapshot(allSongs, songsAlreadyDeduplicated = false),
+            snapshot = mergeLibrarySongs(localSongs, networkSongsBySource),
             isComplete = isComplete,
+            absenceAuthoritative = isComplete && !canReuseLocalState && fullLocalScan &&
+                preservedNetworkSourceIds.isEmpty() && networkScan.absenceAuthoritative,
+            verifiedSongIds = verifiedLocalSongIds + networkScan.verifiedSongIds,
+            networkSourceScopes = networkScan.sourceScopes,
+            observedNetworkScopes = networkScan.observedSourceScopes,
+            retainExistingLocalEvidence = canReuseLocalState,
             incompleteMessage = incompleteMessage,
             retryableSafTreeIds = retryableSafTreeIds,
             continuationNetworkSourceIds = networkScan.continuationSourceIds,
             mediaStoreReconciled = !canReuseLocalState && !canReuseMediaStoreState,
         )
+    }
+
+    private fun mergeLibrarySongs(local: List<Song>, network: Map<String, List<Song>>): LibrarySnapshot {
+        val songs = ArrayList<Song>(local.size + network.values.sumOf { it.size })
+        songs.addAll(local)
+        network.values.forEach(songs::addAll)
+        return assembleFinalLibrarySnapshot(songs, songsAlreadyDeduplicated = false)
+    }
+
+    private fun mergeNetworkSongs(
+        existing: Map<String, List<Song>>,
+        scannedSources: List<NetworkLibrarySource>,
+        scannedSongs: List<Song>,
+    ): Map<String, List<Song>> = existing.toMutableMap().apply {
+        scannedSources.forEach { put(it.id, emptyList()) }
+        scannedSongs.groupBy { NetworkResourceUri.sourceId(it.uri) }.forEach { (sourceId, songs) ->
+            if (sourceId != null) put(sourceId, songs)
+        }
     }
 
     private suspend fun scanLocalSources(
@@ -411,6 +437,11 @@ private fun sortLibrarySongsInPlace(songs: MutableList<Song>) {
 internal data class CoordinatedLibraryScan(
     val snapshot: LibrarySnapshot,
     val isComplete: Boolean,
+    val absenceAuthoritative: Boolean = false,
+    val verifiedSongIds: Set<Long> = emptySet(),
+    val networkSourceScopes: Map<Long, String> = emptyMap(),
+    val observedNetworkScopes: Set<String> = emptySet(),
+    val retainExistingLocalEvidence: Boolean = false,
     val incompleteMessage: String? = null,
     val retryableSafTreeIds: Set<String> = emptySet(),
     val continuationNetworkSourceIds: Set<String> = emptySet(),

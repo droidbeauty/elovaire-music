@@ -11,6 +11,11 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkServerRevision
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceReference
 import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkWebDavRevision
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
+import elovaire.music.droidbeauty.app.data.library.network.NetworkRemoteIoException
+import elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind
+import elovaire.music.droidbeauty.app.data.library.network.networkSourceChangedFailure
+import elovaire.music.droidbeauty.app.core.releaseBestEffort
 import java.io.Closeable
 import java.io.File
 import java.nio.ByteBuffer
@@ -34,12 +39,17 @@ internal class NetworkPlaybackCache(
 ) {
     private val appContext = context.applicationContext
     private val integrity = NetworkCacheIntegrity(directory, File(directory.parentFile, "${directory.name}-digests"))
+    private val snapshotDirectory = File(directory.parentFile, "${directory.name}-snapshots")
     private val lock = Any()
     private var cache: SimpleCache? = null
     private var maximumBytes = maximumBytes
     private var evictor: NetworkCacheEvictor? = null
     private var database: StandaloneDatabaseProvider? = null
     private var leases = 0
+    private val snapshots = mutableSetOf<SnapshotLease>()
+    private var reservedSnapshotBytes = 0L
+    @Volatile private var snapshotWritesBlocked = false
+    private var snapshotDirectoryPrepared = false
     private val sourceLeases = mutableMapOf<String, Int>()
     private val maintenanceMutex = Mutex()
     private val recoveryMutex = Mutex()
@@ -60,7 +70,8 @@ internal class NetworkPlaybackCache(
 
     /** Call on an I/O thread; failure leaves normal network playback available. */
     fun acquire(sourceId: String): Lease? = synchronized(lock) {
-        if (closing || clearing || blockedSource == sourceId || sourceId in pendingRemovals || !canWriteCache()) return null
+        if (closing || clearing || snapshots.isNotEmpty()) return null
+        if (blockedSource == sourceId || sourceId in pendingRemovals || !canWriteCache()) return null
         val existing = try {
             openCache()
         } catch (_: IOException) {
@@ -72,7 +83,53 @@ internal class NetworkPlaybackCache(
         }
         leases++
         sourceLeases[sourceId] = (sourceLeases[sourceId] ?: 0) + 1
-        Lease(existing, integrity, ::canWriteCache) { releaseLease(sourceId) }
+        Lease(existing, integrity, ::canWriteOrdinaryCache) { releaseLease(sourceId) }
+    }
+
+    /** Reserve disposable storage before starting either full remote read; call on an I/O thread. */
+    fun reserveSnapshot(sourceId: String, size: Long): SnapshotLease? = synchronized(lock) {
+        if (size <= 0L || closing || clearing) return null
+        if (blockedSource == sourceId || sourceId in pendingRemovals || !canWriteCache()) return null
+        // Existing cache writers check this before each bounded fragment. Reserve room for
+        // one fragment per active writer that may already have passed its check.
+        snapshotWritesBlocked = true
+        try {
+            // Opening the cache takes its process-wide directory lock before orphan cleanup.
+            openCache()
+            if (!snapshotDirectoryPrepared) {
+                if (snapshotDirectory.exists() && !snapshotDirectory.deleteRecursively()) return null
+                snapshotDirectoryPrepared = true
+            }
+            val occupied = Math.addExact(Math.addExact(cacheTreeBytes(directory), integrity.digestBytes()),
+                cacheTreeBytes(snapshotDirectory))
+            val writerHeadroom = Math.multiplyExact((leases - snapshots.size).toLong(), SNAPSHOT_WRITER_HEADROOM_BYTES)
+            val committed = Math.addExact(occupied, Math.addExact(reservedSnapshotBytes, writerHeadroom))
+            if (committed > maximumBytes) return null
+            val availableBudget = maximumBytes - committed
+            val usableSpace = directory.parentFile?.usableSpace ?: return null
+            if (availableBudget < size || usableSpace <= freeSpaceReserveBytes ||
+                Math.addExact(size, writerHeadroom) > usableSpace - freeSpaceReserveBytes
+            ) return null
+            val snapshotPath = File(snapshotDirectory, UUID.randomUUID().toString())
+            val lease = SnapshotLease(sourceId, snapshotPath, ::canWriteCache) { released ->
+                releaseSnapshot(released, size)
+            }
+            snapshots.add(lease)
+            reservedSnapshotBytes += size
+            leases++
+            sourceLeases[sourceId] = (sourceLeases[sourceId] ?: 0) + 1
+            lease
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalStateException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } catch (_: ArithmeticException) {
+            null
+        } finally {
+            if (snapshots.isEmpty()) snapshotWritesBlocked = false
+        }
     }
 
     /** Stops new leases for this source and removes its disposable spans after active readers close. */
@@ -96,6 +153,7 @@ internal class NetworkPlaybackCache(
         check(!closing) { "Network playback cache is closing" }
         val previous = pendingRemovals[sourceId]
         pendingRemovals[sourceId] = UUID.randomUUID().toString()
+        snapshots.filter { it.sourceId == sourceId }.forEach(SnapshotLease::invalidate)
         var persisted = false
         try {
             cleanupJournal.write(pendingRemovals)
@@ -156,19 +214,26 @@ internal class NetworkPlaybackCache(
         check(!closing) { "Network playback cache is closing" }
         val mediaBytes = cacheTreeBytes(directory)
         val digestBytes = integrity.digestBytes()
-        if (digestBytes > Long.MAX_VALUE - mediaBytes) Long.MAX_VALUE else mediaBytes + digestBytes
+        val snapshotBytes = cacheTreeBytes(snapshotDirectory)
+        if (digestBytes > Long.MAX_VALUE - mediaBytes || snapshotBytes > Long.MAX_VALUE - mediaBytes - digestBytes) {
+            Long.MAX_VALUE
+        } else mediaBytes + digestBytes + snapshotBytes
     }
 
     private suspend fun maintain(sourceId: String?, newMaximumBytes: Long? = null) = maintenanceMutex.withLock {
         if (newMaximumBytes != null && synchronized(lock) { maximumBytes == newMaximumBytes }) return@withLock
-        val waiter = synchronized(lock) {
+        val retired = synchronized(lock) {
             check(!closing) { "Network playback cache is closing" }
             maintenanceActive = true
             if (sourceId == null) clearing = true else blockedSource = sourceId
-            val active = if (sourceId == null) leases else sourceLeases[sourceId] ?: 0
-            if (active == 0) null else CompletableDeferred<Unit>().also { maintenanceWaiter = it }
+            snapshots.filter { sourceId == null || it.sourceId == sourceId }.onEach(SnapshotLease::invalidate)
         }
         try {
+            closeSnapshots(retired)
+            val waiter = synchronized(lock) {
+                val active = if (sourceId == null) leases else sourceLeases[sourceId] ?: 0
+                if (active == 0) null else CompletableDeferred<Unit>().also { maintenanceWaiter = it }
+            }
             waiter?.await()
             synchronized(lock) {
                 if (newMaximumBytes != null) {
@@ -246,8 +311,12 @@ internal class NetworkPlaybackCache(
 
     /** Call from an I/O coroutine after playback has been stopped. */
     suspend fun closeWhenIdle() {
-        synchronized(lock) {
+        val retired = synchronized(lock) {
             closing = true
+            snapshots.toList().onEach(SnapshotLease::invalidate)
+        }
+        closeSnapshots(retired)
+        synchronized(lock) {
             signalShutdownIfIdle()
         }
         idle.await()
@@ -266,6 +335,8 @@ internal class NetworkPlaybackCache(
     private fun canWriteCache(): Boolean = cacheEnabled() &&
         directory.parentFile?.usableSpace?.let { it > freeSpaceReserveBytes } == true
 
+    private fun canWriteOrdinaryCache(): Boolean = !snapshotWritesBlocked && canWriteCache()
+
     private fun releaseLease(sourceId: String) = synchronized(lock) {
         check(leases > 0)
         leases--
@@ -275,6 +346,19 @@ internal class NetworkPlaybackCache(
             maintenanceWaiter?.complete(Unit)
         }
         signalShutdownIfIdle()
+    }
+
+    private fun releaseSnapshot(snapshot: SnapshotLease, size: Long) {
+        synchronized(lock) {
+            if (!snapshots.remove(snapshot)) return
+            reservedSnapshotBytes -= size
+            if (snapshots.isEmpty()) snapshotWritesBlocked = false
+            releaseLease(snapshot.sourceId)
+        }
+    }
+
+    private fun closeSnapshots(retired: List<SnapshotLease>) {
+        releaseBestEffort(*retired.map { snapshot -> { snapshot.close() } }.toTypedArray())
     }
 
     private fun signalShutdownIfIdle() {
@@ -293,7 +377,71 @@ internal class NetworkPlaybackCache(
         }
     }
 
-    private companion object { const val MAX_SPANS = 4_096 }
+    /** A logical snapshot outlives individual reads; revocation waits for active I/O to finish. */
+    internal class SnapshotLease(
+        val sourceId: String,
+        private val directory: File,
+        private val storageAllowed: () -> Boolean,
+        private val release: (SnapshotLease) -> Unit,
+    ) : Closeable {
+        val files = OfflineMediaFileStore(directory)
+        private val valid = AtomicBoolean(true)
+        private val lock = Any()
+        private var operations = 0
+        private var closed = false
+        private var disposed = false
+
+        fun checkCurrent() {
+            if (!valid.get()) throw networkSourceChangedFailure()
+            if (!storageAllowed()) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Playback snapshot storage is unavailable")
+        }
+
+        fun operation(): Closeable = synchronized(lock) {
+            checkCurrent()
+            operations++
+            val finished = AtomicBoolean(false)
+            Closeable {
+                if (finished.compareAndSet(false, true)) {
+                    val dispose = synchronized(lock) {
+                        operations--
+                        claimDisposal()
+                    }
+                    if (dispose) dispose()
+                }
+            }
+        }
+
+        fun invalidate() { valid.set(false) }
+
+        override fun close() {
+            invalidate()
+            val dispose = synchronized(lock) {
+                closed = true
+                claimDisposal()
+            }
+            if (dispose) dispose()
+        }
+
+        private fun claimDisposal(): Boolean {
+            if (!closed || operations != 0 || disposed) return false
+            disposed = true
+            return true
+        }
+
+        private fun dispose() {
+            try {
+                if (directory.exists() && !directory.deleteRecursively()) throw IOException("Unable to remove playback snapshot")
+            } finally {
+                release(this)
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_SPANS = 4_096
+        // Covers one in-flight cache fragment and its bookkeeping per writer.
+        const val SNAPSHOT_WRITER_HEADROOM_BYTES = 4L * 1024 * 1024
+    }
 }
 
 /** A digest keeps paths, validators, and account details out of persisted cache keys. */

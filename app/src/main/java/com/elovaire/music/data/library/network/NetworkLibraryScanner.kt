@@ -96,6 +96,18 @@ internal class NetworkLibraryScanner(
             NetworkLibraryScanResult(
                 songs = sourceResults.flatMap(NetworkLibrarySourceScanResult::songs),
                 isComplete = sourceResults.all(NetworkLibrarySourceScanResult::isComplete),
+                verifiedSongIds = sourceResults.filter(NetworkLibrarySourceScanResult::directlyObserved)
+                    .flatMapTo(hashSetOf()) { result -> result.songs.map(Song::id) },
+                absenceAuthoritative = sourceResults.all(NetworkLibrarySourceScanResult::directlyObserved),
+                observedSourceScopes = enabledSources.zip(sourceResults)
+                    .filter { it.second.directlyObserved }
+                    .mapTo(hashSetOf()) { OfflineMediaIdentity.sourceScope(it.first) },
+                sourceScopes = buildMap {
+                    enabledSources.zip(sourceResults).forEach { (source, result) ->
+                        val scope = OfflineMediaIdentity.sourceScope(source)
+                        result.songs.forEach { song -> put(song.id, scope) }
+                    }
+                },
                 continuationSourceIds = enabledSources.zip(sourceResults).filter { it.second.needsContinuation }
                     .mapTo(linkedSetOf()) { it.first.id },
             )
@@ -377,7 +389,7 @@ internal class NetworkLibraryScanner(
                     inventory.refresh(source, NetworkAvailability.Available, nowMs)
                 }
                 ensureCurrent(source, sourceGeneration, credentialGeneration, transportGeneration)
-                NetworkLibrarySourceScanResult(inventoryEntries.map(NetworkInventoryEntry::song), isComplete = true)
+                NetworkLibrarySourceScanResult(inventoryEntries.map(NetworkInventoryEntry::song), isComplete = true, directlyObserved = true)
             }
         }
     }
@@ -498,7 +510,9 @@ internal class NetworkLibraryScanner(
             }
         }
         val cached = cachedInventoryFallback(source, sourceGeneration)
-        return cached.copy(isComplete = result == CheckpointFinish.Completed, needsContinuation = result == CheckpointFinish.Restarted)
+        return cached.copy(isComplete = result == CheckpointFinish.Completed,
+            directlyObserved = result == CheckpointFinish.Completed,
+            needsContinuation = result == CheckpointFinish.Restarted)
     }
 
     private suspend fun enrichCommittedInventory(
@@ -1012,6 +1026,10 @@ internal fun trimNetworkArtworkFiles(
 internal data class NetworkLibraryScanResult(
     val songs: List<Song>,
     val isComplete: Boolean,
+    val verifiedSongIds: Set<Long> = emptySet(),
+    val absenceAuthoritative: Boolean = false,
+    val sourceScopes: Map<Long, String> = emptyMap(),
+    val observedSourceScopes: Set<String> = emptySet(),
     val continuationSourceIds: Set<String> = emptySet(),
 )
 
@@ -1021,6 +1039,7 @@ internal data class NetworkLibrarySourceScanResult(
     val songs: List<Song>,
     val isComplete: Boolean,
     val needsContinuation: Boolean = false,
+    val directlyObserved: Boolean = false,
 )
 
 /** Revision validators are resource-scoped and cannot establish a rename. */

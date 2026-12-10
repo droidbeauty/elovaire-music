@@ -455,6 +455,15 @@ class PlaybackQueueReconciliationTest {
     }
 
     @Test
+    fun authoritativeReconciliationDoesNotMatchRemoteTrackToAnotherSourceByMetadata() {
+        val queued = song(-10L).copy(uri = TestUri("elovaire-network://server-a?path=song"), libraryPath = null)
+        val other = queued.copy(id = -11L, uri = TestUri("elovaire-network://server-b?path=song"))
+        val result = PlaybackQueueMetadataRefresher().reconcileQueue(listOf(queued), listOf(other))
+        assertEquals(emptyList<Song>(), result?.queue)
+        assertEquals(listOf(0), result?.unresolvedOriginalIndices)
+    }
+
+    @Test
     fun authoritativeReconciliationDoesNotRebindAmbiguousMetadata() {
         val queued = song(1L).copy(
             title = "Duplicate",

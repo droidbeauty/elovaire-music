@@ -33,6 +33,33 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlaybackRecoveryInstrumentedTest {
     @Test
+    fun scopedNetworkQueueSurvivesAStoreRecreation() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = "scoped_session_${System.nanoTime()}_"
+        val context = object : ContextWrapper(target) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences(prefix + name, mode)
+        }
+        val session = PersistedPlaybackSession(
+            queueSongIds = listOf(-91L, 7L, -91L), currentSongId = -91L, currentIndex = 2,
+            positionMs = 3210L, repeatMode = PlaybackRepeatMode.All, shuffleEnabled = true,
+            sourcePlaylistId = null, wasPlaying = false, savedAtWallTimeMs = System.currentTimeMillis(),
+            networkSourceScopes = mapOf(-91L to "a".repeat(64)),
+        )
+        try {
+            PlaybackSessionStore(context).save(session)
+            val restored = checkNotNull(PlaybackSessionStore(context).load())
+            assertEquals(session.queueSongIds, restored.queueSongIds)
+            assertEquals(2, restored.currentIndex)
+            assertEquals(3210L, restored.positionMs)
+            assertEquals(session.networkSourceScopes, restored.networkSourceScopes)
+        } finally {
+            listOf("playback_session_committed", "playback_session_structure", "playback_session_recovery", "playback_session")
+                .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+        }
+    }
+
+    @Test
     fun incompleteDualFileGenerationDoesNotRestoreAnUnrelatedPosition() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val context = object : ContextWrapper(target) {

@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.playback
 import elovaire.music.droidbeauty.app.data.library.MediaIdentityResolver
 import elovaire.music.droidbeauty.app.data.library.LibrarySongDuplicateResolver
 import elovaire.music.droidbeauty.app.data.library.TrackMatchConfidence
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
 import elovaire.music.droidbeauty.app.domain.model.Song
 
 internal class PlaybackQueueMetadataRefresher {
@@ -96,10 +97,11 @@ internal class PlaybackQueueMetadataRefresher {
             val match = songsByIdentity[MediaIdentityResolver.stableKey(queuedSong)]
                 ?: LibrarySongDuplicateResolver.normalizedRealPath(queuedSong.libraryPath)
                     ?.let(songsByPath::get)
-                ?: trackMatcher.resolve(
+                ?: if (NetworkResourceUri.isNetworkUri(queuedSong.uri)) null else trackMatcher.resolve(
                     MediaIdentityResolver.trackMatchIdentity(queuedSong, includeSourceStableKey = false),
-                ).takeIf { it.confidence == TrackMatchConfidence.Strong }
-                    ?.song
+                ).takeIf { it.confidence == TrackMatchConfidence.Strong &&
+                    it.song?.let { song -> !NetworkResourceUri.isNetworkUri(song.uri) } == true
+                }?.song
             if (match == null) {
                 removedOriginalIndices += index
                 unresolvedOriginalIndices += index

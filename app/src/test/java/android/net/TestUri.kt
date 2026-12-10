@@ -23,7 +23,9 @@ class TestUri(
 
     override fun getFragment(): String? = null
 
-    override fun getHost(): String = "test"
+    override fun getHost(): String = if (scheme == "elovaire-network") {
+        value.substringAfter("://").substringBefore('/').substringBefore('?')
+    } else "test"
 
     override fun getLastPathSegment(): String = "test"
 
@@ -42,6 +44,13 @@ class TestUri(
     override fun getPort(): Int = -1
 
     override fun getQuery(): String? = null
+
+    override fun getQueryParameters(key: String): List<String> = value.substringAfter('?', "")
+        .split('&')
+        .filter { it.substringBefore('=') == key && it.contains('=') }
+        .map { java.net.URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8.name()) }
+
+    override fun getQueryParameter(key: String): String? = getQueryParameters(key).firstOrNull()
 
     override fun getScheme(): String = value.substringBefore("://", "")
 

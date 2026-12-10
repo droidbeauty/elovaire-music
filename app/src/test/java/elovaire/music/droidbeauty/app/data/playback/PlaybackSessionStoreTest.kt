@@ -12,6 +12,23 @@ class PlaybackSessionStoreTest {
     }
 
     @Test
+    fun networkScopesMustMatchQueueAndRejectConflictingValues() {
+        val first = "a".repeat(64)
+        val second = "b".repeat(64)
+        assertEquals(mapOf(-2L to second), parsePlaybackSourceScopes(
+            "-1:$first,-1:$second,-2:$second,5:$first,-3:invalid", listOf(-1L, -2L, 5L),
+        ))
+        assertTrue(parsePlaybackSourceScopes(null, listOf(-1L)).isEmpty())
+    }
+
+    @Test
+    fun changingNetworkScopeRewritesTheSessionStructure() {
+        val previous = session(listOf(-1L), -1L).copy(networkSourceScopes = mapOf(-1L to "a".repeat(64)))
+        val next = previous.copy(networkSourceScopes = mapOf(-1L to "b".repeat(64)))
+        assertEquals(PlaybackSessionSavePlan.StructureAndRecovery, playbackSessionSavePlan(previous, next))
+    }
+
+    @Test
     fun normalizationUsesCurrentSongIdentityAndDropsInvalidIds() {
         val normalized = normalizePersistedPlaybackSession(session(queueSongIds = listOf(0L, -1L, 2L, 3L, 2L), currentSongId = 3L))
 

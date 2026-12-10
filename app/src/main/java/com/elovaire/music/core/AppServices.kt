@@ -240,10 +240,12 @@ internal class AppServices(
         defaultFactory = DefaultDataSource.Factory(applicationContext),
         cacheProvider = { if (preferenceStore.networkPlaybackCacheEnabled.value) networkCacheOrNull() else null },
         offlineResolverProvider = { if (releaseStarted.get()) null else offlineMediaResolverDelegate.value },
+        snapshotCleanupScope = appScope,
+        snapshotCleanupDispatcher = appDispatchers.io,
         registryProvider = { networkFileSystemRegistryDelegate.value },
     )
     val audiobookChapterReader: AudiobookChapterReader = Media3AudiobookChapterReader(
-        dataSourceFactory = networkDataSourceFactory,
+        dataSourceFactory = networkDataSourceFactory.withoutSnapshots(),
         backendEventSink = backendEventSink,
     )
     val audiobookDescriptionReader: AudiobookDescriptionReader = GoogleBooksAudiobookDescriptionReader(

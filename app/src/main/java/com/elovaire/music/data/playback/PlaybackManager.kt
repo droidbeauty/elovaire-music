@@ -424,7 +424,12 @@ internal class PlaybackManager internal constructor(
     private var playbackOperationRevision = 0L
     private val failedPlaybackSongIds = mutableSetOf<Long>()
     private var unexpectedIdleRecoveryCount = 0
-    private var lastUnexpectedIdleRecoveryElapsedMs = 0L
+    private var recoveryExhausted = false
+    private var recoverySuppressedByPause = false
+    private var recoveryGeneration = 0L
+    private var recoveryJob: Job? = null
+    private var recoveryDeadlineJob: Job? = null
+    private var recoveryConfirmationJob: Job? = null
     private val playbackProgressController = PlaybackProgressController()
     private var progressMediaItemOccurrence = 0L
     private val progressDemandController = PlaybackProgressDemandController()
@@ -473,8 +478,15 @@ internal class PlaybackManager internal constructor(
             reason: Int,
         ) {
             if (released.get()) return
+            val retainedUris = buildSet {
+                mediaItem?.localConfiguration?.uri?.let(::add)
+                val nextIndex = player.nextMediaItemIndex
+                if (nextIndex in 0 until player.mediaItemCount) {
+                    player.getMediaItemAt(nextIndex).localConfiguration?.uri?.let(::add)
+                }
+            }
+            (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(retainedUris)
             progressMediaItemOccurrence += 1L
-            resetUnexpectedIdleRecoveryGuard()
             crossfadeController.cancel()
             updateSignalProcessingRequirements()
             scheduleAudioPathReevaluation("media-item-transition", audioPathReevaluationDelayForTransition())
@@ -518,9 +530,14 @@ internal class PlaybackManager internal constructor(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (released.get()) return
             if (isPlaying) {
+                confirmRecoveryAfterProgress()
                 prepareCrossfadeIfPossible()
-            } else if (crossfadeController.state !in setOf(CrossfadeState.Fading, CrossfadeState.PromotingNext)) {
-                crossfadeController.cancel()
+            } else {
+                recoveryConfirmationJob?.cancel()
+                recoveryConfirmationJob = null
+                if (crossfadeController.state !in setOf(CrossfadeState.Fading, CrossfadeState.PromotingNext)) {
+                    crossfadeController.cancel()
+                }
             }
             scheduleStatePublish()
         }
@@ -536,17 +553,8 @@ internal class PlaybackManager internal constructor(
                 crossfadeController.state !in setOf(CrossfadeState.Fading, CrossfadeState.PromotingNext)
             ) {
                 stopAndClearQueue()
-            } else if (
-                playbackState == Player.STATE_IDLE &&
-                !isStoppingQueue &&
-                _state.value.queue.isNotEmpty() &&
-                runtimeTransition !is PlaybackRuntimeTransition.Recovering
-            ) {
-                recoverUnexpectedIdleState(shouldAutoPlay = shouldAutoResumeAfterUnexpectedIdle())
             } else {
-                if (playbackState != Player.STATE_IDLE) {
-                    resetUnexpectedIdleRecoveryGuard()
-                }
+                if (playbackState == Player.STATE_READY && !player.playWhenReady) confirmPausedRecovery()
                 prepareCrossfadeIfPossible()
                 scheduleStatePublish()
             }
@@ -555,28 +563,20 @@ internal class PlaybackManager internal constructor(
         override fun onPlayerError(error: PlaybackException) {
             if (released.get()) return
             crossfadeController.cancel()
-            val sinkFailure = error.audioSinkFailure()
-            if (sinkFailure != null && hasActiveQueue() && runtimeTransition is PlaybackRuntimeTransition.Idle &&
-                recoverFromAudioSinkError(sinkFailure)
-            ) return
-            if (error.isUnsupportedFormatError() && handleUnsupportedPlaybackFormat(error)) {
-                return
-            }
-            if (_state.value.queue.isNotEmpty() && !isStoppingQueue && runtimeTransition !is PlaybackRuntimeTransition.Recovering) {
-                recoverUnexpectedIdleState(shouldAutoPlay = shouldAutoResumeAfterUnexpectedIdle())
-            } else {
-                scheduleStatePublish()
-            }
+            scheduleStatePublish()
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
-            if (released.get()) return
+            if (released.get() || player !== this@PlaybackManager.player) return
             if (events.contains(Player.EVENT_TRACKS_CHANGED)) handleUnplayableAudioTracks(player.currentTracks)
             if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                 updateSignalProcessingRequirements()
                 updateOffloadPreferences()
                 scheduleAudioPathReevaluation("playback-parameters-changed")
             }
+            if (player === this@PlaybackManager.player && player.playbackState == Player.STATE_IDLE &&
+                (events.contains(Player.EVENT_PLAYER_ERROR) || events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED))
+            ) scheduleUnexpectedRecovery(player.playerError)
             scheduleStatePublish()
         }
     }
@@ -728,6 +728,8 @@ internal class PlaybackManager internal constructor(
     override val progressState: StateFlow<PlaybackProgressState> = _progressState.asStateFlow()
     private val _playbackFormatFailure = MutableStateFlow<PlaybackFormatFailure?>(null)
     val playbackFormatFailure: StateFlow<PlaybackFormatFailure?> = _playbackFormatFailure.asStateFlow()
+    private val _queueIntentVersion = MutableStateFlow(0L)
+    override val queueIntentVersion: StateFlow<Long> = _queueIntentVersion.asStateFlow()
     private val _manualPlaybackStartVersion = MutableStateFlow(0L)
     private var hasManualPlaybackStarted = false
     val manualPlaybackStartVersion: StateFlow<Long> = _manualPlaybackStartVersion.asStateFlow()
@@ -924,8 +926,11 @@ internal class PlaybackManager internal constructor(
         songs: List<Song>,
         currentIndex: Int,
         persisted: PersistedPlaybackSession,
+        expectedQueueIntentVersion: Long,
     ): Boolean {
-        if (released.get() || hasActiveQueue() || songs.isEmpty()) return false
+        if (released.get() || hasActiveQueue() || songs.isEmpty() ||
+            queueIntentVersion.value != expectedQueueIntentVersion
+        ) return false
         var language: AppLanguage
         var mediaItems: List<MediaItem>
         do {
@@ -937,6 +942,7 @@ internal class PlaybackManager internal constructor(
                 }
             }
         } while (!released.get() && !hasActiveQueue() && language != appLanguage.value)
+        if (queueIntentVersion.value != expectedQueueIntentVersion) return false
         return restoreSessionPrepared(songs, currentIndex, persisted, mediaItems)
     }
 
@@ -1103,6 +1109,8 @@ internal class PlaybackManager internal constructor(
         audiobookContext: AudiobookPlaybackContext? = null,
     ) {
         if (released.get() || !integrityAllowsAccess() || songs.isEmpty()) return
+        (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(emptySet())
+        recoverySuppressedByPause = false
         activeAudiobookContext = audiobookContext
             ?.takeIf {
                 it.bookKey.isNotBlank() &&
@@ -1116,6 +1124,7 @@ internal class PlaybackManager internal constructor(
             sourcePlaylistId = sourcePlaylistId,
             audioPathDelayMs = AUDIO_PATH_REEVALUATION_DELAY_MS,
         )
+        recordQueueIntent()
     }
 
     private fun createPlayer(enableSignalProcessing: Boolean): ExoPlayer {
@@ -1153,7 +1162,7 @@ internal class PlaybackManager internal constructor(
         }
         crossfadeController.cancel()
         if (_state.value.queue.isNotEmpty() && !isStoppingQueue && runtimeTransition !is PlaybackRuntimeTransition.Recovering) {
-            recoverUnexpectedIdleState(shouldAutoPlay = shouldAutoResumeAfterUnexpectedIdle())
+            scheduleUnexpectedRecovery(error = null, fromStall = true)
         } else {
             scheduleStatePublish()
         }
@@ -1320,18 +1329,9 @@ internal class PlaybackManager internal constructor(
             playbackHandler.post { dispatchPlaybackCommand(command, origin) }
             return
         }
-        val resolvedCommand = if (command == PlaybackCommand.Toggle) {
-            if (isManualPausePending) {
-                PlaybackCommand.Play
-            } else if (player.isPlaying || player.playWhenReady) {
-                PlaybackCommand.Pause
-            } else {
-                PlaybackCommand.Play
-            }
-        } else {
-            command
-        }
+        val resolvedCommand = resolvePlaybackCommand(command)
         if (resolvedCommand == PlaybackCommand.Play && !integrityAllowsAccess()) return
+        updateRecoveryForCommand(resolvedCommand, origin)
         beginPlaybackOperation()
         when (resolvedCommand) {
             PlaybackCommand.Play -> {
@@ -1384,8 +1384,28 @@ internal class PlaybackManager internal constructor(
         updateState()
     }
 
+    private fun resolvePlaybackCommand(command: PlaybackCommand): PlaybackCommand {
+        if (command != PlaybackCommand.Toggle) return command
+        return if (!isManualPausePending && (player.isPlaying || player.playWhenReady)) {
+            PlaybackCommand.Pause
+        } else PlaybackCommand.Play
+    }
+
+    private fun updateRecoveryForCommand(command: PlaybackCommand, origin: PlaybackCommandOrigin) {
+        if (command == PlaybackCommand.Play &&
+            (origin == PlaybackCommandOrigin.InApp || origin == PlaybackCommandOrigin.ExternalController)
+        ) {
+            recoverySuppressedByPause = false
+            resetUnexpectedIdleRecoveryGuard()
+        } else if (command == PlaybackCommand.Pause && origin != PlaybackCommandOrigin.AudioInterruption) {
+            recoverySuppressedByPause = true
+        }
+    }
+
     override fun seekTo(positionMs: Long) {
         if (released.get() || !integrityAllowsAccess()) return
+        resetUnexpectedIdleRecoveryGuard()
+        beginPlaybackOperation()
         crossfadeController.cancel()
         _progressState.value = playbackProgressController.cancelScrub()
         progressDemandController.setActive(PlaybackProgressConsumer.Scrubbing, false)
@@ -1473,6 +1493,8 @@ internal class PlaybackManager internal constructor(
 
     override fun skipNext() {
         if (released.get() || !integrityAllowsAccess()) return
+        resetUnexpectedIdleRecoveryGuard()
+        beginPlaybackOperation()
         crossfadeController.cancel()
         cancelPauseFade()
         clearInterruptionResumeState()
@@ -1486,6 +1508,8 @@ internal class PlaybackManager internal constructor(
 
     override fun skipPrevious() {
         if (released.get() || !integrityAllowsAccess()) return
+        resetUnexpectedIdleRecoveryGuard()
+        beginPlaybackOperation()
         crossfadeController.cancel()
         cancelPauseFade()
         clearInterruptionResumeState()
@@ -1500,14 +1524,18 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun playQueueIndex(index: Int) {
-        if (released.get() || !integrityAllowsAccess()) return
+        if (released.get() || !integrityAllowsAccess() || index !in _state.value.queue.indices) return
+        resetUnexpectedIdleRecoveryGuard()
+        beginPlaybackOperation()
         queueController.playQueueIndex(index)
     }
 
     override fun enqueueSong(song: Song) {
         if (released.get() || !integrityAllowsAccess()) return
         crossfadeController.cancel()
+        val wasEmpty = _state.value.queue.isEmpty()
         queueController.enqueueSong(song)
+        if (wasEmpty) recordQueueIntent()
     }
 
     override fun removeQueueIndex(index: Int) {
@@ -1604,6 +1632,7 @@ internal class PlaybackManager internal constructor(
             return
         }
         if (!released.compareAndSet(false, true)) return
+        (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(emptySet())
         checkpointAudiobookProgress(force = true)
         beginPlaybackOperation()
         runtimeStateMachine.release()
@@ -1757,8 +1786,8 @@ internal class PlaybackManager internal constructor(
         useDirectPlayback: Boolean,
         reason: String,
         decisionKey: AudioPathDecisionKey,
-    ) {
-        if (!runtimeStateMachine.beginRebuild(reason)) return
+    ): Boolean {
+        if (!runtimeStateMachine.beginRebuild(reason)) return false
         try {
             crossfadeController.cancel()
             val previousPlayer = player
@@ -1774,13 +1803,14 @@ internal class PlaybackManager internal constructor(
             if (replacementPlayer === previousPlayer) {
                 lastAppliedAudioPathDecisionKey = decisionKey.copy(useDirectPlayback = isDirectPlaybackActive)
                 player.volume = targetPlayerOutputGain()
-                return
+                return false
             }
             appliedUpscalerSettings = effectiveUpscalerSettings()
             isDirectPlaybackActive = useDirectPlayback
             lastAppliedPreferredDeviceKey = null
             lastAppliedAudioPathDecisionKey = decisionKey
             if (crossfadeEnabled) prepareCrossfadeIfPossible()
+            return true
         } finally {
             runtimeStateMachine.complete()
         }
@@ -1807,7 +1837,7 @@ internal class PlaybackManager internal constructor(
         logDebug("Audio sink error; rebuilding with offload disabled, upscalerFallback=$softwareFallback, category=${audioSinkError::class.java.simpleName}")
         bitPerfectUsbManager.clearPlaybackFormat()
         lastAppliedAudioPathDecisionKey = null
-        switchPlayerAudioPath(
+        val replaced = switchPlayerAudioPath(
             useDirectPlayback = false,
             reason = "audio-sink-fallback",
             decisionKey = AudioPathDecisionKey(
@@ -1821,7 +1851,7 @@ internal class PlaybackManager internal constructor(
             ),
         )
         scheduleStatePublish()
-        return true
+        return replaced
     }
 
     private fun setQueue(
@@ -1835,6 +1865,8 @@ internal class PlaybackManager internal constructor(
         audiobookContext: AudiobookPlaybackContext? = null,
     ) {
         if (songs.isEmpty() || !integrityAllowsAccess()) return
+        (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(emptySet())
+        recoverySuppressedByPause = false
         beginPlaybackOperation()
         crossfadeController.cancel()
         activeAudiobookContext = audiobookContext
@@ -1862,9 +1894,11 @@ internal class PlaybackManager internal constructor(
             startPositionMs = startPositionMs,
         )
         sleepTimerController.updateEndOfSongTarget(songs.getOrNull(startIndex)?.id)
+        recordQueueIntent()
     }
 
     private fun stopAndClearQueue() {
+        (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(emptySet())
         beginPlaybackOperation()
         crossfadeController.cancel()
         checkpointAudiobookProgress(force = true)
@@ -1902,15 +1936,13 @@ internal class PlaybackManager internal constructor(
         syncProgressUpdateLoop()
         resetUnexpectedIdleRecoveryGuard()
         isStoppingQueue = false
+        recordQueueIntent()
     }
 
     private fun updateState() {
         val existingState = _state.value
         val currentIndex = stateReducer.resolveCurrentQueueIndex(existingState)
         val currentSong = existingState.queue.getOrNull(currentIndex)
-        if (currentSong != null && (player.isPlaying || player.playWhenReady)) {
-            resetUnexpectedIdleRecoveryGuard()
-        }
         val displayedVolume = currentEffectiveVolumeFraction()
         userVolume = displayedVolume
         val updatedState = stateReducer.reduce(
@@ -2094,6 +2126,7 @@ internal class PlaybackManager internal constructor(
             return
         }
 
+        if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
         cancelPauseFade(resetVolume = false)
         updateSignalProcessingRequirements()
         refreshUsbAudioOutputState()
@@ -2294,71 +2327,162 @@ internal class PlaybackManager internal constructor(
         beginPauseFadeOut(PauseFadeReason.AudioInterruption)
     }
 
-    private fun recoverUnexpectedIdleState(shouldAutoPlay: Boolean) {
+    private fun scheduleUnexpectedRecovery(error: PlaybackException?, fromStall: Boolean = false) {
+        if (recoveryUnavailable() || recoveryJob?.isActive == true) return
+        val failedPlayer = player
+        val operation = playbackOperationRevision
+        val shouldAutoPlay = shouldAutoResumeAfterUnexpectedIdle()
+        val generation = recoveryGeneration
+        if (recoveryDeadlineJob == null) {
+            recoveryDeadlineJob = scope.launch {
+                delay(UNEXPECTED_RECOVERY_DEADLINE_MS)
+                if (!released.get() && recoveryGeneration == generation && _state.value.queue.isNotEmpty()) {
+                    enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+                }
+            }
+        }
+        recoveryJob = scope.launch {
+            val backoffMs = (RECOVERY_INITIAL_BACKOFF_MS shl unexpectedIdleRecoveryCount.coerceAtMost(2))
+            delay(backoffMs)
+            recoveryJob = null
+            if (recoveryUnavailable() || !isCurrentPlaybackOperation(operation) || player !== failedPlayer) return@launch
+            if (!fromStall && player.playbackState != Player.STATE_IDLE) return@launch
+            if (runtimeTransition !is PlaybackRuntimeTransition.Idle) {
+                scheduleUnexpectedRecovery(error, fromStall)
+                return@launch
+            }
+            if (error != null && error.isUnsupportedFormatError() && handleUnsupportedPlaybackFormat(error)) {
+                resetUnexpectedIdleRecoveryGuard()
+                return@launch
+            }
+            performRecoveryAttempt(error, shouldAutoPlay, fromStall)
+        }
+    }
+
+    private fun recoveryUnavailable(): Boolean {
+        if (released.get() || isStoppingQueue || recoveryExhausted) return true
+        return recoverySuppressedByPause || pausedForAudioFocusLoss || _state.value.queue.isEmpty()
+    }
+
+    private fun performRecoveryAttempt(error: PlaybackException?, shouldAutoPlay: Boolean, fromStall: Boolean) {
+        val sinkFailure = error?.audioSinkFailure()
+        if (error != null && sinkFailure == null && !error.isAutomaticallyRetryable()) {
+            enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+            return
+        }
+        if (!registerUnexpectedIdleRecoveryAttempt()) {
+            enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+            return
+        }
+        try {
+            if (sinkFailure != null) {
+                if (!recoverFromAudioSinkError(sinkFailure)) enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+            } else {
+                recoverUnexpectedIdleState(shouldAutoPlay, fromStall)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: IllegalStateException) {
+            logDebug("recovery operation failed: ${failure.javaClass.simpleName}")
+            enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+        }
+    }
+
+    private fun recoverUnexpectedIdleState(shouldAutoPlay: Boolean, fromStall: Boolean) {
         val snapshot = _state.value
         if (snapshot.queue.isEmpty()) return
-        if (!registerUnexpectedIdleRecoveryAttempt()) {
+        if (player.mediaItemCount == 0) {
             enterSafeStoppedStateAfterRecoveryFailure(snapshot)
             return
         }
-        val recoverIndex = stateReducer.lastKnownQueueIndex
-            .takeIf { it >= 0 }
-            .takeIf { it in snapshot.queue.indices }
-            ?: snapshot.currentIndex.takeIf { it in snapshot.queue.indices }
-            ?: 0
         val recoverPosition = stateReducer.lastKnownPositionMs.coerceAtLeast(0L)
         bitPerfectUsbManager.clearPlaybackFormat()
         lastAppliedAudioPathDecisionKey = null
-        scheduleAudioPathReevaluation("recover-idle", AUDIO_PATH_REEVALUATION_DELAY_MS)
         if (!runtimeStateMachine.beginRecovery(unexpectedIdleRecoveryCount)) return
         val recovery = runtimeTransition
         val operationRevision = playbackOperationRevision
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                if (!isCurrentPlaybackOperation(operationRevision)) return@launch
-                val mediaItems = snapshot.queue.mapTo(ArrayList(snapshot.queue.size)) { song ->
-                    song.toPlaybackMediaItem(appLanguage.value)
-                }
-                player.setMediaItems(mediaItems, recoverIndex, recoverPosition)
-                player.shuffleModeEnabled = snapshot.shuffleEnabled && snapshot.queue.none { it.mediaKind == AudioMediaKind.Audiobook }
-                player.repeatMode = snapshot.repeatMode.toPlayerRepeatMode()
-                player.prepare()
-                if (!isCurrentPlaybackOperation(operationRevision)) return@launch
-                if (shouldAutoPlay && requestAudioFocus()) {
-                    player.volume = effectivePlayerGain()
-                    player.playWhenReady = true
-                    player.play()
-                }
-            } finally {
-                runtimeStateMachine.complete(recovery)
+        try {
+            if (!isCurrentPlaybackOperation(operationRevision)) return
+            player.playWhenReady = false
+            if (fromStall && player.playbackState != Player.STATE_IDLE) {
+                player.seekTo(player.currentMediaItemIndex, recoverPosition)
             }
-            if (runtimeTransition !is PlaybackRuntimeTransition.Released) {
-                scheduleAudioPathReevaluation("recovery-completed")
+            player.prepare()
+            if (!isCurrentPlaybackOperation(operationRevision)) return
+            if (shouldAutoPlay && requestAudioFocus()) {
+                player.volume = effectivePlayerGain()
+                player.playWhenReady = true
+                player.play()
             }
-            updateState()
+        } finally {
+            runtimeStateMachine.complete(recovery)
         }
+        if (runtimeTransition !is PlaybackRuntimeTransition.Released) {
+            scheduleAudioPathReevaluation("recovery-completed")
+        }
+        updateState()
     }
 
     private fun registerUnexpectedIdleRecoveryAttempt(): Boolean {
-        val nowElapsedMs = clock.elapsedTimeMs()
-        unexpectedIdleRecoveryCount = if (
-            nowElapsedMs - lastUnexpectedIdleRecoveryElapsedMs <= UNEXPECTED_IDLE_RECOVERY_WINDOW_MS
-        ) {
-            unexpectedIdleRecoveryCount + 1
-        } else {
-            1
-        }
-        lastUnexpectedIdleRecoveryElapsedMs = nowElapsedMs
+        unexpectedIdleRecoveryCount += 1
         return unexpectedIdleRecoveryCount <= MAX_UNEXPECTED_IDLE_RECOVERY_ATTEMPTS
     }
 
-    private fun resetUnexpectedIdleRecoveryGuard() {
-        unexpectedIdleRecoveryCount = 0
-        lastUnexpectedIdleRecoveryElapsedMs = 0L
+    private fun cancelRecoveryJobs() {
+        recoveryJob?.cancel()
+        recoveryJob = null
+        recoveryDeadlineJob?.cancel()
+        recoveryDeadlineJob = null
+        recoveryConfirmationJob?.cancel()
+        recoveryConfirmationJob = null
     }
+
+    private fun resetUnexpectedIdleRecoveryGuard() {
+        recoveryGeneration += 1L
+        cancelRecoveryJobs()
+        unexpectedIdleRecoveryCount = 0
+        recoveryExhausted = false
+    }
+
+    private fun confirmRecoveryAfterProgress() {
+        if (unexpectedIdleRecoveryCount == 0 || recoveryExhausted) return
+        recoveryConfirmationJob?.cancel()
+        val currentPlayer = player
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition
+        val generation = recoveryGeneration
+        recoveryConfirmationJob = scope.launch {
+            delay(RECOVERY_CONFIRMATION_MS)
+            if (isSameRecoveryTarget(currentPlayer, index, generation) && player.isPlaying &&
+                player.currentPosition >= position + RECOVERY_MIN_PROGRESS_MS
+            ) resetUnexpectedIdleRecoveryGuard()
+        }
+    }
+
+    private fun confirmPausedRecovery() {
+        if (unexpectedIdleRecoveryCount == 0 || recoveryExhausted || player.playerError != null) return
+        recoveryConfirmationJob?.cancel()
+        val currentPlayer = player
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition
+        val generation = recoveryGeneration
+        recoveryConfirmationJob = scope.launch {
+            delay(RECOVERY_CONFIRMATION_MS)
+            val isReadyAndPaused = player.playbackState == Player.STATE_READY && !player.playWhenReady && player.playerError == null
+            if (isSameRecoveryTarget(currentPlayer, index, generation) && isReadyAndPaused &&
+                kotlin.math.abs(player.currentPosition - position) <= RECOVERY_PAUSED_POSITION_TOLERANCE_MS
+            ) resetUnexpectedIdleRecoveryGuard()
+        }
+    }
+
+    private fun isSameRecoveryTarget(target: Player, index: Int, generation: Long): Boolean =
+        !released.get() && recoveryGeneration == generation && player === target && player.currentMediaItemIndex == index
 
     private fun enterSafeStoppedStateAfterRecoveryFailure(snapshot: PlaybackUiState) {
         logDebug("recovery aborted after repeated idle/player errors")
+        recoveryExhausted = true
+        recoveryGeneration += 1L
+        cancelRecoveryJobs()
         cancelPauseFade(resetVolume = false)
         shouldResumeAfterTransientFocusLoss = false
         pausedForAudioFocusLoss = false
@@ -2367,6 +2491,7 @@ internal class PlaybackManager internal constructor(
         runtimeStateMachine.complete()
         player.pause()
         player.playWhenReady = false
+        if (player.playbackState != Player.STATE_IDLE) player.stop()
         abandonAudioFocus()
         val nextState = snapshot.copy(
             isPlaying = false,
@@ -2559,6 +2684,7 @@ internal class PlaybackManager internal constructor(
     }
 
     private fun beginPlaybackOperation(): Long {
+        cancelRecoveryJobs()
         playbackOperationRevision = if (playbackOperationRevision == Long.MAX_VALUE) 1L else playbackOperationRevision + 1L
         audioSinkRecoveryGuard.reset()
         return playbackOperationRevision
@@ -2566,6 +2692,10 @@ internal class PlaybackManager internal constructor(
 
     private fun isCurrentPlaybackOperation(revision: Long): Boolean {
         return !released.get() && playbackOperationRevision == revision
+    }
+
+    private fun recordQueueIntent() {
+        _queueIntentVersion.value += 1L
     }
 
     private fun recordManualPlaybackStart() {
@@ -2742,7 +2872,11 @@ internal class PlaybackManager internal constructor(
         const val AUTO_RESUME_SETTLE_DELAY_MS = 180L
         const val MAX_UNEXPECTED_IDLE_RECOVERY_ATTEMPTS = 3
         const val MAX_HISTORY_ITEMS = 12
-        const val UNEXPECTED_IDLE_RECOVERY_WINDOW_MS = 10_000L
+        const val UNEXPECTED_RECOVERY_DEADLINE_MS = 60_000L
+        const val RECOVERY_INITIAL_BACKOFF_MS = 250L
+        const val RECOVERY_CONFIRMATION_MS = 1_000L
+        const val RECOVERY_MIN_PROGRESS_MS = 100L
+        const val RECOVERY_PAUSED_POSITION_TOLERANCE_MS = 1_000L
         const val TAG = "PlaybackManager"
     }
 
@@ -2829,6 +2963,33 @@ internal fun Song.playbackMetadataSignature(): PlaybackMetadataSignature = Playb
 
 private fun Song.inferPlaybackMimeType(): String? {
     return AudioFormatPolicy.playbackMimeType(fileName)
+}
+
+private fun PlaybackException.isAutomaticallyRetryable(): Boolean =
+    isAutomaticallyRetryablePlaybackFailure(errorCode, this)
+
+internal fun isAutomaticallyRetryablePlaybackFailure(errorCode: Int, cause: Throwable?): Boolean {
+    if (errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION ||
+        errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+        errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+    ) return false
+    val seen = java.util.Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    var failure: Throwable? = cause
+    var networkKind: elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind? = null
+    while (failure != null && seen.add(failure)) {
+        when (failure) {
+            is SecurityException, is java.io.FileNotFoundException, is javax.net.ssl.SSLException -> return false
+            is elovaire.music.droidbeauty.app.data.library.network.NetworkRemoteIoException ->
+                if (networkKind == null) networkKind = failure.kind
+        }
+        failure = failure.cause
+    }
+    return networkKind == null || networkKind in setOf(
+        elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind.HostUnreachable,
+        elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind.Timeout,
+        elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind.ConnectionReset,
+        elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind.TransientServer,
+    )
 }
 
 private fun PlaybackException.isUnsupportedFormatError(): Boolean {

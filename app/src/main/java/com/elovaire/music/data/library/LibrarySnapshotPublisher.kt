@@ -196,7 +196,8 @@ internal class LibrarySnapshotPublisher(
                 current.contentRevision == next.contentRevision
         ) {
             current.removingSongIds == next.removingSongIds &&
-                current.removingAlbumIds == next.removingAlbumIds
+                current.removingAlbumIds == next.removingAlbumIds &&
+                current.playbackEvidence == next.playbackEvidence
         } else if (current.contentRevision != next.contentRevision) {
             false
         } else {

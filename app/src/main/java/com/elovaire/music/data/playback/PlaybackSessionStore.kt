@@ -16,6 +16,7 @@ internal data class PersistedPlaybackSession(
     val sourcePlaylistId: Long?,
     val wasPlaying: Boolean,
     val savedAtWallTimeMs: Long,
+    val networkSourceScopes: Map<Long, String> = emptyMap(),
 )
 
 internal interface PlaybackSessionPersistence {
@@ -109,6 +110,7 @@ internal class PlaybackSessionStore(
                 },
                 wasPlaying = recovery.getBoolean(KEY_WAS_PLAYING, false) && generationsCoherent,
                 savedAtWallTimeMs = savedAtMs,
+                networkSourceScopes = parsePlaybackSourceScopes(structure.getString(KEY_NETWORK_SOURCE_SCOPES, null), ids),
             ),
         ).also { lastSavedSession = it.withoutSavedAt() }
     }
@@ -138,6 +140,7 @@ internal class PlaybackSessionStore(
         if (saveStructure) {
             editor
                 .putString(KEY_QUEUE_IDS, normalized.queueSongIds.joinToString(","))
+                .putString(KEY_NETWORK_SOURCE_SCOPES, normalized.networkSourceScopes.entries.joinToString(",") { "${it.key}:${it.value}" })
                 .putString(KEY_REPEAT_MODE, normalized.repeatMode.name)
                 .putBoolean(KEY_SHUFFLE, normalized.shuffleEnabled)
                 .putBoolean(KEY_SOURCE_PLAYLIST_PRESENT, normalized.sourcePlaylistId != null)
@@ -202,6 +205,7 @@ internal class PlaybackSessionStore(
         const val MAX_QUEUE_SIZE = 10_000
         const val KEY_FORMAT_VERSION = "format_version"
         const val KEY_QUEUE_IDS = "queue_song_ids"
+        const val KEY_NETWORK_SOURCE_SCOPES = "network_source_scopes"
         const val KEY_CURRENT_SONG_ID = "current_song_id"
         const val KEY_CURRENT_INDEX = "current_index"
         const val KEY_POSITION_MS = "position_ms"
@@ -212,6 +216,28 @@ internal class PlaybackSessionStore(
         const val KEY_WAS_PLAYING = "was_playing"
         const val KEY_SAVED_AT = "saved_at_wall_time_ms"
         const val KEY_GENERATION = "generation"
+    }
+}
+
+internal fun parsePlaybackSourceScopes(serialized: String?, queueIds: List<Long>): Map<Long, String> {
+    if (serialized.isNullOrEmpty()) return emptyMap()
+    val validIds = queueIds.toHashSet()
+    val ambiguousIds = hashSetOf<Long>()
+    return buildMap {
+        serialized.splitToSequence(',').take(10_000).forEach { entry ->
+            val separator = entry.indexOf(':')
+            if (separator <= 0) return@forEach
+            val id = entry.substring(0, separator).toLongOrNull() ?: return@forEach
+            val scope = entry.substring(separator + 1)
+            val validScope = scope.length == 64 && scope.all { it in '0'..'9' || it in 'a'..'f' }
+            if (id in validIds && id < 0 && id !in ambiguousIds && validScope) {
+                val previous = putIfAbsent(id, scope)
+                if (previous != null && previous != scope) {
+                    remove(id)
+                    ambiguousIds.add(id)
+                }
+            }
+        }
     }
 }
 
@@ -275,6 +301,7 @@ private data class PlaybackSessionStructure(
     val repeatMode: PlaybackRepeatMode,
     val shuffleEnabled: Boolean,
     val sourcePlaylistId: Long?,
+    val networkSourceScopes: Map<Long, String>,
 )
 
 private fun PersistedPlaybackSession.structure() = PlaybackSessionStructure(
@@ -282,6 +309,7 @@ private fun PersistedPlaybackSession.structure() = PlaybackSessionStructure(
     repeatMode = repeatMode,
     shuffleEnabled = shuffleEnabled,
     sourcePlaylistId = sourcePlaylistId,
+    networkSourceScopes = networkSourceScopes,
 )
 
 internal fun normalizePersistedPlaybackSession(session: PersistedPlaybackSession): PersistedPlaybackSession {
@@ -297,5 +325,8 @@ internal fun normalizePersistedPlaybackSession(session: PersistedPlaybackSession
         currentIndex = resolvedIndex,
         positionMs = session.positionMs.coerceAtLeast(0L),
         sourcePlaylistId = session.sourcePlaylistId?.takeIf { it != 0L },
+        networkSourceScopes = session.networkSourceScopes.filter { (id, scope) ->
+            id in ids && id < 0 && scope.length == 64 && scope.all { it in '0'..'9' || it in 'a'..'f' }
+        },
     )
 }

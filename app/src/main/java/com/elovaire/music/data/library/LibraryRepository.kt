@@ -45,6 +45,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
+data class PlaybackLibraryEvidence(
+    val available: Boolean = false,
+    val verifiedSongIds: Set<Long> = emptySet(),
+    val networkSourceScopes: Map<Long, String> = emptyMap(),
+    val observedNetworkScopes: Set<String> = emptySet(),
+    val blockedNetworkSourceIds: Set<String> = emptySet(),
+    val absenceAuthoritative: Boolean = false,
+)
+
 data class LibraryContentState(
     val songs: List<Song> = emptyList(),
     val albums: List<Album> = emptyList(),
@@ -53,13 +62,14 @@ data class LibraryContentState(
     val removingAlbumIds: Set<Long> = emptySet(),
     val contentRevision: String = "",
     val portableMediaIdentityRevision: String = "",
+    val playbackEvidence: PlaybackLibraryEvidence = PlaybackLibraryEvidence(),
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is LibraryContentState || contentRevision != other.contentRevision) return false
         return removingSongIds == other.removingSongIds && removingAlbumIds == other.removingAlbumIds &&
             portableMediaIdentityRevision == other.portableMediaIdentityRevision &&
-            songs == other.songs && albums == other.albums && audiobooks == other.audiobooks
+            playbackEvidence == other.playbackEvidence && songs == other.songs && albums == other.albums && audiobooks == other.audiobooks
     }
 }
 
@@ -98,6 +108,7 @@ data class LibraryUiState(
 private data class LibraryScanAttempt(
     val generation: Long,
     val permissionVersion: Long,
+    val playbackProofVersion: Long,
     val filterFingerprint: String,
     val request: LibraryRefreshRequest,
 )
@@ -147,6 +158,7 @@ internal class LibraryRepository internal constructor(
     private val _scanState = MutableStateFlow(LibraryScanState())
     private var scanJob: Job? = null
     private var scanGeneration = 0L
+    @Volatile private var playbackProofVersion = 0L
     private var activeAttempt: LibraryScanAttempt? = null
     private val commitMutex = Mutex()
     private var refreshDebounceJob: Job? = null
@@ -242,6 +254,7 @@ internal class LibraryRepository internal constructor(
         if (!started.get() || released.get()) return
         if (_scanState.value.permissionGranted == granted) return
         permissionChangeVersion += 1L
+        invalidatePlaybackEvidence()
         _scanState.update { current ->
             current.copy(permissionGranted = granted, errorMessage = if (granted) current.errorMessage else null)
         }
@@ -257,12 +270,52 @@ internal class LibraryRepository internal constructor(
 
     fun release() {
         if (!released.compareAndSet(false, true)) return
+        invalidatePlaybackEvidence()
         started.set(false)
         needsForegroundReconcile = false
         releaseObserversAndJobs(clearPermissionState = true)
         foregroundObserverJob?.cancel()
         foregroundObserverJob = null
         _runtimeState.value = LibraryRuntimeState.Released
+    }
+
+    private fun cachedNetworkScopes(content: LibraryContentState, scopesBySource: Map<String, String>): Map<Long, String> =
+        content.songs.asSequence()
+            .filter { elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(it.uri) }
+            .mapNotNull { song ->
+                val id = elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.sourceId(song.uri)
+                scopesBySource[id]?.let { song.id to it }
+            }.toMap()
+
+    private fun cachedLocalEvidence(content: LibraryContentState, scopes: Map<Long, String>): PlaybackLibraryEvidence {
+        val local = content.songs.filterNot {
+            elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(it.uri)
+        }
+        return PlaybackLibraryEvidence(
+            available = true,
+            verifiedSongIds = local.mapTo(hashSetOf(), Song::id),
+            networkSourceScopes = scopes,
+            absenceAuthoritative = local.size == content.songs.size,
+        )
+    }
+
+    private fun bootstrapRefreshRequest(
+        contentChanged: Boolean,
+        decision: LibrarySyncDecision,
+        networkNeedsRefresh: Boolean,
+        hasSafSelections: Boolean,
+        syncState: LibraryMediaStoreSyncState?,
+    ): LibraryRefreshRequest? {
+        if (!contentChanged && decision == LibrarySyncDecision.ReuseCached && !networkNeedsRefresh) return null
+        val incremental = if (!contentChanged && decision == LibrarySyncDecision.IncrementalScan && !hasSafSelections) {
+            syncState?.let(::mediaStoreIncrementalRefreshRequest)
+        } else null
+        return LibraryRefreshRequest(
+            forceMediaIndex = false,
+            enrichMetadata = false,
+            mediaStoreGenerationFloor = incremental?.mediaStoreGenerationFloor,
+            mediaStoreGenerationFloors = incremental?.mediaStoreGenerationFloors.orEmpty(),
+        )
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -279,16 +332,21 @@ internal class LibraryRepository internal constructor(
                 if (!hasCurrentPermission(bootstrapPermissionVersion)) return@launch
                 val cacheMatchesCurrentFilter = cachedSnapshot?.signature?.filterFingerprint == scanner.currentFilterFingerprint()
                 if (cachedSnapshot != null && cacheMatchesCurrentFilter) {
-                    val (cachedContent, cachedSnapshotNeedsMetadata) = withContext(defaultDispatcher) {
+                    val scopesBySource = scanner.currentNetworkSourceScopes()
+                    val (cachedContent, cachedSnapshotNeedsMetadata, cachedSourceScopes) = withContext(defaultDispatcher) {
                         scanner.primeMetadataCache(cachedSnapshot.snapshot.songs)
                         val needsMetadata = cachedSongsNeedMetadata(cachedSnapshot.snapshot.songs)
-                        snapshotPublisher.stateForSnapshot(
+                        val content = snapshotPublisher.stateForSnapshot(
                             snapshot = cachedSnapshot.snapshot,
                             removingSongIds = emptySet(),
                             removingAlbumIds = emptySet(),
-                        ) to needsMetadata
+                        )
+                        val sourceScopes = cachedNetworkScopes(content, scopesBySource)
+                        Triple(content, needsMetadata, sourceScopes)
                     }
-                    if (!hasCurrentPermission(bootstrapPermissionVersion)) return@launch
+                    if (!hasCurrentPermission(bootstrapPermissionVersion) ||
+                        cachedSnapshot.signature.filterFingerprint != scanner.currentFilterFingerprint()
+                    ) return@launch
                     val contentChanged = songsBeforeBootstrap !== _contentState.value.songs
                     if (contentChanged) {
                         withContext(defaultDispatcher) { scanner.clearMetadataCache() }
@@ -298,6 +356,10 @@ internal class LibraryRepository internal constructor(
                             cachedContent.copy(
                                 removingSongIds = deletionMarkers.pendingSongIds.value,
                                 removingAlbumIds = deletionMarkers.pendingAlbumIds.value,
+                                playbackEvidence = PlaybackLibraryEvidence(
+                                    available = true,
+                                    networkSourceScopes = cachedSourceScopes,
+                                ),
                             ),
                         )
                     }
@@ -322,30 +384,22 @@ internal class LibraryRepository internal constructor(
                         cachedSongCount = cachedSnapshot.snapshot.songs.size,
                         hasSafSelections = scanner.hasSafSelections(),
                     )
-                    if (contentChanged || syncDecision != LibrarySyncDecision.ReuseCached || networkSourceNeedsRefresh) {
-                        val incrementalRequest = if (
-                            !contentChanged && syncDecision == LibrarySyncDecision.IncrementalScan &&
-                            !scanner.hasSafSelections()
-                        ) {
-                            cachedSnapshot.syncState?.let(::mediaStoreIncrementalRefreshRequest)
-                        } else {
-                            null
-                        }
-                        startRefresh(
-                            request = LibraryRefreshRequest(
-                                forceMediaIndex = false,
-                                enrichMetadata = false,
-                                mediaStoreGenerationFloor = incrementalRequest?.mediaStoreGenerationFloor,
-                                mediaStoreGenerationFloors = incrementalRequest?.mediaStoreGenerationFloors.orEmpty(),
-                            ),
-                            showLoadingIndicator = false,
-                        )
+                    val refreshRequest = bootstrapRefreshRequest(contentChanged, syncDecision, networkSourceNeedsRefresh,
+                        scanner.hasSafSelections(), cachedSnapshot.syncState)
+                    if (refreshRequest != null) {
+                        startRefresh(request = refreshRequest, showLoadingIndicator = false)
                     } else if (cachedSnapshotNeedsMetadata) {
                         startRefresh(
                             request = LibraryRefreshRequest(enrichMetadata = true),
                             showLoadingIndicator = false,
                         )
                     } else {
+                        val current = _contentState.value
+                        val evidence = withContext(defaultDispatcher) { cachedLocalEvidence(current, cachedSourceScopes) }
+                        if (!hasCurrentPermission(bootstrapPermissionVersion) || _contentState.value !== current ||
+                            cachedSnapshot.signature.filterFingerprint != scanner.currentFilterFingerprint()
+                        ) return@launch
+                        snapshotPublisher.publishState(current.copy(playbackEvidence = evidence))
                         _scanState.update { it.copy(isAuthoritative = true) }
                     }
                 } else {
@@ -421,7 +475,8 @@ internal class LibraryRepository internal constructor(
                 request.priority == LibraryRefreshPriority.FreshnessCritical &&
                 (
                     activeAttempt?.request?.priority != LibraryRefreshPriority.FreshnessCritical ||
-                        activeAttempt?.filterFingerprint != scanner.currentFilterFingerprint()
+                        activeAttempt?.filterFingerprint != scanner.currentFilterFingerprint() ||
+                        activeAttempt?.playbackProofVersion != playbackProofVersion
                     )
             ) {
                 scanJob?.cancel()
@@ -446,6 +501,7 @@ internal class LibraryRepository internal constructor(
     ) {
         refreshDebounceJob?.cancel()
         refreshDebounceJob = null
+        invalidatePlaybackAbsence()
         if (showLoadingIndicator) {
             _scanState.update { it.copy(isLoading = true, scanProgress = 0f, errorMessage = null) }
         } else {
@@ -456,6 +512,7 @@ internal class LibraryRepository internal constructor(
         val attempt = LibraryScanAttempt(
             generation = ++scanGeneration,
             permissionVersion = scanPermissionVersion,
+            playbackProofVersion = playbackProofVersion,
             filterFingerprint = scanner.currentFilterFingerprint(),
             request = refreshRequest,
         )
@@ -573,6 +630,25 @@ internal class LibraryRepository internal constructor(
             } else {
                 null
             }
+            if (!isCurrentScan(attempt)) return@withLock
+            val previousContent = _contentState.value
+            val playbackEvidence = withContext(defaultDispatcher) {
+                val retainedLocalIds = if (scanResult.retainExistingLocalEvidence) {
+                    previousContent.songs.asSequence()
+                        .filterNot { elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(it.uri) }
+                        .map(Song::id)
+                        .filter { it in previousContent.playbackEvidence.verifiedSongIds }
+                        .toSet()
+                } else emptySet()
+                PlaybackLibraryEvidence(
+                    available = true,
+                    verifiedSongIds = scanResult.verifiedSongIds + retainedLocalIds,
+                    networkSourceScopes = previousContent.playbackEvidence.networkSourceScopes + scanResult.networkSourceScopes,
+                    observedNetworkScopes = scanResult.observedNetworkScopes,
+                    absenceAuthoritative = scanResult.absenceAuthoritative,
+                )
+            }
+            if (!isCurrentScan(attempt) || _contentState.value.songs !== previousContent.songs) return@withLock
             val nextScanState = LibraryScanState(
                 permissionGranted = true,
                 isLoading = false,
@@ -581,7 +657,9 @@ internal class LibraryRepository internal constructor(
                 isAuthoritative = scanResult.isComplete,
             )
             if (_scanState.value != nextScanState) _scanState.value = nextScanState
-            snapshotPublisher.publishState(prepared.contentState.withCurrentDeletionMarkers())
+            snapshotPublisher.publishState(
+                prepared.contentState.withCurrentDeletionMarkers().copy(playbackEvidence = playbackEvidence),
+            )
             if (syncState != null) lastSuccessfulMediaStoreSyncState = syncState
             invalidateArtworkBitmapCache(prepared.changeSet.artworkInvalidatedUris)
             enqueueFollowUpRequests(scanResult, attempt, prepared)
@@ -701,6 +779,7 @@ internal class LibraryRepository internal constructor(
         return activeAttempt?.generation == attempt.generation &&
             activeAttempt === attempt &&
             hasCurrentPermission(attempt.permissionVersion) &&
+            attempt.playbackProofVersion == playbackProofVersion &&
             scanner.currentFilterFingerprint() == attempt.filterFingerprint
     }
 
@@ -728,6 +807,27 @@ internal class LibraryRepository internal constructor(
                 targetedNetworkSourceIds = request.targetedNetworkSourceIds,
                 baseSnapshot = existingSnapshot,
                 reuseLocalState = request.reuseLocalState,
+                onLocalSnapshot = { snapshot, verifiedIds ->
+                    withContext(Dispatchers.Main.immediate) {
+                        if (isCurrentScan(attempt)) {
+                            commitMutex.withLock {
+                                val prepared = prepareVisibleSnapshot(snapshot, scanComplete = false, attempt = attempt)
+                                if (prepared != null && isCurrentScan(attempt)) {
+                                    snapshotPublisher.publishState(
+                                        prepared.contentState.withCurrentDeletionMarkers().copy(
+                                            playbackEvidence = PlaybackLibraryEvidence(
+                                                available = true,
+                                                verifiedSongIds = verifiedIds,
+                                                networkSourceScopes = _contentState.value.playbackEvidence.networkSourceScopes,
+                                            ),
+                                        ),
+                                    )
+                                    invalidateArtworkBitmapCache(prepared.changeSet.artworkInvalidatedUris)
+                                }
+                            }
+                        }
+                    }
+                },
                 onProgress = if (showLoadingIndicator) progress@{ current, total ->
                     if (!hasCurrentPermission(attempt.permissionVersion)) return@progress
                     val progress = if (total <= 0) {
@@ -845,6 +945,30 @@ internal class LibraryRepository internal constructor(
 
     override fun blockNetworkSources(sourceIds: Set<String>) {
         scanner.blockNetworkSources(sourceIds)
+        invalidatePlaybackEvidence()
+    }
+
+    private fun invalidatePlaybackEvidence() {
+        playbackProofVersion += 1L
+        snapshotPublisher.publishState(_contentState.value.copy(playbackEvidence = PlaybackLibraryEvidence()))
+    }
+
+    private fun invalidateNetworkPlaybackEvidence(sourceIds: Set<String>) {
+        playbackProofVersion += 1L
+        val current = _contentState.value
+        snapshotPublisher.publishState(current.copy(playbackEvidence = current.playbackEvidence.copy(
+            blockedNetworkSourceIds = current.playbackEvidence.blockedNetworkSourceIds + sourceIds,
+            observedNetworkScopes = emptySet(),
+            absenceAuthoritative = false,
+        )))
+    }
+
+    private fun invalidatePlaybackAbsence() {
+        playbackProofVersion += 1L
+        val current = _contentState.value
+        snapshotPublisher.publishState(current.copy(
+            playbackEvidence = current.playbackEvidence.copy(absenceAuthoritative = false),
+        ))
     }
 
     override fun unblockNetworkSource(sourceId: String) {
@@ -1032,6 +1156,7 @@ internal class LibraryRepository internal constructor(
         val canTargetAddedSafTrees = onlyAddingSafTrees && addedSafTreeIds.size == addedSelections.size
         val changed = scanner.setLibraryFolders(selections)
         if (!changed) return
+        invalidatePlaybackEvidence()
         if (_scanState.value.permissionGranted) {
             if (backgroundWorkPolicy.shouldKeepRecursiveLibraryObservers(permissionGranted = true)) {
                 observerController.ensureLibraryFolderObservers(forceRebuild = true)
@@ -1060,6 +1185,7 @@ internal class LibraryRepository internal constructor(
     ) {
         val networkSourceUpdate = scanner.updateNetworkSources(sources)
         if (!networkSourceUpdate.changed && forceRefreshSourceIds.isEmpty()) return
+        invalidatePlaybackEvidence()
         refresh(
             forceMediaIndex = false,
             enrichMetadata = enrichMetadata,
@@ -1069,17 +1195,25 @@ internal class LibraryRepository internal constructor(
         )
     }
 
+    override fun requestPlaybackVerification(sourceIds: Set<String>) {
+        onNetworkRecovery(sourceIds)
+    }
+
     override fun onNetworkRecovery(sourceIds: Set<String>) {
         if (released.get() || sourceIds.isEmpty()) return
         scope.launch {
             if (released.get() || !_scanState.value.permissionGranted) return@launch
+            invalidateNetworkPlaybackEvidence(sourceIds)
             val request = LibraryRefreshRequest(
                 targetedSafTreeIds = emptySet(),
                 targetedNetworkSourceIds = sourceIds,
                 reuseLocalState = true,
             )
             refreshRequests.enqueue(request)
-            if (scanJob?.isActive == true) return@launch
+            if (scanJob?.isActive == true) {
+                scanJob?.cancel()
+                return@launch
+            }
             val pending = refreshRequests.takePendingAfterScan() ?: return@launch
             if (backgroundWorkPolicy.shouldDeferLibraryRefresh()) {
                 holdDeferredRefresh(pending)

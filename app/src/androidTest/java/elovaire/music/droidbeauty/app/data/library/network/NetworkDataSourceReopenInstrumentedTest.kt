@@ -9,14 +9,21 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.playback.NetworkDataSourceFactory
+import elovaire.music.droidbeauty.app.data.playback.NetworkPlaybackCache
+import elovaire.music.droidbeauty.app.data.playback.VerifiedPlaybackSnapshotBuilder
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import elovaire.music.droidbeauty.app.data.library.db.OfflinePinEntity
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -28,6 +35,67 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 class NetworkDataSourceReopenInstrumentedTest {
+    @Test
+    fun validatorlessWebDavCanProduceAnIndependentlyVerifiedSnapshot(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val bytes = ByteArray(150_000) { (it % 239).toByte() }
+        var requests = 0
+        var activeConnections = 0
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            requests++
+            activeConnections++
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() { activeConnections-- }
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_OK
+                override fun getContentLengthLong() = bytes.size.toLong()
+                override fun getInputStream() = ByteArrayInputStream(bytes)
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val directory = File(context.cacheDir, "snapshot-fixture-$id")
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val sourceGeneration = registry.sourceGeneration(id)
+            val credentialGeneration = registry.credentialGeneration(source)
+            val networkGeneration = registry.networkGeneration()
+            val checkCurrent = {
+                registry.requireListingAccess()
+                if (!registry.isCurrent(source, sourceGeneration) ||
+                    registry.credentialGeneration(source) != credentialGeneration ||
+                    registry.networkGeneration() != networkGeneration
+                ) throw networkSourceChangedFailure()
+            }
+            val open = {
+                registry.openBlocking(id, "song.mp3", 0, -1, NetworkReadPurpose.Playback)
+            }
+            val files = OfflineMediaFileStore(directory)
+            val snapshot = VerifiedPlaybackSnapshotBuilder(files, checkCurrent, open).build(open(), bytes.size.toLong())
+            assertEquals(2, requests)
+            assertEquals(0, activeConnections)
+            files.openVerified(snapshot.name, snapshot.sizeBytes, snapshot.sha256, 100_000, 1_000, checkCurrent).use {
+                assertArrayEquals(bytes.copyOfRange(100_000, 101_000), it.input.readBytes())
+            }
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "changed"))
+            assertThrows(NetworkRemoteIoException::class.java) {
+                files.openVerified(snapshot.name, snapshot.sizeBytes, snapshot.sha256, 0, -1, checkCurrent)
+            }
+        } finally {
+            directory.deleteRecursively()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
     @Test
     fun unverifiedMediaCannotBeReopenedAfterTheServerChangesIt(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -65,6 +133,125 @@ class NetworkDataSourceReopenInstrumentedTest {
             assertEquals(1, requests)
         } finally {
             dataSource.close()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
+    fun stableUnverifiedMediaSupportsSafeReopen(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val bytes = byteArrayOf(1, 2, 3, 4, 5, 6)
+        var servedBytes = bytes
+        var requests = 0
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            requests++
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = if (getRequestProperty("Range") == null) HTTP_OK else HTTP_PARTIAL
+                override fun getContentLengthLong() = if (getRequestProperty("Range") == null) 6L else 3L
+                override fun getHeaderField(name: String?) = if (name == "Content-Range" && getRequestProperty("Range") != null) "bytes 3-5/6" else null
+                override fun getInputStream() = ByteArrayInputStream(if (getRequestProperty("Range") == null) servedBytes else servedBytes.copyOfRange(3, 6))
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val cacheDirectory = File(context.cacheDir, "snapshot-reopen-$id")
+        val cache = NetworkPlaybackCache(context, 2L * 1024 * 1024, 0, cacheDirectory)
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { cache },
+            snapshotCleanupScope = cleanupScope) { registry }
+        val dataSource = factory.createDataSource()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val uri = NetworkResourceUri.create(id, "song.mp3")
+            dataSource.open(DataSpec(uri))
+            dataSource.close()
+            dataSource.open(DataSpec(uri))
+            assertEquals(3, dataSource.read(ByteArray(3), 0, 3))
+            dataSource.close()
+            servedBytes = byteArrayOf(9, 9, 9, 9, 9, 9)
+            dataSource.open(DataSpec.Builder().setUri(uri).setPosition(3).build())
+            val tail = ByteArray(3)
+            assertEquals(3, dataSource.read(tail, 0, 3))
+            assertArrayEquals(bytes.copyOfRange(3, 6), tail)
+            assertEquals(2, requests)
+            dataSource.close()
+            assertEquals(0L, dataSource.open(DataSpec.Builder().setUri(uri).setPosition(6).build()))
+            assertEquals(0, dataSource.read(ByteArray(1), 0, 0))
+            assertEquals(-1, dataSource.read(ByteArray(1), 0, 1))
+            dataSource.close()
+            val beyond = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(7).build())
+            }
+            assertEquals(androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE, beyond.reason)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "changed"))
+            assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(0).build())
+            }
+        } finally {
+            dataSource.close()
+            factory.retainSnapshots(emptySet())
+            cache.closeWhenIdle()
+            cleanupScope.cancel()
+            cacheDirectory.deleteRecursively()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
+    fun unverifiedMediaChangedDuringSnapshotNeverReachesTheReader(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        var requests = 0
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            val content = if (++requests == 1) byteArrayOf(1, 2, 3, 4) else byteArrayOf(1, 2, 9, 4)
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_OK
+                override fun getContentLengthLong() = 4L
+                override fun getInputStream() = ByteArrayInputStream(content)
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val cacheDirectory = File(context.cacheDir, "snapshot-mutation-$id")
+        val cache = NetworkPlaybackCache(context, 2L * 1024 * 1024, 0, cacheDirectory)
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { cache },
+            snapshotCleanupScope = cleanupScope) { registry }
+        val dataSource = factory.createDataSource()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val failure = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec(NetworkResourceUri.create(id, "song.mp3")))
+            }
+            assertEquals(RemoteIoFailureKind.Protocol, (failure.cause as NetworkRemoteIoException).kind)
+            assertEquals(2, requests)
+        } finally {
+            dataSource.close()
+            factory.retainSnapshots(emptySet())
+            cache.closeWhenIdle()
+            cleanupScope.cancel()
+            cacheDirectory.deleteRecursively()
             registry.release()
             sources.remove(id)
             credentials.remove(source.credentialKey)

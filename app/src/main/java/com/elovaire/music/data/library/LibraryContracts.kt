@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 interface LibraryReader {
     val contentState: StateFlow<LibraryContentState>
     val scanState: StateFlow<LibraryScanState>
+
+    fun requestPlaybackVerification(sourceIds: Set<String>) = Unit
 }
 
 /** Commands exposed to the application shell without leaking the repository implementation. */

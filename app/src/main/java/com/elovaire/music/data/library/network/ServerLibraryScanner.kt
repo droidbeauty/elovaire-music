@@ -96,7 +96,7 @@ internal class ServerLibraryScanner(
                 }
                 publishAvailability(source, sourceGeneration, credentialGeneration, transportGeneration,
                     NetworkProbeResult(NetworkAvailability.Available))
-                cached(complete = true)
+                cached(complete = true).let { it.copy(directlyObserved = it.isComplete) }
             },
             onFailure = { failure ->
                 currentCoroutineContext().ensureActive()

@@ -89,6 +89,7 @@ interface NowPlayingPlayback : PlaybackReader, PlaybackController, PlaybackQueue
 
 /** Playback capabilities used by startup and recovery integration. */
 internal interface PlaybackIntegrationPort : PlaybackReader {
+    val queueIntentVersion: StateFlow<Long>
     val progressState: StateFlow<PlaybackProgressState>
 
     fun hasActiveQueue(): Boolean
@@ -120,6 +121,7 @@ internal interface PlaybackIntegrationPort : PlaybackReader {
         songs: List<Song>,
         currentIndex: Int,
         persisted: PersistedPlaybackSession,
+        expectedQueueIntentVersion: Long = queueIntentVersion.value,
     ): Boolean
 }
 

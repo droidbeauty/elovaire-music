@@ -275,6 +275,32 @@ internal class NetworkFileSystemRegistry(
         checkLocalNetworkAccess()
     }
 
+    /** Captures the authorization and transport generation for a validator-less snapshot. */
+    fun snapshotAccessCheck(sourceId: String): () -> Unit {
+        fun requireAccess() {
+            if (released.get()) throw networkSourceChangedFailure()
+            try {
+                checkLocalNetworkAccess()
+            } catch (failure: IllegalStateException) {
+                if (released.get()) throw networkSourceChangedFailure()
+                throw failure
+            }
+        }
+        requireAccess()
+        val source = source(sourceId)?.takeIf { it.enabled } ?: throw networkSourceChangedFailure()
+        val sourceVersion = sourceGeneration(sourceId)
+        val credentialVersion = credentialGeneration(source)
+        val routeVersion = networkGeneration()
+        val check = {
+            requireAccess()
+            if (!isCurrent(source, sourceVersion) || credentialGeneration(source) != credentialVersion ||
+                networkGeneration() != routeVersion
+            ) throw networkSourceChangedFailure()
+        }
+        check()
+        return check
+    }
+
     fun requireCurrentReadIdentity(identity: NetworkReadIdentity) {
         networkHandleInvalidation(
             released = released.get(),

@@ -64,6 +64,12 @@ internal class PlaybackIntegrationCoordinator(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private var restorationState = SessionRestorationState.NotAttempted
+    private var sessionLoaded = false
+    private var pendingSession: PersistedPlaybackSession? = null
+    private val requestedPlaybackSourceIds = mutableSetOf<String>()
+    private var scopedQueueIntentVersion = 0L
+    private var activeQueueScopes: Map<Long, String> = emptyMap()
+    private var scopedQueueIds: Set<Long> = emptySet()
     @Volatile
     private var lastDurableSessionKey: SessionKey? = null
     @Volatile
@@ -80,20 +86,33 @@ internal class PlaybackIntegrationCoordinator(
                 }
             },
     )
-    private val sessionWrites = Channel<PendingSessionWrite>(Channel.CONFLATED)
+    private val sessionWrites = Channel<PendingSessionWrite>(Channel.CONFLATED, onUndeliveredElement = {
+        it.completion?.complete(false)
+    })
     @Volatile
     private var lastSessionWriteFailure: Throwable? = null
     private val sessionDrainResult = CompletableDeferred<PlaybackSessionDrainResult>()
     private val sessionWriterJob: Job = sessionWriterScope.launch(start = CoroutineStart.LAZY) {
         for (pending in sessionWrites) {
             try {
+                if (pending.absenceEvidence != null &&
+                    (library.contentState.value !== pending.absenceEvidence ||
+                        playback.queueIntentVersion.value != pending.queueIntentVersion)
+                ) {
+                    if (lastSubmittedSessionKey == pending.key) lastSubmittedSessionKey = null
+                    pending.completion?.complete(false)
+                    continue
+                }
                 if (pending.session == null) sessionStore.clear() else sessionStore.save(pending.session)
                 lastDurableSessionKey = pending.key
+                pending.completion?.complete(true)
             } catch (failure: kotlinx.coroutines.CancellationException) {
+                pending.completion?.complete(false)
                 throw failure
             } catch (failure: RuntimeException) {
                 if (lastSubmittedSessionKey == pending.key) lastSubmittedSessionKey = null
                 lastSessionWriteFailure = failure
+                pending.completion?.complete(false)
                 Log.w(TAG, safePrivacyFailureMessage("Playback session checkpoint failed.", failure))
             }
         }
@@ -177,17 +196,46 @@ internal class PlaybackIntegrationCoordinator(
                 .collect { (songId, albumId) -> history.recordPlaybackTransition(songId, albumId) }
         }
         scope.launch {
-            combine(library.contentState, library.scanState) { content, scan ->
-                content.songs to scan.isAuthoritative
-            }
-                .distinctUntilChanged()
-                .collectLatest { (songs, isAuthoritative) ->
-                    restoreSessionIfNeeded(songs, isAuthoritative)
+            var lastReconciliationContent: elovaire.music.droidbeauty.app.data.library.LibraryContentState? = null
+            combine(library.contentState, playback.queueIntentVersion) { content, queueIntent ->
+                content to queueIntent
+            }.collectLatest { (content, queueIntent) ->
+                val shouldReconcile = lastReconciliationContent !== content
+                lastReconciliationContent = content
+                if (queueIntent != 0L && restorationState != SessionRestorationState.Completed) {
+                    restorationState = SessionRestorationState.Completed
+                    persistSession()
+                }
+                restoreSessionIfNeeded(content, queueIntent)
+                if (shouldReconcile) {
+                    val queueScopes = activeQueueScopes
+                    val eligibleSongs = withContext(defaultDispatcher) {
+                        buildList {
+                            content.songs.forEachIndexed { index, song ->
+                                if (index and 127 == 0) coroutineContext.ensureActive()
+                                if (song.id in content.playbackEvidence.verifiedSongIds &&
+                                    (!elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(song.uri) ||
+                                        (elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.sourceId(song.uri) !in
+                                            content.playbackEvidence.blockedNetworkSourceIds &&
+                                            queueScopes[song.id]?.let { it == content.playbackEvidence.networkSourceScopes[song.id] } == true))
+                                ) add(song)
+                            }
+                        }
+                    }
+                    if (library.contentState.value !== content || playback.queueIntentVersion.value != queueIntent) {
+                        return@collectLatest
+                    }
+                    val networkQueueScopesCurrent = playback.queueState.value.queue.asSequence()
+                        .filter { elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(it.uri) }
+                        .all { song ->
+                            activeQueueScopes[song.id]?.let { it in content.playbackEvidence.observedNetworkScopes } == true
+                        }
                     playback.refreshQueuedLibraryMetadataIfNeeded(
-                        updatedSongs = songs,
-                        authoritative = isAuthoritative,
+                        updatedSongs = eligibleSongs,
+                        authoritative = content.playbackEvidence.absenceAuthoritative && networkQueueScopesCurrent,
                     )
                 }
+            }
         }
         scope.launch {
             val stateChanges = merge(
@@ -243,60 +291,168 @@ internal class PlaybackIntegrationCoordinator(
     }
 
     private suspend fun restoreSessionIfNeeded(
-        songs: List<elovaire.music.droidbeauty.app.domain.model.Song>,
-        isAuthoritative: Boolean,
+        content: elovaire.music.droidbeauty.app.data.library.LibraryContentState,
+        queueIntentVersion: Long,
     ) {
-        if (!isAuthoritative || restorationState == SessionRestorationState.Completed ||
-            restorationState == SessionRestorationState.NoSession ||
-            restorationState == SessionRestorationState.TerminallyRejected
-        ) return
+        if (isRestorationTerminal()) return
         if (restorationState == SessionRestorationState.InProgress) return
         if (completeRestorationForActiveQueue()) return
+        if (!content.playbackEvidence.available) return
         restorationState = SessionRestorationState.InProgress
         try {
-            val persisted = withContext(ioDispatcher) { sessionStore.load() }
-            if (completeRestorationForActiveQueue()) return
+            val persisted = if (sessionLoaded) pendingSession else withContext(ioDispatcher) {
+                sessionStore.load()
+            }.also { pendingSession = it; sessionLoaded = true }
+            if (restorationInvalidated(content, queueIntentVersion)) return
             if (persisted == null || persisted.queueSongIds.isEmpty()) {
-                withContext(ioDispatcher) { sessionStore.clear() }
-                if (!completeRestorationForActiveQueue()) restorationState = SessionRestorationState.NoSession
+                completeEmptyRestoration(content, queueIntentVersion)
                 return
             }
-            val restoredQueue = withContext(defaultDispatcher) {
-                val requestedSongIds = persisted.queueSongIds.toHashSet()
-                val songsById = HashMap<Long, elovaire.music.droidbeauty.app.domain.model.Song>()
-                songs.forEachIndexed { index, song ->
-                    if (index and 127 == 0) coroutineContext.ensureActive()
-                    if (song.id in requestedSongIds) songsById[song.id] = song
-                }
-                persisted.queueSongIds.mapIndexedNotNull { index, id ->
-                    if (index and 127 == 0) coroutineContext.ensureActive()
-                    songsById[id]
-                }
+            val restoredQueueResult = resolvePersistedQueue(content, persisted)
+            val (resolvedOccurrences, hasUnresolvedIdentity) = restoredQueueResult
+            val restoredQueue = resolvedOccurrences.map { it.second }
+            if (restorationInvalidated(content, queueIntentVersion)) return
+            if (hasUnresolvedIdentity ||
+                !content.playbackEvidence.absenceAuthoritative && restoredQueue.size != persisted.queueSongIds.size
+            ) {
+                restorationState = SessionRestorationState.WaitingForLibrary
+                requestMissingSources(content, persisted)
+                return
             }
-            if (completeRestorationForActiveQueue()) return
             if (restoredQueue.isEmpty()) {
-                withContext(ioDispatcher) { sessionStore.clear() }
-                if (!completeRestorationForActiveQueue()) restorationState = SessionRestorationState.NoSession
+                completeEmptyRestoration(content, queueIntentVersion)
                 return
             }
-            val currentIndex = persisted.currentIndex
-                .takeIf { it in restoredQueue.indices && restoredQueue[it].id == persisted.currentSongId }
+            val currentIndex = resolvedOccurrences.indexOfFirst { (originalIndex, song) ->
+                originalIndex == persisted.currentIndex && song.id == persisted.currentSongId
+            }.takeIf { it >= 0 }
                 ?: persisted.currentSongId
                     ?.let { id -> restoredQueue.indexOfFirst { it.id == id } }
                     ?.takeIf { it >= 0 }
                 ?: persisted.currentIndex.coerceIn(restoredQueue.indices)
-            if (!playback.restoreSessionFromLibrary(restoredQueue, currentIndex, persisted)) {
+            activeQueueScopes = persisted.networkSourceScopes
+            scopedQueueIds = persisted.queueSongIds.toSet()
+            scopedQueueIntentVersion = queueIntentVersion
+            if (!playback.restoreSessionFromLibrary(restoredQueue, currentIndex, persisted, queueIntentVersion)) {
                 if (!completeRestorationForActiveQueue()) restorationState = SessionRestorationState.RetryableFailure
                 return
             }
             restorationState = SessionRestorationState.Completed
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            restorationState = SessionRestorationState.RetryableFailure
+            if (restorationState != SessionRestorationState.Completed) restorationState = SessionRestorationState.RetryableFailure
             throw cancelled
         } catch (failure: RuntimeException) {
             restorationState = SessionRestorationState.RetryableFailure
             Log.w(TAG, safePrivacyFailureMessage("Playback session restoration will be retried.", failure))
         }
+    }
+
+    private fun isRestorationTerminal(): Boolean = when (restorationState) {
+        SessionRestorationState.Completed, SessionRestorationState.NoSession,
+        SessionRestorationState.TerminallyRejected -> true
+        else -> false
+    }
+
+    private suspend fun restorationInvalidated(
+        content: elovaire.music.droidbeauty.app.data.library.LibraryContentState,
+        queueIntentVersion: Long,
+    ): Boolean {
+        if (library.contentState.value !== content) {
+            restorationState = SessionRestorationState.RetryableFailure
+            return true
+        }
+        return released.get() || playback.queueIntentVersion.value != queueIntentVersion ||
+            restorationState == SessionRestorationState.Completed || completeRestorationForActiveQueue()
+    }
+
+    private suspend fun requestMissingSources(
+        content: elovaire.music.droidbeauty.app.data.library.LibraryContentState,
+        persisted: PersistedPlaybackSession,
+    ) {
+        val alreadyRequested = requestedPlaybackSourceIds.toSet()
+        val unverifiedSources = withContext(defaultDispatcher) {
+            val requestedIds = persisted.queueSongIds.toHashSet()
+            content.songs.asSequence()
+                .filter { it.id in requestedIds &&
+                    elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(it.uri) &&
+                    (it.id !in content.playbackEvidence.verifiedSongIds ||
+                        elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.sourceId(it.uri) in
+                            content.playbackEvidence.blockedNetworkSourceIds)
+                }
+                .mapNotNull { elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.sourceId(it.uri) }
+                .filterNot(alreadyRequested::contains)
+                .toSet()
+        }
+        if (unverifiedSources.isNotEmpty()) {
+            requestedPlaybackSourceIds.addAll(unverifiedSources)
+            library.requestPlaybackVerification(unverifiedSources)
+        }
+    }
+
+    private suspend fun completeEmptyRestoration(
+        content: elovaire.music.droidbeauty.app.data.library.LibraryContentState,
+        queueIntentVersion: Long,
+    ) {
+        val acknowledged = CompletableDeferred<Boolean>()
+        enqueueSessionWrite(SessionKey.Empty, null, content, queueIntentVersion, acknowledged)
+        if (!acknowledged.await()) {
+            if (restorationState != SessionRestorationState.Completed) {
+                restorationState = SessionRestorationState.RetryableFailure
+            }
+        } else if (!completeRestorationForActiveQueue() && restorationState != SessionRestorationState.Completed) {
+            pendingSession = null
+            restorationState = SessionRestorationState.NoSession
+        }
+    }
+
+    private suspend fun resolvePersistedQueue(
+        content: elovaire.music.droidbeauty.app.data.library.LibraryContentState,
+        persisted: PersistedPlaybackSession,
+    ): Pair<List<Pair<Int, elovaire.music.droidbeauty.app.domain.model.Song>>, Boolean> {
+        return withContext(defaultDispatcher) {
+            val requestedSongIds = persisted.queueSongIds.toHashSet()
+            val songsById = HashMap<Long, elovaire.music.droidbeauty.app.domain.model.Song>()
+            val ambiguousIds = HashSet<Long>()
+            val untrustedIds = HashSet<Long>()
+            content.songs.forEachIndexed { index, song ->
+                if (index and 127 == 0) coroutineContext.ensureActive()
+                if (song.id in requestedSongIds && song.id in content.playbackEvidence.verifiedSongIds &&
+                    song.id !in ambiguousIds
+                ) {
+                    if (elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(song.uri)) {
+                        if (!isSavedNetworkSongCurrent(song, content, persisted)) {
+                            untrustedIds.add(song.id)
+                            return@forEachIndexed
+                        }
+                    }
+                    val previous = songsById.putIfAbsent(song.id, song)
+                    if (previous != null && previous.uri != song.uri) {
+                        songsById.remove(song.id)
+                        ambiguousIds.add(song.id)
+                    }
+                }
+            }
+            val resolved = persisted.queueSongIds.mapIndexedNotNull { index, id ->
+                if (index and 127 == 0) coroutineContext.ensureActive()
+                songsById[id]?.let { index to it }
+            }
+            val unknownMissingIds = persisted.queueSongIds.any { id ->
+                if (id in songsById || id in ambiguousIds || id in untrustedIds || id > 0) false
+                else persisted.networkSourceScopes[id]?.let { it !in content.playbackEvidence.observedNetworkScopes } ?: true
+            }
+            resolved to (ambiguousIds.isNotEmpty() || untrustedIds.isNotEmpty() || unknownMissingIds)
+        }
+    }
+
+    private fun isSavedNetworkSongCurrent(
+        song: elovaire.music.droidbeauty.app.domain.model.Song,
+        content: elovaire.music.droidbeauty.app.data.library.LibraryContentState,
+        persisted: PersistedPlaybackSession,
+    ): Boolean {
+        val sourceId = elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.sourceId(song.uri)
+        if (sourceId in content.playbackEvidence.blockedNetworkSourceIds) return false
+        val savedScope = persisted.networkSourceScopes[song.id] ?: return false
+        return savedScope == content.playbackEvidence.networkSourceScopes[song.id]
     }
 
     private suspend fun completeRestorationForActiveQueue(): Boolean {
@@ -329,10 +485,16 @@ internal class PlaybackIntegrationCoordinator(
         positionOverrideMs: Long?,
         allowAfterRelease: Boolean,
     ) {
-        if (restorationState == SessionRestorationState.NotAttempted ||
-            restorationState == SessionRestorationState.InProgress ||
-            released.get() && !allowAfterRelease
-        ) return
+        if (released.get() && !allowAfterRelease) return
+        if (snapshot.queueSongIds.isNotEmpty() && restorationState != SessionRestorationState.Completed) {
+            restorationState = SessionRestorationState.Completed
+        }
+        if (snapshot.queueSongIds.isEmpty() && restorationState in setOf(
+                SessionRestorationState.NotAttempted,
+                SessionRestorationState.InProgress,
+                SessionRestorationState.WaitingForLibrary,
+                SessionRestorationState.RetryableFailure,
+            )) return
         if (snapshot.queueSongIds.isEmpty()) {
             if (!allowAfterRelease && (lastDurableSessionKey == SessionKey.Empty ||
                     lastSubmittedSessionKey == SessionKey.Empty)
@@ -342,6 +504,18 @@ internal class PlaybackIntegrationCoordinator(
             enqueueSessionWrite(SessionKey.Empty, null)
             return
         }
+        val currentQueueIds = snapshot.queueSongIds.toSet()
+        val currentIntentVersion = playback.queueIntentVersion.value
+        val sourceScopes = library.contentState.value.playbackEvidence.networkSourceScopes
+        activeQueueScopes = if (currentIntentVersion != scopedQueueIntentVersion) {
+            sourceScopes.filterKeys(currentQueueIds::contains)
+        } else {
+            activeQueueScopes.filterKeys(currentQueueIds::contains) + sourceScopes.filterKeys {
+                it in currentQueueIds && it !in scopedQueueIds
+            }
+        }
+        scopedQueueIntentVersion = currentIntentVersion
+        scopedQueueIds = currentQueueIds
         val sessionKey = SessionKey(
             queueSongIds = snapshot.queueSongIds,
             currentSongId = snapshot.currentSongId,
@@ -350,6 +524,7 @@ internal class PlaybackIntegrationCoordinator(
             shuffleEnabled = snapshot.shuffleEnabled,
             sourcePlaylistId = snapshot.sourcePlaylistId,
             wasPlaying = snapshot.wasPlaying,
+            networkSourceScopes = activeQueueScopes,
         )
         if (positionOverrideMs == null && !allowAfterRelease &&
             (sessionKey == lastDurableSessionKey || sessionKey == lastSubmittedSessionKey)
@@ -368,13 +543,21 @@ internal class PlaybackIntegrationCoordinator(
                 sourcePlaylistId = sessionKey.sourcePlaylistId,
                 wasPlaying = sessionKey.wasPlaying,
                 savedAtWallTimeMs = clock.wallTimeMs(),
+                networkSourceScopes = sessionKey.networkSourceScopes,
             ),
         )
     }
 
-    private fun enqueueSessionWrite(key: SessionKey, session: PersistedPlaybackSession?) {
-        val result = sessionWrites.trySend(PendingSessionWrite(key, session))
+    private fun enqueueSessionWrite(
+        key: SessionKey,
+        session: PersistedPlaybackSession?,
+        absenceEvidence: elovaire.music.droidbeauty.app.data.library.LibraryContentState? = null,
+        queueIntentVersion: Long = 0L,
+        completion: CompletableDeferred<Boolean>? = null,
+    ) {
+        val result = sessionWrites.trySend(PendingSessionWrite(key, session, absenceEvidence, queueIntentVersion, completion))
         if (result.isFailure) {
+            completion?.complete(false)
             diagnostics.recordWorkerFailure(
                 "playback-session-writer",
                 IllegalStateException("Playback session checkpoint was rejected after writer shutdown."),
@@ -403,11 +586,15 @@ private class PlaybackSessionDrainTimeout : kotlinx.coroutines.CancellationExcep
 private data class PendingSessionWrite(
     val key: SessionKey,
     val session: PersistedPlaybackSession?,
+    val absenceEvidence: elovaire.music.droidbeauty.app.data.library.LibraryContentState?,
+    val queueIntentVersion: Long,
+    val completion: CompletableDeferred<Boolean>?,
 )
 
 private enum class SessionRestorationState {
     NotAttempted,
     InProgress,
+    WaitingForLibrary,
     Completed,
     NoSession,
     TerminallyRejected,
@@ -434,6 +621,7 @@ private data class SessionKey(
     val shuffleEnabled: Boolean,
     val sourcePlaylistId: Long?,
     val wasPlaying: Boolean,
+    val networkSourceScopes: Map<Long, String> = emptyMap(),
 ) {
     companion object {
         val Empty = SessionKey(

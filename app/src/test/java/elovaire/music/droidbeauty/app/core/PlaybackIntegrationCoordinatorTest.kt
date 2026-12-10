@@ -15,7 +15,6 @@ import elovaire.music.droidbeauty.app.data.settings.PlaybackIntegrationSettings
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
-import elovaire.music.droidbeauty.app.testing.FakeLibraryReader
 import elovaire.music.droidbeauty.app.testing.FakePlaybackReader
 import elovaire.music.droidbeauty.app.testing.FakeSearchSettingsStore
 import elovaire.music.droidbeauty.app.testing.MainDispatcherRule
@@ -40,7 +39,7 @@ class PlaybackIntegrationCoordinatorTest {
 
     @Test
     fun equalizerChangesReevaluateTheAudioPathWithoutAnActiveQueue() = runTest(mainDispatcherRule.dispatcher) {
-        val library = FakeLibraryReader(LibraryContentState(), LibraryScanState(isAuthoritative = true))
+        val library = IntegrationLibraryReader(LibraryContentState(), LibraryScanState(isAuthoritative = true))
         val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
         val coordinator = coordinator(backgroundScope, library, playback, SessionStore())
         coordinator.start()
@@ -56,7 +55,7 @@ class PlaybackIntegrationCoordinatorTest {
     fun newerLibrarySnapshotCancelsAnObsoleteQueueRefresh() = runTest(mainDispatcherRule.dispatcher) {
         val first = testSong(1L)
         val second = testSong(2L)
-        val library = FakeLibraryReader(
+        val library = IntegrationLibraryReader(
             LibraryContentState(songs = listOf(first)),
             LibraryScanState(isAuthoritative = true),
         )
@@ -66,7 +65,10 @@ class PlaybackIntegrationCoordinatorTest {
         runCurrent()
         assertEquals(listOf(listOf(first)), playback.started)
 
-        library.mutableContentState.value = LibraryContentState(songs = listOf(second))
+        library.mutableContentState.value = LibraryContentState(songs = listOf(second),
+            playbackEvidence = elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence(
+                available = true, verifiedSongIds = setOf(second.id), absenceAuthoritative = true,
+            ))
         runCurrent()
 
         assertTrue(playback.firstCancelled)
@@ -78,7 +80,7 @@ class PlaybackIntegrationCoordinatorTest {
     @Test
     fun restoresAvailableSongsInPersistedOrderIncludingDuplicates() = runTest(mainDispatcherRule.dispatcher) {
         val songs = listOf(testSong(1L), testSong(2L))
-        val library = FakeLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
         val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
         val coordinator = coordinator(backgroundScope, library, playback, SessionStore(session(listOf(2L, 1L, 2L, 99L), 2)))
 
@@ -92,9 +94,163 @@ class PlaybackIntegrationCoordinatorTest {
     }
 
     @Test
+    fun restoresCompleteLocalQueueWhenUnrelatedSourceIsIncomplete() = runTest(mainDispatcherRule.dispatcher) {
+        val songs = listOf(testSong(1L), testSong(2L))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = false))
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(2L, 1L, 2L), 2))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+
+        coordinator.start()
+        runCurrent()
+
+        assertEquals(listOf(songs[1], songs[0], songs[1]), playback.restoredSongs)
+        assertEquals(2, playback.restoredIndex)
+        assertEquals(0, store.clearCount)
+        coordinator.release()
+        runCurrent()
+    }
+
+    @Test
+    fun activeQueueIsPersistedWhenLibraryIsIncomplete() = runTest(mainDispatcherRule.dispatcher) {
+        val library = IntegrationLibraryReader(LibraryContentState(), LibraryScanState(isAuthoritative = false))
+        val playback = SuspendingPlayback(activeQueue = true, suspendFirst = false)
+        val store = SessionStore(session(listOf(1L), 0))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+
+        coordinator.start()
+        runCurrent()
+        coordinator.release()
+        runCurrent()
+
+        assertEquals(listOf(42L), store.saved?.queueSongIds)
+        assertEquals(0, store.clearCount)
+    }
+
+    @Test
+    fun unresolvedQueueIsPreservedUntilAllItemsAreVerified() = runTest(mainDispatcherRule.dispatcher) {
+        val songs = listOf(testSong(1L), testSong(2L))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs.take(1)), LibraryScanState())
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(1L, 2L, 1L), 2))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+        coordinator.start()
+        runCurrent()
+        assertEquals(null, playback.restoredSongs)
+        assertEquals(0, store.clearCount)
+        assertEquals(null, store.saved)
+
+        library.mutableContentState.value = LibraryContentState(songs = songs,
+            playbackEvidence = elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence(
+                available = true,
+                verifiedSongIds = setOf(1L, 2L), absenceAuthoritative = false,
+            ))
+        runCurrent()
+        assertEquals(listOf(songs[0], songs[1], songs[0]), playback.restoredSongs)
+        assertEquals(2, playback.restoredIndex)
+        coordinator.release()
+        runCurrent()
+    }
+
+    @Test
+    fun confirmedDeletionPreservesCurrentDuplicateOccurrence() = runTest(mainDispatcherRule.dispatcher) {
+        val songs = listOf(testSong(1L), testSong(2L))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(99L, 1L, 2L, 1L), 3))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+        coordinator.start()
+        runCurrent()
+        assertEquals(listOf(songs[0], songs[1], songs[0]), playback.restoredSongs)
+        assertEquals(2, playback.restoredIndex)
+        coordinator.release()
+        runCurrent()
+    }
+
+    @Test
+    fun ambiguousIdentityNeverDeletesOrRestoresSession() = runTest(mainDispatcherRule.dispatcher) {
+        val first = testSong(1L)
+        val conflict = first.copy(uri = testSong(2L).uri)
+        val library = IntegrationLibraryReader(LibraryContentState(songs = listOf(first, conflict)),
+            LibraryScanState(isAuthoritative = true))
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(1L), 0))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+        coordinator.start()
+        runCurrent()
+        assertEquals(null, playback.restoredSongs)
+        assertEquals(0, store.clearCount)
+        coordinator.release()
+        runCurrent()
+        assertEquals(0, store.clearCount)
+    }
+
+    @Test
+    fun remoteSessionRestoresOnlyForItsRecordedSourceScope() = runTest(mainDispatcherRule.dispatcher) {
+        val song = testSong(-42L).copy(uri = android.net.TestUri("elovaire-network://test/song"))
+        val scopeKey = "a".repeat(64)
+        val library = IntegrationLibraryReader(LibraryContentState(songs = listOf(song)), LibraryScanState())
+        library.mutableContentState.value = LibraryContentState(songs = listOf(song),
+            playbackEvidence = elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence(
+                available = true, verifiedSongIds = setOf(song.id),
+                networkSourceScopes = mapOf(song.id to scopeKey), observedNetworkScopes = setOf(scopeKey),
+            ))
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(song.id), 0).copy(networkSourceScopes = mapOf(song.id to scopeKey)))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+        coordinator.start()
+        runCurrent()
+        assertEquals(listOf(song), playback.restoredSongs)
+        coordinator.release()
+        runCurrent()
+    }
+
+    @Test
+    fun changedOrUnknownRemoteScopeDoesNotRestoreOrClearOldSession() = runTest(mainDispatcherRule.dispatcher) {
+        val song = testSong(-42L).copy(uri = android.net.TestUri("elovaire-network://test/song"))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = listOf(song)), LibraryScanState())
+        library.mutableContentState.value = LibraryContentState(songs = listOf(song),
+            playbackEvidence = elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence(
+                available = true, verifiedSongIds = setOf(song.id),
+                networkSourceScopes = mapOf(song.id to "b".repeat(64)), absenceAuthoritative = true,
+            ))
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(song.id), 0).copy(networkSourceScopes = mapOf(song.id to "a".repeat(64))))
+        val coordinator = coordinator(backgroundScope, library, playback, store)
+        coordinator.start()
+        runCurrent()
+        assertEquals(null, playback.restoredSongs)
+        assertEquals(0, store.clearCount)
+        coordinator.release()
+        runCurrent()
+        assertEquals(0, store.clearCount)
+    }
+
+    @Test
+    fun explicitClearSupersedesAnInFlightRestore() = runTest(mainDispatcherRule.dispatcher) {
+        val songs = listOf(testSong(1L))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
+        val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
+        val store = SessionStore(session(listOf(1L), 0))
+        val worker = PausedDispatcher()
+        val coordinator = coordinator(backgroundScope, library, playback, store, worker)
+        coordinator.start()
+        runCurrent()
+        assertEquals(1, worker.pending.size)
+        playback.queueIntentVersion.value++
+        runCurrent()
+        worker.pending.removeFirst().run()
+        runCurrent()
+        assertEquals(null, playback.restoredSongs)
+        assertEquals(1, store.clearCount)
+        coordinator.release()
+        runCurrent()
+    }
+
+    @Test
     fun userQueueStartedDuringRestorationIsNotReplacedOrCleared() = runTest(mainDispatcherRule.dispatcher) {
         val songs = listOf(testSong(1L))
-        val library = FakeLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
         val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
         val store = SessionStore(session(listOf(1L), 0))
         val worker = PausedDispatcher()
@@ -117,7 +273,7 @@ class PlaybackIntegrationCoordinatorTest {
     @Test
     fun newerLibrarySnapshotReplacesAnInFlightSessionLookup() = runTest(mainDispatcherRule.dispatcher) {
         val songs = listOf(testSong(1L), testSong(2L))
-        val library = FakeLibraryReader(
+        val library = IntegrationLibraryReader(
             LibraryContentState(songs = songs.take(1)), LibraryScanState(isAuthoritative = true),
         )
         val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
@@ -128,7 +284,13 @@ class PlaybackIntegrationCoordinatorTest {
         coordinator.start()
         runCurrent()
         assertEquals(1, worker.pending.size)
-        library.mutableContentState.value = LibraryContentState(songs = songs)
+        library.mutableContentState.value = LibraryContentState(
+            songs = songs,
+            playbackEvidence = elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence(
+                available = true,
+                verifiedSongIds = songs.mapTo(hashSetOf()) { it.id }, absenceAuthoritative = true,
+            ),
+        )
         runCurrent()
         worker.pending.removeFirst().run()
         runCurrent()
@@ -144,9 +306,9 @@ class PlaybackIntegrationCoordinatorTest {
 
     @Test
     fun userQueueStartedWhileOldSessionIsClearedGetsPersisted() = runTest(mainDispatcherRule.dispatcher) {
-        val library = FakeLibraryReader(LibraryContentState(), LibraryScanState(isAuthoritative = true))
+        val library = IntegrationLibraryReader(LibraryContentState(), LibraryScanState(isAuthoritative = true))
         val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false)
-        val store = SessionStore(onClear = { playback.activeQueue = true })
+        val store = SessionStore(onClear = { playback.activeQueue = true; playback.queueIntentVersion.value++ })
         val coordinator = coordinator(backgroundScope, library, playback, store)
 
         coordinator.start()
@@ -162,7 +324,7 @@ class PlaybackIntegrationCoordinatorTest {
     @Test
     fun userQueueStartedDuringPlayerPreparationGetsPersisted() = runTest(mainDispatcherRule.dispatcher) {
         val songs = listOf(testSong(1L))
-        val library = FakeLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
+        val library = IntegrationLibraryReader(LibraryContentState(songs = songs), LibraryScanState(isAuthoritative = true))
         val playback = SuspendingPlayback(activeQueue = false, suspendFirst = false).apply { rejectRestore = true }
         val store = SessionStore(session(listOf(1L), 0))
         val coordinator = coordinator(backgroundScope, library, playback, store)
@@ -178,7 +340,7 @@ class PlaybackIntegrationCoordinatorTest {
 
     private fun coordinator(
         scope: CoroutineScope,
-        library: FakeLibraryReader,
+        library: IntegrationLibraryReader,
         playback: SuspendingPlayback,
         store: SessionStore,
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
@@ -205,6 +367,22 @@ class PlaybackIntegrationCoordinatorTest {
     private fun session(ids: List<Long>, currentIndex: Int) = PersistedPlaybackSession(
         ids, ids[currentIndex], currentIndex, 500L, PlaybackRepeatMode.Off, false, null, false, 1L,
     )
+}
+
+private class IntegrationLibraryReader(
+    initialContent: LibraryContentState,
+    initialScan: LibraryScanState,
+) : elovaire.music.droidbeauty.app.data.library.LibraryReader {
+    val mutableContentState = MutableStateFlow(initialContent.copy(
+        playbackEvidence = elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence(
+            available = true,
+            verifiedSongIds = initialContent.songs.mapTo(hashSetOf()) { it.id },
+            absenceAuthoritative = initialScan.isAuthoritative,
+        ),
+    ))
+    val mutableScanState = MutableStateFlow(initialScan)
+    override val contentState = mutableContentState
+    override val scanState = mutableScanState
 }
 
 private class PausedDispatcher : CoroutineDispatcher() {
@@ -237,6 +415,7 @@ private class SuspendingPlayback(
     var activeQueue: Boolean = true,
     private val suspendFirst: Boolean = true,
 ) : PlaybackIntegrationPort, PlaybackReader by FakePlaybackReader() {
+    override val queueIntentVersion = MutableStateFlow(0L)
     override val progressState = MutableStateFlow(PlaybackProgressState())
     val started = mutableListOf<List<Song>>()
     val completed = mutableListOf<List<Song>>()
@@ -265,7 +444,7 @@ private class SuspendingPlayback(
         if (activeQueue) listOf(42L) else emptyList(), null, 0, 0L, PlaybackRepeatMode.Off, false, null, false,
     )
     override fun checkpointAudiobookProgress(force: Boolean) = Unit
-    override suspend fun restoreSessionFromLibrary(songs: List<Song>, currentIndex: Int, persisted: PersistedPlaybackSession): Boolean {
+    override suspend fun restoreSessionFromLibrary(songs: List<Song>, currentIndex: Int, persisted: PersistedPlaybackSession, expectedQueueIntentVersion: Long): Boolean {
         if (rejectRestore) {
             activeQueue = true
             return false
