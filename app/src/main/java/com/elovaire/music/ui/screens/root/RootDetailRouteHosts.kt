@@ -643,6 +643,9 @@ internal fun LibraryFoldersRouteHost(
         onRemoveNetworkSource = routeActions::removeNetworkSource,
         onRefresh = routeActions::refreshLibrary,
         onListJellyfinLibraries = routeActions::jellyfinLibraries,
+        onInspectSftpHost = routeActions::inspectSftpHost,
+        onCheckOpenSubsonicApiKey = routeActions::supportsOpenSubsonicApiKey,
+        onResolveOpenSubsonicApiKey = routeActions::resolveOpenSubsonicApiKey,
     )
 }
 

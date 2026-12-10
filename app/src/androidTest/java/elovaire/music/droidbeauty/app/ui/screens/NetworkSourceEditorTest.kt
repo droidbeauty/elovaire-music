@@ -436,7 +436,7 @@ class NetworkSourceEditorTest {
         }
 
         rule.onNodeWithText("Add source").performClick()
-        rule.onNodeWithText("NAS or WebDAV").performClick()
+        rule.onNodeWithText("Network source").performClick()
         rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
 
         rule.onNodeWithTag("network_source_name").performTextInput("Living room NAS")

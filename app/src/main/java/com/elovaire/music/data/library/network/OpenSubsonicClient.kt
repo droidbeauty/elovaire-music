@@ -64,6 +64,8 @@ internal class OpenSubsonicClient(
 
     fun ping() { json("ping") }
 
+    fun supportsApiKeyAuthentication(): Boolean = "apiKeyAuthentication" in capabilities
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         client.dispatcher.cancelAll()
@@ -74,7 +76,7 @@ internal class OpenSubsonicClient(
         check(apiKey != null) { "An API key is required" }
         return parseJson {
             json("tokenInfo").getJSONObject("tokenInfo").getString("username")
-                .takeIf { it.isNotBlank() && it.length <= 2048 && it.none(Char::isISOControl) }
+                .takeIf { it.isNotBlank() && it == it.trim() && it.length <= 2048 && it.none(Char::isISOControl) }
                 ?: throw IOException("Invalid OpenSubsonic account")
         }
     }

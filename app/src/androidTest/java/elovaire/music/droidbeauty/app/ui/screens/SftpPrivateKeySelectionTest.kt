@@ -24,6 +24,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.SftpEndpoint
+import elovaire.music.droidbeauty.app.data.library.network.SftpHostInspection
 import elovaire.music.droidbeauty.app.data.library.network.SftpNetworkFileSystem
 import elovaire.music.droidbeauty.app.data.library.network.NetworkAvailability
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -67,13 +68,18 @@ class SftpPrivateKeySelectionTest {
                     ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                         LibraryFoldersScreen(AppLanguage.English, emptyList(), listOf(source), emptyMap(), emptyList(), 0.dp,
                             onBack = {}, onAddFolder = {}, onAddNetworkSource = { _, credentials -> saved = credentials },
-                            onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {})
+                            onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
+                            onInspectSftpHost = { _, _ -> SftpHostInspection(requireNotNull(source.sftpTrustEndpoint),
+                                requireNotNull(source.sftpHostKeyFingerprint)) })
                     }
                 }
             }
             rule.onNodeWithText("SFTP server").performClick()
             rule.onNodeWithText("user").performTextReplacement("newuser")
             rule.onNodeWithTag("network_source_continue").performClick()
+            rule.waitUntil(timeoutMillis = 5_000) {
+                rule.onAllNodesWithTag("network_source_confirm").fetchSemanticsNodes().isNotEmpty()
+            }
             rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
             rule.onNodeWithTag("sftp_choose_key").performClick()
             rule.runOnUiThread { registry.deliver(uri) }
@@ -111,7 +117,9 @@ class SftpPrivateKeySelectionTest {
                     ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                         LibraryFoldersScreen(AppLanguage.English, emptyList(), listOf(source), emptyMap(), emptyList(), 0.dp,
                             onBack = {}, onAddFolder = {}, onAddNetworkSource = { _, _ -> error("Unexpected save") },
-                            onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {})
+                            onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
+                            onInspectSftpHost = { _, _ -> SftpHostInspection(requireNotNull(source.sftpTrustEndpoint),
+                                requireNotNull(source.sftpHostKeyFingerprint)) })
                     }
                 }
             }
@@ -159,7 +167,9 @@ class SftpPrivateKeySelectionTest {
                             onBack = {}, onAddFolder = {}, onAddNetworkSource = { value, credentials ->
                                 savedSource = value
                                 savedCredentials = credentials
-                            }, onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {})
+                            }, onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
+                            onInspectSftpHost = { _, _ -> SftpHostInspection(requireNotNull(source.sftpTrustEndpoint),
+                                requireNotNull(source.sftpHostKeyFingerprint)) })
                     }
                 }
             }

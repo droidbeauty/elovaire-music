@@ -77,8 +77,9 @@ internal class NetworkSourceCoordinator(
                 null
             }
         }
-        val effectiveCredentials = retainedNetworkCredentials(credentials, previous)
         val normalizedInput = sourceStore.normalized(source)
+        requireSafeCredentialReuse(previousSource, normalizedInput, credentials, previous)
+        val effectiveCredentials = retainedNetworkCredentials(credentials, previous)
         requireApprovedSftpHost(normalizedInput)
         val credentialKey = if (shouldRotateCredentialKey(
                 previousSource = previousSource,
@@ -201,6 +202,24 @@ private data class PersistedNetworkSourceSave(
     val credentials: NetworkCredentials,
     val refreshRequired: Boolean,
 )
+
+internal fun requireSafeCredentialReuse(
+    previousSource: NetworkLibrarySource?,
+    requestedSource: NetworkLibrarySource,
+    requested: NetworkCredentials,
+    previous: NetworkCredentials?,
+) {
+    if (previousSource == null || previous == null || requested.password.isNotBlank() ||
+        !requested.privateKey.isNullOrBlank() || !requested.apiKey.isNullOrBlank()
+    ) return
+    val structuredProtocols = setOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)
+    if (previousSource.protocol !in structuredProtocols && requestedSource.protocol !in structuredProtocols) return
+    require(previousSource.protocol == requestedSource.protocol &&
+        previousSource.server == requestedSource.server &&
+        previousSource.username == requested.username.trim().ifBlank { previous.username.trim() }) {
+        "Stored credentials cannot be reused for a different server or account"
+    }
+}
 
 internal fun retainedNetworkCredentials(requested: NetworkCredentials, previous: NetworkCredentials?): NetworkCredentials =
     if (requested.password.isBlank() && requested.privateKey.isNullOrBlank() && requested.apiKey.isNullOrBlank() && previous != null) {

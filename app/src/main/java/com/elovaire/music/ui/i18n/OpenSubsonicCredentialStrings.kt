@@ -1,0 +1,48 @@
+package elovaire.music.droidbeauty.app.ui.i18n
+
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
+
+private val openSubsonicApiKeyLabels = mapOf(
+    AppLanguage.Albanian to "Çelësi API",
+    AppLanguage.Bosnian to "API ključ",
+    AppLanguage.Bulgarian to "API ключ",
+    AppLanguage.Catalan to "Clau d’API",
+    AppLanguage.Finnish to "API-avain",
+    AppLanguage.Romanian to "Cheie API",
+    AppLanguage.Slovenian to "Ključ API",
+    AppLanguage.Indonesian to "Kunci API",
+    AppLanguage.Punjabi to "API ਕੁੰਜੀ",
+    AppLanguage.English to "API key",
+    AppLanguage.ChineseSimplified to "API 密钥",
+    AppLanguage.Croatian to "API ključ",
+    AppLanguage.Czech to "Klíč API",
+    AppLanguage.Danish to "API-nøgle",
+    AppLanguage.Dutch to "API-sleutel",
+    AppLanguage.Bengali to "API কী",
+    AppLanguage.Estonian to "API-võti",
+    AppLanguage.French to "Clé API",
+    AppLanguage.German to "API-Schlüssel",
+    AppLanguage.Greek to "Κλειδί API",
+    AppLanguage.Hindi to "API कुंजी",
+    AppLanguage.Hungarian to "API-kulcs",
+    AppLanguage.Italian to "Chiave API",
+    AppLanguage.Japanese to "APIキー",
+    AppLanguage.Korean to "API 키",
+    AppLanguage.Latvian to "API atslēga",
+    AppLanguage.Lithuanian to "API raktas",
+    AppLanguage.Malay to "Kunci API",
+    AppLanguage.Macedonian to "API клуч",
+    AppLanguage.Norwegian to "API-nøkkel",
+    AppLanguage.Polish to "Klucz API",
+    AppLanguage.Portuguese to "Chave API",
+    AppLanguage.Russian to "Ключ API",
+    AppLanguage.Slovak to "Kľúč API",
+    AppLanguage.Serbian to "API кључ",
+    AppLanguage.Spanish to "Clave API",
+    AppLanguage.Swedish to "API-nyckel",
+    AppLanguage.Thai to "คีย์ API",
+    AppLanguage.Ukrainian to "Ключ API",
+    AppLanguage.Urdu to "API کلید",
+)
+
+internal fun openSubsonicApiKeyLabel(language: AppLanguage): String = openSubsonicApiKeyLabels.getValue(language)

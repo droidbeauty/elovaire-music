@@ -13,6 +13,7 @@ import elovaire.music.droidbeauty.app.data.library.db.NetworkScanEpochEntity
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.library.LibraryRepository
 import elovaire.music.droidbeauty.app.data.library.LibraryScanCoordinator
+import elovaire.music.droidbeauty.app.data.library.LibraryFolderSelection
 import elovaire.music.droidbeauty.app.data.library.MediaStoreScanner
 import elovaire.music.droidbeauty.app.data.library.SafTreeLibraryScanner
 import elovaire.music.droidbeauty.app.core.AppBackgroundWorkPolicy
@@ -232,7 +233,10 @@ class NetworkScanCheckpointInstrumentedTest {
         val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs))
         val db = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
         var networkScanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, db.networkInventoryDao()))
-        val coordinator = LibraryScanCoordinator(MediaStoreScanner(context), SafTreeLibraryScanner(context), { networkScanner })
+        val localScanner = MediaStoreScanner(context).apply {
+            setLibraryFolders(listOf(LibraryFolderSelection(null, directory.absolutePath, "Fixture")))
+        }
+        val coordinator = LibraryScanCoordinator(localScanner, SafTreeLibraryScanner(context), { networkScanner })
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val repository = LibraryRepository(context, coordinator, scope,
             AppBackgroundWorkPolicy(MutableStateFlow(true)), backendEventSink = NoOpBackendEventSink)

@@ -85,6 +85,7 @@ internal class NetworkServiceDiscovery(context: Context) {
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 synchronized(lock) {
+                    if (!isExpectedDiscoveryService(serviceType, serviceInfo.serviceType)) return
                     val id = discoveryServiceKey(serviceInfo) ?: return
                     if (!active || found.size >= MAX_SERVICES || pending.size >= MAX_SERVICES || id in found) return
                     val generation = ++discoverySequence
@@ -95,6 +96,7 @@ internal class NetworkServiceDiscovery(context: Context) {
             }
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                 synchronized(lock) {
+                    if (!isExpectedDiscoveryService(serviceType, serviceInfo.serviceType)) return
                     val id = discoveryServiceKey(serviceInfo) ?: return
                     found.remove(id)
                     if (resolved.remove(id) != null) publish()
@@ -137,10 +139,16 @@ private fun acquireDiscoveryMulticastLock(context: Context): WifiManager.Multica
     }
 }
 
-private fun discoveryServiceKey(info: NsdServiceInfo): String? {
+private fun canonicalDiscoveryType(type: String): String =
+    type.trimEnd('.').lowercase(Locale.ROOT).removeSuffix(".local")
+
+internal fun isExpectedDiscoveryService(expected: String, actual: String?): Boolean =
+    actual != null && canonicalDiscoveryType(actual) == canonicalDiscoveryType(expected)
+
+internal fun discoveryServiceKey(info: NsdServiceInfo): String? {
     val name = info.serviceName?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isUnsafeDiscoveryCharacter) } ?: return null
     val type = info.serviceType?.takeIf { it.isNotBlank() && it.length <= 255 && it.none(Char::isISOControl) } ?: return null
-    return "${name.lowercase(Locale.ROOT)}|${type.lowercase(Locale.ROOT).trimEnd('.')}"
+    return "${name.lowercase(Locale.ROOT)}|${canonicalDiscoveryType(type)}"
 }
 
 private fun startDiscovery(
@@ -227,7 +235,7 @@ internal fun discoveredNetworkService(protocol: NetworkLibraryProtocol, info: Ns
     return DiscoveredNetworkService(name, server)
 }
 
-private fun InetAddress.isUsableDiscoveryAddress(): Boolean = !isAnyLocalAddress && !isMulticastAddress
+private fun InetAddress.isUsableDiscoveryAddress(): Boolean = !isAnyLocalAddress && !isLoopbackAddress && !isMulticastAddress
 private fun Char.isUnsafeDiscoveryCharacter(): Boolean = isISOControl() || this in '\u202a'..'\u202e' ||
     this in '\u2066'..'\u2069' || this == '\u200e' || this == '\u200f' || this == '\u061c'
 private val DNS_HOSTNAME = Regex("[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*")

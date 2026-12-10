@@ -12,6 +12,8 @@ import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistReader
 import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistListing
 import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistPreview
 import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrarySelector
+import elovaire.music.droidbeauty.app.data.library.network.OpenSubsonicCapabilitySelector
+import elovaire.music.droidbeauty.app.data.library.network.SftpHostInspector
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagArtworkInvalidator
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagMutationCoordinator
@@ -46,7 +48,13 @@ internal class AppDependencies(
     }
 
     val libraryActionDependencies: LibraryActionDependencies = object : LibraryActionDependencies {
+        private val sftpHostInspector by lazy { SftpHostInspector(services.offlineNetworkRegistry()) }
+        override suspend fun inspectSftpHost(sourceId: String, server: String) = sftpHostInspector.inspect(sourceId, server)
         private val jellyfinSelector by lazy { JellyfinLibrarySelector(services.offlineNetworkRegistry()) }
+        private val openSubsonicSelector by lazy { OpenSubsonicCapabilitySelector(services.offlineNetworkRegistry()) }
+        override suspend fun supportsOpenSubsonicApiKey(server: String) = openSubsonicSelector.supportsApiKey(server)
+        override suspend fun resolveOpenSubsonicApiKey(sourceId: String, server: String, key: String, username: String) =
+            openSubsonicSelector.resolveApiKeyAccount(sourceId, server, key, username)
         override suspend fun jellyfinLibraries(sourceId: String, server: String, username: String, password: String) =
             jellyfinSelector.libraries(sourceId, server, username, password)
         override val serverPlaylistActions: ServerPlaylistActions = object : ServerPlaylistActions {

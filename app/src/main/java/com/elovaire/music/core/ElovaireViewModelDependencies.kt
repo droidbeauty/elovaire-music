@@ -11,6 +11,7 @@ import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackStatus
 import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistListing
 import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistPreview
 import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrary
+import elovaire.music.droidbeauty.app.data.library.network.SftpHostInspection
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Song
 import kotlinx.coroutines.flow.Flow
@@ -118,6 +119,9 @@ internal interface LibraryActionDependencies {
     val networkSources: StateFlow<List<NetworkLibrarySource>>
     val networkProbeResults: StateFlow<Map<String, NetworkProbeResult>>
     suspend fun jellyfinLibraries(sourceId: String, server: String, username: String, password: String): List<JellyfinLibrary>
+    suspend fun inspectSftpHost(sourceId: String, server: String): SftpHostInspection
+    suspend fun supportsOpenSubsonicApiKey(server: String): Boolean
+    suspend fun resolveOpenSubsonicApiKey(sourceId: String, server: String, key: String, username: String): String
     fun saveNetworkSource(source: NetworkLibrarySource, credentials: NetworkCredentials)
     fun removeNetworkSource(source: NetworkLibrarySource)
 }

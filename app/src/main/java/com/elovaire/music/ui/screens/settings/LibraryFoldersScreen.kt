@@ -13,6 +13,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -50,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -81,6 +88,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
@@ -100,6 +108,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkServiceDiscove
 import elovaire.music.droidbeauty.app.data.library.network.DiscoveredNetworkService
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLocalNetworkPermissionException
 import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrary
+import elovaire.music.droidbeauty.app.data.library.network.SftpHostInspection
 import elovaire.music.droidbeauty.app.data.library.network.toProbeResult
 import elovaire.music.droidbeauty.app.data.library.network.readSftpPrivateKey
 import elovaire.music.droidbeauty.app.core.AndroidCapabilities
@@ -115,7 +124,11 @@ import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playbackNavigationAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.i18n.localizedAllSongsSource
+import elovaire.music.droidbeauty.app.ui.i18n.openSubsonicApiKeyLabel
+import elovaire.music.droidbeauty.app.ui.i18n.SftpCredentialCopy
 import elovaire.music.droidbeauty.app.ui.i18n.sftpCredentialCopy
+import elovaire.music.droidbeauty.app.ui.i18n.sftpTrustCopy
+import elovaire.music.droidbeauty.app.ui.i18n.serverReadOnlyLabel
 import elovaire.music.droidbeauty.app.ui.i18n.playlistManagementCopy
 import elovaire.music.droidbeauty.app.ui.i18n.sleepTimerCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
@@ -160,6 +173,9 @@ internal fun LibraryFoldersScreen(
     onRemoveNetworkSource: (NetworkLibrarySource) -> Unit,
     onRefresh: () -> Unit,
     onListJellyfinLibraries: (suspend (String, String, String, String) -> List<JellyfinLibrary>)? = null,
+    onInspectSftpHost: (suspend (String, String) -> SftpHostInspection)? = null,
+    onCheckOpenSubsonicApiKey: (suspend (String) -> Boolean)? = null,
+    onResolveOpenSubsonicApiKey: (suspend (String, String, String, String) -> String)? = null,
 ) {
     val context = LocalContext.current
     val copy = remember(appLanguage) { libraryFoldersCopy(appLanguage) }
@@ -424,6 +440,9 @@ internal fun LibraryFoldersScreen(
                     onAddNetworkSource(source, credentials)
                 },
                 onListJellyfinLibraries = onListJellyfinLibraries,
+                onInspectSftpHost = onInspectSftpHost,
+                onCheckOpenSubsonicApiKey = onCheckOpenSubsonicApiKey,
+                onResolveOpenSubsonicApiKey = onResolveOpenSubsonicApiKey,
             )
         }
     }
@@ -691,7 +710,7 @@ private fun LibrarySourceChooserSheet(
                     )
                     LibrarySourceChoice(
                         iconResId = R.drawable.ic_about_globe,
-                        title = copy.nasTitle,
+                        title = copy.editorTitle,
                         subtitle = copy.nasSubtitle,
                         onClick = onAddNetwork,
                     )
@@ -790,48 +809,59 @@ private fun NetworkSourceEditorScreen(
     onDismiss: () -> Unit,
     onSave: (NetworkLibrarySource, NetworkCredentials) -> Unit,
     onListJellyfinLibraries: (suspend (String, String, String, String) -> List<JellyfinLibrary>)?,
+    onInspectSftpHost: (suspend (String, String) -> SftpHostInspection)?,
+    onCheckOpenSubsonicApiKey: (suspend (String) -> Boolean)?,
+    onResolveOpenSubsonicApiKey: (suspend (String, String, String, String) -> String)?,
 ) {
-    var protocolName by rememberSaveable(source?.id) { mutableStateOf(source?.protocol?.name ?: NetworkLibraryProtocol.Smb.name) }
-    var name by rememberSaveable(source?.id) { mutableStateOf(source?.name.orEmpty()) }
-    var server by rememberSaveable(source?.id) { mutableStateOf(source?.server.orEmpty()) }
-    var path by rememberSaveable(source?.id) { mutableStateOf(source?.shareOrPath.orEmpty()) }
-    var username by rememberSaveable(source?.id) { mutableStateOf(source?.username.orEmpty()) }
-    var domain by rememberSaveable(source?.id) { mutableStateOf("") }
+    val editorSourceId = source?.id
+    var protocolName by rememberSaveable(editorSourceId) { mutableStateOf(source?.protocol?.name ?: NetworkLibraryProtocol.Smb.name) }
+    var name by rememberSaveable(editorSourceId) { mutableStateOf(source?.name.orEmpty()) }
+    var server by rememberSaveable(editorSourceId) { mutableStateOf(source?.server.orEmpty()) }
+    var path by rememberSaveable(editorSourceId) { mutableStateOf(source?.shareOrPath.orEmpty()) }
+    var username by rememberSaveable(editorSourceId) { mutableStateOf(source?.username.orEmpty()) }
+    var domain by rememberSaveable(editorSourceId) { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var saveRequested by rememberSaveable(source?.id) { mutableStateOf(false) }
-    var observedCheckingAfterSubmit by rememberSaveable(source?.id) { mutableStateOf(false) }
-    var attemptedSave by rememberSaveable(source?.id) { mutableStateOf(false) }
-    var passwordStep by rememberSaveable(source?.id) { mutableStateOf(false) }
-    var showDiscovery by rememberSaveable(source?.id) { mutableStateOf(false) }
+    var apiKeyMode by remember(editorSourceId) { mutableStateOf<Boolean?>(null) }
+    var saveRequested by rememberSaveable(editorSourceId) { mutableStateOf(false) }
+    var observedCheckingAfterSubmit by rememberSaveable(editorSourceId) { mutableStateOf(false) }
+    var attemptedSave by rememberSaveable(editorSourceId) { mutableStateOf(false) }
+    var passwordStep by rememberSaveable(editorSourceId) { mutableStateOf(false) }
+    var showDiscovery by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var subtitleHeight by remember { mutableStateOf(20.dp) }
     val scope = rememberCoroutineScope()
     val jellyfinSelection = remember(scope) { JellyfinLibrarySelectionState(scope) }
+    val apiKeyResolution = remember(scope) { OpenSubsonicAccountResolutionState(scope) }
+    val hostInspection = remember(scope) { SftpHostInspectionState(scope) }
+    LaunchedEffect(source) {
+        jellyfinSelection.cancel()
+        apiKeyResolution.cancel()
+        hostInspection.cancel()
+    }
     val context = LocalContext.current
     val sftpKey = remember(scope, context) {
         SftpKeySelectionState(scope) { uri -> readSftpPrivateKey(context.contentResolver, uri) }
     }
     val sftpCopy = remember(appLanguage) { sftpCredentialCopy(appLanguage) }
     val sftpKeyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            password = ""
-            sftpKey.load(uri)
-        }
+        sftpKey.loadIfPresent(uri) { password = "" }
     }
     val discoveryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         showDiscovery = true
     }
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
-    val sourceId = rememberSaveable(source?.id) { mutableStateOf(source?.id ?: UUID.randomUUID().toString()) }.value
+    val sourceId = rememberSaveable(editorSourceId) { mutableStateOf(source?.id ?: UUID.randomUUID().toString()) }.value
     val credentialKey = source?.credentialKey ?: "network-credential-$sourceId"
     val protocol = NetworkLibraryProtocol.entries.first { it.name == protocolName }
+    val apiKeyAvailable = rememberOpenSubsonicApiKeyAvailable(passwordStep, protocol, server, onCheckOpenSubsonicApiKey)
     val discoveryState = rememberNetworkDiscoveryState(showDiscovery, protocol, copy)
     val probeResult = probeResults[sourceId]
     val canContinue = canContinueNetworkSource(name, server, path, protocol)
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
+    val requesting = isEditorRequesting(jellyfinSelection, apiKeyResolution, hostInspection)
     val canConfirm = canConfirmNetworkSourceEditor(
-        canContinue, password, protocol, sftpKey, source, server, username,
-        isChecking, jellyfinSelection.requesting, saveRequested,
+        canContinue, password, protocol, apiKeyMode, sftpKey, source, server, username,
+        isChecking, requesting, saveRequested,
     )
     val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
@@ -841,9 +871,15 @@ private fun NetworkSourceEditorScreen(
     fun leaveCurrentStep() {
         if (saveRequested) return
         jellyfinSelection.cancel()
-        if (protocol == NetworkLibraryProtocol.Sftp && (sftpKey.key != null || sftpKey.loading)) {
+        apiKeyResolution.cancel()
+        hostInspection.cancel()
+        if (shouldClearSftpKey(protocol, sftpKey)) {
             sftpKey.clear()
             password = ""
+        }
+        if (shouldClearServerSecret(passwordStep, protocol)) {
+            password = ""
+            apiKeyMode = null
         }
         if (passwordStep) passwordStep = false else onDismiss()
     }
@@ -862,7 +898,7 @@ private fun NetworkSourceEditorScreen(
         },
     )
 
-    fun saveSource(libraryId: String? = null) {
+    fun saveSource(libraryId: String? = null, account: String = username.trim(), host: SftpHostInspection? = null) {
         if (canConfirm) {
             val selectedKey = sftpKey.key.takeIf { protocol == NetworkLibraryProtocol.Sftp }
             focusManager.clearFocus()
@@ -877,18 +913,25 @@ private fun NetworkSourceEditorScreen(
                     protocol = protocol,
                     server = server.trim(),
                     shareOrPath = path.trim(),
-                    username = username.trim(),
+                    username = account,
                     credentialKey = credentialKey,
-                ).withSelectedServerLibrary(libraryId),
-                networkSourceEditorCredentials(selectedKey, username, password, domain),
+                ).withSelectedServerLibrary(libraryId).withApprovedSftpHost(host),
+                networkSourceEditorCredentials(selectedKey, account, password, domain,
+                    protocol == NetworkLibraryProtocol.OpenSubsonic && apiKeyMode == true),
             )
         }
     }
     val submit = {
-        if (canConfirm && protocol == NetworkLibraryProtocol.Jellyfin) {
-            focusManager.clearFocus()
-            jellyfinSelection.load(onListJellyfinLibraries, sourceId, server.trim(), username.trim(), password)
-        } else if (canConfirm) saveSource()
+        submitNetworkSource(
+            canConfirm = canConfirm, protocol = protocol, apiKeyMode = apiKeyMode,
+            onStart = { focusManager.clearFocus() },
+            onJellyfin = { jellyfinSelection.load(onListJellyfinLibraries, sourceId, server.trim(), username.trim(), password) },
+            onSftp = { hostInspection.inspect(onInspectSftpHost, sourceId, server.trim(), source) { host -> saveSource(host = host) } },
+            onApiKey = { apiKeyResolution.resolve(onResolveOpenSubsonicApiKey, sourceId, server.trim(), password, username.trim()) { account ->
+                saveSource(account = account)
+            } },
+            onSave = { saveSource() },
+        )
     }
     val advanceToPassword = {
         if (canContinue) {
@@ -927,6 +970,9 @@ private fun NetworkSourceEditorScreen(
                     passwordStep = isPasswordStep,
                     protocol = protocol,
                     copy = copy,
+                    readOnlyLabel = serverReadOnlyLabel(appLanguage),
+                    previousLabel = playbackNavigationAccessibilityCopy(appLanguage).previous,
+                    nextLabel = playbackNavigationAccessibilityCopy(appLanguage).next,
                     name = name,
                     onNameChange = {
                         name = it
@@ -957,38 +1003,34 @@ private fun NetworkSourceEditorScreen(
                         password = it
                         attemptedSave = false
                         jellyfinSelection.failure = null
-                        if (sftpKey.failed) sftpKey.clear()
+                        apiKeyResolution.failure = null
+                        hostInspection.failure = null
+                        sftpKey.clearFailure()
                     },
                     nameModifier = Modifier.testTag("network_source_name"),
                     serverModifier = Modifier.testTag("network_source_server"),
                     pathModifier = Modifier.testTag("network_source_path"),
                     passwordModifier = Modifier.testTag("network_source_password"),
                     passwordEnabled = canEditNetworkCredentials(
-                        saveRequested, isChecking, jellyfinSelection.requesting, sftpKey.loading,
+                        saveRequested, isChecking, requesting, sftpKey.loading,
                     ),
-                    sftpKeyEditor = if (protocol == NetworkLibraryProtocol.Sftp) SftpKeyEditorUi(
-                        privateKeyLabel = sftpCopy.privateKey,
-                        passphraseLabel = sftpCopy.passphrase,
-                        importLabel = playlistManagementCopy(appLanguage).importAction,
-                        removeLabel = copy.remove,
-                        unavailableLabel = libraryFoldersCopy(appLanguage).unavailable,
-                        selected = sftpKey.key != null,
-                        loading = sftpKey.loading,
-                        failed = sftpKey.failed,
+                    apiKeyEditor = apiKeyEditorFor(protocol, apiKeyAvailable, appLanguage, apiKeyMode) { selected ->
+                        onValueChanged(apiKeyMode, selected) { apiKeyMode = selected; password = ""; attemptedSave = false }
+                    },
+                    sftpKeyEditor = sftpKeyEditorFor(protocol, sftpCopy, appLanguage, copy, sftpKey,
                         onChoose = { sftpKeyPicker.launch(arrayOf("*/*")) },
-                        onRemove = { sftpKey.clear(); password = "" },
-                    ) else null,
-                    probeResult = jellyfinSelection.failure ?: visibleNetworkProbeResult(
-                        probeResult, isPasswordStep, attemptedSave, observedCheckingAfterSubmit, saveRequested,
-                    ),
+                        onRemove = { sftpKey.clear(); password = "" }),
+                    probeResult = editorProbeResult(hostInspection, apiKeyResolution, jellyfinSelection,
+                        probeResult, isPasswordStep, attemptedSave, observedCheckingAfterSubmit, saveRequested),
                     onProtocolSelected = {
+                        onValueChanged(protocol, it) { password = ""; apiKeyMode = null; sftpKey.clear() }
                         protocolName = it.name
                         attemptedSave = false
                     },
                     discoveryLabel = commonUiCopy(appLanguage).search,
                     onDiscover = {
-                        if (context.hasLocalNetworkPermission()) showDiscovery = true
-                        else discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION)
+                        requestDiscovery(context, onAllowed = { showDiscovery = true },
+                            onRequest = { discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION) })
                     },
                 )
             }
@@ -1023,7 +1065,8 @@ private fun NetworkSourceEditorScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         NetworkEditorAction(
-            saveRequested || jellyfinSelection.requesting, passwordStep, copy.testingConnection, confirmLabel, continueLabel,
+            saveRequested || requesting,
+            passwordStep, copy.testingConnection, confirmLabel, continueLabel,
             canConfirm, canContinue, submit, advanceToPassword, bottomPadding,
         )
         FastScrollbar(
@@ -1037,6 +1080,9 @@ private fun NetworkSourceEditorScreen(
             showDiscovery = showDiscovery,
             discoveryState = discoveryState,
             jellyfinSelection = jellyfinSelection,
+            hostInspection = hostInspection,
+            server = server,
+            onTrustSftpHost = { host -> saveSource(host = host) },
             onDismissDiscovery = { showDiscovery = false },
             onDiscoverySelected = { service ->
                 name = name.ifBlank { service.name }
@@ -1049,10 +1095,112 @@ private fun NetworkSourceEditorScreen(
     }
 }
 
+private fun isEditorRequesting(
+    jellyfin: JellyfinLibrarySelectionState,
+    apiKey: OpenSubsonicAccountResolutionState,
+    host: SftpHostInspectionState,
+): Boolean = jellyfin.requesting || apiKey.requesting || host.requesting
+
+private fun shouldClearSftpKey(protocol: NetworkLibraryProtocol, key: SftpKeySelectionState): Boolean =
+    protocol == NetworkLibraryProtocol.Sftp && (key.key != null || key.loading)
+
+private fun shouldClearServerSecret(passwordStep: Boolean, protocol: NetworkLibraryProtocol): Boolean =
+    passwordStep && protocol in setOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)
+
+private inline fun <T> onValueChanged(previous: T, selected: T, onChange: () -> Unit) {
+    if (previous != selected) onChange()
+}
+
+private inline fun requestDiscovery(context: android.content.Context, onAllowed: () -> Unit, onRequest: () -> Unit) {
+    if (context.hasLocalNetworkPermission()) onAllowed() else onRequest()
+}
+
+private fun apiKeyEditorFor(
+    protocol: NetworkLibraryProtocol,
+    available: Boolean,
+    language: AppLanguage,
+    mode: Boolean?,
+    onModeChange: (Boolean) -> Unit,
+): ApiKeyEditorUi? = if (protocol == NetworkLibraryProtocol.OpenSubsonic && available) {
+    ApiKeyEditorUi(openSubsonicApiKeyLabel(language), mode, onModeChange)
+} else null
+
+private fun sftpKeyEditorFor(
+    protocol: NetworkLibraryProtocol,
+    labels: SftpCredentialCopy,
+    language: AppLanguage,
+    copy: NetworkSourcesCopy,
+    key: SftpKeySelectionState,
+    onChoose: () -> Unit,
+    onRemove: () -> Unit,
+): SftpKeyEditorUi? = if (protocol == NetworkLibraryProtocol.Sftp) {
+    SftpKeyEditorUi(labels.privateKey, labels.passphrase, playlistManagementCopy(language).importAction,
+        copy.remove, libraryFoldersCopy(language).unavailable, key.key != null, key.loading, key.failed, onChoose, onRemove)
+} else null
+
+private fun editorProbeResult(
+    host: SftpHostInspectionState,
+    apiKey: OpenSubsonicAccountResolutionState,
+    jellyfin: JellyfinLibrarySelectionState,
+    result: NetworkProbeResult?,
+    passwordStep: Boolean,
+    attempted: Boolean,
+    observedChecking: Boolean,
+    saveRequested: Boolean,
+): NetworkProbeResult? = host.failure ?: apiKey.failure ?: jellyfin.failure ?:
+    visibleNetworkProbeResult(result, passwordStep, attempted, observedChecking, saveRequested)
+
+@Composable
+private fun rememberOpenSubsonicApiKeyAvailable(
+    passwordStep: Boolean,
+    protocol: NetworkLibraryProtocol,
+    server: String,
+    check: (suspend (String) -> Boolean)?,
+): Boolean {
+    var available by remember(server, protocol, passwordStep) { mutableStateOf(false) }
+    LaunchedEffect(passwordStep, protocol, server) {
+        available = false
+        if (passwordStep && protocol == NetworkLibraryProtocol.OpenSubsonic && check != null) {
+            try {
+                available = check(server.trim())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: java.io.IOException) {
+                available = false
+            }
+        }
+    }
+    return available
+}
+
+private fun NetworkLibrarySource.withApprovedSftpHost(host: SftpHostInspection?): NetworkLibrarySource =
+    if (host == null) this else copy(sftpHostKeyFingerprint = host.fingerprint, sftpTrustEndpoint = host.endpoint)
+
+private fun submitNetworkSource(
+    canConfirm: Boolean,
+    protocol: NetworkLibraryProtocol,
+    apiKeyMode: Boolean?,
+    onStart: () -> Unit,
+    onJellyfin: () -> Unit,
+    onSftp: () -> Unit,
+    onApiKey: () -> Unit,
+    onSave: () -> Unit,
+) {
+    if (!canConfirm) return
+    onStart()
+    when {
+        protocol == NetworkLibraryProtocol.Jellyfin -> onJellyfin()
+        protocol == NetworkLibraryProtocol.Sftp -> onSftp()
+        protocol == NetworkLibraryProtocol.OpenSubsonic && apiKeyMode == true -> onApiKey()
+        else -> onSave()
+    }
+}
+
 private fun canConfirmNetworkSourceEditor(
     canContinue: Boolean,
     password: String,
     protocol: NetworkLibraryProtocol,
+    apiKeyMode: Boolean?,
     sftpKey: SftpKeySelectionState,
     source: NetworkLibrarySource?,
     server: String,
@@ -1062,8 +1210,14 @@ private fun canConfirmNetworkSourceEditor(
     saveRequested: Boolean,
 ): Boolean = canConfirmNetworkSource(
     canContinue,
-    password.isNotEmpty() || (protocol == NetworkLibraryProtocol.Sftp && sftpKey.key != null) ||
-        canReuseNetworkCredentials(source, protocol, server.trim(), username.trim()),
+    (when (protocol) {
+        NetworkLibraryProtocol.OpenSubsonic -> password.isNotBlank() && (apiKeyMode == true || username.isNotBlank())
+        NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.Jellyfin -> password.isNotEmpty() && username.isNotBlank()
+        else -> password.isNotEmpty()
+    }) ||
+        (protocol == NetworkLibraryProtocol.Sftp && username.isNotBlank() && sftpKey.key != null) ||
+        ((protocol != NetworkLibraryProtocol.OpenSubsonic || apiKeyMode == null) &&
+            canReuseNetworkCredentials(source, protocol, server.trim(), username.trim())),
     isChecking || requesting || sftpKey.loading || sftpKey.failed,
     saveRequested,
 )
@@ -1073,11 +1227,13 @@ private fun networkSourceEditorCredentials(
     username: String,
     password: String,
     domain: String,
+    apiKeySelected: Boolean,
 ): NetworkCredentials {
     return NetworkCredentials(
-        username.trim(), if (selectedKey == null) password else "", domain.trim().ifBlank { null },
+        username.trim(), if (selectedKey == null && !apiKeySelected) password else "", domain.trim().ifBlank { null },
         privateKey = selectedKey,
         privateKeyPassphrase = password.takeIf { selectedKey != null && it.isNotEmpty() },
+        apiKey = password.takeIf { apiKeySelected },
     )
 }
 
@@ -1098,10 +1254,26 @@ private fun NetworkSourceEditorDialogs(
     showDiscovery: Boolean,
     discoveryState: NetworkDiscoveryUiState,
     jellyfinSelection: JellyfinLibrarySelectionState,
+    hostInspection: SftpHostInspectionState,
+    server: String,
+    onTrustSftpHost: (SftpHostInspection) -> Unit,
     onDismissDiscovery: () -> Unit,
     onDiscoverySelected: (DiscoveredNetworkService) -> Unit,
     onLibrarySelected: (String?) -> Unit,
 ) {
+    hostInspection.pending?.let { host ->
+        val trustCopy = sftpTrustCopy(appLanguage)
+        SftpHostTrustDialog(
+            title = "SFTP · ${networkSourcesCopy(appLanguage).server}",
+            message = if (hostInspection.changed) trustCopy.changed else trustCopy.unknown,
+            server = server,
+            fingerprint = host.fingerprint,
+            cancel = uiPhrase(appLanguage, UiPhrase.Cancel),
+            trust = trustCopy.trust,
+            onDismiss = hostInspection::cancel,
+            onTrust = { hostInspection.accept(onTrustSftpHost) },
+        )
+    }
     if (showDiscovery) {
         NetworkDiscoveryDialog(
             title = "${protocol.displayName()} · ${commonUiCopy(appLanguage).search}",
@@ -1191,6 +1363,16 @@ private class SftpKeySelectionState(
     private var request: Job? = null
     private var generation = 0L
 
+    fun loadIfPresent(uri: Uri?, onLoad: () -> Unit) {
+        if (uri == null) return
+        onLoad()
+        load(uri)
+    }
+
+    fun clearFailure() {
+        if (failed) clear()
+    }
+
     fun clear() {
         generation++
         request?.cancel()
@@ -1213,6 +1395,160 @@ private class SftpKeySelectionState(
                 if (requestGeneration == generation) failed = true
             } finally {
                 if (requestGeneration == generation) loading = false
+            }
+        }
+    }
+}
+
+private class SftpHostInspectionState(private val scope: CoroutineScope) {
+    var requesting by mutableStateOf(false)
+        private set
+    var pending by mutableStateOf<SftpHostInspection?>(null)
+        private set
+    var changed by mutableStateOf(false)
+        private set
+    var failure by mutableStateOf<NetworkProbeResult?>(null)
+    private var request: Job? = null
+    private var generation = 0L
+
+    fun cancel() {
+        generation++
+        request?.cancel()
+        requesting = false
+        pending = null
+        changed = false
+        failure = null
+    }
+
+    fun accept(onAccepted: (SftpHostInspection) -> Unit) {
+        val host = pending ?: return
+        pending = null
+        onAccepted(host)
+    }
+
+    fun inspect(
+        loader: (suspend (String, String) -> SftpHostInspection)?,
+        sourceId: String,
+        server: String,
+        previous: NetworkLibrarySource?,
+        onTrusted: (SftpHostInspection) -> Unit,
+    ) {
+        if (requesting || pending != null) return
+        if (loader == null) {
+            failure = NetworkProbeResult(NetworkAvailability.Unavailable)
+            return
+        }
+        failure = null
+        requesting = true
+        val requestGeneration = ++generation
+        request = scope.launch {
+            try {
+                val host = loader(sourceId, server)
+                if (requestGeneration == generation) {
+                    requesting = false
+                    val oldFingerprint = previous?.sftpHostKeyFingerprint.takeIf {
+                        previous?.protocol == NetworkLibraryProtocol.Sftp && previous.sftpTrustEndpoint == host.endpoint
+                    }
+                    if (oldFingerprint == host.fingerprint) onTrusted(host)
+                    else {
+                        changed = oldFingerprint != null
+                        pending = host
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: java.io.IOException) {
+                if (requestGeneration == generation) failure = error.toProbeResult()
+            } finally {
+                if (requestGeneration == generation) requesting = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun SftpHostTrustDialog(
+    title: String,
+    message: String,
+    server: String,
+    fingerprint: String,
+    cancel: String,
+    trust: String,
+    onDismiss: () -> Unit,
+    onTrust: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        DynamicBackdropSurface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(ElovaireRadii.card),
+            overlayAlpha = 0.95f,
+            borderColor = blurSurfaceBorderColor(),
+        ) {
+            Column(modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface)
+                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(server, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                        color = readableSecondaryTextColor())
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(fingerprint, modifier = Modifier.fillMaxWidth().testTag("sftp_host_fingerprint"),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(cancel) }
+                    TextButton(onClick = onTrust, modifier = Modifier.testTag("sftp_trust_host")) { Text(trust) }
+                }
+            }
+        }
+    }
+}
+
+private class OpenSubsonicAccountResolutionState(private val scope: CoroutineScope) {
+    var requesting by mutableStateOf(false)
+        private set
+    var failure by mutableStateOf<NetworkProbeResult?>(null)
+    private var request: Job? = null
+    private var generation = 0L
+
+    fun cancel() {
+        generation++
+        request?.cancel()
+        requesting = false
+        failure = null
+    }
+
+    fun resolve(
+        loader: (suspend (String, String, String, String) -> String)?,
+        sourceId: String,
+        server: String,
+        key: String,
+        username: String,
+        onResolved: (String) -> Unit,
+    ) {
+        if (requesting) return
+        if (loader == null) {
+            failure = NetworkProbeResult(NetworkAvailability.Unavailable)
+            return
+        }
+        failure = null
+        requesting = true
+        val requestGeneration = ++generation
+        request = scope.launch {
+            try {
+                val account = loader(sourceId, server, key, username)
+                if (requestGeneration == generation) {
+                    requesting = false
+                    onResolved(account)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: java.io.IOException) {
+                if (requestGeneration == generation) failure = error.toProbeResult()
+            } finally {
+                if (requestGeneration == generation) requesting = false
             }
         }
     }
@@ -1433,6 +1769,12 @@ internal fun visibleNetworkProbeResult(
     isPasswordStep && attemptedSave && (observedCheckingAfterSubmit || !saveRequested)
 }
 
+private data class ApiKeyEditorUi(
+    val apiKeyLabel: String,
+    val apiKeyMode: Boolean?,
+    val onModeChange: (Boolean) -> Unit,
+)
+
 private data class SftpKeyEditorUi(
     val privateKeyLabel: String,
     val passphraseLabel: String,
@@ -1450,6 +1792,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
     passwordStep: Boolean,
     protocol: NetworkLibraryProtocol,
     copy: NetworkSourcesCopy,
+    readOnlyLabel: String,
+    previousLabel: String,
+    nextLabel: String,
     name: String,
     onNameChange: (String) -> Unit,
     server: String,
@@ -1468,6 +1813,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
     passwordModifier: Modifier,
     passwordEnabled: Boolean,
     sftpKeyEditor: SftpKeyEditorUi?,
+    apiKeyEditor: ApiKeyEditorUi?,
     probeResult: NetworkProbeResult?,
     onProtocolSelected: (NetworkLibraryProtocol) -> Unit,
     discoveryLabel: String,
@@ -1477,8 +1823,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
         item(key = "protocol") {
             NetworkProtocolSelector(
                 selected = protocol,
+                previousLabel = previousLabel,
+                nextLabel = nextLabel,
                 onSelected = onProtocolSelected,
             )
+        }
+        if (protocol in setOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)) {
+            item(key = "read_only") {
+                Text(readOnlyLabel, modifier = Modifier.testTag("network_source_read_only"),
+                    style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
+            }
         }
         item {
             EditorTextField(
@@ -1543,7 +1897,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                 onValueChange = onUsernameChange,
                 label = copy.username,
                 leadingIconResId = R.drawable.ic_lucide_user_round,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.testTag("network_source_username").fillMaxWidth(),
                 singleLine = true,
             )
         }
@@ -1560,6 +1914,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
             }
         }
     } else {
+        if (apiKeyEditor != null) {
+            item(key = "api_key_mode") { ApiKeyEditor(apiKeyEditor, copy.password, passwordEnabled) }
+        }
         if (sftpKeyEditor != null) {
             item(key = "sftp_key") {
                 SftpKeyEditor(sftpKeyEditor, enabled = passwordEnabled)
@@ -1569,7 +1926,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
             EditorTextField(
                 value = password,
                 onValueChange = onPasswordChange,
-                label = if (sftpKeyEditor?.selected == true) sftpKeyEditor.passphraseLabel else copy.password,
+                label = when {
+                    sftpKeyEditor?.selected == true -> sftpKeyEditor.passphraseLabel
+                    apiKeyEditor?.apiKeyMode == true -> apiKeyEditor.apiKeyLabel
+                    else -> copy.password
+                },
                 leadingIconResId = R.drawable.ic_lucide_key_round,
                 modifier = passwordModifier.fillMaxWidth(),
                 enabled = passwordEnabled,
@@ -1596,6 +1957,36 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                 color = statusColor,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             )
+        }
+    }
+}
+
+@Composable
+private fun ApiKeyEditor(editor: ApiKeyEditorUi, passwordLabel: String, enabled: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(ElovaireRadii.pill))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+            .padding(4.dp).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(false to passwordLabel, true to editor.apiKeyLabel).forEach { (apiKey, label) ->
+            val selected = editor.apiKeyMode == apiKey
+            Box(
+                modifier = Modifier.weight(1f).testTag(if (apiKey) "opensubsonic_api_key" else "opensubsonic_password")
+                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton,
+                        onClick = { editor.onModeChange(apiKey) })
+                    .defaultMinSize(minHeight = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(modifier = Modifier.fillMaxWidth().height(40.dp)
+                    .clip(RoundedCornerShape(ElovaireRadii.pill))
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+                    contentAlignment = Alignment.Center) {
+                    Text(label, modifier = Modifier.padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                }
+            }
         }
     }
 }
@@ -1633,31 +2024,61 @@ private fun networkProbeMessage(
 @Composable
 private fun NetworkProtocolSelector(
     selected: NetworkLibraryProtocol,
+    previousLabel: String,
+    nextLabel: String,
     onSelected: (NetworkLibraryProtocol) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(ElovaireRadii.pill))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-            .padding(4.dp)
-            .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val choices = listOf(
+        NetworkLibraryProtocol.Smb to "SMB2/3",
+        NetworkLibraryProtocol.WebDav to "WebDAV HTTPS",
+        NetworkLibraryProtocol.Sftp to "SFTP",
+        NetworkLibraryProtocol.Jellyfin to "Jellyfin",
+        NetworkLibraryProtocol.OpenSubsonic to "OpenSubsonic",
+    )
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (scrollState.canScrollBackward) {
+            NetworkProtocolScrollButton(previousLabel, pointsRight = rtl, tag = "network_protocol_previous") {
+                scope.launch { scrollState.animateScrollBy(-scrollState.viewportSize * 0.75f) }
+            }
+        }
+        Row(
+            modifier = Modifier.weight(1f).selectableGroup().horizontalGestureSafe()
+                .ensureHorizontalRubberBand(scrollState).horizontalScroll(scrollState, overscrollEffect = null)
+                .testTag("network_protocol_selector"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            choices.forEachIndexed { index, (protocol, label) ->
+                if (index > 0) {
+                    Box(modifier = Modifier.width(1.dp).height(14.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)))
+                }
+                NetworkProtocolChoice(protocol, label, selected == protocol, onClick = { onSelected(protocol) })
+            }
+        }
+        if (scrollState.canScrollForward) {
+            NetworkProtocolScrollButton(nextLabel, pointsRight = !rtl, tag = "network_protocol_next") {
+                scope.launch { scrollState.animateScrollBy(scrollState.viewportSize * 0.75f) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetworkProtocolScrollButton(label: String, pointsRight: Boolean, tag: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(48.dp).testTag(tag).clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        NetworkProtocolChoice(
-            modifier = Modifier.weight(1f),
-            protocol = NetworkLibraryProtocol.Smb,
-            label = "SMB2/3",
-            selected = selected == NetworkLibraryProtocol.Smb,
-            onClick = { onSelected(NetworkLibraryProtocol.Smb) },
-        )
-        NetworkProtocolChoice(
-            modifier = Modifier.weight(1f),
-            protocol = NetworkLibraryProtocol.WebDav,
-            label = "WebDAV HTTPS",
-            selected = selected == NetworkLibraryProtocol.WebDav,
-            onClick = { onSelected(NetworkLibraryProtocol.WebDav) },
-        )
+        Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center) {
+            Icon(painter = painterResource(R.drawable.ic_lucide_chevron_left), contentDescription = null,
+                modifier = Modifier.size(18.dp).rotate(if (pointsRight) 180f else 0f),
+                tint = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
@@ -1667,41 +2088,27 @@ private fun NetworkProtocolChoice(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
+    val bringIntoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) {
+        if (selected) bringIntoView.bringIntoView()
+    }
     Box(
-        modifier = modifier
-            .elovaireActionBump(
-                interactionSource = interactionSource,
-                label = "network_protocol_${protocol.name}_bump",
-            )
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .defaultMinSize(minHeight = 48.dp),
+        modifier = Modifier.testTag("network_protocol_${protocol.name}")
+            .bringIntoViewRequester(bringIntoView)
+            .elovaireActionBump(interactionSource = interactionSource, label = "network_protocol_${protocol.name}_bump")
+            .selectable(selected = selected, role = Role.RadioButton, interactionSource = interactionSource,
+                indication = null, onClick = onClick)
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clip(RoundedCornerShape(ElovaireRadii.pill))
-                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                modifier = Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-        }
+        Text(text = label, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.5f),
+            maxLines = 1,
+        )
     }
 }
 

@@ -23,6 +23,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,8 +89,22 @@ class NetworkServiceDiscoveryInstrumentedTest {
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Bad\nname", "192.0.2.10", 445)))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Bad\u202ename", "192.0.2.10", 445)))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Server", "224.0.0.1", 445)))
+        assertNull(discoveredNetworkService(NetworkLibraryProtocol.Sftp, info("Server", "127.0.0.1", 22)))
+        assertNull(discoveredNetworkService(NetworkLibraryProtocol.OpenSubsonic,
+            info("Server", "::1", 443).apply { setAttribute("scheme", "https") }))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.Smb, info("Server", "192.0.2.10", 0)))
         assertNull(discoveredNetworkService(NetworkLibraryProtocol.WebDav, info("Server", "fe80::1", 443)))
+    }
+
+    @Test fun onlyAcceptsTheRequestedServiceType() {
+        assertTrue(isExpectedDiscoveryService("_sftp-ssh._tcp.", "_SFTP-SSH._TCP.local."))
+        assertTrue(isExpectedDiscoveryService("_subsonic._tcp.", "_subsonic._tcp."))
+        assertFalse(isExpectedDiscoveryService("_sftp-ssh._tcp.", "_ssh._tcp."))
+        assertFalse(isExpectedDiscoveryService("_subsonic._tcp.", "_http._tcp."))
+        assertFalse(isExpectedDiscoveryService("_subsonic._tcp.", null))
+        val found = NsdServiceInfo().apply { serviceName = "Server"; serviceType = "_sftp-ssh._tcp." }
+        val lost = NsdServiceInfo().apply { serviceName = "server"; serviceType = "_SFTP-SSH._TCP.local." }
+        assertEquals(discoveryServiceKey(found), discoveryServiceKey(lost))
     }
 
     @Test fun discoversAndStopsARealNsdAdvertisement(): Unit = runBlocking {

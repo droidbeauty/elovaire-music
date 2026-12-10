@@ -12,18 +12,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,19 +53,57 @@ class SmartPlaylistAdaptiveTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
-    fun deleteConfirmationStaysOnOneSideOfBookHinge() {
-        val playlist = SmartPlaylist(id = 1, name = "Smart mix", createdAtMs = 0, updatedAtMs = 0)
+    fun playlistNameDialogKeepsEditingAndActionsOnOneSideOfBookHinge() {
+        var savedName: String? = null
         rule.setContent {
             val density = LocalDensity.current
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val hinge = with(density) { Rect((maxWidth / 2 - 5.dp).toPx(), 0f, (maxWidth / 2 + 5.dp).toPx(), maxHeight.toPx()) }
+                CompositionLocalProvider(
+                    LocalAppLanguage provides AppLanguage.English,
+                    LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = true),
+                ) {
+                    MaterialTheme {
+                        PlaylistNameDialog(
+                            visible = true, surfaceId = "test.playlist_name", onDismiss = {},
+                            onConfirm = { savedName = it },
+                        )
+                    }
+                }
+            }
+        }
+        rule.onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("My playlist")
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val titleNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist), useUnmergedTree = true).fetchSemanticsNode()
+        val confirmNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).fetchSemanticsNode()
+        val title = titleNode.layoutInfo.coordinates.localToScreen(Offset(titleNode.size.width.toFloat(), 0f)).x
+        val confirm = confirmNode.layoutInfo.coordinates.localToScreen(Offset(confirmNode.size.width.toFloat(), 0f)).x
+        val hingeX = device.displayWidth / 2
+        assertTrue("Playlist name dialog crosses the fold: title=$title, confirm=$confirm", title < hingeX && confirm < hingeX)
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).performClick()
+        rule.runOnIdle { assertEquals("My playlist", savedName) }
+    }
+
+    @Test
+    fun deleteConfirmationStaysOnOneSideOfBookHinge() {
+        val playlist = SmartPlaylist(id = 1, name = "Smart mix", createdAtMs = 0, updatedAtMs = 0)
+        val direction = mutableStateOf(LayoutDirection.Ltr)
+        val tabletop = mutableStateOf(false)
+        var deleteCount = 0
+        rule.setContent {
+            val density = LocalDensity.current
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val hinge = with(density) { Rect((maxWidth / 2 - 5.dp).toPx(), 0f, (maxWidth / 2 + 5.dp).toPx(), maxHeight.toPx()) }
+                val horizontalHinge = with(density) { Rect(0f, (maxHeight / 2 - 5.dp).toPx(), maxWidth.toPx(), (maxHeight / 2 + 5.dp).toPx()) }
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English,
-                    LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = true)) {
+                    LocalLayoutDirection provides direction.value,
+                    LocalRootWindowHinges provides if (tabletop.value) RootWindowHinges(tabletop = horizontalHinge)
+                        else RootWindowHinges(book = hinge, bookSeparating = true)) {
                     MaterialTheme {
                         SmartPlaylistDetailScreen(
                             playlist = playlist, songs = emptyList(), favoriteSongIds = emptySet(),
                             songPlayCounts = emptyMap(), currentSongId = null, isCurrentSongPlaying = false,
-                            bottomPadding = 0.dp, onBack = {}, onEdit = {}, onDelete = {},
+                            bottomPadding = 0.dp, onBack = {}, onEdit = {}, onDelete = { deleteCount++ },
                             onPlay = { _, _, _ -> }, onSongSelected = { _, _, _ -> }, onToggleFavorite = {},
                         )
                     }
@@ -76,6 +117,22 @@ class SmartPlaylistAdaptiveTest {
         val confirm = requireNotNull(device.findObject(By.text(uiPhrase(AppLanguage.English, UiPhrase.Delete)))).visibleBounds
         val hingeX = device.displayWidth / 2
         assertTrue("Confirmation crosses the fold: title=$title, confirm=$confirm", title.right < hingeX && confirm.right < hingeX)
+        rule.runOnIdle { direction.value = LayoutDirection.Rtl }
+        rule.waitForIdle()
+        val rtlTitle = requireNotNull(device.findObject(By.text(smartPlaylistDeleteCopy(AppLanguage.English).title))).visibleBounds
+        val rtlConfirm = requireNotNull(device.findObject(By.text(uiPhrase(AppLanguage.English, UiPhrase.Delete)))).visibleBounds
+        assertTrue("RTL confirmation crosses the fold: title=$rtlTitle, confirm=$rtlConfirm", rtlTitle.left > hingeX && rtlConfirm.left > hingeX)
+        rule.runOnIdle { tabletop.value = true }
+        rule.waitForIdle()
+        val tabletopTitle = requireNotNull(device.findObject(By.text(smartPlaylistDeleteCopy(AppLanguage.English).title))).visibleBounds
+        val tabletopConfirm = requireNotNull(device.findObject(By.text(uiPhrase(AppLanguage.English, UiPhrase.Delete)))).visibleBounds
+        val hingeY = device.displayHeight / 2
+        assertTrue("Tabletop confirmation crosses the fold: title=$tabletopTitle, confirm=$tabletopConfirm", tabletopTitle.top > hingeY && tabletopConfirm.top > hingeY)
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Cancel)).performClick()
+        rule.runOnIdle { assertEquals(0, deleteCount) }
+        rule.onNodeWithContentDescription(smartPlaylistActionCopy(AppLanguage.English).delete).performClick()
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Delete)).performClick()
+        rule.runOnIdle { assertEquals(1, deleteCount) }
     }
 
     @Test

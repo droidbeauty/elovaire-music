@@ -46,6 +46,10 @@ internal class RootRouteActions(
     val networkSources = libraryDependencies.networkSources
     val networkProbeResults = libraryDependencies.networkProbeResults
     val serverPlaylistActions = libraryDependencies.serverPlaylistActions
+    suspend fun inspectSftpHost(sourceId: String, server: String) = libraryDependencies.inspectSftpHost(sourceId, server)
+    suspend fun supportsOpenSubsonicApiKey(server: String) = libraryDependencies.supportsOpenSubsonicApiKey(server)
+    suspend fun resolveOpenSubsonicApiKey(sourceId: String, server: String, key: String, username: String) =
+        libraryDependencies.resolveOpenSubsonicApiKey(sourceId, server, key, username)
     suspend fun jellyfinLibraries(sourceId: String, server: String, username: String, password: String) =
         libraryDependencies.jellyfinLibraries(sourceId, server, username, password)
 

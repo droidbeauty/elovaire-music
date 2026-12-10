@@ -23,6 +23,27 @@ class NetworkSourceCoordinatorTest {
     }
 
     @Test
+    fun structuredSourceCredentialsCannotBeReusedAcrossServersOrAccounts() {
+        for (protocol in listOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)) {
+            val previousSource = source("source", "key").copy(protocol = protocol)
+            val previous = NetworkCredentials("user", "secret")
+            val blank = NetworkCredentials("user", "")
+            requireSafeCredentialReuse(previousSource, previousSource.copy(name = "Renamed"), blank, previous)
+            for (changed in listOf(previousSource.copy(server = "other"),
+                previousSource.copy(protocol = NetworkLibraryProtocol.Smb))) {
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                    requireSafeCredentialReuse(previousSource, changed, blank, previous)
+                }
+                requireSafeCredentialReuse(previousSource, changed, NetworkCredentials("user", "new-secret"), previous)
+            }
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                requireSafeCredentialReuse(previousSource, previousSource.copy(username = "other"),
+                    NetworkCredentials("other", ""), previous)
+            }
+        }
+    }
+
+    @Test
     fun staleRemovalDoesNotDeleteCredentialsOwnedByAnotherSource() {
         val other = source(id = "other", credentialKey = "reused-key")
         assertEquals(listOf("old-key"), unreferencedCredentialKeys(listOf(other), listOf("reused-key", "old-key", "old-key")))

@@ -1,0 +1,48 @@
+package elovaire.music.droidbeauty.app.ui.i18n
+
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
+
+private val serverReadOnlyLabels = mapOf(
+    AppLanguage.Albanian to "Burim vetëm për lexim",
+    AppLanguage.Bosnian to "Izvor samo za čitanje",
+    AppLanguage.Bulgarian to "Източник само за четене",
+    AppLanguage.Catalan to "Font de només lectura",
+    AppLanguage.Finnish to "Vain luku -lähde",
+    AppLanguage.Romanian to "Sursă doar pentru citire",
+    AppLanguage.Slovenian to "Vir samo za branje",
+    AppLanguage.Indonesian to "Sumber hanya-baca",
+    AppLanguage.Punjabi to "ਸਿਰਫ਼ ਪੜ੍ਹਨ ਵਾਲਾ ਸਰੋਤ",
+    AppLanguage.English to "Read-only source",
+    AppLanguage.ChineseSimplified to "只读来源",
+    AppLanguage.Croatian to "Izvor samo za čitanje",
+    AppLanguage.Czech to "Zdroj pouze pro čtení",
+    AppLanguage.Danish to "Skrivebeskyttet kilde",
+    AppLanguage.Dutch to "Alleen-lezen bron",
+    AppLanguage.Bengali to "শুধু পড়ার উৎস",
+    AppLanguage.Estonian to "Kirjutuskaitstud allikas",
+    AppLanguage.French to "Source en lecture seule",
+    AppLanguage.German to "Schreibgeschützte Quelle",
+    AppLanguage.Greek to "Πηγή μόνο για ανάγνωση",
+    AppLanguage.Hindi to "केवल पढ़ने वाला स्रोत",
+    AppLanguage.Hungarian to "Csak olvasható forrás",
+    AppLanguage.Italian to "Sorgente di sola lettura",
+    AppLanguage.Japanese to "読み取り専用のソース",
+    AppLanguage.Korean to "읽기 전용 소스",
+    AppLanguage.Latvian to "Tikai lasāms avots",
+    AppLanguage.Lithuanian to "Tik skaitomas šaltinis",
+    AppLanguage.Malay to "Sumber baca sahaja",
+    AppLanguage.Macedonian to "Извор само за читање",
+    AppLanguage.Norwegian to "Skrivebeskyttet kilde",
+    AppLanguage.Polish to "Źródło tylko do odczytu",
+    AppLanguage.Portuguese to "Fonte apenas de leitura",
+    AppLanguage.Russian to "Источник только для чтения",
+    AppLanguage.Slovak to "Zdroj iba na čítanie",
+    AppLanguage.Serbian to "Извор само за читање",
+    AppLanguage.Spanish to "Fuente de solo lectura",
+    AppLanguage.Swedish to "Skrivskyddad källa",
+    AppLanguage.Thai to "แหล่งข้อมูลแบบอ่านอย่างเดียว",
+    AppLanguage.Ukrainian to "Джерело лише для читання",
+    AppLanguage.Urdu to "صرف پڑھنے کا ذریعہ",
+)
+
+internal fun serverReadOnlyLabel(language: AppLanguage): String = serverReadOnlyLabels.getValue(language)

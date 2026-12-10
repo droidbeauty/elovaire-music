@@ -249,10 +249,20 @@ internal fun PlaylistNameDialog(
     LaunchedEffect(visible) {
         if (visible) mounted = true
     }
-    if (mounted) Dialog(onDismissRequest = onDismiss) {
+    val hinges = LocalRootWindowHinges.current
+    val useFoldPlacement = (hinges?.bookSeparating == true && hinges.book != null) || hinges?.tabletop != null
+    if (mounted) Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = !useFoldPlacement,
+            decorFitsSystemWindows = !useFoldPlacement,
+        ),
+    ) {
+        val placement = rememberFoldSafePopupPlacement(maxWidth = 560.dp, centerVertically = true)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (useFoldPlacement) placement.containerModifier else Modifier)
                 .pointerInput(onDismiss) {
                     detectTapGestures { onDismiss() }
                 },
@@ -260,10 +270,9 @@ internal fun PlaylistNameDialog(
         ) {
             PopupCardMotionHost(
                 surfaceId = surfaceId,
-                visible = visible,
+                visible = visible && (!useFoldPlacement || placement.ready),
                 onExitFinished = { mounted = false },
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = (if (useFoldPlacement) placement.cardModifier else Modifier.fillMaxWidth())
                     .offset(y = (-20).dp)
                     .padding(horizontal = 20.dp),
             ) {
