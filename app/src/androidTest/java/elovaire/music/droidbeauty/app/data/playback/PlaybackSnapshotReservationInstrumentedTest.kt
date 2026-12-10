@@ -1,15 +1,24 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.content.Context
+import android.net.Uri
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import java.io.IOException
+import java.io.ByteArrayInputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import elovaire.music.droidbeauty.app.data.library.network.NetworkReadHandle
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -21,6 +30,58 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class PlaybackSnapshotReservationInstrumentedTest {
+    @Test
+    fun snapshotRetryRequiresANewDataSourceAndIsClearedByQueueReplacement() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), snapshotCleanupScope = cleanupScope) {
+                error("No network access expected")
+            }
+            val uri = Uri.parse("elovaire-network://fixture?path=song.wav")
+            val staleEpoch = factory.snapshotEpoch()
+            factory.cancelPendingSnapshotWork()
+            val staleLease = NetworkPlaybackCache.SnapshotLease("fixture",
+                File(context.cacheDir, "unused-${UUID.randomUUID()}"), { true }) {}
+            try {
+                assertFalse(factory.registerSnapshot(staleEpoch, uri, staleLease))
+            } finally { staleLease.close() }
+            factory.createDataSource()
+            val failure = NetworkSnapshotRequiredException(factory, uri) {}
+            assertTrue(factory.requestSnapshotRetry(failure, uri))
+            assertNull(factory.consumeSnapshotRetry(uri, 1))
+            factory.createDataSource()
+            assertNotNull(factory.consumeSnapshotRetry(uri, 2))
+            assertTrue(factory.requestSnapshotRetry(failure, uri))
+            factory.retainSnapshots(emptySet())
+            factory.createDataSource()
+            assertNull(factory.consumeSnapshotRetry(uri, 3))
+        } finally { cleanupScope.cancel() }
+    }
+
+    @Test
+    fun cancellingAnActiveStageClosesItsTransport() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(context.cacheDir, "snapshot-cancel-${UUID.randomUUID()}")
+        val cache = NetworkPlaybackCache(context, 2L * 1024 * 1024, 0, directory)
+        try {
+            val snapshot = requireNotNull(cache.reserveSnapshot("source", 100))
+            val operation = snapshot.operation()
+            val closed = AtomicBoolean(false)
+            val handle = NetworkReadHandle(ByteArrayInputStream(byteArrayOf(1)), 1, closeHandle = { closed.set(true) })
+            snapshot.trackTransport(handle)
+            snapshot.close()
+            assertTrue(closed.get())
+            assertThrows(IOException::class.java) { snapshot.checkCurrent() }
+            operation.close()
+        } finally {
+            cache.closeWhenIdle()
+            directory.deleteRecursively()
+            File(directory.parentFile, "${directory.name}-digests").deleteRecursively()
+            File(directory.parentFile, "${directory.name}-snapshots").deleteRecursively()
+        }
+    }
+
     @Test
     fun snapshotCanCoexistWithAnActiveVersionedReader() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

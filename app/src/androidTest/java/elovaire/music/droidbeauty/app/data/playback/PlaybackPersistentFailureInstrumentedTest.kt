@@ -8,11 +8,15 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.library.network.NetworkRemoteIoException
 import elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind
+import elovaire.music.droidbeauty.app.ElovaireApp
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
+import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -21,6 +25,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +39,8 @@ class PlaybackPersistentFailureInstrumentedTest {
     fun persistentTransientFailureStopsAfterBoundedAttempts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        requireAdmission(context)
+        val foreground = ActivityScenario.launch(PlaylistTestActivity::class.java)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val errors = AtomicInteger()
         val opens = AtomicInteger()
@@ -80,6 +88,7 @@ class PlaybackPersistentFailureInstrumentedTest {
         } finally {
             instrumentation.runOnMainSync { manager?.release() }
             scope.cancel()
+            foreground.close()
         }
     }
 
@@ -87,6 +96,8 @@ class PlaybackPersistentFailureInstrumentedTest {
     fun persistentUnavailableFileDoesNotCauseUnboundedRecovery() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        requireAdmission(context)
+        val foreground = ActivityScenario.launch(PlaylistTestActivity::class.java)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val firstFailure = CountDownLatch(1)
         val excessiveFailures = CountDownLatch(5)
@@ -113,6 +124,13 @@ class PlaybackPersistentFailureInstrumentedTest {
         } finally {
             instrumentation.runOnMainSync { manager?.release() }
             scope.cancel()
+            foreground.close()
         }
+    }
+
+    private fun requireAdmission(context: android.content.Context) = runBlocking {
+        val integrity = (context as ElovaireApp).integrityCoordinator
+        assertEquals(IntegrityDecision.Allowed, integrity.ensureEvaluated())
+        assertTrue(integrity.allowsAccess())
     }
 }

@@ -75,6 +75,25 @@ class VerifiedPlaybackSnapshotInstrumentedTest {
         }
     }
 
+    @Test
+    fun verificationDeadlineDiscardsTheIncompleteStage() {
+        withStore { directory, files ->
+            val data = ByteArray(150_000)
+            var elapsed = 0L
+            var secondReads = 0
+            val builder = VerifiedPlaybackSnapshotBuilder(
+                files = files,
+                checkCurrent = {},
+                openFull = { secondReads++; handle(data) },
+                onNetworkBytes = { elapsed = 60_000L },
+                elapsedTimeMs = { elapsed },
+            )
+            assertThrows(IOException::class.java) { builder.build(handle(data), data.size.toLong()) }
+            assertEquals(0, secondReads)
+            assertTrue(directory.listFiles().isNullOrEmpty())
+        }
+    }
+
     private fun handle(bytes: ByteArray, length: Long? = bytes.size.toLong(), onClose: () -> Unit = {}) =
         NetworkReadHandle(ByteArrayInputStream(bytes), length, closeHandle = onClose)
 

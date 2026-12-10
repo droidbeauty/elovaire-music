@@ -27,12 +27,76 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LibraryPlaybackEvidenceInstrumentedTest {
+    @Test
+    fun localFolderChangesKeepNetworkIdentityButSourceChangesInvalidateIt(): Unit = runBlocking {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val id = UUID.randomUUID().toString()
+        val directory = File(base.cacheDir, "playback-scopes-$id").apply { mkdirs() }
+        val context = object : ContextWrapper(base) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = directory
+        }
+        val source = NetworkLibrarySource(id, "Fixture", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "Music", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        val fs = object : NetworkFileSystem {
+            override fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials) =
+                NetworkProbeResult(NetworkAvailability.Available)
+            override fun listBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials,
+                maxEntries: Int, maxDepth: Int) = NetworkListingResult.Complete(
+                listOf(NetworkFileEntry("Music/fixture.wav", false, sizeBytes = 10_000)),
+            )
+            override fun openBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials,
+                path: String, position: Long, length: Long): NetworkReadHandle = error("No remote reads expected")
+        }
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs))
+        val networkScanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, database.networkInventoryDao()))
+        fun folder(name: String) = LibraryFolderSelection(null,
+            File(MediaFilePathResolver.defaultMusicDirectory(), "ElovaireScope-$id-$name").absolutePath, "Fixture")
+        val scanner = LibraryScanCoordinator(MediaStoreScanner(context).apply {
+            setLibraryFolders(listOf(folder("one")))
+        }, SafTreeLibraryScanner(context), { networkScanner })
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val repository = LibraryRepository(context, scanner, scope, AppBackgroundWorkPolicy(MutableStateFlow(true)),
+            backendEventSink = NoOpBackendEventSink)
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "fixture"))
+            scanner.setNetworkSources(listOf(source))
+            withContext(Dispatchers.Main) { repository.start(); repository.onPermissionChanged(true) }
+            val before = withTimeout(20_000) {
+                repository.contentState.first { it.playbackEvidence.networkSourceScopes.isNotEmpty() }
+            }.playbackEvidence.networkSourceScopes
+            withContext(Dispatchers.Main) {
+                repository.setLibraryFolders(listOf(folder("two")), showLoadingIndicator = false)
+                val localChange = repository.contentState.value.playbackEvidence
+                assertEquals(before, localChange.networkSourceScopes)
+                assertFalse(localChange.available)
+                assertTrue(localChange.verifiedSongIds.isEmpty())
+                repository.setNetworkSources(listOf(source.copy(server = "https://other.example")),
+                    enrichMetadata = false, showLoadingIndicator = false, forceRefreshSourceIds = emptySet())
+                assertTrue(repository.contentState.value.playbackEvidence.networkSourceScopes.isEmpty())
+            }
+        } finally {
+            withContext(Dispatchers.Main) { repository.release() }
+            scope.cancel()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+            database.close()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun localEvidenceIsPublishedWhileUnrelatedNetworkListingIsBlocked(): Unit = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

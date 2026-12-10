@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.AtomicFile
 import android.util.JsonReader
 import android.util.JsonToken
+import android.util.JsonWriter
 import android.util.MalformedJsonException
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.domain.model.Album
@@ -14,6 +15,7 @@ import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
 import java.io.EOFException
+import java.io.File
 import java.io.IOException
 import java.io.Reader
 import java.nio.charset.StandardCharsets
@@ -38,12 +40,13 @@ internal data class CachedLibrarySnapshot(
 
 internal class LibrarySnapshotStore(
     appContext: Context,
+    atomicFileFactory: (File) -> AtomicFile = ::AtomicFile,
 ) {
     private val snapshotFile = allowStrictModeDiskReads {
         // Snapshot loading is explicit and off-main; construction only resolves the app-private file.
         appContext.filesDir.resolve(SNAPSHOT_FILE_NAME)
     }
-    private val atomicFile = AtomicFile(snapshotFile)
+    private val atomicFile = atomicFileFactory(snapshotFile)
     private val snapshotLock = Any()
     private var lastSavedContentRevision: String? = null
     private var lastSavedFilterFingerprint: String? = null
@@ -284,57 +287,32 @@ internal class LibrarySnapshotStore(
             songs = songs,
             filterFingerprint = filterFingerprint,
         )
-        val serializedSnapshot = JSONObject().apply {
-            put("version", SNAPSHOT_VERSION)
-            put("songCount", signature.songCount)
-            put("newestDateAddedSeconds", signature.newestDateAddedSeconds)
-            put("idChecksum", signature.idChecksum)
-            put("filterFingerprint", signature.filterFingerprint)
-            syncState?.let { put("mediaStoreSyncState", it.toJson()) }
-            put(
-                "songs",
-                JSONArray().apply {
-                    songs.forEach { song ->
-                        put(
-                            JSONObject().apply {
-                                put("id", song.id)
-                                put("title", song.title)
-                                put("isExplicit", song.isExplicit)
-                                put("artist", song.artist)
-                                put("albumArtist", song.albumArtist.orEmpty())
-                                put("album", song.album)
-                                put("description", song.description.orEmpty())
-                                put("releaseYear", song.releaseYear ?: 0)
-                                put("genre", song.genre)
-                                put("audioFormat", song.audioFormat)
-                                put("audioQuality", song.audioQuality.orEmpty())
-                                put("fileName", song.fileName)
-                                put("albumId", song.albumId)
-                                put("durationMs", song.durationMs)
-                                put("trackNumber", song.trackNumber)
-                                put("discNumber", song.discNumber)
-                                put("dateAddedSeconds", song.dateAddedSeconds)
-                                put("dateModifiedSeconds", song.dateModifiedSeconds ?: 0L)
-                                put("libraryPath", song.libraryPath.orEmpty())
-                                put("uri", song.uri.toString())
-                                put("artUri", song.artUri?.toString().orEmpty())
-                                put("metadataResolved", song.metadataResolved)
-                                put("mediaKind", song.mediaKind.name)
-                                song.bookmarkMs?.let { put("bookmarkMs", it) }
-                                song.volumeNormalization
-                                    ?.toJson()
-                                    ?.takeIf { it.length() > 0 }
-                                    ?.let { put("volumeNormalization", it) }
-                            },
-                        )
-                    }
-                },
-            )
-        }.toString()
         val output = atomicFile.startWrite()
         try {
-            output.write(serializedSnapshot.toByteArray(StandardCharsets.UTF_8))
-            output.flush()
+            val writer = JsonWriter(output.bufferedWriter(StandardCharsets.UTF_8))
+            writer.beginObject()
+            writer.name("version").value(SNAPSHOT_VERSION.toLong())
+            writer.name("songCount").value(signature.songCount.toLong())
+            writer.name("newestDateAddedSeconds").value(signature.newestDateAddedSeconds)
+            writer.name("idChecksum").value(signature.idChecksum)
+            writer.name("filterFingerprint").value(signature.filterFingerprint)
+            syncState?.let { state ->
+                writer.name("mediaStoreSyncState").beginObject()
+                writer.name("filterFingerprint").value(state.filterFingerprint)
+                writer.name("volumes").beginArray()
+                state.volumes.forEach { volume ->
+                    writer.beginObject()
+                    writer.name("volumeName").value(volume.volumeName)
+                    writer.name("version").value(volume.version)
+                    writer.name("generation").value(volume.generation)
+                    writer.endObject()
+                }
+                writer.endArray().endObject()
+            }
+            writer.name("songs").beginArray()
+            songs.forEach { song -> writer.writeSnapshotSong(song) }
+            writer.endArray().endObject()
+            writer.flush()
             atomicFile.finishWrite(output)
             lastSavedContentRevision = contentRevision
             lastSavedFilterFingerprint = filterFingerprint
@@ -481,32 +459,51 @@ private fun ByteArray.toHexString(): String {
 private val VALUE_SEPARATOR = byteArrayOf(0)
 private val NULL_VALUE = byteArrayOf(1)
 
-private fun LibraryMediaStoreSyncState.toJson(): JSONObject {
-    return JSONObject().apply {
-        put("filterFingerprint", filterFingerprint)
-        put(
-            "volumes",
-            JSONArray().apply {
-                volumes.forEach { volume ->
-                    put(
-                        JSONObject().apply {
-                            put("volumeName", volume.volumeName)
-                            put("version", volume.version)
-                            put("generation", volume.generation)
-                        },
-                    )
-                }
-            },
-        )
+private fun JsonWriter.writeSnapshotSong(song: Song) {
+    beginObject()
+    name("id").value(song.id)
+    name("title").value(song.title)
+    name("isExplicit").value(song.isExplicit)
+    name("artist").value(song.artist)
+    name("albumArtist").value(song.albumArtist.orEmpty())
+    name("album").value(song.album)
+    name("description").value(song.description.orEmpty())
+    name("releaseYear").value((song.releaseYear ?: 0).toLong())
+    name("genre").value(song.genre)
+    name("audioFormat").value(song.audioFormat)
+    name("audioQuality").value(song.audioQuality.orEmpty())
+    name("fileName").value(song.fileName)
+    name("albumId").value(song.albumId)
+    name("durationMs").value(song.durationMs)
+    name("trackNumber").value(song.trackNumber.toLong())
+    name("discNumber").value(song.discNumber.toLong())
+    name("dateAddedSeconds").value(song.dateAddedSeconds)
+    name("dateModifiedSeconds").value(song.dateModifiedSeconds ?: 0L)
+    name("libraryPath").value(song.libraryPath.orEmpty())
+    name("uri").value(song.uri.toString())
+    name("artUri").value(song.artUri?.toString().orEmpty())
+    name("metadataResolved").value(song.metadataResolved)
+    name("mediaKind").value(song.mediaKind.name)
+    song.bookmarkMs?.let { name("bookmarkMs").value(it) }
+    song.volumeNormalization?.let { normalization ->
+        if (normalization.trackGainDb?.isFinite() == true || normalization.albumGainDb?.isFinite() == true ||
+            normalization.trackPeak?.isFinite() == true || normalization.albumPeak?.isFinite() == true
+        ) {
+            name("volumeNormalization").beginObject()
+            writeFinite("trackGainDb", normalization.trackGainDb)
+            writeFinite("albumGainDb", normalization.albumGainDb)
+            writeFinite("trackPeak", normalization.trackPeak)
+            writeFinite("albumPeak", normalization.albumPeak)
+            endObject()
+        }
     }
+    endObject()
 }
 
-private fun VolumeNormalizationMetadata.toJson(): JSONObject {
-    return JSONObject().apply {
-        trackGainDb?.takeIf(Float::isFinite)?.let { put("trackGainDb", it.toDouble()) }
-        albumGainDb?.takeIf(Float::isFinite)?.let { put("albumGainDb", it.toDouble()) }
-        trackPeak?.takeIf(Float::isFinite)?.let { put("trackPeak", it.toDouble()) }
-        albumPeak?.takeIf(Float::isFinite)?.let { put("albumPeak", it.toDouble()) }
+private fun JsonWriter.writeFinite(key: String, number: Float?) {
+    number?.takeIf(Float::isFinite)?.let { value ->
+        // JSONObject's previous number encoding normalized negative zero.
+        name(key).value(if (value == 0f) 0.0 else value.toDouble())
     }
 }
 

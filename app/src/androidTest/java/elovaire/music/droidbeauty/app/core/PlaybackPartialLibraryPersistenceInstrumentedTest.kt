@@ -1,0 +1,422 @@
+package elovaire.music.droidbeauty.app.core
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.ElovaireApp
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
+import elovaire.music.droidbeauty.app.data.library.LibraryContentState
+import elovaire.music.droidbeauty.app.data.library.LibraryReader
+import elovaire.music.droidbeauty.app.data.library.LibraryScanState
+import elovaire.music.droidbeauty.app.data.library.PlaybackLibraryEvidence
+import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentialStore
+import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
+import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
+import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySourceStore
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
+import elovaire.music.droidbeauty.app.data.library.network.SftpEndpoint
+import elovaire.music.droidbeauty.app.data.library.network.SftpNetworkFileSystem
+import elovaire.music.droidbeauty.app.data.playback.PersistedPlaybackSession
+import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
+import elovaire.music.droidbeauty.app.data.playback.PlaybackCommand
+import elovaire.music.droidbeauty.app.data.playback.PlaybackEffects
+import elovaire.music.droidbeauty.app.data.playback.PlaybackManager
+import elovaire.music.droidbeauty.app.data.playback.NetworkDataSourceFactory
+import elovaire.music.droidbeauty.app.data.playback.NetworkPlaybackCache
+import elovaire.music.droidbeauty.app.data.playback.PlaybackRepeatMode
+import elovaire.music.droidbeauty.app.data.playback.PlaybackSessionPersistence
+import elovaire.music.droidbeauty.app.data.playback.PlaybackSessionStore
+import elovaire.music.droidbeauty.app.data.settings.PlaybackHistoryStore
+import elovaire.music.droidbeauty.app.data.settings.PlaybackIntegrationSettings
+import elovaire.music.droidbeauty.app.domain.model.EqSettings
+import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
+import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+@UnstableApi
+class PlaybackPartialLibraryPersistenceInstrumentedTest {
+    @Test
+    fun localQueueRestoresAndReplacementSurvivesRuntimeRecreationWhileNasIsUnavailable() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(IntegrityDecision.Allowed, (context as ElovaireApp).integrityCoordinator.ensureEvaluated())
+        val phase = InstrumentationRegistry.getArguments().getString("partialSessionProcessPhase")
+        require(phase == null || phase in setOf("write", "read", "pending", "previous", "read-integrated"))
+        val prefix = when (phase) {
+            null -> "partial-session-${UUID.randomUUID()}-"
+            "read-integrated" -> {
+                val supplied = requireNotNull(InstrumentationRegistry.getArguments().getString("partialSessionPrefix"))
+                val id = supplied.removePrefix("integrated-session-").removeSuffix("-")
+                require(supplied == "integrated-session-${UUID.fromString(id)}-")
+                supplied
+            }
+            else -> "partial-session-process-fixture-"
+        }
+        val foreground = ActivityScenario.launch(PlaylistTestActivity::class.java)
+        val preferences = ConcurrentHashMap.newKeySet<String>()
+        val storeContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences((prefix + name).also(preferences::add), mode)
+        }
+        val wave = File(context.cacheDir, "${prefix}audio.wav")
+        if (phase !in setOf("read", "previous", "read-integrated")) wave.writeBytes(silentWave())
+        val songs = (1L..3L).map { id ->
+            Song(id = id, title = "Fixture $id", isExplicit = false, artist = "Fixture", album = "Fixture",
+                releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
+                fileName = wave.name, albumId = 1L, durationMs = 20_000L, trackNumber = id.toInt(),
+                discNumber = 1, dateAddedSeconds = 1, uri = Uri.fromFile(wave), artUri = null)
+        }
+        val library = object : LibraryReader {
+            override val contentState = MutableStateFlow(LibraryContentState(songs = songs,
+                playbackEvidence = PlaybackLibraryEvidence(available = true,
+                    verifiedSongIds = songs.mapTo(mutableSetOf()) { it.id }, absenceAuthoritative = false)))
+            override val scanState = MutableStateFlow(LibraryScanState(isAuthoritative = false))
+        }
+        val initial = PersistedPlaybackSession(listOf(2L, 1L, 2L), 2L, 2, 1_000L,
+            PlaybackRepeatMode.Off, false, null, false, System.currentTimeMillis())
+        val store = PlaybackSessionStore(storeContext)
+        if (phase !in setOf("read", "previous", "read-integrated")) withContext(Dispatchers.IO) { store.save(initial) }
+        val scopes = mutableListOf<CoroutineScope>()
+        var playback: PlaybackManager? = null
+        var coordinator: PlaybackIntegrationCoordinator? = null
+        var retainFixture = false
+        val pendingWrite = CompletableDeferred<Unit>()
+        try {
+            suspend fun start(): Pair<PlaybackManager, PlaybackIntegrationCoordinator> = withContext(Dispatchers.Main) {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also(scopes::add)
+                val manager = PlaybackManager(context, scope)
+                val durableStore = PlaybackSessionStore(storeContext)
+                val sessionStore = if (phase == "pending") object : PlaybackSessionPersistence by durableStore {
+                    override fun save(session: PersistedPlaybackSession) {
+                        if (session.queueSongIds == listOf(3L, 1L)) {
+                            pendingWrite.complete(Unit)
+                            check(CountDownLatch(1).await(20, TimeUnit.SECONDS))
+                        }
+                        durableStore.save(session)
+                    }
+                } else durableStore
+                val integration = PlaybackIntegrationCoordinator(scope, Settings(), History(), library, manager,
+                    object : PlaybackEffects {
+                        override fun applyUpscalerSettings(settings: UpscalerSettings) = Unit
+                        override fun applyEffectSettings(settings: EqSettings) = Unit
+                        override fun hasSignalAlteringEffects() = false
+                    }, sessionStore)
+                integration.start()
+                manager to integration
+            }
+            if (phase in setOf("read", "previous", "read-integrated")) {
+                start().also { playback = it.first; coordinator = it.second }
+                val expected = when (phase) {
+                    "read" -> listOf(3L, 1L)
+                    "read-integrated" -> listOf(2L, 1L)
+                    else -> listOf(2L, 1L, 2L)
+                }
+                val reopened = withTimeout(10_000) { requireNotNull(playback).queueState.first { it.queue.size == expected.size } }
+                assertEquals(expected, reopened.queue.map { it.id })
+                assertEquals(if (phase == "previous") 2 else 1, reopened.currentIndex)
+                assertFalse(requireNotNull(playback).transportState.value.isPlaying)
+                assertEquals(if (phase == "previous") 1_000L else 5_000L,
+                    withContext(Dispatchers.Main) { requireNotNull(playback).playerInstance.currentPosition })
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                    putString("partial_session_process", "phase=$phase pid=${android.os.Process.myPid()}")
+                })
+                return@runBlocking
+            }
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            start().also { playback = it.first; coordinator = it.second }
+            val manager = requireNotNull(playback)
+            val restored = withTimeout(10_000) { manager.queueState.first { it.queue.size == 3 } }
+            val restoreMs = android.os.SystemClock.elapsedRealtime() - startedAt
+            assertEquals(listOf(2L, 1L, 2L), restored.queue.map { it.id })
+            assertEquals(2, restored.currentIndex)
+            assertFalse(manager.transportState.value.isPlaying)
+            assertEquals(1_000L, withContext(Dispatchers.Main) { manager.playerInstance.currentPosition })
+            withContext(Dispatchers.Main) {
+                manager.playSongAtIndex(listOf(songs[2], songs[0]), 1, null, null)
+                manager.dispatchPlaybackCommand(PlaybackCommand.Pause)
+            }
+            withTimeout(10_000) { manager.queueState.first { it.queue.map(Song::id) == listOf(3L, 1L) } }
+            withContext(Dispatchers.Main) { manager.seekTo(5_000L) }
+            if (phase == "pending") {
+                withTimeout(10_000) { pendingWrite.await() }
+                retainFixture = true
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                    putString("partial_session_process", "phase=pending pid=${android.os.Process.myPid()}")
+                })
+                withTimeout(30_000) { awaitCancellation() }
+            }
+            val drain = withContext(Dispatchers.Main) { requireNotNull(coordinator).release() }
+            assertEquals(PlaybackSessionDrainResult.Drained, withTimeout(10_000) { drain.await() })
+            withContext(Dispatchers.Main) { manager.release() }
+            playback = null
+            coordinator = null
+            scopes.removeAt(0).cancel()
+            val saved = withContext(Dispatchers.IO) { checkNotNull(PlaybackSessionStore(storeContext).load()) }
+            assertEquals(listOf(3L, 1L), saved.queueSongIds)
+            assertEquals(1, saved.currentIndex)
+            assertEquals(5_000L, saved.positionMs)
+            assertFalse(saved.wasPlaying)
+            if (phase == "write") {
+                retainFixture = true
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                    putString("partial_session_process", "phase=write pid=${android.os.Process.myPid()}")
+                })
+                return@runBlocking
+            }
+            start().also { playback = it.first; coordinator = it.second }
+            val reopened = withTimeout(10_000) { requireNotNull(playback).queueState.first { it.queue.size == 2 } }
+            assertEquals(listOf(3L, 1L), reopened.queue.map { it.id })
+            assertEquals(1, reopened.currentIndex)
+            assertFalse(requireNotNull(playback).transportState.value.isPlaying)
+            assertEquals(5_000L, withContext(Dispatchers.Main) { requireNotNull(playback).playerInstance.currentPosition })
+            assertTrue(restoreMs < 10_000)
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                putString("partial_library_restore", "restoreMs=$restoreMs queue=2,1,2 replacement=3,1")
+            })
+        } finally {
+            coordinator?.let { active ->
+                val drain = withContext(Dispatchers.Main) { active.release() }
+                withTimeout(10_000) { drain.await() }
+            }
+            withContext(Dispatchers.Main) { playback?.release() }
+            scopes.forEach(CoroutineScope::cancel)
+            if (!retainFixture) {
+                preferences.forEach { context.deleteSharedPreferences(it) }
+                wave.delete()
+            }
+            foreground.close()
+        }
+    }
+
+    @Test
+    fun localRestorationSftpSeekInterruptionAndReplacementRemainCoherent() = runBlocking {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("codexIntegratedSftpFixture") == "true")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(IntegrityDecision.Allowed, (context as ElovaireApp).integrityCoordinator.ensureEvaluated())
+        val foreground = ActivityScenario.launch(PlaylistTestActivity::class.java)
+        val sourceId = UUID.randomUUID().toString()
+        val prefix = "integrated-session-$sourceId-"
+        val preferenceNames = ConcurrentHashMap.newKeySet<String>()
+        val storeContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences((prefix + name).also(preferenceNames::add), mode)
+        }
+        val fixtureDir = requireNotNull(context.getExternalFilesDir(null))
+        val marker = File(fixtureDir, "integrated-sftp-stopped")
+        marker.delete()
+        val root = requireNotNull(args.getString("fixtureRoot"))
+        val username = requireNotNull(args.getString("fixtureUser"))
+        val endpoint = SftpEndpoint.parse("127.0.0.1:29444")
+        val source = NetworkLibrarySource(sourceId, "Fixture NAS", NetworkLibraryProtocol.Sftp,
+            "127.0.0.1:29444", root, username, "fixture-$sourceId",
+            sftpHostKeyFingerprint = requireNotNull(args.getString("fixtureFingerprint")),
+            sftpTrustEndpoint = endpoint.identity)
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val registry = NetworkFileSystemRegistry(sources, credentials,
+            mapOf(NetworkLibraryProtocol.Sftp to SftpNetworkFileSystem()))
+        val cacheDirectory = File(context.cacheDir, "integrated-snapshot-$sourceId")
+        val cache = NetworkPlaybackCache(context, 32L * 1024 * 1024, 0, cacheDirectory)
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { cache },
+            snapshotCleanupScope = cleanupScope) { registry }
+        val wave = File(context.cacheDir, "${prefix}audio.wav")
+        wave.writeBytes(silentWave())
+        val local = (1L..2L).map { id ->
+            Song(id = id, title = "Fixture $id", isExplicit = false, artist = "Fixture", album = "Fixture",
+                releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
+                fileName = wave.name, albumId = 1L, durationMs = 20_000L, trackNumber = id.toInt(),
+                discNumber = 1, dateAddedSeconds = 1, uri = Uri.fromFile(wave), artUri = null)
+        }
+        val remote = local[0].copy(id = -99301L, title = "SFTP fixture", durationMs = 120_000L,
+            uri = NetworkResourceUri.create(sourceId, "$root/long.wav"))
+        val library = object : LibraryReader {
+            override val contentState = MutableStateFlow(LibraryContentState(songs = local,
+                playbackEvidence = PlaybackLibraryEvidence(available = true,
+                    verifiedSongIds = setOf(1L, 2L), absenceAuthoritative = false)))
+            override val scanState = MutableStateFlow(LibraryScanState(isAuthoritative = false))
+        }
+        val initial = PersistedPlaybackSession(listOf(2L, 1L, 2L), 2L, 2, 1_000L,
+            PlaybackRepeatMode.Off, false, null, false, System.currentTimeMillis())
+        withContext(Dispatchers.IO) { PlaybackSessionStore(storeContext).save(initial) }
+        val scopes = mutableListOf<CoroutineScope>()
+        var playback: PlaybackManager? = null
+        var coordinator: PlaybackIntegrationCoordinator? = null
+        var retainSessionFixture = false
+        try {
+            sources.upsert(source)
+            credentials.put(sourceId, source.credentialKey,
+                NetworkCredentials(username, "", privateKey = File(fixtureDir, "sftp-fixture-key.pem").readText()))
+            suspend fun start(): Pair<PlaybackManager, PlaybackIntegrationCoordinator> = withContext(Dispatchers.Main) {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also(scopes::add)
+                val manager = PlaybackManager(context, scope, playbackDataSourceFactory = factory)
+                val integration = PlaybackIntegrationCoordinator(scope, Settings(), History(), library, manager,
+                    object : PlaybackEffects {
+                        override fun applyUpscalerSettings(settings: UpscalerSettings) = Unit
+                        override fun applyEffectSettings(settings: EqSettings) = Unit
+                        override fun hasSignalAlteringEffects() = false
+                    }, PlaybackSessionStore(storeContext))
+                integration.start()
+                manager to integration
+            }
+            start().also { playback = it.first; coordinator = it.second }
+            val manager = requireNotNull(playback)
+            val restored = withTimeout(10_000) { manager.queueState.first { it.queue.size == 3 } }
+            assertEquals(listOf(2L, 1L, 2L), restored.queue.map { it.id })
+            val sourceScope = OfflineMediaIdentity.sourceScope(source)
+            library.contentState.value = LibraryContentState(songs = local + remote,
+                playbackEvidence = PlaybackLibraryEvidence(available = true, verifiedSongIds = setOf(1L, 2L, remote.id),
+                    networkSourceScopes = mapOf(remote.id to sourceScope), observedNetworkScopes = setOf(sourceScope),
+                    absenceAuthoritative = false))
+            withContext(Dispatchers.Main) { manager.playSongAtIndex(listOf(remote), 0, null, null) }
+            suspend fun awaitPlayback(lower: Long, upper: Long) = withTimeout(60_000) {
+                while (true) {
+                    val ready = withContext(Dispatchers.Main) {
+                        val player = manager.playerInstance
+                        player.playbackState == Player.STATE_READY && player.isPlaying && player.currentPosition in lower..upper
+                    }
+                    if (ready) break
+                    delay(50)
+                }
+            }
+            awaitPlayback(200, 15_000)
+            assertTrue(withContext(Dispatchers.Main) { manager.playerInstance.bufferedPosition < 90_000 })
+            withContext(Dispatchers.Main) { manager.seekTo(90_000) }
+            awaitPlayback(90_100, 100_000)
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                putString("integrated_sftp", "phase=stop-server")
+            })
+            withTimeout(30_000) { while (!marker.exists()) delay(50) }
+            val firstFailure = CompletableDeferred<PlaybackException>()
+            val listener = object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) { firstFailure.complete(error) }
+            }
+            val missing = remote.copy(id = -99302L, uri = NetworkResourceUri.create(sourceId, "$root/missing.wav"))
+            withContext(Dispatchers.Main) {
+                manager.playerInstance.addListener(listener)
+                manager.playSongAtIndex(listOf(missing), 0, null, null)
+            }
+            withTimeout(30_000) { firstFailure.await() }
+            withContext(Dispatchers.Main) {
+                manager.dispatchPlaybackCommand(PlaybackCommand.Pause)
+                manager.playSongAtIndex(listOf(local[1], local[0]), 1, null, null)
+                manager.dispatchPlaybackCommand(PlaybackCommand.Pause)
+            }
+            withTimeout(10_000) { manager.queueState.first { it.queue.map(Song::id) == listOf(2L, 1L) } }
+            withContext(Dispatchers.Main) { manager.seekTo(5_000L) }
+            val drain = withContext(Dispatchers.Main) { requireNotNull(coordinator).release() }
+            assertEquals(PlaybackSessionDrainResult.Drained, withTimeout(10_000) { drain.await() })
+            withContext(Dispatchers.Main) { manager.release() }
+            playback = null
+            coordinator = null
+            scopes.removeAt(0).cancel()
+            val saved = withContext(Dispatchers.IO) { checkNotNull(PlaybackSessionStore(storeContext).load()) }
+            assertEquals(listOf(2L, 1L), saved.queueSongIds)
+            assertEquals(5_000L, saved.positionMs)
+            assertFalse(saved.wasPlaying)
+            if (args.getString("codexIntegratedProcessHandoff") == "true") {
+                retainSessionFixture = true
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                    putString("integrated_checkpoint", "prefix=$prefix pid=${android.os.Process.myPid()}")
+                })
+                return@runBlocking
+            }
+            start().also { playback = it.first; coordinator = it.second }
+            val reopened = withTimeout(10_000) { requireNotNull(playback).queueState.first { it.queue.size == 2 } }
+            assertEquals(listOf(2L, 1L), reopened.queue.map { it.id })
+            assertEquals(1, reopened.currentIndex)
+            assertEquals(5_000L, withContext(Dispatchers.Main) { requireNotNull(playback).playerInstance.currentPosition })
+            assertFalse(requireNotNull(playback).transportState.value.isPlaying)
+        } finally {
+            coordinator?.let { active ->
+                val drain = withContext(Dispatchers.Main) { active.release() }
+                withTimeout(10_000) { drain.await() }
+            }
+            withContext(Dispatchers.Main) { playback?.release() }
+            scopes.forEach(CoroutineScope::cancel)
+            factory.retainSnapshots(emptySet())
+            cache.closeWhenIdle()
+            cleanupScope.cancel()
+            registry.release()
+            sources.remove(sourceId)
+            credentials.remove(source.credentialKey)
+            if (!retainSessionFixture) preferenceNames.forEach { context.deleteSharedPreferences(it) }
+            marker.delete()
+            if (!retainSessionFixture) wave.delete()
+            cacheDirectory.deleteRecursively()
+            File(cacheDirectory.parentFile, "${cacheDirectory.name}-digests").deleteRecursively()
+            File(cacheDirectory.parentFile, "${cacheDirectory.name}-snapshots").deleteRecursively()
+            foreground.close()
+        }
+    }
+
+    private fun silentWave(): ByteArray {
+        val bytes = 44_100 * 20 * 2
+        return ByteBuffer.allocate(44 + bytes).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + bytes); put("WAVEfmt ".toByteArray()); putInt(16)
+            putShort(1); putShort(1); putInt(44_100); putInt(88_200); putShort(2); putShort(16)
+            put("data".toByteArray()); putInt(bytes)
+        }.array()
+    }
+
+    private class Settings : PlaybackIntegrationSettings {
+        override val upscalerSettings = MutableStateFlow(UpscalerSettings())
+        override val eqSettings = MutableStateFlow(EqSettings())
+        override val audiobookPlaybackSpeed = MutableStateFlow(1f)
+        override val crossfadeEnabled = MutableStateFlow(false)
+        override val crossfadeDurationMs = MutableStateFlow(0L)
+        override val crossfadeSilenceThresholdDb = MutableStateFlow(-60f)
+        override val volumeNormalizationEnabled = MutableStateFlow(false)
+    }
+
+    private class History : PlaybackHistoryStore {
+        override val albumPlayCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
+        override val songPlayCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
+        override val recentSongIds = MutableStateFlow<List<Long>>(emptyList())
+        override val recentAlbumIds = MutableStateFlow<List<Long>>(emptyList())
+        override val lastPlayedCollectionKind = MutableStateFlow<PlaybackCollectionKind?>(null)
+        override val lastPlayedCollectionId = MutableStateFlow<Long?>(null)
+        override fun recordPlaybackTransition(songId: Long?, albumId: Long?) = Unit
+        override fun setRecentPlaybackIds(songIds: List<Long>, albumIds: List<Long>,
+            lastPlayedCollectionKind: PlaybackCollectionKind?, lastPlayedCollectionId: Long?) = Unit
+    }
+}

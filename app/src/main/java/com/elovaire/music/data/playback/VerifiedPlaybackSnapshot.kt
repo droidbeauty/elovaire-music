@@ -18,22 +18,30 @@ internal class VerifiedPlaybackSnapshotBuilder(
     private val checkCurrent: () -> Unit,
     private val openFull: () -> NetworkReadHandle,
     private val onNetworkBytes: (Int) -> Unit = {},
+    private val elapsedTimeMs: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) {
     /** Takes ownership of [initial], including on failure. Call on the loader thread. */
     fun build(initial: NetworkReadHandle, maximumBytes: Long): OfflineStoredFile {
         var stage: String? = null
         var completed: OfflineStoredFile? = null
         var handedOff = false
+        val startedAt = elapsedTimeMs()
+        fun checkBuild() {
+            check()
+            if (elapsedTimeMs() - startedAt >= MAX_VERIFICATION_MS) {
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Remote snapshot verification timed out")
+            }
+        }
         try {
             val total = initial.length?.takeIf { it > 0L && it <= maximumBytes }
                 ?: throw IOException("Remote snapshot length is unavailable or exceeds its budget")
-            check()
+            checkBuild()
             stage = files.createStage()
             val firstDigest = MessageDigest.getInstance("SHA-256")
             initial.use { handle ->
-                files.append(stage, 0L, total, DigestInputStream(counted(handle.input), firstDigest), ::check)
+                files.append(stage, 0L, total, DigestInputStream(counted(handle.input), firstDigest), ::checkBuild)
             }
-            check()
+            checkBuild()
             val expected = firstDigest.digest()
             val secondDigest = MessageDigest.getInstance("SHA-256")
             openFull().use { verification ->
@@ -41,7 +49,7 @@ internal class VerifiedPlaybackSnapshotBuilder(
                 val buffer = ByteArray(64 * 1024)
                 var remaining = total
                 while (remaining > 0L) {
-                    check()
+                    checkBuild()
                     val wanted = minOf(remaining, buffer.size.toLong()).toInt()
                     val count = verification.input.read(buffer, 0, wanted)
                     if (count <= 0 || count > wanted) throw changed()
@@ -51,11 +59,11 @@ internal class VerifiedPlaybackSnapshotBuilder(
                 }
             }
             if (!MessageDigest.isEqual(expected, secondDigest.digest())) throw changed()
-            check()
-            completed = files.commit(stage, total, ::check)
+            checkBuild()
+            completed = files.commit(stage, total, ::checkBuild)
             stage = null
             if (!MessageDigest.isEqual(expected, completed.sha256)) throw IOException("Remote snapshot failed local verification")
-            check()
+            checkBuild()
             handedOff = true
             return completed
         } finally {
@@ -85,5 +93,9 @@ internal class VerifiedPlaybackSnapshotBuilder(
         override fun read(): Int = super.read().also { if (it >= 0) onNetworkBytes(1) }
         override fun read(bytes: ByteArray, offset: Int, length: Int): Int =
             input.read(bytes, offset, length).also { if (it > 0) onNetworkBytes(it) }
+    }
+
+    private companion object {
+        const val MAX_VERIFICATION_MS = 60_000L
     }
 }

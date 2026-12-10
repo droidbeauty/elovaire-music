@@ -13,6 +13,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkSourceIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkWebDavRevision
 import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkRemoteIoException
+import elovaire.music.droidbeauty.app.data.library.network.NetworkReadHandle
 import elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind
 import elovaire.music.droidbeauty.app.data.library.network.networkSourceChangedFailure
 import elovaire.music.droidbeauty.app.core.releaseBestEffort
@@ -390,6 +391,7 @@ internal class NetworkPlaybackCache(
         private var operations = 0
         private var closed = false
         private var disposed = false
+        private var transport: NetworkReadHandle? = null
 
         fun checkCurrent() {
             if (!valid.get()) throw networkSourceChangedFailure()
@@ -413,13 +415,31 @@ internal class NetworkPlaybackCache(
 
         fun invalidate() { valid.set(false) }
 
+        fun isValid(): Boolean = valid.get()
+
+        /** Called on the loader thread so cancellation can close a blocked transport on I/O. */
+        fun trackTransport(handle: NetworkReadHandle) {
+            val accepted = synchronized(lock) {
+                if (!valid.get() || closed) false else {
+                    transport = handle
+                    true
+                }
+            }
+            if (!accepted) {
+                handle.close()
+                throw networkSourceChangedFailure()
+            }
+        }
+
+        fun clearTransport() = synchronized(lock) { transport = null }
+
         override fun close() {
             invalidate()
-            val dispose = synchronized(lock) {
+            val (activeTransport, dispose) = synchronized(lock) {
                 closed = true
-                claimDisposal()
+                transport to claimDisposal()
             }
-            if (dispose) dispose()
+            try { activeTransport?.close() } finally { if (dispose) dispose() }
         }
 
         private fun claimDisposal(): Boolean {
@@ -430,6 +450,7 @@ internal class NetworkPlaybackCache(
 
         private fun dispose() {
             try {
+                clearTransport()
                 if (directory.exists() && !directory.deleteRecursively()) throw IOException("Unable to remove playback snapshot")
             } finally {
                 release(this)

@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.playback.NetworkDataSourceFactory
 import elovaire.music.droidbeauty.app.data.playback.NetworkPlaybackCache
 import elovaire.music.droidbeauty.app.data.playback.VerifiedPlaybackSnapshotBuilder
+import elovaire.music.droidbeauty.app.data.playback.NetworkSnapshotRequiredException
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import elovaire.music.droidbeauty.app.data.library.db.OfflinePinEntity
@@ -169,13 +170,18 @@ class NetworkDataSourceReopenInstrumentedTest {
         val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { cache },
             snapshotCleanupScope = cleanupScope) { registry }
-        val dataSource = factory.createDataSource()
+        var dataSource = factory.createDataSource()
         try {
             sources.upsert(source)
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
             val uri = NetworkResourceUri.create(id, "song.mp3")
             dataSource.open(DataSpec(uri))
             dataSource.close()
+            val required = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(3).build())
+            }.cause as NetworkSnapshotRequiredException
+            assertTrue(factory.requestSnapshotRetry(required, uri))
+            dataSource = factory.createDataSource()
             dataSource.open(DataSpec(uri))
             assertEquals(3, dataSource.read(ByteArray(3), 0, 3))
             dataSource.close()
@@ -184,7 +190,7 @@ class NetworkDataSourceReopenInstrumentedTest {
             val tail = ByteArray(3)
             assertEquals(3, dataSource.read(tail, 0, 3))
             assertArrayEquals(bytes.copyOfRange(3, 6), tail)
-            assertEquals(2, requests)
+            assertEquals(3, requests)
             dataSource.close()
             assertEquals(0L, dataSource.open(DataSpec.Builder().setUri(uri).setPosition(6).build()))
             assertEquals(0, dataSource.read(ByteArray(1), 0, 0))
@@ -220,7 +226,7 @@ class NetworkDataSourceReopenInstrumentedTest {
         val credentials = NetworkCredentialStore(context)
         var requests = 0
         val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
-            val content = if (++requests == 1) byteArrayOf(1, 2, 3, 4) else byteArrayOf(1, 2, 9, 4)
+            val content = if (++requests <= 2) byteArrayOf(1, 2, 3, 4) else byteArrayOf(1, 2, 9, 4)
             object : HttpURLConnection(url) {
                 override fun connect() = Unit
                 override fun disconnect() = Unit
@@ -237,21 +243,137 @@ class NetworkDataSourceReopenInstrumentedTest {
         val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { cache },
             snapshotCleanupScope = cleanupScope) { registry }
-        val dataSource = factory.createDataSource()
+        var dataSource = factory.createDataSource()
         try {
             sources.upsert(source)
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            val uri = NetworkResourceUri.create(id, "song.mp3")
+            dataSource.open(DataSpec(uri))
+            assertEquals(2, dataSource.read(ByteArray(2), 0, 2))
+            dataSource.close()
+            val required = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(2).build())
+            }.cause as NetworkSnapshotRequiredException
+            assertTrue(factory.requestSnapshotRetry(required, uri))
+            dataSource = factory.createDataSource()
             val failure = assertThrows(DataSourceException::class.java) {
-                dataSource.open(DataSpec(NetworkResourceUri.create(id, "song.mp3")))
+                dataSource.open(DataSpec(uri))
             }
             assertEquals(RemoteIoFailureKind.Protocol, (failure.cause as NetworkRemoteIoException).kind)
-            assertEquals(2, requests)
+            assertEquals(3, requests)
         } finally {
             dataSource.close()
             factory.retainSnapshots(emptySet())
             cache.closeWhenIdle()
             cleanupScope.cancel()
             cacheDirectory.deleteRecursively()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
+    fun snapshotRetryCannotCrossAnAccountChange(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        var requests = 0
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            requests++
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_OK
+                override fun getContentLengthLong() = 4L
+                override fun getInputStream() = ByteArrayInputStream(byteArrayOf(1, 2, 3, 4))
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val cacheDirectory = File(context.cacheDir, "snapshot-account-$id")
+        val cache = NetworkPlaybackCache(context, 2L * 1024 * 1024, 0, cacheDirectory)
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { cache },
+            snapshotCleanupScope = cleanupScope) { registry }
+        var dataSource = factory.createDataSource()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "old"))
+            val uri = NetworkResourceUri.create(id, "song.mp3")
+            dataSource.open(DataSpec(uri))
+            assertEquals(2, dataSource.read(ByteArray(2), 0, 2))
+            dataSource.close()
+            val required = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(2).build())
+            }.cause as NetworkSnapshotRequiredException
+            assertTrue(factory.requestSnapshotRetry(required, uri))
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "new"))
+            dataSource = factory.createDataSource()
+            val failure = assertThrows(DataSourceException::class.java) { dataSource.open(DataSpec(uri)) }
+            assertEquals(RemoteIoFailureKind.SourceRemoved, (failure.cause as NetworkRemoteIoException).kind)
+            assertEquals("A changed account must not receive another request", 1, requests)
+        } finally {
+            dataSource.close()
+            factory.retainSnapshots(emptySet())
+            cache.closeWhenIdle()
+            cleanupScope.cancel()
+            cacheDirectory.deleteRecursively()
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
+    fun snapshotRetryFailsSafelyWhenDisposableCacheIsDisabled(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "", "user", "test-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        var requests = 0
+        val fs = WebDavNetworkFileSystem(connectionFactory = { url: URL ->
+            requests++
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_OK
+                override fun getContentLengthLong() = 4L
+                override fun getInputStream() = ByteArrayInputStream(byteArrayOf(1, 2, 3, 4))
+            }
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs),
+            applicationContext = context)
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val factory = NetworkDataSourceFactory(DefaultDataSource.Factory(context), cacheProvider = { null },
+            snapshotCleanupScope = cleanupScope) { registry }
+        var dataSource = factory.createDataSource()
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("user", "fixture"))
+            val uri = NetworkResourceUri.create(id, "song.mp3")
+            dataSource.open(DataSpec(uri))
+            assertEquals(2, dataSource.read(ByteArray(2), 0, 2))
+            dataSource.close()
+            val required = assertThrows(DataSourceException::class.java) {
+                dataSource.open(DataSpec.Builder().setUri(uri).setPosition(2).build())
+            }.cause as NetworkSnapshotRequiredException
+            assertTrue(factory.requestSnapshotRetry(required, uri))
+            dataSource = factory.createDataSource()
+            val failure = assertThrows(DataSourceException::class.java) { dataSource.open(DataSpec(uri)) }
+            assertEquals(RemoteIoFailureKind.Protocol, (failure.cause as NetworkRemoteIoException).kind)
+            assertEquals(2, requests)
+        } finally {
+            dataSource.close()
+            factory.retainSnapshots(emptySet())
+            cleanupScope.cancel()
             registry.release()
             sources.remove(id)
             credentials.remove(source.credentialKey)

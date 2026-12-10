@@ -254,7 +254,7 @@ internal class LibraryRepository internal constructor(
         if (!started.get() || released.get()) return
         if (_scanState.value.permissionGranted == granted) return
         permissionChangeVersion += 1L
-        invalidatePlaybackEvidence()
+        invalidatePlaybackEvidence(preserveNetworkScopes = true)
         _scanState.update { current ->
             current.copy(permissionGranted = granted, errorMessage = if (granted) current.errorMessage else null)
         }
@@ -948,9 +948,11 @@ internal class LibraryRepository internal constructor(
         invalidatePlaybackEvidence()
     }
 
-    private fun invalidatePlaybackEvidence() {
+    private fun invalidatePlaybackEvidence(preserveNetworkScopes: Boolean = false) {
         playbackProofVersion += 1L
-        snapshotPublisher.publishState(_contentState.value.copy(playbackEvidence = PlaybackLibraryEvidence()))
+        val current = _contentState.value
+        val scopes = if (preserveNetworkScopes) current.playbackEvidence.networkSourceScopes else emptyMap()
+        snapshotPublisher.publishState(current.copy(playbackEvidence = PlaybackLibraryEvidence(networkSourceScopes = scopes)))
     }
 
     private fun invalidateNetworkPlaybackEvidence(sourceIds: Set<String>) {
@@ -1156,7 +1158,7 @@ internal class LibraryRepository internal constructor(
         val canTargetAddedSafTrees = onlyAddingSafTrees && addedSafTreeIds.size == addedSelections.size
         val changed = scanner.setLibraryFolders(selections)
         if (!changed) return
-        invalidatePlaybackEvidence()
+        invalidatePlaybackEvidence(preserveNetworkScopes = true)
         if (_scanState.value.permissionGranted) {
             if (backgroundWorkPolicy.shouldKeepRecursiveLibraryObservers(permissionGranted = true)) {
                 observerController.ensureLibraryFolderObservers(forceRebuild = true)

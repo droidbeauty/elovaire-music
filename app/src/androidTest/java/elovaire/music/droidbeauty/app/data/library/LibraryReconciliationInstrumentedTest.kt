@@ -3,6 +3,8 @@ package elovaire.music.droidbeauty.app.data.library
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +51,10 @@ class LibraryReconciliationInstrumentedTest {
     fun sourceOnlyRefreshDoesNotClaimToHaveReconciledMediaStore() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val coordinator = LibraryScanCoordinator(
-            localScanner = MediaStoreScanner(context),
+            localScanner = MediaStoreScanner(context).apply {
+                val fixturePath = File(MediaFilePathResolver.defaultMusicDirectory(), "ElovaireTest-${UUID.randomUUID()}")
+                setLibraryFolders(listOf(LibraryFolderSelection(null, fixturePath.absolutePath, "Fixture")))
+            },
             safScanner = SafTreeLibraryScanner(context),
             networkScannerProvider = { error("No network source was selected") },
         )

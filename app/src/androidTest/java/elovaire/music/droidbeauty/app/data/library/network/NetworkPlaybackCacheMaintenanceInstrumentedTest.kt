@@ -206,6 +206,10 @@ class NetworkPlaybackCacheMaintenanceInstrumentedTest {
             runtime.beginSourceMutation("second").close()
             val shutdown = async(start = CoroutineStart.UNDISPATCHED) { runtime.closeWhenIdle() }
             assertFalse(shutdown.isCompleted)
+            // Keep the reader open until cancellation has stopped the cleanup job.
+            // Otherwise a completed cleanup can legitimately remove the marker.
+            runtime.awaitCleanup()
+            assertTrue(journal.read().containsKey("second"))
             second.close()
             second = null
             shutdown.await()

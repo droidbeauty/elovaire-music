@@ -1363,6 +1363,12 @@ internal class PlaybackManager internal constructor(
                     abandonAudioFocus()
                     isManualPausePending = false
                     isPauseTransitioningToStopped = false
+                } else if (!player.isPlaying && player.playWhenReady) {
+                    cancelPauseFade(resetVolume = false)
+                    isManualPausePending = false
+                    isPauseTransitioningToStopped = origin != PlaybackCommandOrigin.InApp
+                    player.pause()
+                    if (origin == PlaybackCommandOrigin.InApp) abandonAudioFocus()
                 } else if (origin != PlaybackCommandOrigin.InApp) {
                     isManualPausePending = false
                     isPauseTransitioningToStopped = true
@@ -1395,10 +1401,12 @@ internal class PlaybackManager internal constructor(
         if (command == PlaybackCommand.Play &&
             (origin == PlaybackCommandOrigin.InApp || origin == PlaybackCommandOrigin.ExternalController)
         ) {
+            val retrying = recoverySuppressedByPause || player.playbackState == Player.STATE_IDLE
             recoverySuppressedByPause = false
-            resetUnexpectedIdleRecoveryGuard()
+            resetUnexpectedIdleRecoveryGuard(cancelSnapshotWork = retrying)
         } else if (command == PlaybackCommand.Pause && origin != PlaybackCommandOrigin.AudioInterruption) {
             recoverySuppressedByPause = true
+            (dataSourceFactory as? NetworkDataSourceFactory)?.cancelPendingSnapshotWork()
         }
     }
 
@@ -2126,7 +2134,14 @@ internal class PlaybackManager internal constructor(
             return
         }
 
-        if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
+        if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
+            val required = player.playerError?.snapshotRequired()
+            if (required != null && !requestSnapshotRetry(required)) {
+                enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+                return
+            }
+            player.prepare()
+        }
         cancelPauseFade(resetVolume = false)
         updateSignalProcessingRequirements()
         refreshUsbAudioOutputState()
@@ -2366,7 +2381,8 @@ internal class PlaybackManager internal constructor(
 
     private fun performRecoveryAttempt(error: PlaybackException?, shouldAutoPlay: Boolean, fromStall: Boolean) {
         val sinkFailure = error?.audioSinkFailure()
-        if (error != null && sinkFailure == null && !error.isAutomaticallyRetryable()) {
+        val snapshotFailure = error?.snapshotRequired()
+        if (error != null && sinkFailure == null && snapshotFailure == null && !error.isAutomaticallyRetryable()) {
             enterSafeStoppedStateAfterRecoveryFailure(_state.value)
             return
         }
@@ -2375,7 +2391,11 @@ internal class PlaybackManager internal constructor(
             return
         }
         try {
-            if (sinkFailure != null) {
+            if (snapshotFailure != null) {
+                if (requestSnapshotRetry(snapshotFailure)) {
+                    recoverUnexpectedIdleState(shouldAutoPlay, fromStall)
+                } else enterSafeStoppedStateAfterRecoveryFailure(_state.value)
+            } else if (sinkFailure != null) {
                 if (!recoverFromAudioSinkError(sinkFailure)) enterSafeStoppedStateAfterRecoveryFailure(_state.value)
             } else {
                 recoverUnexpectedIdleState(shouldAutoPlay, fromStall)
@@ -2386,6 +2406,11 @@ internal class PlaybackManager internal constructor(
             logDebug("recovery operation failed: ${failure.javaClass.simpleName}")
             enterSafeStoppedStateAfterRecoveryFailure(_state.value)
         }
+    }
+
+    private fun requestSnapshotRetry(failure: NetworkSnapshotRequiredException): Boolean {
+        val factory = dataSourceFactory as? NetworkDataSourceFactory ?: return false
+        return factory.requestSnapshotRetry(failure, player.currentMediaItem?.localConfiguration?.uri)
     }
 
     private fun recoverUnexpectedIdleState(shouldAutoPlay: Boolean, fromStall: Boolean) {
@@ -2437,9 +2462,10 @@ internal class PlaybackManager internal constructor(
         recoveryConfirmationJob = null
     }
 
-    private fun resetUnexpectedIdleRecoveryGuard() {
+    private fun resetUnexpectedIdleRecoveryGuard(cancelSnapshotWork: Boolean = true) {
         recoveryGeneration += 1L
         cancelRecoveryJobs()
+        if (cancelSnapshotWork) (dataSourceFactory as? NetworkDataSourceFactory)?.cancelPendingSnapshotWork()
         unexpectedIdleRecoveryCount = 0
         recoveryExhausted = false
     }
@@ -2455,7 +2481,7 @@ internal class PlaybackManager internal constructor(
             delay(RECOVERY_CONFIRMATION_MS)
             if (isSameRecoveryTarget(currentPlayer, index, generation) && player.isPlaying &&
                 player.currentPosition >= position + RECOVERY_MIN_PROGRESS_MS
-            ) resetUnexpectedIdleRecoveryGuard()
+            ) resetUnexpectedIdleRecoveryGuard(cancelSnapshotWork = false)
         }
     }
 
@@ -2471,7 +2497,7 @@ internal class PlaybackManager internal constructor(
             val isReadyAndPaused = player.playbackState == Player.STATE_READY && !player.playWhenReady && player.playerError == null
             if (isSameRecoveryTarget(currentPlayer, index, generation) && isReadyAndPaused &&
                 kotlin.math.abs(player.currentPosition - position) <= RECOVERY_PAUSED_POSITION_TOLERANCE_MS
-            ) resetUnexpectedIdleRecoveryGuard()
+            ) resetUnexpectedIdleRecoveryGuard(cancelSnapshotWork = false)
         }
     }
 
