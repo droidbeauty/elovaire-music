@@ -131,7 +131,6 @@ internal data class CommonUiCopy(
     val dark: String,
     val system: String,
     val inYourLibrary: String,
-    val inTotal: String,
     val found: String,
     val refinedFooter: String,
 )

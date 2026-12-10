@@ -51,7 +51,7 @@ internal object PunjabiTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "ਗੀਤ ਪਸੰਦ ਕਰੋ"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "ਗੀਤ ਦੀ ਪਸੰਦ ਹਟਾਓ"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("ਸੂਚੀ", "ਸੰਖੇਪ ਸੂਚੀ", "ਗਰਿੱਡ", "ਸੰਘਣੀ ਗਰਿੱਡ")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ਟੈਗ ਸੋਧੋ", "ਐਲਬਮ ਨਹੀਂ ਮਿਲੀ", "ਐਲਬਮ ਦੇ ਟੈਗ", "ਐਲਬਮ ਦਾ ਸਿਰਲੇਖ", "ਐਲਬਮ ਕਲਾਕਾਰ", "ਰਿਲੀਜ਼ ਦਾ ਸਾਲ", "ਸ਼ੈਲੀ", "ਕਵਰ ਬਦਲੋ", "ਨਵਾਂ ਐਲਬਮ ਕਵਰ ਚੁਣਨ ਲਈ ਦਬਾਓ", "ਗੀਤ", "ਟ੍ਰੈਕ", "ਗੀਤ ਦਾ ਸਿਰਲੇਖ", "ਗੀਤ ਦਾ ਕਲਾਕਾਰ", "ਟ੍ਰੈਕ ਨੰਬਰ", "ਡਿਸਕ ਨੰਬਰ")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ਟੈਗ ਸੋਧੋ", "ਐਲਬਮ ਨਹੀਂ ਮਿਲੀ", "ਐਲਬਮ ਦੇ ਟੈਗ", "ਐਲਬਮ ਦਾ ਸਿਰਲੇਖ", "ਐਲਬਮ ਕਲਾਕਾਰ", "ਰਿਲੀਜ਼ ਦਾ ਸਾਲ", "ਸ਼ੈਲੀ", "ਨਵਾਂ ਐਲਬਮ ਕਵਰ ਚੁਣਨ ਲਈ ਦਬਾਓ", "ਗੀਤ", "ਟ੍ਰੈਕ", "ਗੀਤ ਦਾ ਸਿਰਲੇਖ", "ਗੀਤ ਦਾ ਕਲਾਕਾਰ", "ਟ੍ਰੈਕ ਨੰਬਰ", "ਡਿਸਕ ਨੰਬਰ")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("ਕਲਾਕਾਰ ਦੀ ਜਾਣਕਾਰੀ", "ਡਿਸਕੋਗ੍ਰਾਫੀ", "ਡਿਸਕੋਗ੍ਰਾਫੀ ਲੋਡ ਹੋ ਰਹੀ ਹੈ…", "ਡਿਸਕੋਗ੍ਰਾਫੀ ਉਪਲਬਧ ਨਹੀਂ", "ਰਿਲੀਜ਼ ਦੀ ਮਿਤੀ")
     const val artistInfo_closeArtistInfoLabel_1 = "ਕਲਾਕਾਰ ਦੀ ਜਾਣਕਾਰੀ ਬੰਦ ਕਰੋ"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("ਆਡੀਓ ਕਿਤਾਬ ਦੇ ਟੈਗ ਸੋਧੋ", "ਆਡੀਓ ਕਿਤਾਬ ਨਹੀਂ ਮਿਲੀ", "ਕਿਤਾਬ ਦੀ ਜਾਣਕਾਰੀ", "ਕਿਤਾਬ ਦਾ ਸਿਰਲੇਖ", "ਲੇਖਕ", "ਵੇਰਵਾ", "ਰਿਲੀਜ਼ ਦਾ ਸਾਲ", "ਸ਼ੈਲੀ", "ਕਵਰ ਬਦਲਣ ਲਈ ਇਸ ਨੂੰ ਦਬਾਓ", "ਭਾਗ", "ਭਾਗ ਦਾ ਸਿਰਲੇਖ", "ਭਾਗ ਦਾ ਕਲਾਕਾਰ", "ਭਾਗ ਨੰਬਰ", "ਡਿਸਕ ਨੰਬਰ", "ਸੰਭਾਲੋ")
@@ -91,7 +91,7 @@ internal object PunjabiTranslations {
     const val library_albumName_1 = "ਐਲਬਮ"
     const val library_artistName_1 = "ਕਲਾਕਾਰ"
     const val library_autoUpdatingLabel_1 = "ਆਪਣੇ ਆਪ ਅੱਪਡੇਟ ਹੁੰਦਾ ਹੈ"
-    val library_commonUiCopy_1 get() = CommonUiCopy("ਮੁੱਖ ਪੰਨਾ", "ਲਾਇਬ੍ਰੇਰੀ", "ਪਲੇਲਿਸਟਾਂ", "ਖੋਜੋ", "ਜੀ ਆਇਆਂ ਨੂੰ", "ਗੀਤ", "ਐਲਬਮਾਂ", "ਕਲਾਕਾਰ", "ਸ਼ੈਲੀਆਂ", "ਹਲਕਾ", "ਗੂੜ੍ਹਾ", "ਸਿਸਟਮ", "ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ", "ਕੁੱਲ", "ਮਿਲੇ", "ਤੁਹਾਡਾ ਸੰਗੀਤ, ਇੱਕ ਖੂਬਸੂਰਤ ਅਨੁਭਵ ਵਿੱਚ")
+    val library_commonUiCopy_1 get() = CommonUiCopy("ਮੁੱਖ ਪੰਨਾ", "ਲਾਇਬ੍ਰੇਰੀ", "ਪਲੇਲਿਸਟਾਂ", "ਖੋਜੋ", "ਜੀ ਆਇਆਂ ਨੂੰ", "ਗੀਤ", "ਐਲਬਮਾਂ", "ਕਲਾਕਾਰ", "ਸ਼ੈਲੀਆਂ", "ਹਲਕਾ", "ਗੂੜ੍ਹਾ", "ਸਿਸਟਮ", "ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ", "ਮਿਲੇ", "ਤੁਹਾਡਾ ਸੰਗੀਤ, ਇੱਕ ਖੂਬਸੂਰਤ ਅਨੁਭਵ ਵਿੱਚ")
     const val library_dateAddedName_1 = "ਜੋੜਨ ਦੀ ਮਿਤੀ"
     const val library_durationName_1 = "ਮਿਆਦ"
     const val library_genreName_1 = "ਸ਼ੈਲੀ"
@@ -190,7 +190,7 @@ internal object PunjabiTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("ਫੇਡ ਦੀ ਮਿਆਦ", "ਗੀਤਾਂ ਦੇ ਬਦਲਣ ਵੇਲੇ ਇਕੱਠੇ ਚੱਲਣ ਦੀ ਮਿਆਦ ਤੈਅ ਕਰਦਾ ਹੈ", "ਚੁੱਪ ਦੀ ਪਛਾਣ", "ਗੀਤ ਦਾ ਅੰਤ ਲੱਭਣ ਵੇਲੇ ਅਣਡਿੱਠੀ ਕੀਤੀ ਚੁੱਪ ਤੈਅ ਕਰਦਾ ਹੈ")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("ਸਕੈਨ ਹੋ ਰਿਹਾ ਹੈ", "ਮੁਕੰਮਲ")
     val settings_playlistManagementCopy_1 get() = listOf("ਆਯਾਤ ਕਰੋ", "ਸਭ ਨਿਰਯਾਤ ਕਰੋ", "ਤੁਹਾਡੇ ਕੋਲ ਕੋਈ ਪਲੇਲਿਸਟ ਨਹੀਂ ਹੈ", "ਨਿਰਯਾਤ ਕਰਨ ਲਈ ਘੱਟੋ-ਘੱਟ ਇੱਕ ਪਲੇਲਿਸਟ ਬਣਾਓ", "ਨਿਰਯਾਤ ਕਰੋ")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("ਸੈਟਿੰਗਾਂ", "ਦਿੱਖ", "ਥੀਮ", "ਲਿਖਤ ਦਾ ਆਕਾਰ", "ਭਾਸ਼ਾ", "ਮੌਜੂਦਾ ਭਾਸ਼ਾ: ${language.nativeName}", "ਆਵਾਜ਼", "ਬਾਸ ਵਧਾਓ", "ਵਿਸਤਾਰ", "ਇਕੁਆਲਾਈਜ਼ਰ", "ਹੋਰ ਸੈਟਿੰਗਾਂ", "ਲਾਇਬ੍ਰੇਰੀ ਸਕੈਨ ਕਰੋ", "ਨਵਾਂ ਮੀਡੀਆ ਲੱਭਣ ਲਈ ਸੂਚੀ ਤਾਜ਼ਾ ਕਰੋ", "ਸਕੈਨ ਕਰੋ", "ਤਬਦੀਲੀਆਂ", "ਸੰਗੀਤ ਅਤੇ ਵਧੀਆ ਡਿਜ਼ਾਈਨ ਦੇ ਪਿਆਰ ਨਾਲ ਬਣਾਇਆ")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("ਸੈਟਿੰਗਾਂ", "ਦਿੱਖ", "ਥੀਮ", "ਲਿਖਤ ਦਾ ਆਕਾਰ", "ਭਾਸ਼ਾ", "ਮੌਜੂਦਾ ਭਾਸ਼ਾ: ${language.nativeName}", "ਆਵਾਜ਼", "ਬਾਸ ਵਧਾਓ", "ਵਿਸਤਾਰ", "ਇਕੁਆਲਾਈਜ਼ਰ", "ਹੋਰ ਸੈਟਿੰਗਾਂ", "ਲਾਇਬ੍ਰੇਰੀ ਸਕੈਨ ਕਰੋ", "ਨਵਾਂ ਮੀਡੀਆ ਲੱਭਣ ਲਈ ਸੂਚੀ ਤਾਜ਼ਾ ਕਰੋ", "ਸਕੈਨ ਕਰੋ", "ਤਬਦੀਲੀਆਂ")
     const val settings_volumeNormalizationSubtitle_1 = "ਜਦੋਂ ਫਾਈਲ ਦਾ ਮੈਟਾਡੇਟਾ ਸਮਰਥਨ ਕਰਦਾ ਹੈ ਤਾਂ ਗੀਤਾਂ ਦੀ ਆਵਾਜ਼ ਦਾ ਫ਼ਰਕ ਘਟਾਉਂਦਾ ਹੈ"
     const val settings_volumeNormalizationTitle_1 = "ਆਵਾਜ਼ ਦਾ ਪੱਧਰ ਇਕਸਾਰ ਕਰੋ"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("ਕਰਾਸਫੇਡ", "ਗੀਤਾਂ ਵਿਚਕਾਰ ਤਬਦੀਲੀ ਸੈੱਟ ਕਰੋ", "ਪਲੇਲਿਸਟਾਂ ਦਾ ਪ੍ਰਬੰਧ", "ਪਲੇਲਿਸਟਾਂ ਆਯਾਤ ਅਤੇ ਨਿਰਯਾਤ ਕਰੋ", "ਆਨਲਾਈਨ ਗੀਤਾਂ ਦੇ ਬੋਲ", "LRCLIB ਤੋਂ ਬੋਲ ਪ੍ਰਾਪਤ ਕਰੋ", "ਅੱਪਡੇਟ ਦੇਖੋ", "ਜਾਂਚੋ ਕਿ ਨਵਾਂ ਵਰਜਨ ਉਪਲਬਧ ਹੈ ਜਾਂ ਨਹੀਂ")

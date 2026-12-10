@@ -117,10 +117,6 @@ internal class AppBackgroundWorkPolicy(
         }
     }
 
-    fun shouldStartLyricsPrefetch(): Boolean {
-        return canStart(AppWorkKind.ForegroundOnlyUiWork)
-    }
-
     fun setOptionalStartupSuppressed(suppressed: Boolean) {
         optionalStartupSuppressed.set(suppressed)
     }

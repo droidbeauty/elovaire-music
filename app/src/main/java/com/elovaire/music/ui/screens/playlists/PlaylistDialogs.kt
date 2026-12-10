@@ -86,14 +86,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.chrisbanes.haze.HazeState
 import elovaire.music.droidbeauty.app.R
-import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
-import elovaire.music.droidbeauty.app.ui.i18n.localizedAlbumTitle
 import elovaire.music.droidbeauty.app.ui.i18n.localizedPlaylistCreateError
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.formatCountLabel
@@ -702,28 +700,6 @@ internal fun PlaylistNameInputField(
             focusedPlaceholderColor = contentColor.copy(alpha = 0.44f),
             unfocusedPlaceholderColor = contentColor.copy(alpha = 0.44f),
         ),
-    )
-}
-
-@Composable
-internal fun AddAlbumToPlaylistDialog(
-    album: Album,
-    playlists: List<Playlist>,
-    playlistSongsById: Map<Long, Song>,
-    onDismiss: () -> Unit,
-    onPlaylistSelected: (Long, Album) -> PlaylistMutationRequest,
-    onCreatePlaylist: PlaylistCreateAction,
-) {
-    val language = LocalAppLanguage.current
-    PlaylistSelectionDialog(
-        visible = true,
-        title = uiPhrase(language, UiPhrase.AddToPlaylist),
-        subtitle = localizedAlbumTitle(album.title, language),
-        playlists = playlists,
-        playlistSongsById = playlistSongsById,
-        onDismiss = onDismiss,
-        onPlaylistSelected = { playlistId -> onPlaylistSelected(playlistId, album).await() },
-        onCreatePlaylist = onCreatePlaylist,
     )
 }
 

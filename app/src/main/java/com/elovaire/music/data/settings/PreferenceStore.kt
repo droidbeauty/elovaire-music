@@ -148,7 +148,6 @@ class PreferenceStore internal constructor(
     ) { changes -> checkpointBootSettings(*changes) }
 
     private val _playbackVolume = MutableStateFlow(preferences.loadPlaybackVolume())
-    val playbackVolume: StateFlow<Float> = _playbackVolume.asStateFlow()
 
     private val _audiobookPlaybackSpeed = MutableStateFlow(preferences.loadAudiobookPlaybackSpeed())
     override val audiobookPlaybackSpeed: StateFlow<Float> = _audiobookPlaybackSpeed.asStateFlow()

@@ -97,27 +97,6 @@ internal data class TrackMatchResolution(
     val song: Song? = null,
 )
 
-internal enum class MediaSourceAvailability {
-    Available,
-    Unavailable,
-    Unknown,
-}
-
-internal data class MediaSource(
-    val identity: MediaSourceIdentity,
-    val uri: Uri,
-    val revision: MediaRevision,
-    val availability: MediaSourceAvailability = MediaSourceAvailability.Unknown,
-)
-
-/** A logical track keeps user-facing identity stable while its physical locator can change. */
-internal data class LogicalTrack(
-    val id: LogicalTrackId,
-    val canonicalSong: Song,
-    val preferredSource: MediaSource,
-    val sources: List<MediaSource>,
-)
-
 internal object MediaIdentityResolver {
     fun mediaStore(volumeName: String?, mediaId: Long?): MediaSourceIdentity.MediaStoreItem? {
         val volume = volumeName.normalizedIdentityPart() ?: return null
@@ -287,22 +266,6 @@ internal object MediaIdentityResolver {
         score >= STRONG_TRACK_MATCH_SCORE -> TrackMatchConfidence.Strong
         score >= PROBABLE_TRACK_MATCH_SCORE -> TrackMatchConfidence.Probable
         else -> TrackMatchConfidence.NoMatch
-    }
-
-    fun source(
-        song: Song,
-        sizeBytes: Long? = null,
-        providerGeneration: Long? = null,
-        availability: MediaSourceAvailability = MediaSourceAvailability.Unknown,
-    ): MediaSource? {
-        return resolve(song)?.let { identity ->
-            MediaSource(
-                identity = identity,
-                uri = song.uri,
-                revision = revision(song, sizeBytes, providerGeneration),
-                availability = availability,
-            )
-        }
     }
 
     fun stableKey(song: Song): String {

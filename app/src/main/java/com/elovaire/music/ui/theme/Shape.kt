@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.dp
 
 @Immutable
 object ElovaireRadii {
-    val topBar: Dp = 0.dp
     val dock: Dp = 20.dp
     val module: Dp = 14.dp
     val card: Dp = 14.dp

@@ -393,17 +393,6 @@ internal object AudiobookDescriptionMatcher {
     )
 }
 
-internal fun parseGoogleBooksDescription(body: String, book: Audiobook): String? {
-    val metadata = AudiobookLookupMetadata(
-        title = book.title.trim(),
-        author = book.author.trim().takeIf(String::isMeaningfulBookAuthor),
-        releaseYear = book.uniqueReleaseYear(),
-    )
-    return AudiobookDescriptionMatcher
-        .select(metadata, parseGoogleBooksCandidates(body))
-        ?.description
-}
-
 private fun Audiobook.uniqueReleaseYear(): Int? = parts.asSequence()
     .mapNotNull { it.song.releaseYear }
     .distinct()

@@ -51,7 +51,7 @@ internal object NorwegianTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Legg sangen til i favoritter"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Fjern sangen fra favoritter"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Liste", "Kompakt liste", "Rutenett", "Tett rutenett")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Rediger tagger", "Albumet ble ikke funnet", "Albumtagger", "Albumtittel", "Albumartist", "Utgivelsesår", "Sjanger", "Endre omslag", "Trykk for å velge et nytt albumomslag", "Sanger", "Spor", "Sangtittel", "Sangens artist", "Spornummer", "Platenummer")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Rediger tagger", "Albumet ble ikke funnet", "Albumtagger", "Albumtittel", "Albumartist", "Utgivelsesår", "Sjanger", "Trykk for å velge et nytt albumomslag", "Sanger", "Spor", "Sangtittel", "Sangens artist", "Spornummer", "Platenummer")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artistinformasjon", "Diskografi", "Laster inn diskografi…", "Diskografi er ikke tilgjengelig", "Utgivelsesdato")
     const val artistInfo_closeArtistInfoLabel_1 = "Lukk artistinformasjon"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Rediger lydbok", "Lydboken ble ikke funnet", "Bokinformasjon", "Boktittel", "Forfatter", "Beskrivelse", "Utgivelsesår", "Sjanger", "Trykk på omslaget for å endre det", "Deler", "Delens tittel", "Delens artist", "Delnummer", "Platenummer", "Lagre")
@@ -107,7 +107,7 @@ internal object NorwegianTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Oppdateres automatisk"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Hjem", "Bibliotek", "Spillelister", "Søk", "Velkommen", "Sanger", "Album", "Artister", "Sjangre", "Lys", "Mørk", "System", "i biblioteket ditt", "totalt", "funnet", "Musikken din, raffinert til en elegant opplevelse")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Hjem", "Bibliotek", "Spillelister", "Søk", "Velkommen", "Sanger", "Album", "Artister", "Sjangre", "Lys", "Mørk", "System", "i biblioteket ditt", "funnet", "Musikken din, raffinert til en elegant opplevelse")
     const val library_dateAddedName_1 = "dato lagt til"
     const val library_durationName_1 = "varighet"
     const val library_genreName_1 = "sjanger"
@@ -201,7 +201,7 @@ internal object NorwegianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kryssfade-lengde", "Bestemmer hvor lenge sanger overlapper under overgangen", "Stillhetsregistrering", "Bestemmer hvor mye stillhet som ignoreres når slutten av sangen finnes")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skanner", "Ferdig")
     val settings_playlistManagementCopy_1 get() = listOf("Importer", "Eksporter alle", "Du har ingen spillelister", "Opprett minst én spilleliste for å kunne eksportere den", "Eksporter")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Innstillinger", "Utseende", "Tema", "Tekststørrelse", "Språk", "Brukes nå: ${language.nativeName}", "Lyd", "Bassforsterkning", "Romfølelse", "Equalizer", "Andre innstillinger", "Skann bibliotek", "Oppdaterer indeksen for nye medier", "Skann", "Endringslogg", "Designet med lidenskap for musikk og flott design")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Innstillinger", "Utseende", "Tema", "Tekststørrelse", "Språk", "Brukes nå: ${language.nativeName}", "Lyd", "Bassforsterkning", "Romfølelse", "Equalizer", "Andre innstillinger", "Skann bibliotek", "Oppdaterer indeksen for nye medier", "Skann", "Endringslogg")
     const val settings_volumeNormalizationSubtitle_1 = "Reduserer lydstyrkeforskjeller mellom sanger når filmetadata støtter det"
     const val settings_volumeNormalizationTitle_1 = "Volumnormalisering"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Kryssfade", "Juster overgangen mellom sanger", "Administrer spillelister", "Importer og eksporter spillelistene dine", "Sangtekster på nett", "Hent sangtekster fra LRCLIB", "Se etter oppdateringer", "Sjekk om en nyere versjon er tilgjengelig")

@@ -69,16 +69,3 @@ internal class MediaMutationRuntime : Closeable {
         var references: Int = 0
     }
 }
-
-/** Compatibility facade for isolated callers that have not joined the app composition graph. */
-@Deprecated("Use an app-scoped MediaMutationRuntime")
-internal object MediaMutationCoordinator {
-    private val runtime = MediaMutationRuntime()
-
-    suspend fun <T> withTarget(uri: Uri, block: suspend () -> T): T = runtime.withTarget(uri, block)
-
-    suspend fun <T> withTargets(uris: Collection<Uri>, block: suspend () -> T): T =
-        runtime.withTargets(uris, block)
-
-    internal fun activeTargetLockCount(): Int = runtime.activeTargetLockCount()
-}

@@ -29,8 +29,6 @@ internal data class EqBandUiState(
     val frequencyHz: Int,
     val label: String,
     val gainDb: Float,
-    val minGainDb: Float = EqValuePolicy.MIN_GAIN_DB,
-    val maxGainDb: Float = EqValuePolicy.MAX_GAIN_DB,
 )
 
 @Immutable

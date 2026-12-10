@@ -136,18 +136,6 @@ internal class PersistenceMaintenance(
         )
     }
 
-    suspend fun recoverAndPrune(): DatabaseHealth {
-        if (!recoverCritical()) {
-            return DatabaseHealth(
-                foreignKeysValid = false,
-                orphanCount = -1,
-                recoveryRequired = true,
-                status = PersistenceHealthStatus.FatalStorageFailure,
-                physicalIntegrityValid = false,
-            )
-        }
-        return checkAndPrune()
-    }
 }
 
 internal suspend fun recoverMutationBatches(

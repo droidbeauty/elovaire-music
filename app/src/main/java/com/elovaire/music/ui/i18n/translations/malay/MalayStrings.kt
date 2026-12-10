@@ -51,7 +51,7 @@ internal object MalayTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Sukai lagu"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Batalkan suka lagu"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Senarai", "Senarai padat", "Grid", "Grid rapat")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edit tag", "Album tidak ditemui", "Tag album", "Tajuk album", "Artis album", "Tahun keluaran", "Genre", "Tukar kulit", "Ketik untuk memilih karya seni album baharu", "Lagu", "Runut", "Tajuk lagu", "Artis lagu", "Nombor runut", "Nombor cakera")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edit tag", "Album tidak ditemui", "Tag album", "Tajuk album", "Artis album", "Tahun keluaran", "Genre", "Ketik untuk memilih karya seni album baharu", "Lagu", "Runut", "Tajuk lagu", "Artis lagu", "Nombor runut", "Nombor cakera")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Maklumat artis", "Diskografi", "Memuatkan diskografi…", "Diskografi tidak tersedia", "Tarikh keluaran")
     const val artistInfo_closeArtistInfoLabel_1 = "Tutup maklumat artis"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Edit tag audiobook", "Buku audio tidak ditemui", "Maklumat buku", "Tajuk buku", "Pengarang", "Penerangan", "Tahun keluaran", "Genre", "Ketik kulit untuk menukar", "Bahagian", "Tajuk bahagian", "Pengarang bahagian", "Nombor bahagian", "Nombor cakera", "Simpan")
@@ -135,7 +135,7 @@ internal object MalayTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artis"
     const val library_autoUpdatingLabel_1 = "Dikemas kini automatik"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Laman utama", "Pustaka", "Senarai main", "Cari", "Selamat datang", "Lagu", "Album", "Artis", "Genre", "Cerah", "Gelap", "Sistem", "dalam pustaka anda", "jumlah", "ditemui", "Muzik anda, diperhalus menjadi pengalaman yang elegan")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Laman utama", "Pustaka", "Senarai main", "Cari", "Selamat datang", "Lagu", "Album", "Artis", "Genre", "Cerah", "Gelap", "Sistem", "dalam pustaka anda", "ditemui", "Muzik anda, diperhalus menjadi pengalaman yang elegan")
     const val library_dateAddedName_1 = "tarikh ditambah"
     const val library_durationName_1 = "tempoh"
     const val library_genreName_1 = "genre"
@@ -229,7 +229,7 @@ internal object MalayTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Tempoh crossfade", "Menentukan berapa lama lagu bertindih semasa peralihan", "Pengesanan senyap", "Menentukan jumlah senyap yang diabaikan ketika mencari penghujung lagu")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Mengimbas", "Selesai")
     val settings_playlistManagementCopy_1 get() = listOf("Import", "Eksport semua", "Anda tiada senarai main", "Cipta sekurang-kurangnya satu senarai main untuk mengeksportnya", "Eksport")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Tetapan", "Penampilan", "Tema", "Saiz teks", "Bahasa", "Sedang digunakan: ${language.nativeName}", "Bunyi", "Penguat bass", "Keluasan", "Penyama", "Tetapan lain", "Imbas pustaka", "Segarkan pengindeksan untuk media baharu", "Imbas", "Log perubahan", "Direka dengan semangat terhadap muzik dan reka bentuk yang hebat")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Tetapan", "Penampilan", "Tema", "Saiz teks", "Bahasa", "Sedang digunakan: ${language.nativeName}", "Bunyi", "Penguat bass", "Keluasan", "Penyama", "Tetapan lain", "Imbas pustaka", "Segarkan pengindeksan untuk media baharu", "Imbas", "Log perubahan")
     const val settings_volumeNormalizationSubtitle_1 = "Mengurangkan perbezaan kelantangan antara lagu apabila metadata fail menyokongnya"
     const val settings_volumeNormalizationTitle_1 = "Penormalan kelantangan"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Laraskan peralihan antara lagu", "Urus senarai main", "Import dan eksport senarai main anda", "Lirik dalam talian", "Dapatkan lirik daripada LRCLIB", "Semak kemas kini", "Semak sama ada versi yang lebih baharu tersedia")

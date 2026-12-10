@@ -104,7 +104,6 @@ internal object ScannerDebugLogger {
         private var mediaStoreGenreLookups = 0
         private var safIncluded = 0
         private var duplicateSafSongs = 0
-        private var finalSongs = 0
         private val excludedByReason = linkedMapOf<String, Int>()
 
         fun recordProjection(kind: String) {
@@ -165,20 +164,6 @@ internal object ScannerDebugLogger {
         fun recordMediaStoreExclude(reason: String) {
             if (!enabled) return
             excludedByReason[reason] = (excludedByReason[reason] ?: 0) + 1
-        }
-
-        fun recordSafIncluded(count: Int) {
-            if (enabled) safIncluded = count
-        }
-
-        fun recordMerge(
-            mediaStoreSongCount: Int,
-            safSongCount: Int,
-            mergedSongCount: Int,
-        ) {
-            if (!enabled) return
-            duplicateSafSongs = (mediaStoreSongCount + safSongCount - mergedSongCount).coerceAtLeast(0)
-            finalSongs = mergedSongCount
         }
 
         fun logSummary(finalSongCount: Int) {

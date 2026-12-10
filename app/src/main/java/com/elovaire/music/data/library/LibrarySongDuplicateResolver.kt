@@ -1,7 +1,5 @@
 package elovaire.music.droidbeauty.app.data.library
 
-import android.net.Uri
-import android.provider.DocumentsContract
 import elovaire.music.droidbeauty.app.domain.model.Song
 
 /** Resolves duplicate scan results while preserving MediaStore as the preferred source. */
@@ -88,10 +86,6 @@ internal object LibrarySongDuplicateResolver {
         return mergeMediaStoreAndSafSongs(mediaStoreSongs, safSongs)
     }
 
-    internal fun strongKeys(song: Song): Set<String> = buildSet {
-        addStrongKeys(song, this)
-    }
-
     private fun addStrongKeys(song: Song, keys: MutableSet<String>) {
         keys += MediaIdentityResolver.stableKey(song)
         normalizedRealPath(song.libraryPath)?.let { keys += "path:$it" }
@@ -113,12 +107,6 @@ internal object LibrarySongDuplicateResolver {
             return null
         }
         return value
-    }
-
-    internal fun safDocumentIdentity(uri: Uri): String? {
-        if (uri.scheme != "content") return null
-        val documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
-        return MediaIdentityResolver.safDocument(uri.authority, documentId)?.stableKey
     }
 
     internal fun documentIdentity(

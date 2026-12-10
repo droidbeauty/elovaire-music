@@ -232,18 +232,9 @@ internal class UsbDacHardwareVolumeManager(
         }
     }
 
-    fun isHardwareVolumeSupported(): Boolean {
-        return status.value.state == UsbDacHardwareVolumeState.HardwareVolumeSupported ||
-            status.value.state == UsbDacHardwareVolumeState.HardwareVolumeActive
-    }
-
     fun shouldOwnVolumeControls(): Boolean = status.value.shouldOwnVolumeControls
 
     fun shouldBypassSoftwareVolume(): Boolean = status.value.shouldBypassSoftwareVolume
-
-    fun currentHardwareVolume(): Float? = status.value.currentNormalizedVolume
-
-    fun hardwareVolumeRange(): UsbDacHardwareVolumeRange? = status.value.range
 
     fun setHardwareVolume(normalizedValue: Float): Boolean {
         if (released || !usbHostSupported) return false
@@ -271,24 +262,6 @@ internal class UsbDacHardwareVolumeManager(
             normalizedValue = normalizedValue,
         )
         return true
-    }
-
-    fun increaseHardwareVolume(): Boolean {
-        val current = pendingRequestedVolume ?: status.value.currentNormalizedVolume ?: return false
-        val step = currentHardwareStepNormalized() ?: DEFAULT_NORMALIZED_STEP
-        return setHardwareVolume((current + step).coerceIn(0f, 1f))
-    }
-
-    fun decreaseHardwareVolume(): Boolean {
-        val current = pendingRequestedVolume ?: status.value.currentNormalizedVolume ?: return false
-        val step = currentHardwareStepNormalized() ?: DEFAULT_NORMALIZED_STEP
-        return setHardwareVolume((current - step).coerceIn(0f, 1f))
-    }
-
-    private fun currentHardwareStepNormalized(): Float? {
-        val range = currentCapability?.range ?: return null
-        val span = (range.maxRaw - range.minRaw).coerceAtLeast(1)
-        return (range.stepRaw.coerceAtLeast(1).toFloat() / span.toFloat()).coerceIn(0.001f, 1f)
     }
 
     private fun inspectCurrentUsbDevice(
@@ -749,7 +722,6 @@ internal class UsbDacHardwareVolumeManager(
         const val REQUEST_TYPE_CLASS_INTERFACE_OUT = 0x21
         const val REQUEST_TYPE_CLASS_INTERFACE_IN = 0xA1
         const val USB_CONTROL_TIMEOUT_MS = 1_000
-        const val DEFAULT_NORMALIZED_STEP = 0.05f
     }
 }
 

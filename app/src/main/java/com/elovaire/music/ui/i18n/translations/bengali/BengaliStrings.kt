@@ -53,7 +53,7 @@ internal object BengaliTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "গানটি পছন্দ করুন"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "গানটির পছন্দ সরান"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("তালিকা", "সংক্ষিপ্ত তালিকা", "গ্রিড", "ঘন গ্রিড")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ট্যাগ সম্পাদনা", "অ্যালবাম পাওয়া যায়নি", "অ্যালবাম ট্যাগ", "অ্যালবামের শিরোনাম", "অ্যালবাম শিল্পী", "প্রকাশের বছর", "ধরন", "কভার বদলান", "নতুন অ্যালবাম আর্ট বেছে নিতে ট্যাপ করুন", "গান", "ট্র্যাক", "গানের শিরোনাম", "গানের শিল্পী", "ট্র্যাক নম্বর", "ডিস্ক নম্বর")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ট্যাগ সম্পাদনা", "অ্যালবাম পাওয়া যায়নি", "অ্যালবাম ট্যাগ", "অ্যালবামের শিরোনাম", "অ্যালবাম শিল্পী", "প্রকাশের বছর", "ধরন", "নতুন অ্যালবাম আর্ট বেছে নিতে ট্যাপ করুন", "গান", "ট্র্যাক", "গানের শিরোনাম", "গানের শিল্পী", "ট্র্যাক নম্বর", "ডিস্ক নম্বর")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("শিল্পীর তথ্য", "ডিসকোগ্রাফি", "ডিসকোগ্রাফি লোড হচ্ছে…", "ডিসকোগ্রাফি পাওয়া যায়নি", "প্রকাশের তারিখ")
     const val artistInfo_closeArtistInfoLabel_1 = "শিল্পীর তথ্য বন্ধ করুন"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("অডিওবুক ট্যাগ সম্পাদনা", "অডিওবুক পাওয়া যায়নি", "বইয়ের তথ্য", "বইয়ের শিরোনাম", "লেখক", "বিবরণ", "প্রকাশের বছর", "ধরন", "পরিবর্তন করতে কভারে ট্যাপ করুন", "অংশ", "অংশের শিরোনাম", "অংশের লেখক", "অংশের নম্বর", "ডিস্ক নম্বর", "সংরক্ষণ করুন")
@@ -137,7 +137,7 @@ internal object BengaliTranslations {
     const val library_albumName_1 = "অ্যালবাম"
     const val library_artistName_1 = "শিল্পী"
     const val library_autoUpdatingLabel_1 = "স্বয়ংক্রিয়ভাবে আপডেট হয়"
-    val library_commonUiCopy_1 get() = CommonUiCopy("হোম", "লাইব্রেরি", "প্লেলিস্ট", "সার্চ", "স্বাগতম", "গান", "অ্যালবাম", "শিল্পী", "ধরন", "হালকা", "গাঢ়", "সিস্টেম", "আপনার লাইব্রেরিতে", "মোট", "পাওয়া গেছে", "আপনার সঙ্গীত, একে পরিণত করা হয়েছে এক মার্জিত অভিজ্ঞতায়")
+    val library_commonUiCopy_1 get() = CommonUiCopy("হোম", "লাইব্রেরি", "প্লেলিস্ট", "সার্চ", "স্বাগতম", "গান", "অ্যালবাম", "শিল্পী", "ধরন", "হালকা", "গাঢ়", "সিস্টেম", "আপনার লাইব্রেরিতে", "পাওয়া গেছে", "আপনার সঙ্গীত, একে পরিণত করা হয়েছে এক মার্জিত অভিজ্ঞতায়")
     const val library_dateAddedName_1 = "যোগ করার তারিখ"
     const val library_durationName_1 = "সময়কাল"
     const val library_genreName_1 = "ধরন"
@@ -236,7 +236,7 @@ internal object BengaliTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("ক্রসফেডের দৈর্ঘ্য", "ট্রানজিশনের সময় গানগুলো কতক্ষণ একসঙ্গে বাজবে তা নিয়ন্ত্রণ করে", "নীরবতা শনাক্তকরণ", "গানের শেষ খোঁজার সময় কতটা নীরবতা উপেক্ষা করা হবে তা নির্ধারণ করে")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("স্ক্যান চলছে", "সম্পন্ন")
     val settings_playlistManagementCopy_1 get() = listOf("ইমপোর্ট", "সব এক্সপোর্ট করুন", "আপনার কোনো প্লেলিস্ট নেই", "এক্সপোর্ট করতে অন্তত একটি প্লেলিস্ট তৈরি করুন", "এক্সপোর্ট")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("সেটিংস", "চেহারা", "থিম", "টেক্সটের আকার", "ভাষা", "বর্তমানে ব্যবহৃত: ${language.nativeName}", "শব্দ", "বেস বুস্ট", "স্পেসিয়াসনেস", "ইকুয়ালাইজার", "অন্যান্য সেটিংস", "লাইব্রেরি স্ক্যান করুন", "নতুন মিডিয়ার জন্য ইনডেক্স রিফ্রেশ করে", "স্ক্যান", "পরিবর্তনপঞ্জি", "সঙ্গীত ও দারুণ ডিজাইনের প্রতি ভালবাসা দিয়ে নির্মিত")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("সেটিংস", "চেহারা", "থিম", "টেক্সটের আকার", "ভাষা", "বর্তমানে ব্যবহৃত: ${language.nativeName}", "শব্দ", "বেস বুস্ট", "স্পেসিয়াসনেস", "ইকুয়ালাইজার", "অন্যান্য সেটিংস", "লাইব্রেরি স্ক্যান করুন", "নতুন মিডিয়ার জন্য ইনডেক্স রিফ্রেশ করে", "স্ক্যান", "পরিবর্তনপঞ্জি")
     const val settings_volumeNormalizationSubtitle_1 = "ফাইল মেটাডেটা সমর্থন করলে গানগুলোর মধ্যে ভলিউমের পার্থক্য কমায়"
     const val settings_volumeNormalizationTitle_1 = "ভলিউম স্বাভাবিকীকরণ"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("ক্রসফেড", "গানের মধ্যবর্তী পরিবর্তন সামঞ্জস্য করুন", "প্লেলিস্ট পরিচালনা", "আপনার প্লেলিস্ট ইমপোর্ট ও এক্সপোর্ট করুন", "অনলাইন গানের কথা", "LRCLIB থেকে গানের কথা আনুন", "আপডেট খুঁজুন", "নতুন সংস্করণ আছে কি না দেখুন")

@@ -30,8 +30,6 @@ class MotionTokensTest {
         assertEquals(540, MotionDuration.AlbumDetail)
         assertEquals(440, MotionDuration.FullScreenEnter)
         assertEquals(320, MotionDuration.FullScreenExit)
-        assertEquals(480, MotionDuration.QueueMenuEnter)
-        assertEquals(340, MotionDuration.QueueMenuExit)
         assertEquals(320, MotionDuration.ListReveal)
         assertEquals(320, MotionDuration.ListPlacement)
     }

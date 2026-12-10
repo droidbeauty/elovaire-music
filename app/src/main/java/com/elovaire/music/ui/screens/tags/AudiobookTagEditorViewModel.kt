@@ -67,13 +67,6 @@ internal class AudiobookTagEditorViewModel(
         _uiState.value = AudiobookTagEditorUiState(bookKey = targetBookKey, isLoading = true)
     }
 
-    fun clearBook() {
-        savedStateHandle.remove<String>(KEY_BOOK_KEY)
-        clearSavedDraft()
-        bookKey.value = null
-        _uiState.value = AudiobookTagEditorUiState(isLoading = false)
-    }
-
     fun onBookTitleChange(value: String) = updateDraft { it.copy(bookTitle = value, statusMessage = null, saveFailures = emptyList()) }
     fun onAuthorChange(value: String) = updateDraft { it.copy(author = value, statusMessage = null, saveFailures = emptyList()) }
     fun onDescriptionChange(value: String) = updateDraft { it.copy(description = value, statusMessage = null, saveFailures = emptyList()) }

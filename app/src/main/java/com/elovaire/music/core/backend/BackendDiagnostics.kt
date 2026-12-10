@@ -184,9 +184,6 @@ internal class BackendDiagnosticsRuntime(
 
     override fun snapshot(): List<BackendEventSnapshot> = synchronized(lock) { events.toList() }
     fun sequenceMarker(): Long = synchronized(lock) { eventSequence }
-    fun eventsAfter(sequence: Long): List<BackendEventSnapshot> = synchronized(lock) {
-        events.filter { it.sequence > sequence }
-    }
     fun eventsSince(sequence: Long): Pair<Long, List<BackendEventSnapshot>> = synchronized(lock) {
         eventSequence to events.filter { it.sequence > sequence }
     }

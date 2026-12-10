@@ -14,7 +14,6 @@ internal data class SpaciousnessConfig(
     val amountNormalized: Float = 0f,
     val preserveBassMono: Boolean = true,
     val smoothingTimeMs: Int = 56,
-    val safetyLimiterEnabled: Boolean = false,
 ) {
     fun sanitized(): SpaciousnessConfig {
         return copy(

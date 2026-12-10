@@ -111,10 +111,6 @@ internal class RootRouteActions(
         navigationState.navigateTo(Routes.genre(genre))
     }
 
-    fun openAlbumId(albumId: Long) {
-        navigationState.navigateTo(Routes.album(albumId))
-    }
-
     fun openTagEditor(albumId: Long) {
         navigationState.navigateTo(Routes.tagEditor(albumId))
     }

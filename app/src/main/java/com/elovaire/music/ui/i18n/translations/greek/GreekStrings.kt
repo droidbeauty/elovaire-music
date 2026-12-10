@@ -51,7 +51,7 @@ internal object GreekTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Προσθήκη τραγουδιού στα αγαπημένα"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Αφαίρεση τραγουδιού από τα αγαπημένα"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Λίστα", "Συμπαγής λίστα", "Πλέγμα", "Πυκνό πλέγμα")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Επεξεργασία ετικετών", "Το άλμπουμ δεν βρέθηκε", "Ετικέτες άλμπουμ", "Τίτλος άλμπουμ", "Καλλιτέχνης άλμπουμ", "Έτος κυκλοφορίας", "Είδος", "Αλλαγή εξωφύλλου", "Πατήστε για επιλογή νέου εξωφύλλου", "Τραγούδια", "Κομμάτι", "Τίτλος τραγουδιού", "Καλλιτέχνης τραγουδιού", "Αριθμός κομματιού", "Αριθμός δίσκου")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Επεξεργασία ετικετών", "Το άλμπουμ δεν βρέθηκε", "Ετικέτες άλμπουμ", "Τίτλος άλμπουμ", "Καλλιτέχνης άλμπουμ", "Έτος κυκλοφορίας", "Είδος", "Πατήστε για επιλογή νέου εξωφύλλου", "Τραγούδια", "Κομμάτι", "Τίτλος τραγουδιού", "Καλλιτέχνης τραγουδιού", "Αριθμός κομματιού", "Αριθμός δίσκου")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Πληροφορίες καλλιτέχνη", "Δισκογραφία", "Φόρτωση δισκογραφίας…", "Η δισκογραφία δεν είναι διαθέσιμη", "Ημερομηνία κυκλοφορίας")
     const val artistInfo_closeArtistInfoLabel_1 = "Κλείσιμο πληροφοριών καλλιτέχνη"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Επεξεργασία ηχητικού βιβλίου", "Το ηχητικό βιβλίο δεν βρέθηκε", "Πληροφορίες βιβλίου", "Τίτλος βιβλίου", "Συγγραφέας", "Περιγραφή", "Έτος κυκλοφορίας", "Είδος", "Πατήστε το εξώφυλλο για αλλαγή", "Μέρη", "Τίτλος μέρους", "Καλλιτέχνης μέρους", "Αριθμός μέρους", "Αριθμός δίσκου", "Αποθήκευση")
@@ -107,7 +107,7 @@ internal object GreekTranslations {
     const val library_albumName_1 = "άλμπουμ"
     const val library_artistName_1 = "καλλιτέχνη"
     const val library_autoUpdatingLabel_1 = "Ενημερώνεται αυτόματα"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Αρχική", "Βιβλιοθήκη", "Λίστες αναπαραγωγής", "Αναζήτηση", "Καλώς ήρθατε", "Τραγούδια", "Άλμπουμ", "Καλλιτέχνες", "Είδη", "Φωτεινό", "Σκούρο", "Σύστημα", "στη βιβλιοθήκη σας", "συνολικά", "βρέθηκαν", "Η μουσική σας, εκλεπτυσμένη σε μια κομψή εμπειρία")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Αρχική", "Βιβλιοθήκη", "Λίστες αναπαραγωγής", "Αναζήτηση", "Καλώς ήρθατε", "Τραγούδια", "Άλμπουμ", "Καλλιτέχνες", "Είδη", "Φωτεινό", "Σκούρο", "Σύστημα", "στη βιβλιοθήκη σας", "βρέθηκαν", "Η μουσική σας, εκλεπτυσμένη σε μια κομψή εμπειρία")
     const val library_dateAddedName_1 = "ημερομηνία προσθήκης"
     const val library_durationName_1 = "διάρκεια"
     const val library_genreName_1 = "είδος"
@@ -207,7 +207,7 @@ internal object GreekTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Διάρκεια μετάβασης", "Καθορίζει για πόσο χρόνο επικαλύπτονται τα τραγούδια στη μετάβαση", "Ανίχνευση σιωπής", "Καθορίζει πόση σιωπή αγνοείται κατά την εύρεση του τέλους ενός τραγουδιού")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Σάρωση", "Ολοκληρώθηκε")
     val settings_playlistManagementCopy_1 get() = listOf("Εισαγωγή", "Εξαγωγή όλων", "Δεν έχεις λίστες αναπαραγωγής", "Δημιούργησε τουλάχιστον μία λίστα αναπαραγωγής για να μπορείς να την εξαγάγεις", "Εξαγωγή")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Ρυθμίσεις", "Εμφάνιση", "Θέμα", "Μέγεθος κειμένου", "Γλώσσα", "Χρησιμοποιείται τώρα: ${language.nativeName}", "Ήχος", "Ενίσχυση μπάσων", "Χωρικότητα", "Ισοσταθμιστής", "Άλλες ρυθμίσεις", "Σάρωση βιβλιοθήκης", "Ανανεώνει το ευρετήριο για νέα πολυμέσα", "Σάρωση", "Αλλαγές", "Σχεδιασμένο με πάθος για μουσική και όμορφο design")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Ρυθμίσεις", "Εμφάνιση", "Θέμα", "Μέγεθος κειμένου", "Γλώσσα", "Χρησιμοποιείται τώρα: ${language.nativeName}", "Ήχος", "Ενίσχυση μπάσων", "Χωρικότητα", "Ισοσταθμιστής", "Άλλες ρυθμίσεις", "Σάρωση βιβλιοθήκης", "Ανανεώνει το ευρετήριο για νέα πολυμέσα", "Σάρωση", "Αλλαγές")
     const val settings_volumeNormalizationSubtitle_1 = "Μειώνει τις διαφορές έντασης μεταξύ τραγουδιών όταν το υποστηρίζουν τα μεταδεδομένα αρχείου"
     const val settings_volumeNormalizationTitle_1 = "Κανονικοποίηση έντασης"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Ομαλή μετάβαση", "Ρυθμίστε τη μετάβαση μεταξύ τραγουδιών", "Διαχείριση λιστών αναπαραγωγής", "Εισαγάγετε και εξαγάγετε τις λίστες αναπαραγωγής σας", "Διαδικτυακοί στίχοι", "Λήψη στίχων από το LRCLIB", "Έλεγχος για ενημερώσεις", "Ελέγξτε αν υπάρχει νεότερη έκδοση")

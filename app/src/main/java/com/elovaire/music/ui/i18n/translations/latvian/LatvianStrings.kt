@@ -53,7 +53,7 @@ internal object LatvianTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Pievienot dziesmu izlasei"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Noņemt dziesmu no izlases"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Saraksts", "Kompakts saraksts", "Režģis", "Blīvs režģis")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Rediģēt tagus", "Albums nav atrasts", "Albuma tagi", "Albuma nosaukums", "Albuma izpildītājs", "Izdošanas gads", "Žanrs", "Mainīt vāciņu", "Pieskaries, lai izvēlētos jaunu vāciņu", "Dziesmas", "Celiņš", "Dziesmas nosaukums", "Dziesmas izpildītājs", "Celiņa numurs", "Diska numurs")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Rediģēt tagus", "Albums nav atrasts", "Albuma tagi", "Albuma nosaukums", "Albuma izpildītājs", "Izdošanas gads", "Žanrs", "Pieskaries, lai izvēlētos jaunu vāciņu", "Dziesmas", "Celiņš", "Dziesmas nosaukums", "Dziesmas izpildītājs", "Celiņa numurs", "Diska numurs")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informācija par mākslinieku", "Diskogrāfija", "Ielādē diskogrāfiju…", "Diskogrāfija nav pieejama", "Izdošanas datums")
     const val artistInfo_closeArtistInfoLabel_1 = "Aizvērt informāciju par mākslinieku"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Rediģēt audiogrāmatu", "Audiogrāmata nav atrasta", "Informācija par grāmatu", "Grāmatas nosaukums", "Autors", "Apraksts", "Izdošanas gads", "Žanrs", "Pieskaries vāciņam, lai to mainītu", "Daļas", "Daļas nosaukums", "Daļas izpildītājs", "Daļas numurs", "Diska numurs", "Saglabāt")
@@ -127,7 +127,7 @@ internal object LatvianTranslations {
     const val library_albumName_1 = "albuma"
     const val library_artistName_1 = "izpildītāja"
     const val library_autoUpdatingLabel_1 = "Atjauninās automātiski"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Sākums", "Bibliotēka", "Atskaņošanas saraksti", "Meklēt", "Laipni lūdzam", "Dziesmas", "Albumi", "Mākslinieki", "Žanri", "Gaišs", "Tumšs", "Sistēma", "tavā bibliotēkā", "kopā", "atrasts", "Tava mūzika, izsmalcināta elegantā pieredzē")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Sākums", "Bibliotēka", "Atskaņošanas saraksti", "Meklēt", "Laipni lūdzam", "Dziesmas", "Albumi", "Mākslinieki", "Žanri", "Gaišs", "Tumšs", "Sistēma", "tavā bibliotēkā", "atrasts", "Tava mūzika, izsmalcināta elegantā pieredzē")
     const val library_dateAddedName_1 = "pievienošanas datuma"
     const val library_durationName_1 = "ilguma"
     const val library_genreName_1 = "žanra"
@@ -221,7 +221,7 @@ internal object LatvianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Sapludināšanas ilgums", "Nosaka, cik ilgi dziesmas pārklājas pārejas laikā", "Klusuma noteikšana", "Nosaka, cik daudz klusuma ignorēt, meklējot dziesmas beigas")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenēšana", "Pabeigts")
     val settings_playlistManagementCopy_1 get() = listOf("Importēt", "Eksportēt visu", "Jums nav atskaņošanas sarakstu", "Izveidojiet vismaz vienu atskaņošanas sarakstu, lai to varētu eksportēt", "Eksportēt")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Iestatījumi", "Izskats", "Tēma", "Teksta izmērs", "Valoda", "Pašlaik lietota: ${language.nativeName}", "Skaņa", "Basa pastiprinājums", "Telpiskums", "Ekvalaizers", "Citi iestatījumi", "Skenēt bibliotēku", "Atjauno indeksu jauniem multivides failiem", "Skenēt", "Izmaiņas", "Radīts ar aizrautību pret mūziku un lielisku dizainu")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Iestatījumi", "Izskats", "Tēma", "Teksta izmērs", "Valoda", "Pašlaik lietota: ${language.nativeName}", "Skaņa", "Basa pastiprinājums", "Telpiskums", "Ekvalaizers", "Citi iestatījumi", "Skenēt bibliotēku", "Atjauno indeksu jauniem multivides failiem", "Skenēt", "Izmaiņas")
     const val settings_volumeNormalizationSubtitle_1 = "Samazina skaļuma atšķirības starp dziesmām, ja to atbalsta faila metadati"
     const val settings_volumeNormalizationTitle_1 = "Skaļuma normalizēšana"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Dziesmu sapludināšana", "Pielāgo pāreju starp dziesmām", "Pārvaldīt atskaņošanas sarakstus", "Importē un eksportē savus atskaņošanas sarakstus", "Dziesmu teksti tiešsaistē", "Iegūsti dziesmu tekstus no LRCLIB", "Pārbaudīt atjauninājumus", "Pārbaudi, vai pieejama jaunāka versija")

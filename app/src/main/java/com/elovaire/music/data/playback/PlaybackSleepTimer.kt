@@ -97,10 +97,6 @@ internal class PlaybackSleepTimerController(
         _state.value = current.copy(targetSongId = songId)
     }
 
-    fun onPlaybackStoppedByUser() {
-        clear()
-    }
-
     fun onEndOfSongReached(currentSongId: Long?) {
         val current = _state.value
         if (current.option != SleepTimerOption.EndOfSong) return

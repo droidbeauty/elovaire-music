@@ -235,24 +235,6 @@ internal object HighQualityBassProcessorModel {
         )
     }
 
-    fun buildRamp(
-        from: Float,
-        to: Float,
-        smoothingTimeMs: Int,
-        frameTimeMs: Int = DEFAULT_RAMP_FRAME_MS,
-    ): List<Float> {
-        val safeFrom = from.coerceIn(0f, 1f)
-        val safeTo = to.coerceIn(0f, 1f)
-        val frames = max(1, smoothingTimeMs.coerceAtLeast(frameTimeMs) / frameTimeMs)
-        return buildList(frames) {
-            repeat(frames) { frameIndex ->
-                val t = (frameIndex + 1).toFloat() / frames.toFloat()
-                val eased = 1f - (1f - t) * (1f - t)
-                add(safeFrom + ((safeTo - safeFrom) * eased))
-            }
-        }
-    }
-
     private fun bellResponseDb(
         frequencyHz: Float,
         centerFrequencyHz: Float,
@@ -270,7 +252,6 @@ internal object HighQualityBassProcessorModel {
         return (ln(value.toDouble()) / ln(2.0)).toFloat()
     }
 
-    private const val DEFAULT_RAMP_FRAME_MS = 16
 }
 
 private data class SimpleBassBiquad(

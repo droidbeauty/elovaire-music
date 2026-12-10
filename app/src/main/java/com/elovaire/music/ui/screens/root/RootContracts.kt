@@ -171,10 +171,8 @@ internal val EQ_DB_SCALE_GAP = 10.dp
 internal val EQ_BAND_SPACING = 40.dp
 internal val EQ_GRAPH_EDGE_PADDING = 18.dp
 internal val EQ_BAND_PANEL_HEIGHT = 206.dp
-internal val EQ_BAND_LABEL_HEIGHT = 12.dp
 internal val lazyListPositionCache = BoundedStateCache<Pair<Int, Int>>()
 internal val lazyGridPositionCache = BoundedStateCache<Pair<Int, Int>>()
-internal val scrollPositionCache = BoundedStateCache<Int>()
 
 internal class BoundedStateCache<T>(
     private val maxEntries: Int = MAX_SAVED_SCROLL_POSITIONS,
@@ -361,22 +359,6 @@ internal object ElovaireNavigationTransitions {
 
             else -> false
         }
-    }
-
-    fun isTopLevelRouteTransition(
-        initialRoute: String?,
-        targetRoute: String?,
-    ): Boolean {
-        return topLevelRouteIndex(initialRoute) >= 0 && topLevelRouteIndex(targetRoute) >= 0
-    }
-
-    fun isForwardTopLevelRouteTransition(
-        initialRoute: String?,
-        targetRoute: String?,
-    ): Boolean {
-        val initialIndex = topLevelRouteIndex(initialRoute)
-        val targetIndex = topLevelRouteIndex(targetRoute)
-        return initialIndex >= 0 && targetIndex >= 0 && targetIndex > initialIndex
     }
 
     fun resolveTopLevelRouteTransition(

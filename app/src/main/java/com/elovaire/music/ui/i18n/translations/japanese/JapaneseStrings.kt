@@ -51,7 +51,7 @@ internal object JapaneseTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "曲をお気に入りに追加"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "曲をお気に入りから削除"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("リスト", "コンパクトリスト", "グリッド", "高密度グリッド")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("タグを編集", "アルバムが見つかりません", "アルバムタグ", "アルバム名", "アルバムアーティスト", "リリース年", "ジャンル", "カバーを変更", "タップして新しいカバーを選択", "曲", "トラック", "曲名", "曲のアーティスト", "トラック番号", "ディスク番号")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("タグを編集", "アルバムが見つかりません", "アルバムタグ", "アルバム名", "アルバムアーティスト", "リリース年", "ジャンル", "タップして新しいカバーを選択", "曲", "トラック", "曲名", "曲のアーティスト", "トラック番号", "ディスク番号")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("アーティスト情報", "ディスコグラフィー", "ディスコグラフィーを読み込み中…", "ディスコグラフィーを取得できません", "リリース日")
     const val artistInfo_closeArtistInfoLabel_1 = "アーティスト情報を閉じる"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("オーディオブックを編集", "オーディオブックが見つかりません", "本の情報", "本のタイトル", "著者", "説明", "リリース年", "ジャンル", "カバーをタップして変更", "パート", "パートのタイトル", "パートのアーティスト", "パート番号", "ディスク番号", "保存")
@@ -102,7 +102,7 @@ internal object JapaneseTranslations {
     const val library_albumName_1 = "アルバム"
     const val library_artistName_1 = "アーティスト"
     const val library_autoUpdatingLabel_1 = "自動更新"
-    val library_commonUiCopy_1 get() = CommonUiCopy("ホーム", "ライブラリ", "プレイリスト", "検索", "ようこそ", "曲", "アルバム", "アーティスト", "ジャンル", "ライト", "ダーク", "システム", "ライブラリ内", "合計", "見つかりました", "あなたの音楽を、洗練された体験へ")
+    val library_commonUiCopy_1 get() = CommonUiCopy("ホーム", "ライブラリ", "プレイリスト", "検索", "ようこそ", "曲", "アルバム", "アーティスト", "ジャンル", "ライト", "ダーク", "システム", "ライブラリ内", "見つかりました", "あなたの音楽を、洗練された体験へ")
     const val library_dateAddedName_1 = "追加日"
     const val library_durationName_1 = "再生時間"
     const val library_genreName_1 = "ジャンル"
@@ -200,7 +200,7 @@ internal object JapaneseTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("クロスフェード時間", "切り替え中に曲が重なる時間を調整します", "無音検出", "曲の終わりを探すときに無視する無音の量を設定します")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("スキャン中", "完了")
     val settings_playlistManagementCopy_1 get() = listOf("インポート", "すべてエクスポート", "プレイリストがありません", "エクスポートするには、少なくとも1つのプレイリストを作成してください", "エクスポート")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("設定", "外観", "テーマ", "文字サイズ", "言語", "現在使用中: ${language.nativeName}", "サウンド", "低音ブースト", "空間感", "イコライザー", "その他の設定", "ライブラリをスキャン", "新しいメディアを探すためにインデックスを更新します", "スキャン", "更新履歴", "音楽への情熱と優れたデザインで作られています")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("設定", "外観", "テーマ", "文字サイズ", "言語", "現在使用中: ${language.nativeName}", "サウンド", "低音ブースト", "空間感", "イコライザー", "その他の設定", "ライブラリをスキャン", "新しいメディアを探すためにインデックスを更新します", "スキャン", "更新履歴")
     const val settings_volumeNormalizationSubtitle_1 = "ファイルのメタデータが対応している場合に曲間の音量差を抑えます"
     const val settings_volumeNormalizationTitle_1 = "音量正規化"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("クロスフェード", "曲間のつなぎ方を調整", "プレイリストを管理", "プレイリストをインポート・エクスポート", "オンライン歌詞", "LRCLIBから歌詞を取得", "アップデートを確認", "新しいバージョンがあるか確認")

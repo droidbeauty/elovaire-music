@@ -45,15 +45,6 @@ class MediaIdentityTest {
     }
 
     @Test
-    fun mediaStoreAlbumArtworkUsesTheProviderArtworkEndpoint() {
-        assertEquals(
-            "content://media/external/audio/albumart/42",
-            mediaStoreAlbumArtworkUriString("external", 42L),
-        )
-        assertNull(mediaStoreAlbumArtworkUriString("external", -1L))
-    }
-
-    @Test
     fun revisionChangesWithoutChangingIdentity() {
         val original = song(modifiedSeconds = 10L)
         val edited = song(modifiedSeconds = 11L)

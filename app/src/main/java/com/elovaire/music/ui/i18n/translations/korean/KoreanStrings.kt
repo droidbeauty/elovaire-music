@@ -51,7 +51,7 @@ internal object KoreanTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "노래를 즐겨찾기에 추가"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "노래를 즐겨찾기에서 제거"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("목록", "간단한 목록", "격자", "촘촘한 격자")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("태그 편집", "앨범을 찾을 수 없습니다", "앨범 태그", "앨범 제목", "앨범 아티스트", "발매 연도", "장르", "커버 변경", "탭하여 새 앨범 아트를 선택하세요", "곡", "트랙", "곡 제목", "곡 아티스트", "트랙 번호", "디스크 번호")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("태그 편집", "앨범을 찾을 수 없습니다", "앨범 태그", "앨범 제목", "앨범 아티스트", "발매 연도", "장르", "탭하여 새 앨범 아트를 선택하세요", "곡", "트랙", "곡 제목", "곡 아티스트", "트랙 번호", "디스크 번호")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("아티스트 정보", "디스코그래피", "디스코그래피를 불러오는 중…", "디스코그래피를 사용할 수 없습니다", "발매일")
     const val artistInfo_closeArtistInfoLabel_1 = "아티스트 정보 닫기"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("오디오북 태그 편집", "오디오북을 찾을 수 없습니다", "도서 정보", "도서 제목", "저자", "설명", "발매 연도", "장르", "커버를 탭하여 변경", "부분", "부분 제목", "부분 저자", "부분 번호", "디스크 번호", "저장")
@@ -133,7 +133,7 @@ internal object KoreanTranslations {
     const val library_albumName_1 = "앨범"
     const val library_artistName_1 = "아티스트"
     const val library_autoUpdatingLabel_1 = "자동 업데이트"
-    val library_commonUiCopy_1 get() = CommonUiCopy("홈", "라이브러리", "플레이리스트", "검색", "환영합니다", "곡", "앨범", "아티스트", "장르", "라이트", "다크", "시스템", "라이브러리 안", "전체", "찾음", "당신의 음악을 우아한 경험으로 다듬었습니다")
+    val library_commonUiCopy_1 get() = CommonUiCopy("홈", "라이브러리", "플레이리스트", "검색", "환영합니다", "곡", "앨범", "아티스트", "장르", "라이트", "다크", "시스템", "라이브러리 안", "찾음", "당신의 음악을 우아한 경험으로 다듬었습니다")
     const val library_dateAddedName_1 = "추가 날짜"
     const val library_durationName_1 = "길이"
     const val library_genreName_1 = "장르"
@@ -231,7 +231,7 @@ internal object KoreanTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("크로스페이드 길이", "전환 중 곡이 얼마나 오래 겹칠지 조정합니다", "무음 감지", "곡의 끝을 찾을 때 무시할 무음의 양을 설정합니다")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("스캔 중", "완료")
     val settings_playlistManagementCopy_1 get() = listOf("가져오기", "모두 내보내기", "플레이리스트가 없습니다", "내보내려면 플레이리스트를 하나 이상 만드세요", "내보내기")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("설정", "모양", "테마", "텍스트 크기", "언어", "현재 사용 중: ${language.nativeName}", "사운드", "저음 강화", "공간감", "이퀄라이저", "기타 설정", "라이브러리 스캔", "새 미디어를 찾기 위해 인덱스를 새로 고칩니다", "스캔", "변경 사항", "음악과 좋은 디자인에 대한 열정으로 만들어졌습니다")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("설정", "모양", "테마", "텍스트 크기", "언어", "현재 사용 중: ${language.nativeName}", "사운드", "저음 강화", "공간감", "이퀄라이저", "기타 설정", "라이브러리 스캔", "새 미디어를 찾기 위해 인덱스를 새로 고칩니다", "스캔", "변경 사항")
     const val settings_volumeNormalizationSubtitle_1 = "파일 메타데이터가 지원할 때 곡 사이의 음량 차이를 줄입니다"
     const val settings_volumeNormalizationTitle_1 = "음량 정규화"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("크로스페이드", "곡 사이의 전환을 조정합니다", "플레이리스트 관리", "플레이리스트를 가져오고 내보냅니다", "온라인 가사", "LRCLIB에서 가사를 가져옵니다", "업데이트 확인", "새 버전이 있는지 확인합니다")

@@ -20,10 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 enum class AppShortcutCommand {
@@ -200,10 +198,6 @@ class AppContainer internal constructor(
     }
 
     internal fun onWidgetProvidersChanged() = services.onWidgetProvidersChanged()
-
-    internal fun launchApplicationWork(block: suspend CoroutineScope.() -> Unit): Job {
-        return appScope.launch(block = block)
-    }
 
     fun requestOpenNowPlaying() {
         openNowPlayingChannel.trySend(Unit)

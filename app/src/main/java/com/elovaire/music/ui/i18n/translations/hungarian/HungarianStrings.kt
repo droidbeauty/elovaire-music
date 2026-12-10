@@ -51,7 +51,7 @@ internal object HungarianTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Dal hozzáadása a kedvencekhez"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Dal eltávolítása a kedvencekből"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Lista", "Tömör lista", "Rács", "Sűrű rács")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Címkék szerkesztése", "Az album nem található", "Albumcímkék", "Album címe", "Album előadója", "Megjelenés éve", "Műfaj", "Borító módosítása", "Koppints új borító kiválasztásához", "Dalok", "Szám", "Dal címe", "Dal előadója", "Szám sorszáma", "Lemez száma")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Címkék szerkesztése", "Az album nem található", "Albumcímkék", "Album címe", "Album előadója", "Megjelenés éve", "Műfaj", "Koppints új borító kiválasztásához", "Dalok", "Szám", "Dal címe", "Dal előadója", "Szám sorszáma", "Lemez száma")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Előadói információk", "Diszkográfia", "Diszkográfia betöltése…", "A diszkográfia nem érhető el", "Megjelenés dátuma")
     const val artistInfo_closeArtistInfoLabel_1 = "Előadó adatainak bezárása"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Hangoskönyv szerkesztése", "A hangoskönyv nem található", "Könyv adatai", "Könyv címe", "Szerző", "Leírás", "Megjelenés éve", "Műfaj", "Koppints a borítóra a módosításhoz", "Részek", "Rész címe", "Rész előadója", "Rész száma", "Lemez száma", "Mentés")
@@ -104,7 +104,7 @@ internal object HungarianTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "előadó"
     const val library_autoUpdatingLabel_1 = "Automatikusan frissül"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Kezdőlap", "Könyvtár", "Lejátszási listák", "Keresés", "Üdvözöljük", "Dalok", "Albumok", "Előadók", "Műfajok", "Világos", "Sötét", "Rendszer", "a könyvtáradban", "összesen", "találat", "A zenéd, kifinomítva elegáns élménnyé")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Kezdőlap", "Könyvtár", "Lejátszási listák", "Keresés", "Üdvözöljük", "Dalok", "Albumok", "Előadók", "Műfajok", "Világos", "Sötét", "Rendszer", "a könyvtáradban", "találat", "A zenéd, kifinomítva elegáns élménnyé")
     const val library_dateAddedName_1 = "hozzáadás dátuma"
     const val library_durationName_1 = "időtartam"
     const val library_genreName_1 = "műfaj"
@@ -199,7 +199,7 @@ internal object HungarianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Átkeverés hossza", "Meghatározza, mennyi ideig fedik át egymást a dalok az átmenet során", "Csendérzékelés", "Meghatározza, mennyi csendet hagyjon figyelmen kívül a dal végének keresésekor")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Vizsgálat folyamatban", "Kész")
     val settings_playlistManagementCopy_1 get() = listOf("Importálás", "Összes exportálása", "Nincsenek lejátszási listáid", "Hozz létre legalább egy lejátszási listát, hogy exportálhasd", "Exportálás")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Beállítások", "Megjelenés", "Téma", "Szövegméret", "Nyelv", "Jelenleg használt: ${language.nativeName}", "Hang", "Basszuskiemelés", "Térhatás", "Hangszínszabályzó", "Egyéb beállítások", "Könyvtár beolvasása", "Frissítsd az indexet az új médiafájlok kereséséhez", "Beolvasás", "Változások", "Szenvedéllyel tervezve zenéhez és jó designhoz")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Beállítások", "Megjelenés", "Téma", "Szövegméret", "Nyelv", "Jelenleg használt: ${language.nativeName}", "Hang", "Basszuskiemelés", "Térhatás", "Hangszínszabályzó", "Egyéb beállítások", "Könyvtár beolvasása", "Frissítsd az indexet az új médiafájlok kereséséhez", "Beolvasás", "Változások")
     const val settings_volumeNormalizationSubtitle_1 = "Csökkenti a dalok közti hangerőkülönbségeket, ha a fájl metaadatai támogatják"
     const val settings_volumeNormalizationTitle_1 = "Hangerő-normalizálás"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Átkeverés", "A dalok közötti átmenet beállítása", "Lejátszási listák kezelése", "Lejátszási listák importálása és exportálása", "Online dalszövegek", "Dalszövegek lekérése az LRCLIB-ből", "Frissítések keresése", "Ellenőrizze, elérhető-e újabb verzió")

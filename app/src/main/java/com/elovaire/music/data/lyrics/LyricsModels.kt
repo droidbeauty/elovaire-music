@@ -35,12 +35,6 @@ data class LyricsPayload(
     val timingProfile: SyncedLyricsTimingProfile = SyncedLyricsTimingProfile.ExactIntervals,
     val sourceTextForEmbedding: String? = null,
 ) {
-    fun currentLineIndexAt(
-        positionMs: Long,
-        timingOffsetMs: Long = 0L,
-        switchGraceMs: Long = 180L,
-    ): Int? = currentLineIndexAtFast(positionMs, timingOffsetMs, switchGraceMs)
-
     fun currentLineIndexAtFast(
         positionMs: Long,
         timingOffsetMs: Long = 0L,
@@ -74,12 +68,6 @@ data class LyricsPayload(
         if (endTimeMs != null && correctedPositionMs > saturatingAdd(endTimeMs, 500L)) return null
         return result
     }
-
-    fun currentLineAt(
-        positionMs: Long,
-        timingOffsetMs: Long = 0L,
-        switchGraceMs: Long = 180L,
-    ): LyricsLine? = currentLineIndexAt(positionMs, timingOffsetMs, switchGraceMs)?.let(lines::get)
 
     private fun correctedLyricPositionMs(
         positionMs: Long,

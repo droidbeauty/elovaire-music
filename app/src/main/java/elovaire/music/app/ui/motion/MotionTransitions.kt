@@ -147,10 +147,6 @@ class MotionTransitions internal constructor(
         )
     }
 
-    fun bottomSheetEnter(): EnterTransition = popupCardEnter()
-
-    fun bottomSheetExit(): ExitTransition = popupCardExit()
-
     /** A compact fade and scale for small controls that appear inside existing layouts. */
     fun inlineActionEnter(): EnterTransition = cached(StaticMotionTransition.InlineActionEnter) {
         fadeIn(
@@ -412,23 +408,6 @@ class MotionTransitions internal constructor(
             ))
         }
 
-    fun topBarTextBackTransform(): ContentTransform =
-        cached(StaticMotionTransition.TopBarTextBackTransform) {
-            (fadeIn(
-                animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.FadeIn),
-                initialAlpha = 0.78f,
-            ) + slideInHorizontally(
-                animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
-                initialOffsetX = { -(it / 22) },
-            )) togetherWith (fadeOut(
-                animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.FadeOut),
-                targetAlpha = 0.92f,
-            ) + slideOutHorizontally(
-                animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.RefinedAccelerate),
-                targetOffsetX = { it / 28 },
-            ))
-        }
-
     fun topBarActionSwapTransform(): ContentTransform =
         cached(StaticMotionTransition.TopBarActionSwapTransform) {
             fadeIn(
@@ -458,49 +437,6 @@ class MotionTransitions internal constructor(
             fadeIn(animationSpec = specs.fadeIn(MotionDuration.Component)) togetherWith
                 fadeOut(animationSpec = specs.fadeOut(MotionDuration.Fast))
         }
-
-    fun queueMenuEnter(
-        origin: TransformOrigin = TransformOrigin(1f, 1f),
-    ): EnterTransition {
-        if (origin != DEFAULT_QUEUE_ORIGIN) return buildQueueMenuEnter(origin)
-        return cached(StaticMotionTransition.QueueMenuEnter) { buildQueueMenuEnter(origin) }
-    }
-
-    private fun buildQueueMenuEnter(origin: TransformOrigin): EnterTransition = fadeIn(
-        animationSpec = specs.tween(
-            durationMillis = MotionDuration.QueueMenuEnter,
-            easing = MotionEasing.RefinedDecelerate,
-        ),
-        initialAlpha = 0.04f,
-    ) + scaleIn(
-        initialScale = 0.94f,
-        transformOrigin = origin,
-        animationSpec = specs.tween(
-            durationMillis = MotionDuration.QueueMenuEnter,
-            easing = MotionEasing.RefinedDecelerate,
-        ),
-    )
-
-    fun queueMenuExit(
-        origin: TransformOrigin = TransformOrigin(1f, 1f),
-    ): ExitTransition {
-        if (origin != DEFAULT_QUEUE_ORIGIN) return buildQueueMenuExit(origin)
-        return cached(StaticMotionTransition.QueueMenuExit) { buildQueueMenuExit(origin) }
-    }
-
-    private fun buildQueueMenuExit(origin: TransformOrigin): ExitTransition = fadeOut(
-        animationSpec = specs.tween(
-            durationMillis = MotionDuration.QueueMenuExit,
-            easing = MotionEasing.RefinedAccelerate,
-        ),
-    ) + scaleOut(
-        targetScale = 0.98f,
-        transformOrigin = origin,
-        animationSpec = specs.tween(
-            durationMillis = MotionDuration.QueueMenuExit,
-            easing = MotionEasing.RefinedAccelerate,
-        ),
-    )
 
     fun fullScreenForwardEnter(): EnterTransition = cached(StaticMotionTransition.FullScreenForwardEnter) { fadeIn(
         animationSpec = specs.tween(MotionDuration.FullScreenEnter, easing = MotionEasing.FadeIn),
@@ -639,7 +575,6 @@ class MotionTransitions internal constructor(
         const val DEFAULT_OVERLAY_ENTER_ALPHA = 0.78f
         const val DEFAULT_OVERLAY_EXIT_ALPHA = 0.92f
         val DEFAULT_CONTEXT_MENU_ORIGIN = TransformOrigin(1f, 0f)
-        val DEFAULT_QUEUE_ORIGIN = TransformOrigin(1f, 1f)
     }
 }
 
@@ -673,8 +608,6 @@ internal enum class StaticMotionTransition {
     DetailForwardExit,
     DetailBackEnter,
     DetailBackExit,
-    QueueMenuEnter,
-    QueueMenuExit,
     PopupCardEnter,
     PopupCardExit,
     InlineActionEnter,
@@ -687,7 +620,6 @@ internal enum class StaticMotionTransition {
     SharedTopBarBackTransform,
     TopBarNavigationTransform,
     TopBarTextForwardTransform,
-    TopBarTextBackTransform,
     TopBarActionSwapTransform,
 }
 

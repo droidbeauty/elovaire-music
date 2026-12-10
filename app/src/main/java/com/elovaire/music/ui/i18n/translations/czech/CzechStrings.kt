@@ -53,7 +53,7 @@ internal object CzechTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Přidat skladbu mezi oblíbené"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Odebrat skladbu z oblíbených"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Seznam", "Kompaktní seznam", "Mřížka", "Hustá mřížka")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Upravit značky", "Album nebylo nalezeno", "Značky alba", "Název alba", "Interpret alba", "Rok vydání", "Žánr", "Změnit obal", "Klepnutím vyberte nový obal alba", "Skladby", "Skladba", "Název skladby", "Interpret skladby", "Číslo skladby", "Číslo disku")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Upravit značky", "Album nebylo nalezeno", "Značky alba", "Název alba", "Interpret alba", "Rok vydání", "Žánr", "Klepnutím vyberte nový obal alba", "Skladby", "Skladba", "Název skladby", "Interpret skladby", "Číslo skladby", "Číslo disku")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informace o umělci", "Diskografie", "Načítání diskografie…", "Diskografie není k dispozici", "Datum vydání")
     const val artistInfo_closeArtistInfoLabel_1 = "Zavřít informace o umělci"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Upravit audioknihu", "Audiokniha nebyla nalezena", "Informace o knize", "Název knihy", "Autor", "Popis", "Rok vydání", "Žánr", "Klepnutím na obal jej změníte", "Části", "Název části", "Interpret části", "Číslo části", "Číslo disku", "Uložit")
@@ -124,7 +124,7 @@ internal object CzechTranslations {
     const val library_albumName_1 = "alba"
     const val library_artistName_1 = "interpreta"
     const val library_autoUpdatingLabel_1 = "Automaticky se aktualizuje"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Domů", "Knihovna", "Playlisty", "Hledat", "Vítejte", "Skladby", "Alba", "Umělci", "Žánry", "Světlý", "Tmavý", "Systém", "ve vaší knihovně", "celkem", "nalezeno", "Vaše hudba, vytříbená do elegantního zážitku")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Domů", "Knihovna", "Playlisty", "Hledat", "Vítejte", "Skladby", "Alba", "Umělci", "Žánry", "Světlý", "Tmavý", "Systém", "ve vaší knihovně", "nalezeno", "Vaše hudba, vytříbená do elegantního zážitku")
     const val library_dateAddedName_1 = "data přidání"
     const val library_durationName_1 = "délky"
     const val library_genreName_1 = "žánru"
@@ -218,7 +218,7 @@ internal object CzechTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Délka prolínání", "Určuje, jak dlouho se skladby při přechodu překrývají", "Detekce ticha", "Určuje, kolik ticha se ignoruje při hledání konce skladby")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenování", "Hotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Importovat", "Exportovat vše", "Nemáte žádné playlisty", "Abyste mohli playlist exportovat, vytvořte alespoň jeden", "Exportovat")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Nastavení", "Vzhled", "Motiv", "Velikost textu", "Jazyk", "Aktuálně používaný: ${language.nativeName}", "Zvuk", "Zesílení basů", "Prostorovost", "Ekvalizér", "Další nastavení", "Skenovat knihovnu", "Obnov index a vyhledej nová média", "Skenovat", "Změny", "Navrženo s vášní pro hudbu a skvělý design")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Nastavení", "Vzhled", "Motiv", "Velikost textu", "Jazyk", "Aktuálně používaný: ${language.nativeName}", "Zvuk", "Zesílení basů", "Prostorovost", "Ekvalizér", "Další nastavení", "Skenovat knihovnu", "Obnov index a vyhledej nová média", "Skenovat", "Změny")
     const val settings_volumeNormalizationSubtitle_1 = "Snižuje rozdíly hlasitosti mezi skladbami, pokud to podporují metadata souboru"
     const val settings_volumeNormalizationTitle_1 = "Normalizace hlasitosti"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Prolínání", "Nastavte přechod mezi skladbami", "Správa playlistů", "Importujte a exportujte své playlisty", "Online texty písní", "Načítejte texty písní z LRCLIB", "Kontrolovat aktualizace", "Zkontrolujte, zda je k dispozici novější verze")

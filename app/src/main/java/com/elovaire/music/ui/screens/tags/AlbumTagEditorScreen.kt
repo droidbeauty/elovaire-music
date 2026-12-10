@@ -744,7 +744,6 @@ internal data class AlbumTagEditorCopy(
     val albumArtist: String,
     val releaseYear: String,
     val genre: String,
-    val changeCover: String,
     val changeCoverHint: String,
     val songSection: String,
     val track: String,

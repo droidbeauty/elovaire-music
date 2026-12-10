@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -175,30 +174,6 @@ internal fun rememberElovaireLazyGridState(vararg inputs: Any?): LazyGridState {
     androidx.compose.runtime.DisposableEffect(state, cacheKey) {
         onDispose {
             lazyGridPositionCache[cacheKey] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
-        }
-    }
-    return state
-}
-
-@OptIn(FlowPreview::class)
-@Composable
-internal fun rememberElovaireScrollState(vararg inputs: Any?): androidx.compose.foundation.ScrollState {
-    val cacheKey = remember(*inputs) {
-        inputs.joinToString(separator = "|") { it?.toString().orEmpty() }
-    }
-    val cachedPosition = remember(cacheKey) { scrollPositionCache[cacheKey] ?: 0 }
-    val state = rememberScrollState(cachedPosition)
-    LaunchedEffect(state, cacheKey) {
-        snapshotFlow { state.value }
-            .distinctUntilChanged()
-            .sample(SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS)
-            .collect { value ->
-                scrollPositionCache[cacheKey] = value
-            }
-    }
-    androidx.compose.runtime.DisposableEffect(state, cacheKey) {
-        onDispose {
-            scrollPositionCache[cacheKey] = state.value
         }
     }
     return state

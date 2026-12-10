@@ -3,13 +3,11 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
-import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
 
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.DrawableRes
@@ -461,9 +459,6 @@ internal fun AlbumScreen(
     val albumInfoPillTint = if (albumInfoPillBackground.luminance() > 0.56f) InkText else Color.White
     val density = LocalDensity.current
     var albumTitleBounds by remember(album.id) { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val albumPrimarySong = remember(album.songs) {
-        album.songs.firstOrNull()
-    }
     val albumYear = remember(album.songs) {
         album.songs.firstNotNullOfOrNull { it.releaseYear }
     }
@@ -1655,63 +1650,6 @@ internal fun AddSongsToPlaylistOverlay(
             sharedTopBarPriority = 1,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-    }
-}
-
-@Composable
-private fun SelectableCollectionRow(
-    title: String,
-    subtitle: String,
-    artUri: Uri?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(ElovaireRadii.tile),
-        color = readableCardSurfaceColor(),
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.size(62.dp)) {
-                ArtworkImage(
-                    uri = artUri,
-                    title = title,
-                    modifier = Modifier.matchParentSize(),
-                    cornerRadius = ElovaireRadii.artworkSmall,
-                )
-                SelectionIndicatorIcon(
-                    selected = selected,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 

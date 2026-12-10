@@ -51,7 +51,7 @@ internal object SwedishTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Lägg till låten i favoriter"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Ta bort låten från favoriter"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Lista", "Kompakt lista", "Rutnät", "Tätt rutnät")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Redigera taggar", "Albumet hittades inte", "Albumtaggar", "Albumtitel", "Albumartist", "Utgivningsår", "Genre", "Byt omslag", "Tryck för att välja ett nytt albumomslag", "Låtar", "Spår", "Låttitel", "Låtens artist", "Spårnummer", "Skivnummer")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Redigera taggar", "Albumet hittades inte", "Albumtaggar", "Albumtitel", "Albumartist", "Utgivningsår", "Genre", "Tryck för att välja ett nytt albumomslag", "Låtar", "Spår", "Låttitel", "Låtens artist", "Spårnummer", "Skivnummer")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artistinformation", "Diskografi", "Läser in diskografi…", "Diskografin är inte tillgänglig", "Utgivningsdatum")
     const val artistInfo_closeArtistInfoLabel_1 = "Stäng artistinformation"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Redigera ljudbok", "Ljudboken hittades inte", "Bokinformation", "Boktitel", "Författare", "Beskrivning", "Utgivningsår", "Genre", "Tryck på omslaget för att ändra det", "Delar", "Delens titel", "Delens artist", "Delnummer", "Skivnummer", "Spara")
@@ -107,7 +107,7 @@ internal object SwedishTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Uppdateras automatiskt"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Hem", "Bibliotek", "Spellistor", "Sök", "Välkommen", "Låtar", "Album", "Artister", "Genrer", "Ljust", "Mörkt", "System", "i ditt bibliotek", "totalt", "hittade", "Din musik, förädlad till en elegant upplevelse")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Hem", "Bibliotek", "Spellistor", "Sök", "Välkommen", "Låtar", "Album", "Artister", "Genrer", "Ljust", "Mörkt", "System", "i ditt bibliotek", "hittade", "Din musik, förädlad till en elegant upplevelse")
     const val library_dateAddedName_1 = "datum tillagt"
     const val library_durationName_1 = "längd"
     const val library_genreName_1 = "genre"
@@ -201,7 +201,7 @@ internal object SwedishTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Övertoningslängd", "Bestämmer hur länge låtar överlappar under övergången", "Tystnadsdetektering", "Bestämmer hur mycket tystnad som ignoreras när låtens slut hittas")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skannar", "Klart")
     val settings_playlistManagementCopy_1 get() = listOf("Importera", "Exportera alla", "Du har inga spellistor", "Skapa minst en spellista för att kunna exportera den", "Exportera")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Inställningar", "Utseende", "Tema", "Textstorlek", "Språk", "Används nu: ${language.nativeName}", "Ljud", "Basförstärkning", "Rymd", "Equalizer", "Andra inställningar", "Skanna bibliotek", "Uppdaterar indexering för ny media", "Skanna", "Ändringslogg", "Designad med passion för musik och bra design")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Inställningar", "Utseende", "Tema", "Textstorlek", "Språk", "Används nu: ${language.nativeName}", "Ljud", "Basförstärkning", "Rymd", "Equalizer", "Andra inställningar", "Skanna bibliotek", "Uppdaterar indexering för ny media", "Skanna", "Ändringslogg")
     const val settings_volumeNormalizationSubtitle_1 = "Minskar volymskillnader mellan låtar när filens metadata stöder det"
     const val settings_volumeNormalizationTitle_1 = "Volymnormalisering"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Övertoning", "Justera övergången mellan låtar", "Hantera spellistor", "Importera och exportera dina spellistor", "Låttexter online", "Hämta låttexter från LRCLIB", "Sök efter uppdateringar", "Kontrollera om en nyare version är tillgänglig")

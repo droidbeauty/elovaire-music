@@ -24,9 +24,6 @@ object ElovaireSpacing {
     // Visible height of the bottom navigation dock itself.
     val bottomNavigationBodyHeight: Dp = 78.dp
 
-    // Extra bottom lift for the dock when it is not fully edge-to-edge.
-    val bottomNavigationOuterPadding: Dp = 8.dp
-
     // Shared extra scroll room below the last list item.
     val scrollTailPadding: Dp = 20.dp
 

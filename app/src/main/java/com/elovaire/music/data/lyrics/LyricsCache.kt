@@ -91,17 +91,6 @@ internal class LyricsCache(
         if (shouldPersist) persistSnapshot()
     }
 
-    fun clearExpired() {
-        val shouldPersist = synchronized(cacheLock) {
-            ensureLoadedLocked()
-            val now = clock.wallTimeMs()
-            val removed = cacheEntries.entries.removeIf { (_, entry) -> entry.isExpired(now) }
-            if (removed) cacheGeneration++
-            removed || expiredEntriesPending
-        }
-        if (shouldPersist) persistSnapshot()
-    }
-
     fun remove(identity: LyricsIdentity) {
         val shouldPersist = synchronized(cacheLock) {
             ensureLoadedLocked()

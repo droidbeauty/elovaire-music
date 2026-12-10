@@ -5,4 +5,3 @@ import kotlinx.coroutines.Deferred
 
 internal typealias PlaylistMutationRequest = Deferred<PlaylistMutationResult>
 internal typealias PlaylistCreateAction = (String) -> PlaylistMutationRequest
-internal typealias PlaylistAddAction = (Long) -> PlaylistMutationRequest

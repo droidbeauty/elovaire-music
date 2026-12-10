@@ -53,7 +53,7 @@ internal object RomanianTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Adaugă melodia la favorite"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Elimină melodia din favorite"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Listă", "Listă compactă", "Grilă", "Grilă densă")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Editează etichetele", "Albumul nu a fost găsit", "Etichetele albumului", "Titlul albumului", "Artistul albumului", "Anul lansării", "Gen", "Schimbă coperta", "Atinge pentru a alege o copertă nouă", "Melodii", "Piesă", "Titlul melodiei", "Artistul melodiei", "Numărul piesei", "Numărul discului")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Editează etichetele", "Albumul nu a fost găsit", "Etichetele albumului", "Titlul albumului", "Artistul albumului", "Anul lansării", "Gen", "Atinge pentru a alege o copertă nouă", "Melodii", "Piesă", "Titlul melodiei", "Artistul melodiei", "Numărul piesei", "Numărul discului")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informații despre artist", "Discografie", "Se încarcă discografia…", "Discografia nu este disponibilă", "Data lansării")
     const val artistInfo_closeArtistInfoLabel_1 = "Închide informațiile despre artist"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Editează audiocartea", "Audiocartea nu a fost găsită", "Informații despre carte", "Titlul cărții", "Autor", "Descriere", "Anul lansării", "Gen", "Atinge coperta pentru a o schimba", "Părți", "Titlul părții", "Artistul părții", "Numărul părții", "Numărul discului", "Salvează")
@@ -96,7 +96,7 @@ internal object RomanianTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Se actualizează automat"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Acasă", "Bibliotecă", "Liste", "Caută", "Bine ai venit", "Melodii", "Albume", "Artiști", "Genuri", "Luminos", "Întunecat", "Sistem", "în biblioteca ta", "în total", "găsite", "Muzica ta într-o experiență elegantă")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Acasă", "Bibliotecă", "Liste", "Caută", "Bine ai venit", "Melodii", "Albume", "Artiști", "Genuri", "Luminos", "Întunecat", "Sistem", "în biblioteca ta", "găsite", "Muzica ta într-o experiență elegantă")
     const val library_dateAddedName_1 = "data adăugării"
     const val library_durationName_1 = "durată"
     const val library_genreName_1 = "gen"
@@ -191,7 +191,7 @@ internal object RomanianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Durata tranziției", "Stabilește cât timp se suprapun melodiile în timpul tranziției", "Detectarea liniștii", "Stabilește câtă liniște este ignorată la găsirea sfârșitului melodiei")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Se scanează", "Gata")
     val settings_playlistManagementCopy_1 get() = listOf("Importă", "Exportă toate", "Nu ai liste de redare", "Creează cel puțin o listă pentru a o exporta", "Exportă")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Setări", "Aspect", "Temă", "Dimensiunea textului", "Limbă", "Limba curentă: ${language.nativeName}", "Sunet", "Amplificare bas", "Spațialitate", "Egalizator", "Alte setări", "Scanează biblioteca", "Actualizează indexul pentru conținut nou", "Scanează", "Noutăți", "Creat cu pasiune pentru muzică și design")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Setări", "Aspect", "Temă", "Dimensiunea textului", "Limbă", "Limba curentă: ${language.nativeName}", "Sunet", "Amplificare bas", "Spațialitate", "Egalizator", "Alte setări", "Scanează biblioteca", "Actualizează indexul pentru conținut nou", "Scanează", "Noutăți")
     const val settings_volumeNormalizationSubtitle_1 = "Reduce diferențele de volum dintre melodii când metadatele fișierului permit acest lucru"
     const val settings_volumeNormalizationTitle_1 = "Normalizarea volumului"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Tranziție între melodii", "Ajustează tranziția dintre melodii", "Gestionează listele", "Importă și exportă listele", "Versuri online", "Obține versuri de la LRCLIB", "Verifică actualizările", "Verifică dacă este disponibilă o versiune nouă")

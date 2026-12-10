@@ -196,14 +196,6 @@ internal class ContentIo(
         }.getOrDefault(false)
     }
 
-    @WorkerThread
-    fun openReadWriteDescriptor(uri: Uri): ParcelFileDescriptor {
-        return openDescriptorOrNull(uri, "rw") ?: throw ContentIoException(
-            ContentIoFailureKind.UnsupportedWriteCapability,
-            "Unable to open the file for writing.",
-        )
-    }
-
     private fun openDescriptorOrNull(uri: Uri, mode: String): ParcelFileDescriptor? {
         return try {
             openDescriptor(uri, mode)

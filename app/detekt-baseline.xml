@@ -260,9 +260,7 @@
     <ID>LongMethod:ElovaireStringsTest.kt:ElovaireStringsTest$@Test fun updateInstallationFailureIsLocalized</ID>
     <ID>LongMethod:EqualizerInteractionTest.kt:EqualizerInteractionTest$@Test fun preampTracksFastGesturesAndPresetsRequireExplicitReplaceAndDelete</ID>
     <ID>LongMethod:EqualizerScreen.kt:@Composable internal fun EqHorizontalScrollbar</ID>
-    <ID>LongMethod:EqualizerScreen.kt:@Composable internal fun EqToneKnob</ID>
     <ID>LongMethod:EqualizerScreen.kt:@Composable internal fun EqualizerScreen</ID>
-    <ID>LongMethod:EqualizerScreen.kt:@Composable private fun DigitalSoundKnob</ID>
     <ID>LongMethod:EqualizerScreen.kt:@Composable private fun EqPresetMenu</ID>
     <ID>LongMethod:EqualizerScreen.kt:@Composable private fun EqResponseGraph</ID>
     <ID>LongMethod:HomeStrings.kt:@Suppress("CyclomaticComplexMethod") private fun localizedComplexCountLabel: String?</ID>

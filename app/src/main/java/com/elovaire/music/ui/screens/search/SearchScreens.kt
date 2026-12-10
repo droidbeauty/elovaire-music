@@ -90,7 +90,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
@@ -277,7 +276,6 @@ import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
-import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
@@ -1007,47 +1005,6 @@ private fun SearchScreen(
 }
 
 @Composable
-private fun SearchQuickPick(
-    album: Album,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(ElovaireRadii.module))
-            .elovaireClickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        ArtworkImage(
-            uri = rememberAlbumArtworkUri(album),
-            title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            cornerRadius = ElovaireRadii.pill,
-            showArtworkGlow = true,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-            Text(
-                text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 private fun SearchHistorySectionHeader(
     showClearAction: Boolean,
     onClearHistory: () -> Unit,
@@ -1511,40 +1468,6 @@ private fun SearchHistoryListRow(
                     .size(18.dp)
                     .rotate(180f),
             )
-        }
-    }
-}
-
-@Composable
-private fun SearchCategoryGrid(
-    categories: List<Pair<String, Color>>,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        categories.chunked(2).forEach { rowItems ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                rowItems.forEach { (label, color) ->
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(148.dp),
-                        color = color,
-                        shape = RoundedCornerShape(ElovaireRadii.card),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(18.dp),
-                            contentAlignment = Alignment.BottomStart,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color.White,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

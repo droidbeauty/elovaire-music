@@ -1630,11 +1630,6 @@ internal class PlaybackManager internal constructor(
         )
     }
 
-    fun clearSleepTimer() {
-        if (released.get()) return
-        sleepTimerController.clear()
-    }
-
     fun release() {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             playbackHandler.post(::release)

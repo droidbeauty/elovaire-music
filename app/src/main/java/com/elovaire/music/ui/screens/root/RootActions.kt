@@ -169,13 +169,6 @@ internal class RootPlaybackActions internal constructor(
         )
     }
 
-    fun seekCurrentBy(deltaMs: Long) {
-        val progress = playbackManager.progressState.value
-        val duration = progress.durationMs.takeIf { it > 0L }
-        val target = (progress.positionMs + deltaMs).coerceAtLeast(0L)
-        playbackManager.seekTo(duration?.let { target.coerceAtMost(it) } ?: target)
-    }
-
     fun setPlaybackSpeed(speed: Float) {
         playbackManager.setPlaybackSpeed(speed)
     }

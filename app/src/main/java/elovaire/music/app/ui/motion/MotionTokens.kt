@@ -30,8 +30,6 @@ object MotionDuration {
     const val AlbumDetail = 540
     const val FullScreenEnter = 440
     const val FullScreenExit = 320
-    const val QueueMenuEnter = 480
-    const val QueueMenuExit = 340
     const val ListReveal = 320
     const val ListPlacement = 320
 }
@@ -41,7 +39,6 @@ object MotionEasing {
     val FadeIn = LinearOutSlowInEasing
     val FadeOut = FastOutLinearInEasing
     val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-    val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
     val RefinedDecelerate = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val RefinedAccelerate = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 }

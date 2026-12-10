@@ -93,36 +93,6 @@ internal class BoundedHttpTransport(
         }
     }
 
-    fun getBlockingToFile(
-        rawUrl: String,
-        target: File,
-        headers: Map<String, String> = emptyMap(),
-        maxBytes: Int,
-        allowCrossOriginRedirect: Boolean = false,
-        urlPolicy: (URL) -> Boolean = ::isHttpsUrl,
-    ): BoundedHttpFileResponse {
-        val httpResource = resourceTracker.acquire(BackendResourceKind.ActiveHttpRequest)
-        return withTrafficStatsTag {
-            try {
-                getBlockingToFileTagged(rawUrl, target, headers, maxBytes, allowCrossOriginRedirect, urlPolicy)
-            } catch (failure: IOException) {
-                target.delete()
-                throw failure
-            } catch (failure: SecurityException) {
-                target.delete()
-                throw failure
-            } catch (failure: IllegalArgumentException) {
-                target.delete()
-                throw failure
-            } catch (failure: IllegalStateException) {
-                target.delete()
-                throw failure
-            } finally {
-                httpResource.close()
-            }
-        }
-    }
-
     suspend fun getToFile(
         rawUrl: String,
         target: File,
@@ -222,38 +192,6 @@ internal class BoundedHttpTransport(
         return BoundedHttpResponse(
             statusCode = response.statusCode,
             body = response.body,
-            retryAfterMs = response.retryAfterMs,
-            finalUrl = response.finalUrl,
-        )
-    }
-
-    private fun getBlockingToFileTagged(
-        rawUrl: String,
-        target: File,
-        headers: Map<String, String>,
-        maxBytes: Int,
-        allowCrossOriginRedirect: Boolean,
-        urlPolicy: (URL) -> Boolean,
-    ): BoundedHttpFileResponse {
-        val response = executeGet(
-            rawUrl = rawUrl,
-            headers = headers,
-            maxBytes = maxBytes,
-            allowCrossOriginRedirect = allowCrossOriginRedirect,
-            urlPolicy = urlPolicy,
-            cancellationContext = null,
-            readBody = { input ->
-                FileOutputStream(target).use { output ->
-                    input.copyBoundedTo(output, maxBytes, cancellationContext = null)
-                    output.flush()
-                }
-                Unit
-            },
-            emptyBody = {},
-        )
-        return BoundedHttpFileResponse(
-            statusCode = response.statusCode,
-            bytesWritten = if (response.statusCode in 200..299) target.length() else 0L,
             retryAfterMs = response.retryAfterMs,
             finalUrl = response.finalUrl,
         )

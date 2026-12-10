@@ -75,11 +75,6 @@ internal class MediaFailureRegistry(
     }
 
     @Synchronized
-    fun clearIdentity(identity: String) {
-        entries.keys.removeAll { it.identity == identity }
-    }
-
-    @Synchronized
     fun clear() {
         entries.clear()
     }

@@ -77,10 +77,7 @@ internal data class BitPerfectPlaybackStatus(
         signalProcessingBypassRequested = false,
         currentTrackConfigKnown = false,
     ),
-) {
-    val shouldPreferDirectPlayback: Boolean
-        get() = directive == BitPerfectPlaybackDirective.PreferDirect
-}
+)
 
 @UnstableApi
 internal class BitPerfectUsbManager(

@@ -1141,10 +1141,6 @@ internal class LibraryRepository internal constructor(
         )
     }
 
-    fun albumById(albumId: Long): Album? = _contentState.value.albums.firstOrNull { it.id == albumId }
-
-    fun defaultMediaFolderPath(): String = scanner.musicDirectory().absolutePath
-
     fun setLibraryFolders(
         selections: List<LibraryFolderSelection>,
         enrichMetadata: Boolean = false,

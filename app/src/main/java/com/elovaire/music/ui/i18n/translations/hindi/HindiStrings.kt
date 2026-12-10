@@ -51,7 +51,7 @@ internal object HindiTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "गाना पसंद करें"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "गाने की पसंद हटाएं"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("सूची", "संक्षिप्त सूची", "ग्रिड", "सघन ग्रिड")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("टैग संपादित करें", "एल्बम नहीं मिला", "एल्बम टैग", "एल्बम का शीर्षक", "एल्बम कलाकार", "रिलीज़ का वर्ष", "शैली", "कवर बदलें", "नया एल्बम कवर चुनने के लिए टैप करें", "गाने", "ट्रैक", "गाने का शीर्षक", "गाने का कलाकार", "ट्रैक नंबर", "डिस्क नंबर")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("टैग संपादित करें", "एल्बम नहीं मिला", "एल्बम टैग", "एल्बम का शीर्षक", "एल्बम कलाकार", "रिलीज़ का वर्ष", "शैली", "नया एल्बम कवर चुनने के लिए टैप करें", "गाने", "ट्रैक", "गाने का शीर्षक", "गाने का कलाकार", "ट्रैक नंबर", "डिस्क नंबर")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("कलाकार की जानकारी", "डिस्कोग्राफी", "डिस्कोग्राफी लोड हो रही है…", "डिस्कोग्राफी उपलब्ध नहीं है", "रिलीज़ की तारीख")
     const val artistInfo_closeArtistInfoLabel_1 = "कलाकार की जानकारी बंद करें"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("ऑडियोबुक संपादित करें", "ऑडियोबुक नहीं मिली", "पुस्तक की जानकारी", "पुस्तक का शीर्षक", "लेखक", "विवरण", "रिलीज़ का वर्ष", "शैली", "बदलने के लिए कवर पर टैप करें", "भाग", "भाग का शीर्षक", "भाग का कलाकार", "भाग नंबर", "डिस्क नंबर", "सहेजें")
@@ -104,7 +104,7 @@ internal object HindiTranslations {
     const val library_albumName_1 = "एल्बम"
     const val library_artistName_1 = "कलाकार"
     const val library_autoUpdatingLabel_1 = "अपने आप अपडेट होता है"
-    val library_commonUiCopy_1 get() = CommonUiCopy("होम", "लाइब्रेरी", "प्लेलिस्ट", "खोजें", "स्वागत है", "गाने", "एल्बम", "कलाकार", "शैलियाँ", "लाइट", "डार्क", "सिस्टम", "आपकी लाइब्रेरी में", "कुल", "मिले", "आपका संगीत, एक सुरुचिपूर्ण अनुभव में निखरा हुआ")
+    val library_commonUiCopy_1 get() = CommonUiCopy("होम", "लाइब्रेरी", "प्लेलिस्ट", "खोजें", "स्वागत है", "गाने", "एल्बम", "कलाकार", "शैलियाँ", "लाइट", "डार्क", "सिस्टम", "आपकी लाइब्रेरी में", "मिले", "आपका संगीत, एक सुरुचिपूर्ण अनुभव में निखरा हुआ")
     const val library_dateAddedName_1 = "जोड़े जाने की तारीख"
     const val library_durationName_1 = "अवधि"
     const val library_genreName_1 = "शैली"
@@ -204,7 +204,7 @@ internal object HindiTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("क्रॉसफ़ेड अवधि", "ट्रांज़िशन के दौरान गाने कितनी देर तक एक साथ बजेंगे यह नियंत्रित करता है", "मौन पहचान", "गाने का अंत खोजते समय कितने मौन को अनदेखा करना है यह तय करता है")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("स्कैन हो रहा है", "पूरा हुआ")
     val settings_playlistManagementCopy_1 get() = listOf("आयात", "सभी निर्यात करें", "आपके पास कोई प्लेलिस्ट नहीं है", "निर्यात करने के लिए कम से कम एक प्लेलिस्ट बनाएं", "निर्यात")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("सेटिंग्स", "दिखावट", "थीम", "टेक्स्ट आकार", "भाषा", "वर्तमान में उपयोग: ${language.nativeName}", "ध्वनि", "बास बूस्ट", "स्पेशियसनेस", "इक्वलाइज़र", "अन्य सेटिंग्स", "लाइब्रेरी स्कैन करें", "नई मीडिया के लिए इंडेक्स ताज़ा करें", "स्कैन", "बदलाव", "संगीत और अच्छे डिज़ाइन के प्रति जुनून से बनाया गया")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("सेटिंग्स", "दिखावट", "थीम", "टेक्स्ट आकार", "भाषा", "वर्तमान में उपयोग: ${language.nativeName}", "ध्वनि", "बास बूस्ट", "स्पेशियसनेस", "इक्वलाइज़र", "अन्य सेटिंग्स", "लाइब्रेरी स्कैन करें", "नई मीडिया के लिए इंडेक्स ताज़ा करें", "स्कैन", "बदलाव")
     const val settings_volumeNormalizationSubtitle_1 = "फ़ाइल मेटाडेटा समर्थित होने पर गानों के बीच लाउडनेस अंतर कम करता है"
     const val settings_volumeNormalizationTitle_1 = "वॉल्यूम नॉर्मलाइज़ेशन"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("क्रॉसफ़ेड", "गानों के बीच ट्रांज़िशन समायोजित करें", "प्लेलिस्ट प्रबंधित करें", "अपनी प्लेलिस्ट आयात और निर्यात करें", "ऑनलाइन गीत", "LRCLIB से गीत प्राप्त करें", "अपडेट की जाँच करें", "देखें कि नया संस्करण उपलब्ध है या नहीं")

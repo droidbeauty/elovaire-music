@@ -9,7 +9,6 @@ import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
-import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
 import elovaire.music.droidbeauty.app.ui.i18n.albumAddedMonthLabel
 
@@ -118,11 +117,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -3468,146 +3465,6 @@ private fun FavoriteAlbumCompactCell(
 }
 
 @Composable
-private fun CompactSongTile(
-    song: Song,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = modifier,
-        onClick = onClick,
-        color = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
-        },
-        shape = RoundedCornerShape(ElovaireRadii.tile),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ArtworkImage(
-                uri = song.artUri,
-                title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
-                modifier = Modifier.size(48.dp),
-                cornerRadius = ElovaireRadii.artworkSmall,
-                placeholderIconSize = SmallArtworkPlaceholderIconSize,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-            ) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                )
-                Text(
-                    text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor(),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongGridCard(
-    song: Song,
-    isFavorite: Boolean,
-    onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.elovaireClickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ArtworkImage(
-            uri = song.artUri,
-            title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            cornerRadius = ElovaireRadii.artwork,
-            showArtworkGlow = true,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-            ) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            InlineFavoriteSongButton(
-                isFavorite = isFavorite,
-                tint = MaterialTheme.colorScheme.onSurface,
-                onClick = onToggleFavorite,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ArtistGridCard(
-    artist: ArtistEntry,
-    onClick: () -> Unit,
-) {
-    val language = LocalAppLanguage.current
-    Column(
-        modifier = Modifier.elovaireClickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ArtworkImage(
-            uri = artist.artUri,
-            title = localizedArtistName(artist.name, language),
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            cornerRadius = ElovaireRadii.pill,
-            placeholderIconSize = SmallArtworkPlaceholderIconSize,
-            placeholderIconResId = R.drawable.ic_lucide_mic_vocal,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-            Text(
-                text = localizedArtistName(artist.name, LocalAppLanguage.current),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${localizedCountLabel(artist.albumCount, "album", language)}  •  ${localizedCountLabel(artist.songCount, "song", language)}",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = readableSecondaryTextColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 internal fun ArtistRow(
     artist: ArtistEntry,
     artistImageRepository: ArtistImageReader? = null,
@@ -3758,73 +3615,6 @@ private fun SpacerTile(
 }
 
 @Composable
-private fun AlbumPosterGrid(
-    albums: List<Album>,
-    onAlbumSelected: (Album, ExpandOrigin) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        albums.chunked(2).forEach { rowAlbums ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                rowAlbums.forEach { album ->
-                    AlbumGridCard(
-                        album = album,
-                        modifier = Modifier.weight(1f),
-                        onOpen = { origin -> onAlbumSelected(album, origin) },
-                    )
-                }
-                repeat((2 - rowAlbums.size).coerceAtLeast(0)) {
-                    SpacerTile(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecentSongRow(
-    song: Song,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        color = readableCardSurfaceColor(),
-        shape = RoundedCornerShape(ElovaireRadii.card),
-        shadowElevation = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) 6.dp else 2.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ArtworkImage(
-                uri = song.artUri,
-                title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
-                modifier = Modifier.size(52.dp),
-                cornerRadius = ElovaireRadii.artwork,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-            ) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                )
-                Text(
-                    text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor(),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun ExplicitTitleText(
     title: String,
     isExplicit: Boolean,
@@ -3861,73 +3651,6 @@ internal fun ExplicitTitleText(
         overflow = overflow,
         modifier = modifier,
     )
-}
-
-@Composable
-private fun SearchSongRow(
-    song: Song,
-    onClick: () -> Unit,
-    showDivider: Boolean,
-) {
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .elovaireClickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ExplicitTitleText(
-                        title = song.title,
-                        isExplicit = song.isExplicit,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Text(
-                    text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(
-                modifier = Modifier.width(78.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-                    maxLines = 1,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
-                )
-                SongOverflowMenuButton(
-                    song = song,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        if (showDivider) {
-            DividerLine()
-        }
-    }
 }
 
 @Composable
@@ -4026,37 +3749,6 @@ internal fun HomeRecentSongRow(
         }
         if (showDivider) {
             DividerLine()
-        }
-    }
-}
-
-@Composable
-private fun RecentAlbumGrid(
-    albums: List<Album>,
-    onAlbumSelected: (Album, ExpandOrigin) -> Unit,
-) {
-    val gridState = rememberLazyGridState()
-    LazyHorizontalGrid(
-        state = gridState,
-        rows = GridCells.Fixed(2),
-        overscrollEffect = null,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(378.dp)
-            .ensureHorizontalRubberBand(gridState),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        items(
-            items = albums,
-            key = { it.id },
-            contentType = { "album-grid-card" },
-        ) { album ->
-            AlbumGridCard(
-                album = album,
-                modifier = Modifier.width(164.dp),
-                onOpen = { origin -> onAlbumSelected(album, origin) },
-            )
         }
     }
 }
@@ -4344,58 +4036,6 @@ private fun EmptyStateCard(
             Text(text = title, style = MaterialTheme.typography.titleLarge)
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = readableSecondaryTextColor(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlaylistLaneCard(
-    title: String,
-    detail: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = modifier,
-        onClick = onClick,
-        shape = RoundedCornerShape(ElovaireRadii.module),
-        color = readableCardSurfaceColor(),
-        shadowElevation = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) 8.dp else 8.dp,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(ElovaireRadii.artworkSmall))
-                    .background(
-                        if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.84f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_play),
-                    contentDescription = null,
-                    tint = readableMutedIconColor(),
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-                text = detail,
                 style = MaterialTheme.typography.bodyLarge,
                 color = readableSecondaryTextColor(),
             )

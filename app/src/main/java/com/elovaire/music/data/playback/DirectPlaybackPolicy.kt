@@ -41,24 +41,6 @@ internal data class DirectPlaybackConfiguration(
     val currentTrackConfigKnown: Boolean,
 )
 
-internal data class SignalProcessingState(
-    val equalizerActive: Boolean = false,
-    val reverbActive: Boolean = false,
-    val volumeNormalizationActive: Boolean = false,
-    val softwareGainActive: Boolean = false,
-    val channelMappingActive: Boolean = false,
-    val customAudioProcessorActive: Boolean = false,
-) {
-    val active: Boolean
-        get() = equalizerActive || reverbActive || volumeNormalizationActive || softwareGainActive ||
-            channelMappingActive || customAudioProcessorActive
-
-    companion object {
-        fun fromAggregate(active: Boolean): SignalProcessingState =
-            SignalProcessingState(customAudioProcessorActive = active)
-    }
-}
-
 internal data class DirectPlaybackSupportClassification(
     val rawFlags: Int,
     val kinds: Set<DirectPlaybackSupportKind>,

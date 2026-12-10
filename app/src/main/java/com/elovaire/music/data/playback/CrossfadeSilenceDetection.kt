@@ -8,7 +8,6 @@ internal object CrossfadeSilencePolicy {
     const val MIN_LEVEL_DB = -100f
     const val MAX_LEVEL_DB = -60f
     const val LEVEL_STEP_DB = 5f
-    const val MIN_SILENCE_DURATION_MS = 100L
 
     // -80 dBFS expressed as a linear PCM sample amplitude.
     const val BASE_AMPLITUDE_THRESHOLD = 0.0001f

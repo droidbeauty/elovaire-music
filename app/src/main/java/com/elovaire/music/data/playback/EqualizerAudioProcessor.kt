@@ -7,13 +7,11 @@ import androidx.media3.common.util.UnstableApi
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sinh
 import kotlin.math.sqrt
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
 
@@ -1201,42 +1199,6 @@ private data class BiquadCoefficients(
             val a = 10.0.pow(gainDb / 40.0).toFloat()
             val w0 = (2.0 * PI * safeFrequency / safeSampleRate).toFloat()
             val alpha = (sin(w0) / (2f * safeQ)).coerceAtLeast(1e-6f)
-            val cosW0 = kotlin.math.cos(w0)
-            val b0 = 1f + (alpha * a)
-            val b1 = -2f * cosW0
-            val b2 = 1f - (alpha * a)
-            val a0 = 1f + (alpha / a)
-            val a1 = -2f * cosW0
-            val a2 = 1f - (alpha / a)
-            return BiquadCoefficients(
-                b0 = b0 / a0,
-                b1 = b1 / a0,
-                b2 = b2 / a0,
-                a1 = a1 / a0,
-                a2 = a2 / a0,
-            )
-        }
-
-        fun peakingByBandwidth(
-            sampleRateHz: Float,
-            centerFrequencyHz: Float,
-            bandwidthOctaves: Float,
-            gainDb: Float,
-            fallbackQ: Float,
-        ): BiquadCoefficients {
-            if (abs(gainDb) <= 0.0001f) return identity()
-            val safeSampleRate = sampleRateHz.coerceAtLeast(8_000f)
-            val nyquist = safeSampleRate / 2f
-            val safeFrequency = centerFrequencyHz.coerceIn(10f, nyquist * 0.92f)
-            val safeBandwidth = bandwidthOctaves.coerceIn(0.15f, 1.2f)
-            val a = 10.0.pow(gainDb / 40.0).toFloat()
-            val w0 = (2.0 * PI * safeFrequency / safeSampleRate).toFloat()
-            val sinW0 = sin(w0)
-            val alpha = if (abs(sinW0) > 1e-6f) {
-                (sinW0 * sinh((ln(2.0) / 2.0) * safeBandwidth * (w0 / sinW0))).toFloat().coerceAtLeast(1e-6f)
-            } else {
-                (sin(w0) / (2f * fallbackQ.coerceIn(0.2f, 12f))).coerceAtLeast(1e-6f)
-            }
             val cosW0 = kotlin.math.cos(w0)
             val b0 = 1f + (alpha * a)
             val b1 = -2f * cosW0

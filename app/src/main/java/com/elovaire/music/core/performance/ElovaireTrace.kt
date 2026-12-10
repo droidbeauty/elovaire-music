@@ -67,19 +67,11 @@ internal object ElovaireTrace {
     private var recordSequence = 0L
 
     @Synchronized
-    fun recordedSectionNames(): List<String> = recordedSections.map { it.name }
-
-    @Synchronized
     fun sequenceMarker(): Long = recordSequence
 
     @Synchronized
     fun sectionNamesAfter(marker: Long): List<String> =
         recordedSections.filter { it.sequence > marker }.map { it.name }
-
-    @Synchronized
-    fun clearRecordedSections() {
-        recordedSections.clear()
-    }
 
     private fun record(name: String) {
         if (!BuildConfig.DEBUG) return

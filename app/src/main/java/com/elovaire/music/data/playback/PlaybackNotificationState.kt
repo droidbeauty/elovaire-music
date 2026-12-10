@@ -11,9 +11,7 @@ internal data class PlaybackNotificationRenderState(
     val mediaUri: Uri?,
     val artUri: Uri?,
     val isPlaying: Boolean,
-) {
-    val hasSong: Boolean get() = songId != null
-}
+)
 
 internal fun notificationRenderStateOf(
     song: Song?,

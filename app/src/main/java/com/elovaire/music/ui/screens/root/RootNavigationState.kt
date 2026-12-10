@@ -345,9 +345,6 @@ internal fun clearTopLevelScrollPositionMemory(route: String) {
     lazyGridPositionCache.removeIf { cacheKey ->
         prefixes.any { prefix -> cacheKey.contains(prefix) }
     }
-    scrollPositionCache.removeIf { cacheKey ->
-        prefixes.any { prefix -> cacheKey.contains(prefix) }
-    }
 }
 
 internal fun String?.isAlbumDetailRoute(): Boolean = this == "$ALBUM_ROUTE/{albumId}"

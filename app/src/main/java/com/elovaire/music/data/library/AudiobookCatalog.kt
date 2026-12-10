@@ -77,8 +77,6 @@ internal object AudiobookCatalog {
         }
     }
 
-    fun routeKey(book: Audiobook): String = book.stableKey
-
     fun legacyStableKey(book: Audiobook): String? = book.parts.firstOrNull()?.song?.let(::groupKey)
 
     fun stableId(book: Audiobook): String {

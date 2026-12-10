@@ -51,7 +51,7 @@ internal object SerbianTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Додај песму у омиљене"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Уклони песму из омиљених"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Листа", "Компактна листа", "Мрежа", "Густа мрежа")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Уреди ознаке", "Албум није пронађен", "Ознаке албума", "Наслов албума", "Извођач албума", "Година издања", "Жанр", "Промени омот", "Додирните да изаберете нови омот", "Песме", "Нумера", "Наслов песме", "Извођач песме", "Број нумере", "Број диска")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Уреди ознаке", "Албум није пронађен", "Ознаке албума", "Наслов албума", "Извођач албума", "Година издања", "Жанр", "Додирните да изаберете нови омот", "Песме", "Нумера", "Наслов песме", "Извођач песме", "Број нумере", "Број диска")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Информације о извођачу", "Дискографија", "Учитавање дискографије…", "Дискографија није доступна", "Датум издања")
     const val artistInfo_closeArtistInfoLabel_1 = "Затвори информације о извођачу"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Уреди аудио-књигу", "Аудио-књига није пронађена", "Подаци о књизи", "Наслов књиге", "Аутор", "Опис", "Година издања", "Жанр", "Додирните омот да га промените", "Делови", "Наслов дела", "Извођач дела", "Број дела", "Број диска", "Сачувај")
@@ -141,7 +141,7 @@ internal object SerbianTranslations {
     const val library_albumName_1 = "албуму"
     const val library_artistName_1 = "извођачу"
     const val library_autoUpdatingLabel_1 = "Аутоматски се ажурира"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Почетна", "Библиотека", "Плејлисте", "Претрага", "Добро дошли", "Песме", "Албуми", "Извођачи", "Жанрови", "Светла", "Тамна", "Систем", "у вашој библиотеци", "укупно", "пронађено", "Ваша музика, префињена у елегантно искуство")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Почетна", "Библиотека", "Плејлисте", "Претрага", "Добро дошли", "Песме", "Албуми", "Извођачи", "Жанрови", "Светла", "Тамна", "Систем", "у вашој библиотеци", "пронађено", "Ваша музика, префињена у елегантно искуство")
     const val library_dateAddedName_1 = "датуму додавања"
     const val library_durationName_1 = "трајању"
     const val library_genreName_1 = "жанру"
@@ -236,7 +236,7 @@ internal object SerbianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Дужина унакрсног преливања", "Одређује колико дуго се песме преклапају током прелаза", "Откривање тишине", "Одређује колико тишине треба занемарити при проналажењу краја песме")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Скенирање", "Готово")
     val settings_playlistManagementCopy_1 get() = listOf("Увези", "Извези све", "Немате плејлисте", "Направите бар једну плејлисту да бисте могли да је извезете", "Извези")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Подешавања", "Изглед", "Тема", "Величина текста", "Језик", "Тренутно се користи: ${language.nativeName}", "Звук", "Појачање баса", "Просторност", "Еквилајзер", "Остала подешавања", "Скенирај библиотеку", "Освежава индексирање за нове медије", "Скенирај", "Промене", "Дизајнирано са страшћу за музику и добар дизајн")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Подешавања", "Изглед", "Тема", "Величина текста", "Језик", "Тренутно се користи: ${language.nativeName}", "Звук", "Појачање баса", "Просторност", "Еквилајзер", "Остала подешавања", "Скенирај библиотеку", "Освежава индексирање за нове медије", "Скенирај", "Промене")
     const val settings_volumeNormalizationSubtitle_1 = "Смањује разлике у јачини између песама када то подржавају метаподаци фајла"
     const val settings_volumeNormalizationTitle_1 = "Нормализација јачине"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Унакрсно преливање", "Подесите прелаз између песама", "Управљање плејлистама", "Увезите и извезите своје плејлисте", "Текстови песама на мрежи", "Преузмите текстове песама са LRCLIB-а", "Провери ажурирања", "Проверите да ли је доступна новија верзија")

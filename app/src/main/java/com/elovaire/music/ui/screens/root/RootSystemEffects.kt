@@ -48,7 +48,6 @@ internal data class RootPermissionState(
 internal class RootPermissionController internal constructor(
     val state: RootPermissionState,
     private val requestAudioPermissionAction: () -> Unit,
-    private val requestLocalNetworkPermissionAction: () -> Unit,
     private val chooseOnlineServicesAction: (Boolean) -> Unit,
     private val markEnjoySequenceCompleteAction: () -> Unit,
     private val setPlayFirstLaunchHomeRevealAction: (Boolean) -> Unit,
@@ -56,8 +55,6 @@ internal class RootPermissionController internal constructor(
     private val finishInitialConfigurationAction: () -> Unit,
 ) {
     fun requestAudioPermission() = requestAudioPermissionAction()
-
-    fun requestLocalNetworkPermission() = requestLocalNetworkPermissionAction()
 
     fun chooseOnlineServices(enabled: Boolean) = chooseOnlineServicesAction(enabled)
 
@@ -226,10 +223,6 @@ internal fun rememberRootPermissionController(
             state = state,
             requestAudioPermissionAction = {
                 permissionLauncher.launch(requiredAudioPermission())
-            },
-            requestLocalNetworkPermissionAction = {
-                localPermissionRequested = false
-                localNetworkPermissionLauncher.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION)
             },
             chooseOnlineServicesAction = { enabled ->
                 minimumEnjoySequenceComplete = false

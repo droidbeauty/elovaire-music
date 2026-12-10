@@ -121,7 +121,6 @@ internal sealed interface TagEditFailureCause {
     data object PermissionDeniedAfterGrant : TagEditFailureCause
     data object RollbackFailed : TagEditFailureCause
     data class InvalidInput(val failure: TagEditValidationFailure) : TagEditFailureCause
-    data class TagLibraryFailure(val message: String) : TagEditFailureCause
     data class Unknown(val message: String?) : TagEditFailureCause
 }
 

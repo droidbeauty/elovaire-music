@@ -3538,47 +3538,6 @@ private fun PlayerTransportButton(
 }
 
 @Composable
-private fun QueueMenuButton(
-    iconResId: Int,
-    tint: Color,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    val interactionSource = rememberElovaireInteractionSource()
-    val motionSpecs = rememberMotionSpecs()
-    val backgroundAlpha by animateFloatAsState(
-        targetValue = if (active) 0.2f else 0f,
-        animationSpec = motionSpecs.fadeIn(),
-        label = "queue_button_alpha",
-    )
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .elovairePressScale(
-                pressedScale = 0.9f,
-                animationSpec = motionSpecs.chromeRelease(),
-                interactionSource = interactionSource,
-                label = "queue_button_scale",
-            )
-            .clip(CircleShape)
-            .background(tint.copy(alpha = backgroundAlpha))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(id = iconResId),
-            contentDescription = queueTitle(LocalAppLanguage.current),
-            tint = tint.copy(alpha = 0.92f),
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
 internal fun FavoriteSongButton(
     isFavorite: Boolean,
     tint: Color,

@@ -526,7 +526,6 @@ internal object ArtworkBitmapCache {
     private val inFlight = mutableMapOf<String, PendingArtworkLoad>()
     private val retrieverAdmission = java.util.concurrent.Semaphore(3, true)
     private val _completedDecodes = MutableStateFlow(0L)
-    val completedDecodes = _completedDecodes.asStateFlow()
     private const val MAX_IN_FLIGHT = 8
 
     fun <T> withRetrieverPermit(block: () -> T): T? {

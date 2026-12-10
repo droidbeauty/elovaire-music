@@ -205,10 +205,6 @@ internal class NetworkLibraryScanner(
         return NetworkLibrarySourceScanResult(songs, isComplete = false)
     }
 
-    suspend fun needsRefresh(sources: List<NetworkLibrarySource>, nowMs: Long): Boolean {
-        return staleSourceIds(sources, nowMs).isNotEmpty()
-    }
-
     suspend fun applyVerifiedTags(songs: List<Song>) {
         songs.filter { NetworkResourceUri.isNetworkUri(it.uri) }
             .groupBy { NetworkResourceUri.sourceId(it.uri) }

@@ -53,7 +53,7 @@ internal object DutchTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Nummer toevoegen aan favorieten"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Nummer verwijderen uit favorieten"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Lijst", "Compacte lijst", "Raster", "Dicht raster")
-    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Tags bewerken", "Album niet gevonden", "Albumtags", "Albumtitel", "Albumartiest", "Jaar van uitgave", "Genre", "Omslag wijzigen", "Tik om een nieuwe albumhoes te kiezen", "Nummers", "Track", "Titel van nummer", "Artiest van nummer", "Tracknummer", "Schijfnummer")
+    val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Tags bewerken", "Album niet gevonden", "Albumtags", "Albumtitel", "Albumartiest", "Jaar van uitgave", "Genre", "Tik om een nieuwe albumhoes te kiezen", "Nummers", "Track", "Titel van nummer", "Artiest van nummer", "Tracknummer", "Schijfnummer")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artiestinformatie", "Discografie", "Discografie laden…", "Discografie is niet beschikbaar", "Releasedatum")
     const val artistInfo_closeArtistInfoLabel_1 = "Artiestinformatie sluiten"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Luisterboek bewerken", "Luisterboek niet gevonden", "Boekinformatie", "Boektitel", "Auteur", "Beschrijving", "Jaar van uitgave", "Genre", "Tik op de omslag om deze te wijzigen", "Delen", "Titel van deel", "Artiest van deel", "Deelnummer", "Schijfnummer", "Opslaan")
@@ -109,7 +109,7 @@ internal object DutchTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artiest"
     const val library_autoUpdatingLabel_1 = "Wordt automatisch bijgewerkt"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Bibliotheek", "Afspeellijsten", "Zoeken", "Welkom", "Nummers", "Albums", "Artiesten", "Genres", "Licht", "Donker", "Systeem", "in je bibliotheek", "in totaal", "gevonden", "Jouw muziek, verfijnd tot een elegante ervaring")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Bibliotheek", "Afspeellijsten", "Zoeken", "Welkom", "Nummers", "Albums", "Artiesten", "Genres", "Licht", "Donker", "Systeem", "in je bibliotheek", "gevonden", "Jouw muziek, verfijnd tot een elegante ervaring")
     const val library_dateAddedName_1 = "toevoegdatum"
     const val library_durationName_1 = "duur"
     const val library_genreName_1 = "genre"
@@ -203,7 +203,7 @@ internal object DutchTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Crossfade-duur", "Bepaalt hoelang nummers overlappen tijdens de overgang", "Stilte detecteren", "Bepaalt hoeveel stilte wordt genegeerd bij het vinden van het einde van een nummer")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Scannen", "Gereed")
     val settings_playlistManagementCopy_1 get() = listOf("Importeren", "Alles exporteren", "Je hebt geen afspeellijsten", "Maak minstens één afspeellijst om deze te kunnen exporteren", "Exporteren")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Instellingen", "Weergave", "Thema", "Tekstgrootte", "Taal", "Momenteel gebruikt: ${language.nativeName}", "Geluid", "Basversterking", "Ruimtelijkheid", "Equalizer", "Andere instellingen", "Bibliotheek scannen", "Vernieuw de index om nieuwe media te vinden", "Scannen", "Wijzigingen", "Ontworpen met passie voor muziek en sterk design")
+    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Instellingen", "Weergave", "Thema", "Tekstgrootte", "Taal", "Momenteel gebruikt: ${language.nativeName}", "Geluid", "Basversterking", "Ruimtelijkheid", "Equalizer", "Andere instellingen", "Bibliotheek scannen", "Vernieuw de index om nieuwe media te vinden", "Scannen", "Wijzigingen")
     const val settings_volumeNormalizationSubtitle_1 = "Vermindert volumeverschillen tussen nummers wanneer bestandsmetadata dit ondersteunen"
     const val settings_volumeNormalizationTitle_1 = "Volumenormalisatie"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfaden", "Pas de overgang tussen nummers aan", "Afspeellijsten beheren", "Importeer en exporteer je afspeellijsten", "Online songteksten", "Haal songteksten op van LRCLIB", "Controleren op updates", "Controleer of er een nieuwere versie beschikbaar is")

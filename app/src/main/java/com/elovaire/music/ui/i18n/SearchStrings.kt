@@ -298,7 +298,6 @@ internal data class SettingsLanguageCopy(
     val scanLibrarySubtitle: String,
     val scan: String,
     val changelog: String,
-    val footerSubtitle: String,
     val volumeNormalization: String = "Volume normalization",
     val volumeNormalizationSubtitle: String = "Reduce loudness differences between songs when supported by file metadata",
     val crossfadeTitle: String = "Crossfade",
