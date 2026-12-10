@@ -9,6 +9,7 @@ internal data class InitialConfigurationCopy(
     val allowAccess: String,
     val enjoyMusicTitle: String,
     val enjoyMusicMessage: String,
+    val onlineServicesSummary: String = onlineServicesMessage,
 )
 
 private val initialConfigurationCopyByLanguage = AppLanguage.entries.associateWith { language ->
@@ -56,4 +57,52 @@ private val initialConfigurationCopyByLanguage = AppLanguage.entries.associateWi
     }
 }
 
-internal fun initialConfigurationCopy(language: AppLanguage): InitialConfigurationCopy = initialConfigurationCopyByLanguage.getValue(language)
+private val onlineServicesSummaryByLanguage = AppLanguage.entries.associateWith { language ->
+    when (language) {
+        AppLanguage.Albanian -> "Veçoritë online marrin tekste këngësh, informacione për artistët dhe detaje për librat audio nga interneti. Shërbimet marrin të dhëna të kufizuara për këngë ose libra audio dhe adresën tënde IP"
+        AppLanguage.Bosnian -> "Online funkcije preuzimaju tekstove pjesama, informacije o izvođačima i detalje o audio-knjigama s interneta. Usluge dobijaju ograničene podatke o pjesmama ili audio-knjigama i vašu IP adresu"
+        AppLanguage.Bulgarian -> "Онлайн функциите намират текстове на песни, информация за изпълнители и данни за аудиокниги в интернет. Услугите получават ограничени данни за песни или аудиокниги и IP адреса ви"
+        AppLanguage.Catalan -> "Les funcions en línia obtenen lletres, informació d’artistes i dades d’audiollibres d’internet. Els serveis reben dades limitades de cançons o audiollibres i la teva adreça IP"
+        AppLanguage.Finnish -> "Verkkotoiminnot hakevat internetistä sanoituksia, artistitietoja ja äänikirjojen tietoja. Palvelut saavat rajallisia kappale- tai äänikirjatietoja ja IP-osoitteesi"
+        AppLanguage.Romanian -> "Funcțiile online preiau de pe internet versuri, informații despre artiști și detalii despre cărți audio. Serviciile primesc date limitate despre melodii sau cărți audio și adresa ta IP"
+        AppLanguage.Slovenian -> "Spletne funkcije iz interneta pridobijo besedila pesmi, podatke o izvajalcih in podrobnosti o zvočnih knjigah. Storitve prejmejo omejene podatke o skladbah ali zvočnih knjigah in tvoj naslov IP"
+        AppLanguage.Indonesian -> "Fitur online mengambil lirik, info artis, dan detail buku audio dari internet. Layanan menerima data terbatas tentang lagu atau buku audio dan alamat IP Anda"
+        AppLanguage.Punjabi -> "ਆਨਲਾਈਨ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਇੰਟਰਨੈੱਟ ਤੋਂ ਗੀਤਾਂ ਦੇ ਬੋਲ, ਕਲਾਕਾਰਾਂ ਦੀ ਜਾਣਕਾਰੀ ਅਤੇ ਆਡੀਓਬੁੱਕ ਦੇ ਵੇਰਵੇ ਲੈਂਦੀਆਂ ਹਨ। ਸੇਵਾਵਾਂ ਨੂੰ ਗੀਤਾਂ ਜਾਂ ਆਡੀਓਬੁੱਕਾਂ ਬਾਰੇ ਸੀਮਿਤ ਜਾਣਕਾਰੀ ਅਤੇ ਤੁਹਾਡਾ IP ਪਤਾ ਮਿਲਦਾ ਹੈ"
+        AppLanguage.English -> "Online features fetch lyrics, artist info, and audiobook details from the internet. Services receive limited song or audiobook details and your IP address"
+        AppLanguage.ChineseSimplified -> "在线功能会从互联网获取歌词、艺人信息和有声书详情。相关服务会收到有限的歌曲或有声书信息以及你的 IP 地址"
+        AppLanguage.Croatian -> "Mrežne značajke dohvaćaju tekstove pjesama, podatke o izvođačima i pojedinosti o audioknjigama s interneta. Usluge dobivaju ograničene podatke o pjesmama ili audioknjigama i tvoju IP adresu"
+        AppLanguage.Czech -> "Online funkce načítají z internetu texty písní, informace o interpretech a podrobnosti o audioknihách. Služby dostávají omezené údaje o skladbách nebo audioknihách a vaši IP adresu"
+        AppLanguage.Danish -> "Onlinefunktioner henter sangtekster, kunstneroplysninger og lydbogsdetaljer fra internettet. Tjenesterne modtager begrænsede oplysninger om sange eller lydbøger og din IP-adresse"
+        AppLanguage.Dutch -> "Onlinefuncties halen songteksten, artiestinformatie en details over audioboeken op van internet. De diensten ontvangen beperkte gegevens over nummers of audioboeken en je IP-adres"
+        AppLanguage.Bengali -> "অনলাইন ফিচার ইন্টারনেট থেকে গানের কথা, শিল্পীর তথ্য এবং অডিওবুকের বিবরণ আনে। পরিষেবাগুলো গান বা অডিওবুক সম্পর্কে সীমিত তথ্য এবং আপনার IP ঠিকানা পায়"
+        AppLanguage.Estonian -> "Veebifunktsioonid hangivad internetist laulusõnu, esitajateavet ja audioraamatute üksikasju. Teenused saavad piiratud andmeid lugude või audioraamatute kohta ning sinu IP-aadressi"
+        AppLanguage.French -> "Les fonctions en ligne récupèrent des paroles, des infos sur les artistes et des détails de livres audio sur Internet. Les services reçoivent des données limitées sur les titres ou livres audio et votre adresse IP"
+        AppLanguage.German -> "Onlinefunktionen rufen Liedtexte, Künstlerinfos und Hörbuchdetails aus dem Internet ab. Die Dienste erhalten begrenzte Angaben zu Titeln oder Hörbüchern und deine IP-Adresse"
+        AppLanguage.Greek -> "Οι online λειτουργίες βρίσκουν στίχους, πληροφορίες καλλιτεχνών και λεπτομέρειες ηχητικών βιβλίων στο διαδίκτυο. Οι υπηρεσίες λαμβάνουν περιορισμένα στοιχεία για τραγούδια ή ηχητικά βιβλία και τη διεύθυνση IP σου"
+        AppLanguage.Hindi -> "ऑनलाइन सुविधाएँ इंटरनेट से गाने के बोल, कलाकार की जानकारी और ऑडियोबुक का विवरण लाती हैं। सेवाओं को गानों या ऑडियोबुक की सीमित जानकारी और आपका IP पता मिलता है"
+        AppLanguage.Hungarian -> "Az online funkciók dalszövegeket, előadói adatokat és hangoskönyv-részleteket töltenek le az internetről. A szolgáltatások korlátozott adatokat kapnak a dalokról vagy hangoskönyvekről és az IP-címedről"
+        AppLanguage.Italian -> "Le funzioni online recuperano da Internet testi, info sugli artisti e dettagli sugli audiolibri. I servizi ricevono dati limitati sui brani o sugli audiolibri e il tuo indirizzo IP"
+        AppLanguage.Japanese -> "オンライン機能はインターネットから歌詞、アーティスト情報、オーディオブックの詳細を取得します。サービスには曲やオーディオブックの限られた情報と IP アドレスが送信されます"
+        AppLanguage.Korean -> "온라인 기능은 인터넷에서 가사, 아티스트 정보, 오디오북 세부 정보를 가져옵니다. 서비스에는 곡이나 오디오북에 관한 제한된 정보와 IP 주소가 전송됩니다"
+        AppLanguage.Latvian -> "Tiešsaistes funkcijas internetā iegūst dziesmu vārdus, informāciju par izpildītājiem un audiogrāmatu aprakstus. Pakalpojumi saņem ierobežotus datus par dziesmām vai audiogrāmatām un tavu IP adresi"
+        AppLanguage.Lithuanian -> "Internetinės funkcijos iš interneto gauna dainų žodžius, atlikėjų informaciją ir garsinių knygų duomenis. Paslaugos gauna ribotus duomenis apie dainas arba garsines knygas ir tavo IP adresą"
+        AppLanguage.Malay -> "Ciri dalam talian mendapatkan lirik, maklumat artis dan butiran buku audio daripada Internet. Perkhidmatan menerima data terhad tentang lagu atau buku audio serta alamat IP anda"
+        AppLanguage.Macedonian -> "Онлајн функциите преземаат текстови на песни, информации за изведувачи и детали за аудиокниги од интернет. Услугите добиваат ограничени податоци за песни или аудиокниги и вашата IP-адреса"
+        AppLanguage.Norwegian -> "Nettfunksjoner henter sangtekster, artistinformasjon og lydbokdetaljer fra internett. Tjenestene mottar begrensede opplysninger om sanger eller lydbøker og IP-adressen din"
+        AppLanguage.Polish -> "Funkcje online pobierają z internetu teksty piosenek, informacje o wykonawcach i szczegóły audiobooków. Usługi otrzymują ograniczone dane o utworach lub audiobookach oraz Twój adres IP"
+        AppLanguage.Portuguese -> "As funcionalidades online obtêm letras, informações sobre artistas e detalhes de audiolivros da Internet. Os serviços recebem dados limitados sobre músicas ou audiolivros e o seu endereço IP"
+        AppLanguage.Russian -> "Онлайн-функции загружают из интернета тексты песен, сведения об исполнителях и данные об аудиокнигах. Сервисы получают ограниченные сведения о песнях или аудиокнигах и ваш IP-адрес"
+        AppLanguage.Slovak -> "Online funkcie získavajú z internetu texty piesní, informácie o interpretoch a podrobnosti o audioknihách. Služby dostávajú obmedzené údaje o skladbách alebo audioknihách a vašu IP adresu"
+        AppLanguage.Serbian -> "Онлајн функције преузимају текстове песама, податке о извођачима и детаље аудио-књига са интернета. Услуге добијају ограничене податке о песмама или аудио-књигама и вашу IP адресу"
+        AppLanguage.Spanish -> "Las funciones en línea obtienen letras, información de artistas y detalles de audiolibros de Internet. Los servicios reciben datos limitados sobre canciones o audiolibros y tu dirección IP"
+        AppLanguage.Swedish -> "Onlinefunktioner hämtar låttexter, artistinformation och ljudboksdetaljer från internet. Tjänsterna får begränsade uppgifter om låtar eller ljudböcker och din IP-adress"
+        AppLanguage.Thai -> "ฟีเจอร์ออนไลน์จะค้นหาเนื้อเพลง ข้อมูลศิลปิน และรายละเอียดหนังสือเสียงจากอินเทอร์เน็ต บริการจะได้รับข้อมูลเพลงหรือหนังสือเสียงบางส่วนและที่อยู่ IP ของคุณ"
+        AppLanguage.Ukrainian -> "Онлайн-функції отримують з інтернету тексти пісень, дані про виконавців і відомості про аудіокниги. Служби отримують обмежені дані про пісні або аудіокниги та вашу IP-адресу"
+        AppLanguage.Urdu -> "آن لائن فیچرز انٹرنیٹ سے گانوں کے بول، فنکاروں کی معلومات اور آڈیو بکس کی تفصیلات حاصل کرتے ہیں۔ سروسز کو گانوں یا آڈیو بکس کی محدود معلومات اور آپ کا IP پتہ ملتا ہے"
+    }
+}
+
+internal fun initialConfigurationCopy(language: AppLanguage): InitialConfigurationCopy =
+    initialConfigurationCopyByLanguage.getValue(language).copy(
+        onlineServicesSummary = onlineServicesSummaryByLanguage.getValue(language),
+    )

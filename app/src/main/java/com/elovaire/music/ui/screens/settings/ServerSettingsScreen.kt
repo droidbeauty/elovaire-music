@@ -111,9 +111,14 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                             modifier = Modifier.semantics {
                                 contentDescription = copy.size
                                 stateDescription = formattedSize
-                                progressBarRangeInfo = ProgressBarRangeInfo(selectedSizeIndex.toFloat(),
-                                    0f..sizes.lastIndex.toFloat(), sizes.size - 2)
-                                setProgress { value -> actions.setCacheSizeMiB(sizes[value.roundToInt().coerceIn(sizes.indices)]); true }
+                                progressBarRangeInfo = ProgressBarRangeInfo(sizes[selectedSizeIndex].toFloat(),
+                                    sizes.first().toFloat()..sizes.last().toFloat(), sizes.size - 2)
+                                setProgress { value ->
+                                    if (!value.isFinite()) false else {
+                                        actions.setCacheSizeMiB(NetworkPlaybackCacheSizePolicy.normalize(value.roundToInt()))
+                                        true
+                                    }
+                                }
                             })
                     }
                     ServerCacheActionRow(title = copy.used,

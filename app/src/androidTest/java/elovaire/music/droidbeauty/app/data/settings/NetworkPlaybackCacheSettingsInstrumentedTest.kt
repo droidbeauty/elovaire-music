@@ -18,8 +18,13 @@ class NetworkPlaybackCacheSettingsInstrumentedTest {
         val enabledKey = "network_playback_cache_enabled"
         val sizeKey = "network_playback_cache_size_mib"
         try {
+            val legacy = PreferenceStore(context, initialSettings = SettingsSnapshot(mapOf(sizeKey to 1_000)))
+            assertEquals(1_024, legacy.networkPlaybackCacheSizeMiB.value)
+            assertEquals(SettingsDrainResult.Drained, legacy.release().await())
             val first = PreferenceStore(context, initialSettings = original)
             first.setNetworkPlaybackCacheEnabled(false)
+            first.setNetworkPlaybackCacheSizeMiB(64)
+            assertEquals(256, first.networkPlaybackCacheSizeMiB.value)
             first.setNetworkPlaybackCacheSizeMiB(Int.MAX_VALUE)
             assertEquals(SettingsDrainResult.Drained, first.release().await())
             val restored = PreferenceStore(context, initialSettings = SettingsSnapshot(store.data.first()))

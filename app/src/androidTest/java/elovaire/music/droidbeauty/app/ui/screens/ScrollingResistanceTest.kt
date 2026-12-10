@@ -131,14 +131,15 @@ class ScrollingResistanceTest {
             }
         }
         drag(horizontal, rtl)
-        val normalOffset = rule.runOnIdle { state.firstVisibleItemScrollOffset }
+        val itemSize = with(rule.density) { 80.dp.roundToPx() }
+        val normalOffset = rule.runOnIdle { state.firstVisibleItemIndex * itemSize + state.firstVisibleItemScrollOffset }
         rule.runOnIdle {
             resistance = true
             scope.launch { state.scrollToItem(0) }
         }
         rule.waitForIdle()
         drag(horizontal, rtl)
-        val resistedOffset = rule.runOnIdle { state.firstVisibleItemScrollOffset }
+        val resistedOffset = rule.runOnIdle { state.firstVisibleItemIndex * itemSize + state.firstVisibleItemScrollOffset }
         assertTrue("Normal=$normalOffset resisted=$resistedOffset", resistedOffset in 1 until normalOffset)
         assertTrue(resistedOffset.toFloat() / normalOffset > 0.88f)
 

@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -123,6 +124,10 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
         val dispatcher = object : CoroutineDispatcher() {
             override fun dispatch(context: CoroutineContext, block: Runnable) {
                 Dispatchers.Default.dispatch(context) {
+                    if (context[CoroutineName]?.name != "library-snapshot-preparation") {
+                        block.run()
+                        return@dispatch
+                    }
                     val count = dispatches.incrementAndGet()
                     if (count > 1 && !activeRepository.scanState.value.isAuthoritative) {
                         repeatedBeforePublication.set(true)

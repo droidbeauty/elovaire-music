@@ -9,7 +9,7 @@ import org.junit.Test
 class NetworkPlaybackCacheSettingsTest {
     @Test
     fun cacheLimitIsBoundedAndSettingsArePortable() {
-        assertEquals(64, NetworkPlaybackCacheSizePolicy.normalize(Int.MIN_VALUE))
+        assertEquals(256, NetworkPlaybackCacheSizePolicy.normalize(Int.MIN_VALUE))
         assertEquals(512, NetworkPlaybackCacheSizePolicy.normalize(512))
         assertEquals(4_096, NetworkPlaybackCacheSizePolicy.normalize(Int.MAX_VALUE))
         assertTrue(isPortableSettingKey("network_playback_cache_enabled"))
@@ -17,16 +17,20 @@ class NetworkPlaybackCacheSettingsTest {
     }
 
     @Test
-    fun sliderCoversTheRangeAndPreservesLegacyValues() {
+    fun sliderCoversTheRangeInEqualStepsAndNormalizesLegacyValues() {
         val steps = NetworkPlaybackCacheSizePolicy.sliderValues
-        assertEquals(64, steps.first())
-        assertEquals(128, steps[1])
+        assertEquals(256, steps.first())
+        assertEquals(512, steps[1])
         assertEquals(4_096, steps.last())
-        assertEquals(33, steps.size)
-        assertTrue(steps.drop(1).zipWithNext().all { (first, second) -> second - first == 128 })
+        assertEquals(16, steps.size)
+        assertTrue(steps.zipWithNext().all { (first, second) -> second - first == 256 })
         assertEquals(512, NetworkPlaybackCacheSizePolicy.normalize(512))
-        assertEquals(1_000, NetworkPlaybackCacheSizePolicy.normalize(1_000))
+        assertEquals(256, NetworkPlaybackCacheSizePolicy.normalize(64))
+        assertEquals(256, NetworkPlaybackCacheSizePolicy.normalize(383))
+        assertEquals(512, NetworkPlaybackCacheSizePolicy.normalize(384))
+        assertEquals(1_024, NetworkPlaybackCacheSizePolicy.normalize(1_000))
         assertEquals(1_024, steps[NetworkPlaybackCacheSizePolicy.sliderIndex(1_000)])
+        steps.forEachIndexed { index, value -> assertEquals(index, NetworkPlaybackCacheSizePolicy.sliderIndex(value)) }
     }
 
     @Test

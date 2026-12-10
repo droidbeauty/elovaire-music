@@ -115,7 +115,7 @@ class LyricsNavigationInstrumentedTest {
         fixture.answer(3, "Third song opening line")
         fixture.open().use {
             text("First song line 1")
-            repeat(3) { device.swipe(500, 1300, 500, 450, 12) }
+            scrollLyrics()
             assertTrue(device.wait(Until.gone(By.text("First song line 1")), 2_000L))
             tap("Next")
             requireNotNull(device.wait(Until.findObject(By.desc("Add lyrics")), 4_000L))
@@ -162,7 +162,7 @@ class LyricsNavigationInstrumentedTest {
         fixture.cached[2] = cached
         fixture.open().use {
             text("Shared cached line 1")
-            repeat(3) { device.swipe(500, 1300, 500, 450, 12) }
+            scrollLyrics()
             assertTrue(device.wait(Until.gone(By.text("Shared cached line 1")), 2_000L))
             tap("Next")
             text("Track 2")
@@ -173,6 +173,12 @@ class LyricsNavigationInstrumentedTest {
 
     private fun text(value: String) = requireNotNull(device.wait(Until.findObject(By.text(value)), 4_000L)) {
         "Missing lyrics UI text: $value"
+    }
+
+    private fun scrollLyrics() {
+        val x = device.displayWidth / 2
+        val height = device.displayHeight
+        repeat(3) { device.swipe(x, height * 7 / 10, x, height * 3 / 10, 12) }
     }
 
     private fun tap(description: String) {

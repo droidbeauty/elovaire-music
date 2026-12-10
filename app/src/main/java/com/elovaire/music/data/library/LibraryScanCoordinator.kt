@@ -148,6 +148,7 @@ internal class LibraryScanCoordinator(
         targetedNetworkSourceIds: Set<String>? = null,
         baseSnapshot: LibrarySnapshot? = null,
         reuseLocalState: Boolean = false,
+        networkCheckpointContinuation: Boolean = false,
         onLocalSnapshot: (suspend (LibrarySnapshot, Set<Long>) -> Unit)? = null,
         onProgress: ((current: Int, total: Int) -> Unit)? = null,
     ): CoordinatedLibraryScan {
@@ -230,7 +231,7 @@ internal class LibraryScanCoordinator(
         val existingNetworkSongs = baseSources.networkSongsBySource.filterKeys(preservedNetworkSourceIds::contains)
         val networkScan = networkScannerProvider().scanWithStatus(
             sources = sourcesToScan,
-            forceRefresh = refreshMediaIndex || targetedNetworkSourceIds != null,
+            forceRefresh = refreshMediaIndex || (targetedNetworkSourceIds != null && !networkCheckpointContinuation),
             enrichMetadata = enrichMetadata,
         )
         isComplete = isComplete && networkScan.isComplete &&

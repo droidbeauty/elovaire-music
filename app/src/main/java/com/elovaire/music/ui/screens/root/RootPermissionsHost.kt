@@ -267,7 +267,7 @@ internal fun FirstLaunchPermissionLoadingScreen(
                         }
                         val message = when (targetStep) {
                             InitialConfigurationStep.StorageAccess -> permissionCopy.firstLaunchPermissionMessage
-                            InitialConfigurationStep.OnlineServices -> configurationCopy.onlineServicesMessage
+                            InitialConfigurationStep.OnlineServices -> configurationCopy.onlineServicesSummary
                             InitialConfigurationStep.EnjoyMusic -> configurationCopy.enjoyMusicMessage
                         }
                         ConfigurationEntry(entryDelayMillis = 0L) {

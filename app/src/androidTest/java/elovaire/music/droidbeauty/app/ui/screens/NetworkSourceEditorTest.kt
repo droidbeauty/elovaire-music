@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
@@ -441,6 +443,7 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
         rule.onNodeWithTag("network_source_server").performTextInput("192.168.1.20")
         rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_editor_list").performScrollToNode(hasTestTag("network_source_path"))
         rule.onNodeWithTag("network_source_path").performTextInput("Music")
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
 

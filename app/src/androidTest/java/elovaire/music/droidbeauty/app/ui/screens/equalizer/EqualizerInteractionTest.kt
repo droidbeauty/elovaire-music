@@ -86,7 +86,7 @@ class EqualizerInteractionTest {
             instrumentation.waitForIdleSync()
             capture("eq-bands.png")
             scenario.onActivity { assertTrue("Band drag: ${settings.value.bands}; bounds=$settledGraph", settings.value.bands.any { it > 0.1f }) }
-            node(By.text("Reset")).click()
+            node(By.desc("Reset Equalizer")).click()
             scrollTo(By.res("eq_preamp"))
             device.waitForIdle()
             val bounds = node(By.res("eq_preamp")).visibleBounds
@@ -105,17 +105,24 @@ class EqualizerInteractionTest {
             scenario.onActivity { assertTrue(settings.value.preampDb > 0f) }
             capture("eq-overview.png")
 
-            scrollTo(By.res("eq_save_preset"), Direction.UP).click()
+            scrollTo(By.res("eq_preset_selector"), Direction.UP).click()
+            node(By.text("Save preset")).click()
             node(By.clazz("android.widget.EditText")).text = "Night"
             node(By.res("eq_confirm_save")).click()
             assertTrue(device.wait(Until.gone(By.res("eq_preset_name")), 4_000L))
             scenario.onActivity { assertEquals(1, presets.value.size) }
-            scrollTo(By.res("eq_save_preset"), Direction.UP).click()
+            node(By.text("Save preset")).click()
             node(By.text("Replace"))
             node(By.res("eq_confirm_save")).click()
             assertTrue(device.wait(Until.gone(By.res("eq_preset_name")), 4_000L))
             scenario.onActivity { assertEquals(1, presets.value.size) }
 
+            node(By.text("Save preset"))
+            repeat(8) {
+                if (!device.hasObject(By.desc("Delete Night"))) {
+                    node(By.scrollable(true)).scroll(Direction.DOWN, 0.8f)
+                }
+            }
             node(By.desc("Delete Night")).click()
             node(By.res("eq_confirm_delete"))
             device.pressBack()
@@ -128,6 +135,9 @@ class EqualizerInteractionTest {
                 assertTrue(presets.value.isEmpty())
                 assertTrue(settings.value.preampDb > 0f)
             }
+            device.pressBack()
+            if (!device.wait(Until.gone(By.text("Save preset")), 4_000L)) device.pressBack()
+            assertTrue(device.wait(Until.gone(By.text("Save preset")), 4_000L))
 
             val frame = CountDownLatch(1)
             scenario.onActivity { activity ->

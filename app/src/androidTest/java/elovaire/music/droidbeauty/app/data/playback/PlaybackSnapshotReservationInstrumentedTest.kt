@@ -39,23 +39,26 @@ class PlaybackSnapshotReservationInstrumentedTest {
                 error("No network access expected")
             }
             val uri = Uri.parse("elovaire-network://fixture?path=song.wav")
-            val staleEpoch = factory.snapshotEpoch()
+            factory.createDataSource()
+            val failure = NetworkSnapshotRequiredException(factory, uri) {}
+            assertTrue(factory.requestSnapshotRetry(failure, uri))
+            factory.createDataSource()
+            val staleEpoch = checkNotNull(factory.consumeSnapshotRetry(uri, 2)).first
             factory.cancelPendingSnapshotWork()
             val staleLease = NetworkPlaybackCache.SnapshotLease("fixture",
                 File(context.cacheDir, "unused-${UUID.randomUUID()}"), { true }) {}
             try {
-                assertFalse(factory.registerSnapshot(staleEpoch, uri, staleLease))
+                assertFalse(factory.registerSnapshot(staleEpoch, uri, staleLease, sequence = 2L))
             } finally { staleLease.close() }
             factory.createDataSource()
-            val failure = NetworkSnapshotRequiredException(factory, uri) {}
             assertTrue(factory.requestSnapshotRetry(failure, uri))
-            assertNull(factory.consumeSnapshotRetry(uri, 1))
+            assertNull(factory.consumeSnapshotRetry(uri, 3))
             factory.createDataSource()
-            assertNotNull(factory.consumeSnapshotRetry(uri, 2))
+            assertNotNull(factory.consumeSnapshotRetry(uri, 4))
             assertTrue(factory.requestSnapshotRetry(failure, uri))
             factory.retainSnapshots(emptySet())
             factory.createDataSource()
-            assertNull(factory.consumeSnapshotRetry(uri, 3))
+            assertNull(factory.consumeSnapshotRetry(uri, 5))
         } finally { cleanupScope.cancel() }
     }
 

@@ -913,6 +913,7 @@ private fun NetworkSourceEditorScreen(
                 overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxSize()
+                    .testTag("network_source_editor_list")
                     .ensureSingleItemRubberBand(activeListState),
                 contentPadding = PaddingValues(
                     start = 18.dp,

@@ -50,6 +50,8 @@ internal class NetworkDataSourceFactory(
     private var allowedSnapshotUris: Set<android.net.Uri>? = null
     private val sourceSequence = AtomicLong()
     private var pendingSnapshot: SnapshotRequest? = null
+    // Keep retries cancellable until their data source has finished opening.
+    private val consumedSnapshotRetries = mutableMapOf<Long, SnapshotRequest>()
 
     override fun createDataSource(): DataSource {
         return RoutingDataSource(defaultFactory, cacheProvider, offlineResolverProvider, registryProvider, this,
@@ -74,16 +76,27 @@ internal class NetworkDataSourceFactory(
             true
         }
 
-    internal fun consumeSnapshotRetry(uri: android.net.Uri, sequence: Long): (() -> Unit)? = synchronized(snapshotLock) {
+    internal fun consumeSnapshotRetry(uri: android.net.Uri, sequence: Long): Pair<Long, () -> Unit>? = synchronized(snapshotLock) {
         val request = pendingSnapshot ?: return null
         if (request.uri != uri || request.epoch != snapshotEpoch || sequence <= request.afterSequence) return null
         pendingSnapshot = null
-        request.checkCurrent
+        consumedSnapshotRetries[sequence] = request
+        request.epoch to request.checkCurrent
     }
 
-    internal fun registerSnapshot(epoch: Long, uri: android.net.Uri, lease: NetworkPlaybackCache.SnapshotLease): Boolean =
+    internal fun finishSnapshotRetry(sequence: Long): Unit = synchronized(snapshotLock) {
+        consumedSnapshotRetries.remove(sequence)
+    }
+
+    internal fun registerSnapshot(
+        epoch: Long,
+        uri: android.net.Uri,
+        lease: NetworkPlaybackCache.SnapshotLease,
+        sequence: Long,
+    ): Boolean =
         synchronized(snapshotLock) {
             if (snapshotCleanupScope == null || snapshotEpoch != epoch ||
+                consumedSnapshotRetries[sequence]?.let { it.uri == uri && it.epoch == epoch } != true ||
                 allowedSnapshotUris?.let { uri !in it } == true
             ) false else {
                 snapshots[lease] = SnapshotRegistration(uri)
@@ -97,15 +110,18 @@ internal class NetworkDataSourceFactory(
         true
     }
 
-    internal fun cancelPendingSnapshotWork() {
-        val retired = synchronized(snapshotLock) {
+    internal fun cancelPendingSnapshotWork(): Boolean {
+        val (retired, hadPending) = synchronized(snapshotLock) {
             snapshotEpoch++
+            val hadPending = pendingSnapshot != null || consumedSnapshotRetries.isNotEmpty()
             pendingSnapshot = null
+            consumedSnapshotRetries.clear()
             val removed = snapshots.filterValues { !it.complete }.keys.toList()
             removed.forEach { snapshots.remove(it); it.invalidate() }
-            removed
+            removed to hadPending
         }
         retire(retired)
+        return hadPending || retired.isNotEmpty()
     }
 
     /** Invalidate first on the player thread, then remove files on the existing I/O scope. */
@@ -114,6 +130,7 @@ internal class NetworkDataSourceFactory(
             if (uris.isEmpty()) snapshotEpoch++
             allowedSnapshotUris = uris
             pendingSnapshot = pendingSnapshot?.takeIf { it.uri in uris }?.copy(epoch = snapshotEpoch)
+            consumedSnapshotRetries.entries.removeAll { it.value.uri !in uris }
             val removed = snapshots.filterValues { it.uri !in uris }.keys.toList()
             removed.forEach { snapshots.remove(it); it.invalidate() }
             removed
@@ -194,8 +211,17 @@ private class RoutingDataSource(
     private var requireSnapshot = false
     private var unverifiedAccessCheck: (() -> Unit)? = null
     private var retryAccessCheck: (() -> Unit)? = null
+    private var retrySnapshotEpoch: Long? = null
 
     override fun open(dataSpec: DataSpec): Long {
+        try {
+            return openInternal(dataSpec)
+        } finally {
+            owner.finishSnapshotRetry(sourceSequence)
+        }
+    }
+
+    private fun openInternal(dataSpec: DataSpec): Long {
         close()
         currentUri = dataSpec.uri
         if (identityUri != dataSpec.uri) {
@@ -206,9 +232,11 @@ private class RoutingDataSource(
             offlineRevisionKey = null
             unverifiedRemoteOpened = false
             unverifiedAccessCheck = null
-            retryAccessCheck = if (NetworkResourceUri.isNetworkUri(dataSpec.uri)) {
+            val retry = if (NetworkResourceUri.isNetworkUri(dataSpec.uri)) {
                 owner.consumeSnapshotRetry(dataSpec.uri, sourceSequence)
             } else null
+            retrySnapshotEpoch = retry?.first
+            retryAccessCheck = retry?.second
             requireSnapshot = retryAccessCheck != null
         }
         if (!NetworkResourceUri.isNetworkUri(dataSpec.uri)) {
@@ -231,7 +259,7 @@ private class RoutingDataSource(
         if (unverifiedRemoteOpened) rejectUnverifiedReopen(dataSpec.uri)
         openOffline(dataSpec, sourceId, NetworkResourceReference.FilePath(path))?.let { return it }
         transferInitializing(dataSpec)
-        val epoch = owner.snapshotEpoch()
+        val epoch = retrySnapshotEpoch ?: owner.snapshotEpoch()
         val resource = NetworkResourceReference.FilePath(path)
         val handle = openRemote(dataSpec, sourceId, resource)
         val snapshotAccess = captureSnapshotAccess(dataSpec, sourceId, handle)
@@ -257,7 +285,7 @@ private class RoutingDataSource(
         if (unverifiedRemoteOpened) rejectUnverifiedReopen(dataSpec.uri)
         openOffline(dataSpec, sourceId, NetworkResourceReference.ServerItem(itemId))?.let { return it }
         transferInitializing(dataSpec)
-        val epoch = owner.snapshotEpoch()
+        val epoch = retrySnapshotEpoch ?: owner.snapshotEpoch()
         val resource = NetworkResourceReference.ServerItem(itemId)
         val handle = openRemote(dataSpec, sourceId, resource)
         val snapshotAccess = captureSnapshotAccess(dataSpec, sourceId, handle)
@@ -348,7 +376,7 @@ private class RoutingDataSource(
         val lease = Closeable { if (!opened) initial.close() }.use {
             cacheProvider()?.reserveSnapshot(sourceId, size).also { opened = true }
         } ?: return null
-        if (!owner.registerSnapshot(epoch, dataSpec.uri, lease)) {
+        if (!owner.registerSnapshot(epoch, dataSpec.uri, lease, sourceSequence)) {
             try { initial.close() } finally { lease.close() }
             throw InterruptedIOException("Playback snapshot was superseded")
         }

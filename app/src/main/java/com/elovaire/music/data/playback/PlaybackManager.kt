@@ -1331,7 +1331,7 @@ internal class PlaybackManager internal constructor(
         }
         val resolvedCommand = resolvePlaybackCommand(command)
         if (resolvedCommand == PlaybackCommand.Play && !integrityAllowsAccess()) return
-        updateRecoveryForCommand(resolvedCommand, origin)
+        val cancelledSnapshotWork = updateRecoveryForCommand(resolvedCommand, origin)
         beginPlaybackOperation()
         when (resolvedCommand) {
             PlaybackCommand.Play -> {
@@ -1363,7 +1363,7 @@ internal class PlaybackManager internal constructor(
                     abandonAudioFocus()
                     isManualPausePending = false
                     isPauseTransitioningToStopped = false
-                } else if (!player.isPlaying && player.playWhenReady) {
+                } else if (!player.isPlaying && player.playWhenReady && cancelledSnapshotWork) {
                     cancelPauseFade(resetVolume = false)
                     isManualPausePending = false
                     isPauseTransitioningToStopped = origin != PlaybackCommandOrigin.InApp
@@ -1397,7 +1397,7 @@ internal class PlaybackManager internal constructor(
         } else PlaybackCommand.Play
     }
 
-    private fun updateRecoveryForCommand(command: PlaybackCommand, origin: PlaybackCommandOrigin) {
+    private fun updateRecoveryForCommand(command: PlaybackCommand, origin: PlaybackCommandOrigin): Boolean {
         if (command == PlaybackCommand.Play &&
             (origin == PlaybackCommandOrigin.InApp || origin == PlaybackCommandOrigin.ExternalController)
         ) {
@@ -1406,8 +1406,9 @@ internal class PlaybackManager internal constructor(
             resetUnexpectedIdleRecoveryGuard(cancelSnapshotWork = retrying)
         } else if (command == PlaybackCommand.Pause && origin != PlaybackCommandOrigin.AudioInterruption) {
             recoverySuppressedByPause = true
-            (dataSourceFactory as? NetworkDataSourceFactory)?.cancelPendingSnapshotWork()
+            return (dataSourceFactory as? NetworkDataSourceFactory)?.cancelPendingSnapshotWork() == true
         }
+        return false
     }
 
     override fun seekTo(positionMs: Long) {

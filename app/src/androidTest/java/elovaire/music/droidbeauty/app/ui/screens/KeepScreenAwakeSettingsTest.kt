@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,18 +53,23 @@ class KeepScreenAwakeSettingsTest {
                 )
             }
         }
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Keep screen on"))
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Always on"))
         val lyrics = rule.onNodeWithText(settingsCopy(AppLanguage.English).onlineLyricsTitle)
-        val keepScreenOn = rule.onNodeWithText("Keep screen on")
+        val keepScreenOn = rule.onNodeWithText("Always on")
         lyrics.assertIsDisplayed()
         keepScreenOn.assertIsDisplayed()
         assertTrue(lyrics.getUnclippedBoundsInRoot().bottom < keepScreenOn.getUnclippedBoundsInRoot().top)
-        rule.onNodeWithText("While music is playing").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Keep screen on").performClick()
+        rule.onNodeWithText("The app ignores system screen timeout when enabled").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Always on").performClick()
         rule.runOnIdle { assertTrue(enabled) }
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("screencap -p /sdcard/Download/keep-screen-awake-settings.png")
-            .use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
+        val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try {
+            rule.activity.cacheDir.resolve("keep-screen-awake-settings.png").outputStream().use {
+                assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            screenshot.recycle()
+        }
     }
 
     private class FakeUpdateController : UpdateController {

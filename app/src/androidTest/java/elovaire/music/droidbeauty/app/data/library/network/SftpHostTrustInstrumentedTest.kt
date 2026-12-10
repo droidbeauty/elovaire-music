@@ -46,6 +46,21 @@ import net.schmizz.sshj.common.Buffer
 @RunWith(AndroidJUnit4::class)
 class SftpHostTrustInstrumentedTest {
     @Test
+    fun initializingSftpPreservesDefaultCryptoProviders() {
+        fun defaults() = listOf(
+            java.security.MessageDigest.getInstance("SHA-256").provider.name,
+            java.security.KeyFactory.getInstance("RSA").provider.name,
+            java.security.Signature.getInstance("SHA256withRSA").provider.name,
+            javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").provider.name,
+        )
+        val before = defaults()
+        val existing = Security.getProviders().map { it.name }
+        assertThrows(IOException::class.java) { SftpHostTrust.inspect(SftpEndpoint.parse("127.0.0.1:9")) }
+        assertEquals(before, defaults())
+        assertEquals(existing, Security.getProviders().map { it.name }.filter { it in existing })
+    }
+
+    @Test
     fun privateKeyProviderSupportsScryptDerivation() {
         val password = "fixture-pass"
         val salt = ByteArray(16) { it.toByte() }

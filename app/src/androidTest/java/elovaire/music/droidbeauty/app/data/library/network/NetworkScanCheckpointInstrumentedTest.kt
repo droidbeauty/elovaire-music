@@ -189,6 +189,14 @@ class NetworkScanCheckpointInstrumentedTest {
     }
 
     @Test fun repositoryAutomaticallyContinuesCheckpointBatches(): Unit = runBlocking {
+        verifyRepositoryCheckpointContinuation(recreateScanner = false)
+    }
+
+    @Test fun repositoryContinuesCheckpointAfterScannerRecreation(): Unit = runBlocking {
+        verifyRepositoryCheckpointContinuation(recreateScanner = true)
+    }
+
+    private suspend fun verifyRepositoryCheckpointContinuation(recreateScanner: Boolean) {
         val base = ApplicationProvider.getApplicationContext<Context>()
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.mp3").use { it.readBytes() }
         val directory = File(base.cacheDir, "checkpoint-repository-${UUID.randomUUID()}").apply { mkdirs() }
@@ -201,17 +209,19 @@ class NetworkScanCheckpointInstrumentedTest {
             "https://nas.example", "Music", "user", "test-$id")
         val sources = NetworkLibrarySourceStore(context)
         val credentials = NetworkCredentialStore(context)
+        val fixtureName = if (recreateScanner) "song.flac" else "song.mp3"
+        val fixtureSize = if (recreateScanner) 0L else bytes.size.toLong()
         val fs = object : NetworkFileSystem {
             override val supportsDirectoryListing = true
             override fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials) = NetworkProbeResult(NetworkAvailability.Available)
             override fun listBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials,
                 maxEntries: Int, maxDepth: Int) = NetworkListingResult.Incomplete(
-                listOf(NetworkFileEntry("Music/legacy.mp3", false, sizeBytes = bytes.size.toLong(), modifiedAtMs = 1)), "entry-budget")
+                listOf(NetworkFileEntry("Music/legacy.mp3", false, sizeBytes = fixtureSize, modifiedAtMs = 1)), "entry-budget")
             override fun listDirectoryBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials,
                 directory: String): List<NetworkDirectoryChild> = if (directory == "Music") {
                 (0 until 35).map { NetworkDirectoryChild(NetworkFileEntry("Music/album%02d".format(it), true), true) }
-            } else listOf(NetworkDirectoryChild(NetworkFileEntry("$directory/song.mp3", false,
-                sizeBytes = bytes.size.toLong(), modifiedAtMs = 1), false))
+            } else listOf(NetworkDirectoryChild(NetworkFileEntry("$directory/$fixtureName", false,
+                sizeBytes = fixtureSize, modifiedAtMs = 1), false))
             override fun openBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials,
                 path: String, position: Long, length: Long): NetworkReadHandle {
                 val end = if (length < 0) bytes.size else minOf(bytes.size.toLong(), position + length).toInt()
@@ -221,7 +231,7 @@ class NetworkScanCheckpointInstrumentedTest {
         }
         val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fs))
         val db = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
-        val networkScanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, db.networkInventoryDao()))
+        var networkScanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, db.networkInventoryDao()))
         val coordinator = LibraryScanCoordinator(MediaStoreScanner(context), SafTreeLibraryScanner(context), { networkScanner })
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val repository = LibraryRepository(context, coordinator, scope,
@@ -229,13 +239,19 @@ class NetworkScanCheckpointInstrumentedTest {
         try {
             sources.upsert(source)
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
+            if (recreateScanner) {
+                assertEquals(setOf(id), networkScanner.scanWithStatus(listOf(source), true, false).continuationSourceIds)
+                assertEquals(setOf(id), networkScanner.scanWithStatus(listOf(source), enrichMetadata = false).continuationSourceIds)
+                networkScanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, db.networkInventoryDao()))
+            }
             coordinator.setNetworkSources(listOf(source))
             withContext(Dispatchers.Main) { repository.start(); repository.onPermissionChanged(true) }
             val result = withTimeoutOrNull(30_000) { repository.contentState.first { state ->
-                state.songs.count { NetworkResourceUri.sourceId(it.uri) == id && it.metadataResolved } == 35 &&
+                state.songs.count { NetworkResourceUri.sourceId(it.uri) == id && (recreateScanner || it.metadataResolved) } == 35 &&
                     state.songs.none { it.fileName == "legacy.mp3" }
             } }
             check(result != null) { "state=${repository.scanState.value}; songs=${repository.contentState.value.songs.size}; epoch=${db.networkInventoryDao().networkScanEpoch(id)}; pending=${db.networkInventoryDao().nextNetworkScanDirectory(id)}" }
+            if (recreateScanner) withTimeout(30_000) { repository.scanState.first { it.isAuthoritative } }
             assertNull(db.networkInventoryDao().nextNetworkScanDirectory(id))
         } finally {
             withContext(Dispatchers.Main) { repository.release() }

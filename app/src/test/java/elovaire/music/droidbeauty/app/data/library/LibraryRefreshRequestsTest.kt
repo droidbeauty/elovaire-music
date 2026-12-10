@@ -10,6 +10,21 @@ import org.junit.Test
 
 class LibraryRefreshRequestsTest {
     @Test
+    fun checkpointContinuationsMergeWithoutOverridingExplicitRefreshes() {
+        val first = LibraryRefreshRequest(targetedNetworkSourceIds = setOf("a"), networkCheckpointContinuation = true)
+        val second = LibraryRefreshRequest(targetedNetworkSourceIds = setOf("b"), networkCheckpointContinuation = true)
+        val explicit = LibraryRefreshRequest(targetedNetworkSourceIds = setOf("c"))
+
+        assertTrue(first.mergedWith(second).normalized().networkCheckpointContinuation)
+        assertEquals(setOf("a", "b"), first.mergedWith(second).normalized().targetedNetworkSourceIds)
+        assertFalse(first.mergedWith(explicit).normalized().networkCheckpointContinuation)
+        assertFalse(explicit.mergedWith(first).normalized().networkCheckpointContinuation)
+        assertFalse(first.copy(forceMediaIndex = true).normalized().networkCheckpointContinuation)
+        assertFalse(first.copy(targetedNetworkSourceIds = emptySet()).normalized().networkCheckpointContinuation)
+        assertFalse(first.copy(targetedNetworkSourceIds = setOf(" ")).normalized().networkCheckpointContinuation)
+    }
+
+    @Test
     fun invalidPerVolumeGenerationFloorFallsBackToFullScan() {
         val floors = mapOf("external" to 10L, "secondary" to -1L)
         val blankVolume = mapOf("external" to 10L, " " to 5L)

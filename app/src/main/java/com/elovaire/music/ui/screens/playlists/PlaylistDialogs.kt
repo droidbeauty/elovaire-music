@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -504,8 +506,16 @@ internal fun PlaylistCreateFullScreenLayer(
                             onImeDone = ::submitPlaylist,
                         )
                         AnimatedVisibility(visible = errorMessage != null) {
+                            val errorRequester = remember { BringIntoViewRequester() }
+                            LaunchedEffect(errorMessage) {
+                                if (errorMessage != null) {
+                                    withFrameNanos { }
+                                    errorRequester.bringIntoView()
+                                }
+                            }
                             Text(
                                 text = localizedPlaylistCreateError(errorMessage.orEmpty(), language),
+                                modifier = Modifier.bringIntoViewRequester(errorRequester),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.error,
                             )

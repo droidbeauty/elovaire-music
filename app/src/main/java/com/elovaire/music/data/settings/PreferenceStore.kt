@@ -60,17 +60,17 @@ internal fun resolveSavedAppLanguage(saved: String?, deviceLanguage: () -> AppLa
 
 internal object NetworkPlaybackCacheSizePolicy {
     const val DEFAULT_MIB = 512
-    const val MIN_MIB = 64
+    const val MIN_MIB = 256
     const val MAX_MIB = 4_096
-    private const val STEP_MIB = 128
-    val sliderValues: List<Int> = listOf(MIN_MIB) + (STEP_MIB..MAX_MIB step STEP_MIB)
+    private const val STEP_MIB = 256
+    val sliderValues: List<Int> = (MIN_MIB..MAX_MIB step STEP_MIB).toList()
 
-    fun normalize(value: Int): Int = value.coerceIn(MIN_MIB, MAX_MIB)
-
-    fun sliderIndex(current: Int): Int {
-        val value = normalize(current)
-        return sliderValues.indices.minBy { kotlin.math.abs(sliderValues[it] - value) }
+    fun normalize(value: Int): Int {
+        val bounded = value.coerceIn(MIN_MIB, MAX_MIB)
+        return ((bounded + STEP_MIB / 2) / STEP_MIB) * STEP_MIB
     }
+
+    fun sliderIndex(current: Int): Int = (normalize(current) - MIN_MIB) / STEP_MIB
 }
 
 @Suppress("TooManyFunctions")

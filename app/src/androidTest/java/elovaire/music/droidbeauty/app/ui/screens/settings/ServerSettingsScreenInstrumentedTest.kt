@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -30,6 +31,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.serverSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.navigationAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.screens.ServerSettingsScreen
+import elovaire.music.droidbeauty.app.ui.screens.formatNetworkPlaybackCacheSize
 import elovaire.music.droidbeauty.app.ui.screens.SharedTopBarOverlay
 import elovaire.music.droidbeauty.app.ui.screens.SharedTopBarSpec
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
@@ -48,8 +50,8 @@ class ServerSettingsScreenInstrumentedTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
-    fun cacheSliderUsesTheRequestedStepsAndRetainsLegacyValues() {
-        val actions = FakeServerSettings().apply { cacheSizeMiB.value = 1_000 }
+    fun cacheSliderUsesTheRequestedSteps() {
+        val actions = FakeServerSettings().apply { cacheSizeMiB.value = 1_024 }
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
@@ -57,13 +59,41 @@ class ServerSettingsScreenInstrumentedTest {
                 }
             }
         }
-        assertEquals(1_000, actions.cacheSizeMiB.value)
+        assertEquals(1_024, actions.cacheSizeMiB.value)
         val slider = rule.onNodeWithContentDescription("Cache size")
-        listOf(Triple(0f, 64, "64 MiB"), Triple(1f, 128, "128 MiB"),
-            Triple(2f, 256, "256 MiB"), Triple(32f, 4_096, "4 GiB")).forEach { (index, expected, label) ->
-            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(index) }
-            assertEquals(expected, actions.cacheSizeMiB.value)
-            rule.onNodeWithText(label).assertIsDisplayed()
+        val range = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(256f..4_096f, range.range)
+        assertEquals(14, range.steps)
+        assertEquals(1_024f, range.current, 0f)
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(383f) }
+        assertEquals(256, actions.cacheSizeMiB.value)
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(384f) }
+        assertEquals(512, actions.cacheSizeMiB.value)
+        (256..4_096 step 256).forEach { value ->
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(value.toFloat()) }
+            assertEquals(value, actions.cacheSizeMiB.value)
+            rule.onNodeWithText(formatNetworkPlaybackCacheSize(value, AppLanguage.English)).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun tappingEverySliderMarkSelectsIts256MiBStep() {
+        val actions = FakeServerSettings()
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                    ServerSettingsScreen(actions, 0.dp, {})
+                }
+            }
+        }
+        val slider = rule.onNodeWithContentDescription("Cache size")
+        (256..4_096 step 256).forEachIndexed { index, value ->
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(if (value == 4_096) 256f else 4_096f) }
+            slider.performTouchInput {
+                val x = (center.x * 2f * index / 15f).coerceIn(1f, center.x * 2f - 1f)
+                click(Offset(x, center.y))
+            }
+            assertEquals(value, actions.cacheSizeMiB.value)
         }
     }
 
@@ -82,7 +112,7 @@ class ServerSettingsScreenInstrumentedTest {
         saveScreenshot("server-settings-en.png")
         rule.onNodeWithContentDescription("Playback cache").performClick()
         assertEquals(false, actions.cacheEnabled.value)
-        rule.onNodeWithContentDescription("Cache size").performSemanticsAction(SemanticsActions.SetProgress) { it(32f) }
+        rule.onNodeWithContentDescription("Cache size").performSemanticsAction(SemanticsActions.SetProgress) { it(4_096f) }
         assertEquals(4096, actions.cacheSizeMiB.value)
         rule.onNode(hasText("Clear cache") and hasClickAction()).performScrollTo().performClick()
         rule.onNodeWithTag("clear_server_cache_explanation").assertIsDisplayed()
@@ -153,7 +183,7 @@ class ServerSettingsScreenInstrumentedTest {
         rule.onNodeWithContentDescription(copy.size).performTouchInput { click(Offset(1f, center.y)) }
         assertEquals(4096, actions.cacheSizeMiB.value)
         rule.onNodeWithContentDescription(copy.size).performTouchInput { click(Offset(center.x * 1.99f, center.y)) }
-        assertEquals(64, actions.cacheSizeMiB.value)
+        assertEquals(256, actions.cacheSizeMiB.value)
         rule.onNode(hasText(copy.clear) and hasClickAction()).performScrollTo().assertIsDisplayed()
         saveScreenshot("server-settings-rtl.png")
     }

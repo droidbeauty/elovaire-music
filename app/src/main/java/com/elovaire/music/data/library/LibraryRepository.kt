@@ -27,6 +27,7 @@ import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
 import elovaire.music.droidbeauty.app.domain.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -728,7 +729,7 @@ internal class LibraryRepository internal constructor(
             val tombstones = synchronized(directPathTombstonesLock) { directPathTombstones.toSet() }
             val confirmedSongIds = deletionMarkers.confirmedSongIds.value
             val suppressedSongIds = deletionMarkers.suppressingSongIds()
-            val prepared = withContext(defaultDispatcher) {
+            val prepared = withContext(defaultDispatcher + CoroutineName("library-snapshot-preparation")) {
                 val resolvedPaths = if (scanComplete) resolvedDirectPathTombstones(snapshot.songs, tombstones) else emptySet()
                 val songs = songsVisibleAfterDirectPathTombstones(snapshot.songs, tombstones)
                 val resolvedSongIds = if (confirmedSongIds.isEmpty()) emptySet() else
@@ -807,6 +808,7 @@ internal class LibraryRepository internal constructor(
                 targetedNetworkSourceIds = request.targetedNetworkSourceIds,
                 baseSnapshot = existingSnapshot,
                 reuseLocalState = request.reuseLocalState,
+                networkCheckpointContinuation = request.networkCheckpointContinuation,
                 onLocalSnapshot = { snapshot, verifiedIds ->
                     withContext(Dispatchers.Main.immediate) {
                         if (isCurrentScan(attempt)) {
@@ -872,6 +874,7 @@ internal class LibraryRepository internal constructor(
                     enrichMetadata = false,
                     targetedSafTreeIds = emptySet(),
                     targetedNetworkSourceIds = scanResult.continuationNetworkSourceIds,
+                    networkCheckpointContinuation = true,
                     reuseLocalState = true,
                 ),
             )

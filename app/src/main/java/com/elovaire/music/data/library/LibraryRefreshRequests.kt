@@ -16,6 +16,8 @@ internal data class LibraryRefreshRequest(
     val targetedSafTreeIds: Set<String>? = null,
     /** Null means reconcile every source; an empty set means only merge current source state. */
     val targetedNetworkSourceIds: Set<String>? = null,
+    /** Resume an existing scan checkpoint without treating the continuation as a new refresh. */
+    val networkCheckpointContinuation: Boolean = false,
     val mediaStoreGenerationFloor: Long? = null,
     val mediaStoreGenerationFloors: Map<String, Long> = emptyMap(),
     /** Reuse unaffected local sources while a targeted SAF source is being discovered. */
@@ -89,6 +91,7 @@ internal data class LibraryRefreshRequest(
                 enrichMetadata = enrichMetadata || other.enrichMetadata,
                 targetedSafTreeIds = null,
                 targetedNetworkSourceIds = mergedNetworkSourceIds,
+                networkCheckpointContinuation = networkCheckpointContinuation && other.networkCheckpointContinuation,
                 priority = priority,
                 reuseLocalState = false,
                 safProviderRetryAttempt = safProviderRetryAttempt,
@@ -100,6 +103,7 @@ internal data class LibraryRefreshRequest(
             targetedPaths = mergedPaths,
             targetedSafTreeIds = mergedSafTreeIds,
             targetedNetworkSourceIds = mergedNetworkSourceIds,
+            networkCheckpointContinuation = networkCheckpointContinuation && other.networkCheckpointContinuation,
             mediaStoreGenerationFloor = mergedGenerationFloor,
             mediaStoreGenerationFloors = mergedGenerationFloors,
             reuseLocalState = reuseLocalState,
@@ -139,6 +143,8 @@ internal data class LibraryRefreshRequest(
                 ?.map(String::trim)
                 ?.filter(String::isNotBlank)
                 ?.toSet(),
+            networkCheckpointContinuation = networkCheckpointContinuation && !forceMediaIndex &&
+                targetedNetworkSourceIds?.any { it.isNotBlank() } == true,
             mediaStoreGenerationFloor = mediaStoreGenerationFloor
                 ?.takeIf {
                     !forceMediaIndex &&

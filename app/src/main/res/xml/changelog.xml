@@ -9,7 +9,7 @@
     <release version="3.3.2">
         <item>New feature - always on, the app takes control of screen timeout when feature is active instead following system-level setting</item>
         <item>UI tweaks in EQ and NAS settings screen</item>
-        <item>Refined NAS playback buffer with adjustable range from 64MB up to 4GB in 128MB increments</item>
+        <item>Refined NAS playback buffer with adjustable range from 256MB up to 4GB in 256MB increments</item>
         <item>General performance improvements</item>
         <item>Bug fixes</item>
     </release>

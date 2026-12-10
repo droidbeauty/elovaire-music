@@ -42,6 +42,8 @@
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$* { public <init>(); }
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.SignatureSpi$* { public <init>(); }
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$Ed25519 { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$X25519 { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X25519 { public <init>(); }
 
 # jaudiotagger clones tag frame/data objects through public copy constructors.
 # R8 cannot see those reflective calls, so keep constructors while allowing normal obfuscation.

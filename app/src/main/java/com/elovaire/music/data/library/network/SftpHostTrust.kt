@@ -5,6 +5,8 @@ import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
 import java.security.PublicKey
+import java.security.Provider
+import java.security.Security
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -12,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import net.schmizz.sshj.DefaultSecurityProviderConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
+import net.schmizz.sshj.common.SecurityUtils
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import org.bouncycastle.asn1.edec.EdECObjectIdentifiers
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
@@ -37,6 +40,25 @@ internal data class SftpEndpoint(val host: String, val port: Int) {
 
 /** A captured key is untrusted until the user explicitly approves its displayed fingerprint. */
 internal object SftpHostTrust {
+    private val sshProvider by lazy {
+        // SSHJ reconstructs raw curve keys through its process-wide SecurityUtils.
+        // Append a provider without changing the existing order and delegate all
+        // unrelated algorithms to the existing system providers.
+        val provider = object : Provider("ElovaireSftp", 1.0, "Elovaire SSH provider") {
+            override fun getService(type: String, algorithm: String): Provider.Service? {
+                val edKey = type.equals("KeyFactory", true) && algorithm.equals("Ed25519", true)
+                val xKey = algorithm.equals("X25519", true) &&
+                    (type.equals("KeyFactory", true) || type.equals("KeyPairGenerator", true) ||
+                        type.equals("KeyAgreement", true))
+                if (edKey || xKey) return sftpEd25519Provider.getService(type, algorithm)
+                return Security.getProviders().asSequence()
+                    .filter { it !== this }.mapNotNull { it.getService(type, algorithm) }.firstOrNull()
+            }
+        }
+        check(Security.addProvider(provider) > 0) { "SFTP security provider could not be registered" }
+        SecurityUtils.setSecurityProvider(provider.name)
+    }
+
     fun isValidFingerprint(value: String): Boolean = decodeFingerprint(value) != null
 
     fun inspect(endpoint: SftpEndpoint): String {
@@ -88,6 +110,7 @@ internal object SftpHostTrust {
     }
 
     private fun newClient(): SSHClient {
+        sshProvider
         val config = DefaultSecurityProviderConfig().apply {
             keyAlgorithms = keyAlgorithms.map { if (it.name == "ssh-ed25519") SftpEd25519Algorithm else it }
         }

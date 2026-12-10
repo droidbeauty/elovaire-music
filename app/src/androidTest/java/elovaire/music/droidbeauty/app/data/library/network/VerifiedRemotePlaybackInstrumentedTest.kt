@@ -40,6 +40,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -137,6 +138,15 @@ class VerifiedRemotePlaybackInstrumentedTest {
         val privateKey = keyFile.readText()
         val id = UUID.randomUUID().toString()
         val endpoint = SftpEndpoint.parse("127.0.0.1:29444")
+        val existingProviders = java.security.Security.getProviders().map { it.name }
+        assertEquals(fingerprint, withContext(Dispatchers.IO) { SftpHostTrust.inspect(endpoint) })
+        withContext(Dispatchers.IO) {
+            assertThrows(SftpHostKeyException::class.java) {
+                SftpHostTrust.connectVerified(endpoint, "SHA256:" + "A".repeat(43))
+            }
+        }
+        assertEquals(existingProviders,
+            java.security.Security.getProviders().map { it.name }.filter { it in existingProviders })
         val source = NetworkLibrarySource(id, "Fixture NAS", NetworkLibraryProtocol.Sftp,
             "127.0.0.1:29444", root, username, "fixture-$id",
             sftpHostKeyFingerprint = fingerprint, sftpTrustEndpoint = endpoint.identity)
