@@ -727,7 +727,6 @@ private fun EqPresetSelector(
     val language = LocalAppLanguage.current
     val copy = equalizerCopy(language)
     val presets = remember { eqPresetDefinitions() }
-    val motionSpecs = rememberMotionSpecs()
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteName by rememberSaveable { mutableStateOf<String?>(null) }
     val presetListState = rememberLazyListState()
@@ -746,50 +745,8 @@ private fun EqPresetSelector(
     val popupListMaxHeight = with(LocalDensity.current) {
         (LocalWindowInfo.current.containerSize.height.toDp() - 180.dp).coerceAtLeast(160.dp)
     }
-    val interactionSource = rememberElovaireInteractionSource()
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = motionSpecs.mediaRelease(),
-        label = "eq_preset_chevron",
-    )
-
     Box(modifier = modifier) {
-        Surface(
-            onClick = { onExpandedChange(!expanded) },
-            interactionSource = interactionSource,
-            shape = RoundedCornerShape(ElovaireRadii.pill),
-            color = readableCardSurfaceColor(),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .animateContentSize(animationSpec = motionSpecs.contentSize())
-                .elovaireActionBump(interactionSource = interactionSource, label = "eq_preset_selector")
-                .testTag("eq_preset_selector"),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_sliders_vertical),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = activeLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_chevron_down),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                    modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = chevronRotation },
-                )
-            }
-        }
+        EqPresetSelectorButton(expanded, activeLabel) { onExpandedChange(!expanded) }
 
         SortOptionsPopup(
             expanded = expanded,
@@ -803,25 +760,7 @@ private fun EqPresetSelector(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = copy.presets,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        EqPresetPill(
-                            label = copy.savePreset,
-                            selected = false,
-                            emphasized = true,
-                            modifier = Modifier.testTag("eq_save_preset"),
-                            onClick = { showSaveDialog = true },
-                        )
-                    }
+                    EqPresetPopupHeader(copy.presets, copy.savePreset) { showSaveDialog = true }
                     Box(Modifier.fillMaxWidth().heightIn(max = minOf(popupListMaxHeight, 212.dp))) {
                     LazyColumn(
                         state = presetListState,
@@ -881,28 +820,105 @@ private fun EqPresetSelector(
         )
     }
     pendingDeleteName?.let { name ->
-        var confirmed by remember(name) { mutableStateOf(false) }
-        EqPresetDialog(
-            title = uiPhrase(language, UiPhrase.Delete),
-            onDismiss = { pendingDeleteName = null },
-        ) { close ->
-            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                EqPresetPill(
-                    label = uiPhrase(language, UiPhrase.Delete),
-                    selected = false,
-                    emphasized = true,
-                    modifier = Modifier.testTag("eq_confirm_delete"),
-                    enabled = !confirmed,
-                    onClick = {
-                        if (!confirmed) {
-                            confirmed = true
-                            onDeleteCustomPreset(name)
-                            close()
-                        }
-                    },
-                )
-            }
+        DeleteEqPresetDialog(name, onDismiss = { pendingDeleteName = null }, onDelete = onDeleteCustomPreset)
+    }
+}
+
+@Composable
+private fun EqPresetPopupHeader(title: String, saveLabel: String, onSave: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        EqPresetPill(
+            label = saveLabel,
+            selected = false,
+            emphasized = true,
+            modifier = Modifier.testTag("eq_save_preset"),
+            onClick = onSave,
+        )
+    }
+}
+
+@Composable
+private fun DeleteEqPresetDialog(name: String, onDismiss: () -> Unit, onDelete: (String) -> Unit) {
+    val language = LocalAppLanguage.current
+    var confirmed by remember(name) { mutableStateOf(false) }
+    EqPresetDialog(
+        title = uiPhrase(language, UiPhrase.Delete),
+        onDismiss = onDismiss,
+    ) { close ->
+        Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            EqPresetPill(
+                label = uiPhrase(language, UiPhrase.Delete),
+                selected = false,
+                emphasized = true,
+                modifier = Modifier.testTag("eq_confirm_delete"),
+                enabled = !confirmed,
+                onClick = {
+                    if (!confirmed) {
+                        confirmed = true
+                        onDelete(name)
+                        close()
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EqPresetSelectorButton(expanded: Boolean, activeLabel: String, onClick: () -> Unit) {
+    val motionSpecs = rememberMotionSpecs()
+    val interactionSource = rememberElovaireInteractionSource()
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = motionSpecs.mediaRelease(),
+        label = "eq_preset_chevron",
+    )
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(ElovaireRadii.pill),
+        color = readableCardSurfaceColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .animateContentSize(animationSpec = motionSpecs.contentSize())
+            .elovaireActionBump(interactionSource = interactionSource, label = "eq_preset_selector")
+            .testTag("eq_preset_selector"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_lucide_sliders_vertical),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = activeLabel,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                painter = painterResource(id = R.drawable.ic_lucide_chevron_down),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = chevronRotation },
+            )
         }
     }
 }

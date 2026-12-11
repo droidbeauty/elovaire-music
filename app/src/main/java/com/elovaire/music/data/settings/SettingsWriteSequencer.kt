@@ -104,9 +104,7 @@ internal class SettingsWriteSequencer(
         ordered.isNotEmpty() || latest.isNotEmpty() || writing
     }
 
-    /** Returns false when at least one accepted write failed while draining. */
-    suspend fun flush(): Boolean {
-        var failure: Throwable?
+    suspend fun awaitIdle() {
         while (true) {
             val waiter = synchronized(lock) {
                 if (ordered.isEmpty() && latest.isEmpty() && !writing) {
@@ -118,7 +116,12 @@ internal class SettingsWriteSequencer(
             signal()
             waiter.await()
         }
-        failure = synchronized(lock) { lastFailure.also { lastFailure = null } }
+    }
+
+    /** Returns false when at least one accepted write failed while draining. */
+    suspend fun flush(): Boolean {
+        awaitIdle()
+        val failure = synchronized(lock) { lastFailure.also { lastFailure = null } }
         return failure == null
     }
 

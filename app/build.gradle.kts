@@ -383,7 +383,23 @@ dependencies {
 }
 
 tasks.configureEach {
-    if (name == "installBenchmark") {
+    if (name == "connectedDebugAndroidTest") {
+        val resultsDirectory = layout.buildDirectory.dir("outputs/androidTest-results/connected/debug")
+        val runMarker = layout.buildDirectory.file("tmp/connectedDebugAndroidTest/result-check-start")
+        doFirst {
+            runMarker.get().asFile.apply {
+                parentFile.mkdirs()
+                writeText(System.currentTimeMillis().toString())
+            }
+        }
+        doLast {
+            val startedAt = runMarker.get().asFile.readText().toLong()
+            val results = resultsDirectory.get().asFile.walkTopDown()
+                .filter { it.isFile && it.name.startsWith("TEST-") && it.extension == "xml" }
+                .toList()
+            requireFreshInstrumentationResults(results, startedAt)
+        }
+    } else if (name == "installBenchmark") {
         mustRunAfter(":requirePhysicalPerformanceDevice")
     } else if (name == "installProfile") {
         mustRunAfter(":requirePhysicalPerformanceDevice")

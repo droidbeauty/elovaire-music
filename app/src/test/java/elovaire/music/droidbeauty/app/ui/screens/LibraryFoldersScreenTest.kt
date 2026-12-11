@@ -22,7 +22,7 @@ class LibraryFoldersScreenTest {
         assertEquals(
             1,
             listOf(song("/storage/emulated/0/Music/Probe/Album/track.m4a"))
-                .countInFolder(folder),
+                .songsInFolder(folder).size,
         )
     }
 
@@ -40,7 +40,7 @@ class LibraryFoldersScreenTest {
 
         assertEquals(
             1,
-            listOf(song("$syntheticRoot/Album/track.m4a")).countInFolder(folder),
+            listOf(song("$syntheticRoot/Album/track.m4a")).songsInFolder(folder).size,
         )
     }
 

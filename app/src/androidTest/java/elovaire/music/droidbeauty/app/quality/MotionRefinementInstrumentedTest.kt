@@ -1,9 +1,11 @@
 package elovaire.music.droidbeauty.app.quality
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -11,22 +13,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.By
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.motion.MotionRevealRegistry
@@ -34,6 +44,7 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntimeProvider
 import elovaire.music.droidbeauty.app.ui.motion.MotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
+import elovaire.music.droidbeauty.app.ui.motion.PlayerOverlayMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
@@ -41,6 +52,8 @@ import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -226,6 +239,60 @@ class MotionRefinementInstrumentedTest {
         composeRule.mainClock.advanceTimeBy(1_000L)
         composeRule.onNodeWithTag("popup_action").performTouchInput { click() }
         composeRule.runOnIdle { assertEquals(1, clicks) }
+    }
+
+    @Test
+    fun exitingPlayerRejectsTouchesAndReentryRestoresInteraction() {
+        val visible = mutableStateOf(true)
+        var clicks = 0
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                MotionRuntimeProvider(MotionRuntime(1f)) {
+                    PlayerOverlayMotionHost(visible.value, "test.player_input", onExitFinished = {}) {
+                        Column {
+                            Box(Modifier.size(100.dp).testTag("player_action")
+                                .semantics { contentDescription = "Player test action" }
+                                .elovaireClickable { clicks++ })
+                            Box(Modifier.size(100.dp).testTag("player_second_action").elovaireClickable {})
+                            Box(Modifier.size(100.dp).testTag("player_nonfocusable")
+                                .focusProperties { canFocus = false }.focusable())
+                        }
+                    }
+                }
+            }
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+            composeRule.onNodeWithTag("player_nonfocusable").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.onNodeWithTag("player_nonfocusable").assertIsNotFocused()
+            composeRule.onNodeWithTag("player_action").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.onNodeWithTag("player_action").assertIsFocused()
+            composeRule.onNodeWithTag("player_second_action").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.onNodeWithTag("player_second_action").assertIsFocused()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            assertNotNull(device.findObject(By.desc("Player test action")))
+            composeRule.runOnIdle { visible.value = false }
+            composeRule.mainClock.advanceTimeBy(32L)
+            composeRule.waitForIdle()
+            assertNull(device.findObject(By.desc("Player test action")))
+            composeRule.onNodeWithTag("player_action").assertIsNotFocused()
+            composeRule.onNodeWithTag("player_second_action").assertIsNotFocused()
+            composeRule.onNodeWithTag("player_action").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.onNodeWithTag("player_action").assertIsNotFocused()
+            composeRule.onNodeWithTag("player_second_action").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.onNodeWithTag("player_second_action").assertIsNotFocused()
+            composeRule.onNodeWithTag("player_action").performTouchInput { click() }
+            composeRule.runOnIdle { assertEquals(0, clicks); visible.value = true }
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+            composeRule.onNodeWithTag("player_action").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.onNodeWithTag("player_action").assertIsFocused()
+            assertNotNull(device.findObject(By.desc("Player test action")))
+            composeRule.onNodeWithTag("player_action").performTouchInput { click() }
+            composeRule.runOnIdle { assertEquals(1, clicks) }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     private fun leftWhitePixel(): Int {

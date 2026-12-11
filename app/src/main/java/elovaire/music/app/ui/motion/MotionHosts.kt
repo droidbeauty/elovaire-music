@@ -15,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -89,23 +90,24 @@ fun PopupCardMotionHost(
         surfaceId = surfaceId,
         enter = transitions.popupCardEnter(),
         exit = transitions.popupCardExit(),
-        modifier = modifier
-            .semantics {
-                if (!visible) hideFromAccessibility()
-            }
-            .pointerInput(visible) {
-                if (!visible) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                        }
-                    }
-                }
-            },
+        modifier = modifier.suppressExitInput(visible),
         onExitFinished = onExitFinished,
         content = content,
     )
 }
+
+private fun Modifier.suppressExitInput(visible: Boolean): Modifier =
+    then(if (visible) Modifier else Modifier.focusProperties { canFocus = false }).semantics {
+        if (!visible) hideFromAccessibility()
+    }.pointerInput(visible) {
+        if (!visible) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }
+        }
+    }
 
 internal class MotionExitCallbackGate {
     private var hasEntered = false
@@ -153,7 +155,7 @@ fun PlayerOverlayMotionHost(
         enter = transitions.playerOverlayEnter(),
         exit = transitions.playerOverlayExit(),
         label = surfaceId,
-        modifier = modifier,
+        modifier = modifier.suppressExitInput(visible),
         onExitFinished = onExitFinished,
         content = content,
     )

@@ -378,12 +378,9 @@ internal fun lyricsSeekPositionMs(
 }
 
 internal fun shouldPageLyricsToActiveLine(
-    activeIndex: Int,
-    visibleIndices: List<Int>,
-): Boolean {
-    val activePosition = visibleIndices.indexOf(activeIndex)
-    return activePosition > 0 && visibleIndices.lastIndex - activePosition <= 4
-}
+    activePosition: Int,
+    visibleCount: Int,
+): Boolean = activePosition > 0 && visibleCount - 1 - activePosition <= 4
 
 internal fun fractionToDurationPosition(
     fraction: Float,

@@ -123,7 +123,9 @@ internal fun DeferBackUntilNavigationSettles(navState: RootNavigationState) {
 
     DisposableEffect(dispatcher, lifecycleOwner, navState) {
         dispatcher.addCallback(lifecycleOwner, callback)
-        // Enable synchronously: another back event can arrive before Compose observes the transition.
+        // Only app-initiated navigation arms the guard. Predictive Back also makes two
+        // entries visible; arming from that observation would steal its completion.
+        // Enable synchronously before another Back event can arrive.
         navState.guardBackForNavigation = { callback.isEnabled = true }
         onDispose {
             navState.guardBackForNavigation = null
@@ -140,8 +142,6 @@ internal fun DeferBackUntilNavigationSettles(navState: RootNavigationState) {
             navState.navigateUp()
         } else if (settled) {
             callback.isEnabled = false
-        } else if (visibleEntries.size > 1) {
-            callback.isEnabled = true
         }
     }
 }

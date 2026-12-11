@@ -50,6 +50,36 @@ import org.junit.runner.RunWith
 @UnstableApi
 class VerifiedRemotePlaybackInstrumentedTest {
     @Test
+    fun untrustedWebDavCertificateCannotProducePlaybackBytes() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("codexWebDavRejectUntrusted") == "true")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val source = NetworkLibrarySource(id, "Fixture NAS", NetworkLibraryProtocol.WebDav,
+            "https://localhost:29445", "", "fixture-user", "fixture-$id")
+        val sources = NetworkLibrarySourceStore(context)
+        val credentials = NetworkCredentialStore(context)
+        val registry = NetworkFileSystemRegistry(sources, credentials,
+            mapOf(NetworkLibraryProtocol.WebDav to WebDavNetworkFileSystem()))
+        try {
+            sources.upsert(source)
+            credentials.put(id, source.credentialKey, NetworkCredentials("fixture-user", "fixture-password"))
+            val failure: IOException? = try {
+                withContext(Dispatchers.IO) {
+                    registry.openBlocking(id, "long.wav", 0, -1, NetworkReadPurpose.Playback).use { }
+                }
+                null
+            } catch (error: IOException) {
+                error
+            }
+            assertTrue(generateSequence<Throwable>(failure) { it.cause }.any { it is javax.net.ssl.SSLException })
+        } finally {
+            registry.release()
+            sources.remove(id)
+            credentials.remove(source.credentialKey)
+        }
+    }
+
+    @Test
     fun realTlsWebDavWithoutValidatorPlaysAndSeeksFromTheVerifiedOriginal() = runBlocking {
         val arguments = InstrumentationRegistry.getArguments()
         assumeTrue(arguments.getString("codexWebDavFixture") == "true")

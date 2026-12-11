@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.FrameMetrics
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isDisplayed
@@ -54,6 +55,7 @@ class LyricsMotionInstrumentedTest {
             LyricsLine("Lyric line $index with words that can wrap naturally on the screen", index * 1_000L, index = index)
         }, isSynced = true)
         val progress = MutableStateFlow(PlaybackProgressState())
+        val displayedPayload = mutableStateOf(payload)
         val playback = Proxy.newProxyInstance(NowPlayingPlayback::class.java.classLoader,
             arrayOf(NowPlayingPlayback::class.java)) { proxy, method, args ->
             when (method.name) {
@@ -72,7 +74,7 @@ class LyricsMotionInstrumentedTest {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     LyricsOverlay(
                         playbackManager = playback, song = song,
-                        lyricsUiState = LyricsUiState.Ready(payload, song.toLyricsIdentity().cacheKeys.first()),
+                        lyricsUiState = LyricsUiState.Ready(displayedPayload.value, song.toLyricsIdentity().cacheKeys.first()),
                         lyricsEditorUiState = LyricsEditorUiState(), activeLyricsLineIndex = activeIndex,
                         tintColor = Color.Black, contentColor = Color.White, secondaryContentColor = Color.LightGray,
                         isPlaying = true, onTogglePlayback = {}, onSkipPrevious = {}, onSkipNext = {},
@@ -106,6 +108,7 @@ class LyricsMotionInstrumentedTest {
             }
             rule.onNodeWithText(payload.lines[8].text).assertIsDisplayed().performClick()
             rule.runOnIdle { assertEquals(8_000L, soughtPosition) }
+            verifyFollowRetargeting(displayedPayload, payload, activeIndex)
             repeat(2) { rule.onRoot().performTouchInput { swipeUp() } }
             val target = (12..30).firstOrNull { index ->
                 rule.onNodeWithText(payload.lines[index].text).isDisplayed()
@@ -123,4 +126,39 @@ class LyricsMotionInstrumentedTest {
             thread.quitSafely()
         }
     }
+
+    private fun verifyFollowRetargeting(
+        displayedPayload: androidx.compose.runtime.MutableState<LyricsPayload>,
+        payload: LyricsPayload,
+        activeIndex: androidx.compose.runtime.MutableIntState,
+    ) {
+        val replacement = LyricsPayload((0..55).map { index ->
+            LyricsLine("Updated lyric $index", index * 1_000L, index = index)
+        }, isSynced = true)
+        rule.runOnIdle {
+            displayedPayload.value = replacement
+            activeIndex.intValue = 55
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText(replacement.lines[55].text).assertIsDisplayed()
+        rule.runOnIdle {
+            displayedPayload.value = payload
+            activeIndex.intValue = 8
+        }
+        rule.waitForIdle()
+        val lastVisible = (9..30).last { index ->
+            rule.onNodeWithText(payload.lines[index].text).isDisplayed()
+        }
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { activeIndex.intValue = lastVisible }
+        rule.mainClock.advanceTimeBy(50)
+        rule.runOnUiThread { activeIndex.intValue = 40 }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText(payload.lines[40].text).assertIsDisplayed()
+        rule.runOnUiThread { activeIndex.intValue = 8 }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
+
 }

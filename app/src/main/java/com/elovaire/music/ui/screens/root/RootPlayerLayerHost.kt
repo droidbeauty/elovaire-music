@@ -62,6 +62,7 @@ internal fun RootPlayerLayerHost(
                 playbackManager = playbackManager,
                 audiobookChapterReader = audiobookChapterReader,
                 isPlayerVisible = visible,
+                presentationGeneration = transitionGeneration,
                 enrichedSongsById = songsById,
                 audiobookSettings = audiobookSettings,
                 isFavorite = isCurrentSongFavorite,

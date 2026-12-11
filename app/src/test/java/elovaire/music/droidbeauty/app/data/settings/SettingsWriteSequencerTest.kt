@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -60,8 +61,11 @@ class SettingsWriteSequencerTest {
         sequencer.replaceLatest("equalizer") { writes += "new" }
         sequencer.enqueue("last") { writes += "last" }
         assertTrue(sequencer.hasPendingWork())
+        val idle = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { sequencer.awaitIdle() }
+        assertFalse(idle.isCompleted)
 
         releaseFirst.complete(Unit)
+        idle.await()
         assertTrue(sequencer.flush())
 
         assertEquals(listOf("first", "last", "new"), writes)
@@ -89,6 +93,7 @@ class SettingsWriteSequencerTest {
 
         sequencer.enqueue("first") { writes += "first" }
         sequencer.enqueue("second") { writes += "second" }
+        sequencer.awaitIdle()
         assertFalse(sequencer.flush())
 
         assertEquals(listOf("second"), writes)

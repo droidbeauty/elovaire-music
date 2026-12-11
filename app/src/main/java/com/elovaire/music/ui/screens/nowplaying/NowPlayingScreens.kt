@@ -221,6 +221,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -430,6 +431,7 @@ internal fun NowPlayingScreen(
     onSleepTimerSelected: (SleepTimerOption) -> Unit,
     onVolumeChanged: (Float) -> Unit,
     transitionSnapshot: NowPlayingTransitionSnapshot?,
+    presentationGeneration: Long = 0L,
     tabletopHinge: androidx.compose.ui.geometry.Rect? = null,
     bookHinge: androidx.compose.ui.geometry.Rect? = null,
     bookHingeSeparating: Boolean = true,
@@ -501,7 +503,7 @@ internal fun NowPlayingScreen(
         }
     }
     val transitionProgress = remember(liveCurrentSong?.id, activeTransitionSnapshot?.songId) {
-        Animatable(if (activeTransitionSnapshot != null) 0f else 1f)
+        Animatable(if (activeTransitionSnapshot != null) 0f else 1f).apply { updateBounds(0f, 1f) }
     }
     var transitionState by remember(liveCurrentSong?.id, activeTransitionSnapshot?.songId) {
         mutableStateOf(
@@ -522,6 +524,9 @@ internal fun NowPlayingScreen(
     )
     var interactiveTransitionProgress by remember(liveCurrentSong?.id) { mutableStateOf<Float?>(null) }
     var dismissAnimationRunning by remember(liveCurrentSong?.id) { mutableStateOf(false) }
+    var dismissalJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var observedHidden by remember { mutableStateOf(!isPlayerVisible) }
+    var visiblePresentationGeneration by remember { mutableLongStateOf(presentationGeneration) }
     var artworkSwipePushTarget by remember(liveCurrentSong?.id) { mutableFloatStateOf(0f) }
     val artworkSwipePushProgress by animateFloatAsState(
         targetValue = artworkSwipePushTarget,
@@ -638,8 +643,8 @@ internal fun NowPlayingScreen(
     var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
     var queueStatusText by remember(currentSong?.id) { mutableStateOf<String?>(null) }
     var queueStatusVersion by remember(currentSong?.id) { mutableLongStateOf(0L) }
-    LaunchedEffect(showLyricsSheet) {
-        onLyricsVisibilityChanged(showLyricsSheet)
+    LaunchedEffect(showLyricsSheet, isPlayerVisible) {
+        onLyricsVisibilityChanged(showLyricsSheet && isPlayerVisible)
     }
     DisposableEffect(Unit) {
         onDispose { onLyricsVisibilityChanged(false) }
@@ -660,6 +665,7 @@ internal fun NowPlayingScreen(
         targetValue: Float,
         animationSpec: AnimationSpec<Float>,
         targetState: PlayerOverlayTransitionState,
+        initialVelocity: Float = 0f,
     ) {
         val startValue = interactiveTransitionProgress ?: transitionProgress.value
         interactiveTransitionProgress = null
@@ -673,40 +679,77 @@ internal fun NowPlayingScreen(
         transitionProgress.animateTo(
             targetValue = targetValue,
             animationSpec = animationSpec,
+            initialVelocity = initialVelocity,
         )
         transitionState = targetState
     }
 
-    LaunchedEffect(currentSong?.id, activeTransitionSnapshot?.songId) {
+    LaunchedEffect(isPlayerVisible, presentationGeneration, currentSong?.id, activeTransitionSnapshot?.songId) {
+        if (!isPlayerVisible) {
+            observedHidden = true
+            dismissalJob?.cancel()
+            dismissalJob = null
+            return@LaunchedEffect
+        }
+        if (observedHidden || visiblePresentationGeneration != presentationGeneration) {
+            observedHidden = false
+            visiblePresentationGeneration = presentationGeneration
+            dismissalJob?.cancel()
+            dismissalJob = null
+            dismissAnimationRunning = false
+            if (transitionState == PlayerOverlayTransitionState.Collapsing ||
+                transitionState == PlayerOverlayTransitionState.Compact
+            ) {
+                transitionState = if (activeTransitionSnapshot != null) {
+                    PlayerOverlayTransitionState.Expanding
+                } else {
+                    PlayerOverlayTransitionState.Expanded
+                }
+            }
+        }
         if (currentSong == null || dismissAnimationRunning || transitionState == PlayerOverlayTransitionState.Collapsing) {
             return@LaunchedEffect
         }
-        if (activeTransitionSnapshot != null && transitionProgress.value < 1f) {
+        if (activeTransitionSnapshot != null && (interactiveTransitionProgress != null || transitionProgress.value < 1f)) {
             settlePlayerTransition(
                 targetValue = 1f,
                 animationSpec = expandSettleAnimationSpec,
                 targetState = PlayerOverlayTransitionState.Expanded,
             )
-        } else if (activeTransitionSnapshot == null && transitionProgress.value != 1f) {
-            transitionProgress.stop()
-            transitionProgress.snapTo(1f)
+        } else if (activeTransitionSnapshot != null && transitionState == PlayerOverlayTransitionState.Expanding) {
+            transitionState = PlayerOverlayTransitionState.Expanded
+        } else if (activeTransitionSnapshot == null) {
+            if (interactiveTransitionProgress != null || transitionProgress.value != 1f) {
+                interactiveTransitionProgress = null
+                transitionProgress.stop()
+                transitionProgress.snapTo(1f)
+            }
             transitionState = PlayerOverlayTransitionState.Expanded
         }
     }
 
-    val dismissNowPlaying: ((() -> Unit)?) -> Unit = { afterDismiss ->
+    fun dismissNowPlaying(initialVelocity: Float = 0f, afterDismiss: (() -> Unit)? = null) {
         if (!dismissAnimationRunning && transitionState != PlayerOverlayTransitionState.Compact) {
             dismissAnimationRunning = true
-            scope.launch {
-                settlePlayerTransition(
-                    targetValue = 0f,
-                    animationSpec = collapseSettleAnimationSpec,
-                    targetState = PlayerOverlayTransitionState.Compact,
-                )
+            if (activeTransitionSnapshot == null) {
                 if (afterDismiss != null) {
                     afterDismiss()
                 } else {
                     onBack()
+                }
+            } else {
+                dismissalJob = scope.launch {
+                    settlePlayerTransition(
+                        targetValue = 0f,
+                        animationSpec = if (interactiveTransitionProgress != null) motionSpecs.spring() else collapseSettleAnimationSpec,
+                        targetState = PlayerOverlayTransitionState.Compact,
+                        initialVelocity = initialVelocity.coerceAtMost(0f),
+                    )
+                    if (afterDismiss != null) {
+                        afterDismiss()
+                    } else {
+                        onBack()
+                    }
                 }
             }
         }
@@ -740,11 +783,11 @@ internal fun NowPlayingScreen(
     ) {
         val compactLandscape = bookPaneWidths == null && activeTabletopHinge == null &&
             maxHeight < 500.dp && maxWidth > maxHeight * 1.2f
-        BackHandler(enabled = !showLyricsSheet) {
+        BackHandler(enabled = isPlayerVisible && !showLyricsSheet) {
             if (showQueueSheet && (bookPaneWidths != null || compactLandscape)) {
                 showQueueSheet = false
             } else {
-                dismissNowPlaying(null)
+                dismissNowPlaying()
             }
         }
         val compactArtworkLayout = compactQueueLayout || compactLandscape
@@ -763,24 +806,11 @@ internal fun NowPlayingScreen(
                 bottom = screenHeightPx,
             )
         }
-        val fallbackSourceBounds = remember(screenWidthPx, screenHeightPx, density) {
-            val horizontalInset = with(density) { 16.dp.toPx() }
-            val bottomInset = with(density) { 88.dp.toPx() }
-            val barHeight = with(density) { 72.dp.toPx() }
-            androidx.compose.ui.geometry.Rect(
-                left = horizontalInset,
-                top = screenHeightPx - bottomInset - barHeight,
-                right = screenWidthPx - horizontalInset,
-                bottom = screenHeightPx - bottomInset,
-            )
-        }
         // The dock records root coordinates, while this surface may occupy only
         // one offset foldable pane. Convert before clipping or interpolating.
         val playerOrigin = playerBoundsInRoot?.topLeft ?: androidx.compose.ui.geometry.Offset.Zero
         val sourceSurfaceBounds = (activeTransitionSnapshot?.barBounds?.translate(-playerOrigin)
-            ?: fallbackSourceBounds).coerceWithin(fullSurfaceBounds)
-        val sourceArtworkBounds = (activeTransitionSnapshot?.artworkBounds?.translate(-playerOrigin)
-            ?: fallbackSourceBounds).coerceWithin(fullSurfaceBounds)
+            ?: fullSurfaceBounds).coerceWithin(fullSurfaceBounds)
         val statusBarTopInsetPx = WindowInsets.statusBars.getTop(density).toFloat()
         val navigationBarBottomInsetPx = WindowInsets.navigationBars.getBottom(density).toFloat()
         val fallbackTargetArtworkBounds = remember(
@@ -815,13 +845,16 @@ internal fun NowPlayingScreen(
             )
         }
         val targetArtworkBounds = fallbackTargetArtworkBounds.coerceWithin(fullSurfaceBounds)
+        val sourceArtworkBounds = (activeTransitionSnapshot?.artworkBounds?.translate(-playerOrigin)
+            ?: targetArtworkBounds).coerceWithin(fullSurfaceBounds)
         val animatedSurfaceBounds = lerpRect(sourceSurfaceBounds, fullSurfaceBounds, effectiveTransitionProgress)
         val artworkRevealProgress = ((effectiveTransitionProgress - 0.08f) / 0.92f).coerceIn(0f, 1f)
         val contentRevealProgress = ((effectiveTransitionProgress - 0.22f) / 0.78f).coerceIn(0f, 1f)
         val playerContentAlpha = if ((showLyricsSheet && bookPaneWidths == null) ||
             (compactLandscape && showQueueSheet)
         ) 0f else contentRevealProgress
-        val playerSurfaceCorner = lerpFloat(with(density) { ElovaireRadii.card.toPx() }, 0f, effectiveTransitionProgress)
+        val playerSurfaceCorner = if (activeTransitionSnapshot == null) 0f else
+            lerpFloat(with(density) { ElovaireRadii.card.toPx() }, 0f, effectiveTransitionProgress)
         val sharedArtworkBounds = lerpRect(sourceArtworkBounds, targetArtworkBounds, artworkRevealProgress).coerceWithin(fullSurfaceBounds)
         fun sectionReveal(start: Float): Float = FastOutSlowInEasing.transform(
             ((effectiveTransitionProgress - start) / 0.25f).coerceIn(0f, 1f),
@@ -1001,23 +1034,38 @@ internal fun NowPlayingScreen(
             )
             fun Modifier.nowPlayingDismissGesture(): Modifier = pointerInput(currentSong.id) {
                 var dragDistance = 0f
+                var beganDismissDrag = false
                 var upwardPushDistance = 0f
+                var trackedDistance = 0f
+                val velocityTracker = VelocityTracker()
                 val dismissDistance = with(density) { 320.dp.toPx() }
                 val pushDistance = with(density) { 132.dp.toPx() }
                 detectVerticalDragGestures(
+                    onDragStart = {
+                        beganDismissDrag = false
+                        dragDistance = 0f
+                        trackedDistance = 0f
+                        velocityTracker.resetTracking()
+                    },
                     onVerticalDrag = { change, dragAmount ->
                         if (dismissAnimationRunning) return@detectVerticalDragGestures
-                        val continuingDismissDrag = dragDistance > 0f
-                        if (dragAmount < 0f && !continuingDismissDrag) {
+                        trackedDistance += dragAmount
+                        velocityTracker.addPosition(change.uptimeMillis, Offset(0f, trackedDistance))
+                        if (dragAmount < 0f && !beganDismissDrag) {
                             change.consume()
                             upwardPushDistance = (upwardPushDistance - dragAmount).coerceIn(0f, pushDistance)
                             artworkSwipePushTarget = (upwardPushDistance / pushDistance).coerceIn(0f, 1f)
                             return@detectVerticalDragGestures
                         }
-                        if (dragAmount <= 0f && !continuingDismissDrag) return@detectVerticalDragGestures
+                        if (dragAmount <= 0f && !beganDismissDrag) return@detectVerticalDragGestures
                         change.consume()
                         upwardPushDistance = 0f
                         artworkSwipePushTarget = 0f
+                        if (!beganDismissDrag) {
+                            beganDismissDrag = true
+                            dragDistance = (1f - (interactiveTransitionProgress ?: transitionProgress.value)) * dismissDistance
+                            scope.launch { transitionProgress.stop() }
+                        }
                         dragDistance = (dragDistance + dragAmount).coerceAtLeast(0f)
                         if (dragDistance <= 0f) {
                             interactiveTransitionProgress = 1f
@@ -1030,17 +1078,28 @@ internal fun NowPlayingScreen(
                     },
                     onDragEnd = {
                         val progress = interactiveTransitionProgress ?: 1f
+                        val velocity = velocityTracker.calculateVelocity().y.coerceIn(
+                            -viewConfiguration.maximumFlingVelocity,
+                            viewConfiguration.maximumFlingVelocity,
+                        )
+                        val wasDismissDrag = dragDistance > 0f
                         dragDistance = 0f
                         upwardPushDistance = 0f
                         artworkSwipePushTarget = 0f
-                        if (progress < 0.6f) {
-                            dismissNowPlaying(null)
+                        val dismiss = wasDismissDrag && when {
+                            velocity >= viewConfiguration.minimumFlingVelocity -> true
+                            velocity <= -viewConfiguration.minimumFlingVelocity -> false
+                            else -> progress < 0.6f
+                        }
+                        if (dismiss) {
+                            dismissNowPlaying(initialVelocity = -velocity / dismissDistance)
                         } else {
                             scope.launch {
                                 settlePlayerTransition(
                                     targetValue = 1f,
-                                    animationSpec = expandSettleAnimationSpec,
+                                    animationSpec = if (wasDismissDrag) motionSpecs.spring() else expandSettleAnimationSpec,
                                     targetState = PlayerOverlayTransitionState.Expanded,
+                                    initialVelocity = (-velocity / dismissDistance).coerceAtLeast(0f),
                                 )
                             }
                         }
@@ -1083,7 +1142,7 @@ internal fun NowPlayingScreen(
                             contentDescription = playerControlAccessibilityCopy(language).minimize,
                             showBackground = false,
                             tint = contentColor,
-                            onClick = { dismissNowPlaying(null) },
+                            onClick = { dismissNowPlaying() },
                             modifier = Modifier.align(Alignment.CenterStart),
                         )
                         Row(
@@ -1932,6 +1991,7 @@ internal fun NowPlayingScreen(
                     onHideLyrics = { showLyricsSheet = false },
                     tabletopHinge = tabletopHinge,
                     showPlaybackControls = bookPaneWidths == null,
+                    isActive = isPlayerVisible && showLyricsSheet,
                     onSaveLyrics = onSaveLyrics,
                     onClearLyricsEditorError = onClearLyricsEditorError,
                     backdropHazeState = playerBackdropHazeState,
@@ -4293,6 +4353,7 @@ internal fun LyricsOverlay(
     backdropHazeState: HazeState? = null,
     tabletopHinge: androidx.compose.ui.geometry.Rect? = null,
     showPlaybackControls: Boolean = true,
+    isActive: Boolean = true,
 ) {
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
@@ -4390,7 +4451,7 @@ internal fun LyricsOverlay(
         overlayEntered = false
         onHideLyrics()
     }
-    BackHandler {
+    BackHandler(enabled = isActive) {
         if (isEditingLyrics) {
             isEditingLyrics = false
             onClearLyricsEditorError()
@@ -4671,7 +4732,8 @@ internal fun LyricsOverlay(
                                         payload = state.payload,
                                         activeLyricLineIndex = if (content.songKey == songKey) activeLyricsLineIndex.value else -1,
                                         listState = remember(content.songKey) { listState },
-                                        autoScrollHeld = autoScrollHeld || content.songKey != songKey,
+                                        autoScrollHeld = autoScrollHeld || !isActive || isEditingLyrics ||
+                                            content.songKey != songKey || currentLyricsState != state,
                                         setAutoScrollHeld = { autoScrollHeld = it },
                                         autoScrollResumeJob = autoScrollResumeJob,
                                         setAutoScrollResumeJob = { autoScrollResumeJob = it },
@@ -5345,6 +5407,8 @@ private fun LyricsTextEditor(
     }
 }
 
+private enum class LyricsFollowAction { None, Jump, Animate }
+
 @Composable
 private fun LyricsReadyContent(
     songKey: String?,
@@ -5374,24 +5438,27 @@ private fun LyricsReadyContent(
         if (activeLyricLineIndex != target) delay(1_600L)
         if (pendingSeekIndex == target) pendingSeekIndex = null
     }
-    LaunchedEffect(songKey, payload.isSynced, autoScrollHeld, pendingSeekIndex) {
+    LaunchedEffect(songKey, payload, listState, autoScrollTopInsetPx, autoScrollHeld, pendingSeekIndex) {
         if (autoScrollHeld || pendingSeekIndex != null || !payload.isSynced) return@LaunchedEffect
-        snapshotFlow {
-            latestActiveLineIndex.value to listState.layoutInfo.visibleItemsInfo.map { it.index }
-        }
+        snapshotFlow { latestActiveLineIndex.value }
             .distinctUntilChanged()
-            .collect { (index, visibleIndices) ->
-                if (index !in payload.lines.indices || visibleIndices.isEmpty()) return@collect
-                if (index !in visibleIndices) {
-                    listState.scrollToItem(
-                        index = index,
-                        scrollOffset = -autoScrollTopInsetPx,
-                    )
-                } else if (shouldPageLyricsToActiveLine(index, visibleIndices)) {
-                    listState.animateScrollToItem(
-                        index = index,
-                        scrollOffset = -autoScrollTopInsetPx,
-                    )
+            .collectLatest { index ->
+                if (index !in payload.lines.indices) return@collectLatest
+                snapshotFlow {
+                    val visible = listState.layoutInfo.visibleItemsInfo
+                    val position = visible.indexOfFirst { it.index == index }
+                    when {
+                        visible.isEmpty() -> LyricsFollowAction.None
+                        position < 0 -> LyricsFollowAction.Jump
+                        shouldPageLyricsToActiveLine(position, visible.size) -> LyricsFollowAction.Animate
+                        else -> LyricsFollowAction.None
+                    }
+                }.distinctUntilChanged().collect { action ->
+                    when (action) {
+                        LyricsFollowAction.None -> Unit
+                        LyricsFollowAction.Jump -> listState.scrollToItem(index, -autoScrollTopInsetPx)
+                        LyricsFollowAction.Animate -> listState.animateScrollToItem(index, -autoScrollTopInsetPx)
+                    }
                 }
             }
     }

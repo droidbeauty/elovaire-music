@@ -359,13 +359,11 @@ class ScreenCollectionFormattersTest {
 
     @Test
     fun syncedLyricsPageWhenActiveLineReachesFifthVisibleLineFromBottom() {
-        val visible = (20..31).toList()
-
-        assertFalse(shouldPageLyricsToActiveLine(activeIndex = 26, visibleIndices = visible))
-        assertTrue(shouldPageLyricsToActiveLine(activeIndex = 27, visibleIndices = visible))
-        assertTrue(shouldPageLyricsToActiveLine(activeIndex = 29, visibleIndices = visible))
-        assertFalse(shouldPageLyricsToActiveLine(activeIndex = 27, visibleIndices = (27..38).toList()))
-        assertFalse(shouldPageLyricsToActiveLine(activeIndex = 15, visibleIndices = visible))
+        assertFalse(shouldPageLyricsToActiveLine(activePosition = 6, visibleCount = 12))
+        assertTrue(shouldPageLyricsToActiveLine(activePosition = 7, visibleCount = 12))
+        assertTrue(shouldPageLyricsToActiveLine(activePosition = 9, visibleCount = 12))
+        assertFalse(shouldPageLyricsToActiveLine(activePosition = 0, visibleCount = 12))
+        assertFalse(shouldPageLyricsToActiveLine(activePosition = -1, visibleCount = 12))
     }
 
 }

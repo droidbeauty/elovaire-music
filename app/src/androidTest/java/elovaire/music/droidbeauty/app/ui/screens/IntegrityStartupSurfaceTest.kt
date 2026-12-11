@@ -19,9 +19,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
@@ -82,11 +83,13 @@ class IntegrityStartupSurfaceTest {
 
     @Test
     fun lightWarningFitsLandscapeWindow() {
-        val originalOrientation = composeRule.activity.requestedOrientation
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val originalRotation = device.executeShellCommand("wm user-rotation").trim()
+        require(originalRotation == "free" || originalRotation.matches(Regex("lock [0-3]")))
+        val isPortrait = composeRule.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val naturalPortrait = if (device.displayRotation % 2 == 0) isPortrait else !isPortrait
         try {
-            composeRule.activity.runOnUiThread {
-                composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            }
+            device.executeShellCommand("wm user-rotation lock ${if (naturalPortrait) 1 else 0}")
             composeRule.waitUntil(10_000) {
                 composeRule.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             }
@@ -106,7 +109,7 @@ class IntegrityStartupSurfaceTest {
                 check(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output))
             }
         } finally {
-            composeRule.activity.runOnUiThread { composeRule.activity.requestedOrientation = originalOrientation }
+            device.executeShellCommand("wm user-rotation $originalRotation")
         }
     }
 }

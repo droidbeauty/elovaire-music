@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import org.junit.Assert.assertEquals
@@ -78,7 +80,39 @@ class RootNavigationBackGuardTest {
     }
 
     @Test
-    fun predictiveBackShowsPreviousScreenAndCanBeCancelled() {
+    fun systemBackCommitsNavigation() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val navigationMode = android.provider.Settings.Secure.getInt(
+            rule.activity.contentResolver, "navigation_mode", -1,
+        )
+        val samsungGestureType = android.provider.Settings.Global.getInt(
+            rule.activity.contentResolver, "navigation_bar_gesture_detail_type", 0,
+        )
+        lateinit var state: RootNavigationState
+        rule.setContent {
+            val current = rememberRootNavigationState(rememberNavController())
+            SideEffect { state = current }
+            RootNavigationHost(current, rememberMotionTransitions()) {
+                composable(HOME_ROUTE) { Text("Previous screen") }
+                composable(ALBUMS_ROUTE) { Text("Current screen") }
+            }
+        }
+        rule.runOnUiThread { state.navigateTo(ALBUMS_ROUTE) }
+        rule.waitForIdle()
+        if (navigationMode == 2 || (navigationMode == 3 && samsungGestureType == 1)) {
+            val y = device.displayHeight / 2
+            assertEquals(true, device.swipe(1, y, device.displayWidth / 2, y, 35))
+        } else {
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(HOME_ROUTE, state.navController.currentBackStackEntry?.destination?.route)
+        }
+    }
+
+    @Test
+    fun predictiveBackCanBeCancelledThenCommitted() {
         lateinit var state: RootNavigationState
         rule.setContent {
             val current = rememberRootNavigationState(rememberNavController())
@@ -107,6 +141,17 @@ class RootNavigationBackGuardTest {
         rule.waitForIdle()
         rule.runOnIdle {
             assertEquals(ALBUMS_ROUTE, state.navController.currentBackStackEntry?.destination?.route)
+        }
+        rule.runOnUiThread {
+            val dispatcher = rule.activity.onBackPressedDispatcher
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        rule.waitForIdle()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(HOME_ROUTE, state.navController.currentBackStackEntry?.destination?.route)
         }
     }
 }

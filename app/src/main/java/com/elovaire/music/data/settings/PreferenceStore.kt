@@ -81,6 +81,7 @@ class PreferenceStore internal constructor(
     private val initialSettings: SettingsSnapshot = SettingsSnapshot(emptyMap<String, Any?>()),
     private val portableSettingsBackup: PortableSettingsBackup? = null,
     private val diagnostics: BackendDiagnosticsRuntime? = null,
+    private val settingsDataStore: DataStore<Preferences> = context.applicationContext.elovaireSettingsDataStore(),
 ) :
     AppearanceSettingsStore,
     AppearanceSettingsWriter,
@@ -92,12 +93,12 @@ class PreferenceStore internal constructor(
     PlaybackIntegrationSettings,
     InitialConfigurationSettings {
     private val appContext = context.applicationContext
-    private val settingsDataStore = appContext.elovaireSettingsDataStore()
     private var currentSettings = initialSettings
     private var bootSettingsInitialized = false
     private val persistence = SettingsPersistenceLifecycle(ownerScope, ioDispatcher, diagnostics)
     private val persistenceScope = persistence.scope
     private val settingsWriteSequencer = persistence.sequencer
+    private val settingsPublication = SettingsPublicationGuard()
     private var preferences: SettingsSnapshot
         get() = currentSettings
         set(value) {
@@ -163,7 +164,7 @@ class PreferenceStore internal constructor(
     private val crossfadeSettings = CrossfadePreferenceUpdates(
         _crossfadeEnabled, _crossfadeDurationMs, _crossfadeSilenceThresholdDb,
         settingsDataStore, settingsWriteSequencer, ::enqueueSettingsEdit,
-        SettingsCheckpoint { changes -> checkpointBootSettings(*changes) },
+        SettingsCheckpoint { changes -> checkpointBootSettings(*changes) }, settingsPublication,
     )
 
     private val _upscalerSettings = MutableStateFlow(preferences.loadUpscalerSettings())
@@ -173,6 +174,7 @@ class PreferenceStore internal constructor(
     override val audiobookSettings: StateFlow<AudiobookSettings> = _audiobookSettings.asStateFlow()
     private val audiobookUpdates = AudiobookPreferenceUpdates(
         _audiobookSettings, ::enqueueSettingsEdit, SettingsCheckpoint { changes -> checkpointBootSettings(*changes) },
+        settingsPublication,
     )
 
     private val _smartPlaylistEnabledTypes = MutableStateFlow(preferences.loadSmartPlaylistEnabledTypes())
@@ -248,14 +250,12 @@ class PreferenceStore internal constructor(
     init {
         migrateLegacyUpdatePreferencesIfNeeded()
         migrateLegacyAudiobookPlaybackSpeed()
-        persistenceScope.launch {
-            settingsDataStore.data.collect(::applyDataStoreSettings)
-        }
+        persistence.observeSettings(settingsDataStore, settingsPublication, ::applyDataStoreSettings)
     }
 
-    override fun setDismissedUpdateVersion(versionName: String?) {
+    override fun setDismissedUpdateVersion(versionName: String?) = settingsPublication.mutate {
         val normalized = versionName?.trim()?.takeIf { it.isNotBlank() }
-        if (_dismissedUpdateVersion.value == normalized) return
+        if (_dismissedUpdateVersion.value == normalized) return@mutate
         _dismissedUpdateVersion.value = normalized
         checkpointBootSettings(KEY_DISMISSED_UPDATE_VERSION to normalized)
         enqueueSettingsWrite {
@@ -268,7 +268,7 @@ class PreferenceStore internal constructor(
 
     override fun lastAutomaticUpdateCheckAtMs(): Long = lastUpdateCheckAtMs.get()
 
-    override fun setLastAutomaticUpdateCheckAtMs(timestampMs: Long) {
+    override fun setLastAutomaticUpdateCheckAtMs(timestampMs: Long) = settingsPublication.mutate {
         val normalized = timestampMs.coerceAtLeast(0L)
         lastUpdateCheckAtMs.set(normalized)
         checkpointBootSettings(KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS to normalized)
@@ -303,18 +303,18 @@ class PreferenceStore internal constructor(
         }
     }
 
-    fun updateBand(index: Int, value: Float) = equalizerPersistence.updateBand(index, value)
-    override fun updateBass(value: Float) = equalizerPersistence.updateBass(value)
-    override fun updateMidrange(value: Float) = equalizerPersistence.updateMidrange(value)
-    override fun updateTreble(value: Float) = equalizerPersistence.updateTreble(value)
-    fun updateSpaciousness(value: Float) = equalizerPersistence.updateSpaciousness(value)
-    fun updateSpaciousnessMode(mode: SpaciousnessMode) = equalizerPersistence.updateSpaciousnessMode(mode)
-    fun updateReverbDurationMs(valueMs: Int) = equalizerPersistence.updateReverbDurationMs(valueMs)
-    fun updateReverbProfile(profile: ReverbProfile) = equalizerPersistence.updateReverbProfile(profile)
-    override fun setEqSettings(settings: EqSettings) = equalizerPersistence.setEqSettings(settings)
-    override fun saveEqCustomPreset(name: String, settings: EqSettings) = equalizerPersistence.saveEqCustomPreset(name, settings)
-    override fun deleteEqCustomPreset(name: String) = equalizerPersistence.deleteEqCustomPreset(name)
-    fun resetEqSettings() = equalizerPersistence.resetEqSettings()
+    fun updateBand(index: Int, value: Float) = settingsPublication.mutate { equalizerPersistence.updateBand(index, value) }
+    override fun updateBass(value: Float) = settingsPublication.mutate { equalizerPersistence.updateBass(value) }
+    override fun updateMidrange(value: Float) = settingsPublication.mutate { equalizerPersistence.updateMidrange(value) }
+    override fun updateTreble(value: Float) = settingsPublication.mutate { equalizerPersistence.updateTreble(value) }
+    fun updateSpaciousness(value: Float) = settingsPublication.mutate { equalizerPersistence.updateSpaciousness(value) }
+    fun updateSpaciousnessMode(mode: SpaciousnessMode) = settingsPublication.mutate { equalizerPersistence.updateSpaciousnessMode(mode) }
+    fun updateReverbDurationMs(valueMs: Int) = settingsPublication.mutate { equalizerPersistence.updateReverbDurationMs(valueMs) }
+    fun updateReverbProfile(profile: ReverbProfile) = settingsPublication.mutate { equalizerPersistence.updateReverbProfile(profile) }
+    override fun setEqSettings(settings: EqSettings) = settingsPublication.mutate { equalizerPersistence.setEqSettings(settings) }
+    override fun saveEqCustomPreset(name: String, settings: EqSettings) = settingsPublication.mutate { equalizerPersistence.saveEqCustomPreset(name, settings) }
+    override fun deleteEqCustomPreset(name: String) = settingsPublication.mutate { equalizerPersistence.deleteEqCustomPreset(name) }
+    fun resetEqSettings() = settingsPublication.mutate { equalizerPersistence.resetEqSettings() }
 
     override fun setPlaybackVolume(value: Float) {
         val volume = value.coerceIn(0f, 1f)
@@ -337,9 +337,9 @@ class PreferenceStore internal constructor(
         }
     }
 
-    override fun setCrossfadeEnabled(enabled: Boolean) = crossfadeSettings.setCrossfadeEnabled(enabled)
-    override fun setCrossfadeDurationMs(value: Long) = crossfadeSettings.setCrossfadeDurationMs(value)
-    override fun setCrossfadeSilenceThresholdDb(value: Float) = crossfadeSettings.setCrossfadeSilenceThresholdDb(value)
+    override fun setCrossfadeEnabled(enabled: Boolean) = settingsPublication.mutate { crossfadeSettings.setCrossfadeEnabled(enabled) }
+    override fun setCrossfadeDurationMs(value: Long) = settingsPublication.mutate { crossfadeSettings.setCrossfadeDurationMs(value) }
+    override fun setCrossfadeSilenceThresholdDb(value: Float) = settingsPublication.mutate { crossfadeSettings.setCrossfadeSilenceThresholdDb(value) }
 
     override fun setUpscalerSettings(settings: UpscalerSettings) {
         val value = settings.sanitized()
@@ -362,8 +362,8 @@ class PreferenceStore internal constructor(
     override fun setAudiobookResumePlayback(enabled: Boolean) = audiobookUpdates.setAudiobookResumePlayback(enabled)
     override fun setAudiobookRewindOnResume(enabled: Boolean) = audiobookUpdates.setAudiobookRewindOnResume(enabled)
     override fun setSmartPlaylistEnabled(type: BuiltInSmartPlaylistType, enabled: Boolean) =
-        smartPlaylistUpdates.setSmartPlaylistEnabled(type, enabled)
-    override fun setSmartPlaylistMaxSongs(value: Int) = smartPlaylistUpdates.setSmartPlaylistMaxSongs(value)
+        settingsPublication.mutate { smartPlaylistUpdates.setSmartPlaylistEnabled(type, enabled) }
+    override fun setSmartPlaylistMaxSongs(value: Int) = settingsPublication.mutate { smartPlaylistUpdates.setSmartPlaylistMaxSongs(value) }
 
     override fun setKeepScreenAwake(enabled: Boolean) {
         updateStateAndPreference(_keepScreenAwake, enabled, KEY_KEEP_SCREEN_AWAKE to enabled) {
@@ -406,18 +406,18 @@ class PreferenceStore internal constructor(
         }
     }
 
-    override fun beginInitialConfiguration() = initialConfiguration.beginInitialConfiguration()
-    override fun chooseOnlineServices(enabled: Boolean) = initialConfiguration.chooseOnlineServices(enabled)
-    override fun finishInitialConfiguration() = initialConfiguration.finishInitialConfiguration()
+    override fun beginInitialConfiguration() = settingsPublication.mutate { initialConfiguration.beginInitialConfiguration() }
+    override fun chooseOnlineServices(enabled: Boolean) = settingsPublication.mutate { initialConfiguration.chooseOnlineServices(enabled) }
+    override fun finishInitialConfiguration() = settingsPublication.mutate { initialConfiguration.finishInitialConfiguration() }
 
-    override fun setAlbumCollectionLayoutMode(mode: String) = librarySettings.setAlbumCollectionLayoutMode(mode)
-    override fun setSongCollectionGridEnabled(enabled: Boolean) = librarySettings.setSongCollectionGridEnabled(enabled)
-    override fun setAlbumCollectionSortMode(sortMode: String) = librarySettings.setAlbumCollectionSortMode(sortMode)
-    override fun setSongCollectionSortMode(sortMode: String) = librarySettings.setSongCollectionSortMode(sortMode)
-    override fun addLibraryFolder(selection: LibraryFolderSelection) = librarySettings.addLibraryFolder(selection)
-    override fun removeLibraryFolder(selection: LibraryFolderSelection) = librarySettings.removeLibraryFolder(selection)
-    override fun setLibraryFolders(selections: List<LibraryFolderSelection>) = librarySettings.setLibraryFolders(selections)
-    override fun restoreDefaultLibraryFolderIfEmpty() = librarySettings.restoreDefaultLibraryFolderIfEmpty()
+    override fun setAlbumCollectionLayoutMode(mode: String) = settingsPublication.mutate { librarySettings.setAlbumCollectionLayoutMode(mode) }
+    override fun setSongCollectionGridEnabled(enabled: Boolean) = settingsPublication.mutate { librarySettings.setSongCollectionGridEnabled(enabled) }
+    override fun setAlbumCollectionSortMode(sortMode: String) = settingsPublication.mutate { librarySettings.setAlbumCollectionSortMode(sortMode) }
+    override fun setSongCollectionSortMode(sortMode: String) = settingsPublication.mutate { librarySettings.setSongCollectionSortMode(sortMode) }
+    override fun addLibraryFolder(selection: LibraryFolderSelection) = settingsPublication.mutate { librarySettings.addLibraryFolder(selection) }
+    override fun removeLibraryFolder(selection: LibraryFolderSelection) = settingsPublication.mutate { librarySettings.removeLibraryFolder(selection) }
+    override fun setLibraryFolders(selections: List<LibraryFolderSelection>) = settingsPublication.mutate { librarySettings.setLibraryFolders(selections) }
+    override fun restoreDefaultLibraryFolderIfEmpty() = settingsPublication.mutate { librarySettings.restoreDefaultLibraryFolderIfEmpty() }
 
     internal fun release(): Deferred<SettingsDrainResult> = persistence.release()
 
@@ -427,76 +427,94 @@ class PreferenceStore internal constructor(
         vararg bootChanges: Pair<String, Any?>,
         crossinline write: MutablePreferences.() -> Unit,
     ) {
-        if (state.value == value) return
-        state.value = value
-        checkpointBootSettings(*bootChanges)
-        enqueueSettingsWrite {
-            settingsDataStore.editSettings { write() }
+        settingsPublication.mutate {
+            if (state.value != value) {
+                state.value = value
+                checkpointBootSettings(*bootChanges)
+                enqueueSettingsWrite {
+                    settingsDataStore.editSettings { write() }
+                }
+            }
         }
     }
 
-    private fun applyDataStoreSettings(next: Preferences) {
+    private fun <T> publishState(state: MutableStateFlow<T>, value: T, revision: Long) {
+        settingsPublication.publish(revision) { state.value = value }
+    }
+
+    private fun applyDataStoreSettings(next: Preferences, settingsRevision: Long, force: Boolean): Boolean {
         val nextSettings = SettingsSnapshot(next)
-        if (nextSettings.asMap().isEmpty() && preferences.asMap().isNotEmpty()) return
-        if (nextSettings.asMap() == preferences.asMap()) return
+        val current = settingsPublication.read { preferences.asMap() }
+        if (nextSettings.asMap().isEmpty() && current.isNotEmpty()) return true
+        if (!force && nextSettings.asMap() == current) return true
         if (
             settingsWriteSequencer.hasPendingWork() ||
                 crossfadeSettings.hasPendingChanges
-        ) return
+        ) return false
 
-        preferences = nextSettings
-        _dismissedUpdateVersion.value = nextSettings.getString(
+        if (!settingsPublication.publish(settingsRevision) { preferences = nextSettings }) return false
+        publishState(_dismissedUpdateVersion, nextSettings.getString(
             KEY_DISMISSED_UPDATE_VERSION,
             runCatching { legacyPreferences.getString(KEY_DISMISSED_UPDATE_VERSION, null) }.getOrNull(),
-        )
-        lastUpdateCheckAtMs.set(
+        ), settingsRevision)
+        val lastCheck =
             nextSettings.getLong(
                 KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS,
                 runCatching { legacyPreferences.getLong(KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS, 0L) }
                     .getOrDefault(0L),
-            ).coerceAtLeast(0L),
-        )
-        _themeMode.value = preferences.loadThemeMode()
-        _textSizePreset.value = preferences.loadTextSizePreset()
-        _appLanguage.value = loadAppLanguage()
-        _eqSettings.value = preferences.loadEqSettings()
-        _eqCustomPresets.value = preferences.loadEqCustomPresets()
-        _playbackVolume.value = preferences.loadPlaybackVolume()
-        _audiobookPlaybackSpeed.value = preferences.loadAudiobookPlaybackSpeed()
+            ).coerceAtLeast(0L)
+        settingsPublication.publish(settingsRevision) { lastUpdateCheckAtMs.set(lastCheck) }
+        publishState(_themeMode, nextSettings.loadThemeMode(), settingsRevision)
+        publishState(_textSizePreset, nextSettings.loadTextSizePreset(), settingsRevision)
+        publishState(_appLanguage, resolveSavedAppLanguage(nextSettings.getString(KEY_APP_LANGUAGE, null), ::resolveDeviceLanguage), settingsRevision)
+        publishState(_eqSettings, nextSettings.loadEqSettings(), settingsRevision)
+        publishState(_eqCustomPresets, nextSettings.loadEqCustomPresets(), settingsRevision)
+        publishState(_playbackVolume, nextSettings.loadPlaybackVolume(), settingsRevision)
+        publishState(_audiobookPlaybackSpeed, nextSettings.loadAudiobookPlaybackSpeed(), settingsRevision)
         if (nextSettings.contains(KEY_AUDIOBOOK_PLAYBACK_SPEED)) {
             legacyAudiobookPreferences.edit()
                 .remove(AudiobookProgressStore.LEGACY_SPEED_KEY)
                 .apply()
         }
-        _crossfadeEnabled.value = loadCrossfadeEnabled()
-        _crossfadeDurationMs.value = preferences.loadCrossfadeDurationMs()
-        _crossfadeSilenceThresholdDb.value = preferences.loadCrossfadeSilenceThresholdDb()
-        _upscalerSettings.value = preferences.loadUpscalerSettings()
-        _audiobookSettings.value = preferences.loadAudiobookSettings()
-        _smartPlaylistEnabledTypes.value = preferences.loadSmartPlaylistEnabledTypes()
-        _smartPlaylistMaxSongs.value = preferences.loadSmartPlaylistMaxSongs()
-        _keepScreenAwake.value = nextSettings.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
-        _volumeNormalizationEnabled.value = preferences.loadVolumeNormalizationEnabled()
-        _onlineLyricsEnabled.value = nextSettings.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true)
-        _onlineServicesEnabled.value = nextSettings.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true)
-        _networkPlaybackCacheEnabled.value = nextSettings.getBoolean(KEY_NETWORK_CACHE_ENABLED, true)
-        _networkPlaybackCacheSizeMiB.value = NetworkPlaybackCacheSizePolicy.normalize(
+        settingsPublication.publish(settingsRevision) { _crossfadeEnabled.value = loadCrossfadeEnabled() }
+        publishState(_crossfadeDurationMs, nextSettings.loadCrossfadeDurationMs(), settingsRevision)
+        publishState(_crossfadeSilenceThresholdDb, nextSettings.loadCrossfadeSilenceThresholdDb(), settingsRevision)
+        publishState(_upscalerSettings, nextSettings.loadUpscalerSettings(), settingsRevision)
+        audiobookUpdates.publish(nextSettings.loadAudiobookSettings(), settingsRevision)
+        publishState(_smartPlaylistEnabledTypes, nextSettings.loadSmartPlaylistEnabledTypes(), settingsRevision)
+        publishState(_smartPlaylistMaxSongs, nextSettings.loadSmartPlaylistMaxSongs(), settingsRevision)
+        publishState(_keepScreenAwake, nextSettings.getBoolean(KEY_KEEP_SCREEN_AWAKE, false), settingsRevision)
+        publishState(_volumeNormalizationEnabled, nextSettings.loadVolumeNormalizationEnabled(), settingsRevision)
+        publishState(_onlineLyricsEnabled, nextSettings.getBoolean(KEY_ONLINE_LYRICS_ENABLED, true), settingsRevision)
+        publishState(_onlineServicesEnabled, nextSettings.getBoolean(KEY_ONLINE_SERVICES_ENABLED, true), settingsRevision)
+        publishState(_networkPlaybackCacheEnabled, nextSettings.getBoolean(KEY_NETWORK_CACHE_ENABLED, true), settingsRevision)
+        publishState(_networkPlaybackCacheSizeMiB, NetworkPlaybackCacheSizePolicy.normalize(
             nextSettings.getInt(KEY_NETWORK_CACHE_SIZE_MIB, NetworkPlaybackCacheSizePolicy.DEFAULT_MIB),
-        )
-        _initialConfigurationPending.value = if (nextSettings.contains(KEY_INITIAL_CONFIGURATION_PENDING)) {
+        ), settingsRevision)
+        val initialPending = if (nextSettings.contains(KEY_INITIAL_CONFIGURATION_PENDING)) {
             nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_PENDING, false)
         } else {
             null
         }
-        _initialConfigurationOnlineChoiceMade.value =
-            nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, false)
-        _nowPlayingBarStyle.value = preferences.loadNowPlayingBarStyle()
-        _albumCollectionLayoutMode.value = loadAlbumCollectionLayoutMode()
-        _songCollectionGridEnabled.value = preferences.loadSongCollectionGridEnabled()
-        _albumCollectionSortMode.value = preferences.loadAlbumCollectionSortMode()
-        _songCollectionSortMode.value = preferences.loadSongCollectionSortMode()
-        _libraryFolders.value = loadLibraryFolders()
-        portableSettingsBackup?.checkpointBootSettings(currentSettingsValues())
+        publishState(_initialConfigurationPending, initialPending, settingsRevision)
+        publishState(_initialConfigurationOnlineChoiceMade,
+            nextSettings.getBoolean(KEY_INITIAL_CONFIGURATION_ONLINE_CHOICE_MADE, false), settingsRevision)
+        publishState(_nowPlayingBarStyle, nextSettings.loadNowPlayingBarStyle(), settingsRevision)
+        settingsPublication.publish(settingsRevision) { _albumCollectionLayoutMode.value = loadAlbumCollectionLayoutMode() }
+        publishState(_songCollectionGridEnabled, nextSettings.loadSongCollectionGridEnabled(), settingsRevision)
+        publishState(_albumCollectionSortMode, nextSettings.loadAlbumCollectionSortMode(), settingsRevision)
+        publishState(_songCollectionSortMode, nextSettings.loadSongCollectionSortMode(), settingsRevision)
+        val savedFolders = nextSettings.loadSavedLibraryFolders()
+        val folders = savedFolders ?: nextSettings.loadLegacyLibraryFolders()
+        settingsPublication.publish(settingsRevision) {
+            if (savedFolders == null) persistMigratedLibraryFolders(folders)
+            _libraryFolders.value = folders
+        }
+        val backup = portableSettingsBackup
+        val backupValues = backup?.let { currentSettingsValues(settingsPublication.read { preferences.asMap() }) }
+        return settingsPublication.publish(settingsRevision) {
+            if (backupValues != null) backup?.checkpointBootSettings(backupValues)
+        }
     }
 
     private fun checkpointBootSettings(vararg changes: Pair<String, Any?>) {
@@ -514,8 +532,8 @@ class PreferenceStore internal constructor(
         portableSettingsBackup?.checkpointBootSettings(values)
     }
 
-    private fun currentSettingsValues(): Map<String, Any?> {
-        return preferences.asMap().toMutableMap().apply {
+    private fun currentSettingsValues(base: Map<String, Any?> = preferences.asMap()): Map<String, Any?> {
+        return base.toMutableMap().apply {
             _dismissedUpdateVersion.value?.let { this[KEY_DISMISSED_UPDATE_VERSION] = it }
                 ?: remove(KEY_DISMISSED_UPDATE_VERSION)
             this[KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS] = lastUpdateCheckAtMs.get()
@@ -643,9 +661,11 @@ class PreferenceStore internal constructor(
             synchronized(audiobookSpeedMigrationLock) {
                 if (audiobookSpeedWasChanged) return@launch
                 if (_audiobookPlaybackSpeed.value == legacySpeed) {
-                    checkpointBootSettings(KEY_AUDIOBOOK_PLAYBACK_SPEED to legacySpeed)
-                    enqueueSettingsWrite {
-                        settingsDataStore.editSettings { putFloat(KEY_AUDIOBOOK_PLAYBACK_SPEED, legacySpeed) }
+                    settingsPublication.mutate {
+                        checkpointBootSettings(KEY_AUDIOBOOK_PLAYBACK_SPEED to legacySpeed)
+                        enqueueSettingsWrite {
+                            settingsDataStore.editSettings { putFloat(KEY_AUDIOBOOK_PLAYBACK_SPEED, legacySpeed) }
+                        }
                     }
                 } else {
                     setAudiobookPlaybackSpeed(legacySpeed)
@@ -695,6 +715,11 @@ class PreferenceStore internal constructor(
     private fun loadLibraryFolders(): List<LibraryFolderSelection> {
         preferences.loadSavedLibraryFolders()?.let { return it }
         val normalized = preferences.loadLegacyLibraryFolders()
+        persistMigratedLibraryFolders(normalized)
+        return normalized
+    }
+
+    private fun persistMigratedLibraryFolders(normalized: List<LibraryFolderSelection>) {
         enqueueSettingsEdit {
             putString(
                 KEY_LIBRARY_FOLDERS,
@@ -703,33 +728,64 @@ class PreferenceStore internal constructor(
                 },
             )
         }
-        return normalized
     }
 
 }
 
-private fun interface SettingsCheckpoint {
+internal fun interface SettingsCheckpoint {
     fun save(vararg changes: Pair<String, Any?>)
 }
 
-private class AudiobookPreferenceUpdates(
+internal class SettingsPublicationGuard {
+    private val lock = Any()
+    private val revision = AtomicLong()
+
+    fun revision(): Long = revision.get()
+
+    fun <T> read(block: () -> T): T = synchronized(lock) { block() }
+
+    fun <T> mutate(block: () -> T): T = synchronized(lock) {
+        revision.incrementAndGet()
+        try {
+            block()
+        } finally {
+            revision.incrementAndGet()
+        }
+    }
+
+    fun publish(observedRevision: Long, block: () -> Unit): Boolean = synchronized(lock) {
+        if (observedRevision and 1L != 0L || revision.get() != observedRevision) {
+            false
+        } else {
+            block()
+            true
+        }
+    }
+}
+
+internal class AudiobookPreferenceUpdates(
     private val _audiobookSettings: MutableStateFlow<AudiobookSettings>,
     private val enqueueSettingsEdit: (MutablePreferences.() -> Unit) -> Unit,
     private val checkpoint: SettingsCheckpoint,
+    private val publication: SettingsPublicationGuard,
 ) {
-    fun setAudiobookRewindSeconds(value: Int) {
+    fun publish(settings: AudiobookSettings, observedRevision: Long) {
+        publication.publish(observedRevision) { _audiobookSettings.value = settings }
+    }
+
+    fun setAudiobookRewindSeconds(value: Int) = publication.mutate {
         updateAudiobookSettings(_audiobookSettings.value.copy(rewindSeconds = value.sanitizeAudiobookSeekSeconds()))
     }
 
-    fun setAudiobookForwardSeconds(value: Int) {
+    fun setAudiobookForwardSeconds(value: Int) = publication.mutate {
         updateAudiobookSettings(_audiobookSettings.value.copy(forwardSeconds = value.sanitizeAudiobookSeekSeconds()))
     }
 
-    fun setAudiobookResumePlayback(enabled: Boolean) {
+    fun setAudiobookResumePlayback(enabled: Boolean) = publication.mutate {
         updateAudiobookSettings(_audiobookSettings.value.copy(resumePlayback = enabled))
     }
 
-    fun setAudiobookRewindOnResume(enabled: Boolean) {
+    fun setAudiobookRewindOnResume(enabled: Boolean) = publication.mutate {
         updateAudiobookSettings(_audiobookSettings.value.copy(rewindOnResume = enabled))
     }
 
@@ -837,11 +893,12 @@ private class CrossfadePreferenceUpdates(
     private val settingsWriteSequencer: SettingsWriteSequencer,
     private val enqueueSettingsEdit: (MutablePreferences.() -> Unit) -> Unit,
     private val checkpoint: SettingsCheckpoint,
+    private val publication: SettingsPublicationGuard,
 ) {
     private var pendingCrossfadeDurationMs: Long? = null
     private var pendingCrossfadeSilenceThresholdDb: Float? = null
     val hasPendingChanges: Boolean
-        get() = pendingCrossfadeDurationMs != null || pendingCrossfadeSilenceThresholdDb != null
+        get() = publication.read { pendingCrossfadeDurationMs != null || pendingCrossfadeSilenceThresholdDb != null }
 
     fun setCrossfadeEnabled(enabled: Boolean) {
         if (_crossfadeEnabled.value == enabled) return
@@ -881,11 +938,13 @@ private class CrossfadePreferenceUpdates(
     }
 
     private suspend fun flushCrossfadePersistence() {
-        val durationMs = pendingCrossfadeDurationMs
-        val thresholdDb = pendingCrossfadeSilenceThresholdDb
+        val (durationMs, thresholdDb) = publication.mutate {
+            val values = pendingCrossfadeDurationMs to pendingCrossfadeSilenceThresholdDb
+            pendingCrossfadeDurationMs = null
+            pendingCrossfadeSilenceThresholdDb = null
+            values
+        }
         if (durationMs == null && thresholdDb == null) return
-        pendingCrossfadeDurationMs = null
-        pendingCrossfadeSilenceThresholdDb = null
         settingsDataStore.editSettings {
             durationMs?.let { putLong(KEY_CROSSFADE_DURATION_MS, it) }
             thresholdDb?.let { putFloat(KEY_CROSSFADE_SILENCE_THRESHOLD_DB, it) }
@@ -1004,6 +1063,28 @@ private class SettingsPersistenceLifecycle(
     private val released = AtomicBoolean(false)
     private val releaseLock = Any()
     private var releaseDrain: Deferred<SettingsDrainResult>? = null
+
+    fun observeSettings(
+        dataStore: DataStore<Preferences>,
+        publication: SettingsPublicationGuard,
+        apply: (Preferences, Long, Boolean) -> Boolean,
+    ) {
+        scope.launch {
+            dataStore.data.collect {
+                var retry = false
+                while (true) {
+                    sequencer.awaitIdle()
+                    val revision = publication.revision()
+                    if (sequencer.hasPendingWork()) continue
+                    // A delivered emission can have waited while a newer local edit was persisted.
+                    val latest = dataStore.data.first()
+                    if (sequencer.hasPendingWork()) continue
+                    if (apply(latest, revision, retry)) break
+                    retry = true
+                }
+            }
+        }
+    }
 
     fun release(): Deferred<SettingsDrainResult> {
         synchronized(releaseLock) {

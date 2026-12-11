@@ -1,11 +1,17 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,16 +47,18 @@ class ServerProtocolSelectionTest {
     private var secret: NetworkCredentials? = null
     private val fingerprint = "SHA256:" + "A".repeat(43)
 
-    private fun openEditor() {
+    private fun openEditor(narrow: Boolean = false) {
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
-                LibraryFoldersScreen(AppLanguage.English, emptyList(), emptyList(), emptyMap(), emptyList(), 0.dp,
-                    onBack = {}, onAddFolder = {}, onAddNetworkSource = { source, credentials -> saved = source; secret = credentials },
-                    onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
-                    onInspectSftpHost = { _, server -> SftpHostInspection(SftpEndpoint.parse(server).identity, fingerprint) },
-                    onCheckOpenSubsonicApiKey = { true },
-                    onResolveOpenSubsonicApiKey = { _, _, _, _ -> "account" },
-                    onListJellyfinLibraries = { _, _, _, _ -> listOf(JellyfinLibrary("library", "Music collection")) })
+                Box(if (narrow) Modifier.width(420.dp).fillMaxHeight() else Modifier.fillMaxSize()) {
+                    LibraryFoldersScreen(AppLanguage.English, emptyList(), emptyList(), emptyMap(), emptyList(), 0.dp,
+                        onBack = {}, onAddFolder = {}, onAddNetworkSource = { source, credentials -> saved = source; secret = credentials },
+                        onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
+                        onInspectSftpHost = { _, server -> SftpHostInspection(SftpEndpoint.parse(server).identity, fingerprint) },
+                        onCheckOpenSubsonicApiKey = { true },
+                        onResolveOpenSubsonicApiKey = { _, _, _, _ -> "account" },
+                        onListJellyfinLibraries = { _, _, _, _ -> listOf(JellyfinLibrary("library", "Music collection")) })
+                }
             }
         }
         rule.onNodeWithText("Add source").performClick()
@@ -77,12 +85,16 @@ class ServerProtocolSelectionTest {
     }
 
     @Test fun pickerArrowsScrollWithoutChangingTheSelection() {
-        openEditor()
+        openEditor(narrow = true)
         rule.onNodeWithTag("network_protocol_previous").assertDoesNotExist()
         rule.onNodeWithTag("network_protocol_next").assertIsDisplayed().performClick()
         rule.onNodeWithTag("network_protocol_previous").assertIsDisplayed()
         rule.onNodeWithTag("network_protocol_OpenSubsonic").assertIsDisplayed()
-        rule.onNodeWithTag("network_protocol_previous").performClick()
+        repeat(3) {
+            if (rule.onAllNodesWithTag("network_protocol_previous").fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNodeWithTag("network_protocol_previous").performClick()
+            }
+        }
         rule.onNodeWithTag("network_protocol_previous").assertDoesNotExist()
         rule.onNodeWithTag("network_protocol_Smb").assertIsDisplayed().assertIsSelected()
         rule.onNodeWithTag("network_protocol_next").assertIsDisplayed()

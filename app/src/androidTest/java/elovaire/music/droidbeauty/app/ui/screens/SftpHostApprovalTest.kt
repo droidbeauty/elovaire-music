@@ -1,11 +1,13 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import android.content.Context
@@ -49,11 +51,15 @@ class SftpHostApprovalTest {
         "nas.example", "Music", "user", "key", sftpHostKeyFingerprint = fingerprint,
         sftpTrustEndpoint = endpoint.takeIf { fingerprint != null })
 
-    private fun enterEditor() {
+    private fun enterEditor(useSemanticConfirm: Boolean = false) {
         rule.onNodeWithText("My Server").performClick()
         rule.onNodeWithTag("network_source_continue").performClick()
         rule.onNodeWithTag("network_source_password").performTextInput("secret")
-        rule.onNodeWithTag("network_source_confirm").performClick()
+        if (useSemanticConfirm) {
+            rule.onNodeWithTag("network_source_confirm").performSemanticsAction(SemanticsActions.OnClick)
+        } else {
+            rule.onNodeWithTag("network_source_confirm").performClick()
+        }
     }
 
     @Test fun unknownHostRequiresDeliberateApproval() {
@@ -144,7 +150,7 @@ class SftpHostApprovalTest {
                     onInspectSftpHost = { _, _ -> withContext(NonCancellable) { response.await() } })
             }
         }
-        enterEditor()
+        enterEditor(useSemanticConfirm = true)
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.runOnIdle { response.complete(SftpHostInspection(endpoint, newKey)) }

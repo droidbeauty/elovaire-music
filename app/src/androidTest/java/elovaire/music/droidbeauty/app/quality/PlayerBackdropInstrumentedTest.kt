@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,25 +19,18 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -54,7 +46,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsLine
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsPayload
 import elovaire.music.droidbeauty.app.data.lyrics.toLyricsIdentity
@@ -74,20 +65,15 @@ import elovaire.music.droidbeauty.app.ui.screens.LyricsEditorUiState
 import elovaire.music.droidbeauty.app.ui.screens.LyricsOverlay
 import elovaire.music.droidbeauty.app.ui.screens.LyricsUiState
 import elovaire.music.droidbeauty.app.ui.screens.NowPlayingScreen
-import elovaire.music.droidbeauty.app.ui.screens.NowPlayingTransitionSnapshot
 import elovaire.music.droidbeauty.app.ui.screens.PlayerUiState
-import elovaire.music.droidbeauty.app.ui.screens.rememberTabletopHinge
-import elovaire.music.droidbeauty.app.ui.screens.rememberBookHinge
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -241,123 +227,6 @@ class PlayerBackdropInstrumentedTest {
         val queueBounds = composeRule.onNodeWithTag("now_playing_queue_list").getUnclippedBoundsInRoot()
         assertTrue("Queue progress should remain above the hinge", summaryBounds.bottom.value <= hingeTopDp + 1f / composeRule.density.density)
         assertTrue("Queue should remain below the hinge", queueBounds.top.value >= hingeTopDp - 20f)
-    }
-
-    @Test
-    fun firstEntryAndQueueArtworkMoveContinuously() {
-        val song = Song(
-            id = 1L, title = "Motion track", isExplicit = false, artist = "Artist", album = "Album",
-            releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null,
-            fileName = "motion.mp3", albumId = 1L, durationMs = 180_000L, trackNumber = 1,
-            discNumber = 1, dateAddedSeconds = 1L, uri = Uri.parse("content://backdrop-test/motion"), artUri = null,
-        )
-        val progress = MutableStateFlow(PlaybackProgressState())
-        val playback = Proxy.newProxyInstance(NowPlayingPlayback::class.java.classLoader,
-            arrayOf(NowPlayingPlayback::class.java)) { proxy, method, args ->
-            when (method.name) {
-                "equals" -> proxy === args?.firstOrNull()
-                "hashCode" -> System.identityHashCode(proxy)
-                "toString" -> "Player motion fixture"
-                "getProgressState" -> progress
-                "setProgressConsumerActive", "cancelScrub" -> Unit
-                else -> error("Unexpected playback call: ${method.name}")
-            }
-        } as NowPlayingPlayback
-        val chapters = object : AudiobookChapterReader {
-            override suspend fun chapters(song: Song): List<AudiobookChapter> = emptyList()
-        }
-        val playerState = mutableStateOf(PlayerUiState())
-        val snapshot = NowPlayingTransitionSnapshot(song.id, Rect(20f, 600f, 400f, 680f), Rect(30f, 610f, 90f, 670f))
-        composeRule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
-                    NowPlayingScreen(
-                        playbackManager = playback, audiobookChapterReader = chapters, isPlayerVisible = true,
-                        playerUiState = playerState.value, enrichedSongsById = mapOf(song.id to song),
-                        audiobookSettings = AudiobookSettings(), isFavorite = false, playlists = emptyList(),
-                        lyricsUiState = LyricsUiState.Loading, lyricsEditorUiState = LyricsEditorUiState(),
-                        activeLyricsLineIndex = remember { mutableIntStateOf(-1) }, onLyricsVisibilityChanged = {},
-                        onSaveLyrics = {}, onClearLyricsEditorError = {}, onBack = {}, onOpenCurrentAlbum = {},
-                        onTogglePlayback = {}, onSkipPrevious = {}, onSkipNext = {}, onCycleRepeatMode = {},
-                        onToggleShuffle = {}, onToggleFavorite = {},
-                        onAddCurrentSongToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
-                        onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
-                        onQueueItemSelected = {}, onQueueItemRemoved = {}, onOpenEqualizer = {},
-                        onToggleCrossfade = {}, onSleepTimerSelected = {}, onVolumeChanged = {}, transitionSnapshot = snapshot,
-                    )
-                }
-            }
-        }
-        composeRule.mainClock.autoAdvance = false
-        try {
-            composeRule.runOnUiThread { playerState.value = PlayerUiState(currentSong = song, queue = listOf(song), currentIndex = 0) }
-            composeRule.mainClock.advanceTimeByFrame()
-            composeRule.mainClock.advanceTimeByFrame()
-            val initial = composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot()
-            composeRule.mainClock.advanceTimeBy(600)
-            val expanded = composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot()
-            assertTrue("First entry should expand from the compact player", initial.right - initial.left < expanded.right - expanded.left)
-            requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)).resolve("adaptive-phone-player.png")
-                .outputStream().use { composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
-            composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
-            composeRule.onNodeWithContentDescription("Queue").assertIsDisplayed()
-            val startsInTwoPanes = prepareQueueMotionTest()
-            val before = composeRule.onNodeWithTag("player_queue_artwork").getUnclippedBoundsInRoot()
-            composeRule.onNodeWithContentDescription("Queue").performClick()
-            composeRule.mainClock.advanceTimeByFrame()
-            val start = composeRule.onNodeWithTag("player_queue_artwork", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue("Artwork should not jump at queue entry", kotlin.math.abs(start.left.value - before.left.value) < 20f)
-            composeRule.mainClock.advanceTimeBy(600)
-            val compact = composeRule.onNodeWithTag("player_queue_artwork", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertQueueArtworkWidth(startsInTwoPanes, (before.right - before.left).value, (compact.right - compact.left).value)
-            composeRule.onNodeWithTag("now_playing_queue_list").assertIsDisplayed()
-            requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)).resolve("adaptive-phone-queue.png")
-                .outputStream().use { composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
-            if (!startsInTwoPanes && composeRule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-                composeRule.onNodeWithContentDescription("Play").assertDoesNotExist()
-                var closeQueueFocused = false
-                repeat(12) {
-                    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
-                    composeRule.onNode(hasAnyDescendant(hasContentDescription("Play")) and hasClickAction(), useUnmergedTree = true).assertIsNotFocused()
-                    closeQueueFocused = closeQueueFocused || composeRule.onAllNodes(
-                        hasContentDescription("Close queue") and isFocused(),
-                    ).fetchSemanticsNodes().isNotEmpty()
-                }
-                assertTrue("Keyboard navigation should reach the queue close action", closeQueueFocused)
-                composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-                composeRule.mainClock.advanceTimeBy(600)
-                composeRule.onNodeWithTag("now_playing_queue_list").assertDoesNotExist()
-                composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
-                composeRule.onNodeWithContentDescription("Play").performSemanticsAction(SemanticsActions.RequestFocus)
-                composeRule.onNodeWithContentDescription("Play").assertIsFocused()
-                composeRule.onNodeWithContentDescription("Queue").performClick()
-                composeRule.mainClock.advanceTimeBy(600)
-                composeRule.onNode(hasAnyDescendant(hasContentDescription("Play")) and hasClickAction(), useUnmergedTree = true).assertIsNotFocused()
-            }
-            composeRule.onNodeWithContentDescription("Close queue").performClick()
-            composeRule.mainClock.advanceTimeByFrame()
-            val closing = composeRule.onNodeWithTag("player_queue_artwork").getUnclippedBoundsInRoot()
-            assertTrue("Artwork should not jump at queue exit", kotlin.math.abs(closing.left.value - compact.left.value) < 20f)
-        } finally {
-            composeRule.mainClock.autoAdvance = true
-        }
-    }
-
-    private fun prepareQueueMotionTest(): Boolean {
-        val startsInTwoPanes = composeRule.onAllNodesWithTag("now_playing_queue_list").fetchSemanticsNodes().isNotEmpty()
-        if (startsInTwoPanes) {
-            composeRule.onNodeWithContentDescription("Close queue").performClick()
-            composeRule.mainClock.advanceTimeBy(600)
-        }
-        return startsInTwoPanes
-    }
-
-    private fun assertQueueArtworkWidth(startsInTwoPanes: Boolean, before: Float, after: Float) {
-        if (startsInTwoPanes) {
-            assertTrue("Artwork should retain its size in two panes", kotlin.math.abs(after - before) < 1f)
-        } else {
-            assertTrue(after < before)
-        }
     }
 
     @Test

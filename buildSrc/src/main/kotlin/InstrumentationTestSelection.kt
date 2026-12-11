@@ -1,3 +1,8 @@
+import java.io.File
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+
 const val ANDROID_TEST_CLASS_PROPERTY = "app.androidTestClass"
 const val ROOM_QUERY_PLAN_TEST_CLASS =
     "elovaire.music.droidbeauty.app.data.library.db.RoomQueryPlanQualificationTest"
@@ -6,6 +11,28 @@ const val BASELINE_PROFILE_TEST_CLASS =
 
 fun normalizedInstrumentationTestClass(value: String?): String? {
     return value?.trim()?.takeIf(String::isNotBlank)
+}
+
+fun requireFreshInstrumentationResults(results: Collection<File>, startedAt: Long) {
+    val fresh = results.filter { it.isFile && it.lastModified() >= startedAt }
+    check(fresh.isNotEmpty()) { "Instrumentation produced no fresh test results." }
+    fresh.forEach { result ->
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+        }
+        val cases = factory.newDocumentBuilder().parse(result).getElementsByTagName("testcase")
+        val completed = (0 until cases.length).count { index ->
+            val test = cases.item(index) as Element
+            test.getElementsByTagName("skipped").length == 0 &&
+                test.getElementsByTagName("failure").length == 0 &&
+                test.getElementsByTagName("error").length == 0
+        }
+        check(completed > 0) { "Instrumentation result ${result.name} contains no completed passing tests." }
+    }
 }
 
 fun profileInstrumentationTestClass(requestedTasks: List<String>, selectedClass: String?): String {

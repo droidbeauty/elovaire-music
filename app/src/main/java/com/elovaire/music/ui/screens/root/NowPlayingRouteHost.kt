@@ -81,6 +81,7 @@ internal fun NowPlayingRouteHost(
     playbackManager: NowPlayingPlayback,
     audiobookChapterReader: AudiobookChapterReader,
     isPlayerVisible: Boolean,
+    presentationGeneration: Long,
     enrichedSongsById: Map<Long, Song>,
     audiobookSettings: AudiobookSettings,
     isFavorite: Boolean,
@@ -101,10 +102,7 @@ internal fun NowPlayingRouteHost(
     val context = LocalContext.current
     val (tabletopHinge, bookHinge, bookHingeSeparating, windowLayoutReady) = LocalRootWindowHinges.current ?: rememberWindowHinges()
     PerformanceScreenState("now_playing")
-    PerformanceState(
-        key = "interaction",
-        value = if (lyricsUiState is LyricsUiState.Ready) "lyrics" else "idle",
-    )
+    PerformanceState(key = "interaction", value = if (lyricsUiState is LyricsUiState.Ready) "lyrics" else "idle")
     var pendingLyricsOperationId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingLyricsMediaUri by rememberSaveable { mutableStateOf<String?>(null) }
     val lyricsWriteLauncher = rememberLauncherForActivityResult(
@@ -157,6 +155,7 @@ internal fun NowPlayingRouteHost(
             playbackManager = playbackManager,
             audiobookChapterReader = audiobookChapterReader,
             isPlayerVisible = isPlayerVisible,
+            presentationGeneration = presentationGeneration,
             playerUiState = playerUiState,
             enrichedSongsById = enrichedSongsById,
             audiobookSettings = audiobookSettings,

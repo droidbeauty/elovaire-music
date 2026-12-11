@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
@@ -129,7 +131,7 @@ class OpenSubsonicCredentialSelectionTest {
         rule.onNodeWithTag("network_source_continue").performClick()
         rule.onNodeWithTag("opensubsonic_api_key").performClick()
         rule.onNodeWithTag("network_source_password").performTextInput("fixture-key")
-        rule.onNodeWithTag("network_source_confirm").performClick()
+        rule.onNodeWithTag("network_source_confirm").performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.runOnIdle { response.complete("actual-user") }

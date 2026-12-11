@@ -2229,8 +2229,6 @@ internal fun List<Song>.songsInFolder(folder: LibraryFolderSelection): List<Song
     }
 }
 
-internal fun List<Song>.countInFolder(folder: LibraryFolderSelection): Int = songsInFolder(folder).size
-
 @Composable
 internal fun SettingNavigationRow(
     title: String,

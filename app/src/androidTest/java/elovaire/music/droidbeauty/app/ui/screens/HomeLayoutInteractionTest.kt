@@ -130,8 +130,8 @@ class HomeLayoutInteractionTest {
         }
         rule.onNodeWithText("1.0").assertIsDisplayed()
         val rewindIncrease = rule.onAllNodesWithText("+")[0]
-        val rewindBounds = rewindIncrease.getUnclippedBoundsInRoot()
-        assertTrue(rewindBounds.right - rewindBounds.left >= 48.dp)
+        val minimumTouchWidth = with(rule.density) { 48.dp.roundToPx() }
+        assertTrue(rewindIncrease.fetchSemanticsNode().size.width >= minimumTouchWidth)
         rewindIncrease.performClick()
         rule.runOnIdle { assertEquals(20, settings.rewindSeconds) }
         rule.onNodeWithContentDescription("Playback speed").performSemanticsAction(SemanticsActions.SetProgress) { it(1.25f) }
