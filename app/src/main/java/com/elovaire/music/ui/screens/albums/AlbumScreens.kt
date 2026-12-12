@@ -547,6 +547,7 @@ internal fun AlbumScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val listState = rememberLazyListState()
+        KeepAlbumEndOnResize(album.id, listState)
         var albumContentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         val windowHinges = LocalRootWindowHinges.current
         val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
@@ -929,6 +930,31 @@ internal fun AlbumScreen(
 }
 
 @Composable
+private fun KeepAlbumEndOnResize(albumId: Long, list: LazyListState) {
+    // On short albums the first visible item can still be the resizable artwork at the end.
+    // Restoring its raw offset would move the tracks out of view when the cover grows.
+    var anchoredToEnd by rememberSaveable(albumId) { mutableStateOf(false) }
+    LaunchedEffect(albumId, list) {
+        var previousSize = androidx.compose.ui.unit.IntSize.Zero
+        snapshotFlow {
+            val info = list.layoutInfo
+            val headerAtEnd = list.canScrollBackward && !list.canScrollForward &&
+                info.visibleItemsInfo.firstOrNull()?.key == "album_header"
+            Triple(info.viewportSize, headerAtEnd, list.canScrollForward)
+        }.collect { (size, headerAtEnd, forward) ->
+            if (size.width <= 0 || size.height <= 0) return@collect
+            val resized = size != previousSize
+            previousSize = size
+            if (resized && anchoredToEnd && forward && !list.isScrollInProgress) {
+                list.scrollToItem(list.layoutInfo.totalItemsCount - 1)
+            } else {
+                anchoredToEnd = headerAtEnd
+            }
+        }
+    }
+}
+
+@Composable
 private fun DiscSectionHeader(
     discNumber: Int,
 ) {
@@ -1112,7 +1138,7 @@ private fun AlbumSongRow(
                 )
             }
             Row(
-                modifier = Modifier.width(94.dp),
+                modifier = Modifier.width(mediaRowTrailingWidth(94.dp)),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

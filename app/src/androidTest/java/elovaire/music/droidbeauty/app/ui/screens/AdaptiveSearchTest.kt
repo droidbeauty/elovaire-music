@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -47,8 +46,9 @@ class AdaptiveSearchTest {
     fun replacingArtistWithPlaylistPreservesQueryThroughResizeAndBack() {
         val width = mutableStateOf(900.dp)
         val query = mutableStateOf("Blue")
+        val density = rule.activity.adaptiveFixtureDensity(widthDp = 900, fontScale = 1f)
         rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f), LocalAppLanguage provides AppLanguage.English) {
+            CompositionLocalProvider(LocalDensity provides density, LocalAppLanguage provides AppLanguage.English) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     val controller = rememberNavController()
                     val nav = rememberRootNavigationState(controller)

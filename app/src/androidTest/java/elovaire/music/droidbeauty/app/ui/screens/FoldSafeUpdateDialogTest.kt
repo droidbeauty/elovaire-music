@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -98,8 +99,13 @@ class FoldSafeUpdateDialogTest {
         rule.activity.cacheDir.resolve("adaptive-update-tabletop.png").outputStream().use {
             assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }
-        rule.onNodeWithTag("update_changelog_list", useUnmergedTree = true).performTouchInput { swipeUp() }
-        rule.onNodeWithText("Change 8", useUnmergedTree = true).assertIsDisplayed()
+        val changelog = rule.onNodeWithTag("update_changelog_list", useUnmergedTree = true)
+        val lastChange = rule.onNodeWithText("Change 8", useUnmergedTree = true)
+        // A compact tabletop viewport may only show three entries per swipe.
+        repeat(4) {
+            if (!lastChange.isDisplayed()) changelog.performTouchInput { swipeUp() }
+        }
+        lastChange.assertIsDisplayed()
         rule.onNodeWithText(copy.later).performClick()
         rule.runOnIdle { assertEquals(1, controller.dismissed) }
     }

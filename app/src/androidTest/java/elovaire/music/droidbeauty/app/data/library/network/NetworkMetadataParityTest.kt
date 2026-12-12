@@ -181,6 +181,15 @@ class NetworkMetadataParityTest {
                     changeRevision = true
                     assertNull(reader.read(source, entry.copy(etag = etag), force = true))
                     changeRevision = false
+                    val probe = RangeMediaDataSource(
+                        registry, source, entry.copy(etag = etag), bytes.size.toLong(),
+                        maxReadBytes = 1L, validateMetadata = true,
+                    )
+                    probe.use {
+                        val failure = runCatching { it.bytes(0, 1) }.exceptionOrNull()
+                        assertTrue(failure is NetworkRangeUnsupportedException)
+                        assertTrue(!it.checkRevision())
+                    }
                     val reserve = maxOf(512L * 1024L * 1024L, context.cacheDir.totalSpace / 20L)
                     val result = NetworkMetadataReader(registry, context, availableSpace = { reserve + 1024 * 1024L })
                         .read(source, NetworkFileEntry("song.$extension", false, sizeBytes = bytes.size.toLong()))

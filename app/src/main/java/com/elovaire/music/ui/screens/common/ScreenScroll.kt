@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -400,7 +399,10 @@ private fun BoxScope.FastScrollbarTrack(
         )
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                // The positioning gutter overlaps row actions; only expose the actual rail.
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(FastScrollbarGestureWidth)
                 .semantics {
                     progressBarRangeInfo = ProgressBarRangeInfo(displayedScrollFraction, 0f..1f)
                 },

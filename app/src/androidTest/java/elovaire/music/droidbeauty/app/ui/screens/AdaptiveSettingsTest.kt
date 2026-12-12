@@ -22,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -57,9 +56,10 @@ class AdaptiveSettingsTest {
         val width = mutableStateOf(900.dp)
         val language = if (largeRtl) AppLanguage.Urdu else AppLanguage.English
         lateinit var navigation: RootNavigationState
+        val density = rule.activity.adaptiveFixtureDensity(widthDp = 900, fontScale = if (largeRtl) 1.6f else 1f)
         rule.setContent {
             CompositionLocalProvider(
-                LocalDensity provides Density(1f, if (largeRtl) 1.6f else 1f),
+                LocalDensity provides density,
                 LocalAppLanguage provides language,
                 LocalLayoutDirection provides if (largeRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {

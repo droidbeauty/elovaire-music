@@ -82,7 +82,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -257,14 +256,14 @@ internal fun PlaylistNameDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = !useFoldPlacement,
-            decorFitsSystemWindows = !useFoldPlacement,
+            decorFitsSystemWindows = false,
         ),
     ) {
         val placement = rememberFoldSafePopupPlacement(maxWidth = 560.dp, centerVertically = true)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (useFoldPlacement) Modifier.imePadding() else Modifier)
+                .imePadding()
                 .then(if (useFoldPlacement) placement.containerModifier else Modifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -276,8 +275,8 @@ internal fun PlaylistNameDialog(
                 visible = visible && (!useFoldPlacement || placement.ready),
                 onExitFinished = { mounted = false },
                 modifier = (if (useFoldPlacement) placement.cardModifier else Modifier.fillMaxWidth())
-                    .then(if (useFoldPlacement) Modifier.heightIn(max = (maxHeight - 40.dp).coerceAtLeast(0.dp)) else Modifier)
-                    .offset(y = if (useFoldPlacement) 0.dp else (-20).dp)
+                    .heightIn(max = (maxHeight - 40.dp).coerceAtLeast(0.dp))
+                    .offset(y = if (useFoldPlacement || maxHeight < 360.dp) 0.dp else (-20).dp)
                     .padding(horizontal = 20.dp),
             ) {
                 DynamicBackdropSurface(
@@ -290,7 +289,7 @@ internal fun PlaylistNameDialog(
                     borderColor = blurSurfaceBorderColor(),
                 ) {
                 Column(
-                    modifier = Modifier.then(if (useFoldPlacement) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    modifier = Modifier.verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
@@ -441,15 +440,10 @@ internal fun PlaylistCreateFullScreenLayer(
         Box(
             modifier = modifier
                 .zIndex(1f)
-                .background(MaterialTheme.colorScheme.background.copy(alpha = backdropAlpha))
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
-                        }
-                    }
-                },
+                .background(MaterialTheme.colorScheme.background.copy(alpha = backdropAlpha)),
         ) {
+            // Block taps on the screen behind the overlay without consuming the form's gestures.
+            Box(Modifier.matchParentSize().consumePointersWithoutSemantics())
             MotionVisibilityHost(
                 visible = visible,
                 surfaceId = surfaceId,

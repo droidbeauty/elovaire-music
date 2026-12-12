@@ -295,7 +295,9 @@ class PlayerFoldLayoutInstrumentedTest {
         }
         composeRule.onNodeWithTag("now_playing_queue_list").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Queue").performClick()
+        val queue = composeRule.onNodeWithContentDescription("Queue")
+        if (short) queue.performScrollTo()
+        queue.assertIsDisplayed().performClick()
         composeRule.activity.cacheDir.resolve("adaptive-medium-flat-queue.png").outputStream().use {
             assertTrue(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }

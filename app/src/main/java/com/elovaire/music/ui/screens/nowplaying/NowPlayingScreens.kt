@@ -782,8 +782,10 @@ internal fun NowPlayingScreen(
                 },
             ),
     ) {
-        val compactLandscape = bookPaneWidths == null && activeTabletopHinge == null &&
-            maxHeight < 500.dp && maxWidth > maxHeight * 1.2f
+        val singlePane = bookPaneWidths == null && activeTabletopHinge == null
+        // A short split window can be nearly square and still need scrollable controls.
+        val shortPlayer = singlePane && maxHeight < 420.dp
+        val compactLandscape = shortPlayer || (singlePane && maxHeight < 500.dp && maxWidth > maxHeight * 1.2f)
         BackHandler(enabled = isPlayerVisible && !showLyricsSheet) {
             if (showQueueSheet && (bookPaneWidths != null || compactLandscape)) {
                 showQueueSheet = false
@@ -798,7 +800,6 @@ internal fun NowPlayingScreen(
         var fitControlsToHeight by remember(maxWidth, maxHeight, density.fontScale, textScale, compactQueueLayout, activeTabletopHinge, currentSong?.id) {
             mutableStateOf(false)
         }
-        val shortPlayer = compactLandscape && maxHeight < 420.dp
         val wideControls = maxWidth >= 640.dp
         val fitPlayerToHeight = shortPlayer || bookPaneWidths != null || fitControlsToHeight
         val fullSurfaceBounds = remember(screenWidthPx, screenHeightPx) {
@@ -3843,6 +3844,17 @@ internal fun AlbumHeaderPlayButton(
 }
 
 @Composable
+internal fun inlineMediaActionSize(): Dp =
+    if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) 24.dp else 48.dp
+
+@Composable
+internal fun mediaRowTrailingWidth(compactWidth: Dp, showOverflow: Boolean = true): Dp {
+    if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) return compactWidth
+    // Reserve room for the duration, then an 8dp gap per action.
+    return 48.dp + (8.dp + inlineMediaActionSize()) * (if (showOverflow) 2 else 1)
+}
+
+@Composable
 internal fun InlineFavoriteSongButton(
     isFavorite: Boolean,
     tint: Color,
@@ -3880,7 +3892,7 @@ internal fun InlineFavoriteSongButton(
 
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(inlineMediaActionSize())
             .elovairePillActionMotion(
                 confirmation = shouldBounce,
                 interactionSource = interactionSource,
@@ -3988,7 +4000,7 @@ internal fun AlbumOverflowMenuButton(
     Box {
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(inlineMediaActionSize())
                 .elovaireActionBump(
                     interactionSource = interactionSource,
                     label = "album_overflow_bump",
@@ -4090,7 +4102,7 @@ internal fun SongOverflowMenuButton(
     Box {
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(inlineMediaActionSize())
                 .elovaireActionBump(
                     interactionSource = interactionSource,
                     label = "song_overflow_bump",

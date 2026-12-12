@@ -1,6 +1,8 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
+import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import androidx.test.core.app.ActivityScenario
@@ -146,6 +148,7 @@ class AlbumTagEditorComposeTest {
                 }
             }
             assertTrue(lightFrameReady.await(3L, TimeUnit.SECONDS))
+            awaitLightField(titleField)
             capture("album-editor-light.png")
             scrollTo(titleField).click()
             node(By.text("Save")).click()
@@ -171,6 +174,22 @@ class AlbumTagEditorComposeTest {
             node(By.scrollable(true)).scroll(Direction.DOWN, 0.45f)
         }
         return node(selector)
+    }
+
+    // Material animates the field container beyond the first two frames of the theme switch.
+    private fun awaitLightField(selector: BySelector) {
+        val deadline = SystemClock.uptimeMillis() + 5_000L
+        do {
+            val bounds = node(selector).visibleBounds
+            val frame = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try {
+                val fill = frame.getPixel(bounds.right - bounds.width() / 5, bounds.centerY())
+                if (Color.luminance(fill) > 0.75f) return
+            } finally {
+                frame.recycle()
+            }
+        } while (SystemClock.uptimeMillis() < deadline)
+        error("Track title field did not reach a light background")
     }
 
     private fun capture(name: String) {

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -26,6 +27,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -62,6 +65,7 @@ class CollectionInteractionsTest {
 
     @Test
     fun playlistCreationExceptionDisplaysLocalizedFailure() {
+        var submitted: String? = null
         rule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Polish) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
@@ -70,6 +74,7 @@ class CollectionInteractionsTest {
                         surfaceId = "failure-test",
                         onDismiss = {},
                         onCreatePlaylist = {
+                            submitted = it
                             CompletableDeferred<PlaylistMutationResult>().apply {
                                 completeExceptionally(IllegalStateException())
                             }
@@ -80,7 +85,11 @@ class CollectionInteractionsTest {
             }
         }
         rule.onNode(hasSetTextAction()).performTextInput("Test playlist")
-        rule.onNodeWithText(rootUiCopy(AppLanguage.Polish).createPlaylistButton).performClick()
+        // The keyboard moves the bottom action independently of the Compose clock.
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).waitForIdle()
+        rule.onNodeWithText(rootUiCopy(AppLanguage.Polish).createPlaylistButton)
+            .assertIsDisplayed().assertIsEnabled().performClick()
+        rule.runOnIdle { assertEquals("Test playlist", submitted) }
         rule.onNodeWithText(localizedPlaylistCreateError("User-data operation failed.", AppLanguage.Polish))
             .assertIsDisplayed()
     }

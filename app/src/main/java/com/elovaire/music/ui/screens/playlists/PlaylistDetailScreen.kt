@@ -685,7 +685,10 @@ internal fun PlaylistSongRow(
     var handleDragActive by remember(song.id, editMode) { mutableStateOf(false) }
     val visualDragOffsetY = reorderDragAccumulator.coerceIn(-20f, 20f)
     val trailingWidth by animateDpAsState(
-        targetValue = if (editMode) 36.dp else if (showOverflowMenu) 96.dp else 64.dp,
+        targetValue = if (editMode) 36.dp else mediaRowTrailingWidth(
+            compactWidth = if (showOverflowMenu) 96.dp else 64.dp,
+            showOverflow = showOverflowMenu,
+        ),
         animationSpec = motionSpecs.contentSize(),
         label = "playlist_row_trailing_width",
     )

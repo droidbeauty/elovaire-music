@@ -74,6 +74,8 @@ class SmartPlaylistAdaptiveTest {
 
     @Test
     fun smartAndRegularSelectionShareOneBackStepAndProtectEditingAcrossResize() {
+        val density = rule.activity.adaptiveFixtureDensity()
+        val hinge = with(density) { Rect(410.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
         val width = mutableStateOf(840.dp)
         val lists = listOf(Playlist(1, "One", listOf(1L)), Playlist(2, "Two", listOf(1L)))
         val mix = SmartPlaylist(id = 1, name = "Mix", createdAtMs = 0, updatedAtMs = 0)
@@ -84,10 +86,10 @@ class SmartPlaylistAdaptiveTest {
         lateinit var navigation: RootNavigationState
         rule.setContent {
             CompositionLocalProvider(
-                LocalDensity provides androidx.compose.ui.unit.Density(1f),
+                LocalDensity provides density,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalRootWindowHinges provides if (width.value == 840.dp)
-                    RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
+                    RootWindowHinges(book = hinge, bookSeparating = true)
                     else RootWindowHinges(),
             ) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
@@ -152,6 +154,36 @@ class SmartPlaylistAdaptiveTest {
         row("Two").assertIsEnabled().assertIsSelected()
         rule.runOnIdle { navigation.navigateUp() }
         rule.onNodeWithText("All playlists").assertExists()
+    }
+
+    @Test
+    fun flatPlaylistDialogKeepsCreateReachableWhileEditing() {
+        val saved = java.util.concurrent.CopyOnWriteArrayList<String>()
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    PlaylistNameDialog(
+                        visible = true, surfaceId = "test.flat_name",
+                        onDismiss = { error("Unexpected dismissal") }, onConfirm = { saved.add(it) },
+                    )
+                }
+            }
+        }
+        val create = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create))
+        create.assertIsNotEnabled()
+        val field = rule.onNode(hasSetTextAction())
+        field.performClick().performTextInput("Evening")
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.waitForIdle()
+        rule.onNodeWithText("Evening").assertIsDisplayed()
+        create.performScrollTo().assertIsDisplayed().assertIsEnabled()
+        val button = create.fetchSemanticsNode()
+        val center = button.layoutInfo.coordinates.localToScreen(
+            Offset(button.size.width / 2f, button.size.height / 2f),
+        )
+        assertTrue(device.click(center.x.toInt(), center.y.toInt()))
+        rule.waitUntil(5_000) { saved.isNotEmpty() }
+        rule.runOnIdle { assertEquals(listOf("Evening"), saved) }
     }
 
     @Test
@@ -367,11 +399,7 @@ class SmartPlaylistAdaptiveTest {
 
     @Test
     fun smartPlaylistKeepsActionsAndSongsClearOfBookHinge() {
-        val display = rule.activity.resources.displayMetrics
-        val fixtureDensity = androidx.compose.ui.unit.Density(
-            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
-            fontScale = rule.activity.resources.configuration.fontScale,
-        )
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         val rtl = mutableStateOf(false)
         val folded = mutableStateOf(false)
         val playlist = SmartPlaylist(id = 1, name = "Smart mix", createdAtMs = 0, updatedAtMs = 0)

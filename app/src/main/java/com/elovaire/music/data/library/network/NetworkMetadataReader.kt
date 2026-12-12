@@ -58,6 +58,13 @@ internal class NetworkMetadataReader(
         return stagingSlots.withPermit { readAdmitted(source, entry, failureKey, size) }
     }
 
+    private fun supportsWindow(source: NetworkLibrarySource, entry: NetworkFileEntry, extension: String): Boolean {
+        val etag = entry.etag ?: return false
+        return source.protocol == NetworkLibraryProtocol.WebDav &&
+            (entry.sizeBytes ?: 0L) >= 1024L * 1024L && etag.length > 2 && etag.first() == '"' && etag.last() == '"' &&
+            extension in setOf("flac", "m4a", "m4b", "mp4", "ogg", "oga", "wav")
+    }
+
     private suspend fun readAdmitted(
         source: NetworkLibrarySource,
         entry: NetworkFileEntry,
@@ -73,9 +80,7 @@ internal class NetworkMetadataReader(
             val windowLimit = maxOf(copyLimit, (usable - MINIMUM_WINDOW_FREE_BYTES).coerceIn(0L, MAX_WINDOW_BYTES))
             val canStage = copyLimit > 0L && (size == null || size <= copyLimit)
             val extension = entry.path.substringAfterLast('.', "").lowercase()
-            val preferWindow = source.protocol == NetworkLibraryProtocol.WebDav &&
-                size != null && size >= 1024L * 1024L && entry.etag?.startsWith('"') == true &&
-                extension in setOf("flac", "m4a", "m4b", "mp4", "ogg", "oga", "wav")
+            val preferWindow = supportsWindow(source, entry, extension)
             if (canStage && !preferWindow) {
                 return readStaged(source, entry, size, copyLimit, reserve).also { failureRegistry.recordSuccess(failureKey) }
             }
@@ -91,11 +96,12 @@ internal class NetworkMetadataReader(
                 isCurrent = { context.ensureActive(); true },
             )
             val embedded = readTags(ranges, extension, size, windowLimit, canStage, preferWindow)
+            ranges.limitPlatformReads()
             val platform = if (canStage && embedded == null) null else readPlatform(ranges, failureKey, canStage, preferWindow)
             context.ensureActive()
-            ranges.checkRevision()
+            val complete = ranges.checkRevision()
             if (canStage) {
-                val result = if (platform?.durationMs != null && embedded != null) {
+                val result = if (complete && platform?.durationMs != null && embedded != null) {
                     val tags = CanonicalMetadataResolver.resolve(
                         embedded = embedded.toMetadataSourceValues(), platform = platform.toMetadataSourceValues(),
                     )
@@ -110,6 +116,7 @@ internal class NetworkMetadataReader(
                 failureRegistry.recordSuccess(failureKey)
                 return result
             }
+            if (!complete) throw NetworkRangeUnsupportedException("Incomplete metadata probe")
             if (embedded == null) {
                 if (platform == null) return null
                 failureRegistry.recordFailure(failureKey, MediaFailureCategory.Resource)
@@ -598,7 +605,7 @@ internal class RangeMediaDataSource(
     private val source: NetworkLibrarySource,
     private val entry: NetworkFileEntry,
     private val size: Long,
-    private val maxReadBytes: Long = MAX_METADATA_READ_BYTES,
+    private var maxReadBytes: Long = MAX_METADATA_READ_BYTES,
     private val purpose: NetworkReadPurpose = NetworkReadPurpose.Metadata,
     private val isCurrent: () -> Boolean = { true },
     initialIdentity: NetworkReadIdentity? = null,
@@ -611,9 +618,18 @@ internal class RangeMediaDataSource(
     private var readIdentity: NetworkReadIdentity? = initialIdentity
     private var failure: IOException? = null
 
-    fun checkRevision() {
-        failure?.let { throw it }
+    fun limitPlatformReads() {
+        maxReadBytes = minOf(maxReadBytes, bytesFetched + MAX_METADATA_READ_BYTES)
+    }
+
+    fun checkRevision(): Boolean {
         readIdentity?.let(registry::requireCurrentReadIdentity)
+        // The platform retriever can consume a read exception and still return partial fields.
+        failure?.let {
+            if (it is NetworkRangeUnsupportedException) return false
+            throw it
+        }
+        return true
     }
 
     fun bytes(position: Long, length: Int): ByteArray {
@@ -651,11 +667,12 @@ internal class RangeMediaDataSource(
 
     private fun windowAt(start: Long): ByteArray {
         if (!isCurrent()) throw IOException("Network source changed")
+        failure?.let { throw it }
         windows[start]?.let { return it }
         val loaded = try {
             loadWindow(start)
         } catch (error: IOException) {
-            if (validateMetadata && error !is NetworkRangeUnsupportedException) failure = error
+            if (validateMetadata) failure = error
             throw error
         }
         if (windows.size == capacity) windows.remove(windows.keys.first())

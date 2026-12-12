@@ -63,20 +63,12 @@ import org.junit.runner.RunWith
 class AdaptiveAlbumGridTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
-    private fun wideFixtureDensity(): androidx.compose.ui.unit.Density {
-        val display = rule.activity.resources.displayMetrics
-        return androidx.compose.ui.unit.Density(
-            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
-            fontScale = rule.activity.resources.configuration.fontScale,
-        )
-    }
-
     @Test
     fun dualSelectionActionsAvoidHingeAndRemainUsable() {
         val rtl = mutableStateOf(false)
         var firstClicks = 0
         var secondClicks = 0
-        val fixtureDensity = wideFixtureDensity()
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
@@ -120,7 +112,7 @@ class AdaptiveAlbumGridTest {
                 discNumber = 1, dateAddedSeconds = 1L, uri = Uri.parse("content://album-test/$id"), artUri = null)
         }
         val album = Album(1L, "Album", "Artist", null, songs.size, 3_600_000L, songs)
-        val fixtureDensity = wideFixtureDensity()
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 1000.dp.toPx()) }
@@ -201,7 +193,7 @@ class AdaptiveAlbumGridTest {
     fun gridReflowsWithinSameWidthClass() {
         val width = mutableStateOf(650.dp)
         val albums = (1L..8L).map { id -> Album(id, "Album $id", "Artist", null, 0, 0L, emptyList()) }
-        val fixtureDensity = wideFixtureDensity()
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
                 LocalDensity provides fixtureDensity,
@@ -246,13 +238,15 @@ class AdaptiveAlbumGridTest {
             Album(id, "Album $id", "Artist", null, 1, 1000L, listOf(song))
         }
         lateinit var navigation: RootNavigationState
+        val density = rule.activity.adaptiveFixtureDensity()
+        val hinge = with(density) { Rect(410.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
         rule.setContent {
             CompositionLocalProvider(
-                LocalDensity provides androidx.compose.ui.unit.Density(1f),
+                LocalDensity provides density,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalRootWindowHinges provides if (width.value == 840.dp)
-                    RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
+                    RootWindowHinges(book = hinge, bookSeparating = true)
                     else RootWindowHinges(),
             ) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
@@ -409,7 +403,7 @@ class AdaptiveAlbumGridTest {
     fun audiobookGridReflowsWithinSameWidthClass() {
         val width = mutableStateOf(650.dp)
         val books = (1..8).map { id -> Audiobook("book-$id", "Book $id", "Author", null, 0L, emptyList()) }
-        val fixtureDensity = wideFixtureDensity()
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
                 LocalDensity provides fixtureDensity,
@@ -478,7 +472,7 @@ class AdaptiveAlbumGridTest {
     fun playlistGridReflowsWithinSameWidthClass() {
         val width = mutableStateOf(650.dp)
         val playlists = (1L..8L).map { id -> Playlist(id, "Playlist $id") }
-        val fixtureDensity = wideFixtureDensity()
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
                 LocalDensity provides fixtureDensity,
@@ -511,11 +505,53 @@ class AdaptiveAlbumGridTest {
     }
 
     @Test
+    fun wideningShortWindowKeepsLastTrackInView() {
+        val width = mutableStateOf(340.dp)
+        val song = Song(
+            id = 1L, title = "Final track", isExplicit = false, artist = "Artist", album = "Album",
+            releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null,
+            fileName = "end.mp3", albumId = 1L, durationMs = 180_000L, trackNumber = 1,
+            discNumber = 1, dateAddedSeconds = 1L, uri = Uri.EMPTY, artUri = null,
+        )
+        val album = Album(1L, "Album", "Artist", null, 1, song.durationMs, listOf(song))
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides fixtureDensity,
+                LocalAppLanguage provides AppLanguage.English,
+                LocalRootWindowSizeClass provides rootContentPaneSizeClass(width.value, 400.dp),
+            ) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    Box(Modifier.width(width.value).height(400.dp)) {
+                        AlbumScreen(
+                            album = album, removingSongIds = emptySet(), favoriteSongIds = emptySet(),
+                            currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp,
+                            collapsedTopBarTitle = "Albums", playlists = emptyList(), playlistSongsById = emptyMap(),
+                            onBack = {}, onOpenTagEditor = {}, onPlayAlbum = {}, onShuffleAlbum = {},
+                            onSongSelected = { _, _ -> }, onArtistSelected = {},
+                            onAddSongsToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                            onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                            onDeleteSongsFromDevice = {}, onToggleFavorite = {}, onSetAlbumFavorite = { _, _ -> },
+                        )
+                    }
+                }
+            }
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
+        rule.onNodeWithText("Final track").assertIsDisplayed()
+        rule.runOnIdle { width.value = 590.dp }
+        rule.onNodeWithText("Final track").assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        rule.runOnIdle { width.value = 340.dp }
+        rule.onNodeWithTag("album_detail_artwork").assertIsDisplayed()
+    }
+
+    @Test
     fun albumDetailArtworkIsBoundedOnWideWindows() {
         val width = mutableStateOf(780.dp)
         val sizeClass = mutableStateOf(RootWindowWidthClass.Medium)
         val album = Album(1L, "Album", "Artist", null, 0, 0L, emptyList())
-        val fixtureDensity = wideFixtureDensity()
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             CompositionLocalProvider(
                 LocalDensity provides fixtureDensity,

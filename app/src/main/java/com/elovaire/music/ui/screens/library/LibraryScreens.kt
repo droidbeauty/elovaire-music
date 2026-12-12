@@ -3797,7 +3797,7 @@ internal fun HomeRecentSongRow(
                 )
             }
             Row(
-                modifier = Modifier.width(96.dp),
+                modifier = Modifier.width(mediaRowTrailingWidth(96.dp)),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

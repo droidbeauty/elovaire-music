@@ -125,13 +125,15 @@ class AudiobookDetailInteractionTest {
             Audiobook("b$id", song.album, song.artist, null, song.durationMs, listOf(AudiobookPart(song, 1)))
         }
         lateinit var navigation: RootNavigationState
+        val density = rule.activity.adaptiveFixtureDensity()
+        val hinge = with(density) { Rect(410.dp.toPx(), 0f, 430.dp.toPx(), 800.dp.toPx()) }
         rule.setContent {
             CompositionLocalProvider(
-                LocalDensity provides Density(1f),
+                LocalDensity provides density,
                 LocalAppLanguage provides AppLanguage.English,
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalRootWindowHinges provides if (width.value == 840.dp)
-                    RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
+                    RootWindowHinges(book = hinge, bookSeparating = true)
                     else RootWindowHinges(),
             ) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
@@ -206,11 +208,7 @@ class AudiobookDetailInteractionTest {
             AudiobookPart(song, number)
         }
         val book = Audiobook("book", "Book Title", "Book Author", null, 2_000_000L, parts)
-        val display = rule.activity.resources.displayMetrics
-        val fixtureDensity = androidx.compose.ui.unit.Density(
-            density = minOf(1f, display.widthPixels / 840f, display.heightPixels / 800f),
-            fontScale = rule.activity.resources.configuration.fontScale,
-        )
+        val fixtureDensity = rule.activity.adaptiveFixtureDensity()
         rule.setContent {
             val density = fixtureDensity
             val hinge = with(density) { Rect(420.dp.toPx(), 0f, 430.dp.toPx(), 1000.dp.toPx()) }

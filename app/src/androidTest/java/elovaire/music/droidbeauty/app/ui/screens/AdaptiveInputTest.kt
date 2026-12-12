@@ -3,6 +3,13 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -17,6 +24,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import elovaire.music.droidbeauty.app.domain.model.Song
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
@@ -37,6 +48,45 @@ import org.junit.Test
 
 class AdaptiveInputTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun wideSongRowOffersSeparateFavoriteAndMenuTargets() {
+        val song = Song(
+            id = 1L, title = "Night", artist = "Ensemble", album = "Sky", isExplicit = false,
+            releaseYear = 2026, genre = "Ambient", audioFormat = "FLAC", audioQuality = null,
+            fileName = "night.flac", albumId = 1L, durationMs = 180000L, trackNumber = 1,
+            discNumber = 1, dateAddedSeconds = 1L, uri = android.net.Uri.EMPTY, artUri = null,
+        )
+        var likes = 0
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalRootWindowSizeClass provides rootContentPaneSizeClass(720.dp, 600.dp),
+            ) {
+                val scroll = rememberScrollState()
+                Box(Modifier.height(180.dp)) {
+                    Column(Modifier.verticalScroll(scroll).padding(horizontal = 20.dp)) {
+                        HomeRecentSongRow(
+                            song, false, onClick = { error("Unexpected play") },
+                            onToggleFavorite = { likes++ }, showDivider = false,
+                        )
+                        Box(Modifier.height(400.dp))
+                    }
+                    FastScrollbar(scroll, topInset = 0.dp, bottomInset = 0.dp)
+                }
+            }
+        }
+        val like = rule.onNodeWithContentDescription("Like song")
+        val menu = rule.onNodeWithContentDescription("Song options")
+        for (target in listOf(like, menu)) {
+            target.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        }
+        assertTrue(like.fetchSemanticsNode().boundsInRoot.right <= menu.fetchSemanticsNode().boundsInRoot.left)
+        val rail = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        assertTrue(menu.fetchSemanticsNode().boundsInRoot.right <= rail.fetchSemanticsNode().boundsInRoot.left)
+        like.performTouchInput { click() }
+        menu.performTouchInput { click() }
+        rule.runOnIdle { assertEquals(1, likes) }
+    }
 
     @Test
     fun recreationKeepsOpenPlayerButSettlesInterruptedDismissal() {
