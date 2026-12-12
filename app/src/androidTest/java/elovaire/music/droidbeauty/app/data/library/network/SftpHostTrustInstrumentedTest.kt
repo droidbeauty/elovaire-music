@@ -41,6 +41,8 @@ import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8EncryptorBuilder
 import org.bouncycastle.util.io.pem.PemObject
 import org.bouncycastle.util.io.pem.PemWriter
 import org.bouncycastle.jcajce.spec.ScryptKeySpec
+import net.schmizz.sshj.DefaultSecurityProviderConfig
+import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
 
 @RunWith(AndroidJUnit4::class)
@@ -58,6 +60,17 @@ class SftpHostTrustInstrumentedTest {
         assertThrows(IOException::class.java) { SftpHostTrust.inspect(SftpEndpoint.parse("127.0.0.1:9")) }
         assertEquals(before, defaults())
         assertEquals(existing, Security.getProviders().map { it.name }.filter { it in existing })
+    }
+
+    @Test
+    fun sshjCanDeriveThePublicKeyFromAndroidRsaPkcs8() {
+        assertThrows(IOException::class.java) { SftpHostTrust.inspect(SftpEndpoint.parse("127.0.0.1:9")) }
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val pem = sftpPrivateKeyPem(pair.private.encoded)
+        SSHClient(DefaultSecurityProviderConfig()).use { client ->
+            val loaded = client.loadKeys(pem, null, null)
+            assertArrayEquals(pair.public.encoded, loaded.public.encoded)
+        }
     }
 
     @Test

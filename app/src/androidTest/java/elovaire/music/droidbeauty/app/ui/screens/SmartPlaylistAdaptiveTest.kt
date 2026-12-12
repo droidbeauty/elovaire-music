@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,9 @@ class SmartPlaylistAdaptiveTest {
         }
         rule.onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("My playlist")
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         val titleNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist), useUnmergedTree = true).fetchSemanticsNode()
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         val confirmNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).fetchSemanticsNode()
         val title = titleNode.layoutInfo.coordinates.localToScreen(Offset(titleNode.size.width.toFloat(), 0f)).x
         val confirm = confirmNode.layoutInfo.coordinates.localToScreen(Offset(confirmNode.size.width.toFloat(), 0f)).x

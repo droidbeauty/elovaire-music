@@ -13,7 +13,7 @@ fun normalizedInstrumentationTestClass(value: String?): String? {
     return value?.trim()?.takeIf(String::isNotBlank)
 }
 
-fun requireFreshInstrumentationResults(results: Collection<File>, startedAt: Long) {
+fun requireFreshInstrumentationResults(results: Collection<File>, startedAt: Long, selection: String? = null) {
     val fresh = results.filter { it.isFile && it.lastModified() >= startedAt }
     check(fresh.isNotEmpty()) { "Instrumentation produced no fresh test results." }
     fresh.forEach { result ->
@@ -24,13 +24,24 @@ fun requireFreshInstrumentationResults(results: Collection<File>, startedAt: Lon
             setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
             setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
         }
-        val cases = factory.newDocumentBuilder().parse(result).getElementsByTagName("testcase")
+        val root = factory.newDocumentBuilder().parse(result).documentElement
+        val cases = root.getElementsByTagName("testcase")
+        if (root.hasAttribute("tests")) {
+            check(root.getAttribute("tests").toInt() == cases.length) {
+                "Instrumentation result ${result.name} has an incomplete test count."
+            }
+        }
+        val missing = selection?.split(',')?.map(String::trim)?.toMutableSet() ?: mutableSetOf()
         val completed = (0 until cases.length).count { index ->
             val test = cases.item(index) as Element
+            val className = test.getAttribute("classname")
+            missing.remove(className)
+            missing.remove("$className#${test.getAttribute("name")}")
             test.getElementsByTagName("skipped").length == 0 &&
                 test.getElementsByTagName("failure").length == 0 &&
                 test.getElementsByTagName("error").length == 0
         }
+        check(missing.isEmpty()) { "Instrumentation result ${result.name} omitted requested tests: $missing" }
         check(completed > 0) { "Instrumentation result ${result.name} contains no completed passing tests." }
     }
 }

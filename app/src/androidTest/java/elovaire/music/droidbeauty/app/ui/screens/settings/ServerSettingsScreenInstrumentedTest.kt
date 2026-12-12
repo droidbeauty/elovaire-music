@@ -1,14 +1,25 @@
 package elovaire.music.droidbeauty.app.ui.screens.settings
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -34,6 +45,9 @@ import elovaire.music.droidbeauty.app.ui.screens.ServerSettingsScreen
 import elovaire.music.droidbeauty.app.ui.screens.formatNetworkPlaybackCacheSize
 import elovaire.music.droidbeauty.app.ui.screens.SharedTopBarOverlay
 import elovaire.music.droidbeauty.app.ui.screens.SharedTopBarSpec
+import elovaire.music.droidbeauty.app.ui.screens.SharedTopBarController
+import elovaire.music.droidbeauty.app.ui.screens.LocalSharedTopBarController
+import elovaire.music.droidbeauty.app.ui.screens.LocalUseSharedTopBarBackdrop
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -126,6 +140,60 @@ class ServerSettingsScreenInstrumentedTest {
     }
 
     @Test
+    fun compactLargestFontKeepsLongTitleAndControlsUsable() {
+        val actions = FakeServerSettings()
+        val copy = serverSettingsCopy(AppLanguage.Catalan)
+        rule.setContent {
+            val density = LocalDensity.current
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Catalan,
+                    LocalDensity provides Density(density.density, 2f)) {
+                    Box(Modifier.width(320.dp)) { ServerSettingsScreen(actions, 0.dp, {}) }
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(copy.title).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue(layouts.isNotEmpty())
+        assertFalse("The title is clipped", layouts.last().didOverflowHeight)
+        rule.onNodeWithText(copy.cache).performScrollTo()
+        val titleBounds = rule.onNodeWithText(copy.title).getUnclippedBoundsInRoot()
+        val cacheBounds = rule.onNodeWithText(copy.cache).getUnclippedBoundsInRoot()
+        assertTrue("The title overlaps the first setting", cacheBounds.top >= titleBounds.bottom)
+        rule.onNode(hasText(copy.clear) and hasClickAction()).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun compactSharedTitleLeavesSettingsContentUncovered() {
+        val actions = FakeServerSettings()
+        val copy = serverSettingsCopy(AppLanguage.Catalan)
+        rule.setContent {
+            val density = LocalDensity.current
+            val controller = remember { SharedTopBarController() }
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Catalan,
+                    LocalDensity provides Density(density.density, 2f),
+                    LocalUseSharedTopBarBackdrop provides true,
+                    LocalSharedTopBarController provides controller) {
+                    Box(Modifier.width(320.dp)) {
+                        ServerSettingsScreen(actions, 0.dp, {})
+                        controller.registration?.spec?.let { SharedTopBarOverlay(it) }
+                    }
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(copy.title).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue(layouts.isNotEmpty())
+        assertFalse("The shared title is clipped", layouts.last().didOverflowHeight)
+        rule.onNodeWithText(copy.cache).performScrollTo()
+        val titleBounds = rule.onNodeWithText(copy.title).getUnclippedBoundsInRoot()
+        val cacheBounds = rule.onNodeWithText(copy.cache).getUnclippedBoundsInRoot()
+        assertTrue("The shared title overlaps the first setting", cacheBounds.top >= titleBounds.bottom)
+        rule.onNode(hasText(copy.clear) and hasClickAction()).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun polishLargeTextKeepsCacheControlsReachable() {
         val actions = FakeServerSettings()
         rule.setContent {
@@ -196,8 +264,11 @@ class ServerSettingsScreenInstrumentedTest {
         rule.setContent {
             ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides language, LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    SharedTopBarOverlay(SharedTopBarSpec.Back(title, { wentBack = true },
-                        mirrorBackInRtl = true, compactTitleLineHeight = true))
+                    SharedTopBarOverlay(
+                        SharedTopBarSpec.Back(title, { wentBack = true },
+                            mirrorBackInRtl = true, compactTitleLineHeight = true),
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surface),
+                    )
                 }
             }
         }
@@ -221,9 +292,11 @@ class ServerSettingsScreenInstrumentedTest {
     }
 
     private fun saveScreenshot(name: String) {
-        val fd = InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("screencap -p /sdcard/Download/$name")
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+        val directory = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val image = rule.onRoot().captureToImage().asAndroidBitmap()
+        directory.resolve(name).outputStream().use { output ->
+            assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, output))
+        }
     }
 
     private class FakeServerSettings : ServerSettingsActions {

@@ -41,16 +41,18 @@ internal data class SftpEndpoint(val host: String, val port: Int) {
 /** A captured key is untrusted until the user explicitly approves its displayed fingerprint. */
 internal object SftpHostTrust {
     private val sshProvider by lazy {
-        // SSHJ reconstructs raw curve keys through its process-wide SecurityUtils.
+        // SSHJ also needs RSAPrivateCrtKey to derive a public key from PKCS#8.
+        // Older Android RSA factories can return only RSAPrivateKey.
         // Append a provider without changing the existing order and delegate all
         // unrelated algorithms to the existing system providers.
         val provider = object : Provider("ElovaireSftp", 1.0, "Elovaire SSH provider") {
             override fun getService(type: String, algorithm: String): Provider.Service? {
-                val edKey = type.equals("KeyFactory", true) && algorithm.equals("Ed25519", true)
+                val keyFactory = type.equals("KeyFactory", true) &&
+                    (algorithm.equals("Ed25519", true) || algorithm.equals("RSA", true))
                 val xKey = algorithm.equals("X25519", true) &&
                     (type.equals("KeyFactory", true) || type.equals("KeyPairGenerator", true) ||
                         type.equals("KeyAgreement", true))
-                if (edKey || xKey) return sftpEd25519Provider.getService(type, algorithm)
+                if (keyFactory || xKey) return sftpEd25519Provider.getService(type, algorithm)
                 return Security.getProviders().asSequence()
                     .filter { it !== this }.mapNotNull { it.getService(type, algorithm) }.firstOrNull()
             }

@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.net.TestUri
+import elovaire.music.droidbeauty.app.testing.testSong
 import java.io.File
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
@@ -51,12 +52,18 @@ class ExternalAudioStagingPolicyTest {
         val active = File(directory, "active.mp3")
         val inactive = File(directory, "inactive.mp3")
         ExternalAudioStageUsage.registerDirectory(directory)
-        ExternalAudioStageUsage.setActivePlaybackUris(listOf(TestUri("file://${active.absolutePath}")))
+        val song = testSong().copy(uri = TestUri("file://${active.absolutePath}"))
+        ExternalAudioStageUsage.setActivePlaybackSongs(listOf(testSong(2L), song))
 
         assertTrue(ExternalAudioStageUsage.isActive(active))
         assertFalse(ExternalAudioStageUsage.isActive(inactive))
 
-        ExternalAudioStageUsage.setActivePlaybackUris(emptyList())
+        val replacement = song.copy(uri = TestUri("file://${inactive.absolutePath}"))
+        ExternalAudioStageUsage.setActivePlaybackSongs(listOf(replacement))
         assertFalse(ExternalAudioStageUsage.isActive(active))
+        assertTrue(ExternalAudioStageUsage.isActive(inactive))
+
+        ExternalAudioStageUsage.setActivePlaybackSongs(emptyList())
+        assertFalse(ExternalAudioStageUsage.isActive(inactive))
     }
 }

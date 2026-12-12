@@ -53,6 +53,28 @@ class LibrarySnapshotSongsInstrumentedTest {
     }
 
     @Test
+    fun snapshotRoundTripsDefaultAndPopulatedFieldsTogether() {
+        withStore { store, directory ->
+            val songs = listOf(
+                song(1L),
+                song(2L).copy(
+                    isExplicit = true, albumArtist = "Band", description = "Notes",
+                    releaseYear = 2025, genre = "Jazz", audioQuality = "320 kbps",
+                    discNumber = 2, dateModifiedSeconds = 123L, libraryPath = "/Music/2.mp3",
+                    artUri = Uri.parse("content://art/2"), metadataResolved = true,
+                    mediaKind = AudioMediaKind.Audiobook, bookmarkMs = 0L,
+                ),
+            )
+            store.save(LibrarySnapshot(songs, emptyList()), "test")
+            val file = directory.resolve("library_snapshot_v7.json")
+            val first = JSONObject(file.readText()).getJSONArray("songs").getJSONObject(0)
+            assertFalse(first.has("description"))
+            assertFalse(first.has("audioQuality"))
+            assertEquals(songs, store.loadSongs())
+        }
+    }
+
+    @Test
     fun songOnlyLoadRejectsCorruptedSignatures() {
         withStore { store, directory ->
             store.save(LibrarySnapshot(listOf(song(1L)), emptyList()), "test")

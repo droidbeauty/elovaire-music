@@ -248,7 +248,7 @@ internal fun PinnedBackTopBar(
                     style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
                         lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = backTitleMaxLines(compactTitleLineHeight),
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
@@ -290,7 +290,7 @@ internal fun PinnedBackTopBar(
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
                             lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = backTitleMaxLines(compactTitleLineHeight),
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -299,6 +299,9 @@ internal fun PinnedBackTopBar(
         }
     }
 }
+
+private fun backTitleMaxLines(compactTitleLineHeight: Boolean): Int =
+    if (compactTitleLineHeight) Int.MAX_VALUE else 1
 
 @Composable
 private fun TopBarActions(
@@ -476,7 +479,7 @@ internal fun SharedTopBarOverlay(
                                         style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
                                             lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = backTitleMaxLines(currentSpec.compactTitleLineHeight),
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
                                     )
@@ -515,7 +518,7 @@ internal fun SharedTopBarOverlay(
                                         style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
                                             lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = backTitleMaxLines(currentSpec.compactTitleLineHeight),
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }

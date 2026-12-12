@@ -484,7 +484,6 @@ private class PortableIdentityDigestAppender(
                 index += 1
             }
         }
-        flush()
     }
 
     private fun appendFixedInt(value: Int) {
@@ -561,7 +560,10 @@ private fun utf8Length(value: String): Int {
 }
 
 private fun String.matchIdentityText(): String {
-    return trim().lowercase(Locale.ROOT).replace(MATCH_IDENTITY_WHITESPACE, " ")
+    val normalized = trim().lowercase(Locale.ROOT)
+    // Printable ASCII with single spaces is already canonical.
+    if (normalized.all { it in ' '..'~' } && "  " !in normalized) return normalized
+    return normalized.replace(MATCH_IDENTITY_WHITESPACE, " ")
 }
 
 private fun String.hasSameMatchIdentity(other: String): Boolean =

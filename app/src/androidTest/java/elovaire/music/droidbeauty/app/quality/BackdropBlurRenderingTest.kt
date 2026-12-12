@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -454,7 +455,9 @@ private fun BackdropBlurFixture(
                 ) {
                     items((0..20).toList(), key = { it }) { index ->
                         Box(modifier = Modifier.animateItem()) {
-                            BackdropFixtureRow(index, image, sourceTextColor)
+                            // Keep source edges out of the foreground-label measurement.
+                            if (index == 1) Spacer(Modifier.height(120.dp))
+                            else BackdropFixtureRow(index, image, sourceTextColor)
                         }
                     }
                 }
@@ -466,7 +469,10 @@ private fun BackdropBlurFixture(
                         .hazeSource(hazeState, zIndex = -1f)
                         .background(backdropColor),
                 ) {
-                    (0..20).forEach { index -> BackdropFixtureRow(index, image, sourceTextColor) }
+                    (0..20).forEach { index ->
+                        if (index == 1) Spacer(Modifier.height(120.dp))
+                        else BackdropFixtureRow(index, image, sourceTextColor)
+                    }
                 }
             }
             CompositionLocalProvider(
@@ -574,7 +580,7 @@ private fun BackdropBoundaryFixture(
                         text = "FOREGROUND LABEL",
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp)
+                            .padding(bottom = 12.dp)
                             .testTag("boundary_glass_label"),
                         color = Color.White,
                         fontSize = 24.sp,
@@ -625,6 +631,7 @@ private fun BoundaryQueue(image: androidx.compose.ui.graphics.ImageBitmap) {
                 }
             }
         }
+        item { Spacer(Modifier.height(40.dp)) }
         items((1..10).toList(), key = { it }) { index ->
             Box(modifier = Modifier.animateItem()) {
                 Text("Queue row $index", color = Color.White)

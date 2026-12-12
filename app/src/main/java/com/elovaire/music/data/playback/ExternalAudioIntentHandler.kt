@@ -577,12 +577,12 @@ internal object ExternalAudioStageUsage {
         stageDirectory.compareAndSet(null, directory.absolutePath)
     }
 
-    fun setActivePlaybackUris(uris: Collection<Uri>) {
+    fun setActivePlaybackSongs(songs: List<Song>) {
         val directory = stageDirectory.get() ?: return
         val prefix = if (directory.endsWith(File.separator)) directory else "$directory${File.separator}"
         activePaths.set(
-            uris.asSequence()
-                .mapNotNull(Uri::getPath)
+            songs.asSequence()
+                .mapNotNull { it.uri.path }
                 .filter { it.startsWith(prefix) }
                 .toSet(),
         )

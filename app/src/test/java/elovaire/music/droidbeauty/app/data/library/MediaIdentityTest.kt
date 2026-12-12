@@ -76,6 +76,20 @@ class MediaIdentityTest {
     }
 
     @Test
+    fun portableRevisionPreservesWhitespaceAndBufferBoundaries() {
+        val original = song(1L).copy(title = "AB ".repeat(600) + "É 🎵")
+        val equivalent = original.copy(title = " ab\t  ".repeat(600) + "é 🎵 ")
+        assertEquals(
+            MediaIdentityResolver.portableIdentityRevision(listOf(original)),
+            MediaIdentityResolver.portableIdentityRevision(listOf(equivalent)),
+        )
+        assertNotEquals(
+            MediaIdentityResolver.portableIdentityRevision(listOf(original)),
+            MediaIdentityResolver.portableIdentityRevision(listOf(original.copy(title = original.title + "x"))),
+        )
+    }
+
+    @Test
     fun portableIdentityRevisionIgnoresLocatorAndArtworkChanges() {
         val original = song(modifiedSeconds = 10L)
         val relocated = original.copy(

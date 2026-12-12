@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -109,7 +110,11 @@ class LyricsMotionInstrumentedTest {
             rule.onNodeWithText(payload.lines[8].text).assertIsDisplayed().performClick()
             rule.runOnIdle { assertEquals(8_000L, soughtPosition) }
             verifyFollowRetargeting(displayedPayload, payload, activeIndex)
-            repeat(2) { rule.onRoot().performTouchInput { swipeUp() } }
+            repeat(2) {
+                rule.onNodeWithTag("lyrics_lines_list", useUnmergedTree = true).performTouchInput {
+                    swipeUp(startY = height * 0.7f, endY = height * 0.3f)
+                }
+            }
             val target = (12..30).firstOrNull { index ->
                 rule.onNodeWithText(payload.lines[index].text).isDisplayed()
             }

@@ -3,10 +3,12 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -73,10 +75,11 @@ class SftpHostApprovalTest {
             }
         }
         enterEditor()
-        rule.onNodeWithTag("sftp_host_fingerprint").assertIsDisplayed()
-        rule.onNodeWithText("Verify this fingerprint with your server administrator through a trusted channel before trusting this server").assertIsDisplayed()
+        rule.onNodeWithText("Verify this fingerprint with your server administrator through a trusted channel before trusting this server")
+            .performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("sftp_host_fingerprint").performScrollTo().assertIsDisplayed().assertTextEquals(newKey)
         rule.runOnIdle { assertNull(saved) }
-        rule.onNodeWithTag("sftp_trust_host").performClick()
+        rule.onNodeWithTag("sftp_trust_host").performScrollTo().assertIsDisplayed().performClick()
         rule.runOnIdle {
             assertEquals(newKey, saved?.sftpHostKeyFingerprint)
             assertEquals(endpoint, saved?.sftpTrustEndpoint)
@@ -94,12 +97,13 @@ class SftpHostApprovalTest {
             }
         }
         enterEditor()
-        rule.onNodeWithText("The server’s identity has changed. Verify the new fingerprint through a trusted channel before trusting it").assertIsDisplayed()
+        rule.onNodeWithText("The server’s identity has changed. Verify the new fingerprint through a trusted channel before trusting it")
+            .performScrollTo().assertIsDisplayed()
         rule.runOnIdle { assertNull(saved) }
-        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed().performClick()
         rule.runOnIdle { assertNull(saved) }
         rule.onNodeWithTag("network_source_confirm").performClick()
-        rule.onNodeWithTag("sftp_trust_host").performClick()
+        rule.onNodeWithTag("sftp_trust_host").performScrollTo().assertIsDisplayed().performClick()
         rule.runOnIdle { assertEquals(newKey, saved?.sftpHostKeyFingerprint) }
     }
 
@@ -128,9 +132,9 @@ class SftpHostApprovalTest {
             rule.waitUntil(15_000) {
                 runCatching { rule.onNodeWithTag("sftp_host_fingerprint").fetchSemanticsNode(); true }.getOrDefault(false)
             }
-            rule.onNodeWithText(requireNotNull(expected)).assertIsDisplayed()
+            rule.onNodeWithText(requireNotNull(expected)).performScrollTo().assertIsDisplayed()
             rule.runOnIdle { assertNull(saved) }
-            rule.onNodeWithTag("sftp_trust_host").performClick()
+            rule.onNodeWithTag("sftp_trust_host").performScrollTo().assertIsDisplayed().performClick()
             rule.waitUntil(5_000) { saved != null }
             val fs = SftpNetworkFileSystem()
             try {

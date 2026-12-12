@@ -32,9 +32,9 @@ internal class PortableSettingsBackup(
     private val clock: AppClock = AndroidAppClock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ownerScope: CoroutineScope? = null,
+    private val settingsDataStore: DataStore<Preferences> = context.applicationContext.elovaireSettingsDataStore(),
 ) {
     private val appContext = context.applicationContext
-    private val settingsDataStore: DataStore<Preferences> = appContext.elovaireSettingsDataStore()
     private val backup by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         allowStrictModeDiskReads {
             appContext.getSharedPreferences(BACKUP_FILE_NAME, Context.MODE_PRIVATE)
@@ -195,17 +195,13 @@ internal class PortableSettingsBackup(
 
     private suspend fun restoreDataStoreIfEmpty() {
         if (restored.getAndSet(true)) return
-        val bootValues = readBootSnapshot()
-        val backupValues = backup.all.filterKeys(::isPortableSettingKey)
         val current = settingsDataStore.data.first().asMap()
         if (current.isNotEmpty()) return
-        val values = when {
-            bootValues != null -> bootValues
-            backupValues.isNotEmpty() && isValidBackup(backupValues) -> backupValues
-            else -> emptyMap()
-        }
-        if (values.isEmpty()) return
+        val values = readBootSnapshot() ?: backup.all.filterKeys(::isPortableSettingKey)
+            .takeIf { it.isNotEmpty() && isValidBackup(it) } ?: return
         settingsDataStore.edit { target ->
+            // A user edit may have committed while reading the fallback.
+            if (target.asMap().isNotEmpty()) return@edit
             values.forEach { (key, value) -> target.putDataStoreValue(key, value) }
         }
     }

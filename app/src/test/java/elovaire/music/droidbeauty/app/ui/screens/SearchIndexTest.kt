@@ -77,6 +77,15 @@ class SearchIndexTest {
     }
 
     @Test
+    fun metadataNormalizationPreservesNoiseAndWhitespaceOrdering() {
+        assertEquals("song 42", normalizeSearchText("  Song 42 Official Audio  "))
+        assertEquals("official audio", normalizeSearchText("Official  Audio"))
+        assertEquals("dont stop a", normalizeSearchText("Don't Stop (feat. A)"))
+        assertEquals("bjork joga", normalizeSearchText("Björk & Jóga"))
+        assertEquals("official audio", normalizeSearchQueryText("Official Audio"))
+    }
+
+    @Test
     fun normalizeSearchText_isLocaleIndependent() {
         val previousLocale = Locale.getDefault()
         try {

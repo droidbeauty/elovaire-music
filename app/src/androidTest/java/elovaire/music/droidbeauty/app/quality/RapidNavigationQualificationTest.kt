@@ -41,7 +41,18 @@ class RapidNavigationQualificationTest {
         assertTrue(device.wait(Until.hasObject(By.pkg(packageName)), STARTUP_TIMEOUT_MS))
         assertCurrentPackageIsElovaire()
         acceptFirstLaunchStoragePermissionIfVisible()
-        assertTrue(device.wait(Until.hasObject(By.pkg(packageName).desc("Home")), STARTUP_TIMEOUT_MS))
+        // A previous launch without storage permission can leave setup pending.
+        val home = By.pkg(packageName).desc("Home")
+        val deadline = SystemClock.uptimeMillis() + STARTUP_TIMEOUT_MS
+        while (!device.hasObject(home) && SystemClock.uptimeMillis() < deadline) {
+            val decline = device.findObject(By.pkg(packageName).text("Not now"))
+            if (decline != null && device.hasObject(By.pkg(packageName).text("Online services"))) {
+                decline.clickActionable()
+                break
+            }
+            SystemClock.sleep(50L)
+        }
+        assertTrue(device.wait(Until.hasObject(home), (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0L)))
         assertCurrentPackageIsElovaire()
     }
 

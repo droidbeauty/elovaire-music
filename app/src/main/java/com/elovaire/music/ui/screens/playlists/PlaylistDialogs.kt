@@ -19,6 +19,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -257,9 +261,10 @@ internal fun PlaylistNameDialog(
         ),
     ) {
         val placement = rememberFoldSafePopupPlacement(maxWidth = 560.dp, centerVertically = true)
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (useFoldPlacement) Modifier.imePadding() else Modifier)
                 .then(if (useFoldPlacement) placement.containerModifier else Modifier)
                 .pointerInput(onDismiss) {
                     detectTapGestures { onDismiss() }
@@ -271,7 +276,8 @@ internal fun PlaylistNameDialog(
                 visible = visible && (!useFoldPlacement || placement.ready),
                 onExitFinished = { mounted = false },
                 modifier = (if (useFoldPlacement) placement.cardModifier else Modifier.fillMaxWidth())
-                    .offset(y = (-20).dp)
+                    .then(if (useFoldPlacement) Modifier.heightIn(max = (maxHeight - 40.dp).coerceAtLeast(0.dp)) else Modifier)
+                    .offset(y = if (useFoldPlacement) 0.dp else (-20).dp)
                     .padding(horizontal = 20.dp),
             ) {
                 DynamicBackdropSurface(
@@ -283,7 +289,8 @@ internal fun PlaylistNameDialog(
                     borderColor = blurSurfaceBorderColor(),
                 ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                    modifier = Modifier.then(if (useFoldPlacement) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     Text(
@@ -302,50 +309,68 @@ internal fun PlaylistNameDialog(
                             }
                         },
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = onDismiss) {
-                            Text(
-                                text = uiPhrase(language, UiPhrase.Cancel),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        val confirmInteractionSource = rememberElovaireInteractionSource()
-                        Surface(
-                            modifier = Modifier.elovaireActionBump(
-                                enabled = canConfirm,
-                                interactionSource = confirmInteractionSource,
-                                label = "playlist_create_confirm_bump",
-                            ),
-                            onClick = { onConfirm(name.trim()) },
-                            enabled = canConfirm,
-                            interactionSource = confirmInteractionSource,
-                            shape = RoundedCornerShape(ElovaireRadii.pill),
-                            color = if (canConfirm) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                            },
-                            contentColor = if (canConfirm) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.52f)
-                            },
-                        ) {
-                            Text(
-                                text = displayConfirmLabel,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-                    }
+                    PlaylistNameDialogActions(
+                        canConfirm = canConfirm,
+                        cancelLabel = uiPhrase(language, UiPhrase.Cancel),
+                        confirmLabel = displayConfirmLabel,
+                        onDismiss = onDismiss,
+                        onConfirm = { onConfirm(name.trim()) },
+                    )
                 }
                 }
             }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun PlaylistNameDialogActions(
+    canConfirm: Boolean,
+    cancelLabel: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onDismiss) {
+            Text(
+                text = cancelLabel,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        val confirmInteractionSource = rememberElovaireInteractionSource()
+        Surface(
+            modifier = Modifier.elovaireActionBump(
+                enabled = canConfirm,
+                interactionSource = confirmInteractionSource,
+                label = "playlist_create_confirm_bump",
+            ),
+            onClick = onConfirm,
+            enabled = canConfirm,
+            interactionSource = confirmInteractionSource,
+            shape = RoundedCornerShape(ElovaireRadii.pill),
+            color = if (canConfirm) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+            },
+            contentColor = if (canConfirm) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.52f)
+            },
+        ) {
+            Text(
+                text = confirmLabel,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }

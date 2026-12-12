@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -691,6 +693,7 @@ private fun SmartEditorChoiceRow(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun SimpleConfirmDialog(
     visible: Boolean,
     title: String,
@@ -730,7 +733,8 @@ private fun SimpleConfirmDialog(
                     color = MaterialTheme.colorScheme.surface,
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
+                        modifier = Modifier.then(if (useFoldPlacement) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                            .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text(
@@ -742,7 +746,7 @@ private fun SimpleConfirmDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {

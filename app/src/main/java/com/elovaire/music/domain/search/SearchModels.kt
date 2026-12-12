@@ -264,17 +264,23 @@ private fun normalizeSearchText(
     value: String,
     removeMetadataNoise: Boolean,
 ): String {
-    val withoutDiacritics = Normalizer.normalize(value, Normalizer.Form.NFD)
+    if (value.isEmpty()) return ""
+    val printableAscii = value.all { it in ' '..'~' }
+    val text = if (printableAscii) value else Normalizer.normalize(value, Normalizer.Form.NFD)
         .replace(SEARCH_DIACRITICS_REGEX, "")
 
-    val normalized = withoutDiacritics
-        .lowercase(Locale.ROOT)
-        .replace('&', ' ')
-        .replace(SEARCH_APOSTROPHE_REGEX, "")
-        .replace(SEARCH_PUNCTUATION_REGEX, " ")
-    return (if (removeMetadataNoise) normalized.replace(SEARCH_NOISE_REGEX, " ") else normalized)
-        .replace(SEARCH_WHITESPACE_REGEX, " ")
-        .trim()
+    val lower = text.lowercase(Locale.ROOT)
+    val normalized = if (printableAscii && lower.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }) {
+        lower
+    } else {
+        lower.replace('&', ' ')
+            .replace(SEARCH_APOSTROPHE_REGEX, "")
+            .replace(SEARCH_PUNCTUATION_REGEX, " ")
+    }
+    // Noise matching distinguishes "official audio" from "official  audio".
+    val clean = if (removeMetadataNoise) normalized.replace(SEARCH_NOISE_REGEX, " ") else normalized
+    if (printableAscii && "  " !in clean) return clean.trim()
+    return clean.replace(SEARCH_WHITESPACE_REGEX, " ").trim()
 }
 
 internal fun scoreMatch(

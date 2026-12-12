@@ -10,6 +10,34 @@ class InstrumentationTestSelectionTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun everyDeviceMustReportEveryRequestedClassOrMethod() {
+        val first = temporaryFolder.newFile("TEST-first.xml")
+        val second = temporaryFolder.newFile("TEST-second.xml")
+        val a = """<testcase classname="a.First" name="check"/>"""
+        val b = """<testcase classname="b.Second" name="run"/>"""
+        val selection = "a.First,b.Second#run"
+        first.writeText("""<testsuites tests="2"><testsuite>$a$b</testsuite></testsuites>""")
+        second.writeText("<testsuite>$a</testsuite>")
+        assertThrows(IllegalStateException::class.java) {
+            requireFreshInstrumentationResults(listOf(first, second), 0L, selection)
+        }
+        second.writeText("<testsuite>$a$b</testsuite>")
+        requireFreshInstrumentationResults(listOf(first, second), 0L, selection)
+        assertThrows(IllegalStateException::class.java) {
+            requireFreshInstrumentationResults(listOf(first), 0L, "b.Second#other")
+        }
+    }
+
+    @Test
+    fun incompleteReportCannotPassOnTheStrengthOfOneCompletedCase() {
+        val result = temporaryFolder.newFile("TEST-device.xml")
+        result.writeText("""<testsuites tests="2"><testsuite><testcase name="first"/></testsuite></testsuites>""")
+        assertThrows(IllegalStateException::class.java) {
+            requireFreshInstrumentationResults(listOf(result), 0L)
+        }
+    }
+
+    @Test
     fun instrumentationRequiresFreshCompletedTests() {
         val result = temporaryFolder.newFile("TEST-device.xml")
         result.writeText("<testsuite tests=\"0\" />")

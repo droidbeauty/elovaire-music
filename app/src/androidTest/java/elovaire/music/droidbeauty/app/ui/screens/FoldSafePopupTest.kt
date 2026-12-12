@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyReader
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyResult
@@ -81,18 +82,26 @@ class FoldSafePopupTest {
         }
         fun verify(tag: String, closeLabel: String) {
             val flat = rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue("Wide card must have a bounded width", (flat.right - flat.left).value <= 601f)
+            assertTrue("Wide card must have a bounded width", with(fixtureDensity) {
+                (flat.right - flat.left).toPx().roundToInt() <= 600.dp.roundToPx()
+            })
             rule.runOnIdle { mode.value = 1 }
-            assertTrue("Card must stay left of the book hinge", rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().right.value <= 420f)
+            assertTrue("Card must stay left of the book hinge", with(fixtureDensity) {
+                rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().right.toPx().roundToInt() <= 420.dp.roundToPx()
+            })
             rule.onNodeWithContentDescription(closeLabel).assertIsDisplayed()
             rule.mainClock.advanceTimeBy(500)
             rule.activity.cacheDir.resolve("$tag.png").outputStream().use {
                 assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
             }
             rule.runOnIdle { rtl.value = true }
-            assertTrue("RTL card must stay right of the book hinge", rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().left.value >= 430f)
+            assertTrue("RTL card must stay right of the book hinge", with(fixtureDensity) {
+                rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().left.toPx().roundToInt() >= 430.dp.roundToPx()
+            })
             rule.runOnIdle { rtl.value = false; mode.value = 2 }
-            assertTrue("Card must stay below the tabletop hinge", rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().top.value >= 410f)
+            assertTrue("Card must stay below the tabletop hinge", with(fixtureDensity) {
+                rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().top.toPx().roundToInt() >= 410.dp.roundToPx()
+            })
             rule.onNodeWithContentDescription(closeLabel).assertIsDisplayed().performClick()
             rule.runOnIdle { mode.value = 0 }
         }

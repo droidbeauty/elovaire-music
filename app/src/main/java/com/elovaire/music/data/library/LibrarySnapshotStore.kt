@@ -356,7 +356,8 @@ internal fun libraryContentRevision(
         digest.appendRevisionValue(volume.version)
         digest.appendRevisionValue(volume.generation)
     }
-    songs.forEach { song -> digest.appendLibrarySongRevision(song) }
+    val record = StringBuilder()
+    songs.forEach { song -> digest.appendLibrarySongRevision(song, record) }
 
     return digest.digest().toHexString()
 }
@@ -383,9 +384,10 @@ internal fun librarySnapshotContentRevision(
 
 internal fun librarySongsContentRevision(songs: List<Song>): String {
     val digest = MessageDigest.getInstance("SHA-256")
+    val record = StringBuilder()
     songs.map { song -> song to MediaIdentityResolver.stableKey(song) }
         .sortedBy { it.second }
-        .forEach { (song, _) -> digest.appendLibrarySongRevision(song) }
+        .forEach { (song, _) -> digest.appendLibrarySongRevision(song, record) }
     return digest.digest().toHexString()
 }
 
@@ -396,48 +398,53 @@ internal fun libraryPatchedContentRevision(
     if (patches.isEmpty()) return previousRevision
     val digest = MessageDigest.getInstance("SHA-256")
     digest.appendRevisionValue(previousRevision)
+    val record = StringBuilder()
     patches
         .sortedBy { MediaIdentityResolver.stableKey(it.after) }
         .forEach { patch ->
             digest.appendRevisionValue(MediaIdentityResolver.stableKey(patch.before))
-            digest.appendLibrarySongRevision(patch.after)
+            digest.appendLibrarySongRevision(patch.after, record)
         }
     return digest.digest().toHexString()
 }
 
-private fun MessageDigest.appendSongRevision(song: Song) {
-    appendRevisionValue(song.id)
-    appendRevisionValue(song.title)
-    appendRevisionValue(song.isExplicit)
-    appendRevisionValue(song.artist)
-    appendRevisionValue(song.albumArtist.orEmpty())
-    appendRevisionValue(song.album)
-    appendRevisionValue(song.description.orEmpty())
-    appendRevisionValue(song.releaseYear ?: 0)
-    appendRevisionValue(song.genre)
-    appendRevisionValue(song.audioFormat)
-    appendRevisionValue(song.audioQuality.orEmpty())
-    appendRevisionValue(song.fileName)
-    appendRevisionValue(song.albumId)
-    appendRevisionValue(song.durationMs)
-    appendRevisionValue(song.trackNumber)
-    appendRevisionValue(song.discNumber)
-    appendRevisionValue(song.dateAddedSeconds)
-    appendRevisionValue(song.dateModifiedSeconds ?: 0L)
-    appendRevisionValue(song.libraryPath.orEmpty())
-    appendRevisionValue(song.uri)
-    appendRevisionValue(song.artUri?.toString().orEmpty())
-    appendRevisionValue(song.metadataResolved)
-    appendRevisionValue(song.volumeNormalization?.trackGainDb)
-    appendRevisionValue(song.volumeNormalization?.albumGainDb)
-    appendRevisionValue(song.volumeNormalization?.trackPeak)
-    appendRevisionValue(song.volumeNormalization?.albumPeak)
-}
+private const val FIELD_SEPARATOR = '\u0000'
+private const val NULL_MARKER = '\u0001'
 
-private fun MessageDigest.appendLibrarySongRevision(song: Song) {
-    appendSongRevision(song)
-    appendRevisionValue(song.mediaKind)
-    appendRevisionValue(song.bookmarkMs ?: 0L)
+private fun MessageDigest.appendLibrarySongRevision(song: Song, record: StringBuilder) {
+    // Preserve the field framing while crossing into the digest provider only once per song.
+    with(record) {
+        clear()
+        append(song.id).append(FIELD_SEPARATOR)
+        append(song.title).append(FIELD_SEPARATOR)
+        append(song.isExplicit).append(FIELD_SEPARATOR)
+        append(song.artist).append(FIELD_SEPARATOR)
+        append(song.albumArtist.orEmpty()).append(FIELD_SEPARATOR)
+        append(song.album).append(FIELD_SEPARATOR)
+        append(song.description.orEmpty()).append(FIELD_SEPARATOR)
+        append(song.releaseYear ?: 0).append(FIELD_SEPARATOR)
+        append(song.genre).append(FIELD_SEPARATOR)
+        append(song.audioFormat).append(FIELD_SEPARATOR)
+        append(song.audioQuality.orEmpty()).append(FIELD_SEPARATOR)
+        append(song.fileName).append(FIELD_SEPARATOR)
+        append(song.albumId).append(FIELD_SEPARATOR)
+        append(song.durationMs).append(FIELD_SEPARATOR)
+        append(song.trackNumber).append(FIELD_SEPARATOR)
+        append(song.discNumber).append(FIELD_SEPARATOR)
+        append(song.dateAddedSeconds).append(FIELD_SEPARATOR)
+        append(song.dateModifiedSeconds ?: 0L).append(FIELD_SEPARATOR)
+        append(song.libraryPath.orEmpty()).append(FIELD_SEPARATOR)
+        append(song.uri).append(FIELD_SEPARATOR)
+        append(song.artUri?.toString().orEmpty()).append(FIELD_SEPARATOR)
+        append(song.metadataResolved).append(FIELD_SEPARATOR)
+        append(song.volumeNormalization?.trackGainDb ?: NULL_MARKER).append(FIELD_SEPARATOR)
+        append(song.volumeNormalization?.albumGainDb ?: NULL_MARKER).append(FIELD_SEPARATOR)
+        append(song.volumeNormalization?.trackPeak ?: NULL_MARKER).append(FIELD_SEPARATOR)
+        append(song.volumeNormalization?.albumPeak ?: NULL_MARKER).append(FIELD_SEPARATOR)
+        append(song.mediaKind).append(FIELD_SEPARATOR)
+        append(song.bookmarkMs ?: 0L).append(FIELD_SEPARATOR)
+    }
+    update(record.toString().toByteArray(StandardCharsets.UTF_8))
 }
 
 private fun MessageDigest.appendRevisionValue(value: Any?) {
@@ -456,34 +463,35 @@ private fun ByteArray.toHexString(): String {
     }
 }
 
-private val VALUE_SEPARATOR = byteArrayOf(0)
-private val NULL_VALUE = byteArrayOf(1)
+private val VALUE_SEPARATOR = byteArrayOf(FIELD_SEPARATOR.code.toByte())
+private val NULL_VALUE = byteArrayOf(NULL_MARKER.code.toByte())
 
 private fun JsonWriter.writeSnapshotSong(song: Song) {
+    // Omit values that decodeSnapshotSong already supplies for absent fields.
     beginObject()
     name("id").value(song.id)
     name("title").value(song.title)
-    name("isExplicit").value(song.isExplicit)
+    if (song.isExplicit) name("isExplicit").value(song.isExplicit)
     name("artist").value(song.artist)
-    name("albumArtist").value(song.albumArtist.orEmpty())
+    song.albumArtist?.let { name("albumArtist").value(it) }
     name("album").value(song.album)
-    name("description").value(song.description.orEmpty())
-    name("releaseYear").value((song.releaseYear ?: 0).toLong())
-    name("genre").value(song.genre)
+    song.description?.let { name("description").value(it) }
+    song.releaseYear?.let { name("releaseYear").value(it.toLong()) }
+    if (song.genre.isNotEmpty()) name("genre").value(song.genre)
     name("audioFormat").value(song.audioFormat)
-    name("audioQuality").value(song.audioQuality.orEmpty())
+    song.audioQuality?.let { name("audioQuality").value(it) }
     name("fileName").value(song.fileName)
     name("albumId").value(song.albumId)
     name("durationMs").value(song.durationMs)
     name("trackNumber").value(song.trackNumber.toLong())
-    name("discNumber").value(song.discNumber.toLong())
+    if (song.discNumber != 1) name("discNumber").value(song.discNumber.toLong())
     name("dateAddedSeconds").value(song.dateAddedSeconds)
-    name("dateModifiedSeconds").value(song.dateModifiedSeconds ?: 0L)
-    name("libraryPath").value(song.libraryPath.orEmpty())
+    song.dateModifiedSeconds?.let { name("dateModifiedSeconds").value(it) }
+    song.libraryPath?.let { name("libraryPath").value(it) }
     name("uri").value(song.uri.toString())
-    name("artUri").value(song.artUri?.toString().orEmpty())
-    name("metadataResolved").value(song.metadataResolved)
-    name("mediaKind").value(song.mediaKind.name)
+    song.artUri?.let { name("artUri").value(it.toString()) }
+    if (song.metadataResolved) name("metadataResolved").value(song.metadataResolved)
+    if (song.mediaKind != AudioMediaKind.Music) name("mediaKind").value(song.mediaKind.name)
     song.bookmarkMs?.let { name("bookmarkMs").value(it) }
     song.volumeNormalization?.let { normalization ->
         if (normalization.trackGainDb?.isFinite() == true || normalization.albumGainDb?.isFinite() == true ||

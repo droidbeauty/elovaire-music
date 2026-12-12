@@ -175,7 +175,13 @@ class PlayerTransitionInstrumentedTest {
         val generation = mutableLongStateOf(0L)
         var dismissals = 0
         val runtime = mutableStateOf(MotionRuntime(1f))
-        val snapshot = NowPlayingTransitionSnapshot(song.id, Rect(20f, 600f, 400f, 680f), Rect(30f, 610f, 90f, 670f))
+        val display = composeRule.activity.resources.displayMetrics
+        val bottom = display.heightPixels.toFloat() - 20f
+        val snapshot = NowPlayingTransitionSnapshot(
+            song.id,
+            Rect(20f, bottom - 80f, display.widthPixels.toFloat() - 20f, bottom),
+            Rect(30f, bottom - 70f, 90f, bottom - 10f),
+        )
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
                 MotionRuntimeProvider(runtime.value) {

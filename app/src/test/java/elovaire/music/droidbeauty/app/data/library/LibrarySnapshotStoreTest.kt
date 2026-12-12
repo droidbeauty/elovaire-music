@@ -84,6 +84,19 @@ class LibrarySnapshotStoreTest {
     }
 
     @Test
+    fun songRevisionPreservesUtf8AndNullFieldEncoding() {
+        val song = snapshotSong(id = 1L, modifiedSeconds = 10L).copy(
+            title = "Żółć 🎵",
+            volumeNormalization = VolumeNormalizationMetadata(trackGainDb = -6f),
+        )
+
+        assertEquals(
+            "95e97f38460df5ce03818ee44b370ac08257c1e50609b9a3b2dd8fc68774f7de",
+            librarySongsContentRevision(listOf(song)),
+        )
+    }
+
+    @Test
     fun librarySongsContentRevisionIsStableAndChangesWithSearchableContent() {
         val song = snapshotSong(id = 1L, modifiedSeconds = 10L)
         val otherSong = snapshotSong(id = 2L, modifiedSeconds = 20L)

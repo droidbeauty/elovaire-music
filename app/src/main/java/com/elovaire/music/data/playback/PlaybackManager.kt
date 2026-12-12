@@ -1001,7 +1001,7 @@ internal class PlaybackManager internal constructor(
             }
         }
         applyPlaybackSpeedForCurrentSong()
-        ExternalAudioStageUsage.setActivePlaybackUris(songs.map(Song::uri))
+        ExternalAudioStageUsage.setActivePlaybackSongs(songs)
         publishProgressSnapshot(force = true)
         syncRuntimeObservers()
         syncProgressUpdateLoop()
@@ -1655,7 +1655,7 @@ internal class PlaybackManager internal constructor(
         detachPlayerObservers(player)
         sessionOwner.release()
         releasePlayer(player)
-        ExternalAudioStageUsage.setActivePlaybackUris(emptyList())
+        ExternalAudioStageUsage.setActivePlaybackSongs(emptyList())
     }
 
     private fun scheduleAudioPathReevaluation(
@@ -1933,7 +1933,7 @@ internal class PlaybackManager internal constructor(
             sourcePlaylistId = null,
         )
         activeAudiobookContext = null
-        ExternalAudioStageUsage.setActivePlaybackUris(emptyList())
+        ExternalAudioStageUsage.setActivePlaybackSongs(emptyList())
         queueMetadataRefresher.reset()
         _progressState.value = playbackProgressController.clear()
         syncRuntimeObservers()
@@ -1976,7 +1976,7 @@ internal class PlaybackManager internal constructor(
     ): Boolean {
         if (nextState == currentState) return false
         _state.value = nextState
-        ExternalAudioStageUsage.setActivePlaybackUris(nextState.queue.map(Song::uri))
+        ExternalAudioStageUsage.setActivePlaybackSongs(nextState.queue)
         return true
     }
 
@@ -2522,7 +2522,7 @@ internal class PlaybackManager internal constructor(
         )
         if (nextState != _state.value) {
             _state.value = nextState
-            ExternalAudioStageUsage.setActivePlaybackUris(nextState.queue.map(Song::uri))
+            ExternalAudioStageUsage.setActivePlaybackSongs(nextState.queue)
         }
         publishProgressSnapshot()
     }
