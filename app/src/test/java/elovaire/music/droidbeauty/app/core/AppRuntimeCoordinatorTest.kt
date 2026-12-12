@@ -125,6 +125,7 @@ class AppRuntimeCoordinatorTest {
         val thrown = runCatching { coordinator.onMemoryPressure(MemoryPressure.Critical) }.exceptionOrNull()
         assertSame(actionFailure, thrown)
         assertEquals(listOf(releaseFailure), thrown?.suppressed?.toList())
+        assertEquals(AppRuntimePhase.Released, coordinator.currentPhase())
     }
 
     @Test

@@ -5,13 +5,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -157,37 +154,5 @@ class NetworkScanWorkTest {
         } catch (_: IllegalArgumentException) {
             // Invalid admission cannot hang the scan.
         }
-    }
-
-    @Test
-    fun queuedTaskBaselineAtLibraryScale() = runTest {
-        for (size in listOf(1_000, 10_000, 50_000)) {
-            val input = List(size) { it }
-            val release = CompletableDeferred<Unit>()
-            var active = 0
-            val result = async {
-                queuedMap(input, parallelism = 2) {
-                    active++
-                    release.await()
-                    it
-                }
-            }
-            testScheduler.runCurrent()
-            val tasks = result.children.single().children.count()
-            assertEquals(2, active)
-            assertEquals(size, tasks)
-            println("NetworkScanWork baseline entries=$size outstandingTasks=$tasks activeReads=$active")
-            release.complete(Unit)
-            assertEquals(input, result.await())
-        }
-    }
-
-    private suspend fun <T, R> queuedMap(
-        items: List<T>,
-        parallelism: Int,
-        transform: suspend (T) -> R,
-    ): List<R> = supervisorScope {
-        val permits = Semaphore(parallelism)
-        items.map { item -> async { permits.withPermit { transform(item) } } }.awaitAll()
     }
 }

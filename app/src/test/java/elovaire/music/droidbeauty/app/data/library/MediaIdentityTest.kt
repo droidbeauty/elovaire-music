@@ -187,7 +187,7 @@ class MediaIdentityTest {
         )
 
         val identity = MediaIdentityResolver.trackMatchIdentity(original, sizeBytes = 123L)
-        val result = MediaIdentityResolver.resolveTrackMatch(identity, listOf(moved))
+        val result = MediaIdentityResolver.prepareTrackMatcher(listOf(moved)).resolve(identity)
 
         assertEquals(TrackMatchConfidence.Strong, result.confidence)
         assertEquals(moved, result.song)
@@ -199,33 +199,11 @@ class MediaIdentityTest {
         val first = original.copy(id = 500L, uri = TestUri("content://media/external/audio/media/500"))
         val second = original.copy(id = 900L, uri = TestUri("content://media/external/audio/media/900"))
 
-        val result = MediaIdentityResolver.resolveTrackMatch(
-            MediaIdentityResolver.trackMatchIdentity(original),
-            listOf(first, second),
-        )
+        val result = MediaIdentityResolver.prepareTrackMatcher(listOf(first, second))
+            .resolve(MediaIdentityResolver.trackMatchIdentity(original))
 
         assertEquals(TrackMatchConfidence.Ambiguous, result.confidence)
         assertTrue(result.song == null)
-    }
-
-    @Test
-    fun preparedTrackMatcherPreservesSingleLookupResults() {
-        val original = song(10L)
-        val moved = original.copy(id = 500L, uri = TestUri("content://media/external/audio/media/500"))
-        val duplicate = original.copy(id = 900L, uri = TestUri("content://media/external/audio/media/900"))
-        val candidates = listOf(moved, duplicate)
-        val matcher = MediaIdentityResolver.prepareTrackMatcher(candidates)
-        val identities = listOf(
-            MediaIdentityResolver.trackMatchIdentity(original),
-            MediaIdentityResolver.trackMatchIdentity(original).copy(version = 99),
-        )
-
-        identities.forEach { identity ->
-            assertEquals(
-                MediaIdentityResolver.resolveTrackMatch(identity, candidates),
-                matcher.resolve(identity),
-            )
-        }
     }
 
     @Test

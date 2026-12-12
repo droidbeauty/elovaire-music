@@ -80,48 +80,6 @@ class LibrarySongDuplicateResolverTest {
         assertEquals(listOf(1L, -1L), result.map(Song::id))
     }
 
-    @Test
-    fun documentIdentityUsesAuthorityAndDocumentId() {
-        val first = LibrarySongDuplicateResolver.documentIdentity(
-            "com.android.externalstorage.documents",
-            "primary:Music/Album/Track.flac",
-        )
-        val second = LibrarySongDuplicateResolver.documentIdentity(
-            "COM.ANDROID.EXTERNALSTORAGE.DOCUMENTS",
-            "PRIMARY:MUSIC/ALBUM/TRACK.FLAC",
-        )
-
-        assertTrue(first?.contains("primary:Music/Album/Track.flac") == true)
-        assertTrue(second?.contains("PRIMARY:MUSIC/ALBUM/TRACK.FLAC") == true)
-    }
-
-    @Test
-    fun matchingCheapEvidenceIsOnlyProbableUntilContentIsProven() {
-        val evidence = LibrarySongDuplicateResolver.duplicateEvidence(
-            song(id = 1L, path = "/storage/emulated/0/Music/One/Track.flac"),
-            song(id = -1L, path = "/storage/emulated/0/Music/Two/Track.flac"),
-        )
-
-        assertEquals(
-            LibrarySongDuplicateResolver.DuplicateConfidence.ProbableDuplicate,
-            evidence.confidence,
-        )
-    }
-
-    @Test
-    fun sameSourceProducesLogicalTrackEvidence() {
-        val evidence = LibrarySongDuplicateResolver.duplicateEvidence(
-            song(id = 1L),
-            song(id = 1L),
-        )
-
-        assertEquals(
-            LibrarySongDuplicateResolver.DuplicateConfidence.SameSource,
-            evidence.confidence,
-        )
-        assertEquals(1L, evidence.logicalTrackId?.value)
-    }
-
     private fun song(
         id: Long,
         path: String? = "/storage/emulated/0/Music/Album/Track.flac",

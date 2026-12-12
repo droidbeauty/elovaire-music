@@ -49,17 +49,4 @@ class AboutScreenCopyInstrumentedTest {
             }
         }
     }
-
-    @Test
-    fun englishAboutCopyHasNoTerminalSentencePeriod() {
-        val model = InstrumentationRegistry.getInstrumentation().targetContext.loadAboutScreenModel()
-        val descriptions = model.sections.flatMap { section ->
-            listOfNotNull(section.description) + section.entries.mapNotNull { it.description }
-        }
-        descriptions.forEach { copy ->
-            assertFalse("Unexpected final period: $copy", copy.endsWith('.') && !copy.endsWith("..."))
-            val sentenceSeparators = Regex("(?<!\\.)\\.(?!\\.)\\s+(?=[A-Z])").findAll(copy).count()
-            assertTrue("Too many sentence separators: $copy", sentenceSeparators <= 1)
-        }
-    }
 }

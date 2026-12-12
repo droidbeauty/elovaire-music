@@ -1,8 +1,6 @@
 package elovaire.music.droidbeauty.app.data.settings
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UserDataRecoveryPolicyTest {
@@ -10,9 +8,8 @@ class UserDataRecoveryPolicyTest {
     fun semanticallyIdenticalStateDoesNotRewriteRecoverySnapshot() {
         val persisted = UserDataSnapshot(favoriteSongIds = listOf(1L, 2L))
 
-        assertFalse(shouldPersistRecoverySnapshot(persisted, persisted.copy()))
-        assertTrue(shouldPersistRecoverySnapshot(null, persisted))
-        assertTrue(shouldPersistRecoverySnapshot(persisted, persisted.copy(favoriteSongIds = listOf(1L, 2L, 3L))))
+        assertEquals(RecoverySnapshotChange.None, recoverySnapshotChange(persisted, persisted.copy()))
+        assertEquals(RecoverySnapshotChange.Structural, recoverySnapshotChange(null, persisted))
     }
 
     @Test

@@ -22,6 +22,9 @@ class BundledChangelogCopyTest {
             (0 until nodes.length).map { nodes.item(it).textContent.trim() }
         }
         assertTrue("Bundled changelog is empty", entries.isNotEmpty())
+        AppLanguage.entries.forEach { language ->
+            assertEquals("Unrecognized release note", localizedChangelogItem("Unrecognized release note", language))
+        }
         entries.forEach { entry ->
             assertFalse("Unexpected final period: $entry", entry.endsWith('.') && !entry.endsWith("..."))
             assertTrue(

@@ -251,18 +251,20 @@ class LibraryRefreshRequestsTest {
 
     @Test
     fun perVolumeGenerationFloorsRemainTargeted() {
-        val merged = LibraryRefreshRequest(
-            mediaStoreGenerationFloors = mapOf("external" to 10L),
-        ).mergedWith(
+        val first = LibraryRefreshRequest(mediaStoreGenerationFloors = mapOf("external" to 20L, "card" to 7L))
+        val merged = first.mergedWith(
             LibraryRefreshRequest(
-                mediaStoreGenerationFloors = mapOf("external_secondary" to 4L),
+                mediaStoreGenerationFloors = mapOf("external" to 10L, "external_secondary" to 4L),
             ),
         )
 
         assertEquals(
-            mapOf("external" to 10L, "external_secondary" to 4L),
+            mapOf("external" to 10L, "external_secondary" to 4L, "card" to 7L),
             merged.mediaStoreGenerationFloors,
         )
+        val full = first.mergedWith(LibraryRefreshRequest())
+        assertNull(full.mediaStoreGenerationFloor)
+        assertTrue(full.mediaStoreGenerationFloors.isEmpty())
     }
 
     @Test

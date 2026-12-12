@@ -18,8 +18,6 @@ class MotionTransitionsTest {
         assertSame(transitions.popupCardExit(), transitions.popupCardExit())
         assertSame(transitions.inlineActionEnter(), transitions.inlineActionEnter())
         assertSame(transitions.inlineActionExit(), transitions.inlineActionExit())
-        assertSame(transitions.bannerEnter(), transitions.bannerEnter())
-        assertSame(transitions.bannerExit(), transitions.bannerExit())
         assertSame(transitions.bottomBarEnter(), transitions.bottomBarEnter())
         assertSame(transitions.bottomBarExit(), transitions.bottomBarExit())
         assertSame(transitions.verticalRevealEnter(), transitions.verticalRevealEnter())
@@ -27,9 +25,7 @@ class MotionTransitionsTest {
         assertSame(transitions.contextMenuEnter(), transitions.contextMenuEnter())
         assertSame(transitions.contextMenuExit(), transitions.contextMenuExit())
         assertSame(transitions.titleSwapTransform(), transitions.titleSwapTransform())
-        assertSame(transitions.topBarNavigationTransform(), transitions.topBarNavigationTransform())
         assertSame(transitions.topBarActionSwapTransform(), transitions.topBarActionSwapTransform())
-        assertSame(transitions.sharedTopBarTransform(), transitions.sharedTopBarTransform())
     }
 
     @Test

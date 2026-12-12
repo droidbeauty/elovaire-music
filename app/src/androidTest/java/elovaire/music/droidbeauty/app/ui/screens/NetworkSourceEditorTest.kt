@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -404,7 +405,8 @@ class NetworkSourceEditorTest {
         rule.onNodeWithText("Music").assertIsDisplayed()
         rule.onNodeWithTag("network_source_continue").performClick()
         rule.onNodeWithTag("network_source_password").performTextInput("secret")
-        rule.onNodeWithTag("network_source_confirm").performClick()
+        rule.onNodeWithTag("network_source_password").performImeAction()
+        rule.onNodeWithTag("network_source_confirm").assertIsDisplayed().assertIsEnabled().performClick()
         rule.runOnIdle {
             assertEquals(NetworkLibraryProtocol.Smb, saved?.protocol)
             assertEquals("nas.example", saved?.server)

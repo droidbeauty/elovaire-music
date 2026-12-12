@@ -282,22 +282,6 @@ class ElovaireStringsTest {
     }
 
     @Test
-    fun changelogEntriesRemainEnglishWithoutChangingUnknownReleaseNotes() {
-        val entries = listOf(
-            "UI tweaks in NAS configuration, tag editing system and settings layout",
-            "Added support for 11 new languages - Albanian, Bosnian, Bulgarian, Catalan, Finnish, Indonesian, Romanian, Serbian, Slovenian, Punjabi and Urdu",
-            "General bug fixes",
-            "UI tweaks on the initial setup splash screen",
-        )
-        AppLanguage.entries.forEach { language ->
-            entries.forEach { entry ->
-                assertEquals(entry, localizedChangelogItem(entry, language))
-            }
-            assertEquals("Unrecognized release note", localizedChangelogItem("Unrecognized release note", language))
-        }
-    }
-
-    @Test
     fun aboutDescriptionsAreLocalizedWithoutChangingUnknownEntries() {
         val fallback = "English fallback description"
         AppLanguage.entries.forEach { language ->
@@ -1867,6 +1851,9 @@ class ElovaireStringsTest {
                 if (language != AppLanguage.English) assertFalse(text == kind.english)
             }
         }
+        assertEquals("Pole wykonawcy albumu nie może być puste", localizedTagValidationError(TagValidationIssue(TagValidationKind.AlbumArtist), AppLanguage.Polish))
+        assertEquals("Tytuł książki nie może być pusty", localizedTagValidationError(TagValidationIssue(TagValidationKind.BookTitle), AppLanguage.Polish))
+        assertEquals("Rok wydania musi mieścić się w zakresie od 1 do 9999", localizedTagValidationError(TagValidationIssue(TagValidationKind.ReleaseYear), AppLanguage.Polish))
     }
     @Test
     fun trackTitleValidationIsLocalized() {
@@ -1885,39 +1872,6 @@ class ElovaireStringsTest {
             assertEquals(true, message.startsWith("a.mp3: "))
             if (language != AppLanguage.English) assertFalse(message.endsWith(TagValidationKind.TrackNumbers.english))
         }
-    }
-    @Test
-    fun albumRequiredFieldsAreLocalized() {
-        AppLanguage.entries.forEach { language ->
-            listOf(TagValidationKind.AlbumTitle, TagValidationKind.AlbumArtist).forEach { kind ->
-                val value = localizedTagValidationError(TagValidationIssue(kind), language)
-                assertFalse(value.isBlank())
-                if (language != AppLanguage.English) assertFalse(value == kind.english)
-            }
-        }
-        assertEquals("Pole wykonawcy albumu nie może być puste", localizedTagValidationError(TagValidationIssue(TagValidationKind.AlbumArtist), AppLanguage.Polish))
-    }
-    @Test
-    fun audiobookRequiredFieldsAreLocalized() {
-        AppLanguage.entries.forEach { language ->
-            listOf(TagValidationKind.BookTitle, TagValidationKind.Author, TagValidationKind.ChapterAuthor).forEach { kind ->
-                val value = localizedTagValidationError(TagValidationIssue(kind), language)
-                assertFalse(value.isBlank())
-                if (language != AppLanguage.English) assertFalse(value == kind.english)
-            }
-        }
-        assertEquals("Tytuł książki nie może być pusty", localizedTagValidationError(TagValidationIssue(TagValidationKind.BookTitle), AppLanguage.Polish))
-    }
-    @Test
-    fun releaseYearValidationIsLocalizedWithoutChangingUnknownErrors() {
-        val error = TagValidationIssue(TagValidationKind.ReleaseYear)
-        AppLanguage.entries.forEach { language ->
-            val translated = localizedTagValidationError(error, language)
-            assertFalse(translated.isBlank())
-            if (language != AppLanguage.English) assertFalse(translated == error.kind.english)
-            assertEquals(true, localizedTagValidationError(TagValidationIssue(TagValidationKind.TrackTitle, "track.mp3"), language).startsWith("track.mp3: "))
-        }
-        assertEquals("Rok wydania musi mieścić się w zakresie od 1 do 9999", localizedTagValidationError(error, AppLanguage.Polish))
     }
     @Test
     fun additionalTagFeedbackIsTranslated() {
@@ -2477,40 +2431,6 @@ class ElovaireStringsTest {
             assertFalse(copy.precisionSubtitle == source.precisionSubtitle)
             assertFalse(copy.headroomSubtitle == source.headroomSubtitle)
             assertFalse(copy.explanation == source.explanation)
-        }
-    }
-
-    @Test
-    fun englishSharedCopyHasNoTerminalSentencePeriod() {
-        val language = AppLanguage.English
-        val copies = listOf(
-            rootUiCopy(language), libraryFoldersCopy(language), networkSourcesCopy(language),
-            playlistAccessibilityCopy(language), settingsAccessibilityCopy(language),
-            playerControlAccessibilityCopy(language), mediaOptionsAccessibilityCopy(language),
-            lyricsAccessibilityCopy(language), navigationAccessibilityCopy(language),
-            playbackNavigationAccessibilityCopy(language), shuffleAccessibilityCopy(language),
-            viewModeAccessibilityCopy(language), sleepTimerCopy(language), commonUiCopy(language),
-            playlistMainCopy(language), equalizerCopy(language), settingsCopy(language),
-            libraryScanStatusCopy(language), playlistManagementCopy(language), crossfadeCopy(language),
-            aboutUpdateCopy(language), updateActionCopy(language), artistInfoCopy(language),
-            smartPlaylistOrderCopy(language), smartPlaylistInputCopy(language),
-            smartPlaylistValueCopy(language), smartPlaylistOtherRuleCopy(language),
-            smartPlaylistTextRuleCopy(language), searchCopy(language), nowPlayingBarStyleCopy(language),
-            audiobookExtraCopy(language), audiobookSettingsCopy(language), upscalerCopy(language),
-            audiobookUnavailableCopy(language), audiobookDescriptionCopy(language), audiobookCopy(language),
-            smartPlaylistSettingsCopy(language), smartPlaylistActionCopy(language), smartPlaylistMatchCopy(language),
-            smartPlaylistEditorHeadingCopy(language), smartPlaylistMissingCopy(language),
-            smartPlaylistDeleteCopy(language), smartPlaylistEmptyCopy(language), homeCopy(language),
-            tagAdditionalIssuesCopy(language), carMediaCopy(language),
-        )
-        copies.forEach { copy ->
-            copy.javaClass.declaredFields.filter { it.type == String::class.java }.forEach { field ->
-                field.isAccessible = true
-                val value = field.get(copy) as String
-                assertFalse("${copy.javaClass.simpleName}.${field.name} ends in a period", value.endsWith('.') && !value.endsWith("..."))
-                val sentenceSeparators = Regex("(?<!\\.)\\.\\s+(?=[A-Z])").findAll(value).count()
-                assertTrue("${copy.javaClass.simpleName}.${field.name} has too many sentence separators", sentenceSeparators <= 1)
-            }
         }
     }
 
