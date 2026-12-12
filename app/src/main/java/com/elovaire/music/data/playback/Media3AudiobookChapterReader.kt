@@ -23,7 +23,12 @@ import elovaire.music.droidbeauty.app.core.backend.BackendEvent
 import elovaire.music.droidbeauty.app.core.backend.BackendEventSink
 import elovaire.music.droidbeauty.app.core.backend.LogcatBackendEventSink
 import elovaire.music.droidbeauty.app.core.backend.emitLazy
+import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
@@ -36,57 +41,144 @@ import kotlin.math.min
 internal interface AudiobookChapterReader {
     suspend fun chapters(song: Song): List<AudiobookChapter>
 
+    suspend fun expandedParts(parts: List<AudiobookPart>): List<AudiobookPart> = expandParts(parts)
+
     fun onMemoryPressure(pressure: MemoryPressure) = Unit
 }
+
+private suspend fun AudiobookChapterReader.expandParts(parts: List<AudiobookPart>): List<AudiobookPart> {
+    return buildList {
+        parts.forEach { part ->
+            val chapters = chapters(part.song)
+            if (chapters.isEmpty()) {
+                add(part)
+            } else {
+                chapters.forEach { chapter ->
+                    add(
+                        AudiobookPart(
+                            song = part.song,
+                            number = size + 1,
+                            titleOverride = chapter.title,
+                            startMs = chapter.startMs,
+                            endMs = chapter.endMs,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal data class ChapterAccess(
+    val source: Long,
+    val credentials: Long,
+    val network: Long,
+    val permitted: Boolean,
+)
 
 @UnstableApi
 internal class Media3AudiobookChapterReader(
     private val dataSourceFactory: DataSource.Factory,
     private val extractorsFactory: ExtractorsFactory = DefaultExtractorsFactory(),
     private val backendEventSink: BackendEventSink = LogcatBackendEventSink,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+    private val access: (Song) -> ChapterAccess? = { null },
 ) : AudiobookChapterReader {
     private val cache = object : LinkedHashMap<ChapterCacheKey, List<AudiobookChapter>>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ChapterCacheKey, List<AudiobookChapter>>): Boolean =
             size > CACHE_SIZE
     }
 
+    private class Pending(val task: Deferred<List<AudiobookChapter>>, var waiters: Int = 0)
+    private val pending = mutableMapOf<ChapterCacheKey, Pending>()
+    private var expansion: Expansion? = null
+    private var generation = 0L
+
+    private class Expansion(
+        val parts: List<AudiobookPart>,
+        val keys: List<ChapterCacheKey>,
+        val rows: List<AudiobookPart>,
+    )
+
     override fun onMemoryPressure(pressure: MemoryPressure) {
         if (pressure == MemoryPressure.Normal) return
-        synchronized(cache) { cache.clear() }
+        synchronized(cache) {
+            generation++
+            cache.clear()
+            expansion = null
+        }
+    }
+
+    private fun key(song: Song) = ChapterCacheKey(song.uri.toString(), song.durationMs, song.dateModifiedSeconds, access(song))
+
+    override suspend fun expandedParts(parts: List<AudiobookPart>): List<AudiobookPart> = withContext(Dispatchers.IO) {
+        val keys = parts.map { key(it.song) }
+        val previous = synchronized(cache) { expansion }
+        if (previous?.parts == parts && previous.keys == keys) return@withContext previous.rows
+        val rows = expandParts(parts)
+        coroutineContext.ensureActive()
+        if (parts.indices.any { keys[it] != key(parts[it].song) }) return@withContext parts
+        synchronized(cache) {
+            if (keys.size <= CACHE_SIZE && rows.size <= MAX_CACHED_ROWS && keys.all(cache::containsKey)) {
+                expansion = Expansion(parts, keys, rows)
+            }
+        }
+        rows
     }
 
     override suspend fun chapters(song: Song): List<AudiobookChapter> = withContext(Dispatchers.IO) {
-        val cacheKey = ChapterCacheKey(song.uri.toString(), song.durationMs, song.dateModifiedSeconds)
-        synchronized(cache) { cache[cacheKey]?.let {
-            recordDiagnostics(result = "cache_hit", chapterCount = it.size)
-            return@withContext it
-        } }
+        val cacheKey = key(song)
+        val shared = synchronized(cache) {
+            cache[cacheKey]?.let {
+                recordDiagnostics(result = "cache_hit", chapterCount = it.size)
+                return@withContext it
+            }
+            pending.getOrPut(cacheKey) {
+                val revision = generation
+                Pending(scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                    readChapters(song, cacheKey, revision)
+                })
+            }.also { it.waiters++ }
+        }
+        try {
+            val result = shared.task.await()
+            if (key(song) == cacheKey) result else emptyList()
+        } finally {
+            val cancel = synchronized(cache) {
+                shared.waiters--
+                if (shared.waiters == 0 || shared.task.isCompleted) pending.remove(cacheKey, shared)
+                shared.waiters == 0 && !shared.task.isCompleted
+            }
+            if (cancel) shared.task.cancel()
+        }
+    }
+
+    private suspend fun readChapters(song: Song, cacheKey: ChapterCacheKey, revision: Long): List<AudiobookChapter> {
         var dataSource: DataSource? = null
-        var extractor: Extractor? = null
+        var extractors = emptyArray<Extractor>()
         var cacheResult = false
         var sniffFailed = false
         var result = emptyList<AudiobookChapter>()
-        try {
+        return try {
             dataSource = dataSourceFactory.createDataSource()
             val totalLength = dataSource.open(DataSpec(song.uri))
             var input = DefaultExtractorInput(dataSource, 0L, totalLength)
-            val selectedExtractor = extractorsFactory
-                .createExtractors(song.uri, dataSource.responseHeaders)
-                .firstOrNull { candidate ->
-                    input.resetPeekPosition()
-                    try {
-                        candidate.sniff(input)
-                    } catch (_: IOException) {
-                        sniffFailed = true
-                        false
-                    }
+            extractors = extractorsFactory.createExtractors(song.uri, dataSource.responseHeaders)
+            val selectedExtractor = extractors.firstOrNull { candidate ->
+                coroutineContext.ensureActive()
+                input.resetPeekPosition()
+                try {
+                    candidate.sniff(input)
+                } catch (_: IOException) {
+                    sniffFailed = true
+                    false
                 }
-                ?: run {
-                    cacheResult = !sniffFailed
-                    recordDiagnostics(result = "no_chapters", chapterCount = 0)
-                    return@withContext emptyList()
-                }
-            extractor = selectedExtractor
+            }
+            ?: run {
+                cacheResult = !sniffFailed
+                recordDiagnostics(result = "no_chapters", chapterCount = 0)
+                return emptyList()
+            }
             input.resetPeekPosition()
             val output = ChapterExtractorOutput()
             selectedExtractor.init(output)
@@ -110,7 +202,7 @@ internal class Media3AudiobookChapterReader(
             }
             if (!output.audioFormatCaptured && probeIterations >= MAX_PROBE_ITERATIONS) {
                 recordDiagnostics(result = "budget_exhausted", chapterCount = 0, errorType = "ProbeBudget")
-                return@withContext emptyList()
+                return emptyList()
             }
             result = output.chapters(song.durationMs)
             cacheResult = true
@@ -125,10 +217,16 @@ internal class Media3AudiobookChapterReader(
             recordDiagnostics(result = "runtime_failure", chapterCount = 0, errorType = "RuntimeException")
             emptyList()
         } finally {
-            releaseExtractor(extractor)
+            extractors.forEach(::releaseExtractor)
             closeDataSource(dataSource)
-            if (cacheResult) {
-                synchronized(cache) { cache[cacheKey] = result }
+            if (cacheResult && cacheKey.access?.permitted != false && key(song) == cacheKey) {
+                val context = coroutineContext
+                synchronized(cache) {
+                    context.ensureActive()
+                    if (revision == generation && pending[cacheKey]?.task === context[kotlinx.coroutines.Job]) {
+                        cache[cacheKey] = result
+                    }
+                }
             }
         }
     }
@@ -170,8 +268,10 @@ internal class Media3AudiobookChapterReader(
             val uri: String,
             val durationMs: Long,
             val dateModifiedSeconds: Long?,
+            val access: ChapterAccess?,
         )
 
+        const val MAX_CACHED_ROWS = 4096
         const val CACHE_SIZE = 64
         const val MAX_PROBE_ITERATIONS = 20_000
     }

@@ -1,6 +1,8 @@
 package elovaire.music.droidbeauty.app.data.playback.library
 
 import android.net.Uri
+import elovaire.music.droidbeauty.app.ElovaireApp
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.test.core.app.ApplicationProvider
@@ -35,6 +37,8 @@ class MediaLibrarySessionCommandTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val integrity = (context.applicationContext as ElovaireApp).integrityCoordinator
+        assertEquals(IntegrityDecision.Allowed, runBlocking { integrity.ensureEvaluated() })
         val song = testSong()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             playbackManager = PlaybackManager(context, scope)
@@ -42,7 +46,7 @@ class MediaLibrarySessionCommandTest {
                 ElovaireMediaLibrarySessionCallback(
                     catalog = TestMediaCatalog(EmptyBrowser, FixedCommandResolver(song)),
                     playback = PlaybackManagerMediaPlaybackPort(playbackManager),
-                    accessGeneration = { 0L },
+                    accessGeneration = integrity::accessGeneration,
                 ),
             )
         }
@@ -54,8 +58,8 @@ class MediaLibrarySessionCommandTest {
     @After
     fun tearDown() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            controller.release()
-            playbackManager.release()
+            if (::controller.isInitialized) controller.release()
+            if (::playbackManager.isInitialized) playbackManager.release()
         }
         scope.cancel()
     }
@@ -166,6 +170,8 @@ private object EmptyBrowser : MediaLibraryBrowser {
     override fun childrenOf(id: ElovaireMediaId) = emptyList<MediaItem>()
     override fun item(mediaId: String): MediaItem? = null
     override fun search(query: String, limit: Int) = emptyList<MediaItem>()
+    override fun rankedSearch(query: String, scope: BrowserSearchScope?) =
+        RankedSearch(emptyList(), isCurrent = { true }) { null }
 }
 
 private class FixedCommandResolver(song: Song) : MediaLibraryCommandResolver {

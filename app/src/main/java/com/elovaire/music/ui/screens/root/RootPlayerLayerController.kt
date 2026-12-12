@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 
 internal class RootPlayerLayerController(
@@ -14,7 +15,7 @@ internal class RootPlayerLayerController(
     private val setStateName: (String) -> Unit,
     transitionSnapshot: NowPlayingTransitionSnapshot?,
     private val setTransitionSnapshot: (NowPlayingTransitionSnapshot?) -> Unit,
-    private val currentSongPresent: Boolean,
+    val currentSongPresent: Boolean,
     transitionGeneration: Long = 0L,
     private val setTransitionGeneration: (Long) -> Unit = {},
 ) {
@@ -83,13 +84,19 @@ internal class RootPlayerLayerController(
     }
 }
 
+// The outgoing transition and its completion callback do not survive recreation.
+private val PlayerLayerSaver = Saver<String, String>(
+    save = { it },
+    restore = { if (it == PlayerLayerState.ReturningToCompact.name) PlayerLayerState.Compact.name else it },
+)
+
 @Composable
 internal fun rememberRootPlayerLayerController(
     currentSongId: Long?,
     currentSongPresent: Boolean,
 ): RootPlayerLayerController {
     var transitionSnapshot by remember { mutableStateOf<NowPlayingTransitionSnapshot?>(null) }
-    var stateName by rememberSaveable { mutableStateOf(PlayerLayerState.Compact.name) }
+    var stateName by rememberSaveable(stateSaver = PlayerLayerSaver) { mutableStateOf(PlayerLayerState.Compact.name) }
     var transitionGeneration by rememberSaveable { mutableLongStateOf(0L) }
     val controller = RootPlayerLayerController(
         stateName = stateName,

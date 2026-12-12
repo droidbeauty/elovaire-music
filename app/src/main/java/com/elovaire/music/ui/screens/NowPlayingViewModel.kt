@@ -171,6 +171,8 @@ internal class NowPlayingViewModel(
         .distinctUntilChanged { previous, current ->
             previous.visible == current.visible &&
                 previous.identityKey == current.identityKey &&
+                previous.song?.uri == current.song?.uri &&
+                previous.song?.dateModifiedSeconds == current.song?.dateModifiedSeconds &&
                 previous.manualUiState == current.manualUiState
         }
         .flatMapLatest { request ->
@@ -188,29 +190,7 @@ internal class NowPlayingViewModel(
 
                 emit(LyricsUiState.Loading)
                 val songKey = requireNotNull(request.identityKey)
-                lyricsReader.localLyrics(request.song)?.let { local ->
-                    val localState = local.toUiState(songKey)
-                    if (localState is LyricsUiState.Ready) {
-                        emit(localState)
-                        logLyrics("local state=${localState::class.simpleName}")
-                        return@flow
-                    }
-                }
-
-                lyricsReader.cachedLyrics(request.song, includeNotFound = false)?.let { cached ->
-                    val cachedState = cached.toUiState(songKey)
-                    if (cachedState is LyricsUiState.Ready) {
-                        emit(cachedState)
-                        logLyrics("cache state=${cachedState::class.simpleName}")
-                        return@flow
-                    }
-                }
-
-                lyricsReader.lyricsForSong(request.song).collect { fetchedResult ->
-                    val state = fetchedResult.toUiState(songKey)
-                    logLyrics("local state=${state::class.simpleName}")
-                    emit(state)
-                }
+                emit(lyricsReader.lyricsForSong(request.song).toUiState(songKey))
             }
         }
         .distinctUntilChanged()

@@ -56,7 +56,20 @@ internal fun ElovaireRootReadyHost(
         uiRuntime = uiRuntime,
     )
 
+    val previous = composition.navController.previousBackStackEntry
+    val origin = previous?.destination?.route
+    val supportsBookPanes = when (currentRoute) {
+        in PairedSettingsRoutes -> origin == SETTINGS_ROUTE
+        RootRouteRegistry.AUDIOBOOK -> true
+        RootRouteRegistry.PLAYLIST -> origin == PLAYLISTS_ROUTE || origin == SEARCH_ROUTE
+        RootRouteRegistry.SMART_PLAYLIST -> origin == PLAYLISTS_ROUTE
+        RootRouteRegistry.ALBUM, RootRouteRegistry.ARTIST -> origin == SEARCH_ROUTE ||
+            (origin == RootRouteRegistry.LIBRARY_COLLECTION && previous?.libraryCollectionKindArg() ==
+                if (currentRoute == RootRouteRegistry.ALBUM) LibraryCollectionKind.Albums else LibraryCollectionKind.Artists)
+        else -> false
+    }
     ElovaireRootShell(
+        supportsBookPanes = supportsBookPanes,
         overscrollFactory = uiRuntime.shellInputs.overscrollFactory,
         songMenuActions = actionRuntime.songMenuActions,
         chromeHazeState = uiRuntime.shellInputs.chromeHazeState,

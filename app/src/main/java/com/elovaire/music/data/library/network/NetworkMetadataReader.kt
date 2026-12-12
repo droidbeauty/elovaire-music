@@ -30,6 +30,8 @@ import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 @Suppress("TooGenericExceptionCaught")
 internal class NetworkMetadataReader(
@@ -53,6 +55,15 @@ internal class NetworkMetadataReader(
             domain = MediaFailureDomain.Metadata,
         )
         if (failureRegistry.shouldSuppress(failureKey, force)) return null
+        return stagingSlots.withPermit { readAdmitted(source, entry, failureKey, size) }
+    }
+
+    private suspend fun readAdmitted(
+        source: NetworkLibrarySource,
+        entry: NetworkFileEntry,
+        failureKey: MediaFailureKey,
+        size: Long?,
+    ): NetworkMetadataReadResult? {
         val metadataResource = resourceTracker.acquire(BackendResourceKind.ActiveMetadataRead)
         return try {
             cleanStaleMetadataCopies(cacheDir)
@@ -60,65 +71,44 @@ internal class NetworkMetadataReader(
             val usable = availableSpace(cacheDir)
             val copyLimit = (usable - reserve).coerceAtLeast(0L)
             val windowLimit = maxOf(copyLimit, (usable - MINIMUM_WINDOW_FREE_BYTES).coerceIn(0L, MAX_WINDOW_BYTES))
-            if (copyLimit > 0L && (size == null || size <= copyLimit)) {
+            val canStage = copyLimit > 0L && (size == null || size <= copyLimit)
+            val extension = entry.path.substringAfterLast('.', "").lowercase()
+            val preferWindow = source.protocol == NetworkLibraryProtocol.WebDav &&
+                size != null && size >= 1024L * 1024L && entry.etag?.startsWith('"') == true &&
+                extension in setOf("flac", "m4a", "m4b", "mp4", "ogg", "oga", "wav")
+            if (canStage && !preferWindow) {
                 return readStaged(source, entry, size, copyLimit, reserve).also { failureRegistry.recordSuccess(failureKey) }
             }
             if (size == null) {
                 failureRegistry.recordFailure(failureKey, MediaFailureCategory.Resource)
                 return null
             }
-            val platform = try {
-                retrieverAdmission.withPermit {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(RangeMediaDataSource(registry, source, entry, size))
-                        NetworkMetadataReadResult(
-                            succeeded = false,
-                            durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                                ?.toLongOrNull()
-                                ?.takeIf { it > 0L },
-                            title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
-                            artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-                            albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
-                            album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-                            releaseYear = platformMetadataYear(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)) {
-                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
-                            },
-                            genre = platformMetadataGenre(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)),
-                            trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-                                ?.let(::platformMetadataNumber),
-                            discNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
-                                ?.let(::platformMetadataNumber),
-                        )
-                    } finally {
-                        retriever.release()
-                    }
+            val context = currentCoroutineContext()
+            val ranges = RangeMediaDataSource(
+                registry, source, entry, size,
+                maxReadBytes = if (preferWindow) minOf(size / 2, MAX_WINDOW_BYTES) else MAX_WINDOW_BYTES + 2L * 1024 * 1024,
+                validateMetadata = preferWindow,
+                isCurrent = { context.ensureActive(); true },
+            )
+            val embedded = readTags(ranges, extension, size, windowLimit, canStage, preferWindow)
+            val platform = if (canStage && embedded == null) null else readPlatform(ranges, failureKey, canStage, preferWindow)
+            context.ensureActive()
+            ranges.checkRevision()
+            if (canStage) {
+                val result = if (platform?.durationMs != null && embedded != null) {
+                    val tags = CanonicalMetadataResolver.resolve(
+                        embedded = embedded.toMetadataSourceValues(), platform = platform.toMetadataSourceValues(),
+                    )
+                    canonicalResult(platform.durationMs, EmbeddedTagMetadata(
+                        title = tags.title, artist = tags.artist, albumArtist = tags.albumArtist, album = tags.album,
+                        description = tags.description, releaseYear = tags.releaseYear, genre = tags.genre,
+                        trackNumber = tags.trackNumber, discNumber = tags.discNumber, volumeNormalization = tags.volumeNormalization,
+                    ))
+                } else {
+                    readStaged(source, entry, size, copyLimit, reserve)
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: IOException) {
-                failureRegistry.recordFailure(failureKey, MediaFailureCategory.TransientIo)
-                null
-            } catch (failure: IllegalArgumentException) {
-                failureRegistry.recordFailure(failureKey, mediaFailureCategory(failure))
-                null
-            } catch (failure: IllegalStateException) {
-                failureRegistry.recordFailure(failureKey, mediaFailureCategory(failure))
-                null
-            }
-            val embedded = try {
-                when {
-                    entry.path.endsWith(".mp3", ignoreCase = true) -> readWindowedMp3(source, entry, size, windowLimit)
-                    entry.path.endsWith(".flac", ignoreCase = true) -> readWindowedFlac(source, entry, size, windowLimit)
-                    entry.path.endsWith(".wav", ignoreCase = true) -> readWindowedWav(source, entry, size, windowLimit)
-                    entry.path.substringAfterLast('.', "").lowercase() in setOf("ogg", "oga") ->
-                        readWindowedOgg(source, entry, size, windowLimit)
-                    entry.path.substringAfterLast('.', "").lowercase() in setOf("m4a", "m4b", "mp4") ->
-                        readWindowedMp4(source, entry, size, windowLimit)
-                    else -> null
-                }
-            } catch (_: IOException) {
-                null
+                failureRegistry.recordSuccess(failureKey)
+                return result
             }
             if (embedded == null) {
                 if (platform == null) return null
@@ -145,6 +135,81 @@ internal class NetworkMetadataReader(
             null
         } finally {
             metadataResource.close()
+        }
+    }
+
+    private suspend fun readTags(
+        ranges: RangeMediaDataSource,
+        extension: String,
+        size: Long,
+        windowLimit: Long,
+        canStage: Boolean,
+        preferWindow: Boolean,
+    ): EmbeddedTagMetadata? {
+        return try {
+            when (extension) {
+                "mp3" -> readWindowedMp3(ranges, size, windowLimit)
+                "flac" -> readWindowedFlac(ranges, size, windowLimit)
+                "wav" -> readWindowedWav(ranges, size, windowLimit)
+                "ogg", "oga" ->
+                    readWindowedOgg(ranges, size, windowLimit)
+                "m4a", "m4b", "mp4" ->
+                    readWindowedMp4(ranges, size, windowLimit)
+                else -> null
+            }
+        } catch (failure: NetworkRangeUnsupportedException) {
+            if (!canStage) throw failure
+            null
+        } catch (failure: IOException) {
+            if (preferWindow) throw failure
+            null
+        }
+    }
+
+    private suspend fun readPlatform(
+        ranges: RangeMediaDataSource,
+        failureKey: MediaFailureKey,
+        canStage: Boolean,
+        preferWindow: Boolean,
+    ): NetworkMetadataReadResult? {
+        return try {
+            retrieverAdmission.withPermit {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(ranges)
+                    NetworkMetadataReadResult(
+                        succeeded = false,
+                        durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                            ?.toLongOrNull()
+                            ?.takeIf { it > 0L },
+                        title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                        artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                        albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
+                        album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                        releaseYear = platformMetadataYear(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)) {
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
+                        },
+                        genre = platformMetadataGenre(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)),
+                        trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+                            ?.let(::platformMetadataNumber),
+                        discNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
+                            ?.let(::platformMetadataNumber),
+                    )
+                } finally {
+                    retriever.release()
+                }
+            }
+        } catch (failure: IOException) {
+            if (preferWindow && failure !is NetworkRangeUnsupportedException) throw failure
+            if (!canStage) failureRegistry.recordFailure(failureKey, MediaFailureCategory.TransientIo)
+            null
+        } catch (failure: IllegalArgumentException) {
+            if (!canStage) failureRegistry.recordFailure(failureKey, mediaFailureCategory(failure))
+            null
+        } catch (failure: IllegalStateException) {
+            if (failure is CancellationException) throw failure
+            if (!canStage) failureRegistry.recordFailure(failureKey, mediaFailureCategory(failure))
+            null
         }
     }
 
@@ -190,17 +255,8 @@ internal class NetworkMetadataReader(
                 metadata.releaseYear == null && metadata.genre == null && metadata.trackNumber == null &&
                 metadata.discNumber == null && metadata.volumeNormalization == null
             ) throw IOException("Unable to read network file metadata")
-            NetworkMetadataReadResult(
-                succeeded = true,
-                durationMs = metadata.durationMs,
-                title = null,
-                artist = null,
-                albumArtist = null,
-                album = null,
-                releaseYear = null,
-                genre = null,
-                trackNumber = null,
-                discNumber = null,
+            canonicalResult(
+                metadata.durationMs,
                 embedded = EmbeddedTagMetadata(
                     title = metadata.title,
                     artist = metadata.artist,
@@ -219,30 +275,25 @@ internal class NetworkMetadataReader(
         }
     }
 
+    private fun canonicalResult(durationMs: Long?, embedded: EmbeddedTagMetadata) = NetworkMetadataReadResult(
+        succeeded = true, durationMs = durationMs, title = null, artist = null, albumArtist = null,
+        album = null, releaseYear = null, genre = null, trackNumber = null, discNumber = null, embedded = embedded,
+    )
+
     private suspend fun readWindowedMp3(
-        source: NetworkLibrarySource,
-        entry: NetworkFileEntry,
+        ranges: RangeMediaDataSource,
         size: Long,
         copyLimit: Long,
     ): EmbeddedTagMetadata? {
-        if (!entry.path.endsWith(".mp3", ignoreCase = true) || size < 10L || copyLimit < MP3_AUDIO_PREFIX_BYTES) return null
-        val header = ByteArray(10)
-        registry.openBlocking(source.id, entry.path, 0L, header.size.toLong(), NetworkReadPurpose.Metadata).use { handle ->
-            var offset = 0
-            while (offset < header.size) {
-                currentCoroutineContext().ensureActive()
-                val count = handle.input.readWithProgress(header, offset, header.size - offset)
-                if (count < 0) throw IOException("Network MP3 header was truncated")
-                offset += count
-            }
-        }
+        if (size < 10L || copyLimit < MP3_AUDIO_PREFIX_BYTES) return null
+        val header = ranges.bytes(0L, 10)
         val prefix = mp3MetadataPrefix(header, size, copyLimit) ?: return null
         val tail = minOf(size - prefix, 128L)
         val temporary = File.createTempFile("network-tag-", ".mp3", cacheDir)
         try {
             temporary.outputStream().use { output ->
-                copyRemoteRange(source, entry, 0L, prefix, output)
-                copyRemoteRange(source, entry, size - tail, tail, output)
+                ranges.copyRange(0L, prefix, output)
+                ranges.copyRange(size - tail, tail, output)
             }
             return embeddedReader.read(temporary.absolutePath)
         } finally {
@@ -251,16 +302,15 @@ internal class NetworkMetadataReader(
     }
 
     private suspend fun readWindowedFlac(
-        source: NetworkLibrarySource,
-        entry: NetworkFileEntry,
+        ranges: RangeMediaDataSource,
         size: Long,
         copyLimit: Long,
     ): EmbeddedTagMetadata? {
-        val prefix = flacMetadataPrefix(size, copyLimit) { position -> readRemoteBytes(source, entry, position, 4) }
+        val prefix = flacMetadataPrefix(size, copyLimit) { position -> ranges.bytes(position, 4) }
             ?: return null
         val temporary = File.createTempFile("network-tag-", ".flac", cacheDir)
         try {
-            temporary.outputStream().use { copyRemoteRange(source, entry, 0L, prefix, it) }
+            temporary.outputStream().use { ranges.copyRange(0L, prefix, it) }
             return embeddedReader.read(temporary.absolutePath)
         } finally {
             temporary.delete()
@@ -268,17 +318,16 @@ internal class NetworkMetadataReader(
     }
 
     private suspend fun readWindowedMp4(
-        source: NetworkLibrarySource,
-        entry: NetworkFileEntry,
+        ranges: RangeMediaDataSource,
         size: Long,
         copyLimit: Long,
     ): EmbeddedTagMetadata? {
         val range = mp4MetadataRange(size, copyLimit) { position, length ->
-            readRemoteBytes(source, entry, position, length)
+            ranges.bytes(position, length)
         } ?: return null
         val temporary = File.createTempFile("network-tag-", ".m4a", cacheDir)
         try {
-            temporary.outputStream().use { copyRemoteRange(source, entry, range.first, range.second, it) }
+            temporary.outputStream().use { ranges.copyRange(range.first, range.second, it) }
             return embeddedReader.read(temporary.absolutePath)
         } finally {
             temporary.delete()
@@ -286,20 +335,19 @@ internal class NetworkMetadataReader(
     }
 
     private suspend fun readWindowedOgg(
-        source: NetworkLibrarySource,
-        entry: NetworkFileEntry,
+        ranges: RangeMediaDataSource,
         size: Long,
         copyLimit: Long,
     ): EmbeddedTagMetadata? {
         val prefix = oggVorbisMetadataPrefix(size, copyLimit) { position, length ->
-            readRemoteBytes(source, entry, position, length)
+            ranges.bytes(position, length)
         } ?: return null
         val tail = minOf(size - prefix, OGG_TAIL_BYTES)
         val temporary = File.createTempFile("network-tag-", ".ogg", cacheDir)
         try {
             temporary.outputStream().use { output ->
-                copyRemoteRange(source, entry, 0L, prefix, output)
-                copyRemoteRange(source, entry, size - tail, tail, output)
+                ranges.copyRange(0L, prefix, output)
+                ranges.copyRange(size - tail, tail, output)
             }
             return embeddedReader.read(temporary.absolutePath)
         } finally {
@@ -308,28 +356,27 @@ internal class NetworkMetadataReader(
     }
 
     private suspend fun readWindowedWav(
-        source: NetworkLibrarySource,
-        entry: NetworkFileEntry,
+        ranges: RangeMediaDataSource,
         size: Long,
         copyLimit: Long,
     ): EmbeddedTagMetadata? {
         val window = wavMetadataWindow(size, copyLimit) { position, length ->
-            readRemoteBytes(source, entry, position, length)
+            ranges.bytes(position, length)
         } ?: return null
         val temporary = File.createTempFile("network-tag-", ".wav", cacheDir)
         try {
             temporary.outputStream().use { output ->
-                val header = readRemoteBytes(source, entry, 0L, 12)
+                val header = ranges.bytes(0L, 12)
                 java.nio.ByteBuffer.wrap(header, 4, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                     .putInt((window.size - 8L).toInt())
                 output.write(header)
                 window.chunks.forEach { chunk ->
                     if (chunk.audio) {
                         output.write(byteArrayOf(100, 97, 116, 97, chunk.audioBytes.toByte(), 0, 0, 0))
-                        copyRemoteRange(source, entry, chunk.offset + 8L, chunk.audioBytes.toLong(), output)
+                        ranges.copyRange(chunk.offset + 8L, chunk.audioBytes.toLong(), output)
                         if (chunk.audioBytes % 2 != 0) output.write(0)
                     } else {
-                        copyRemoteRange(source, entry, chunk.offset, chunk.length, output)
+                        ranges.copyRange(chunk.offset, chunk.length, output)
                     }
                 }
             }
@@ -339,34 +386,8 @@ internal class NetworkMetadataReader(
         }
     }
 
-    private suspend fun readRemoteBytes(source: NetworkLibrarySource, entry: NetworkFileEntry, position: Long, length: Int): ByteArray {
-        val output = java.io.ByteArrayOutputStream(length)
-        copyRemoteRange(source, entry, position, length.toLong(), output)
-        return output.toByteArray()
-    }
-
-    private suspend fun copyRemoteRange(
-        source: NetworkLibrarySource,
-        entry: NetworkFileEntry,
-        position: Long,
-        length: Long,
-        output: OutputStream,
-    ) {
-        if (length == 0L) return
-        registry.openBlocking(source.id, entry.path, position, length, NetworkReadPurpose.Metadata).use { handle ->
-            val buffer = ByteArray(64 * 1024)
-            var remaining = length
-            while (remaining > 0L) {
-                currentCoroutineContext().ensureActive()
-                val count = handle.input.readWithProgress(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                if (count < 0) throw IOException("Network metadata was truncated")
-                output.write(buffer, 0, count)
-                remaining -= count
-            }
-        }
-    }
-
     private companion object {
+        val stagingSlots = Semaphore(2)
         const val MINIMUM_FREE_BYTES = 512L * 1024L * 1024L
         const val MINIMUM_WINDOW_FREE_BYTES = 64L * 1024L * 1024L
         const val SPACE_CHECK_INTERVAL_BYTES = 8L * 1024L * 1024L
@@ -581,12 +602,66 @@ internal class RangeMediaDataSource(
     private val purpose: NetworkReadPurpose = NetworkReadPurpose.Metadata,
     private val isCurrent: () -> Boolean = { true },
     initialIdentity: NetworkReadIdentity? = null,
+    private val validateMetadata: Boolean = false,
 ) : MediaDataSource() {
+    private val windowSize = if (validateMetadata) 96 * 1024 else WINDOW_BYTES
+    private val capacity = if (purpose == NetworkReadPurpose.Metadata) 4 else 1
     private var bytesFetched = 0L
-    private var windowStart = -1L
-    private var window = ByteArray(0)
-    private var windowLength = 0
+    private val windows = LinkedHashMap<Long, ByteArray>(4, 0.75f, true)
     private var readIdentity: NetworkReadIdentity? = initialIdentity
+    private var failure: IOException? = null
+
+    fun checkRevision() {
+        failure?.let { throw it }
+        readIdentity?.let(registry::requireCurrentReadIdentity)
+    }
+
+    fun bytes(position: Long, length: Int): ByteArray {
+        val buffer = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            val count = readAt(position + offset, buffer, offset, length - offset)
+            if (count < 0) throw IOException("Network metadata was truncated")
+            offset += count
+        }
+        return buffer
+    }
+
+    fun copyRange(position: Long, length: Long, output: OutputStream) {
+        var offset = position
+        val end = position + length
+        while (offset < end) {
+            val start = windowStart(offset)
+            val window = windowAt(start)
+            val index = (offset - start).toInt()
+            val count = minOf(end - offset, (window.size - index).toLong()).toInt()
+            if (count <= 0) throw IOException("Network metadata was truncated")
+            output.write(window, index, count)
+            offset += count
+        }
+    }
+
+    private fun windowStart(position: Long): Long {
+        if (purpose != NetworkReadPurpose.Metadata) {
+            return windows.entries.firstOrNull { position >= it.key && position - it.key < it.value.size }?.key ?: position
+        }
+        if (size >= windowSize && position >= size - windowSize) return size - windowSize
+        return position - position % windowSize
+    }
+
+    private fun windowAt(start: Long): ByteArray {
+        if (!isCurrent()) throw IOException("Network source changed")
+        windows[start]?.let { return it }
+        val loaded = try {
+            loadWindow(start)
+        } catch (error: IOException) {
+            if (validateMetadata && error !is NetworkRangeUnsupportedException) failure = error
+            throw error
+        }
+        if (windows.size == capacity) windows.remove(windows.keys.first())
+        windows[start] = loaded
+        return loaded
+    }
 
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
         if (!isCurrent()) throw IOException("Network source changed")
@@ -595,12 +670,11 @@ internal class RangeMediaDataSource(
         }
         if (size == 0) return 0
         if (position >= this.size) return -1
-        if (position < windowStart || position >= windowStart + windowLength) {
-            loadWindow(position)
-        }
-        val windowOffset = (position - windowStart).toInt()
-        val available = (windowLength - windowOffset).coerceAtLeast(0)
-        if (available == 0) return -1
+        val start = windowStart(position)
+        val window = windowAt(start)
+        val windowOffset = (position - start).toInt()
+        val available = window.size - windowOffset
+        if (available <= 0) return -1
         val count = minOf(size, available)
         window.copyInto(buffer, destinationOffset = offset, startIndex = windowOffset, endIndex = windowOffset + count)
         return count
@@ -610,11 +684,14 @@ internal class RangeMediaDataSource(
 
     override fun close() = Unit
 
-    private fun loadWindow(position: Long) {
+    private fun loadWindow(position: Long): ByteArray {
         val remainingBudget = maxReadBytes - bytesFetched
+        if (validateMetadata && remainingBudget < minOf(windowSize.toLong(), size - position)) {
+            throw NetworkRangeUnsupportedException("Metadata exceeds the bounded probe")
+        }
         if (remainingBudget <= 0L) throw IOException("Network metadata read budget exceeded")
         val start = position
-        val requestSize = minOf(WINDOW_BYTES.toLong(), this.size - start, remainingBudget).toInt()
+        val requestSize = minOf(windowSize.toLong(), this.size - start, remainingBudget).toInt()
         if (requestSize <= 0) throw IOException("Network metadata read budget exceeded")
         val loaded = ByteArray(requestSize)
         val readHandle = registry.openBlocking(
@@ -632,7 +709,13 @@ internal class RangeMediaDataSource(
                 if (purpose == NetworkReadPurpose.Artwork && openedSize != null && openedSize != this.size) {
                     throw IOException("Network artwork source changed")
                 }
-                if (purpose == NetworkReadPurpose.Artwork && readIdentity == null) readIdentity = handle.readIdentity
+                if (validateMetadata) {
+                    val revision = handle.webDavRevision ?: throw NetworkRangeUnsupportedException("Missing strong revision")
+                    if (revision.etag != entry.etag || revision.totalLength != size || handle.readIdentity?.source != source) {
+                        throw networkSourceChangedFailure()
+                    }
+                }
+                if (readIdentity == null) readIdentity = handle.readIdentity
                 while (total < requestSize) {
                     val read = handle.input.readWithProgress(loaded, total, requestSize - total)
                     if (read < 0) break
@@ -643,15 +726,8 @@ internal class RangeMediaDataSource(
             bytesFetched += total
         }
         if (!isCurrent()) throw IOException("Network source changed")
-        if (total == 0) {
-            windowStart = start
-            windowLength = 0
-            window = ByteArray(0)
-            return
-        }
-        windowStart = start
-        windowLength = total
-        window = if (total == loaded.size) loaded else loaded.copyOf(total)
+        if (validateMetadata && total != requestSize) throw IOException("Network metadata was truncated")
+        return if (total == loaded.size) loaded else loaded.copyOf(total)
     }
 
     private companion object {

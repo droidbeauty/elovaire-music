@@ -16,7 +16,6 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.ListeningExecutorService
 import com.google.common.util.concurrent.MoreExecutors
-import java.util.LinkedHashMap
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
 import java.util.concurrent.Executor
@@ -31,7 +30,6 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackCommandOrigin
 import elovaire.music.droidbeauty.app.data.playback.pendingMediaButtonResumption
 import elovaire.music.droidbeauty.app.data.playback.toPlayerRepeatMode
 import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
-import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 
 @OptIn(UnstableApi::class)
@@ -44,7 +42,6 @@ internal class ElovaireMediaLibrarySessionCallback(
     private val accessGeneration: () -> Long?,
 ) : MediaLibrarySession.Callback {
     private val queueResolutionGeneration = AtomicLong(0L)
-    private val searchResults = MediaLibrarySearchCache()
     private val playerHandler = android.os.Handler(playback.applicationLooper)
     private val playerExecutor = Executor { command ->
         if (!playerHandler.post(command)) throw RejectedExecutionException("Player looper is unavailable")
@@ -111,16 +108,12 @@ internal class ElovaireMediaLibrarySessionCallback(
         }
         val generation = accessGeneration()
             ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
-        val count = submitRead {
-            searchResults.getCount(browser, query, catalog.searchRevision()) {
-                catalog.searchCount(query)
-            }
-        }
-        return transformOnPlayerLooper(count) { itemCount ->
-            if (accessGeneration() != generation) {
+        val ranking = submitRead { catalog.rankedSearch(query, BrowserSearchScope(browser, generation)) }
+        return transformOnPlayerLooper(ranking) { result ->
+            if (accessGeneration() != generation || !result.isCurrent()) {
                 return@transformOnPlayerLooper LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
             }
-            session.notifySearchResultChanged(browser, query, itemCount, params)
+            session.notifySearchResultChanged(browser, query, result.count, params)
             LibraryResult.ofVoid(params)
         }
     }
@@ -139,24 +132,19 @@ internal class ElovaireMediaLibrarySessionCallback(
         ) {
             return Futures.immediateFuture(LibraryResult.ofError(invalidMediaIdError()))
         }
+        val generation = accessGeneration()
+            ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        val offset = page.toLong() * pageSize
+        if (offset + pageSize > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) {
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
+        }
         return submitRead {
-            val offset = page.toLong() * pageSize.toLong()
-            if (offset >= MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) {
-                return@submitRead LibraryResult.ofItemList(ImmutableList.of(), params)
+            val result = catalog.rankedSearch(query, BrowserSearchScope(controller, generation))
+            val items = result.page(offset.toInt(), pageSize)
+            if (accessGeneration() != generation || !result.isCurrent()) {
+                return@submitRead LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
             }
-            val items = searchResults.getPage(
-                controller = controller,
-                query = query,
-                revision = catalog.searchRevision(),
-                offset = offset.toInt(),
-                limit = pageSize,
-            ) {
-                catalog.searchPage(query, offset.toInt(), pageSize)
-            }
-            LibraryResult.ofItemList(
-                ImmutableList.copyOf(items),
-                params,
-            )
+            LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
         }
     }
 
@@ -300,82 +288,6 @@ internal class ElovaireMediaLibrarySessionCallback(
 internal fun ListenableFuture<*>.completedSuccessfully(): Boolean {
     if (!isDone || isCancelled) return false
     return runCatching { get() }.isSuccess
-}
-
-private class MediaLibrarySearchCache {
-    private var activeRevision: String? = null
-    private val counts = object : LinkedHashMap<SearchKey, Int>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SearchKey, Int>): Boolean =
-            size > MAX_COUNT_ENTRIES
-    }
-    private val pages = object : LinkedHashMap<PageKey, List<MediaItem>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PageKey, List<MediaItem>>): Boolean =
-            size > MAX_PAGE_ENTRIES
-    }
-
-    fun getCount(
-        controller: MediaSession.ControllerInfo,
-        query: String,
-        revision: String,
-        loader: () -> Int,
-    ): Int {
-        val key = SearchKey(controller, NormalizedSearchQuery.from(query).value, revision)
-        synchronized(this) {
-            prepareRevisionLocked(revision)
-            counts[key]
-        }?.let { return it }
-        val loaded = loader()
-        synchronized(this) {
-            if (activeRevision != revision) return loaded
-            return counts[key] ?: loaded.also { counts[key] = it }
-        }
-    }
-
-    fun getPage(
-        controller: MediaSession.ControllerInfo,
-        query: String,
-        revision: String,
-        offset: Int,
-        limit: Int,
-        loader: () -> List<MediaItem>,
-    ): List<MediaItem> {
-        val key = PageKey(controller, NormalizedSearchQuery.from(query).value, revision, offset, limit)
-        synchronized(this) {
-            prepareRevisionLocked(revision)
-            pages[key]
-        }?.let { return it }
-        val loaded = loader()
-        synchronized(this) {
-            if (activeRevision != revision) return loaded
-            return pages[key] ?: loaded.also { pages[key] = it }
-        }
-    }
-
-    private fun prepareRevisionLocked(revision: String) {
-        if (activeRevision == revision) return
-        activeRevision = revision
-        counts.clear()
-        pages.clear()
-    }
-
-    private data class SearchKey(
-        val controller: MediaSession.ControllerInfo,
-        val query: String,
-        val revision: String,
-    )
-
-    private data class PageKey(
-        val controller: MediaSession.ControllerInfo,
-        val query: String,
-        val revision: String,
-        val offset: Int,
-        val limit: Int,
-    )
-
-    private companion object {
-        const val MAX_COUNT_ENTRIES = 8
-        const val MAX_PAGE_ENTRIES = 16
-    }
 }
 
 /** Bounded because Media3 can issue concurrent browser requests from multiple controllers. */

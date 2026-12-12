@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,6 +53,7 @@ internal data class RootChromeLayout(
 
 @Composable
 internal fun ElovaireRootShell(
+    supportsBookPanes: Boolean = false,
     overscrollFactory: OverscrollFactory,
     songMenuActions: SongMenuActions,
     chromeHazeState: HazeState,
@@ -87,6 +89,7 @@ internal fun ElovaireRootShell(
                 .clipToBounds(),
         ) {
             val fullWindowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
+            val safeHeight = tabletopContentBounds(rootBounds, hinges.tabletop, density)
             val railWidth = if (useNavigationRail(chromeVisibility.showBottomNavigation, maxWidth, fullWindowSizeClass)) 80.dp else 0.dp
             val singleFoldPane = narrowSeparatingFoldPane(
                 bounds = rootBounds,
@@ -98,7 +101,7 @@ internal fun ElovaireRootShell(
             )
             CompositionLocalProvider(LocalRootWindowSizeClass provides fullWindowSizeClass) {
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().then(if (singleFoldPane != null) Modifier.layout { measurable, constraints ->
+                modifier = Modifier.fillMaxSize().then(safeHeight).then(if (singleFoldPane != null) Modifier.layout { measurable, constraints ->
                     val paneWidth = singleFoldPane.second.roundToInt().coerceIn(0, constraints.maxWidth)
                     val pane = measurable.measure(constraints.copy(minWidth = paneWidth, maxWidth = paneWidth))
                     layout(constraints.maxWidth, pane.height) {
@@ -113,24 +116,29 @@ internal fun ElovaireRootShell(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = MaterialTheme.colorScheme.background,
             ) { innerPadding ->
-                val layout = rootChromeLayout(
+                val fullLayout = rootChromeLayout(
                     chromeVisibility = chromeVisibility,
                     innerTopPadding = innerPadding.calculateTopPadding(),
                     windowSizeClass = windowSizeClass,
                     windowWidth = maxWidth,
                 )
+                // A paired destination spans the fold, but the dock and shared chrome never do.
+                val layout = if (singleFoldPane == null && hinges.bookSeparating) {
+                    fullLayout.leadingBookChrome(rootBounds, hinges.book, isRtl, density)
+                } else fullLayout
+                val routeWidth = if (supportsBookPanes) fullLayout.contentPaneWidth else layout.contentPaneWidth
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
                             .align(androidx.compose.ui.Alignment.TopStart)
-                            .width(layout.contentPaneWidth)
+                            .width(routeWidth)
                             .fillMaxHeight()
                             .offset(x = layout.contentPaneStart),
                     ) {
                     CompositionLocalProvider(
                         LocalUseSharedTopBarBackdrop provides chromeVisibility.showSharedTopBarBackdrop,
                         LocalSharedTopBarController provides sharedTopBarController,
-                        LocalRootWindowSizeClass provides rootContentPaneSizeClass(layout.contentPaneWidth, windowHeight),
+                        LocalRootWindowSizeClass provides rootContentPaneSizeClass(routeWidth, windowHeight),
                     ) {
                         routeHost(
                             layout.routePadding,
@@ -159,6 +167,23 @@ internal fun ElovaireRootShell(
             }
         }
     }
+}
+
+// Keep forms above the tabletop crease, away from the keyboard. The player remains full-window.
+private fun tabletopContentBounds(area: Rect?, tabletop: Rect?, density: androidx.compose.ui.unit.Density): Modifier {
+    if (area == null || tabletop == null) return Modifier
+    if (tabletop.left >= area.right || tabletop.right <= area.left ||
+        tabletop.top <= area.top || tabletop.bottom >= area.bottom
+    ) return Modifier
+    val upper = tabletop.top - area.top
+    val lower = area.bottom - tabletop.bottom
+    return with(density) {
+        if (upper >= lower || upper >= 320.dp.toPx()) {
+            Modifier.padding(bottom = (area.bottom - tabletop.top).toDp() + 1.dp)
+        } else {
+            Modifier.padding(top = (tabletop.bottom - area.top).toDp() + 1.dp)
+        }
+    }.recalculateWindowInsets().clipToBounds()
 }
 
 @Composable

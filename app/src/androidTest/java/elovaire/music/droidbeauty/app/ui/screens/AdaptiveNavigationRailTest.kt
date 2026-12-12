@@ -96,13 +96,21 @@ class AdaptiveNavigationRailTest {
             fontScale = rule.activity.resources.configuration.fontScale,
         )
         var separating by mutableStateOf(true)
+        var wideBook by mutableStateOf(false)
+        var paired by mutableStateOf(false)
+        var tabletop by mutableStateOf(false)
         rule.setContent {
             val density = fixtureDensity
-            val hinge = with(density) { Rect(200.dp.toPx(), 0f, 210.dp.toPx(), 10_000.dp.toPx()) }
-            CompositionLocalProvider(LocalDensity provides fixtureDensity, LocalRootWindowHinges provides RootWindowHinges(book = hinge, bookSeparating = separating)) {
+            val start = if (wideBook) 410.dp else 200.dp
+            val hinge = with(density) { Rect(start.toPx(), 0f, (start + 10.dp).toPx(), 10_000.dp.toPx()) }
+            val hinges = if (tabletop) with(density) {
+                RootWindowHinges(tabletop = Rect(0f, 390.dp.toPx(), 840.dp.toPx(), 410.dp.toPx()))
+            } else RootWindowHinges(book = hinge, bookSeparating = separating)
+            CompositionLocalProvider(LocalDensity provides fixtureDensity, LocalRootWindowHinges provides hinges) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     Box(Modifier.width(840.dp).height(800.dp)) {
                         ElovaireRootShell(
+                            supportsBookPanes = paired,
                             overscrollFactory = rememberElovaireOverscrollFactory(), songMenuActions = SongMenuActions(),
                             chromeHazeState = remember { HazeState() },
                             sharedBackIconPainter = remember { ColorPainter(Color.Transparent) },
@@ -116,7 +124,9 @@ class AdaptiveNavigationRailTest {
                                     BasicTextField(draft, { draft = it }, Modifier.testTag("draft"))
                                 }
                             },
-                            chromeHost = { Text("Chrome", Modifier.align(Alignment.TopEnd).testTag("safe_chrome")) },
+                            chromeHost = { layout ->
+                                Text("Chrome", Modifier.align(Alignment.TopStart).width(layout.contentPaneWidth).testTag("safe_chrome"))
+                            },
                             overlayHost = { Text("Overlay", Modifier.align(Alignment.BottomEnd).testTag("safe_overlay")) },
                             playerLayerHost = {},
                         )
@@ -134,6 +144,16 @@ class AdaptiveNavigationRailTest {
         rule.runOnIdle { separating = true }
         rule.onNodeWithTag("draft").assertTextContains("Unfinished")
         assertTrue(rule.onNodeWithTag("safe_route").getUnclippedBoundsInRoot().left.value >= 210f)
+        rule.runOnIdle { wideBook = true }
+        assertTrue(rule.onNodeWithTag("safe_route").getUnclippedBoundsInRoot().right.value <= 410f)
+        rule.runOnIdle { paired = true }
+        assertTrue(rule.onNodeWithTag("safe_route").getUnclippedBoundsInRoot().right.value > 420f)
+        assertTrue(rule.onNodeWithTag("safe_chrome").getUnclippedBoundsInRoot().right.value <= 410f)
+        rule.runOnIdle { tabletop = true }
+        listOf("safe_route", "safe_chrome", "safe_overlay").forEach { tag ->
+            assertTrue(rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().bottom.value <= 390f)
+        }
+        rule.onNodeWithTag("draft").assertTextContains("Unfinished")
     }
 
     @Test

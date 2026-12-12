@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -48,7 +49,18 @@ class AppInteractionSmokeTest {
         launchApp()
         device.wait(Until.hasObject(By.pkg(packageName)), STARTUP_TIMEOUT_MS)
         assertElovaireInForeground()
-        assertTrue(device.wait(Until.hasObject(By.pkg(packageName).desc("Menu")), STARTUP_TIMEOUT_MS))
+        val menu = By.pkg(packageName).desc("Menu")
+        val deadline = SystemClock.uptimeMillis() + STARTUP_TIMEOUT_MS
+        while (!device.hasObject(menu) && SystemClock.uptimeMillis() < deadline) {
+            if (device.hasObject(By.pkg(packageName).text("Online services"))) {
+                device.findObject(By.pkg(packageName).text("Not now"))?.let {
+                    it.clickActionable()
+                    break
+                }
+            }
+            device.wait(Until.hasObject(menu), 200L)
+        }
+        assertTrue(device.wait(Until.hasObject(menu), (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0L)))
     }
 
     @After
@@ -74,6 +86,19 @@ class AppInteractionSmokeTest {
                 fixture = null
             }
         }
+    }
+
+    @Test
+    fun findShortcutFocusesSearchAndKeepsExistingQuery() {
+        fun find() {
+            device.pressKeyCode(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON)
+            assertTrue(device.wait(Until.hasObject(By.res("search_query_input").focused(true)), APP_READY_TIMEOUT_MS))
+        }
+        find()
+        val query = checkNotNull(fixture).firstSongTitle()
+        device.findObject(By.res("search_query_input")).text = query
+        find()
+        assertTrue(device.wait(Until.hasObject(By.res("search_query_input").text(query)), APP_READY_TIMEOUT_MS))
     }
 
     @Test

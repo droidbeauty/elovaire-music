@@ -106,6 +106,7 @@ class NetworkMetadataParityTest {
         var fetched = 0L
         var opens = 0
         val etag = "\"fixture\""
+        var changeRevision = false
         val fileSystem = WebDavNetworkFileSystem(connectionFactory = { url ->
             opens++
             object : java.net.HttpURLConnection(url) {
@@ -118,7 +119,7 @@ class NetworkMetadataParityTest {
                 override fun getResponseCode() = if (range == null) 200 else 206
                 override fun getContentLengthLong() = end - start + 1L
                 override fun getHeaderField(name: String?) = when (name) {
-                    "ETag" -> etag
+                    "ETag" -> if (changeRevision && opens > 1) "\"changed\"" else etag
                     "Content-Range" -> "bytes $start-$end/${bytes.size}"
                     "Content-Length" -> contentLengthLong.toString()
                     else -> null
@@ -174,12 +175,17 @@ class NetworkMetadataParityTest {
                         val elapsed = System.nanoTime() - start
                         android.util.Log.i("NetworkProjection", "$extension ${bytes.size} $sample $elapsed $fetched $opens")
                         assertEquals(reference, actual)
+                        assertTrue("$extension fetched $fetched bytes", fetched in 1..bytes.size / 5L)
                     }
+                    opens = 0
+                    changeRevision = true
+                    assertNull(reader.read(source, entry.copy(etag = etag), force = true))
+                    changeRevision = false
                     val reserve = maxOf(512L * 1024L * 1024L, context.cacheDir.totalSpace / 20L)
                     val result = NetworkMetadataReader(registry, context, availableSpace = { reserve + 1024 * 1024L })
                         .read(source, NetworkFileEntry("song.$extension", false, sizeBytes = bytes.size.toLong()))
                     assertEquals(EmbeddedTagMetadataReader(context).read(original.absolutePath), result?.embedded)
-                    assertTrue(result?.embedded != null)
+                    assertTrue("Missing embedded tags in $extension", result?.embedded != null)
                 } finally {
                     original.delete()
                 }

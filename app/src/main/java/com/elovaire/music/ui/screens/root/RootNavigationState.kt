@@ -58,6 +58,7 @@ internal class RootNavigationState(
     var libraryScrollRequestVersion by libraryScrollRequestVersionState
     var playlistsScrollRequestVersion by playlistsScrollRequestVersionState
     var searchScrollRequestVersion by searchScrollRequestVersionState
+    var focusSearchField by mutableStateOf(false)
 
     private fun policyState(): RootNavigationPolicyState {
         return RootNavigationPolicyState(
@@ -222,7 +223,7 @@ internal class RootNavigationState(
         }
     }
 
-    fun navigateTo(route: String) = navigateTo(route, replacePlaylist = false)
+    fun navigateTo(route: String) = navigateTo(route, replaceAbove = null)
 
     fun selectPlaylistInPane(route: String) {
         val current = navController.currentBackStackEntry ?: return
@@ -230,10 +231,29 @@ internal class RootNavigationState(
             current.destination.route !in setOf(RootRouteRegistry.PLAYLIST, RootRouteRegistry.SMART_PLAYLIST) ||
             current.concreteNavigationRoute() == route
         ) return
-        navigateTo(route, replacePlaylist = true)
+        navigateTo(route, replaceAbove = PLAYLISTS_ROUTE)
     }
 
-    private fun navigateTo(route: String, replacePlaylist: Boolean) {
+    fun selectSettingInPane(route: String) {
+        val current = navController.currentDestination?.route ?: return
+        if (navController.previousBackStackEntry?.destination?.route != SETTINGS_ROUTE ||
+            current !in PairedSettingsRoutes || route == current
+        ) return
+        if (route !in PairedSettingsRoutes && route != LIBRARY_FOLDERS_ROUTE && route != MANAGE_PLAYLISTS_ROUTE) return
+        navigateTo(route, replaceAbove = SETTINGS_ROUTE)
+    }
+
+    fun selectSearchResultInPane(route: String) {
+        val current = navController.currentBackStackEntry ?: return
+        if (navController.previousBackStackEntry?.destination?.route != SEARCH_ROUTE ||
+            current.destination.route !in SearchDetailRoutes ||
+            route.normalizedNavigationRoute() !in SearchDetailRoutes ||
+            current.concreteNavigationRoute() == route
+        ) return
+        navigateTo(route, replaceAbove = SEARCH_ROUTE)
+    }
+
+    private fun navigateTo(route: String, replaceAbove: String?) {
         if (route in TopLevelRoutes) {
             navigateBottomTab(
                 route = route,
@@ -252,7 +272,7 @@ internal class RootNavigationState(
         }
         beginNavigationGuard()
         navController.navigate(route) {
-            if (replacePlaylist) popUpTo(PLAYLISTS_ROUTE) { inclusive = false }
+            if (replaceAbove != null) popUpTo(replaceAbove) { inclusive = false }
             launchSingleTop = true
         }
         RootInteractionState.begin("navigation")
@@ -335,7 +355,12 @@ internal fun rememberRootNavigationState(
     }
 }
 
+private val SearchDetailRoutes = setOf(
+    RootRouteRegistry.ALBUM, RootRouteRegistry.ARTIST, RootRouteRegistry.AUDIOBOOK, RootRouteRegistry.PLAYLIST,
+)
+
 private fun String.isOwnerTrackedRoute(): Boolean {
+    if (startsWith("$AUDIOBOOK_ROUTE/")) return true
     return startsWith("$ALBUM_ROUTE/") ||
         startsWith("$PLAYLIST_ROUTE/") ||
         startsWith("$SMART_PLAYLIST_ROUTE/") ||

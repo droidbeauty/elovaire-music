@@ -16,6 +16,7 @@ import elovaire.music.droidbeauty.app.data.library.MediaFailureRegistry
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryScanner
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentialStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySourceStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
@@ -52,6 +53,7 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackManager
 import elovaire.music.droidbeauty.app.data.playback.PlaybackSessionStore
 import elovaire.music.droidbeauty.app.data.playback.AudiobookChapterReader
 import elovaire.music.droidbeauty.app.data.playback.Media3AudiobookChapterReader
+import elovaire.music.droidbeauty.app.data.playback.ChapterAccess
 import elovaire.music.droidbeauty.app.data.library.AudiobookDescriptionReader
 import elovaire.music.droidbeauty.app.data.library.GoogleBooksAudiobookDescriptionReader
 import elovaire.music.droidbeauty.app.data.playback.DefaultPlaybackResumptionGateway
@@ -244,9 +246,8 @@ internal class AppServices(
         snapshotCleanupDispatcher = appDispatchers.io,
         registryProvider = { networkFileSystemRegistryDelegate.value },
     )
-    val audiobookChapterReader: AudiobookChapterReader = Media3AudiobookChapterReader(
-        dataSourceFactory = networkDataSourceFactory.withoutSnapshots(),
-        backendEventSink = backendEventSink,
+    val audiobookChapterReader = applicationContext.createChapterReader(
+        networkDataSourceFactory, networkFileSystemRegistryDelegate, appScope, backendEventSink,
     )
     val audiobookDescriptionReader: AudiobookDescriptionReader = GoogleBooksAudiobookDescriptionReader(
         transport = elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport(
@@ -721,3 +722,39 @@ internal class AppServices(
 internal data class AppServicesShutdownResult(
     val failures: List<Throwable>,
 )
+
+
+@OptIn(UnstableApi::class)
+private fun Context.createChapterReader(
+    factory: NetworkDataSourceFactory,
+    registry: Lazy<NetworkFileSystemRegistry>,
+    scope: CoroutineScope,
+    diagnostics: BackendEventSink,
+): AudiobookChapterReader = Media3AudiobookChapterReader(
+    dataSourceFactory = factory.withoutSnapshots(),
+    backendEventSink = diagnostics,
+    scope = scope,
+    access = { song -> chapterAccess(song.uri, registry) },
+)
+
+private fun Context.chapterAccess(uri: Uri, registryProvider: Lazy<NetworkFileSystemRegistry>): ChapterAccess {
+    if (!NetworkResourceUri.isNetworkUri(uri)) {
+        val permitted = when {
+            uri.scheme != "content" -> true
+            uri.authority == "media" -> hasAudioReadPermission()
+            else -> checkUriPermission(
+                uri, android.os.Process.myPid(), android.os.Process.myUid(), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        return ChapterAccess(0, 0, 0, permitted)
+    }
+    val id = NetworkResourceUri.sourceId(uri) ?: return ChapterAccess(0, 0, 0, false)
+    val registry = registryProvider.value
+    val source = registry.source(id)
+    return ChapterAccess(
+        registry.sourceGeneration(id),
+        source?.let(registry::credentialGeneration) ?: -1L,
+        registry.networkGeneration(),
+        source?.enabled == true && hasLocalNetworkPermission(),
+    )
+}

@@ -2,19 +2,16 @@ package elovaire.music.droidbeauty.app
 
 import android.content.Intent
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
 import elovaire.music.droidbeauty.app.core.AppContainer
 import elovaire.music.droidbeauty.app.core.AppShortcutCommand
 import elovaire.music.droidbeauty.app.data.playback.EXTRA_OPEN_PLAYER_FROM_NOTIFICATION
 import elovaire.music.droidbeauty.app.data.playback.ExternalAudioIntentHandler
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 internal class MainIntentHandler(
     private val activity: ComponentActivity,
     private val container: AppContainer,
+    private val pending: PendingLaunchIntents,
 ) {
-    private var externalAudioJob: Job? = null
 
     fun handle(intent: Intent?): Boolean {
         val integrity = (activity.application as ElovaireApp).integrityCoordinator
@@ -25,11 +22,6 @@ internal class MainIntentHandler(
             handleExternalAudioIntent(intent, generation)
             true
         } ?: false
-    }
-
-    fun release() {
-        externalAudioJob?.cancel()
-        externalAudioJob = null
     }
 
     private fun handleNotificationIntent(intent: Intent?) {
@@ -53,31 +45,26 @@ internal class MainIntentHandler(
 
     private fun handleExternalAudioIntent(intent: Intent?, generation: Long) {
         if (!ExternalAudioIntentHandler.canHandle(intent)) return
-        val request = intent?.let(::Intent) ?: return
-        externalAudioJob?.cancel()
-        val job = activity.lifecycleScope.launch {
+        val uri = intent?.data ?: return
+        val request = Intent(Intent.ACTION_VIEW).setDataAndType(uri, intent.type)
+        val app = activity.application as ElovaireApp
+        val runtime = container
+        activity.setIntent(Intent(activity, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        })
+        pending.launchAudio {
             val song = ExternalAudioIntentHandler.buildSong(
-                context = activity.applicationContext,
+                context = app,
                 intent = request,
-                ioDispatcher = container.dispatchers.io,
-                resourceTracker = container.backendDiagnosticsRuntime.resources,
-            ) ?: return@launch
-            val integrity = (activity.application as ElovaireApp).integrityCoordinator
-            integrity.ifAllowed(generation) {
-                container.startPlayback()
-                container.externalIntentPlayback(song)
-                container.requestOpenNowPlaying()
-                activity.setIntent(
-                    Intent(activity, MainActivity::class.java).apply {
-                        action = Intent.ACTION_MAIN
-                        addCategory(Intent.CATEGORY_LAUNCHER)
-                    },
-                )
+                ioDispatcher = runtime.dispatchers.io,
+                resourceTracker = runtime.backendDiagnosticsRuntime.resources,
+            ) ?: return@launchAudio
+            app.integrityCoordinator.ifAllowed(generation) {
+                runtime.startPlayback()
+                runtime.externalIntentPlayback(song)
+                runtime.requestOpenNowPlaying()
             }
-        }
-        externalAudioJob = job
-        job.invokeOnCompletion {
-            if (externalAudioJob == job) externalAudioJob = null
         }
     }
 

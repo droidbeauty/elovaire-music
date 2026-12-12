@@ -147,6 +147,18 @@ private fun verticalPopupPane(bounds: Rect?, tabletop: Rect?, density: Density):
     }
 }
 
+internal fun RootChromeLayout.leadingBookChrome(
+    bounds: Rect?,
+    hinge: Rect?,
+    rtl: Boolean,
+    density: Density,
+): RootChromeLayout {
+    if (bounds == null || hinge == null || hinge.top >= bounds.bottom || hinge.bottom <= bounds.top) return this
+    val available = if (rtl) bounds.right - hinge.right else hinge.left - bounds.left
+    val safeWidth = with(density) { available.toDp() } - contentPaneStart - 1.dp
+    return if (safeWidth > 0.dp && safeWidth < contentPaneWidth) copy(contentPaneWidth = safeWidth) else this
+}
+
 internal fun narrowSeparatingFoldPane(
     bounds: Rect?,
     hinge: Rect?,
@@ -198,6 +210,10 @@ internal fun useNavigationRail(
         (sizeClass.height == RootWindowHeightClass.Compact &&
             sizeClass.isLandscape && windowWidth >= 480.dp)
     )
+
+// This shelf is capped at four albums; a three-column grid would orphan its final tile.
+internal fun recentAlbumColumnCount(width: RootWindowWidthClass, albumCount: Int): Int =
+    if (width == RootWindowWidthClass.Compact) 2 else albumCount.coerceIn(3, 4)
 
 internal fun adaptiveGridColumnCount(
     phoneColumns: Int,

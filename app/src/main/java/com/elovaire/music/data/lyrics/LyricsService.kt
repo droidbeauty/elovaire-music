@@ -10,16 +10,10 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
 internal interface LyricsReader {
-    suspend fun cachedLyrics(song: Song, includeNotFound: Boolean = true): LyricsResult?
-    suspend fun localLyrics(song: Song): LyricsResult?
-    fun lyricsForSong(song: Song): Flow<LyricsResult>
+    suspend fun lyricsForSong(song: Song): LyricsResult
 }
 
 internal interface LyricsWriter {
@@ -47,22 +41,11 @@ internal class LyricsService internal constructor(
     private val repository = LyricsRepository(
         appContext = context.applicationContext,
         ioDispatcher = ioDispatcher,
-        resourceTracker = resourceTracker,
+        lrclibClient = LrclibClient(resourceTracker = resourceTracker),
     )
-
-    override suspend fun cachedLyrics(
-        song: Song,
-        includeNotFound: Boolean,
-    ): LyricsResult? = withContext(ioDispatcher) {
-        repository.cachedLyrics(song, includeNotFound, onlineLyricsEnabled())
-    }
 
     fun clearCacheFor(song: Song) {
         repository.clearCacheFor(song)
-    }
-
-    override suspend fun localLyrics(song: Song): LyricsResult? = withContext(ioDispatcher) {
-        repository.localLyrics(song)
     }
 
     override suspend fun saveEmbeddedLyrics(
@@ -82,21 +65,13 @@ internal class LyricsService internal constructor(
         repository.onMemoryPressure(pressure)
     }
 
-    suspend fun fetchLyrics(
-        song: Song,
-        allowCachedNotFound: Boolean = true,
-    ): LyricsResult = repository.fetchLyrics(song, allowCachedNotFound, onlineLyricsEnabled())
-
-    override fun lyricsForSong(song: Song): Flow<LyricsResult> = flow {
-        emit(
-            repository.fetchLyrics(
-                song = song,
-                allowCachedNotFound = false,
-                onlineEnabled = onlineLyricsEnabled(),
-            ),
-        )
-    }.catch { throwable ->
-        if (throwable is CancellationException) throw throwable
-        emit(LyricsResult.Unavailable)
-    }.flowOn(ioDispatcher)
+    override suspend fun lyricsForSong(song: Song): LyricsResult = try {
+        repository.fetchLyrics(song, allowCachedNotFound = false, onlineEnabled = onlineLyricsEnabled)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: java.io.IOException) {
+        LyricsResult.Unavailable
+    } catch (_: SecurityException) {
+        LyricsResult.Unavailable
+    }
 }

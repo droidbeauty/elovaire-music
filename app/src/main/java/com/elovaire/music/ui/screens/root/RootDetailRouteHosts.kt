@@ -181,28 +181,7 @@ internal fun AudiobookDetailRouteHost(
 internal suspend fun expandAudiobookParts(
     parts: List<AudiobookPart>,
     chapterReader: AudiobookChapterReader,
-): List<AudiobookPart> {
-    return buildList {
-        parts.forEach { part ->
-            val chapters = chapterReader.chapters(part.song)
-            if (chapters.isEmpty()) {
-                add(part)
-            } else {
-                chapters.forEach { chapter ->
-                    add(
-                        AudiobookPart(
-                            song = part.song,
-                            number = size + 1,
-                            titleOverride = chapter.title,
-                            startMs = chapter.startMs,
-                            endMs = chapter.endMs,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-}
+): List<AudiobookPart> = chapterReader.expandedParts(parts)
 
 private sealed interface AudiobookChapterLoadState {
     data object Loading : AudiobookChapterLoadState

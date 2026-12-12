@@ -21,9 +21,12 @@ internal fun RootEffectsHost(
     val currentComposition by rememberUpdatedState(composition)
     val currentDerivedState by rememberUpdatedState(derivedState)
     val currentUiRuntime by rememberUpdatedState(uiRuntime)
-    LaunchedEffect(composition.openNowPlayingCommands) {
-        composition.openNowPlayingCommands.collect {
-            currentPlayerLayerController.requestOpen(null)
+    // Leave the conflated request buffered while cold-start playback is resolving the song.
+    if (playerLayerController.currentSongPresent) {
+        LaunchedEffect(composition.openNowPlayingCommands) {
+            composition.openNowPlayingCommands.collect {
+                currentPlayerLayerController.requestOpen(null)
+            }
         }
     }
     LaunchedEffect(composition.appShortcutCommands) {
@@ -69,15 +72,27 @@ internal fun RootEffectsHost(
                 AppShortcutCommand.Albums -> currentUiRuntime.navigateShortcut(ALBUMS_ROUTE)
                 AppShortcutCommand.Playlists -> currentUiRuntime.navigateShortcut(PLAYLISTS_ROUTE)
                 AppShortcutCommand.Search -> currentUiRuntime.navigateShortcut(SEARCH_ROUTE)
+                AppShortcutCommand.Find -> {
+                    val ui = currentUiRuntime
+                    if (ui.canFindMusic()) {
+                        if (ui.routeObservation.route != SEARCH_ROUTE) ui.navigateShortcut(SEARCH_ROUTE)
+                        if (ui.navigationState.navController.currentDestination?.route == SEARCH_ROUTE) {
+                            currentComposition.searchViewModel.onShowAllSongResultsChange(false)
+                            ui.navigationState.focusSearchField = true
+                        }
+                    }
+                }
             }
         }
     }
-    RootSystemBarEffect(
-        darkTheme = uiRuntime.shellInputs.darkTheme,
-        showPlayerOverlay = playerLayerController.state != PlayerLayerState.Compact,
-        playerBackdropColor = uiRuntime.shellInputs.playerAdaptivePalette.backdropBase,
-    )
+    if (playerLayerController.state == PlayerLayerState.Compact) {
+        RootSystemBarEffect(darkTheme = uiRuntime.shellInputs.darkTheme)
+    }
 }
+
+private fun RootUiRuntime.canFindMusic(): Boolean =
+    playerLayerController.state == PlayerLayerState.Compact && routeObservation.route in TopLevelRoutes &&
+        !overlayState.showTopBarMenu && !overlayState.showChangelogSheet && !overlayState.showPlaylistCreateDialog
 
 private fun RootUiRuntime.navigateShortcut(route: String) {
     navigationState.navigateBottomTab(

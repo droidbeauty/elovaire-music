@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.systemBarsPadding
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.library.LibraryFolderSelection
 import elovaire.music.droidbeauty.app.data.playback.EqValuePolicy
@@ -651,13 +652,18 @@ private fun LanguageSelectionDialog(
 
     if (!visible && !mounted) return
 
+    val folds = LocalRootWindowHinges.current
+    val partitioned = (folds?.bookSeparating == true && folds.book != null) || folds?.tabletop != null
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !partitioned),
     ) {
+        val placement = rememberFoldSafePopupPlacement(560.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (partitioned) Modifier.systemBarsPadding() else Modifier)
+                .then(placement.containerModifier)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -669,9 +675,9 @@ private fun LanguageSelectionDialog(
                 surfaceId = "settings.language",
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.5f),
-                visible = visible,
+                    .then(placement.cardModifier)
+                    .fillMaxHeight(if (placement.verticallyPartitioned || LocalRootWindowSizeClass.current.height == RootWindowHeightClass.Compact) 1f else 0.5f),
+                visible = visible && placement.ready,
                 onExitFinished = { if (!visible) mounted = false },
             ) {
                 DynamicBackdropSurface(

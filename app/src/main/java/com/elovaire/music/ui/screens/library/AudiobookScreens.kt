@@ -1101,12 +1101,6 @@ internal fun AudiobookDetailScreen(
                     }
                 }
             }
-            val heroState = androidx.compose.runtime.rememberUpdatedState(heroContent)
-            val controlsState = androidx.compose.runtime.rememberUpdatedState(controlsContent)
-            val descriptionStateHolder = androidx.compose.runtime.rememberUpdatedState(descriptionContent)
-            val movableHero = remember { androidx.compose.runtime.movableContentOf { heroState.value() } }
-            val movableControls = remember { androidx.compose.runtime.movableContentOf { controlsState.value() } }
-            val movableDescription = remember { androidx.compose.runtime.movableContentOf { descriptionStateHolder.value() } }
             val summaryScrollState = rememberScrollState()
             Row(Modifier.fillMaxSize()) {
                 if (wideBookLayout) {
@@ -1117,9 +1111,9 @@ internal fun AudiobookDetailScreen(
                             .verticalScroll(summaryScrollState)
                             .padding(top = detailTopBarOccupiedHeight() + 20.dp, bottom = bottomPadding + 20.dp),
                     ) {
-                        movableHero()
-                        movableControls()
-                        movableDescription()
+                        heroContent()
+                        controlsContent()
+                        descriptionContent()
                     }
                     Spacer(Modifier.width(paneGap))
                 }
@@ -1134,9 +1128,9 @@ internal fun AudiobookDetailScreen(
                         ),
                     ) {
                     if (!wideBookLayout) {
-                        item(key = "audiobook_detail_hero") { movableHero() }
-                        item(key = "audiobook_detail_controls") { movableControls() }
-                        item(key = "audiobook_detail_description") { movableDescription() }
+                        item(key = "audiobook_detail_hero") { heroContent() }
+                        item(key = "audiobook_detail_controls") { controlsContent() }
+                        item(key = "audiobook_detail_description") { descriptionContent() }
                     }
                     if (!wideBookLayout) item(key = "audiobook_detail_section_separator") {
                         Box(

@@ -92,6 +92,7 @@ internal interface PlaybackIntegrationPort : PlaybackReader {
     val queueIntentVersion: StateFlow<Long>
     val progressState: StateFlow<PlaybackProgressState>
 
+    fun activeQueueSongs(): List<Song> = queueState.value.queue
     fun hasActiveQueue(): Boolean
     fun reevaluateAudioOutputPath()
     fun setCrossfadeEnabled(enabled: Boolean)
@@ -102,6 +103,7 @@ internal interface PlaybackIntegrationPort : PlaybackReader {
     suspend fun refreshQueuedLibraryMetadataIfNeeded(
         updatedSongs: List<Song>,
         authoritative: Boolean = false,
+        isCurrent: () -> Boolean = { true },
     )
 
     fun hydrateRecentPlayback(

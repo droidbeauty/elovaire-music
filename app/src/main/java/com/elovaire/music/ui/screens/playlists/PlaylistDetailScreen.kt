@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
+import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 
 import androidx.activity.compose.BackHandler
@@ -737,10 +738,13 @@ internal fun PlaylistSongRow(
         ),
         label = "playlist_reorder_drag_highlight",
     )
+    val menu = remember(song.id, editMode, showOverflowMenu) { mutableStateOf(false) }
     val rowInteractionModifier = if (editMode) {
         Modifier
     } else {
-        Modifier.elovaireCombinedClickable(
+        Modifier.mediaContextClick {
+            if (showOverflowMenu) menu.value = true else onLongPress()
+        }.elovaireCombinedClickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
             onClick = onClick,
             onLongClick = onLongPress,
@@ -909,6 +913,7 @@ internal fun PlaylistSongRow(
                         )
                         if (showOverflowMenu) {
                             SongOverflowMenuButton(
+                                menuOpen = menu,
                                 song = song,
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )

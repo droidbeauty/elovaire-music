@@ -109,6 +109,7 @@ class AdaptiveAlbumGridTest {
     @Test
     fun albumDetailSeparatesSummaryAndTracksAndKeepsActionsOnResize() {
         val width = mutableStateOf(840.dp)
+        val height = mutableStateOf(800.dp)
         val book = mutableStateOf(false)
         val rtl = mutableStateOf(false)
         var playedSongId: Long? = null
@@ -131,7 +132,7 @@ class AdaptiveAlbumGridTest {
                 LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
-                    Box(Modifier.width(width.value).height(800.dp)) {
+                    Box(Modifier.width(width.value).height(height.value)) {
                         AlbumScreen(
                             album = album, removingSongIds = emptySet(), favoriteSongIds = emptySet(),
                             currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp,
@@ -185,6 +186,15 @@ class AdaptiveAlbumGridTest {
         rule.onNodeWithText("Track 13").assertIsDisplayed()
         rule.runOnIdle { width.value = 400.dp }
         rule.onNodeWithText("Track 13").assertIsDisplayed()
+        // The summary is now offscreen in a recycled lazy slot. Repeatedly move it
+        // between a short split window and a full-height supporting pane.
+        repeat(3) {
+            rule.runOnIdle { width.value = 840.dp; height.value = 300.dp }
+            rule.onNodeWithText("Track 13").assertIsDisplayed()
+            rule.runOnIdle { height.value = 800.dp }
+            rule.onNodeWithTag("album_detail_artwork").assertIsDisplayed()
+            rule.onNodeWithText("Track 13").assertIsDisplayed()
+        }
     }
 
     @Test

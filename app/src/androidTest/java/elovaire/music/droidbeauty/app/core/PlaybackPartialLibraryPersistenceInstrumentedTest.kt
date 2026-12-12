@@ -327,6 +327,7 @@ class PlaybackPartialLibraryPersistenceInstrumentedTest {
                     }
                 }
                 assertEquals(manager.queueState.value.queue[1], manager.queueState.value.queue.last())
+                if (sample >= 3) assertEquals(0, reads.get())
                 android.util.Log.i("QueueProjection", "evidence 50000 $sample ${System.nanoTime() - start} ${reads.get()}")
             }
         } finally {
@@ -350,6 +351,7 @@ class PlaybackPartialLibraryPersistenceInstrumentedTest {
         }
         try {
             val store = PlaybackSessionStore(isolated)
+            val preparation = elovaire.music.droidbeauty.app.data.playback.PlaybackSessionPreparation()
             for (size in listOf(1, 100, 10_000)) {
                 val ids = List(size) { -(it % maxOf(1, size - 1) + 2L) }
                 val session = fixtureSession().copy(queueSongIds = ids, currentSongId = ids.last(),
@@ -358,7 +360,7 @@ class PlaybackPartialLibraryPersistenceInstrumentedTest {
                     val next = session.copy(positionMs = sample * 100L)
                     val start = System.nanoTime()
                     val cpu = android.os.Debug.threadCpuTimeNanos()
-                    store.save(next)
+                    store.save(preparation.prepare(next))
                     val elapsed = android.os.Debug.threadCpuTimeNanos() - cpu
                     android.util.Log.i("SessionProjection", "save $size $sample ${System.nanoTime() - start} $elapsed")
                 }

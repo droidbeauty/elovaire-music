@@ -34,7 +34,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -252,11 +251,10 @@ class LyricsNavigationInstrumentedTest {
             return scenario
         }
 
-        override suspend fun cachedLyrics(song: Song, includeNotFound: Boolean): LyricsResult? = cached[song.id]
-        override suspend fun localLyrics(song: Song): LyricsResult? = null
-        override fun lyricsForSong(song: Song) = flow {
+        override suspend fun lyricsForSong(song: Song): LyricsResult {
+            cached[song.id]?.let { return it }
             requests.add(song.id)
-            emit(responses.getOrPut(song.id) { CompletableDeferred() }.await())
+            return responses.getOrPut(song.id) { CompletableDeferred() }.await()
         }
         override suspend fun saveEmbeddedLyrics(song: Song, lyrics: String, operationId: String?, approvedMediaUri: Uri?): EmbeddedLyricsWriteResult =
             error("Not used")

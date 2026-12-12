@@ -312,8 +312,41 @@ private fun PersistedPlaybackSession.structure() = PlaybackSessionStructure(
     networkSourceScopes = networkSourceScopes,
 )
 
+/** Owned by the session writer. PlaybackManager publishes immutable occurrence lists. */
+internal class PlaybackSessionPreparation {
+    private var occurrences: List<Long>? = null
+    private var scopes: Map<Long, String>? = null
+    private var queue: ValidatedQueue? = null
+
+    fun prepare(session: PersistedPlaybackSession): PersistedPlaybackSession {
+        val prepared = queue?.takeIf { occurrences === session.queueSongIds && scopes === session.networkSourceScopes }
+            ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes).also {
+                occurrences = session.queueSongIds
+                scopes = session.networkSourceScopes
+                queue = it
+            }
+        return session.copy(queueSongIds = prepared, networkSourceScopes = prepared.networkScopes)
+    }
+}
+
+/** Only this privately copied list may bypass validation on a later scalar checkpoint. */
+private class ValidatedQueue(ids: List<Long>, scopes: Map<Long, String>) : AbstractList<Long>() {
+    private val occurrences = ids.asSequence().filter(::isValidMediaId).take(10_000).toList()
+    override val size: Int get() = occurrences.size
+    override fun get(index: Int): Long = occurrences[index]
+
+    val networkScopes: Map<Long, String> = if (scopes.isEmpty()) emptyMap() else {
+        val members = occurrences.toHashSet()
+        java.util.Collections.unmodifiableMap(scopes.filter { (id, scope) ->
+            id < 0 && id in members && scope.length == 64 && scope.all { it in '0'..'9' || it in 'a'..'f' }
+        })
+    }
+}
+
 internal fun normalizePersistedPlaybackSession(session: PersistedPlaybackSession): PersistedPlaybackSession {
-    val ids = session.queueSongIds.asSequence().filter(::isValidMediaId).take(10_000).toList()
+    val existing = session.queueSongIds as? ValidatedQueue
+    val ids = existing?.takeIf { it.networkScopes === session.networkSourceScopes }
+        ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes)
     if (ids.isEmpty()) return session.copy(queueSongIds = emptyList(), currentSongId = null, currentIndex = -1, positionMs = 0L)
     val resolvedIndex = session.currentIndex
         .takeIf { it in ids.indices && ids[it] == session.currentSongId }
@@ -325,8 +358,6 @@ internal fun normalizePersistedPlaybackSession(session: PersistedPlaybackSession
         currentIndex = resolvedIndex,
         positionMs = session.positionMs.coerceAtLeast(0L),
         sourcePlaylistId = session.sourcePlaylistId?.takeIf { it != 0L },
-        networkSourceScopes = session.networkSourceScopes.filter { (id, scope) ->
-            id in ids && id < 0 && scope.length == 64 && scope.all { it in '0'..'9' || it in 'a'..'f' }
-        },
+        networkSourceScopes = ids.networkScopes,
     )
 }

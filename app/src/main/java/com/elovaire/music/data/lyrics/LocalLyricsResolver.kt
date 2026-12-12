@@ -55,10 +55,14 @@ internal class LocalLyricsResolver(
 
     private suspend fun readGenericEmbeddedLyrics(song: Song): LocalLyricsMatch? {
         val extension = lyricsTemporaryFileExtension(song.fileName)
-        val tempFile = File.createTempFile("lyrics-${song.id}-", ".$extension", appContext.cacheDir)
+        val direct = if (song.uri.scheme == ContentResolver.SCHEME_FILE) {
+            resolveSongFile(song)?.takeIf { it.isFile && it.canRead() && it.extension.equals(extension, ignoreCase = true) }
+        } else null
+        val file = direct ?: File.createTempFile("lyrics-${song.id}-", ".$extension", appContext.cacheDir)
         return try {
-            if (!copyAudioToTemporaryFile(song, tempFile)) return null
-            val rawLyrics = AudioTagIO.read(tempFile)
+            if (direct == null && !copyAudioToTemporaryFile(song, file)) return null
+            currentCoroutineContext().ensureActive()
+            val rawLyrics = AudioTagIO.read(file)
                 ?.getFirst(FieldKey.LYRICS)
                 .orEmpty()
                 .canonicalEmbeddedLyricsText()
@@ -70,7 +74,7 @@ internal class LocalLyricsResolver(
         } catch (_: Exception) {
             null
         } finally {
-            runCatching { tempFile.delete() }
+            if (direct == null) file.delete()
         }
     }
 

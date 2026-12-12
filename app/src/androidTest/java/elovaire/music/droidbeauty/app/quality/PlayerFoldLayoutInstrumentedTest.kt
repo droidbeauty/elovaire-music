@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.quality
 
-import androidx.compose.runtime.Composable
 import android.net.Uri
 import android.graphics.Bitmap
 import android.hardware.Sensor
@@ -12,6 +11,7 @@ import android.view.FrameMetrics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +51,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -91,6 +92,12 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private fun fixtureWindow(short: Boolean, mediumFlat: Boolean) = when {
+    short -> Modifier.width(700.dp).height(300.dp)
+    mediumFlat -> Modifier.width(700.dp)
+    else -> Modifier
+}
 
 @RunWith(AndroidJUnit4::class)
 class PlayerFoldLayoutInstrumentedTest {
@@ -152,7 +159,17 @@ class PlayerFoldLayoutInstrumentedTest {
         verifyRealFoldPlayer(book = true, nonSeparating = true, mediumFlat = true)
     }
 
-    private fun verifyRealFoldPlayer(book: Boolean, rtl: Boolean = false, wide: Boolean = false, narrow: Boolean = false, nonSeparating: Boolean = false, transitionCheck: Boolean = false, mediumFlat: Boolean = false) {
+    @Test
+    fun shortSplitWindowKeepsTransportAndQueueReachable() {
+        verifyRealFoldPlayer(book = true, nonSeparating = true, mediumFlat = true, short = true, nativeDensity = true)
+    }
+
+    @Test
+    fun oversizedInsetsAllowScrollingToTransport() {
+        verifyRealFoldPlayer(book = true, nonSeparating = true, mediumFlat = true, short = true)
+    }
+
+    private fun verifyRealFoldPlayer(book: Boolean, rtl: Boolean = false, wide: Boolean = false, narrow: Boolean = false, nonSeparating: Boolean = false, transitionCheck: Boolean = false, mediumFlat: Boolean = false, short: Boolean = false, nativeDensity: Boolean = false) {
         val song = Song(
             id = 1L, title = "Tabletop track", isExplicit = false, artist = "Artist", album = "Album",
             releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null,
@@ -177,10 +194,10 @@ class PlayerFoldLayoutInstrumentedTest {
         val observedHinge = AtomicReference<Rect?>(null)
         val observedLayoutReady = AtomicBoolean(false)
         val currentState = mutableStateOf(if (transitionCheck) PlayerUiState() else PlayerUiState(currentSong = song, queue = listOf(song), currentIndex = 0))
-        val fixtureDensity = syntheticWindowDensity(wide, narrow, mediumFlat)
+        val fixtureDensity = if (nativeDensity) null else syntheticWindowDensity(wide, narrow, mediumFlat)
         if (transitionCheck) composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            val density = currentFixtureDensity(fixtureDensity)
+            val density = fixtureDensity ?: LocalDensity.current
             val windowHinges = rememberWindowHinges()
             val hinge = fixtureHinge(mediumFlat, narrow, book, windowHinges, density)
             SideEffect {
@@ -211,15 +228,12 @@ class PlayerFoldLayoutInstrumentedTest {
                         tabletopHinge = if (book) null else hinge, bookHinge = if (book && (!wide || narrow)) hinge else null,
                         bookHingeSeparating = !nonSeparating,
                         windowLayoutReady = windowHinges.ready,
-                        modifier = if (mediumFlat) Modifier.width(700.dp) else Modifier,
+                        modifier = fixtureWindow(short, mediumFlat),
                     )
                 }
             }
         }
-        if (mediumFlat) {
-            verifyMediumFlat()
-            return
-        }
+        if (mediumFlat) return verifyMediumFlat(short, nativeDensity)
         if (transitionCheck) {
             verifyTransition(currentState, song)
             return
@@ -256,8 +270,6 @@ class PlayerFoldLayoutInstrumentedTest {
         assumeTrue("Requires a real or emulated foldable posture", hinge != null || sensors.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) != null)
     }
 
-    @Composable
-    private fun currentFixtureDensity(fixtureDensity: Density?): Density = fixtureDensity ?: LocalDensity.current
 
     private fun fixtureHinge(mediumFlat: Boolean, narrow: Boolean, book: Boolean, windowHinges: RootWindowHinges, density: Density): Rect? {
         return if (mediumFlat) with(density) {
@@ -268,8 +280,19 @@ class PlayerFoldLayoutInstrumentedTest {
     }
 
 
-    private fun verifyMediumFlat() {
+    private fun verifyMediumFlat(short: Boolean, nativeDensity: Boolean) {
         composeRule.waitForIdle()
+        if (short && !nativeDensity) {
+            composeRule.onNodeWithContentDescription("Play").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Queue").performScrollTo().assertIsDisplayed()
+            return
+        }
+        if (short) {
+            composeRule.activity.cacheDir.resolve("adaptive-short-player.png").outputStream().use {
+                assertTrue(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+            composeRule.onNodeWithText("MP3", substring = true).assertIsDisplayed()
+        }
         composeRule.onNodeWithTag("now_playing_queue_list").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Queue").performClick()
@@ -327,6 +350,9 @@ class PlayerFoldLayoutInstrumentedTest {
             assertTrue(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         composeRule.onNodeWithContentDescription("Close queue").performClick()
+        val solo = composeRule.onNodeWithTag("player_queue_artwork").fetchSemanticsNode().boundsInRoot
+        val window = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("Closed queue left an empty half", kotlin.math.abs(solo.center.x - window.center.x) <= 2f)
         composeRule.onNodeWithContentDescription("Queue").performClick()
         composeRule.onNodeWithTag("now_playing_queue_list").assertIsDisplayed()
     }

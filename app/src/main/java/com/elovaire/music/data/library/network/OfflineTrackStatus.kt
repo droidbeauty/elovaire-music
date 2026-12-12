@@ -5,6 +5,11 @@ import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,7 +24,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 
 internal enum class OfflineTrackTransferState {
     Queued, Downloading, RetryableFailure, WaitingForAuthentication, WaitingForPermission,
@@ -52,52 +56,92 @@ internal class OfflineTrackStatusReader(
     private val files: OfflineMediaFileStore,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val verificationSlots = Semaphore(2)
+    private val active = mutableMapOf<Access, Observation>()
+
+    private data class Access(
+        val source: NetworkLibrarySource,
+        val resource: NetworkResourceReference,
+        val sourceGeneration: Long,
+        val credentialGeneration: Long,
+    )
+
+    private inner class Observation(access: Access) {
+        var consumers = 0
+        val scope = CoroutineScope(ioDispatcher)
+        val updates = statuses(access)
+            .map { Result.success(it) }
+            .catch { emit(Result.failure(it)) }
+            .shareIn(scope, SharingStarted.Lazily, replay = 1)
+    }
+
     fun observe(uri: Uri): Flow<OfflineTrackStatus?> {
         if (!NetworkResourceUri.isNetworkUri(uri)) return flowOf(null)
         val sourceId = NetworkResourceUri.sourceId(uri) ?: return flowOf(null)
         val resource = NetworkResourceUri.resource(uri) ?: return flowOf(null)
         return combine(sources.sources, credentials.changes) { list, _ ->
-            val source = list.firstOrNull { it.id == sourceId }
-            source to source?.let { credentials.generation(it.credentialKey) }
-        }.distinctUntilChanged()
-            .flatMapLatest { (source, _) ->
-                if (source == null) return@flatMapLatest flowOf(null)
-                val key = OfflineMediaIdentity.itemKey(source, resource)
-                channelFlow {
-                    val records = dao.observeTrack(key).distinctUntilChanged()
-                        .shareIn(this, SharingStarted.Eagerly, replay = 1)
-                    val snapshots = records.map { it?.media }.distinctUntilChanged().flatMapLatest { media ->
-                        verifySnapshot(source, media).map { availability -> media to availability }
-                    }
-                    combine(records, snapshots) { record, checked ->
-                        val media = record?.media
-                        val identityMatches = media == null || (media.sourceId == source.id &&
-                            media.sourceScope == OfflineMediaIdentity.sourceScope(source) &&
-                            runCatching { OfflineMediaIdentity.resource(media) }.getOrNull() == resource)
-                        val availability = when {
-                            !identityMatches -> OfflineSnapshotAvailability.MissingOrCorrupt
-                            checked.first != media -> OfflineSnapshotAvailability.Checking
-                            else -> checked.second
-                        }
-                        OfflineTrackStatus(
-                            itemKey = key,
-                            sourceEnabled = source.enabled,
-                            downloadState = record?.downloadState?.let { state ->
-                                OfflineTrackTransferState.entries.firstOrNull { it.name == state } ?: OfflineTrackTransferState.Unknown
-                            },
-                            downloadedBytes = record?.transferBytes ?: 0L,
-                            totalBytes = record?.transferTotal,
-                            failureKind = record?.transferFailure,
-                            snapshot = availability,
-                            explicitlyPinned = record?.explicitlyPinned ?: false,
-                            pinCount = record?.pinCount ?: 0,
-                        )
-                    }.collect { send(it) }
-                }
+            list.firstOrNull { it.id == sourceId }?.let { source ->
+                Access(source, resource, sources.generation(sourceId), credentials.generation(source.credentialKey))
             }
+        }.distinctUntilChanged().flatMapLatest { access ->
+            if (access == null) flowOf(null) else observeCurrent(access)
+        }
     }
 
-    private fun verifySnapshot(source: NetworkLibrarySource, media: OfflineMediaEntity?): Flow<OfflineSnapshotAvailability> = flow {
+    private fun observeCurrent(access: Access): Flow<OfflineTrackStatus> = flow {
+        val observation = synchronized(active) {
+            active.getOrPut(access) { Observation(access) }.also { it.consumers++ }
+        }
+        try {
+            observation.updates.collect { result ->
+                if (access.isCurrent()) emit(result.getOrThrow())
+            }
+        } finally {
+            val last = synchronized(active) {
+                if (--observation.consumers == 0) active.remove(access) else null
+            }
+            last?.scope?.cancel()
+        }
+    }
+
+    private fun Access.isCurrent(): Boolean = sources.isCurrent(source, sourceGeneration) &&
+        credentials.generation(source.credentialKey) == credentialGeneration
+
+    private fun statuses(access: Access): Flow<OfflineTrackStatus> = channelFlow {
+        val (source, resource) = access
+        val key = OfflineMediaIdentity.itemKey(source, resource)
+        val records = dao.observeTrack(key).distinctUntilChanged()
+            .shareIn(this, SharingStarted.Eagerly, replay = 1)
+        val snapshots = records.map { it?.media }.distinctUntilChanged().flatMapLatest { media ->
+            verifySnapshot(access, media).map { availability -> media to availability }
+        }
+        combine(records, snapshots) { record, checked ->
+            val media = record?.media
+            val identityMatches = media == null || (media.sourceId == source.id &&
+                media.sourceScope == OfflineMediaIdentity.sourceScope(source) &&
+                runCatching { OfflineMediaIdentity.resource(media) }.getOrNull() == resource)
+            val availability = when {
+                !identityMatches -> OfflineSnapshotAvailability.MissingOrCorrupt
+                checked.first != media -> OfflineSnapshotAvailability.Checking
+                else -> checked.second
+            }
+            OfflineTrackStatus(
+                itemKey = key,
+                sourceEnabled = source.enabled,
+                downloadState = record?.downloadState?.let { state ->
+                    OfflineTrackTransferState.entries.firstOrNull { it.name == state } ?: OfflineTrackTransferState.Unknown
+                },
+                downloadedBytes = record?.transferBytes ?: 0L,
+                totalBytes = record?.transferTotal,
+                failureKind = record?.transferFailure,
+                snapshot = availability,
+                explicitlyPinned = record?.explicitlyPinned ?: false,
+                pinCount = record?.pinCount ?: 0,
+            )
+        }.collect { send(it) }
+    }
+
+    private fun verifySnapshot(access: Access, media: OfflineMediaEntity?): Flow<OfflineSnapshotAvailability> = flow {
         if (media?.fileName == null && media?.sizeBytes == null && media?.sha256 == null && media?.revisionKey == null) {
             emit(OfflineSnapshotAvailability.None)
             return@flow
@@ -110,18 +154,18 @@ internal class OfflineTrackStatusReader(
             return@flow
         }
         emit(OfflineSnapshotAvailability.Checking)
-        val availability = withContext(ioDispatcher) {
+        val availability = verificationSlots.withPermit {
+            val source = access.source
             val context = currentCoroutineContext()
-            val generation = credentials.generation(source.credentialKey)
             val credential = credentials.read(source.id, source.credentialKey) as? NetworkCredentialReadResult.Available
             if (credential == null || credential.credentials.username.trim() != source.username.trim() ||
-                credentials.generation(source.credentialKey) != generation) {
+                !access.isCurrent()) {
                 OfflineSnapshotAvailability.AuthorizationUnavailable
             } else {
                 val valid = try {
                     files.verify(name, size, digest) {
                         context.ensureActive()
-                        if (credentials.generation(source.credentialKey) != generation) throw networkSourceChangedFailure()
+                        if (!access.isCurrent()) throw networkSourceChangedFailure()
                     }
                 } catch (_: IllegalArgumentException) {
                     false
@@ -129,7 +173,7 @@ internal class OfflineTrackStatusReader(
                     false
                 }
                 when {
-                    credentials.generation(source.credentialKey) != generation -> OfflineSnapshotAvailability.AuthorizationUnavailable
+                    !access.isCurrent() -> OfflineSnapshotAvailability.AuthorizationUnavailable
                     valid -> OfflineSnapshotAvailability.Verified
                     else -> {
                         context.ensureActive()

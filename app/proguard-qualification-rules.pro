@@ -1,5 +1,8 @@
 # A separate instrumentation APK needs APIs that production code does not call.
 -dontshrink
+-keepclassmembers interface androidx.media3.session.MediaBrowser$Listener {
+    public void onSearchResultChanged(...);
+}
 -keep class androidx.tracing.** { *; }
 # The separate instrumentation APK calls these Kotlin coroutine helpers by name.
 -keepclassmembers class kotlin.coroutines.ContinuationInterceptor$DefaultImpls {
@@ -7,6 +10,9 @@
 }
 -keepclassmembers class kotlin.coroutines.jvm.internal.DebugProbesKt {
     public static void probeCoroutineSuspended(kotlin.coroutines.Continuation);
+}
+-keepclassmembers class kotlin.coroutines.jvm.internal.TailCallAsyncStackTraceEntryKt {
+    public static *** wrapContinuation(...);
 }
 # Unused desktop paths remain present when shrinking is disabled for instrumentation.
 -dontwarn java.awt.**

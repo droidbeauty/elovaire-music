@@ -29,6 +29,7 @@ enum class AppShortcutCommand {
     Albums,
     Playlists,
     Search,
+    Find,
 }
 
 @OptIn(UnstableApi::class)

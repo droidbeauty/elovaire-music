@@ -1,11 +1,17 @@
 package elovaire.music.droidbeauty.app.core
 
 import androidx.media3.common.util.UnstableApi
+import elovaire.music.droidbeauty.app.data.library.LibraryContentState
+import elovaire.music.droidbeauty.app.data.library.LibrarySongDuplicateResolver
+import elovaire.music.droidbeauty.app.data.library.MediaIdentityResolver
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.library.LibraryReader
 import elovaire.music.droidbeauty.app.data.playback.PlaybackEffects
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.data.playback.PlaybackIntegrationPort
 import elovaire.music.droidbeauty.app.data.playback.PersistedPlaybackSession
+import elovaire.music.droidbeauty.app.data.playback.PlaybackSessionPreparation
 import elovaire.music.droidbeauty.app.data.playback.PlaybackRepeatMode
 import elovaire.music.droidbeauty.app.data.playback.PlaybackSessionPersistence
 import elovaire.music.droidbeauty.app.data.settings.PlaybackIntegrationSettings
@@ -70,6 +76,7 @@ internal class PlaybackIntegrationCoordinator(
     private var scopedQueueIntentVersion = 0L
     private var activeQueueScopes: Map<Long, String> = emptyMap()
     private var scopedQueueIds: Set<Long> = emptySet()
+    private var scopedOccurrences: List<Long>? = null
     @Volatile
     private var lastDurableSessionKey: SessionKey? = null
     @Volatile
@@ -93,6 +100,7 @@ internal class PlaybackIntegrationCoordinator(
     private var lastSessionWriteFailure: Throwable? = null
     private val sessionDrainResult = CompletableDeferred<PlaybackSessionDrainResult>()
     private val sessionWriterJob: Job = sessionWriterScope.launch(start = CoroutineStart.LAZY) {
+        val preparation = PlaybackSessionPreparation()
         for (pending in sessionWrites) {
             try {
                 if (pending.absenceEvidence != null &&
@@ -103,7 +111,7 @@ internal class PlaybackIntegrationCoordinator(
                     pending.completion?.complete(false)
                     continue
                 }
-                if (pending.session == null) sessionStore.clear() else sessionStore.save(pending.session)
+                if (pending.session == null) sessionStore.clear() else sessionStore.save(preparation.prepare(pending.session))
                 lastDurableSessionKey = pending.key
                 pending.completion?.complete(true)
             } catch (failure: kotlinx.coroutines.CancellationException) {
@@ -196,44 +204,43 @@ internal class PlaybackIntegrationCoordinator(
                 .collect { (songId, albumId) -> history.recordPlaybackTransition(songId, albumId) }
         }
         scope.launch {
-            var lastReconciliationContent: elovaire.music.droidbeauty.app.data.library.LibraryContentState? = null
+            val projection = QueueLibraryProjection()
+            var reconciled: LibraryContentState? = null
             combine(library.contentState, playback.queueIntentVersion) { content, queueIntent ->
                 content to queueIntent
             }.collectLatest { (content, queueIntent) ->
-                val shouldReconcile = lastReconciliationContent !== content
-                lastReconciliationContent = content
                 if (queueIntent != 0L && restorationState != SessionRestorationState.Completed) {
                     restorationState = SessionRestorationState.Completed
                     persistSession()
                 }
                 restoreSessionIfNeeded(content, queueIntent)
-                if (shouldReconcile) {
-                    val queueScopes = activeQueueScopes
-                    val eligibleSongs = withContext(defaultDispatcher) {
-                        buildList {
-                            content.songs.forEachIndexed { index, song ->
-                                if (index and 127 == 0) coroutineContext.ensureActive()
-                                if (song.id in content.playbackEvidence.verifiedSongIds &&
-                                    (!elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(song.uri) ||
-                                        (elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.sourceId(song.uri) !in
-                                            content.playbackEvidence.blockedNetworkSourceIds &&
-                                            queueScopes[song.id]?.let { it == content.playbackEvidence.networkSourceScopes[song.id] } == true))
-                                ) add(song)
-                            }
-                        }
-                    }
-                    if (library.contentState.value !== content || playback.queueIntentVersion.value != queueIntent) {
-                        return@collectLatest
-                    }
-                    val networkQueueScopesCurrent = playback.queueState.value.queue.asSequence()
-                        .filter { elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri.isNetworkUri(it.uri) }
-                        .all { song ->
-                            activeQueueScopes[song.id]?.let { it in content.playbackEvidence.observedNetworkScopes } == true
-                        }
-                    playback.refreshQueuedLibraryMetadataIfNeeded(
-                        updatedSongs = eligibleSongs,
-                        authoritative = content.playbackEvidence.absenceAuthoritative && networkQueueScopesCurrent,
-                    )
+                val previous = reconciled
+                if (previous != null && previous.songs === content.songs &&
+                    previous.playbackEvidence === content.playbackEvidence
+                ) return@collectLatest
+                if (!playback.hasActiveQueue()) {
+                    reconciled = content
+                    projection.clear()
+                    return@collectLatest
+                }
+                val queue = playback.activeQueueSongs()
+                val scopes = activeQueueScopes
+                val current = {
+                    library.contentState.value === content && playback.queueIntentVersion.value == queueIntent &&
+                        playback.activeQueueSongs() === queue && activeQueueScopes == scopes
+                }
+                val update = withContext(defaultDispatcher) {
+                    projection.resolve(content, queue, scopes)
+                }
+                if (!current()) return@collectLatest
+                if (update == null) {
+                    reconciled = content
+                    return@collectLatest
+                }
+                playback.refreshQueuedLibraryMetadataIfNeeded(update.songs, update.authoritative, current)
+                if (current()) {
+                    reconciled = content
+                    projection.applied = update.takeIf { it.songs.size <= queue.size * 4 }
                 }
             }
         }
@@ -504,18 +511,23 @@ internal class PlaybackIntegrationCoordinator(
             enqueueSessionWrite(SessionKey.Empty, null)
             return
         }
-        val currentQueueIds = snapshot.queueSongIds.toSet()
         val currentIntentVersion = playback.queueIntentVersion.value
         val sourceScopes = library.contentState.value.playbackEvidence.networkSourceScopes
-        activeQueueScopes = if (currentIntentVersion != scopedQueueIntentVersion) {
-            sourceScopes.filterKeys(currentQueueIds::contains)
-        } else {
-            activeQueueScopes.filterKeys(currentQueueIds::contains) + sourceScopes.filterKeys {
-                it in currentQueueIds && it !in scopedQueueIds
+        if (snapshot.queueSongIds !== scopedOccurrences || currentIntentVersion != scopedQueueIntentVersion
+        ) {
+            val currentQueueIds = if (snapshot.queueSongIds === scopedOccurrences) scopedQueueIds else snapshot.queueSongIds.toSet()
+            val newIntent = currentIntentVersion != scopedQueueIntentVersion
+            activeQueueScopes = buildMap {
+                for (id in currentQueueIds) {
+                    val previous = if (newIntent) null else activeQueueScopes[id]
+                    val scope = previous ?: sourceScopes[id]?.takeIf { newIntent || id !in scopedQueueIds }
+                    if (scope != null) put(id, scope)
+                }
             }
+            scopedOccurrences = snapshot.queueSongIds
+            scopedQueueIntentVersion = currentIntentVersion
+            scopedQueueIds = currentQueueIds
         }
-        scopedQueueIntentVersion = currentIntentVersion
-        scopedQueueIds = currentQueueIds
         val sessionKey = SessionKey(
             queueSongIds = snapshot.queueSongIds,
             currentSongId = snapshot.currentSongId,
@@ -633,5 +645,102 @@ private data class SessionKey(
             sourcePlaylistId = null,
             wasPlaying = false,
         )
+    }
+}
+
+private class QueueLibraryProjection {
+    data class Update(val queue: List<Song>, val songs: List<Song>, val authoritative: Boolean)
+
+    private class Candidates(
+        val catalog: List<Song>,
+        val keys: Set<String>,
+        val paths: Set<String>,
+        val ids: Set<Long>,
+        val omitted: Set<String>,
+        val songs: List<Song>?,
+    ) {
+        fun verified(authoritative: Boolean, eligible: (Song) -> Boolean): List<Song>? {
+            val matches = songs?.filter(eligible) ?: return null
+            if (omitted.isEmpty() && !authoritative) return matches
+            val counts = matches.groupingBy(MediaIdentityResolver::stableKey).eachCount()
+            // Omitted rows cannot affect a key with two verified matches. Otherwise check the full catalog.
+            if (omitted.any { (counts[it] ?: 0) < 2 }) return null
+            if (authoritative && keys.any { counts[it] != 1 }) return null
+            return matches
+        }
+    }
+
+    private var candidates: Candidates? = null
+    var applied: Update? = null
+
+    fun clear() {
+        candidates = null
+        applied = null
+    }
+
+    private suspend fun select(all: List<Song>, queue: List<Song>): Candidates {
+        val identities = queue.mapTo(hashSetOf(), MediaIdentityResolver::stableKey)
+        val paths = queue.mapNotNullTo(hashSetOf()) { LibrarySongDuplicateResolver.normalizedRealPath(it.libraryPath) }
+        val ids = queue.mapTo(hashSetOf()) { it.id }
+        val previous = candidates
+        if (previous != null && previous.catalog === all && previous.keys == identities && previous.paths == paths) {
+            if (previous.ids.containsAll(ids)) return previous
+            if (previous.ids.size <= queue.size * 2) ids.addAll(previous.ids)
+        }
+        val matches = ArrayList<Song>(queue.size)
+        val skipped = hashSetOf<String>()
+        val seen = hashSetOf<String>()
+        val duplicates = hashSetOf<String>()
+        val limit = queue.size * 4
+        for ((index, song) in all.withIndex()) {
+            if (index and 127 == 0) kotlin.coroutines.coroutineContext.ensureActive()
+            val key = MediaIdentityResolver.stableKey(song)
+            val direct = song.id in ids || LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let(paths::contains) == true
+            if (key !in identities && !direct) continue
+            if (!seen.add(key) && !duplicates.add(key) && !direct) {
+                skipped.add(key)
+                continue
+            }
+            matches.add(song)
+            if (matches.size > limit) break
+        }
+        return Candidates(all, identities, paths, ids, skipped, matches.takeIf { it.size <= limit }).also { candidates = it }
+    }
+
+    suspend fun resolve(content: LibraryContentState, queue: List<Song>, scopes: Map<Long, String>): Update? {
+        val evidence = content.playbackEvidence
+        val authoritative = evidence.absenceAuthoritative && queue.all { song ->
+            !NetworkResourceUri.isNetworkUri(song.uri) || scopes[song.id]?.let { it in evidence.observedNetworkScopes } == true
+        }
+        val context = kotlin.coroutines.coroutineContext
+        fun eligible(song: Song) = song.id in evidence.verifiedSongIds &&
+            (!NetworkResourceUri.isNetworkUri(song.uri) ||
+                (NetworkResourceUri.sourceId(song.uri) !in evidence.blockedNetworkSourceIds &&
+                    scopes[song.id]?.let { it == evidence.networkSourceScopes[song.id] } == true))
+
+        val all = content.songs
+        if (queue.isNotEmpty() && queue.size < all.size / 2 && evidence.verifiedSongIds.isNotEmpty()) {
+            val verified = select(all, queue).verified(authoritative, ::eligible)
+            if (verified != null) {
+                val previous = applied
+                if (previous != null && previous.queue === queue && previous.authoritative == authoritative &&
+                    previous.songs == verified
+                ) return null
+                return Update(queue, verified, authoritative)
+            }
+        } else {
+            clear()
+        }
+        // Missing or ambiguous identities require the controller's full collision and relocation rules.
+        applied = null
+        val eligibleSongs = buildList {
+            if (evidence.verifiedSongIds.isNotEmpty()) {
+                all.forEachIndexed { index, song ->
+                    if (index and 127 == 0) context.ensureActive()
+                    if (eligible(song)) add(song)
+                }
+            }
+        }
+        return Update(queue, eligibleSongs, authoritative)
     }
 }

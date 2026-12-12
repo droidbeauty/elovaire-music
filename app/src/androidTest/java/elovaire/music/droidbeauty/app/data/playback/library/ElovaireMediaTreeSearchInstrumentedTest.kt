@@ -1,6 +1,15 @@
 package elovaire.music.droidbeauty.app.data.playback.library
 
 import android.net.Uri
+import elovaire.music.droidbeauty.app.ElovaireApp
+import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import elovaire.music.droidbeauty.app.data.playback.PlaybackManager
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.library.LibraryContentState
 import elovaire.music.droidbeauty.app.data.library.LibraryReader
@@ -149,10 +158,12 @@ class ElovaireMediaTreeSearchInstrumentedTest {
             language = { language },
         )
         val english = tree.rootChildren().associate { it.mediaId to it.mediaMetadata.title.toString() }
-        val englishSearchRevision = tree.searchRevision()
+        val englishRanking = tree.rankedSearch("track")
+        assertTrue(englishRanking.isCurrent())
         language = AppLanguage.Polish
         val polish = tree.rootChildren().associate { it.mediaId to it.mediaMetadata.title.toString() }
-        assertTrue(englishSearchRevision != tree.searchRevision())
+        assertTrue(!englishRanking.isCurrent())
+        assertTrue(tree.rankedSearch("track") !== englishRanking)
         assertEquals(english.keys, polish.keys)
         assertEquals("Utwory", polish[ElovaireMediaId.Songs.value])
         assertEquals("Albumy", polish[ElovaireMediaId.Albums.value])
@@ -224,9 +235,67 @@ class ElovaireMediaTreeSearchInstrumentedTest {
                 val pages = List(4) { tree.searchPage(query, it * 20, 20) }
                 val elapsed = android.os.Debug.threadCpuTimeNanos() - start
                 android.util.Log.i("BrowserProjection", "$size $sample $elapsed")
+                val ranked = tree.rankedSearch(query)
+                assertTrue(ranked === tree.rankedSearch("  ${query.uppercase(java.util.Locale.ROOT)}  "))
                 assertEquals(expected.size, count)
                 assertEquals(expected.take(80), pages.flatten().map { it.mediaId })
             }
+        }
+    }
+
+    @Test
+    fun realBrowserCountAndMixedPagesUseSameRanking() = kotlinx.coroutines.runBlocking {
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val integrity = (context.applicationContext as ElovaireApp).integrityCoordinator
+        assertEquals(IntegrityDecision.Allowed, integrity.ensureEvaluated())
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+        val library = FakeLibraryReader(List(10_000) { song(it + 1L, "Track $it", "Band") })
+        val tree = ElovaireMediaTree(library, FakeUserDataReader(UserDataSnapshot()))
+        val expected = tree.search("Track", 120).map { it.mediaId }
+        val count = kotlinx.coroutines.CompletableDeferred<Int>()
+        val manager = withContext(Dispatchers.Main) { PlaybackManager(context, scope) }
+        val executor = MediaLibraryReadExecutor.bounded()
+        var client: MediaBrowser? = null
+        try {
+            withContext(Dispatchers.Main) {
+                manager.setMediaLibrarySessionCallback(ElovaireMediaLibrarySessionCallback(
+                    catalog = tree,
+                    playback = PlaybackManagerMediaPlaybackPort(manager),
+                    readExecutor = executor,
+                    accessGeneration = integrity::accessGeneration,
+                ))
+            }
+            val browser = MediaBrowser.Builder(context, manager.mediaSessionToken)
+                .setListener(object : MediaBrowser.Listener {
+                    override fun onSearchResultChanged(
+                        browser: MediaBrowser, query: String, itemCount: Int, params: LibraryParams?,
+                    ) {
+                        count.complete(itemCount)
+                    }
+                }).buildAsync().get(10, TimeUnit.SECONDS)
+            client = browser
+            val result = withContext(Dispatchers.Main) { browser.search("Track", null) }.get(10, TimeUnit.SECONDS)
+            assertEquals(0, result.resultCode)
+            assertEquals(10_000, kotlinx.coroutines.withTimeout(10_000) { count.await() })
+            for ((page, size) in listOf(0 to 20, 2 to 40, 0 to 20)) {
+                val response = withContext(Dispatchers.Main) {
+                    browser.getSearchResult("Track", page, size, null)
+                }.get(10, TimeUnit.SECONDS)
+                assertEquals(expected.drop(page * size).take(size), response.value?.map { it.mediaId })
+            }
+            library.scanState.value = LibraryScanState(permissionGranted = false)
+            val denied = withContext(Dispatchers.Main) {
+                browser.getSearchResult("Track", 0, 20, null)
+            }.get(10, TimeUnit.SECONDS)
+            assertTrue(denied.value.isNullOrEmpty())
+        } finally {
+            withContext(Dispatchers.Main) {
+                client?.release()
+                manager.release()
+            }
+            executor.close()
+            scope.cancel()
         }
     }
 
@@ -237,7 +306,7 @@ class ElovaireMediaTreeSearchInstrumentedTest {
         override val contentState: StateFlow<LibraryContentState> = MutableStateFlow(
             LibraryContentState(songs = songs, contentRevision = "search-test"),
         )
-        override val scanState: StateFlow<LibraryScanState> = MutableStateFlow(
+        override val scanState = MutableStateFlow(
             LibraryScanState(permissionGranted = permissionGranted, isAuthoritative = true),
         )
     }

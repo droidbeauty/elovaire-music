@@ -38,7 +38,8 @@ class OfflineTrackStatusInstrumentedTest {
         val key = OfflineMediaIdentity.itemKey(source, "song.flac")
         val uri = NetworkResourceUri.create(id, "song.flac")
         val request = UUID.randomUUID().toString()
-        fun bytes() = java.io.File("/proc/self/io").readLines().first { it.startsWith("rchar:") }.substringAfter(": ").toLong()
+        val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        fun bytes() = if (!debug) 0L else java.io.File("/proc/self/io").readLines().first { it.startsWith("rchar:") }.substringAfter(": ").toLong()
         try {
             sources.upsert(source)
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
@@ -64,8 +65,8 @@ class OfflineTrackStatusInstrumentedTest {
                 }
                 val elapsed = System.nanoTime() - start
                 val read = bytes() - before
-                android.util.Log.i("OfflineProjection", "observe 10 $sample $elapsed $read")
-                assertTrue(read >= size)
+                android.util.Log.i("OfflineProjection", "observe 10 $sample $elapsed ${if (debug) read else -1}")
+                if (debug) assertTrue("Unexpected verification bytes: $read", read in size until 2 * size)
             }
             java.io.RandomAccessFile(directory.resolve(stored.name), "rw").use { it.write(1) }
             withTimeout(10_000) {

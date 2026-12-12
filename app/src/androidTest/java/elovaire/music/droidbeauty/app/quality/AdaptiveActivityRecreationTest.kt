@@ -3,15 +3,47 @@ package elovaire.music.droidbeauty.app.quality
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent
 import androidx.activity.addCallback
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.MainActivity
+import elovaire.music.droidbeauty.app.PendingLaunchIntents
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AdaptiveActivityRecreationTest {
+    @Test
+    fun externalRequestSurvivesRecreationButIsCancelledOnReplacementOrRevocation() {
+        val gate = CompletableDeferred<Unit>()
+        val replacement = CompletableDeferred<Unit>()
+        val revoked = CompletableDeferred<Unit>()
+        val completions = mutableListOf<String>()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                ViewModelProvider(activity)[PendingLaunchIntents::class.java].launchAudio {
+                    gate.await()
+                    completions.add("retained")
+                }
+            }
+            scenario.recreate()
+            scenario.onActivity { gate.complete(Unit) }
+            scenario.onActivity { activity ->
+                assertEquals(listOf("retained"), completions)
+                val owner = ViewModelProvider(activity)[PendingLaunchIntents::class.java]
+                owner.launchAudio { replacement.await(); completions.add("obsolete") }
+                owner.launchAudio { completions.add("latest") }
+                replacement.complete(Unit)
+                owner.launchAudio { revoked.await(); completions.add("revoked") }
+                owner.clear()
+                revoked.complete(Unit)
+            }
+            scenario.onActivity { assertEquals(listOf("retained", "latest"), completions) }
+        }
+    }
+
     @Test
     fun unhandledEscapeDismissesOnlyTheTopLayerOncePerPress() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

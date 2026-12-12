@@ -8,7 +8,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import elovaire.music.droidbeauty.app.core.AppContainer
+import elovaire.music.droidbeauty.app.core.AppShortcutCommand
 import elovaire.music.droidbeauty.app.core.performance.ElovaireJankMonitor
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.settings.appLanguageForDeviceLocale
@@ -31,7 +34,9 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var intentHandler: MainIntentHandler? = null
     private var jankMonitor: ElovaireJankMonitor? = null
-    private val pendingIntents: PendingLaunchIntents by viewModels()
+    // The store is cleared on access revocation; don't reuse its cancelled scope after recovery.
+    private val pendingIntents: PendingLaunchIntents
+        get() = ViewModelProvider(this)[PendingLaunchIntents::class.java]
     private var allowedRuntime by mutableStateOf<AllowedRuntime?>(null)
     private var startupLanguage by mutableStateOf<AppLanguage?>(null)
     private var stoppedSinceResume = false
@@ -88,6 +93,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        val runtime = allowedRuntime
+        if (runtime != null && keyCode == KeyEvent.KEYCODE_F && event.hasModifiers(KeyEvent.META_CTRL_ON) &&
+            event.action == KeyEvent.ACTION_DOWN && hasWindowFocus()
+        ) {
+            if (event.repeatCount == 0) runtime.container.requestAppShortcut(AppShortcutCommand.Find)
+            return true
+        }
+        return super.onKeyShortcut(keyCode, event)
+    }
+
     // Focused editors and controls get first refusal. Use the same dismissal order
     // and unsaved-change guards as system Back, without closing the root activity.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -142,7 +158,6 @@ class MainActivity : ComponentActivity() {
             if (result == IntegrityDecision.Allowed) {
                 attachAllowedRuntime(app)
             } else if (app.integrityCoordinator.decision.value == result) {
-                intentHandler?.release()
                 intentHandler = null
                 if (allowedRuntime != null) viewModelStore.clear()
                 allowedRuntime = null
@@ -171,7 +186,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val container = app.integrityCoordinator.ifAllowed { app.container } ?: return
-        val handler = MainIntentHandler(this, container)
+        val handler = MainIntentHandler(this, container, pendingIntents)
         intentHandler = handler
         pendingIntents.drain(handler::handle)
         allowedRuntime = AllowedRuntime(container, container.consumeColdStartHomeReset())
@@ -183,7 +198,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        intentHandler?.release()
         intentHandler = null
         jankMonitor?.release()
         jankMonitor = null
@@ -202,6 +216,14 @@ private class AllowedRuntime(val container: AppContainer, val resetHomeScroll: B
 internal class PendingLaunchIntents : ViewModel() {
     private val intents = ArrayDeque<Intent>()
     private var initialAdded = false
+    private var audioRequest: Job? = null
+
+    // Keep an admitted request through Activity replacement, but never past final
+    // destruction, revocation or a newer request. The block must not capture an Activity.
+    fun launchAudio(load: suspend () -> Unit) {
+        audioRequest?.cancel()
+        audioRequest = viewModelScope.launch { load() }
+    }
 
     fun addInitial(intent: Intent) {
         if (!initialAdded) {
@@ -217,5 +239,9 @@ internal class PendingLaunchIntents : ViewModel() {
             intents.removeFirst()
         }
     }
-    fun clear() { intents.clear() }
+    fun clear() {
+        audioRequest?.cancel()
+        audioRequest = null
+        intents.clear()
+    }
 }

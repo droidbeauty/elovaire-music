@@ -15,15 +15,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
+import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,6 +37,59 @@ import org.junit.Test
 
 class AdaptiveInputTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun recreationKeepsOpenPlayerButSettlesInterruptedDismissal() {
+        val restoration = StateRestorationTester(rule)
+        lateinit var player: RootPlayerLayerController
+        restoration.setContent {
+            val current = rememberRootPlayerLayerController(1L, true)
+            androidx.compose.runtime.SideEffect { player = current }
+        }
+        rule.runOnIdle { player.requestOpen(null) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle {
+            assertEquals(PlayerLayerState.Expanded, player.state)
+            player.hide(returnToCompact = true)
+        }
+        rule.runOnIdle { assertEquals(PlayerLayerState.ReturningToCompact, player.state) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { assertEquals(PlayerLayerState.Compact, player.state) }
+    }
+
+    @Test
+    fun secondaryClickOpensOnlyContextWhileMouseAndTouchKeepTheirPrimaryAction() {
+        var plays = 0
+        var opens = 0
+        rule.setContent {
+            Box(Modifier.size(80.dp).testTag("media")
+                .mediaContextClick { opens++ }
+                .elovaireCombinedClickable(onLongClick = { opens++ }, onClick = { plays++ }))
+        }
+        val row = rule.onNodeWithTag("media")
+        row.performMouseInput { rightClick() }
+        rule.runOnIdle {
+            assertEquals(1, opens)
+            assertEquals(0, plays)
+        }
+        row.performMouseInput { click() }
+        row.performTouchInput { click() }
+        rule.runOnIdle {
+            assertEquals(1, opens)
+            assertEquals(2, plays)
+        }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+        row.assertIsFocused()
+        row.performKeyInput {
+            keyDown(Key.ShiftLeft)
+            pressKey(Key.F10)
+            keyUp(Key.ShiftLeft)
+        }
+        rule.runOnIdle {
+            assertEquals(2, opens)
+            assertEquals(2, plays)
+        }
+    }
 
     @Test
     fun playerWithoutArtworkUsesContrastingControlsInBothThemes() {

@@ -221,7 +221,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -365,7 +364,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 internal fun SearchRoute(
-    viewModel: SearchViewModel,
+    state: SearchUiState,
+    onFocusRequest: (() -> Unit)? = null,
+    onQueryChange: (String) -> Unit,
+    onShowAllSongResultsChange: (Boolean) -> Unit,
+    onSearchSongSortModeChange: (SearchSongSortMode) -> Unit,
+    onShowSearchSongSortOptionsChange: (Boolean) -> Unit,
+    onClearSearchHistory: () -> Unit,
+    onClearQuery: () -> Unit,
+    onResetSearchUi: () -> Unit,
+    rememberArtistSearch: (Song) -> Unit,
+    rememberAlbumSearch: (Album) -> Unit,
+    onCloseDetail: (() -> Unit)?,
     libraryState: LibraryUiState,
     playlists: List<Playlist>,
     favoriteSongIds: Set<Long>,
@@ -380,27 +390,28 @@ internal fun SearchRoute(
     onPlaylistSelected: (Playlist) -> Unit,
     onToggleFavorite: (Long) -> Unit,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     SearchScreen(
         libraryState = libraryState,
+        onFocusRequest = onFocusRequest,
+        onCloseDetail = onCloseDetail,
         playlists = playlists,
         state = state,
         favoriteSongIds = favoriteSongIds,
         topPadding = topPadding,
         bottomPadding = bottomPadding,
         scrollToTopRequestVersion = scrollToTopRequestVersion,
-        onQueryChange = viewModel::onQueryChange,
-        onShowAllSongResultsChange = viewModel::onShowAllSongResultsChange,
-        onSearchSongSortModeChange = viewModel::onSearchSongSortModeChange,
-        onShowSearchSongSortOptionsChange = viewModel::onShowSearchSongSortOptionsChange,
+        onQueryChange = onQueryChange,
+        onShowAllSongResultsChange = onShowAllSongResultsChange,
+        onSearchSongSortModeChange = onSearchSongSortModeChange,
+        onShowSearchSongSortOptionsChange = onShowSearchSongSortOptionsChange,
         onSearchActiveChanged = onSearchActiveChanged,
         onSongSelected = { song, queue ->
-            viewModel.rememberArtistSearch(song)
+            rememberArtistSearch(song)
             onPlaySong(song, queue)
         },
         onAlbumSelected = { album, origin, rememberSearch ->
             if (rememberSearch) {
-                viewModel.rememberAlbumSearch(album)
+                rememberAlbumSearch(album)
             }
             onAlbumSelected(album, origin)
         },
@@ -408,15 +419,17 @@ internal fun SearchRoute(
         onAudiobookSelected = onAudiobookSelected,
         onPlaylistSelected = onPlaylistSelected,
         onToggleFavorite = onToggleFavorite,
-        onClearSearchHistory = viewModel::clearSearchHistory,
-        onClearQuery = viewModel::clearQuery,
-        onResetSearchUi = viewModel::resetSearchUi,
+        onClearSearchHistory = onClearSearchHistory,
+        onClearQuery = onClearQuery,
+        onResetSearchUi = onResetSearchUi,
     )
 }
 
 @Composable
 private fun SearchScreen(
     libraryState: LibraryUiState,
+    onFocusRequest: (() -> Unit)?,
+    onCloseDetail: (() -> Unit)?,
     playlists: List<Playlist>,
     state: SearchUiState,
     favoriteSongIds: Set<Long>,
@@ -492,7 +505,8 @@ private fun SearchScreen(
         dismissSearchInput()
         onAudiobookSelected(audiobook)
     }
-    if (state.showAllSongResults && trimmedQuery.isNotBlank()) {
+    val paired = LocalSearchSelection.current != null
+    if (!paired && state.showAllSongResults && trimmedQuery.isNotBlank()) {
         RegisterSharedTopBar(
             SharedTopBarSpec.Back(
                 title = commonUiCopy(language).search,
@@ -505,7 +519,7 @@ private fun SearchScreen(
     BackHandler(
         enabled = state.showSearchSongSortOptions ||
             state.showAllSongResults ||
-            (trimmedQuery.isNotBlank() && !imeVisible),
+            (!paired && trimmedQuery.isNotBlank() && !imeVisible),
     ) {
         when {
             state.showSearchSongSortOptions -> onShowSearchSongSortOptionsChange(false)
@@ -551,6 +565,10 @@ private fun SearchScreen(
         matchingPlaylists.isNotEmpty()
 
     val searchBar: @Composable () -> Unit = {
+        val fieldFocus = remember { FocusRequester() }
+        LaunchedEffect(onFocusRequest != null) {
+            if (onFocusRequest != null && fieldFocus.requestFocus()) onFocusRequest()
+        }
         val searchBarContentColor = MaterialTheme.colorScheme.onSurface
         OutlinedTextField(
             value = state.query,
@@ -560,6 +578,7 @@ private fun SearchScreen(
             modifier = Modifier
                 .semantics { testTagsAsResourceId = true }
                 .testTag("search_query_input")
+                .focusRequester(fieldFocus)
                 .fillMaxWidth()
                 .onFocusChanged { focusState ->
                     isFieldFocused = focusState.isFocused
@@ -618,7 +637,15 @@ private fun SearchScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (paired) {
+            DetailListTopBar(
+                title = commonUiCopy(language).search,
+                subtitle = null,
+                onBack = if (state.showAllSongResults) collapseAllSongResults else onCloseDetail ?: {},
+                showBack = state.showAllSongResults || onCloseDetail != null,
+            )
+        }
         ElovaireAnimatedContent(
             targetState = state.contentMode == SearchContentMode.AllSongs,
             modifier = Modifier.fillMaxSize(),
@@ -1065,6 +1092,12 @@ internal fun SearchAudiobooksResults(
     val language = LocalAppLanguage.current
     val copy = audiobookCopy(language)
     val listState = rememberLazyListState()
+    val selection = LocalSearchSelection.current
+    LaunchedEffect(selection, books) {
+        if (selection == null) return@LaunchedEffect
+        val index = books.indexOfFirst { Routes.audiobook(it.stableKey) == selection }
+        if (index >= 0) listState.scrollToItem(index)
+    }
     ModuleCard(
         contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 18.dp),
     ) {
@@ -1083,6 +1116,7 @@ internal fun SearchAudiobooksResults(
                     Column(
                         modifier = Modifier
                             .width(124.dp)
+                            .openedCollectionRow(selection != null && selection == Routes.audiobook(book.stableKey))
                             .elovaireClickable { onBookSelected(book) },
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
@@ -1333,9 +1367,11 @@ private fun SearchPlaylistListRow(
     val previewSongs = remember(playlist.songIds, songsById) {
         playlistArtworkPreviewSongs(playlist.songIds, songsById)
     }
+    val selection = LocalSearchSelection.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .openedCollectionRow(selection != null && selection == Routes.playlist(playlist.id))
             .elovaireClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1420,9 +1456,15 @@ private fun SearchHistoryListRow(
         SearchHistoryKind.Album -> localizedArtistName(entry.subtitle, language)
         SearchHistoryKind.Artist -> localizedAlbumTitle(entry.subtitle, language)
     }
+    val selection = LocalSearchSelection.current
+    val active = selection != null && selection == when (entry.kind) {
+        SearchHistoryKind.Album -> entry.albumId?.let(Routes::album)
+        SearchHistoryKind.Artist -> Routes.artist(entry.query ?: entry.title)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .openedCollectionRow(active)
             .elovaireClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(

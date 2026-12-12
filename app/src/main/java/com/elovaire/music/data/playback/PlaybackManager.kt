@@ -856,6 +856,8 @@ internal class PlaybackManager internal constructor(
         updateState()
     }
 
+    override fun activeQueueSongs(): List<Song> = _state.value.queue
+
     override fun hasActiveQueue(): Boolean {
         if (released.get()) return false
         return _state.value.queue.isNotEmpty() || player.mediaItemCount > 0
@@ -1562,9 +1564,10 @@ internal class PlaybackManager internal constructor(
     override suspend fun refreshQueuedLibraryMetadataIfNeeded(
         updatedSongs: List<Song>,
         authoritative: Boolean,
+        isCurrent: () -> Boolean,
     ) {
         if (released.get()) return
-        queueController.refreshQueuedLibraryMetadataIfNeeded(updatedSongs, authoritative)
+        queueController.refreshQueuedLibraryMetadataIfNeeded(updatedSongs, authoritative, isCurrent)
         if (released.get()) return
         updateSignalProcessingRequirements()
         scheduleAudioPathReevaluation("queue-metadata-refreshed", AUDIO_PATH_REEVALUATION_DELAY_MS)

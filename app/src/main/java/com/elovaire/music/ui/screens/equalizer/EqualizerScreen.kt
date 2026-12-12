@@ -105,8 +105,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.verticalScroll
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.playback.EqualizerDspConfig
 import elovaire.music.droidbeauty.app.data.playback.EqualizerDspModel
@@ -1004,9 +1003,9 @@ private fun EqPresetDialog(
 ) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
-    Dialog(
+    FoldSafeDialog(
         onDismissRequest = { visible = false },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        platformWidth = false,
     ) {
         PopupCardMotionHost(
             visible = visible,
@@ -1020,7 +1019,7 @@ private fun EqPresetDialog(
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp).semantics { testTagsAsResourceId = true },
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp).semantics { testTagsAsResourceId = true },
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

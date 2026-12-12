@@ -186,7 +186,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -202,15 +201,11 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -280,6 +275,7 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovairePillActionMotion
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePressScale
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.screens.DynamicBackdropSurface
+import elovaire.music.droidbeauty.app.ui.screens.rememberAnchoredMenu
 import elovaire.music.droidbeauty.app.ui.screens.blurSurfaceBorderColor
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedContent
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
@@ -354,28 +350,6 @@ internal fun Set<Long>.toggleSelection(id: Long): Set<Long> {
     return if (id in this) this - id else this + id
 }
 
-private class SortOptionsPopupPositionProvider(
-    private val horizontalPaddingPx: Int,
-    private val verticalOffsetPx: Int,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-        val x = horizontalPaddingPx.coerceIn(0, maxX)
-        val belowAnchor = anchorBounds.bottom + verticalOffsetPx
-        val y = if (belowAnchor + popupContentSize.height <= windowSize.height) {
-            belowAnchor
-        } else {
-            anchorBounds.top - verticalOffsetPx - popupContentSize.height
-        }.coerceIn(0, maxY)
-        return IntOffset(x, y)
-    }
-}
 
 @Composable
 internal fun SortOptionsPopup(
@@ -389,16 +363,8 @@ internal fun SortOptionsPopup(
     }
     if (!shouldRender) return
 
+    val positionProvider = rememberAnchoredMenu(sort = true)
     val density = LocalDensity.current
-    val menuWidth = with(density) {
-        (LocalWindowInfo.current.containerSize.width.toDp() - 40.dp).coerceAtLeast(0.dp)
-    }
-    val positionProvider = remember(density) {
-        SortOptionsPopupPositionProvider(
-            horizontalPaddingPx = with(density) { 20.dp.roundToPx() },
-            verticalOffsetPx = with(density) { 10.dp.roundToPx() },
-        )
-    }
     Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismissRequest,
@@ -410,12 +376,14 @@ internal fun SortOptionsPopup(
             onExitFinished = { shouldRender = false },
         ) {
             DynamicBackdropSurface(
-                modifier = Modifier.width(menuWidth),
+                modifier = with(density) {
+                    Modifier.width(positionProvider.widthPx.toDp()).heightIn(max = positionProvider.heightPx.toDp())
+                },
                 shape = RoundedCornerShape(ElovaireRadii.card),
                 overlayAlpha = 0.6f,
                 borderColor = blurSurfaceBorderColor(),
             ) {
-                content()
+                Box(Modifier.verticalScroll(rememberScrollState())) { content() }
             }
         }
     }

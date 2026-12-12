@@ -768,7 +768,7 @@ internal fun PlaylistSelectionDialog(
     LaunchedEffect(visible) {
         if (visible) mounted = true
     }
-    if (mounted) Dialog(onDismissRequest = onDismiss) {
+    if (mounted) FoldSafeDialog(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -796,6 +796,7 @@ internal fun PlaylistSelectionDialog(
                 ) {
                 Column(
                     modifier = Modifier
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 20.dp)
                         .animateContentSize(animationSpec = motionSpecs.contentSize()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -973,9 +974,9 @@ internal fun PlaylistSelectionDialog(
         }
     }
     if (playlistCreatorMounted && createPlaylist != null) {
-        Dialog(
+        FoldSafeDialog(
             onDismissRequest = { showPlaylistCreator = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            platformWidth = false,
         ) {
             PlaylistCreateFullScreenLayer(
                 visible = showPlaylistCreator,

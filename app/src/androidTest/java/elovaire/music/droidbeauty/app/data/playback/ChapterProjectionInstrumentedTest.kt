@@ -23,10 +23,11 @@ class ChapterProjectionInstrumentedTest {
         val audio = InstrumentationRegistry.getInstrumentation().context.assets
             .open("media-metadata/write-fixture.m4a").use { it.readBytes() }
         val opens = AtomicInteger()
+        var credentials = 1L
         val reader = Media3AudiobookChapterReader(DataSource.Factory {
             opens.incrementAndGet()
             ByteArrayDataSource(audio)
-        })
+        }, access = { ChapterAccess(0, credentials, 0, true) })
         val song = Song(
             id = 1, title = "Fixture", isExplicit = false, artist = "Author", album = "Book",
             releaseYear = null, genre = "", audioFormat = "M4A", audioQuality = null, fileName = "1.m4a",
@@ -41,9 +42,17 @@ class ChapterProjectionInstrumentedTest {
             val elapsed = System.nanoTime() - start
             val cold = opens.get()
             android.util.Log.i("ChapterProjection", "chapter 5 $sample $elapsed $cold")
+            assertEquals(2, cold)
             assertEquals(1, results.distinct().size)
             assertEquals(results.first(), reader.chapters(part))
             assertEquals(cold, opens.get())
         }
+        val last = song.copy(dateModifiedSeconds = 12L)
+        credentials++
+        reader.chapters(last)
+        assertEquals(4, opens.get())
+        reader.onMemoryPressure(elovaire.music.droidbeauty.app.core.MemoryPressure.Critical)
+        reader.chapters(last)
+        assertEquals(6, opens.get())
     }
 }

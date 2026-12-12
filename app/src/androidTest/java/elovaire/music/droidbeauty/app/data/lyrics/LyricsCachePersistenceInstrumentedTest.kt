@@ -3,9 +3,9 @@ package elovaire.music.droidbeauty.app.data.lyrics
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -43,17 +43,68 @@ class LyricsCachePersistenceInstrumentedTest {
             uri = android.net.Uri.fromFile(file), artUri = null,
         )
         val service = LyricsService(isolated, onlineLyricsEnabled = { false })
-        fun bytes() = File("/proc/self/io").readLines().first { it.startsWith("rchar:") }.substringAfter(": ").toLong()
+        val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        fun bytes() = if (!debug) 0L else File("/proc/self/io").readLines().first { it.startsWith("rchar:") }.substringAfter(": ").toLong()
         runBlocking {
             repeat(13) { sample ->
                 val before = bytes()
                 val start = System.nanoTime()
-                val result = service.localLyrics(song) ?: service.cachedLyrics(song, false)
-                    ?: service.lyricsForSong(song).first()
+                val result = service.lyricsForSong(song)
                 val elapsed = System.nanoTime() - start
-                android.util.Log.i("LyricsProjection", "miss 10 $sample $elapsed ${bytes() - before}")
+                android.util.Log.i("LyricsProjection", "miss 10 $sample $elapsed ${if (debug) bytes() - before else -1}")
+                if (debug) assertTrue(bytes() - before < 3 * file.length())
                 assertEquals(LyricsResult.NotFound, result)
             }
+        }
+    }
+
+    @Test
+    fun localEditsAndOptOutOverrideAnOnlineResponse() = withCache { context, cacheFile ->
+        val isolated = object : ContextWrapper(context) {
+            override fun getApplicationContext() = this
+        }
+        val file = File(cacheFile.parentFile, "local.wav")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.wav").use {
+            input -> file.outputStream().use(input::copyTo)
+        }
+        val song = elovaire.music.droidbeauty.app.domain.model.Song(
+            1, "Local", false, "Fixture", "Album", null, "", "WAV", null, file.name, 1, 1000, 1, 1, 1,
+            uri = android.net.Uri.fromFile(file), artUri = null,
+        )
+        var enabled = false
+        var calls = 0
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            calls++
+            object : java.net.HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = 200
+                override fun getInputStream(): java.io.InputStream {
+                    if (calls == 1) enabled = false
+                    return """{"plainLyrics":"Online"}""".byteInputStream()
+                }
+                override fun getHeaderField(name: String?) = null
+            }
+        })
+        val repository = LyricsRepository(isolated, lrclibClient = LrclibClient(transport = transport))
+        runBlocking {
+            suspend fun lookup() = repository.fetchLyrics(song, false) { enabled }
+            assertEquals(LyricsResult.NotFound, lookup())
+            assertEquals(0, calls)
+            enabled = true
+            assertEquals(LyricsResult.NotFound, lookup())
+            enabled = true
+            assertEquals("Online", (lookup() as LyricsResult.Found).payload.lines.first().text)
+            assertEquals(2, calls)
+            enabled = false
+            assertEquals(LyricsResult.NotFound, lookup())
+            val sidecar = File(file.parentFile, "local.lrc")
+            for (text in listOf("First edit", "Second edit")) {
+                sidecar.writeText("[00:00.01]$text")
+                assertEquals(text, (lookup() as LyricsResult.Found).payload.lines.first().text)
+            }
+            assertEquals(2, calls)
         }
     }
 
@@ -69,7 +120,22 @@ class LyricsCachePersistenceInstrumentedTest {
             android.util.Log.i("LyricsProjection", "repeat 50 $sample ${System.nanoTime() - start}")
         }
         assertTrue(file.exists())
-        runBlocking { assertEquals(value.result, LyricsCache(context).get(identity("entry-49"), true)) }
+        val lyrics = entry(payload.copy(lines = List(100) { LyricsLine("Line $it", it * 1000L, it * 1000L + 999, it) }))
+        repeat(30) { cache.put(identity("long-$it"), lyrics) }
+        repeat(13) { sample ->
+            val start = System.nanoTime()
+            val cpu = android.os.Debug.threadCpuTimeNanos()
+            cache.put(identity("updated"), lyrics.copy(expiresAtMillis = lyrics.expiresAtMillis + sample))
+            android.util.Log.i("LyricsProjection",
+                "update 30 $sample ${System.nanoTime() - start} ${android.os.Debug.threadCpuTimeNanos() - cpu}")
+        }
+        runBlocking {
+            val reloaded = LyricsCache(context)
+            assertEquals(value.result, reloaded.get(identity("entry-49"), true))
+            assertEquals(lyrics.result, reloaded.get(identity("updated"), true))
+            cache.remove(identity("updated"))
+            assertNull(LyricsCache(context).get(identity("updated"), true))
+        }
     }
 
     @Test fun persistedEntriesReloadWithEscapingAndDistinctResults() = withCache { context, file ->

@@ -772,15 +772,6 @@ internal class RoomUserDataStore(
     }
 
     private fun publishSnapshot(snapshot: UserDataSnapshot) {
-        publishCommittedSnapshot(snapshot, userDataRevision.get())
-    }
-
-    private fun publishCommittedSnapshot(snapshot: UserDataSnapshot, revision: Long) {
-        val previous = _revisionedUserDataSnapshot.value
-        if (previous.snapshot == snapshot && previous.revision == revision) return
-        _revisionedUserDataSnapshot.value = RevisionedUserDataSnapshot(revision, snapshot)
-        if (previous.snapshot == snapshot) return
-        _userDataSnapshot.value = snapshot
         publishPlaylists(snapshot.playlists)
         publishSmartPlaylists(snapshot.smartPlaylists)
         favoriteStore.publish(snapshot.favoriteSongIds)
@@ -792,7 +783,20 @@ internal class RoomUserDataStore(
             collectionKind = snapshot.lastPlayedCollectionKind,
             collectionId = snapshot.lastPlayedCollectionId,
         )
-        searchHistoryStore.publish(snapshot.searchHistory)
+        if (searchHistoryStore.searchHistory.value != snapshot.searchHistory) searchHistoryStore.publish(snapshot.searchHistory)
+        publishCommittedSnapshot(snapshot, userDataRevision.get())
+    }
+
+    private fun publishCommittedSnapshot(snapshot: UserDataSnapshot, revision: Long) {
+        val previous = _revisionedUserDataSnapshot.value
+        val changed = previous.snapshot != snapshot
+        if (!changed && previous.revision == revision) return
+        _revisionedUserDataSnapshot.value = RevisionedUserDataSnapshot(revision, snapshot)
+        if (!changed) return
+        _userDataSnapshot.value = snapshot
+        if (previous.snapshot.playlists === snapshot.playlists &&
+            previous.snapshot.smartPlaylists === snapshot.smartPlaylists
+        ) return
         val maxId = sequenceOf(snapshot.playlists.maxOfOrNull(Playlist::id), snapshot.smartPlaylists.maxOfOrNull(SmartPlaylist::id))
             .filterNotNull()
             .maxOrNull()
@@ -1012,7 +1016,7 @@ internal class RoomUserDataStore(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun runOperation(operation: RoomOperation) {
-        val previousSnapshot = currentSnapshot()
+        val previousSnapshot = _revisionedUserDataSnapshot.value.snapshot
         var committed = false
         try {
             var revisionToPublish: Long? = null

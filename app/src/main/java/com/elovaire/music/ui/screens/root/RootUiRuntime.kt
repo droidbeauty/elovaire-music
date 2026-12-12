@@ -22,7 +22,6 @@ import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.library.LibraryUiState
 import elovaire.music.droidbeauty.app.data.playback.PlaybackUiState
 import elovaire.music.droidbeauty.app.domain.model.Album
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
 import elovaire.music.droidbeauty.app.ui.theme.rememberElovaireOverscrollFactory
 
 internal data class RootUiRuntime(
@@ -48,7 +47,6 @@ internal data class RootShellInputs(
     val navHostBlur: Dp,
     val navHostScrimAlpha: Float,
     val darkTheme: Boolean,
-    val playerAdaptivePalette: PlayerAdaptivePalette,
 )
 
 @Composable
@@ -88,7 +86,6 @@ internal fun rememberRootUiRuntime(
         navigationState.openAlbum(album, origin, source)
     }
     val shellInputs = rememberRootShellInputs(
-        playbackState = playbackState,
         darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
         sharedTopBarController = sharedTopBarController,
     )
@@ -124,24 +121,9 @@ internal fun rememberRootUiRuntime(
 
 @Composable
 private fun rememberRootShellInputs(
-    playbackState: PlaybackUiState,
     darkTheme: Boolean,
     sharedTopBarController: SharedTopBarController,
 ): RootShellInputs {
-    val appBackground = MaterialTheme.colorScheme.background
-    val playerArtworkGradient = rememberArtworkGradient(playbackState.currentSong?.artUri).value
-    val playerAdaptivePalette = remember(
-        playbackState.currentSong?.id,
-        playerArtworkGradient,
-        darkTheme,
-        appBackground,
-    ) {
-        buildPlayerAdaptivePalette(
-            gradient = playerArtworkGradient,
-            appBackground = appBackground,
-            darkTheme = darkTheme,
-        )
-    }
     return RootShellInputs(
         overscrollFactory = rememberElovaireOverscrollFactory(),
         chromeHazeState = rememberHazeState(),
@@ -151,6 +133,5 @@ private fun rememberRootShellInputs(
         navHostBlur = 0.dp,
         navHostScrimAlpha = 0f,
         darkTheme = darkTheme,
-        playerAdaptivePalette = playerAdaptivePalette,
     )
 }

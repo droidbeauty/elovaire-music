@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -22,7 +23,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import elovaire.music.droidbeauty.app.ui.motion.MotionScale
@@ -110,6 +115,32 @@ fun Modifier.elovaireCombinedClickable(
         onLongClick = onLongClick,
         onClick = onClick,
     )
+}
+
+// Consume only a secondary press, before the row or nested primary actions can start.
+@Composable
+internal fun Modifier.mediaContextClick(enabled: Boolean = true, onOpen: () -> Unit): Modifier {
+    if (!enabled) return this
+    val open by rememberUpdatedState(onOpen)
+    return onKeyEvent { event ->
+        val key = event.nativeKeyEvent
+        val context = key.keyCode == android.view.KeyEvent.KEYCODE_MENU ||
+            (key.keyCode == android.view.KeyEvent.KEYCODE_F10 && key.isShiftPressed)
+        if (context && key.action == android.view.KeyEvent.ACTION_DOWN && key.repeatCount == 0) open()
+        context
+    }.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed &&
+                    !event.buttons.isPrimaryPressed && event.changes.none { it.isConsumed }
+                ) {
+                    event.changes.forEach { it.consume() }
+                    open()
+                }
+            }
+        }
+    }
 }
 
 // Keep keyboard and mouse feedback inside the existing clip and out of layout.

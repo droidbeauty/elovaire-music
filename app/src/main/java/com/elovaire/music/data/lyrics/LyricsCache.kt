@@ -28,6 +28,9 @@ internal class LyricsCache(
     private var cacheLoaded = false
     private var expiredEntriesPending = false
     private var cacheGeneration = 0L
+    private var persistedGeneration = -1L
+    private class Encoded(val key: String, val entry: LyricsCacheEntry, val bytes: ByteArray)
+    private var encoded = emptyMap<String, Encoded>()
 
     suspend fun get(
         identity: LyricsIdentity,
@@ -147,7 +150,10 @@ internal class LyricsCache(
 
     private fun persistSnapshot() {
         synchronized(persistLock) {
-            val snapshot = synchronized(cacheLock) { cacheGeneration to cacheEntries.toMap() }
+            val snapshot = synchronized(cacheLock) {
+                if (persistedGeneration == cacheGeneration) return
+                cacheGeneration to cacheEntries.toMap()
+            }
             val generation = snapshot.first
             val entries = snapshot.second
             val persisted = ElovaireTrace.section("lyrics_cache_write") {
@@ -157,33 +163,26 @@ internal class LyricsCache(
                     val suffix = "]}".toByteArray(Charsets.UTF_8)
                     val emptySnapshotBytes = prefix.size + suffix.size
                     val serializedNewestFirst = entries.entries.toList().asReversed().asSequence().mapNotNull { (key, entry) ->
-                        cacheEntryJson(key, entry)?.toString()?.toByteArray(Charsets.UTF_8)
+                        encoded[key]?.takeIf { it.entry === entry }
+                            ?: cacheEntryJson(key, entry)?.let { Encoded(key, entry, it.toString().toByteArray(Charsets.UTF_8)) }
                     }.asIterable()
                     val retainedEntries = retainRecentLyricsCacheEntriesWithinLimit(
                         entriesNewestFirst = serializedNewestFirst,
                         emptySnapshotBytes = emptySnapshotBytes,
                         maxBytes = MAX_CACHE_FILE_BYTES,
-                    ) { entry -> entry.size }.asReversed()
-                    val outputSize = emptySnapshotBytes + retainedEntries.sumOf { it.size } +
-                        (retainedEntries.size - 1).coerceAtLeast(0)
-                    val bytes = ByteArray(outputSize)
-                    var offset = 0
-                    prefix.copyInto(bytes, offset)
-                    offset += prefix.size
-                    retainedEntries.forEachIndexed { index, entry ->
-                        if (index > 0) bytes[offset++] = ','.code.toByte()
-                        entry.copyInto(bytes, offset)
-                        offset += entry.size
-                    }
-                    suffix.copyInto(bytes, offset)
-                    check(isLyricsCacheSnapshotWithinLimit(bytes.size, MAX_CACHE_FILE_BYTES)) {
-                        "Lyrics cache snapshot exceeded its storage bound"
-                    }
+                    ) { entry -> entry.bytes.size }.asReversed()
+                    encoded = retainedEntries.associateBy { it.key }
                     val output = atomicFile.startWrite()
                     var committed = false
                     try {
-                        output.write(bytes)
-                        output.flush()
+                        val buffer = output.buffered()
+                        buffer.write(prefix)
+                        retainedEntries.forEachIndexed { index, entry ->
+                            if (index > 0) buffer.write(','.code)
+                            buffer.write(entry.bytes)
+                        }
+                        buffer.write(suffix)
+                        buffer.flush()
                         atomicFile.finishWrite(output)
                         committed = true
                     } finally {
@@ -192,6 +191,7 @@ internal class LyricsCache(
                 }.isSuccess
             }
             if (persisted) {
+                persistedGeneration = generation
                 synchronized(cacheLock) {
                     if (cacheGeneration == generation) expiredEntriesPending = false
                 }

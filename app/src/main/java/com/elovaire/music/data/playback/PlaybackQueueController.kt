@@ -252,15 +252,16 @@ internal class PlaybackQueueController(
     suspend fun refreshQueuedLibraryMetadataIfNeeded(
         updatedSongs: List<Song>,
         authoritative: Boolean = false,
+        isCurrent: () -> Boolean = { true },
     ) {
         var state: PlaybackUiState
         var lookup: QueuedMetadataLookup
         do {
-            if (runtime.isReleased) return
+            if (!isCurrent() || runtime.isReleased) return
             state = runtime.state
             if (state.queue.isEmpty()) return
             if (authoritative && queueBackedByLibrary) {
-                reconcileAuthoritativeLibrary(updatedSongs)
+                reconcileAuthoritativeLibrary(updatedSongs, isCurrent)
                 return
             }
             if (updatedSongs.isEmpty()) return
@@ -270,7 +271,7 @@ internal class PlaybackQueueController(
                 prepareQueuedMetadataLookup(queue, updatedSongs) { context.ensureActive() }
             }
         } while (!runtime.isReleased && (runtime.state.queue !== state.queue || authoritative && queueBackedByLibrary))
-        if (runtime.isReleased) return
+        if (!isCurrent() || runtime.isReleased) return
         state = runtime.state
         if (lookup.songsById.isEmpty() && lookup.songsByIdentity.isEmpty() && lookup.songsByPath.isEmpty()) return
         val refreshedQueue = queueMetadataRefresher.refreshQueueIfNeeded(
@@ -305,11 +306,12 @@ internal class PlaybackQueueController(
 
     private suspend fun reconcileAuthoritativeLibrary(
         librarySongs: List<Song>,
+        isCurrent: () -> Boolean,
     ) {
         var state: PlaybackUiState
         var reconciliation: PlaybackQueueReconciliation?
         do {
-            if (runtime.isReleased || !queueBackedByLibrary) return
+            if (!isCurrent() || runtime.isReleased || !queueBackedByLibrary) return
             state = runtime.state
             if (state.queue.isEmpty()) return
             reconciliation = withContext(defaultDispatcher) {
@@ -317,7 +319,7 @@ internal class PlaybackQueueController(
                 queueMetadataRefresher.reconcileQueue(state.queue, librarySongs) { context.ensureActive() }
             }
         } while (!runtime.isReleased && queueBackedByLibrary && runtime.state.queue !== state.queue)
-        if (runtime.isReleased || !queueBackedByLibrary) return
+        if (!isCurrent() || runtime.isReleased || !queueBackedByLibrary) return
         state = runtime.state
         reconciliation ?: return
         val player = runtime.player

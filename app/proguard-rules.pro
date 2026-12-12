@@ -51,6 +51,9 @@
     public <init>(...);
 }
 
+# WavTag initializes its logger from WavTag.class.getPackage().getName().
+-keepnames class org.jaudiotagger.tag.wav.WavTag
+
 # Frame creation builds these class names from ID3 frame IDs at runtime.
 -keep,allowoptimization class org.jaudiotagger.tag.id3.framebody.FrameBody* {
     public <init>(...);

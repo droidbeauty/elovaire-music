@@ -52,6 +52,23 @@ private fun bucketKey(label: String): String {
 private fun sortedBucketLabels(labels: Collection<String>): List<String> =
     labels.sortedWith(bucketLabelComparator)
 
+internal data class BrowserSearchScope(val controller: androidx.media3.session.MediaSession.ControllerInfo, val generation: Long)
+
+internal class RankedSearch(
+    private val ids: List<String>,
+    val count: Int = ids.size,
+    val isCurrent: () -> Boolean,
+    private val item: (String) -> MediaItem?,
+) {
+    val cacheable = ids.sumOf { it.length.toLong() } <= 2_000_000L
+
+    fun page(offset: Int, limit: Int): List<MediaItem> {
+        val end = offset.toLong() + limit
+        if (!isCurrent() || offset !in ids.indices || limit <= 0 || end > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) return emptyList()
+        return ids.subList(offset, minOf(end.toInt(), ids.size)).mapNotNull(item)
+    }
+}
+
 internal interface MediaLibraryBrowser {
     fun childrenOf(id: ElovaireMediaId): List<MediaItem>
     fun childrenOfPage(id: ElovaireMediaId, page: Int, pageSize: Int): List<MediaItem> {
@@ -64,18 +81,16 @@ internal interface MediaLibraryBrowser {
     fun item(mediaId: String): MediaItem?
     fun search(query: String, limit: Int = 50): List<MediaItem>
 
-    fun searchRevision(): String = ""
+    fun rankedSearch(query: String, scope: BrowserSearchScope? = null): RankedSearch
 
     fun searchPage(query: String, offset: Int, limit: Int): List<MediaItem> {
-        if (offset < 0 || limit <= 0) return emptyList()
-        val endExclusive = offset.toLong() + limit.toLong()
-        if (endExclusive > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) return emptyList()
-        return search(query, endExclusive.toInt())
-            .drop(offset)
-            .take(limit)
+        if (offset < 0 || limit <= 0 || offset.toLong() + limit > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) {
+            return emptyList()
+        }
+        return rankedSearch(query).page(offset, limit)
     }
 
-    fun searchCount(query: String): Int = search(query, MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS).size
+    fun searchCount(query: String): Int = rankedSearch(query).count
 }
 
 internal interface MediaLibraryCommandResolver {
@@ -430,62 +445,52 @@ internal class ElovaireMediaTree(
         }
     }
 
-    private fun searchMediaItem(snapshot: MediaTreeSnapshot, mediaId: String): MediaItem? {
+    private fun searchMediaItem(snapshot: MediaTreeSnapshot, mediaId: String, locale: AppLanguage = language()): MediaItem? {
         return when (val parsed = ElovaireMediaIds.parse(mediaId)) {
             is ElovaireMediaId.Song -> snapshot.playableSong(parsed.songId)?.let { song ->
-                if (song.mediaKind == AudioMediaKind.Audiobook) ElovaireMediaItems.audiobookPart(song, language()) else ElovaireMediaItems.song(song, language())
+                if (song.mediaKind == AudioMediaKind.Audiobook) ElovaireMediaItems.audiobookPart(song, locale) else ElovaireMediaItems.song(song, locale)
             }
-            is ElovaireMediaId.Album -> snapshot.album(parsed.albumId)?.let { ElovaireMediaItems.album(it, language()) }
+            is ElovaireMediaId.Album -> snapshot.album(parsed.albumId)?.let { ElovaireMediaItems.album(it, locale) }
             is ElovaireMediaId.Artist -> ElovaireMediaItems.artist(
                 ElovaireMediaIds.decodeName(parsed.encodedName),
-                language(),
+                locale,
             )
             is ElovaireMediaId.Genre -> ElovaireMediaItems.genre(
                 ElovaireMediaIds.decodeName(parsed.encodedName),
-                language(),
+                locale,
             )
             is ElovaireMediaId.Playlist -> snapshot.playlist(parsed.playlistId)
                 ?.let(ElovaireMediaItems::playlist)
             is ElovaireMediaId.Audiobook -> snapshot.audiobook(parsed.stableKey)
-                ?.let { ElovaireMediaItems.audiobook(it, language()) }
+                ?.let { ElovaireMediaItems.audiobook(it, locale) }
             else -> null
         }
     }
 
-    override fun searchRevision(): String {
+    override fun rankedSearch(query: String, scope: BrowserSearchScope?): RankedSearch {
+        val normalized = NormalizedSearchQuery.from(query)
+        val locale = language()
         val snapshot = snapshot()
-        return buildString {
-            append(snapshot.libraryRevision)
-            append(':')
-            append(System.identityHashCode(snapshot.playlists))
-            append(':')
-            append(snapshot.permissionGranted)
-            append(':')
-            append(language().name)
+        val blank = normalized.value.isBlank()
+        val favorites = if (blank) snapshot.favoriteSongIds else null
+        return snapshot.ranking(normalized.value, locale, scope) {
+            val max = MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS
+            val allowed = snapshot.permissionGranted && (snapshot.songs.isNotEmpty() || snapshot.audiobooks.isNotEmpty())
+            val queue = if (allowed && blank) defaultQueue(snapshot)?.queue.orEmpty() else null
+            val ids = when {
+                !allowed -> emptyList()
+                queue != null -> queue.take(max).map { ElovaireMediaIds.song(it.id) }
+                else -> searchMediaIds(snapshot, normalized, max)
+            }
+            RankedSearch(ids, queue?.size ?: ids.size, isCurrent = {
+                val content = libraryRepository.contentState.value
+                val userData = preferenceStore.userDataSnapshot.value
+                language() == locale && libraryRepository.scanState.value.permissionGranted == snapshot.permissionGranted &&
+                    userData.playlists === snapshot.playlists && content.audiobooks === snapshot.audiobooks &&
+                    snapshotCache.matches(content.songs, content.albums, content.contentRevision, snapshot) &&
+                    (!blank || snapshot.favoritesCurrent(userData.favoriteSongIds, favorites))
+            }) { id -> searchMediaItem(snapshot, id, locale) }
         }
-    }
-
-    override fun searchPage(query: String, offset: Int, limit: Int): List<MediaItem> {
-        if (offset < 0 || limit <= 0) return emptyList()
-        val endExclusive = offset.toLong() + limit.toLong()
-        if (endExclusive > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) return emptyList()
-        val snapshot = snapshot()
-        if (!snapshot.permissionGranted || snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty()) return emptyList()
-        return searchMediaIds(snapshot, NormalizedSearchQuery.from(query), endExclusive.toInt())
-            .drop(offset)
-            .mapNotNull { mediaId -> searchMediaItem(snapshot, mediaId) }
-    }
-
-    override fun searchCount(query: String): Int {
-        val normalizedQuery = NormalizedSearchQuery.from(query)
-        val snapshot = snapshot()
-        if (!snapshot.permissionGranted || snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty()) return 0
-        if (normalizedQuery.value.isBlank()) return defaultQueue(snapshot)?.queue?.size ?: 0
-        return searchMediaIds(
-            snapshot = snapshot,
-            normalizedQuery = normalizedQuery,
-            limit = MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS,
-        ).size
     }
 
     override fun resolveSearchQueue(query: String): ResolvedPlayableQueue? {
@@ -673,6 +678,26 @@ internal class ElovaireMediaTree(
         val libraryRevision: String = "",
         val audiobooks: List<Audiobook> = emptyList(),
     ) {
+        private data class SearchKey(val query: String, val language: AppLanguage, val scope: BrowserSearchScope?)
+
+        // The snapshot owns both the indexes and rankings. Only callers for the same key wait on the lazy value.
+        private val rankings = object : LinkedHashMap<SearchKey, Lazy<RankedSearch>>(4, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SearchKey, Lazy<RankedSearch>>) = size > 4
+        }
+
+        fun ranking(query: String, language: AppLanguage, scope: BrowserSearchScope?, compute: () -> RankedSearch): RankedSearch {
+            val key = SearchKey(query, language, scope)
+            val pending = synchronized(rankings) { rankings.getOrPut(key) { lazy(compute) } }
+            val result = pending.value
+            if (!result.isCurrent() || !result.cacheable) {
+                synchronized(rankings) { rankings.remove(key, pending) }
+            }
+            return result
+        }
+
+        fun favoritesCurrent(source: List<Long>, captured: Set<Long>?): Boolean =
+            source === favoriteSongIdSource && captured === favoriteSongIds
+
         @Volatile
         private var favoriteSongIdSource = favoriteSongIdSource
         @Volatile
@@ -803,11 +828,12 @@ internal class ElovaireMediaTree(
             lastPlayedCollectionId: Long?,
         ) {
             if (this.favoriteSongIdSource != favoriteSongIds) {
-                this.favoriteSongIdSource = favoriteSongIds
                 this.favoriteSongIds = favoriteSongIds.toSet()
                 favoriteSongsCache = null
                 favoriteSongsByTitleCache = null
+                synchronized(rankings) { rankings.keys.removeAll { it.query.isBlank() } }
             }
+            this.favoriteSongIdSource = favoriteSongIds
             if (this.recentSongIds != recentSongIds) this.recentSongIds = recentSongIds
             this.lastPlayedCollectionKind = lastPlayedCollectionKind
             this.lastPlayedCollectionId = lastPlayedCollectionId
@@ -958,10 +984,14 @@ private fun sortedSongsForContext(songs: List<Song>): List<Song> = songs
     .map(ContextSongSortKey::song)
 
 internal class MediaTreeSnapshotCache {
-    private var snapshot: ElovaireMediaTree.MediaTreeSnapshot? = null
-    private var musicSongSource: List<Song>? = null
+    @Volatile private var snapshot: ElovaireMediaTree.MediaTreeSnapshot? = null
+    @Volatile private var musicSongSource: List<Song>? = null
     private var musicSongRevision: String = ""
     private var musicSongs: List<Song>? = null
+
+    fun matches(songs: List<Song>, albums: List<Album>, revision: String, captured: ElovaireMediaTree.MediaTreeSnapshot): Boolean =
+        snapshot === captured && revision == captured.libraryRevision &&
+            (revision.isNotBlank() || musicSongSource === songs && captured.albums === albums)
 
     @Synchronized
     fun clear() {
@@ -997,7 +1027,7 @@ internal class MediaTreeSnapshotCache {
         snapshot?.takeIf {
             it.permissionGranted == permissionGranted &&
                 (libraryRevision.isNotBlank() && it.libraryRevision == libraryRevision ||
-                    libraryRevision.isBlank() && it.songs === musicSongs && it.albums === albums) &&
+                    libraryRevision.isBlank() && it.libraryRevision.isBlank() && it.songs === musicSongs && it.albums === albums) &&
                 it.audiobooks === audiobooks &&
                 it.playlists === playlists
         }?.let { cached ->

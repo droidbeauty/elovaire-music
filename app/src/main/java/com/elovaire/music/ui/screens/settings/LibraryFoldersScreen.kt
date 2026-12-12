@@ -91,7 +91,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.window.Dialog
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -534,7 +533,7 @@ private fun NetworkSourceRemovalDialog(
     val destructiveColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
         lerp(DestructiveRed, MaterialTheme.colorScheme.onSurface, 0.3f)
     } else DestructiveRed
-    Dialog(onDismissRequest = onDismiss) {
+    FoldSafeDialog(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
@@ -1477,7 +1476,7 @@ private fun SftpHostTrustDialog(
     onDismiss: () -> Unit,
     onTrust: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    FoldSafeDialog(onDismissRequest = onDismiss) {
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             shape = RoundedCornerShape(ElovaireRadii.card),
@@ -1615,14 +1614,14 @@ private fun JellyfinLibrarySelectionDialog(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    FoldSafeDialog(onDismissRequest = onDismiss) {
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             shape = RoundedCornerShape(ElovaireRadii.card),
             overlayAlpha = 0.95f,
             borderColor = blurSurfaceBorderColor(),
         ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface)
                 if (libraries.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
@@ -1659,14 +1658,14 @@ private fun NetworkDiscoveryDialog(
     onDismiss: () -> Unit,
     onSelect: (DiscoveredNetworkService) -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    FoldSafeDialog(onDismissRequest = onDismiss) {
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(ElovaireRadii.card),
             overlayAlpha = 0.95f,
             borderColor = blurSurfaceBorderColor(),
         ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface)
                 if (searching) {
@@ -2265,7 +2264,7 @@ internal fun SettingNavigationRow(
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
+            if (subtitle.isNotBlank()) Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),

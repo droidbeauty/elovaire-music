@@ -58,7 +58,7 @@ class UserDataRecoverySnapshotInstrumentedTest {
     fun historyChangesPreserveLargeUnicodePlaylists() {
         val file = context.filesDir.resolve("recovery-${java.util.UUID.randomUUID()}.json")
         val writer = UserDataRecoverySnapshot(context, FixedClock, file.name)
-        val ids = List(1000) { it % 50 + 1L }
+        val ids = MutableList(1000) { it % 50 + 1L }
         val snapshot = UserDataSnapshot(playlists = List(100) { Playlist(it + 1L, "Łódź 🎵 $it", ids) })
         try {
             repeat(13) { sample ->
@@ -70,6 +70,9 @@ class UserDataRecoverySnapshotInstrumentedTest {
                 android.util.Log.i("RecoveryProjection", "history 100000 $sample ${System.nanoTime() - start} $elapsed")
                 assertEquals(updated, writer.read())
             }
+            ids[0] = 99L
+            writer.write(snapshot)
+            assertEquals(snapshot, UserDataRecoverySnapshot(context, FixedClock, file.name).read())
         } finally {
             android.util.AtomicFile(file).delete()
         }

@@ -89,6 +89,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
@@ -227,14 +228,11 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -545,6 +543,9 @@ internal fun NowPlayingScreen(
             darkTheme = false,
         )
     }
+    if (isPlayerVisible) {
+        RootSystemBarEffect(darkTheme = true, showPlayerOverlay = true, playerBackdropColor = adaptivePalette.backdropBase)
+    }
     val tintColor by animateColorAsState(
         targetValue = adaptivePalette.tintColor,
         animationSpec = motionSpecs.tween(320, easing = LinearOutSlowInEasing),
@@ -797,7 +798,9 @@ internal fun NowPlayingScreen(
         var fitControlsToHeight by remember(maxWidth, maxHeight, density.fontScale, textScale, compactQueueLayout, activeTabletopHinge, currentSong?.id) {
             mutableStateOf(false)
         }
-        val fitPlayerToHeight = bookPaneWidths != null || fitControlsToHeight
+        val shortPlayer = compactLandscape && maxHeight < 420.dp
+        val wideControls = maxWidth >= 640.dp
+        val fitPlayerToHeight = shortPlayer || bookPaneWidths != null || fitControlsToHeight
         val fullSurfaceBounds = remember(screenWidthPx, screenHeightPx) {
             androidx.compose.ui.geometry.Rect(
                 left = 0f,
@@ -980,11 +983,20 @@ internal fun NowPlayingScreen(
 
         }
         CompositionLocalProvider(LocalPlayerHazeState provides playerBackdropHazeState) {
+            val flatSplit = bookPaneWidths != null && (bookHinge == null || !bookHingeSeparating)
+            val soloOffset = animateDpAsState(
+                targetValue = if (flatSplit && bookQueueInitialized && !showQueueSheet && !showLyricsSheet) {
+                    maxWidth / 4
+                } else 0.dp,
+                animationSpec = if (flatSplit) motionSpecs.tween(MotionDuration.Standard) else snap(),
+                label = "solo_player_offset",
+            )
             Box(
                 modifier = Modifier
                     .then(
                         if (bookPaneWidths != null) {
                             Modifier.align(Alignment.TopStart).fillMaxHeight().width(bookPaneWidths.first)
+                                .offset { IntOffset(if (flatSplit) soloOffset.value.roundToPx() else 0, 0) }
                         } else if (activeTabletopHinge != null) {
                             Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 600.dp).fillMaxWidth()
                         } else Modifier.fillMaxSize(),
@@ -1006,6 +1018,7 @@ internal fun NowPlayingScreen(
                 Spacer(modifier = Modifier.fillMaxSize())
             } else {
 
+            PlayerControlLayout(shortPlayer, wideControls) {
             val centeredInfoWidth = 0.95f
             val nowPlayingTitleTopGap = ElovaireSpacing.nowPlayingTitleTopGap
             val nowPlayingTitleBottomGap = ElovaireSpacing.nowPlayingTitleBottomGap
@@ -1129,7 +1142,7 @@ internal fun NowPlayingScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (fitPlayerToHeight) Modifier.weight(1f, fill = false) else Modifier),
+                    .then(if (fitPlayerToHeight && !shortPlayer) Modifier.weight(1f, fill = false) else Modifier),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 6.dp else 18.dp)) {
                     Box(
@@ -1172,7 +1185,7 @@ internal fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (compactQueueLayout || showSleepTimerDialog) {
+                                if (compactQueueLayout || showSleepTimerDialog || shortPlayer) {
                                     Modifier
                                 } else {
                                     Modifier.nowPlayingDismissGesture()
@@ -1760,6 +1773,7 @@ internal fun NowPlayingScreen(
                     .fillMaxWidth(centeredInfoWidth)
                     .align(Alignment.CenterHorizontally),
             )
+            }
             }
             }
             }
@@ -3487,7 +3501,7 @@ private fun QueueContextMenuSurface(
         overlayAlpha = 0.1f,
         borderColor = blurSurfaceBorderColor(),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             content()
         }
     }
@@ -3500,6 +3514,40 @@ private fun seekCurrentPlaybackBy(
     val progress = playbackManager.progressState.value
     val target = (progress.positionMs + deltaMs).coerceAtLeast(0L)
     playbackManager.seekTo(progress.durationMs.takeIf { it > 0L }?.let(target::coerceAtMost) ?: target)
+}
+
+// In short windows the header, transport and volume must not compete for remaining height.
+@Composable
+private fun ColumnScope.PlayerControlLayout(
+    short: Boolean,
+    wide: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!short) {
+        content()
+        return
+    }
+    val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    if (!wide) {
+        Column(scroll, verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        return
+    }
+    androidx.compose.ui.layout.Layout(content = { content() }, modifier = scroll) { children, constraints ->
+        val gap = 16.dp.roundToPx()
+        val width = (constraints.maxWidth - gap) / 2
+        val pane = constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0)
+        val header = children[0].measure(pane)
+        val controls = children[1].measure(pane)
+        val volume = children[2].measure(pane)
+        val leftHeight = header.height + gap + volume.height
+        val height = maxOf(constraints.minHeight, leftHeight, controls.height)
+        layout(constraints.maxWidth, height) {
+            val top = (height - leftHeight) / 2
+            header.placeRelative(0, top)
+            volume.placeRelative((width - volume.width) / 2, top + header.height + gap)
+            controls.placeRelative(width + gap + (width - controls.width) / 2, (height - controls.height) / 2)
+        }
+    }
 }
 
 private val PlayerTransportSize = 72.dp
@@ -3884,23 +3932,6 @@ internal fun InlineFavoriteSongButton(
 
 private val OverflowMenuIconSize = 21.6.dp
 
-private object OverflowContextMenuPositionProvider : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-        val x = when (layoutDirection) {
-            androidx.compose.ui.unit.LayoutDirection.Ltr -> anchorBounds.right - popupContentSize.width
-            androidx.compose.ui.unit.LayoutDirection.Rtl -> anchorBounds.left
-        }.coerceIn(0, maxX)
-        val y = anchorBounds.top.coerceIn(0, maxY)
-        return IntOffset(x, y)
-    }
-}
 
 @Composable
 private fun OverflowContextMenuPopup(
@@ -3910,14 +3941,19 @@ private fun OverflowContextMenuPopup(
     onExitFinished: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val placement = rememberAnchoredMenu(sort = false)
+    val density = LocalDensity.current
     Popup(
-        popupPositionProvider = OverflowContextMenuPositionProvider,
+        popupPositionProvider = placement,
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
         PopupCardMotionHost(
             surfaceId = surfaceId,
             visible = expanded,
+            modifier = with(density) {
+                Modifier.widthIn(max = placement.widthPx.toDp()).heightIn(max = placement.heightPx.toDp())
+            },
             onExitFinished = onExitFinished,
         ) {
             content()
@@ -3927,6 +3963,7 @@ private fun OverflowContextMenuPopup(
 
 @Composable
 internal fun AlbumOverflowMenuButton(
+    menuOpen: androidx.compose.runtime.MutableState<Boolean>,
     album: Album,
     playlists: List<Playlist>,
     playlistSongsById: Map<Long, Song>,
@@ -3937,7 +3974,7 @@ internal fun AlbumOverflowMenuButton(
     onDeleteAlbum: () -> Unit,
 ) {
     val language = LocalAppLanguage.current
-    var expanded by remember(album.id) { mutableStateOf(false) }
+    var expanded by menuOpen
     var shouldRenderMenu by remember(album.id) { mutableStateOf(false) }
     var showPlaylistDialog by remember(album.id) { mutableStateOf(false) }
     val interactionSource = rememberElovaireInteractionSource()
@@ -4035,10 +4072,11 @@ internal fun SongOverflowMenuButton(
     song: Song,
     tint: Color,
     showGoToAlbum: Boolean = true,
+    menuOpen: androidx.compose.runtime.MutableState<Boolean> = remember(song.id) { mutableStateOf(false) },
 ) {
     val actions = LocalSongMenuActions.current
     val language = LocalAppLanguage.current
-    var expanded by remember(song.id) { mutableStateOf(false) }
+    var expanded by menuOpen
     var shouldRenderMenu by remember(song.id) { mutableStateOf(false) }
     var showPlaylistDialog by remember(song.id) { mutableStateOf(false) }
     var showOfflineDialog by remember(song.id) { mutableStateOf(false) }
@@ -4083,7 +4121,6 @@ internal fun SongOverflowMenuButton(
             ) {
                 FrostedContextMenuSurface(
                     modifier = Modifier.width(208.dp),
-                    scrollable = true,
                 ) {
                     SongContextMenuItem(
                         iconResId = R.drawable.ic_lucide_list_music,
@@ -4164,7 +4201,6 @@ internal fun SongOverflowMenuButton(
 @Composable
 private fun FrostedContextMenuSurface(
     modifier: Modifier = Modifier,
-    scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(ElovaireRadii.card)
@@ -4174,8 +4210,7 @@ private fun FrostedContextMenuSurface(
         overlayAlpha = 0.7f,
         borderColor = blurSurfaceBorderColor(),
     ) {
-        val scrollModifier = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
-        Column(modifier = Modifier.fillMaxWidth().then(scrollModifier)) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             content()
         }
     }
@@ -4532,13 +4567,16 @@ internal fun LyricsOverlay(
                     ),
                 ),
         ) {
+            // Constrain the editor and Cancel to the same usable rectangle. Apply IME
+            // insets before the tabletop cap so a keyboard below the hinge isn't counted twice.
             Column(
                 modifier = Modifier
                     .then(if (tabletopUpperHeight != null) Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp) else Modifier)
                     .fillMaxWidth()
+                    .then(if (isEditingLyrics) Modifier.imePadding().navigationBarsPadding() else Modifier)
                     .then(tabletopUpperHeight?.let { Modifier.height(it) } ?: Modifier.fillMaxHeight())
                     .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .then(if (isEditingLyrics) Modifier.padding(bottom = lyricsButtonArea) else Modifier.navigationBarsPadding())
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Row(
@@ -5020,15 +5058,16 @@ internal fun LyricsOverlay(
         }
         Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(hideButtonArea + navigationBarInset)
-                .padding(bottom = navigationBarInset)
+                .imePadding()
+                .navigationBarsPadding()
+                .then(tabletopUpperHeight?.let { Modifier.height(it) } ?: Modifier.fillMaxHeight())
                 .zIndex(4f),
         ) {
             ElovaireAnimatedVisibility(
                 visible = isEditingLyrics,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(hideButtonArea),
                 enter = motionTransitions.standardEnter(),
                 exit = motionTransitions.standardExit(),
                 label = "cancel_lyrics_edit_action_visibility",

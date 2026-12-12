@@ -1,8 +1,16 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
@@ -10,6 +18,8 @@ import elovaire.music.droidbeauty.app.data.artist.ArtistImageReader
 import elovaire.music.droidbeauty.app.data.playback.AudiobookChapterReader
 import elovaire.music.droidbeauty.app.data.library.AudiobookDescriptionReader
 import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
+
+internal val LocalSearchSelection = staticCompositionLocalOf<String?> { null }
 
 @Composable
 @Suppress("LongMethod")
@@ -27,6 +37,18 @@ internal fun RootRouteGraph(
     audiobookDescriptionReader: AudiobookDescriptionReader,
     modifier: Modifier = Modifier,
 ) {
+    @Composable
+    fun searchOrigin(entry: NavBackStackEntry) = remember(entry) {
+        navState.navController.previousBackStackEntry?.destination?.route == SEARCH_ROUTE
+    }
+
+    @Composable
+    fun SearchBrowser(entry: NavBackStackEntry, editing: Boolean = false) {
+        CompositionLocalProvider(LocalSearchSelection provides entry.concreteNavigationRoute()) {
+            SearchRouteHost(navState, routeState, routeActions, padding, searchViewModel, editing)
+        }
+    }
+
     RootNavigationHost(
         songs = routeState.appState.library.songs,
         navState = navState,
@@ -63,6 +85,7 @@ internal fun RootRouteGraph(
         ) { backStackEntry ->
             AlbumTransitionContent(this) {
                 val bookKey = backStackEntry.audiobookRouteKey()
+                val fromSearch = searchOrigin(backStackEntry)
                 // Share the originating collection's preferences, but never borrow a search or home entry.
                 val browserOwner = remember(backStackEntry) {
                     navState.navController.previousBackStackEntry
@@ -70,7 +93,10 @@ internal fun RootRouteGraph(
                         ?: backStackEntry
                 }
                 BrowseDetailRoute(
-                    browser = { AudiobooksRouteHost(routeState, routeActions, padding, browserOwner.savedStateHandle, bookKey) },
+                    browser = {
+                        if (fromSearch) SearchBrowser(backStackEntry)
+                        else AudiobooksRouteHost(routeState, routeActions, padding, browserOwner.savedStateHandle, bookKey)
+                    },
                 ) { paired ->
                     androidx.compose.runtime.key(bookKey) {
                         AudiobookDetailRouteHost(
@@ -112,8 +138,15 @@ internal fun RootRouteGraph(
             arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
         ) { backStackEntry ->
             val id = backStackEntry.playlistRouteId()
-            PlaylistBrowseRoute(backStackEntry, navState, routeState, padding) { paired, onEditing ->
-                PlaylistDetailRouteHost(id, routeState, routeActions, padding, paired, onEditing)
+            if (searchOrigin(backStackEntry)) {
+                var editing by remember(backStackEntry) { mutableStateOf(false) }
+                BrowseDetailRoute(browser = { SearchBrowser(backStackEntry, editing) }) { paired ->
+                    PlaylistDetailRouteHost(id, routeState, routeActions, padding, paired) { editing = it }
+                }
+            } else {
+                PlaylistBrowseRoute(backStackEntry, navState, routeState, padding) { paired, onEditing ->
+                    PlaylistDetailRouteHost(id, routeState, routeActions, padding, paired, onEditing)
+                }
             }
         }
         composable(
@@ -144,10 +177,11 @@ internal fun RootRouteGraph(
                     previous?.destination?.route == RootRouteRegistry.LIBRARY_COLLECTION &&
                         previous.libraryCollectionKindArg() == LibraryCollectionKind.Albums
                 }
-                if (fromAlbums) {
+                val fromSearch = searchOrigin(backStackEntry)
+                if (fromAlbums || fromSearch) {
                     BrowseDetailRoute(
                         browser = {
-                            LibraryCollectionRouteHost(
+                            if (fromSearch) SearchBrowser(backStackEntry) else LibraryCollectionRouteHost(
                                 LibraryCollectionKind.Albums, routeState, routeActions, padding,
                                 artistImageRepository, openedAlbumId = albumId,
                             )
@@ -207,10 +241,11 @@ internal fun RootRouteGraph(
                     previous?.destination?.route == RootRouteRegistry.LIBRARY_COLLECTION &&
                         previous.libraryCollectionKindArg() == LibraryCollectionKind.Artists
                 }
-                if (fromArtists) {
+                val fromSearch = searchOrigin(backStackEntry)
+                if (fromArtists || fromSearch) {
                     BrowseDetailRoute(
                         browser = {
-                            LibraryCollectionRouteHost(
+                            if (fromSearch) SearchBrowser(backStackEntry) else LibraryCollectionRouteHost(
                                 LibraryCollectionKind.Artists, routeState, routeActions, padding,
                                 artistImageRepository, openedArtist = artist,
                             )
@@ -225,16 +260,16 @@ internal fun RootRouteGraph(
                 }
             }
         }
-        composable(RootRouteRegistry.EQUALIZER) {
+        settingsPage(RootRouteRegistry.EQUALIZER, navState, padding.detailBottom) {
             EqualizerRouteHost(viewModelFactory, routeActions)
         }
-        composable(RootRouteRegistry.CROSSFADE) {
+        settingsPage(RootRouteRegistry.CROSSFADE, navState, padding.detailBottom) {
             CrossfadeRouteHost(routeActions, padding)
         }
-        composable(RootRouteRegistry.UPSCALER) {
+        settingsPage(RootRouteRegistry.UPSCALER, navState, padding.detailBottom) {
             UpscalerRouteHost(routeActions, padding)
         }
-        composable(RootRouteRegistry.AUDIOBOOK_SETTINGS) {
+        settingsPage(RootRouteRegistry.AUDIOBOOK_SETTINGS, navState, padding.detailBottom) {
             AudiobookSettingsRouteHost(routeActions, padding)
         }
         composable(RootRouteRegistry.SETTINGS) {
@@ -246,25 +281,25 @@ internal fun RootRouteGraph(
         composable(RootRouteRegistry.LIBRARY_FOLDERS) {
             LibraryFoldersRouteHost(routeState, routeActions, padding)
         }
-        composable(RootRouteRegistry.SERVER_SETTINGS) {
+        settingsPage(RootRouteRegistry.SERVER_SETTINGS, navState, padding.detailBottom) {
             ServerSettingsRouteHost(routeActions, padding)
         }
-        composable(RootRouteRegistry.NOW_PLAYING_BAR_STYLE) {
+        settingsPage(RootRouteRegistry.NOW_PLAYING_BAR_STYLE, navState, padding.detailBottom) {
             NowPlayingBarStyleRouteHost(routeState, routeActions, padding)
         }
-        composable(RootRouteRegistry.HOME_LAYOUT) {
+        settingsPage(RootRouteRegistry.HOME_LAYOUT, navState, padding.detailBottom) {
             HomeLayoutScreen(bottomPadding = padding.detailBottom, onBack = routeActions::navigateUp)
         }
-        composable(RootRouteRegistry.SMART_PLAYLIST_SETTINGS) {
+        settingsPage(RootRouteRegistry.SMART_PLAYLIST_SETTINGS, navState, padding.detailBottom) {
             SmartPlaylistSettingsRouteHost(routeActions, padding)
         }
-        composable(RootRouteRegistry.CHANGELOG) {
+        settingsPage(RootRouteRegistry.CHANGELOG, navState, padding.detailBottom) {
             ChangelogRouteHost(routeActions)
         }
         composable(RootRouteRegistry.ABOUT) {
             AboutRouteHost(routeActions, padding)
         }
-        composable(RootRouteRegistry.PRIVACY_POLICY) {
+        settingsPage(RootRouteRegistry.PRIVACY_POLICY, navState, padding.detailBottom) {
             PrivacyPolicyRouteHost(routeState, routeActions, padding)
         }
     }
@@ -277,15 +312,34 @@ private fun SearchRouteHost(
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
     searchViewModel: SearchViewModel,
+    editing: Boolean = false,
 ) {
+    val paired = LocalSearchSelection.current != null
+    fun select(route: String) {
+        if (!editing) navState.selectSearchResultInPane(route)
+    }
+    val state by searchViewModel.uiState.collectAsStateWithLifecycle()
     SearchRoute(
-        viewModel = searchViewModel,
+        state = state,
+        onFocusRequest = if (navState.focusSearchField && !paired) {
+            { navState.focusSearchField = false }
+        } else null,
+        onQueryChange = searchViewModel::onQueryChange,
+        onShowAllSongResultsChange = searchViewModel::onShowAllSongResultsChange,
+        onSearchSongSortModeChange = searchViewModel::onSearchSongSortModeChange,
+        onShowSearchSongSortOptionsChange = searchViewModel::onShowSearchSongSortOptionsChange,
+        onClearSearchHistory = searchViewModel::clearSearchHistory,
+        onClearQuery = searchViewModel::clearQuery,
+        onResetSearchUi = searchViewModel::resetSearchUi,
+        rememberArtistSearch = searchViewModel::rememberArtistSearch,
+        rememberAlbumSearch = searchViewModel::rememberAlbumSearch,
         libraryState = routeState.appState.library,
         playlists = routeState.appState.playlists,
         favoriteSongIds = routeState.appState.favoriteSongIds,
-        topPadding = padding.topContent,
-        bottomPadding = padding.bottomContent,
-        scrollToTopRequestVersion = navState.searchScrollRequestVersion,
+        topPadding = if (paired) 0.dp else padding.topContent,
+        bottomPadding = if (paired) padding.detailBottom else padding.bottomContent,
+        scrollToTopRequestVersion = if (paired) 0L else navState.searchScrollRequestVersion,
+        onCloseDetail = if (paired && !editing) navState::navigateUp else null,
         onSearchActiveChanged = routeActions.onSearchActiveChanged,
         onPlaySong = { song, queue ->
             routeActions.playback.playSongQueue(
@@ -295,11 +349,11 @@ private fun SearchRouteHost(
             )
         },
         onAlbumSelected = { album, origin ->
-            routeActions.openAlbum(album, origin, AlbumOpenSource.SearchResults)
+            if (paired) select(Routes.album(album.id)) else routeActions.openAlbum(album, origin, AlbumOpenSource.SearchResults)
         },
-        onArtistSelected = routeActions::openArtist,
-        onAudiobookSelected = { book -> routeActions.openAudiobook(book.stableKey) },
-        onPlaylistSelected = { playlist -> routeActions.openPlaylist(playlist.id) },
+        onArtistSelected = { if (paired) select(Routes.artist(it)) else routeActions.openArtist(it) },
+        onAudiobookSelected = { if (paired) select(Routes.audiobook(it.stableKey)) else routeActions.openAudiobook(it.stableKey) },
+        onPlaylistSelected = { if (paired) select(Routes.playlist(it.id)) else routeActions.openPlaylist(it.id) },
         onToggleFavorite = routeActions.playlists::toggleFavorite,
     )
 }

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import elovaire.music.droidbeauty.app.core.ServerSettingsActions
@@ -146,7 +145,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
             bottomInset = bottomPadding + buttonNavigationScrollBoost() + navigationInset)
     }
 
-    if (confirmClear) Dialog(onDismissRequest = { confirmClear = false }) {
+    if (confirmClear) FoldSafeDialog(onDismissRequest = { confirmClear = false }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             DynamicBackdropSurface(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 shape = RoundedCornerShape(ElovaireRadii.card), overlayAlpha = 0.95f,

@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
+import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.common.MutedSectionHeader
 import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
@@ -428,7 +429,7 @@ internal fun HomeScreen(
     val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()
     val motionTransitions = rememberMotionTransitions()
-    val recentAlbumColumns = adaptiveGridColumnCount(2, LocalRootWindowSizeClass.current.width).coerceAtMost(4)
+    val recentAlbumColumns = recentAlbumColumnCount(LocalRootWindowSizeClass.current.width, recentlyAddedAlbums.size)
     var revealModules by rememberSaveable(playInitialReveal) { mutableStateOf(!playInitialReveal) }
     var coldStartResetApplied by key(android.os.Process.myPid()) {
         rememberSaveable { mutableStateOf(false) }
@@ -1534,7 +1535,7 @@ internal fun <T, K : Any> RevealCollectionSelection(
 }
 
 @Composable
-private fun Modifier.openedCollectionRow(open: Boolean): Modifier {
+internal fun Modifier.openedCollectionRow(open: Boolean): Modifier {
     if (!open) return this
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(ElovaireRadii.artwork)
@@ -1901,7 +1902,6 @@ internal fun LibraryHubScreen(
 ) {
     val language = LocalAppLanguage.current
     val common = remember(language) { commonUiCopy(language) }
-    val recentAlbumColumns = adaptiveGridColumnCount(2, LocalRootWindowSizeClass.current.width).coerceAtMost(4)
     val musicSongs = remember(libraryState.songs) {
         libraryState.songs.filter { it.mediaKind == AudioMediaKind.Music }
     }
@@ -1910,6 +1910,7 @@ internal fun LibraryHubScreen(
     val recentlyAddedAlbums = remember(libraryState.albums) {
         recentlyAddedAlbumsFor(libraryState, limit = 4)
     }
+    val recentAlbumColumns = recentAlbumColumnCount(LocalRootWindowSizeClass.current.width, recentlyAddedAlbums.size)
     val totalArtists = remember(musicSongs) {
         distinctMusicArtistCount(musicSongs)
     }
@@ -3313,6 +3314,13 @@ internal fun ArtistAlbumGallery(
     val scrollState = rememberScrollState()
     val itemWidth = 158.dp
     val itemGap = 14.dp
+    val selection = LocalSearchSelection.current
+    val itemStep = with(LocalDensity.current) { (itemWidth + itemGap).roundToPx() }
+    LaunchedEffect(selection, albums, itemStep) {
+        if (selection == null) return@LaunchedEffect
+        val index = albums.indexOfFirst { Routes.album(it.id) == selection }
+        if (index >= 0) scrollState.scrollTo(index * itemStep)
+    }
     val contentWidth = remember(albums.size) {
         if (albums.isEmpty()) {
             0.dp
@@ -3333,6 +3341,7 @@ internal fun ArtistAlbumGallery(
                 AlbumGridCard(
                     album = album,
                     modifier = Modifier.width(itemWidth),
+                    opened = selection != null && selection == Routes.album(album.id),
                     onOpen = { origin -> onAlbumSelected(album, origin) },
                 )
             }
@@ -3438,7 +3447,9 @@ internal fun FavoriteAlbumsModule(
                         rowAlbums.forEach { album ->
                             FavoriteAlbumCompactCell(
                                 album = album,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).openedCollectionRow(
+                                    LocalSearchSelection.current?.let { it == Routes.album(album.id) } == true,
+                                ),
                                 onOpen = { origin -> onAlbumSelected(album, origin) },
                             )
                         }
@@ -3725,10 +3736,12 @@ internal fun HomeRecentSongRow(
     modifier: Modifier = Modifier,
 ) {
     val motionSpecs = rememberMotionSpecs()
+    val menu = remember(song.id) { mutableStateOf(false) }
     Column(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .mediaContextClick { menu.value = true }
                 .elovaireClickable(onClick = onClick)
                 .padding(horizontal = 2.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -3802,6 +3815,7 @@ internal fun HomeRecentSongRow(
                     onClick = onToggleFavorite,
                 )
                 SongOverflowMenuButton(
+                    menuOpen = menu,
                     song = song,
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
@@ -3876,6 +3890,7 @@ private fun AlbumGridCard(
         modifier = modifier
             .then(if (opened) Modifier.semantics { this.selected = true } else Modifier)
             .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .mediaContextClick(onLongPress != null) { onLongPress?.invoke() }
             .elovaireCombinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
@@ -3963,11 +3978,17 @@ internal fun CompactAlbumRow(
     var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val sharedSourceToken = remember { AlbumSharedTransitionToken.next() }
     val sharedTransitionController = LocalAlbumSharedTransitionController.current
+    val canOpenMenu = !selectionMode && showFavoriteButton && onToggleFavorite != null &&
+        onAddToQueue != null && onAddToPlaylist != null && onDeleteAlbum != null
+    val menu = remember(album.id, canOpenMenu) { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .mediaContextClick(canOpenMenu || onLongPress != null) {
+                if (canOpenMenu) menu.value = true else onLongPress?.invoke()
+            }
             .elovaireCombinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
@@ -4063,6 +4084,7 @@ internal fun CompactAlbumRow(
                         )
                         if (onAddToQueue != null && onAddToPlaylist != null && onDeleteAlbum != null) {
                             AlbumOverflowMenuButton(
+                                menuOpen = menu,
                                 album = album,
                                 playlists = playlists,
                                 playlistSongsById = playlistSongsById,

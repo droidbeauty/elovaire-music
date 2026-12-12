@@ -13,11 +13,11 @@ import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.Collections
 import java.util.LinkedHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -320,13 +320,10 @@ internal class CrossfadeCueAnalyzer(
     private val clock: AppClock = AndroidAppClock,
 ) {
     private val appContext = context.applicationContext
-    private val cache = Collections.synchronizedMap(
-        object : LinkedHashMap<CacheKey, SongCue>(MAX_CACHE_ENTRIES, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, SongCue>?): Boolean {
-                return size > MAX_CACHE_ENTRIES
-            }
-        },
-    )
+    private val cache = object : LinkedHashMap<CacheKey, SongCue>(MAX_CACHE_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, SongCue>?): Boolean =
+            size > MAX_CACHE_ENTRIES
+    }
     private class PendingAnalysis(val deferred: Deferred<SongCue>, var waiters: Int = 0)
 
     private val inFlight = mutableMapOf<CacheKey, PendingAnalysis>()
@@ -337,104 +334,95 @@ internal class CrossfadeCueAnalyzer(
         silenceLevelDb: Float = CrossfadeSilencePolicy.BASE_LEVEL_DB,
     ): CrossfadeCue {
         val normalizedSilenceLevelDb = CrossfadeSilencePolicy.sanitizeLevelDb(silenceLevelDb)
-        val outgoingCue = analyzeSong(outgoing, normalizedSilenceLevelDb)
-        val incomingCue = analyzeSong(incoming, normalizedSilenceLevelDb)
+        val outgoingKey = CacheKey(outgoing, normalizedSilenceLevelDb)
+        val incomingKey = CacheKey(incoming, normalizedSilenceLevelDb)
+        val outgoingCue = analyzeSong(outgoing, outgoingKey, tail = true, head = outgoingKey == incomingKey)
+        val incomingCue = if (incomingKey == outgoingKey) outgoingCue else {
+            analyzeSong(incoming, incomingKey, tail = false, head = true)
+        }
+        val tail = checkNotNull(outgoingCue.tail)
+        val head = checkNotNull(incomingCue.head)
         logDebug(
             "analyze_pair analyzer_silence_db=$normalizedSilenceLevelDb " +
-                "detected_mix_out_ms=${outgoingCue.mixOutMs} " +
-                "detected_mix_in_ms=${incomingCue.mixInMs} " +
-                "trailing_silence_ms=${outgoingCue.trailingSilenceMs} " +
-                "leading_silence_ms=${incomingCue.leadingSilenceMs} " +
-                "analysis_success=${outgoingCue.mixOutMs != null}/${incomingCue.mixInMs != null} " +
-                "fallback_reason=${outgoingCue.failureReason ?: incomingCue.failureReason ?: "none"}",
+                "detected_mix_out_ms=${tail.cueMs} detected_mix_in_ms=${head.cueMs} " +
+                "trailing_silence_ms=${tail.silenceMs} leading_silence_ms=${head.silenceMs} " +
+                "analysis_success=${tail.cueMs != null}/${head.cueMs != null} " +
+                "fallback_reason=${tail.failureReason ?: head.failureReason ?: "none"}",
         )
-        val outgoingDurationMs = outgoingCue.durationMs
         return CrossfadeCue(
-            outgoingMixOutMs = outgoingCue.mixOutMs ?: outgoingDurationMs,
-            incomingMixInMs = incomingCue.mixInMs ?: 0L,
-            outgoingTrailingSilenceMs = outgoingCue.trailingSilenceMs,
-            incomingLeadingSilenceMs = incomingCue.leadingSilenceMs,
-            outgoingAnalysisSucceeded = outgoingCue.mixOutMs != null,
-            incomingAnalysisSucceeded = incomingCue.mixInMs != null,
-            outgoingFallbackReason = outgoingCue.failureReason,
-            incomingFallbackReason = incomingCue.failureReason,
+            outgoingMixOutMs = tail.cueMs ?: outgoingCue.durationMs,
+            incomingMixInMs = head.cueMs ?: 0L,
+            outgoingTrailingSilenceMs = tail.silenceMs,
+            incomingLeadingSilenceMs = head.silenceMs,
+            outgoingAnalysisSucceeded = tail.cueMs != null,
+            incomingAnalysisSucceeded = head.cueMs != null,
+            outgoingFallbackReason = tail.failureReason,
+            incomingFallbackReason = head.failureReason,
             incomingDurationMs = incomingCue.durationMs.takeIf { it > 0L },
         )
     }
 
     @VisibleForTesting
-    internal fun clearCache() {
-        cache.clear()
-    }
+    internal fun clearCache() = synchronized(inFlight) { cache.clear() }
 
-    private suspend fun analyzeSong(song: Song, silenceLevelDb: Float): SongCue {
-        val key = CacheKey(
-            uri = song.uri.toString(),
-            durationMs = song.durationMs,
-            dateModifiedSeconds = song.dateModifiedSeconds,
-            fileName = song.fileName,
-            silenceLevelDb = silenceLevelDb.toInt(),
-        )
-        cache[key]?.let { return it }
-        val pending = synchronized(inFlight) {
-            cache[key]?.let { return it }
-            val shared = inFlight[key] ?: PendingAnalysis(scope.async(dispatcher) {
-                // Publish before the Deferred completes so a second request for the same key
-                // cannot start another decoder while the completion callback is being dispatched.
-                analyzeSongUncached(song, silenceLevelDb).also { result ->
-                    currentCoroutineContext().ensureActive()
-                    cache[key] = result
-                }
-            }).also { created ->
-                inFlight[key] = created
-                created.deferred.invokeOnCompletion {
+    private suspend fun analyzeSong(song: Song, key: CacheKey, tail: Boolean, head: Boolean): SongCue {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val pending = synchronized(inFlight) {
+                val prior = cache[key]
+                if (prior != null && prior.covers(tail, head)) return prior
+                val shared = inFlight[key] ?: PendingAnalysis(scope.async(dispatcher, start = CoroutineStart.LAZY) {
+                    val result = analyzeMissingRegions(song, key, prior, tail, head)
+                    val context = currentCoroutineContext()
                     synchronized(inFlight) {
-                        if (inFlight[key] === created) inFlight.remove(key)
+                        context.ensureActive()
+                        if (inFlight[key]?.deferred === context[kotlinx.coroutines.Job]) cache[key] = result
+                    }
+                    result
+                }).also { created ->
+                    inFlight[key] = created
+                    created.deferred.invokeOnCompletion {
+                        synchronized(inFlight) {
+                            if (inFlight[key] === created) inFlight.remove(key)
+                        }
                     }
                 }
+                shared.waiters++
+                shared
             }
-            shared.waiters++
-            shared
-        }
-        try {
-            return pending.deferred.await()
-        } finally {
-            val cancel = synchronized(inFlight) {
-                pending.waiters--
-                if (pending.waiters == 0 && !pending.deferred.isCompleted) {
-                    if (inFlight[key] === pending) inFlight.remove(key)
-                    true
-                } else {
-                    false
+            try {
+                val result = pending.deferred.await()
+                if (result.covers(tail, head)) return result
+            } finally {
+                val cancel = synchronized(inFlight) {
+                    pending.waiters--
+                    if (pending.waiters == 0 && inFlight[key] === pending) {
+                        inFlight.remove(key)
+                        !pending.deferred.isCompleted
+                    } else false
                 }
+                if (cancel) pending.deferred.cancel()
             }
-            if (cancel) pending.deferred.cancel()
         }
     }
 
-    private suspend fun analyzeSongUncached(song: Song, silenceLevelDb: Float): SongCue {
-        val fallbackDuration = song.durationMs.coerceAtLeast(0L)
-        val durationMs = findDurationMs(song)?.takeIf { it > 0L } ?: fallbackDuration
-        if (durationMs <= 0L) {
-            return SongCue(
-                durationMs = durationMs,
-                mixOutMs = null,
-                mixInMs = null,
-                trailingSilenceMs = 0L,
-                leadingSilenceMs = 0L,
-                failureReason = "invalid_duration",
-            )
+    private suspend fun analyzeMissingRegions(
+        song: Song,
+        key: CacheKey,
+        prior: SongCue?,
+        tail: Boolean,
+        head: Boolean,
+    ): SongCue {
+        val duration = prior?.durationMs ?: findDurationMs(song)?.takeIf { it > 0L } ?: song.durationMs.coerceAtLeast(0L)
+        if (duration <= 0L) {
+            val invalid = RegionCue(null, 0L, "invalid_duration")
+            return SongCue(duration, invalid, invalid)
         }
-        val silenceFloor = CrossfadeSilencePolicy.amplitudeThresholdForDb(silenceLevelDb)
-        val tailCue = analyzeTrailingRegion(song, durationMs, silenceFloor)
-        val headCue = analyzeLeadingRegion(song, durationMs, silenceFloor)
+        val floor = CrossfadeSilencePolicy.amplitudeThresholdForDb(key.silenceLevelDb)
         return SongCue(
-            durationMs = durationMs,
-            mixOutMs = tailCue.cueMs,
-            mixInMs = headCue.cueMs,
-            trailingSilenceMs = tailCue.silenceMs,
-            leadingSilenceMs = headCue.silenceMs,
-            failureReason = tailCue.failureReason ?: headCue.failureReason,
+            duration,
+            prior?.tail ?: if (tail) analyzeTrailingRegion(song, duration, floor) else null,
+            prior?.head ?: if (head) analyzeLeadingRegion(song, duration, floor) else null,
         )
     }
 
@@ -807,17 +795,17 @@ internal class CrossfadeCueAnalyzer(
         val durationMs: Long,
         val dateModifiedSeconds: Long?,
         val fileName: String,
-        val silenceLevelDb: Int,
-    )
+        val silenceLevelDb: Float,
+    ) {
+        constructor(song: Song, level: Float) : this(
+            song.uri.toString(), song.durationMs, song.dateModifiedSeconds, song.fileName, level,
+        )
+    }
 
-    private data class SongCue(
-        val durationMs: Long,
-        val mixOutMs: Long?,
-        val mixInMs: Long?,
-        val trailingSilenceMs: Long,
-        val leadingSilenceMs: Long,
-        val failureReason: String? = null,
-    )
+    private data class SongCue(val durationMs: Long, val tail: RegionCue?, val head: RegionCue?) {
+        fun covers(needsTail: Boolean, needsHead: Boolean) =
+            (!needsTail || tail != null) && (!needsHead || head != null)
+    }
 
     private companion object {
         const val TAG = "CrossfadeCueAnalyzer"

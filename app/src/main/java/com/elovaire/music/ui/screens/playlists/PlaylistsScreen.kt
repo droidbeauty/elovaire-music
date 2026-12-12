@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
+import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 
 import androidx.activity.compose.BackHandler
@@ -399,6 +400,7 @@ internal fun PlaylistGridTile(
     Column(
         modifier = Modifier
             .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .mediaContextClick(onOpen = onLongPress)
             .elovaireCombinedClickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 onClick = { onClick(bounds.toExpandOrigin(screenWidthPx, screenHeightPx)) },

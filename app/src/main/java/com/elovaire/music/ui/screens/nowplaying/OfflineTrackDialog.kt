@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.core.OfflineTrackActions
 import elovaire.music.droidbeauty.app.data.library.network.OfflineTrackTransferState
@@ -104,7 +103,7 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
         }
     }
 
-    Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
+    FoldSafeDialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             DynamicBackdropSurface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),

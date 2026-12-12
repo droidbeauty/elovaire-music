@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasText
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -31,6 +33,9 @@ import androidx.navigation.navArgument
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistResult
 import elovaire.music.droidbeauty.app.domain.model.Playlist
+import elovaire.music.droidbeauty.app.domain.model.ThemeMode
+import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -85,11 +90,12 @@ class SmartPlaylistAdaptiveTest {
                     RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
                     else RootWindowHinges(),
             ) {
-                MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     val controller = rememberNavController()
                     val nav = rememberRootNavigationState(controller)
                     androidx.compose.runtime.SideEffect { navigation = nav }
-                    NavHost(controller, PLAYLISTS_ROUTE, Modifier.width(width.value).height(800.dp)) {
+                    NavHost(controller, PLAYLISTS_ROUTE, Modifier.width(width.value).height(800.dp)
+                        .background(MaterialTheme.colorScheme.background)) {
                         composable(PLAYLISTS_ROUTE) { androidx.compose.material3.Text("All playlists") }
                         listOf(RootRouteRegistry.PLAYLIST, RootRouteRegistry.SMART_PLAYLIST).forEach { route ->
                             val smart = route == RootRouteRegistry.SMART_PLAYLIST
@@ -183,6 +189,94 @@ class SmartPlaylistAdaptiveTest {
         assertTrue("Playlist name dialog crosses the fold: title=$title, confirm=$confirm", title < hingeX && confirm < hingeX)
         rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create)).assertIsEnabled().performClick()
         rule.runOnIdle { assertEquals("My playlist", savedName) }
+    }
+
+    @Test
+    fun centeredDialogStaysInSafePaneAndDismissesOutside() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val x = device.displayWidth / 2f
+        val y = device.displayHeight / 2f
+        val folds = mutableStateOf(RootWindowHinges(
+            book = Rect(x - 5, 0f, x + 5, y * 2), bookSeparating = true,
+        ))
+        var dismissals = 0
+        rule.setContent {
+            CompositionLocalProvider(LocalRootWindowHinges provides folds.value) {
+                FoldSafeDialog(onDismissRequest = { dismissals++ }) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("dialog_pane"))
+                }
+            }
+        }
+        fun bounds(): Rect {
+            device.waitForIdle()
+            val node = rule.onNodeWithTag("dialog_pane").assertIsDisplayed().fetchSemanticsNode()
+            val coords = node.layoutInfo.coordinates
+            return Rect(
+                coords.localToScreen(Offset.Zero),
+                coords.localToScreen(Offset(node.size.width.toFloat(), node.size.height.toFloat())),
+            )
+        }
+        assertTrue(bounds().right <= x - 5)
+        rule.runOnIdle {
+            folds.value = RootWindowHinges(tabletop = Rect(0f, y - 5, x * 2, y + 5))
+        }
+        assertTrue(bounds().top >= y + 5)
+        device.click(x.toInt(), (y / 2).toInt())
+        rule.waitUntil(5_000) { dismissals == 1 }
+        rule.runOnIdle { assertTrue(dismissals == 1) }
+    }
+
+    @Test
+    fun playlistDraftSurvivesRtlBookToTabletopAndFlatUntilCancelled() {
+        val posture = mutableStateOf("book")
+        val visible = mutableStateOf(true)
+        var confirmations = 0
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val centerX = device.displayWidth / 2f
+        val centerY = device.displayHeight / 2f
+        rule.setContent {
+            val hinges = when (posture.value) {
+                "book" -> RootWindowHinges(
+                    book = Rect(centerX - 5, 0f, centerX + 5, centerY * 2), bookSeparating = true,
+                )
+                "tabletop" -> RootWindowHinges(tabletop = Rect(0f, centerY - 5, centerX * 2, centerY + 5))
+                else -> RootWindowHinges()
+            }
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalAppLanguage provides AppLanguage.English,
+                LocalRootWindowHinges provides hinges,
+            ) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    PlaylistNameDialog(
+                        visible = visible.value, surfaceId = "test.playlist_name_rtl",
+                        onDismiss = { visible.value = false }, onConfirm = { confirmations++ },
+                    )
+                }
+            }
+        }
+        val field = rule.onNode(hasSetTextAction())
+        field.performTextInput("Night")
+        fun fieldBounds(): Rect {
+            device.waitForIdle()
+            val node = field.assertIsDisplayed().fetchSemanticsNode()
+            val coordinates = node.layoutInfo.coordinates
+            return Rect(
+                coordinates.localToScreen(Offset.Zero),
+                coordinates.localToScreen(Offset(node.size.width.toFloat(), node.size.height.toFloat())),
+            )
+        }
+        assertTrue(fieldBounds().left >= centerX + 5)
+        rule.runOnIdle { posture.value = "tabletop" }
+        val bounds = fieldBounds()
+        assertTrue("Editor crosses tabletop hinge: $bounds", bounds.bottom <= centerY - 5 || bounds.top >= centerY + 5)
+        rule.runOnIdle { posture.value = "flat" }
+        rule.onNodeWithText("Night").assertIsDisplayed()
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Cancel)).assertIsDisplayed().performClick()
+        rule.runOnIdle {
+            assertTrue(!visible.value)
+            assertEquals(0, confirmations)
+        }
     }
 
     @Test

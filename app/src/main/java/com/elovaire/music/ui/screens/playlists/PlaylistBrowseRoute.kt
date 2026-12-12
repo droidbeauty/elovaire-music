@@ -122,6 +122,7 @@ internal fun PlaylistBrowser(
             if (mixes.isNotEmpty()) {
                 item(key = "mixes") {
                     Text(playlistMainCopy(language).smartMixes, Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onBackground,
                         style = MaterialTheme.typography.titleMedium)
                 }
                 items(mixes, key = { Routes.smartPlaylist(it.playlist.id) }, contentType = { "mix" }) { mix ->
@@ -156,6 +157,7 @@ private fun PlaylistBrowserRow(
         PlaylistArtworkPreview(songs, title, Modifier.size(48.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(localizedCountLabel(count, "song", LocalAppLanguage.current), color = readableSecondaryTextColor(),
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)

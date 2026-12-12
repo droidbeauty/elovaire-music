@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
+import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
@@ -744,8 +745,8 @@ internal fun AlbumScreen(
                     }
                 }
             }
-            val albumHeaderState = rememberUpdatedState(albumHeader)
-            val movableAlbumHeader = remember { androidx.compose.runtime.movableContentOf { albumHeaderState.value() } }
+            // A lazy item can be deactivated during resize. Recompose its header in the
+            // new pane rather than transferring nodes owned by the lazy list.
             val albumSummaryScrollState = rememberScrollState()
             Row(modifier = Modifier.fillMaxSize()) {
                 if (wideAlbumLayout) {
@@ -761,7 +762,7 @@ internal fun AlbumScreen(
                                 bottom = bottomPadding,
                             ),
                     ) {
-                        movableAlbumHeader()
+                        albumHeader()
                     }
                     Spacer(Modifier.width(paneGap))
                 }
@@ -781,7 +782,7 @@ internal fun AlbumScreen(
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
             if (!wideAlbumLayout) {
-                item(key = "album_header") { movableAlbumHeader() }
+                item(key = "album_header") { albumHeader() }
                 item(key = "album_header_spacing") { Spacer(modifier = Modifier.height(18.dp)) }
             }
 
@@ -1036,10 +1037,12 @@ private fun AlbumSongRow(
     onToggleFavorite: () -> Unit,
     showDivider: Boolean,
 ) {
+    val menu = remember(song.id, selectionMode) { mutableStateOf(false) }
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .mediaContextClick(!selectionMode) { menu.value = true }
                 .elovaireCombinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = onClick,
@@ -1127,6 +1130,7 @@ private fun AlbumSongRow(
                     onClick = onToggleFavorite,
                 )
                 SongOverflowMenuButton(
+                    menuOpen = menu,
                     song = song,
                     tint = MaterialTheme.colorScheme.onSurface,
                     showGoToAlbum = false,

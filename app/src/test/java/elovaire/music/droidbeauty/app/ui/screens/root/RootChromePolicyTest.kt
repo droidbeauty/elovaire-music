@@ -2,6 +2,9 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Rect
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
@@ -12,6 +15,56 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RootChromePolicyTest {
+    @Test
+    fun anchoredMenusRespectHingesAndInsetsInBothDirections() {
+        val window = IntSize(900, 800)
+        val minimum = IntSize(240, 144)
+        val left = IntRect(0, 40, 440, 760)
+        val right = IntRect(460, 40, 900, 760)
+        val top = IntRect(0, 40, 900, 380)
+        val bottom = IntRect(0, 410, 900, 760)
+        for ((first, second) in listOf(left to right, top to bottom)) {
+            for (direction in LayoutDirection.entries) {
+                for (margin in listOf(0, 20)) {
+                    val provider = AnchoredMenu(first, second, minimum, margin, margin / 2, 560)
+                    val menu = IntSize(provider.widthPx, provider.heightPx)
+                    for (pane in listOf(first, second)) {
+                        val anchor = IntRect(pane.right - 60, pane.bottom - 60, pane.right, pane.bottom)
+                        val offset = provider.calculatePosition(anchor, window, direction, menu)
+                        assertTrue(offset.x >= pane.left && offset.x + menu.width <= pane.right)
+                        assertTrue(offset.y >= pane.top && offset.y + menu.height <= pane.bottom)
+                    }
+                }
+            }
+        }
+        val tiny = IntRect(0, 40, 170, 760)
+        val overflow = AnchoredMenu(tiny, right, minimum, 0, 0, 560)
+        assertTrue(overflow.calculatePosition(tiny, window, LayoutDirection.Rtl, IntSize(208, 300)).x >= right.left)
+    }
+
+    @Test
+    fun windowBreakpointsRespondIndependentlyToOneDpResizes() {
+        val widths = listOf(600, 840, 1200, 1600)
+        val heights = listOf(480, 900)
+        for (width in widths.flatMap { listOf(it - 1, it, it + 1) }) {
+            for (height in heights.flatMap { listOf(it - 1, it, it + 1) }) {
+                val size = rootWindowSizeClass(width.dp, height.dp)
+                assertEquals(RootWindowWidthClass.entries[widths.count { width >= it }], size.width)
+                assertEquals(RootWindowHeightClass.entries[heights.count { height >= it }], size.height)
+                val panes = detailPaneLayout(width.dp, height.dp, null, null, false, false, Density(1f))
+                assertEquals(width >= 840 && height >= 480, panes != null)
+            }
+        }
+    }
+
+    @Test
+    fun recentAlbumShelfKeepsPhonePairsAndAvoidsSingleTrailingTileOnFold() {
+        assertEquals(2, recentAlbumColumnCount(RootWindowWidthClass.Compact, 4))
+        assertEquals(3, recentAlbumColumnCount(RootWindowWidthClass.Medium, 3))
+        assertEquals(4, recentAlbumColumnCount(RootWindowWidthClass.Medium, 4))
+        assertEquals(4, recentAlbumColumnCount(RootWindowWidthClass.Expanded, 5))
+    }
+
     @Test
     fun detailPanesUseWindowRelativeFoldAndExcludeRoundingMargin() {
         val density = Density(2f)

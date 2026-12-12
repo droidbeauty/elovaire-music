@@ -15,6 +15,7 @@ import elovaire.music.droidbeauty.app.data.playlists.deserializePlaylists
 import elovaire.music.droidbeauty.app.data.playlists.serializePlaylists
 import elovaire.music.droidbeauty.app.data.smartplaylists.deserializeSmartPlaylists
 import elovaire.music.droidbeauty.app.data.smartplaylists.serializeSmartPlaylists
+import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import java.io.File
@@ -42,6 +43,10 @@ internal class UserDataRecoverySnapshot(
         }
     }
     private val lock = Any()
+    private class Encoded<T>(val values: List<T>, val text: String)
+    private var playlists: Encoded<Playlist>? = null
+    private var smartPlaylists: Encoded<SmartPlaylist>? = null
+    private var favorites: Encoded<Long>? = null
 
     fun read(): UserDataSnapshot? = ElovaireTrace.section("user_recovery_checkpoint") {
         synchronized(lock) {
@@ -63,15 +68,26 @@ internal class UserDataRecoverySnapshot(
 
     fun write(snapshot: UserDataSnapshot) = ElovaireTrace.section("user_recovery_checkpoint") {
         synchronized(lock) {
-            val root = encode(snapshot)
-            val serialized = root.toString()
-            val bytes = serialized.toByteArray(StandardCharsets.UTF_8)
+            // Detach nested lists too. Import and migration callers may reuse mutable collections.
+            val ordinary = playlists?.takeIf { it.values == snapshot.playlists } ?: Encoded(
+                snapshot.playlists.map { it.copy(songIds = it.songIds.toList()) }, serializePlaylists(snapshot.playlists),
+            )
+            val smart = smartPlaylists?.takeIf { it.values == snapshot.smartPlaylists } ?: Encoded(
+                snapshot.smartPlaylists.map { it.copy(rules = it.rules.toList()) }, serializeSmartPlaylists(snapshot.smartPlaylists),
+            )
+            val pinned = favorites?.takeIf { it.values == snapshot.favoriteSongIds }
+                ?: Encoded(snapshot.favoriteSongIds.toList(), snapshot.favoriteSongIds.joinToString(","))
+            val root = encode(snapshot, ordinary.text, smart.text, pinned.text)
+            val bytes = root.toString().toByteArray(StandardCharsets.UTF_8)
             require(bytes.size <= MAX_FILE_BYTES) { "User-data recovery snapshot is too large." }
             val output = atomicFile.startWrite()
             try {
                 output.write(bytes)
                 output.flush()
                 atomicFile.finishWrite(output)
+                playlists = ordinary
+                smartPlaylists = smart
+                favorites = pinned
             } catch (failure: Throwable) {
                 atomicFile.failWrite(output)
                 throw failure
@@ -79,12 +95,17 @@ internal class UserDataRecoverySnapshot(
         }
     }
 
-    private fun encode(snapshot: UserDataSnapshot): JSONObject {
+    private fun encode(
+        snapshot: UserDataSnapshot,
+        ordinary: String,
+        smart: String,
+        pinned: String,
+    ): JSONObject {
         val root = JSONObject()
             .put(KEY_VERSION, FORMAT_VERSION)
-            .put(KEY_PLAYLISTS, serializePlaylists(snapshot.playlists))
-            .put(KEY_SMART_PLAYLISTS, serializeSmartPlaylists(snapshot.smartPlaylists))
-            .put(KEY_FAVORITES, snapshot.favoriteSongIds.joinToString(","))
+            .put(KEY_PLAYLISTS, ordinary)
+            .put(KEY_SMART_PLAYLISTS, smart)
+            .put(KEY_FAVORITES, pinned)
             .put(KEY_SONG_COUNTS, PreferenceCollectionCodec.serializePlayCounts(snapshot.songPlayCounts))
             .put(KEY_ALBUM_COUNTS, PreferenceCollectionCodec.serializePlayCounts(snapshot.albumPlayCounts))
             .put(KEY_RECENT_SONGS, snapshot.recentSongIds.joinToString(","))
@@ -134,13 +155,14 @@ internal class UserDataRecoverySnapshot(
     }
 
     private fun checksum(root: JSONObject): String {
-        val canonical = RECOVERY_KEYS.joinToString("\n") { key ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        RECOVERY_KEYS.forEachIndexed { index, key ->
+            if (index > 0) digest.update(10.toByte())
             val value = root.opt(key)?.toString().orEmpty()
-            "$key:${value.length}:$value"
+            digest.update("$key:${value.length}:".toByteArray(StandardCharsets.UTF_8))
+            digest.update(value.toByteArray(StandardCharsets.UTF_8))
         }
-        return MessageDigest.getInstance("SHA-256")
-            .digest(canonical.toByteArray(StandardCharsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        return digest.digest().toHexString()
     }
 
     private companion object {

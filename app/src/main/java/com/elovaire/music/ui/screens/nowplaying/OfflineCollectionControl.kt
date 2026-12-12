@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.core.OfflineCollectionStatus
@@ -88,7 +87,7 @@ internal fun OfflineCollectionControl(kind: String, id: Long, title: String, son
     }
     AlbumHeaderActionButton(R.drawable.ic_lucide_download, copy.title, Color.White, RoseAccent, 18.dp) { showDialog = true }
     if (!showDialog) return
-    Dialog(onDismissRequest = { if (!busy) { showDialog = false; confirming = false } }) {
+    FoldSafeDialog(onDismissRequest = { if (!busy) { showDialog = false; confirming = false } }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             DynamicBackdropSurface(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 shape = RoundedCornerShape(ElovaireRadii.card), overlayAlpha = 0.95f, borderColor = blurSurfaceBorderColor()) {

@@ -431,7 +431,7 @@ private class SuspendingPlayback(
     override fun setCrossfadeDurationMs(value: Long) = Unit
     override fun setCrossfadeSilenceThresholdDb(value: Float) = Unit
     override fun setVolumeNormalizationEnabled(enabled: Boolean) = Unit
-    override suspend fun refreshQueuedLibraryMetadataIfNeeded(updatedSongs: List<Song>, authoritative: Boolean) {
+    override suspend fun refreshQueuedLibraryMetadataIfNeeded(updatedSongs: List<Song>, authoritative: Boolean, isCurrent: () -> Boolean) {
         started += updatedSongs
         if (suspendFirst && started.size == 1) {
             try { awaitCancellation() } finally { firstCancelled = true }
