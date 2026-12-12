@@ -37,6 +37,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.By
+import elovaire.music.droidbeauty.app.ui.interaction.CompactBarGestureActions
+import elovaire.music.droidbeauty.app.ui.interaction.compactBarGestures
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.motion.MotionRevealRegistry
@@ -72,6 +74,45 @@ class MotionRefinementInstrumentedTest {
         composeRule.runOnUiThread {
             composeRule.activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    @Test
+    fun dockRejectsVerticalMultiTouchAndCancelledSwipesThenAcceptsTapAndSwipe() {
+        val actions = mutableListOf<String>()
+        composeRule.setContent {
+            Box(
+                Modifier.size(240.dp).testTag("dock").compactBarGestures(
+                    enabled = true,
+                    actions = CompactBarGestureActions(
+                        onTap = { actions += "open" },
+                        onSwipePrevious = { actions += "previous" },
+                        onSwipeNext = { actions += "next" },
+                    ),
+                ),
+            )
+        }
+        val dock = composeRule.onNodeWithTag("dock")
+        dock.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, height * 0.3f))
+            moveBy(Offset(width * 0.3f, 0f))
+            up()
+            down(0, center)
+            down(1, center + Offset(10f, 0f))
+            up(1)
+            up(0)
+            down(center)
+            moveBy(Offset(width * 0.4f, 0f))
+            cancel()
+        }
+        composeRule.runOnIdle { assertTrue(actions.isEmpty()) }
+        dock.performTouchInput {
+            click()
+            down(center)
+            moveBy(Offset(-width * 0.4f, 0f))
+            up()
+        }
+        composeRule.runOnIdle { assertEquals(listOf("open", "next"), actions) }
     }
 
     @Test

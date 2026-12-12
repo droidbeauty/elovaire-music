@@ -779,8 +779,6 @@ private fun LastPlayedAlbumModule(
         val sharedTransitionController = LocalAlbumSharedTransitionController.current
         val albumArtworkUri = rememberAlbumArtworkUri(album)
         val artwork = rememberArtworkBitmap(albumArtworkUri, size = 512)
-        val artworkMotion = rememberLastPlayedHeroArtworkMotion()
-        val density = LocalDensity.current
         val year = remember(album.songs) { album.songs.firstNotNullOfOrNull { it.releaseYear } }
         val genre = remember(album.songs) {
             album.songs.firstOrNull { it.genre.isNotBlank() && it.genre != "Unknown Genre" }?.genre
@@ -830,12 +828,7 @@ private fun LastPlayedAlbumModule(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .graphicsLayer {
-                            scaleX = artworkMotion.scale
-                            scaleY = artworkMotion.scale
-                            translationX = artworkMotion.translationX * density.density
-                            translationY = artworkMotion.translationY * density.density
-                        }
+                        .lastPlayedHeroArtworkMotion()
                         .blur(40.dp),
                     alpha = 0.88f,
                 )
@@ -932,8 +925,6 @@ private fun LastPlayedPlaylistModule(
     ForceDarkColorScheme {
         val artworkSong = songs.firstOrNull()
         val artwork = rememberArtworkBitmap(artworkSong?.artUri, size = 512)
-        val artworkMotion = rememberLastPlayedHeroArtworkMotion()
-        val density = LocalDensity.current
         val gradient = rememberArtworkGradient(artworkSong?.artUri).value
         val totalDurationMs = remember(songs) { songs.sumDurationMs() }
         val language = LocalAppLanguage.current
@@ -977,12 +968,7 @@ private fun LastPlayedPlaylistModule(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .graphicsLayer {
-                            scaleX = artworkMotion.scale
-                            scaleY = artworkMotion.scale
-                            translationX = artworkMotion.translationX * density.density
-                            translationY = artworkMotion.translationY * density.density
-                        }
+                        .lastPlayedHeroArtworkMotion()
                         .blur(40.dp),
                     alpha = 0.88f,
                 )
@@ -1093,24 +1079,14 @@ private fun LastPlayedPlaylistModule(
     }
 }
 
-private data class LastPlayedHeroArtworkMotion(
-    val translationX: Float,
-    val translationY: Float,
-    val scale: Float,
-)
-
 @Composable
-private fun rememberLastPlayedHeroArtworkMotion(): LastPlayedHeroArtworkMotion {
+private fun Modifier.lastPlayedHeroArtworkMotion(): Modifier {
     if (LocalMotionRuntime.current.reduceMotion) {
-        return LastPlayedHeroArtworkMotion(
-            translationX = 0f,
-            translationY = 0f,
-            scale = 1.08f,
-        )
+        return graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
     }
     val motionSpecs = rememberMotionSpecs()
     val infiniteTransition = rememberInfiniteTransition(label = "last_played_hero_artwork_motion")
-    val translationX by infiniteTransition.animateFloat(
+    val driftX by infiniteTransition.animateFloat(
         initialValue = -7f,
         targetValue = 7f,
         animationSpec = infiniteRepeatable(
@@ -1122,7 +1098,7 @@ private fun rememberLastPlayedHeroArtworkMotion(): LastPlayedHeroArtworkMotion {
         ),
         label = "last_played_hero_artwork_translation_x",
     )
-    val translationY by infiniteTransition.animateFloat(
+    val driftY by infiniteTransition.animateFloat(
         initialValue = 5f,
         targetValue = -6f,
         animationSpec = infiniteRepeatable(
@@ -1134,11 +1110,12 @@ private fun rememberLastPlayedHeroArtworkMotion(): LastPlayedHeroArtworkMotion {
         ),
         label = "last_played_hero_artwork_translation_y",
     )
-    return LastPlayedHeroArtworkMotion(
-        translationX = translationX,
-        translationY = translationY,
-        scale = 1.08f,
-    )
+    return graphicsLayer {
+        scaleX = 1.08f
+        scaleY = 1.08f
+        translationX = driftX * density
+        translationY = driftY * density
+    }
 }
 
 @Composable

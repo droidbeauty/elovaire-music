@@ -353,27 +353,9 @@ class MotionTransitions internal constructor(
                 )) togetherWith fadeOut(animationSpec = specs.fadeOut(MotionDuration.Quick))
         }
 
-    fun sharedTopBarForwardTransform(): ContentTransform =
-        cached(StaticMotionTransition.SharedTopBarForwardTransform) {
-            fadeIn(
-                animationSpec = specs.fadeIn(MotionDuration.ScreenFade),
-                initialAlpha = 0.9f,
-            ) togetherWith fadeOut(
-                animationSpec = specs.fadeOut(MotionDuration.Quick),
-                targetAlpha = 0.92f,
-            )
-        }
+    fun sharedTopBarForwardTransform(): ContentTransform = titleSwapTransform()
 
-    fun sharedTopBarBackTransform(): ContentTransform =
-        cached(StaticMotionTransition.SharedTopBarBackTransform) {
-            fadeIn(
-                animationSpec = specs.fadeIn(MotionDuration.ScreenFade),
-                initialAlpha = 0.94f,
-            ) togetherWith fadeOut(
-                animationSpec = specs.fadeOut(MotionDuration.Quick),
-                targetAlpha = 0.96f,
-            )
-        }
+    fun sharedTopBarBackTransform(): ContentTransform = titleSwapTransform()
 
     fun topBarNavigationTransform(): ContentTransform =
         cached(StaticMotionTransition.TopBarNavigationTransform) {
@@ -394,14 +376,12 @@ class MotionTransitions internal constructor(
     fun topBarTextForwardTransform(): ContentTransform =
         cached(StaticMotionTransition.TopBarTextForwardTransform) {
             (fadeIn(
-                animationSpec = specs.tween(MotionDuration.Component, delayMillis = 18, easing = MotionEasing.FadeIn),
-                initialAlpha = 0.72f,
+                animationSpec = specs.tween(MotionDuration.Component, delayMillis = 32, easing = MotionEasing.FadeIn),
             ) + slideInHorizontally(
                 animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
                 initialOffsetX = { it / 18 },
             )) togetherWith (fadeOut(
-                animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.FadeOut),
-                targetAlpha = 0.9f,
+                animationSpec = specs.tween(MotionDuration.Quick, easing = MotionEasing.SoftOut),
             ) + slideOutHorizontally(
                 animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.RefinedAccelerate),
                 targetOffsetX = { -(it / 24) },
@@ -616,8 +596,6 @@ internal enum class StaticMotionTransition {
     AlbumDetailBackEnter,
     TitleSwapTransform,
     SharedTopBarTransform,
-    SharedTopBarForwardTransform,
-    SharedTopBarBackTransform,
     TopBarNavigationTransform,
     TopBarTextForwardTransform,
     TopBarActionSwapTransform,

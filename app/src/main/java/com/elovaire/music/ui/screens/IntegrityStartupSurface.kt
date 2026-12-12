@@ -45,7 +45,7 @@ internal fun IntegrityStartupSurface(
                     IntegrityDecision.DisallowedTool -> copy.detectedTool
                     IntegrityDecision.VerificationUnavailable -> copy.verificationUnavailable
                 }
-                IntegrityWarningScreen(copy.title, message)
+                IntegrityWarningScreen(copy.title, message, reduceMotion = motion.reduceMotion)
             }
         }
     }

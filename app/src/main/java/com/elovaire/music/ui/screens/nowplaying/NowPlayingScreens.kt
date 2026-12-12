@@ -157,6 +157,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -227,6 +228,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -475,35 +477,21 @@ internal fun NowPlayingScreen(
     }
     val appBackground = MaterialTheme.colorScheme.background
     val gradient = rememberArtworkGradient(liveCurrentSong?.artUri).value
-    val artwork = rememberArtworkBitmap(liveCurrentSong?.artUri, size = 768)
-    val transitionEntrySongId = remember(transitionSnapshot) { transitionSnapshot?.songId ?: liveCurrentSong?.id }
-    var entrySongObserved by remember(transitionSnapshot) { mutableStateOf(false) }
-    var entryTransitionInvalidated by remember(transitionSnapshot) { mutableStateOf(false) }
-    LaunchedEffect(liveCurrentSong?.id, transitionEntrySongId) {
-        if (liveCurrentSong?.id == transitionEntrySongId && liveCurrentSong != null) {
-            entrySongObserved = true
-        } else if (liveCurrentSong != null && entrySongObserved) {
-            entryTransitionInvalidated = true
-        }
+    val artwork = key(liveCurrentSong?.artUri) {
+        rememberArtworkBitmap(liveCurrentSong?.artUri, size = 768)
     }
-    val activeTransitionSnapshot = remember(
-        transitionSnapshot,
-        transitionEntrySongId,
-        liveCurrentSong?.id,
-        entryTransitionInvalidated,
-    ) {
+    // Validate the source once on entry. The dock geometry belongs to the presentation,
+    // while the pixels always belong to the live track.
+    val activeTransitionSnapshot = remember(transitionSnapshot, liveCurrentSong != null) {
         transitionSnapshot?.takeIf {
-            !entryTransitionInvalidated &&
-            liveCurrentSong?.id == transitionEntrySongId &&
-                it.songId == transitionEntrySongId &&
-                it.barBounds.isValidTransitionBounds &&
-                it.artworkBounds.isValidTransitionBounds
+            it.songId == liveCurrentSong?.id &&
+                it.barBounds.isValidTransitionBounds && it.artworkBounds.isValidTransitionBounds
         }
     }
-    val transitionProgress = remember(liveCurrentSong?.id, activeTransitionSnapshot?.songId) {
+    val transitionProgress = remember(activeTransitionSnapshot != null) {
         Animatable(if (activeTransitionSnapshot != null) 0f else 1f).apply { updateBounds(0f, 1f) }
     }
-    var transitionState by remember(liveCurrentSong?.id, activeTransitionSnapshot?.songId) {
+    var transitionState by remember(activeTransitionSnapshot != null) {
         mutableStateOf(
             if (activeTransitionSnapshot != null) {
                 PlayerOverlayTransitionState.Expanding
@@ -513,15 +501,15 @@ internal fun NowPlayingScreen(
         )
     }
     val expandSettleAnimationSpec = motionSpecs.tween<Float>(
-        durationMillis = 420,
+        durationMillis = MotionDuration.ScreenSlide,
         easing = MotionEasing.RefinedDecelerate,
     )
     val collapseSettleAnimationSpec = motionSpecs.tween<Float>(
-        durationMillis = 340,
+        durationMillis = MotionDuration.Spacious,
         easing = FastOutSlowInEasing,
     )
-    var interactiveTransitionProgress by remember(liveCurrentSong?.id) { mutableStateOf<Float?>(null) }
-    var dismissAnimationRunning by remember(liveCurrentSong?.id) { mutableStateOf(false) }
+    var interactiveTransitionProgress by remember { mutableStateOf<Float?>(null) }
+    var dismissAnimationRunning by remember { mutableStateOf(false) }
     var dismissalJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var observedHidden by remember { mutableStateOf(!isPlayerVisible) }
     var visiblePresentationGeneration by remember { mutableLongStateOf(presentationGeneration) }
@@ -534,8 +522,8 @@ internal fun NowPlayingScreen(
         ),
         label = "artwork_swipe_push_progress",
     )
-    val effectiveTransitionProgress = interactiveTransitionProgress ?: transitionProgress.value
-    val transitionInFlight = transitionState != PlayerOverlayTransitionState.Expanded || interactiveTransitionProgress != null || dismissAnimationRunning
+    fun presentationProgress() = interactiveTransitionProgress ?: transitionProgress.value
+    val transitionInFlight = transitionState != PlayerOverlayTransitionState.Expanded || dismissAnimationRunning
     val adaptivePalette = remember(gradient, appBackground) {
         buildPlayerAdaptivePalette(
             gradient = gradient,
@@ -668,15 +656,17 @@ internal fun NowPlayingScreen(
         targetState: PlayerOverlayTransitionState,
         initialVelocity: Float = 0f,
     ) {
-        val startValue = interactiveTransitionProgress ?: transitionProgress.value
-        interactiveTransitionProgress = null
+        val dragProgress = interactiveTransitionProgress
+        val startValue = dragProgress ?: transitionProgress.value
         transitionState = if (targetValue >= startValue) {
             PlayerOverlayTransitionState.Expanding
         } else {
             PlayerOverlayTransitionState.Collapsing
         }
-        transitionProgress.stop()
-        transitionProgress.snapTo(startValue)
+        if (dragProgress != null) {
+            transitionProgress.snapTo(dragProgress)
+            interactiveTransitionProgress = null
+        }
         transitionProgress.animateTo(
             targetValue = targetValue,
             animationSpec = animationSpec,
@@ -685,7 +675,7 @@ internal fun NowPlayingScreen(
         transitionState = targetState
     }
 
-    LaunchedEffect(isPlayerVisible, presentationGeneration, currentSong?.id, activeTransitionSnapshot?.songId) {
+    LaunchedEffect(isPlayerVisible, presentationGeneration, currentSong != null, activeTransitionSnapshot != null) {
         if (!isPlayerVisible) {
             observedHidden = true
             dismissalJob?.cancel()
@@ -851,30 +841,18 @@ internal fun NowPlayingScreen(
         val targetArtworkBounds = fallbackTargetArtworkBounds.coerceWithin(fullSurfaceBounds)
         val sourceArtworkBounds = (activeTransitionSnapshot?.artworkBounds?.translate(-playerOrigin)
             ?: targetArtworkBounds).coerceWithin(fullSurfaceBounds)
-        val animatedSurfaceBounds = lerpRect(sourceSurfaceBounds, fullSurfaceBounds, effectiveTransitionProgress)
-        val artworkRevealProgress = ((effectiveTransitionProgress - 0.08f) / 0.92f).coerceIn(0f, 1f)
-        val contentRevealProgress = ((effectiveTransitionProgress - 0.22f) / 0.78f).coerceIn(0f, 1f)
-        val playerContentAlpha = if ((showLyricsSheet && bookPaneWidths == null) ||
-            (compactLandscape && showQueueSheet)
-        ) 0f else contentRevealProgress
-        val playerSurfaceCorner = if (activeTransitionSnapshot == null) 0f else
-            lerpFloat(with(density) { ElovaireRadii.card.toPx() }, 0f, effectiveTransitionProgress)
-        val sharedArtworkBounds = lerpRect(sourceArtworkBounds, targetArtworkBounds, artworkRevealProgress).coerceWithin(fullSurfaceBounds)
+        fun artworkReveal() = ((presentationProgress() - 0.08f) / 0.92f).coerceIn(0f, 1f)
+        fun contentReveal() = ((presentationProgress() - 0.22f) / 0.78f).coerceIn(0f, 1f)
+        val hidePlayerContent = (showLyricsSheet && bookPaneWidths == null) || (compactLandscape && showQueueSheet)
         fun sectionReveal(start: Float): Float = FastOutSlowInEasing.transform(
-            ((effectiveTransitionProgress - start) / 0.25f).coerceIn(0f, 1f),
+            ((presentationProgress() - start) / 0.25f).coerceIn(0f, 1f),
         )
-        val metadataSectionProgress = sectionReveal(0.30f)
-        val progressSectionProgress = sectionReveal(0.39f)
-        val transportSectionProgress = sectionReveal(0.48f)
-        val actionsSectionProgress = sectionReveal(0.57f)
-        val volumeSectionProgress = sectionReveal(0.66f)
         val useSharedArtworkOverlay =
             activeTransitionSnapshot != null &&
                 activeTabletopHinge == null && bookPaneWidths == null &&
                 transitionState != PlayerOverlayTransitionState.Expanded &&
                 sourceArtworkBounds.isValidTransitionBounds &&
                 targetArtworkBounds.isValidTransitionBounds &&
-                sharedArtworkBounds.isValidTransitionBounds &&
                 artwork.value != null
 
         Box(
@@ -885,26 +863,23 @@ internal fun NowPlayingScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        baseSurface.copy(alpha = 0.68f * effectiveTransitionProgress.coerceIn(0f, 1f)),
-                    ),
+                    .drawBehind { drawRect(baseSurface.copy(alpha = 0.68f * presentationProgress())) },
             )
             Box(
                 modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = animatedSurfaceBounds.left.roundToInt(),
-                            y = animatedSurfaceBounds.top.roundToInt(),
-                        )
+                    .layout { measurable, constraints ->
+                        val bounds = lerpRect(sourceSurfaceBounds, fullSurfaceBounds, presentationProgress())
+                        val child = measurable.measure(Constraints.fixed(bounds.width.roundToInt(), bounds.height.roundToInt()))
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            child.place(bounds.left.roundToInt(), bounds.top.roundToInt())
+                        }
                     }
-                    .width(with(density) { animatedSurfaceBounds.width.toDp() })
-                    .height(with(density) { animatedSurfaceBounds.height.toDp() })
                     .testTag("player_transition_surface")
-                    .clip(RoundedCornerShape(with(density) { playerSurfaceCorner.toDp() }))
-                    .background(baseSurface)
                     .graphicsLayer {
                         clip = true
-                    },
+                        shape = RoundedCornerShape(ElovaireRadii.card * (1f - presentationProgress()))
+                    }
+                    .background(baseSurface),
             ) {
                 val backgroundArtworkBitmap = artwork.value
                 if (backgroundArtworkBitmap != null) {
@@ -1012,7 +987,7 @@ internal fun NowPlayingScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 20.dp)
-                    .alpha(playerContentAlpha),
+                    .graphicsLayer { alpha = if (hidePlayerContent) 0f else contentReveal() },
                 verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 6.dp else 14.dp),
             ) {
             if (currentSong == null) {
@@ -1026,15 +1001,10 @@ internal fun NowPlayingScreen(
             val transportShowsPause = remember(currentSong.id, playerUiState.transportShowsPause) {
                 playerUiState.transportShowsPause
             }
-            val favoriteAlpha by animateFloatAsState(
+            val queueControlsAlpha by animateFloatAsState(
                 targetValue = if (compactQueueLayout) 0f else 1f,
-                animationSpec = motionSpecs.tween(80),
-                label = "queue_favorite_alpha",
-            )
-            val transportAlpha by animateFloatAsState(
-                targetValue = if (compactQueueLayout) 0f else 1f,
-                animationSpec = motionSpecs.tween(80),
-                label = "queue_transport_alpha",
+                animationSpec = motionSpecs.tween(MotionDuration.Micro),
+                label = "queue_controls_alpha",
             )
             val queueProgressTransition by animateFloatAsState(
                 targetValue = if (compactQueueLayout) 1f else 0f,
@@ -1046,7 +1016,7 @@ internal fun NowPlayingScreen(
                 animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
                 label = "queue_artwork_corner_radius",
             )
-            fun Modifier.nowPlayingDismissGesture(): Modifier = pointerInput(currentSong.id) {
+            fun Modifier.nowPlayingDismissGesture(): Modifier = pointerInput(transitionProgress, presentationGeneration, motionSpecs) {
                 var dragDistance = 0f
                 var beganDismissDrag = false
                 var upwardPushDistance = 0f
@@ -1077,7 +1047,7 @@ internal fun NowPlayingScreen(
                         artworkSwipePushTarget = 0f
                         if (!beganDismissDrag) {
                             beganDismissDrag = true
-                            dragDistance = (1f - (interactiveTransitionProgress ?: transitionProgress.value)) * dismissDistance
+                            dragDistance = (1f - presentationProgress()) * dismissDistance
                             scope.launch { transitionProgress.stop() }
                         }
                         dragDistance = (dragDistance + dragAmount).coerceAtLeast(0f)
@@ -1091,6 +1061,7 @@ internal fun NowPlayingScreen(
                             (1f - (dragDistance / dismissDistance)).coerceIn(0f, 1f)
                     },
                     onDragEnd = {
+                        if (dismissAnimationRunning) return@detectVerticalDragGestures
                         val progress = interactiveTransitionProgress ?: 1f
                         val velocity = velocityTracker.calculateVelocity().y.coerceIn(
                             -viewConfiguration.maximumFlingVelocity,
@@ -1105,6 +1076,7 @@ internal fun NowPlayingScreen(
                             velocity <= -viewConfiguration.minimumFlingVelocity -> false
                             else -> progress < 0.6f
                         }
+                        if (!beganDismissDrag) return@detectVerticalDragGestures
                         if (dismiss) {
                             dismissNowPlaying(initialVelocity = -velocity / dismissDistance)
                         } else {
@@ -1123,6 +1095,7 @@ internal fun NowPlayingScreen(
                         dragDistance = 0f
                         upwardPushDistance = 0f
                         artworkSwipePushTarget = 0f
+                        if (!beganDismissDrag) return@detectVerticalDragGestures
                         scope.launch {
                             settlePlayerTransition(
                                 targetValue = 1f,
@@ -1461,7 +1434,7 @@ internal fun NowPlayingScreen(
                         .align(Alignment.Center)
                         .then(playerSwipePushModifier)
                         .graphicsLayer {
-                            alpha = if (compactQueueLayout) 0f else metadataSectionProgress
+                            alpha = if (compactQueueLayout) 0f else sectionReveal(0.30f)
                         },
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1535,7 +1508,7 @@ internal fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .width(48.dp)
-                            .alpha(favoriteAlpha * if (compactQueueLayout) 0f else metadataSectionProgress),
+                            .graphicsLayer { alpha = queueControlsAlpha * sectionReveal(0.30f) },
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         if (!compactQueueLayout) {
@@ -1587,7 +1560,7 @@ internal fun NowPlayingScreen(
                             modifier = Modifier
                                 .then(if (fitPlayerToHeight) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                                 .graphicsLayer {
-                                    alpha = progressSectionProgress * (1f - queueProgressTransition)
+                                    alpha = sectionReveal(0.39f) * (1f - queueProgressTransition)
                                 },
                             verticalArrangement = Arrangement.spacedBy(0.dp),
                         ) {
@@ -1622,7 +1595,7 @@ internal fun NowPlayingScreen(
                             ) {
                                 Column(
                                     modifier = Modifier.graphicsLayer {
-                                        alpha = if (compactQueueLayout) 0f else transportSectionProgress * transportAlpha
+                                        alpha = sectionReveal(0.48f) * queueControlsAlpha
                                     },
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -1695,7 +1668,7 @@ internal fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                alpha = if (compactQueueLayout) 0f else actionsSectionProgress
+                                alpha = if (compactQueueLayout) 0f else sectionReveal(0.57f)
                             },
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -1769,7 +1742,7 @@ internal fun NowPlayingScreen(
                 modifier = Modifier
                     .then(playerSwipePushModifier)
                     .graphicsLayer {
-                        alpha = volumeSectionProgress
+                        alpha = sectionReveal(0.66f)
                     }
                     .fillMaxWidth(centeredInfoWidth)
                     .align(Alignment.CenterHorizontally),
@@ -1780,27 +1753,23 @@ internal fun NowPlayingScreen(
             }
         }
         if (useSharedArtworkOverlay && currentSong != null) {
-            val sharedArtworkCornerRadius = with(density) {
-                lerpFloat(
-                    ElovaireRadii.artworkSmall.toPx(),
-                    ElovaireRadii.module.toPx(),
-                    artworkRevealProgress,
-                ).toDp()
-            }
             Box(
                 modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = sharedArtworkBounds.left.roundToInt(),
-                            y = sharedArtworkBounds.top.roundToInt(),
-                        )
-                    }
-                    .width(with(density) { sharedArtworkBounds.width.toDp() })
-                    .height(with(density) { sharedArtworkBounds.height.toDp() })
-                    .clipToBounds()
+                    .align(Alignment.TopStart)
+                    .size(with(density) { targetArtworkBounds.width.toDp() })
                     .graphicsLayer {
+                        val progress = artworkReveal()
+                        val bounds = lerpRect(sourceArtworkBounds, targetArtworkBounds, progress)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = bounds.left - if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                            fullSurfaceBounds.width - size.width
+                        } else 0f
+                        translationY = bounds.top
+                        scaleX = bounds.width / size.width
+                        scaleY = bounds.height / size.height
                         clip = true
-                        shape = RoundedCornerShape(sharedArtworkCornerRadius)
+                        val corner = lerpFloat(ElovaireRadii.artworkSmall.toPx(), ElovaireRadii.module.toPx(), progress)
+                        shape = RoundedCornerShape(corner / scaleX)
                     }
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
@@ -1856,7 +1825,7 @@ internal fun NowPlayingScreen(
                             .align(Alignment.TopCenter)
                             .offset { IntOffset(0, (queueStartInRootPx - queueSurfaceTopInRootPx).roundToInt()) }
                     })
-                        .alpha(if (compactLandscape) contentRevealProgress else playerContentAlpha)
+                        .graphicsLayer { alpha = if (!compactLandscape && hidePlayerContent) 0f else contentReveal() }
                         .semantics {
                             if (!showQueueSheet) hideFromAccessibility()
                         }
@@ -3657,40 +3626,11 @@ internal fun FavoriteSongButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
-    val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()
-    var previousFavoriteState by remember { mutableStateOf(isFavorite) }
-    var shouldBounce by remember { mutableStateOf(false) }
-    LaunchedEffect(isFavorite) {
-        val changed = previousFavoriteState != isFavorite
-        previousFavoriteState = isFavorite
-        if (!changed) return@LaunchedEffect
-        shouldBounce = true
-        delay(motionRuntime.duration(180L))
-        shouldBounce = false
-    }
-    val iconScale = animateFloatAsState(
-        targetValue = when {
-            shouldBounce -> 1.12f
-            isFavorite -> 1f
-            else -> 0.96f
-        },
-        animationSpec = if (shouldBounce) {
-            motionSpecs.spring(dampingRatio = 0.68f, stiffness = 420f)
-        } else {
-            motionSpecs.spring(
-                dampingRatio = 0.8f,
-                stiffness = 520f,
-            )
-        },
-        label = "favorite_icon_scale",
-    )
-
     Box(
         modifier = modifier
             .size(44.dp)
             .elovairePillActionMotion(
-                confirmation = shouldBounce,
                 interactionSource = interactionSource,
                 label = "favorite_button_bump",
             )
@@ -3731,20 +3671,9 @@ internal fun FavoriteSongButton(
         AnimatedContent(
             targetState = isFavorite,
             transitionSpec = {
-                (
-                    fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                        scaleIn(
-                            initialScale = 0.88f,
-                            animationSpec = motionSpecs.spring(dampingRatio = 0.82f, stiffness = 560f),
-                        )
-                    ) togetherWith
-                    (
-                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                            scaleOut(
-                                targetScale = 1.04f,
-                                animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
-                            )
-                        )
+                (fadeIn(motionSpecs.fadeIn(MotionDuration.Standard)) +
+                    scaleIn(motionSpecs.refinedEnter(MotionDuration.Standard), initialScale = 0.94f)) togetherWith
+                    fadeOut(motionSpecs.fadeOut(MotionDuration.Quick))
             },
             label = "favorite_button_icon",
         ) { favorite ->
@@ -3754,12 +3683,7 @@ internal fun FavoriteSongButton(
                 ),
                 contentDescription = songFavoriteAccessibilityLabel(favorite, LocalAppLanguage.current),
                 tint = tint,
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale.value
-                        scaleY = iconScale.value
-                    },
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -3861,40 +3785,11 @@ internal fun InlineFavoriteSongButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
-    val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()
-    var previousFavoriteState by remember { mutableStateOf(isFavorite) }
-    var shouldBounce by remember { mutableStateOf(false) }
-    LaunchedEffect(isFavorite) {
-        val changed = previousFavoriteState != isFavorite
-        previousFavoriteState = isFavorite
-        if (!changed) return@LaunchedEffect
-        shouldBounce = true
-        delay(motionRuntime.duration(180L))
-        shouldBounce = false
-    }
-    val iconScale = animateFloatAsState(
-        targetValue = when {
-            shouldBounce -> 1.18f
-            isFavorite -> 1f
-            else -> 0.96f
-        },
-        animationSpec = if (shouldBounce) {
-            motionSpecs.spring(dampingRatio = 0.68f, stiffness = 420f)
-        } else {
-            motionSpecs.spring(
-                dampingRatio = 0.8f,
-                stiffness = 520f,
-            )
-        },
-        label = "inline_favorite_icon_scale",
-    )
-
     Box(
         modifier = Modifier
             .size(inlineMediaActionSize())
             .elovairePillActionMotion(
-                confirmation = shouldBounce,
                 interactionSource = interactionSource,
                 label = "inline_favorite_bump",
             )
@@ -3908,20 +3803,9 @@ internal fun InlineFavoriteSongButton(
         AnimatedContent(
             targetState = isFavorite,
             transitionSpec = {
-                (
-                    fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                        scaleIn(
-                            initialScale = 0.88f,
-                            animationSpec = motionSpecs.spring(dampingRatio = 0.82f, stiffness = 560f),
-                        )
-                    ) togetherWith
-                    (
-                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                            scaleOut(
-                                targetScale = 1.04f,
-                                animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
-                            )
-                        )
+                (fadeIn(motionSpecs.fadeIn(MotionDuration.Standard)) +
+                    scaleIn(motionSpecs.refinedEnter(MotionDuration.Standard), initialScale = 0.94f)) togetherWith
+                    fadeOut(motionSpecs.fadeOut(MotionDuration.Quick))
             },
             label = "inline_favorite_icon",
         ) { favorite ->
@@ -3931,12 +3815,7 @@ internal fun InlineFavoriteSongButton(
                 ),
                 contentDescription = songFavoriteAccessibilityLabel(favorite, LocalAppLanguage.current),
                 tint = tint.copy(alpha = if (favorite) 1f else 0.82f),
-                modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale.value
-                        scaleY = iconScale.value
-                    },
+                modifier = Modifier.size(18.dp),
             )
         }
     }

@@ -658,10 +658,10 @@ private fun UpdateDownloadSpinner() {
     val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()
     val rotationDegrees = if (motionRuntime.reduceMotion) {
-        0f
+        null
     } else {
         val infiniteTransition = rememberInfiniteTransition(label = "update_download_spinner")
-        val animatedRotationDegrees by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -673,13 +673,12 @@ private fun UpdateDownloadSpinner() {
             ),
             label = "update_download_spinner_rotation",
         )
-        animatedRotationDegrees
     }
     val spinnerColor = LocalContentColor.current
     Canvas(
         modifier = Modifier
             .size(16.dp)
-            .graphicsLayer { rotationZ = rotationDegrees },
+            .graphicsLayer { rotationZ = rotationDegrees?.value ?: 0f },
     ) {
         val stroke = 1.75.dp.toPx()
         val inset = stroke / 2f + 1.dp.toPx()

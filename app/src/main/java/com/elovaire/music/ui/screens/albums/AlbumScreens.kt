@@ -987,9 +987,9 @@ internal fun AnimatedAudioLinesIcon(
 ) {
     val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()
-    val phase = if (animate && !motionRuntime.reduceMotion) {
+    val phaseState = if (animate && !motionRuntime.reduceMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "audio_lines_phase")
-        val animatedPhase by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -1001,13 +1001,13 @@ internal fun AnimatedAudioLinesIcon(
             ),
             label = "audio_lines_value",
         )
-        animatedPhase
     } else {
-        0.35f
+        null
     }
     val baseHeights = remember { floatArrayOf(0.26f, 0.54f, 0.84f, 0.42f, 0.68f, 0.3f) }
     val phaseOffsets = remember { floatArrayOf(0f, 0.17f, 0.31f, 0.48f, 0.67f, 0.83f) }
     Canvas(modifier = modifier) {
+        val phase = phaseState?.value ?: 0.35f
         val lineWidth = size.width / 10f
         val gap = (size.width - (lineWidth * baseHeights.size)) / (baseHeights.size - 1).coerceAtLeast(1)
         val centerY = size.height / 2f

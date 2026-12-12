@@ -109,7 +109,7 @@ internal fun FirstLaunchPermissionLoadingScreen(
     var showConfigurationStack by remember { mutableStateOf(false) }
     val rotationDegrees = if (step == InitialConfigurationStep.EnjoyMusic && !motionRuntime.reduceMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "first_launch_configuration_spinner")
-        val animatedRotationDegrees by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -121,9 +121,8 @@ internal fun FirstLaunchPermissionLoadingScreen(
             ),
             label = "first_launch_configuration_spinner_rotation",
         )
-        animatedRotationDegrees
     } else {
-        0f
+        null
     }
     LaunchedEffect(step) {
         if (step == InitialConfigurationStep.EnjoyMusic) {
@@ -144,7 +143,7 @@ internal fun FirstLaunchPermissionLoadingScreen(
                 .toPx()
         }
         val wordmarkOffset = remember(centeredWordmarkOffset) { Animatable(centeredWordmarkOffset) }
-        LaunchedEffect(wordmarkOffset) {
+        LaunchedEffect(wordmarkOffset, motionRuntime.reduceMotion) {
             if (motionRuntime.reduceMotion) {
                 wordmarkOffset.snapTo(0f)
             } else {
@@ -327,7 +326,7 @@ internal fun FirstLaunchPermissionLoadingScreen(
                                         .semantics {
                                             progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
                                         }
-                                        .graphicsLayer { rotationZ = rotationDegrees },
+                                        .graphicsLayer { rotationZ = rotationDegrees?.value ?: 0f },
                                 ) {
                                     val stroke = 1.7.dp.toPx()
                                     val inset = stroke / 2f
