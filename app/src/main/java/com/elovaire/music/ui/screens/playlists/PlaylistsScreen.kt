@@ -77,6 +77,7 @@ internal fun PlaylistsScreen(
     playlistsReady: Boolean = true,
     playlistsFailed: Boolean = false,
     smartPlaylists: List<SmartPlaylistResult>,
+    smartLoading: Boolean = false,
     songsById: Map<Long, Song>,
     topPadding: Dp,
     bottomPadding: Dp,
@@ -132,7 +133,7 @@ internal fun PlaylistsScreen(
             .fillMaxSize()
             .padding(bottom = bottomPadding),
     ) {
-        if (playlistRows.isEmpty() && smartPlaylists.isEmpty()) {
+        if (playlistRows.isEmpty() && smartPlaylists.isEmpty() && !smartLoading) {
             PlaylistEmptyContent(playlistsFailed, playlistsReady)
         } else {
             LazyVerticalGrid(

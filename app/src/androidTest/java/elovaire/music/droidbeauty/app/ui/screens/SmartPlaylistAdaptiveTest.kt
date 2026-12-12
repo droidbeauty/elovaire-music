@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -114,21 +113,31 @@ class SmartPlaylistAdaptiveTest {
             }
         }
         rule.onNodeWithContentDescription(smartPlaylistActionCopy(AppLanguage.English).delete).performClick()
-        rule.onNodeWithText(smartPlaylistDeleteCopy(AppLanguage.English).title).assertIsDisplayed()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val title = requireNotNull(device.findObject(By.text(smartPlaylistDeleteCopy(AppLanguage.English).title))).visibleBounds
-        val confirm = requireNotNull(device.findObject(By.text(uiPhrase(AppLanguage.English, UiPhrase.Delete)))).visibleBounds
+        // The dialog has its own window. Compare both nodes in display coordinates.
+        fun visibleBounds(text: String): Rect {
+            val node = rule.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode()
+            val coordinates = node.layoutInfo.coordinates
+            return Rect(
+                coordinates.localToScreen(Offset.Zero),
+                coordinates.localToScreen(Offset(node.size.width.toFloat(), node.size.height.toFloat())),
+            )
+        }
+        val titleText = smartPlaylistDeleteCopy(AppLanguage.English).title
+        val confirmText = uiPhrase(AppLanguage.English, UiPhrase.Delete)
+        val title = visibleBounds(titleText)
+        val confirm = visibleBounds(confirmText)
         val hingeX = device.displayWidth / 2
         assertTrue("Confirmation crosses the fold: title=$title, confirm=$confirm", title.right < hingeX && confirm.right < hingeX)
         rule.runOnIdle { direction.value = LayoutDirection.Rtl }
         rule.waitForIdle()
-        val rtlTitle = requireNotNull(device.findObject(By.text(smartPlaylistDeleteCopy(AppLanguage.English).title))).visibleBounds
-        val rtlConfirm = requireNotNull(device.findObject(By.text(uiPhrase(AppLanguage.English, UiPhrase.Delete)))).visibleBounds
+        val rtlTitle = visibleBounds(titleText)
+        val rtlConfirm = visibleBounds(confirmText)
         assertTrue("RTL confirmation crosses the fold: title=$rtlTitle, confirm=$rtlConfirm", rtlTitle.left > hingeX && rtlConfirm.left > hingeX)
         rule.runOnIdle { tabletop.value = true }
         rule.waitForIdle()
-        val tabletopTitle = requireNotNull(device.findObject(By.text(smartPlaylistDeleteCopy(AppLanguage.English).title))).visibleBounds
-        val tabletopConfirm = requireNotNull(device.findObject(By.text(uiPhrase(AppLanguage.English, UiPhrase.Delete)))).visibleBounds
+        val tabletopTitle = visibleBounds(titleText)
+        val tabletopConfirm = visibleBounds(confirmText)
         val hingeY = device.displayHeight / 2
         assertTrue("Tabletop confirmation crosses the fold: title=$tabletopTitle, confirm=$tabletopConfirm", tabletopTitle.top > hingeY && tabletopConfirm.top > hingeY)
         rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Cancel)).performClick()
@@ -209,6 +218,7 @@ class SmartPlaylistAdaptiveTest {
             assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         rule.runOnIdle { folded.value = true }
+        android.util.Log.i("FoldProbe", rule.onNodeWithText("Example song").getUnclippedBoundsInRoot().toString())
         rule.onNodeWithText("Example song").assertIsDisplayed()
         rule.runOnIdle { folded.value = false; rtl.value = true }
         val rtlSummary = rule.onNodeWithTag("smart_playlist_summary").getUnclippedBoundsInRoot()

@@ -19,7 +19,11 @@ class FlacDecoderWorkaroundTest {
     }
 
     @Test fun affectedDecoderIsNeverUsedWhenNoSafeDecoderExists() {
-        fun decoder(name: String) = MediaCodecInfo.newInstance(name, "audio/flac", "audio/flac", null, false, true, false)
+        fun decoder(name: String) = MediaCodecInfo.newInstance(
+            name, "audio/flac", "audio/flac", null, false, true, false,
+            /* forceDisableAdaptive = */ false,
+            /* forceSecure = */ false,
+        )
         val broken = decoder("c2.sec.flac.decoder")
         val other = decoder("other.decoder")
         val software = decoder("c2.android.flac.decoder")

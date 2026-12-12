@@ -202,6 +202,26 @@ class CrossfadeCueAnalyzerInstrumentedTest {
         assertTrue(withTimeout(30_000L) { replacement.await() }.outgoingAnalysisSucceeded)
     }
 
+    @Test
+    fun distinctTracksAndReversedRolesKeepCues() = runBlocking {
+        val first = fixtureSong()
+        val second = fixtureSong(insertFixture(name = "elovaire-second-cue.wav")).copy(id = first.id + 1)
+        val analyzer = CrossfadeCueAnalyzer(context, scope)
+        repeat(13) { sample ->
+            analyzer.clearCache()
+            val start = System.nanoTime()
+            val cue = analyzer.analyzePair(first, second)
+            val cold = System.nanoTime() - start
+            val warmStart = System.nanoTime()
+            assertEquals(cue, analyzer.analyzePair(first, second))
+            val warm = System.nanoTime() - warmStart
+            android.util.Log.i("CueProjection", "pair 2 $sample $cold $warm")
+            assertEquals(cue, analyzer.analyzePair(second, first))
+            assertWithin(15_000L, cue.outgoingMixOutMs)
+            assertWithin(1_000L, cue.incomingMixInMs)
+        }
+    }
+
     private fun assertWithin(expectedMs: Long, actualMs: Long) {
         assertTrue("expected=$expectedMs actual=$actualMs", kotlin.math.abs(expectedMs - actualMs) <= 100L)
     }

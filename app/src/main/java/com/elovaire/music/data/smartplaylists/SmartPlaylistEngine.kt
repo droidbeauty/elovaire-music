@@ -3,6 +3,10 @@ package elovaire.music.droidbeauty.app.data.smartplaylists
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 import java.util.PriorityQueue
 
@@ -19,26 +23,7 @@ internal object SmartPlaylistEngine {
         favoriteSongIds: Set<Long>,
         playCounts: Map<Long, Int>,
         nowMs: Long = AndroidAppClock.wallTimeMs(),
-    ): SmartPlaylistResult {
-        val context = ResolutionContext(
-            favoriteSongIds = favoriteSongIds,
-            playCounts = playCounts,
-            nowMs = nowMs,
-        )
-        val preparedDefinition = PreparedSmartPlaylist(definition)
-        val matched = ArrayList<NormalizedSong>()
-        for (song in songs) {
-            if (song.mediaKind != AudioMediaKind.Music) continue
-            val normalized = NormalizedSong.create(song, preparedDefinition.normalizationNeeds)
-            if (normalized.matches(preparedDefinition, context)) matched += normalized
-        }
-        val sorted = sort(definition, matched, context)
-        return SmartPlaylistResult(
-            playlist = definition,
-            songs = sorted.map(NormalizedSong::song),
-            totalMatchedBeforeLimit = matched.size,
-        )
-    }
+    ): SmartPlaylistResult = resolveAll(listOf(definition), songs, favoriteSongIds, playCounts, nowMs).single()
 
     fun resolveAll(
         definitions: List<SmartPlaylist>,
@@ -46,42 +31,111 @@ internal object SmartPlaylistEngine {
         favoriteSongIds: Set<Long>,
         playCounts: Map<Long, Int>,
         nowMs: Long = AndroidAppClock.wallTimeMs(),
-    ): List<SmartPlaylistResult> {
-        if (definitions.isEmpty()) return emptyList()
-        if (definitions.size == 1) {
-            return listOf(resolve(definitions.single(), songs, favoriteSongIds, playCounts, nowMs))
-        }
-        return resolveAllBatched(definitions, songs, favoriteSongIds, playCounts, nowMs)
-    }
+    ): List<SmartPlaylistResult> = Projection(songs).evaluate(
+        definitions, favoriteSongIds, playCounts, nowMs, countOnly = false,
+    ).results
 
-    internal fun resolveAllBatched(
-        definitions: List<SmartPlaylist>,
-        songs: List<Song>,
-        favoriteSongIds: Set<Long>,
-        playCounts: Map<Long, Int>,
-        nowMs: Long,
-    ): List<SmartPlaylistResult> {
-        val preparedDefinitions = definitions.map(::PreparedSmartPlaylist)
-        val normalizationNeeds = preparedDefinitions
-            .map(PreparedSmartPlaylist::normalizationNeeds)
-            .fold(NormalizationNeeds()) { accumulated, needs -> accumulated + needs }
-        val normalizedSongs = songs.asSequence()
-            .filter { it.mediaKind == AudioMediaKind.Music }
-            .map { song -> NormalizedSong.create(song, normalizationNeeds) }
-            .toList()
-        val context = ResolutionContext(
-            favoriteSongIds = favoriteSongIds,
-            playCounts = playCounts,
-            nowMs = nowMs,
+    class Batch(
+        val results: List<SmartPlaylistResult>,
+        val nextChangeMs: Long,
+        val previewCount: Int? = null,
+    )
+
+    // One immutable song revision, shared by the routes in a navigation host.
+    class Projection(val songs: List<Song>) {
+        private val mutex = Mutex()
+        private var normalized: List<NormalizedSong>? = null
+        private var needs = NormalizationNeeds()
+        private var previous = emptyMap<Long, Resolved>()
+        private var previousContext: ResolutionContext? = null
+
+        private class Resolved(
+            val prepared: PreparedSmartPlaylist,
+            val result: SmartPlaylistResult,
+            val expires: Long,
         )
-        return preparedDefinitions.map { preparedDefinition ->
-            val matched = normalizedSongs.filter { it.matches(preparedDefinition, context) }
-            val sorted = sort(preparedDefinition.source, matched, context)
-            SmartPlaylistResult(
-                playlist = preparedDefinition.source,
-                songs = sorted.map(NormalizedSong::song),
-                totalMatchedBeforeLimit = matched.size,
-            )
+
+        suspend fun project(
+            definitions: List<SmartPlaylist>,
+            favorites: Set<Long>,
+            counts: Map<Long, Int>,
+            countOnly: Boolean,
+            nowMs: Long = AndroidAppClock.wallTimeMs(),
+        ): Batch = mutex.withLock {
+            val context = currentCoroutineContext()
+            evaluate(definitions, favorites, counts, nowMs, countOnly) { context.ensureActive() }
+        }
+
+        internal fun evaluate(
+            definitions: List<SmartPlaylist>,
+            favorites: Set<Long>,
+            counts: Map<Long, Int>,
+            nowMs: Long,
+            countOnly: Boolean,
+            checkActive: () -> Unit = {},
+        ): Batch {
+            if (definitions.isEmpty()) return Batch(emptyList(), Long.MAX_VALUE)
+            val context = ResolutionContext(favorites, counts, nowMs)
+            val prior = previousContext
+            val prepared = definitions.map { definition ->
+                previous[definition.id]?.prepared?.takeIf { !countOnly && it.source == definition }
+                    ?: PreparedSmartPlaylist(definition, countOnly = countOnly)
+            }
+            val required = prepared.fold(needs) { acc, item -> acc + item.normalizationNeeds }
+            if (!countOnly && (normalized == null || required != needs)) {
+                normalized = buildList {
+                    songs.forEachIndexed { index, song ->
+                        if (index and 127 == 0) checkActive()
+                        if (song.mediaKind == AudioMediaKind.Music) add(NormalizedSong.create(song, required))
+                    }
+                }
+                needs = required
+            }
+            val rows = normalized.takeIf { needs == required }
+            if (countOnly) {
+                val item = prepared.single()
+                val limit = item.source.limit?.takeIf { it > 0 } ?: Int.MAX_VALUE
+                var count = 0
+                var next = Long.MAX_VALUE
+                val recent = item.source.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
+                for (index in (rows ?: songs).indices) {
+                    if (index and 127 == 0) checkActive()
+                    val row = if (rows != null) rows[index] else {
+                        val song = songs[index]
+                        if (song.mediaKind != AudioMediaKind.Music) continue
+                        NormalizedSong.create(song, item.normalizationNeeds)
+                    }
+                    if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, nowMs))
+                    if (row.matches(item, context) && ++count == limit && !recent) break
+                }
+                return Batch(emptyList(), next, minOf(count, limit))
+            }
+            checkNotNull(rows)
+            val resolved = prepared.map { item ->
+                checkActive()
+                val definition = item.source
+                val old = previous[definition.id]
+                val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
+                if (old != null && old.prepared === item && prior != null &&
+                    (!item.usesFavorites || prior.favoriteSongIds == favorites) &&
+                    (!item.usesCounts || prior.playCounts == counts) &&
+                    (!recent || nowMs >= prior.nowMs && nowMs < old.expires)
+                ) return@map old
+                var next = Long.MAX_VALUE
+                val matched = ArrayList<NormalizedSong>()
+                rows.forEachIndexed { index, row ->
+                    if (index and 127 == 0) checkActive()
+                    if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, nowMs))
+                    if (row.matches(item, context)) matched.add(row)
+                }
+                checkActive()
+                val ordered = sort(definition, matched, context).map(NormalizedSong::song)
+                Resolved(item, SmartPlaylistResult(definition, ordered, matched.size), next)
+            }
+            checkActive()
+            previous = resolved.associateBy { it.prepared.source.id }
+            previousContext = context
+            return Batch(resolved.map { it.result }, resolved.minOf { it.expires })
         }
     }
 
@@ -218,17 +272,20 @@ private class NormalizedSong(
 
 private data class PreparedSmartPlaylist(
     val source: SmartPlaylist,
+    val countOnly: Boolean = false,
     val rules: List<PreparedSmartPlaylistRule> = source.rules.map(::PreparedSmartPlaylistRule),
 ) {
+    val usesFavorites = rules.any { it.source is SmartPlaylistRule.FavoriteIs }
+    val usesCounts = !countOnly && source.sort.field == SmartPlaylistSortField.PlayCount || rules.any { it.source is SmartPlaylistRule.PlayCount }
     val hasFileFormatRule = rules.any { it.source is SmartPlaylistRule.FileFormatIs }
     val hasFolderRule = rules.any { it.source is SmartPlaylistRule.FolderContains }
-    val needsNormalizedTitle = source.sort.field != SmartPlaylistSortField.Random ||
+    val needsNormalizedTitle = !countOnly && source.sort.field != SmartPlaylistSortField.Random ||
         rules.any { it.source is SmartPlaylistRule.TitleContains }
-    val needsNormalizedArtist = source.sort.field == SmartPlaylistSortField.Artist ||
+    val needsNormalizedArtist = !countOnly && source.sort.field == SmartPlaylistSortField.Artist ||
         rules.any { it.source is SmartPlaylistRule.ArtistContains }
-    val needsNormalizedAlbum = source.sort.field == SmartPlaylistSortField.Album ||
+    val needsNormalizedAlbum = !countOnly && source.sort.field == SmartPlaylistSortField.Album ||
         rules.any { it.source is SmartPlaylistRule.AlbumContains }
-    val needsNormalizedGenre = source.sort.field == SmartPlaylistSortField.Genre ||
+    val needsNormalizedGenre = !countOnly && source.sort.field == SmartPlaylistSortField.Genre ||
         rules.any { it.source is SmartPlaylistRule.GenreMatches }
     val normalizationNeeds = NormalizationNeeds(
         title = needsNormalizedTitle,
@@ -297,7 +354,16 @@ private fun String.matchesTextRule(
 }
 
 internal fun String.normalizeSmartText(): String {
-    return trim().lowercase(Locale.ROOT).replace(SmartWhitespaceRegex, " ")
+    val text = trim().lowercase(Locale.ROOT)
+    for (index in text.indices) {
+        val char = text[index]
+        if (char == ' ' && index > 0 && text[index - 1] == ' ' ||
+            char != ' ' && (char.isWhitespace() || char == '\u0085')
+        ) {
+            return text.replace(SmartWhitespaceRegex, " ")
+        }
+    }
+    return text
 }
 
 private val SmartWhitespaceRegex = Regex("\\s+")
@@ -311,6 +377,16 @@ private fun stableRandomKey(
     value *= -4417276706812531889L
     value = value xor (value ushr 29)
     return if (value == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(value)
+}
+
+private fun nextWindowChange(seconds: Long, now: Long): Long {
+    if (seconds <= 0L) return Long.MAX_VALUE
+    val added = if (seconds > Long.MAX_VALUE / 1000) Long.MAX_VALUE else seconds * 1000
+    val enter = added - RecentlyAddedWindowMs
+    if (now < enter) return enter
+    if (added >= Long.MAX_VALUE - RecentlyAddedWindowMs) return Long.MAX_VALUE
+    val leave = added + RecentlyAddedWindowMs + 1
+    return if (now < leave) leave else Long.MAX_VALUE
 }
 
 private fun isWithinRecentlyAddedWindow(

@@ -4,10 +4,14 @@ plugins {
 
 android {
     namespace = AppBuildConfig.Application.macrobenchmarkNamespace
-    compileSdk = AppBuildConfig.Android.compileSdk
+    compileSdk {
+        version = release(AppBuildConfig.Android.compileSdk) {
+            minorApiLevel = AppBuildConfig.Android.compileSdkMinor
+        }
+    }
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
-    sourceSets.getByName("main").assets.srcDir("../app/src/androidTest/assets")
+    sourceSets.getByName("main").assets.directories.add("../app/src/androidTest/assets")
 
     val runBenchmarks = providers.gradleProperty("app.runMacrobenchmarks")
         .orElse(

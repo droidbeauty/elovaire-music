@@ -60,7 +60,6 @@ import androidx.compose.ui.window.DialogProperties
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.smartplaylists.NumericOperator
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
-import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistEngine
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistMatchMode
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistRule
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistSort
@@ -117,18 +116,11 @@ internal fun SmartPlaylistDetailScreen(
     onToggleFavorite: (Long) -> Unit,
 ) {
     val language = LocalAppLanguage.current
-    val result = remember(playlist, songs, favoriteSongIds, songPlayCounts) {
-        playlist?.let {
-            SmartPlaylistEngine.resolve(
-                definition = it,
-                songs = songs,
-                favoriteSongIds = favoriteSongIds,
-                playCounts = songPlayCounts,
-            )
-        }
+    val result = playlist?.let {
+        smartProjection(listOf(it), songs, favoriteSongIds, songPlayCounts)?.results?.single()
     }
     if (playlist == null || result == null) {
-        SmartPlaylistUnavailableScreen(lookupComplete = lookupComplete, lookupFailed = lookupFailed, onBack = onBack)
+        SmartPlaylistUnavailableScreen(lookupComplete = playlist == null && lookupComplete, lookupFailed = lookupFailed, onBack = onBack)
         return
     }
     val listState = rememberElovaireLazyListState(playlist.id, "smart_playlist_detail")
@@ -409,15 +401,11 @@ internal fun SmartPlaylistEditorScreen(
     var sortDirection by rememberSaveable(editing.id) { mutableStateOf(editing.sort.direction) }
     var limitText by rememberSaveable(editing.id) { mutableStateOf(editing.limit?.toString().orEmpty()) }
     val previewPlaylist = editing.copy(
-        name = name.trim().ifBlank { "Smart playlist" },
         matchMode = matchMode,
         rules = rules,
-        sort = SmartPlaylistSort(sortField, sortDirection),
         limit = limitText.toIntOrNull()?.takeIf { it > 0 },
     )
-    val preview = remember(previewPlaylist, songs, favoriteSongIds, songPlayCounts) {
-        SmartPlaylistEngine.resolve(previewPlaylist, songs, favoriteSongIds, songPlayCounts)
-    }
+    val preview = smartProjection(listOf(previewPlaylist), songs, favoriteSongIds, songPlayCounts, countOnly = true)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SmartPlaylistEditorContent(
             name = name,
@@ -426,7 +414,7 @@ internal fun SmartPlaylistEditorScreen(
             sortField = sortField,
             sortDirection = sortDirection,
             limitText = limitText,
-            previewCount = preview.songs.size,
+            previewCount = preview?.previewCount,
             bottomPadding = bottomPadding,
             onNameChanged = { name = it },
             onMatchModeChanged = { matchMode = it },
@@ -466,7 +454,7 @@ private fun SmartPlaylistEditorContent(
     sortField: SmartPlaylistSortField,
     sortDirection: SortDirection,
     limitText: String,
-    previewCount: Int,
+    previewCount: Int?,
     bottomPadding: Dp,
     onNameChanged: (String) -> Unit,
     onMatchModeChanged: (SmartPlaylistMatchMode) -> Unit,
@@ -536,7 +524,7 @@ private fun SmartPlaylistEditorContent(
         }
         item {
             Text(
-                text = smartPlaylistPreviewLabel(language, previewCount),
+                text = previewCount?.let { smartPlaylistPreviewLabel(language, it) }.orEmpty(),
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.padding(top = 6.dp),
             )

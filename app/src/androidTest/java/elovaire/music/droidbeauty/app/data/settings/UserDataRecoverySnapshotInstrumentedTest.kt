@@ -54,6 +54,27 @@ class UserDataRecoverySnapshotInstrumentedTest {
         file.delete()
     }
 
+    @Test
+    fun historyChangesPreserveLargeUnicodePlaylists() {
+        val file = context.filesDir.resolve("recovery-${java.util.UUID.randomUUID()}.json")
+        val writer = UserDataRecoverySnapshot(context, FixedClock, file.name)
+        val ids = List(1000) { it % 50 + 1L }
+        val snapshot = UserDataSnapshot(playlists = List(100) { Playlist(it + 1L, "Łódź 🎵 $it", ids) })
+        try {
+            repeat(13) { sample ->
+                val updated = snapshot.copy(songPlayCounts = mapOf(1L to sample + 1))
+                val start = System.nanoTime()
+                val cpu = android.os.Debug.threadCpuTimeNanos()
+                writer.write(updated)
+                val elapsed = android.os.Debug.threadCpuTimeNanos() - cpu
+                android.util.Log.i("RecoveryProjection", "history 100000 $sample ${System.nanoTime() - start} $elapsed")
+                assertEquals(updated, writer.read())
+            }
+        } finally {
+            android.util.AtomicFile(file).delete()
+        }
+    }
+
     private object FixedClock : AppClock {
         override fun wallTimeMs(): Long = 1_000L
         override fun elapsedTimeMs(): Long = 500L

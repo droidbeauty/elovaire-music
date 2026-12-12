@@ -27,6 +27,7 @@ internal fun RootRouteGraph(
     modifier: Modifier = Modifier,
 ) {
     RootNavigationHost(
+        songs = routeState.appState.library.songs,
         navState = navState,
         motionTransitions = motionTransitions,
         modifier = modifier,

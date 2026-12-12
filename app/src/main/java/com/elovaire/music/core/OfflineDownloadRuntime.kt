@@ -183,9 +183,7 @@ internal class OfflineDownloadRuntime(
         val offlineDatabase = ElovaireDatabase.create(applicationContext)
         try {
             val requestId = UUID.randomUUID().toString()
-            val dao = offlineDatabase.offlineDownloadDao()
-            if (!dao.hasNonCollectionPin(itemKey)) return@withContext false
-            val queued = dao.queueRetry(itemKey, requestId) == 1 || dao.queueRefresh(itemKey, requestId) == 1
+            val queued = offlineDatabase.offlineDownloadDao().queueTrackRetry(itemKey, requestId)
             if (queued) OfflineDownloadWork.enqueue(applicationContext, itemKey, requestId).result.get()
             queued
         } finally {

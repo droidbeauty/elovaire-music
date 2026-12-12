@@ -126,7 +126,7 @@ internal object SftpHostTrust {
 
     private fun keyDigest(key: PublicKey): ByteArray {
         val info = runCatching { SubjectPublicKeyInfo.getInstance(key.encoded) }.getOrNull()
-        val blob = if (info?.algorithm?.algorithm == EdECObjectIdentifiers.id_Ed25519) {
+        val blob = if (info != null && info.algorithm?.algorithm == EdECObjectIdentifiers.id_Ed25519) {
             val raw = info.publicKeyData.bytes
             require(raw.size == 32) { "Invalid Ed25519 host key" }
             Buffer.PlainBuffer().putString("ssh-ed25519").putBytes(raw).compactData

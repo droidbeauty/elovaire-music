@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +18,8 @@ import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -25,7 +27,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,21 +50,30 @@ class PlaybackPersistentFailureInstrumentedTest {
         val opens = AtomicInteger()
         val fourthError = CountDownLatch(4)
         val fifthError = CountDownLatch(5)
+        val pcmBytes = 44_100 * 2 * 5
+        val silence = ByteBuffer.allocate(44 + pcmBytes).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()).putInt(36 + pcmBytes)
+            put("WAVEfmt ".toByteArray()).putInt(16)
+            putShort(1).putShort(1).putInt(44_100).putInt(88_200).putShort(2).putShort(16)
+            put("data".toByteArray()).putInt(pcmBytes)
+        }.array()
+        var playerVersion = 0L
         var manager: PlaybackManager? = null
         try {
             instrumentation.runOnMainSync {
                 val playback = PlaybackManager(context, scope, playbackDataSourceFactory = DataSource.Factory {
-                    object : BaseDataSource(true) {
+                    val upstream = ByteArrayDataSource(silence)
+                    object : DataSource by upstream {
                         override fun open(dataSpec: DataSpec): Long {
                             opens.incrementAndGet()
+                            // The explicit retry encounters one more failure before the source recovers.
+                            if (errors.get() >= 5) return upstream.open(dataSpec)
                             throw NetworkRemoteIoException(RemoteIoFailureKind.Timeout, "Synthetic timeout")
                         }
-                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int = -1
-                        override fun getUri(): Uri? = null
-                        override fun close() = Unit
                     }
                 })
                 manager = playback
+                playerVersion = playback.playerInstanceVersion.value
                 playback.playerInstance.addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
                         errors.incrementAndGet()
@@ -76,15 +89,23 @@ class PlaybackPersistentFailureInstrumentedTest {
                 playback.playSongAtIndex(listOf(song), 0, null, null)
             }
             assertTrue("Expected the initial error and three retries", fourthError.await(30, TimeUnit.SECONDS))
-            Thread.sleep(2500)
-            assertTrue("Retries exceeded the limit: ${errors.get()}", errors.get() <= 4)
+            assertFalse("Unexpected automatic retry", fifthError.await(2500, TimeUnit.MILLISECONDS))
+            assertEquals(4, errors.get())
             assertTrue("Transport opens exceeded the nested retry limit: ${opens.get()}", opens.get() <= 12)
+            val playback = checkNotNull(manager)
             instrumentation.runOnMainSync {
-                assertFalse("Player continued after recovery was exhausted", manager!!.playerInstance.playWhenReady)
-                assertTrue("The queue must remain available for an explicit retry", manager!!.state.value.queue.isNotEmpty())
-                manager!!.dispatchPlaybackCommand(PlaybackCommand.Play)
+                assertEquals(playerVersion, playback.playerInstanceVersion.value)
+                assertFalse("Player continued after recovery was exhausted", playback.playerInstance.playWhenReady)
+                assertTrue("The queue must remain available for an explicit retry", playback.state.value.queue.isNotEmpty())
+                playback.dispatchPlaybackCommand(PlaybackCommand.Play)
             }
             assertTrue("Explicit play did not start a fresh attempt", fifthError.await(10, TimeUnit.SECONDS))
+            val recovered = runBlocking {
+                withTimeout(10_000) { playback.state.first { it.isPlaying } }
+            }
+            assertEquals(99103L, recovered.queue.single().id)
+            assertEquals(0, recovered.currentIndex)
+            assertEquals(5, errors.get())
         } finally {
             instrumentation.runOnMainSync { manager?.release() }
             scope.cancel()

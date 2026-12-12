@@ -207,6 +207,29 @@ class ElovaireMediaTreeSearchInstrumentedTest {
         assertNotNull(tree.item(ElovaireMediaId.PermissionRequired.value))
     }
 
+    @Test
+    fun countAndPagesMatchSingleRanking() {
+        for (size in listOf(10_000, 50_000)) {
+            val tree = ElovaireMediaTree(
+                libraryRepository = FakeLibraryReader(List(size) { i ->
+                    song(i + 1L, "Track $i", "Artist ${i % 500}")
+                }),
+                preferenceStore = FakeUserDataReader(UserDataSnapshot()),
+            )
+            repeat(13) { sample ->
+                val query = "Artist ${sample + 10}"
+                val expected = tree.search(query, MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS).map { it.mediaId }
+                val start = android.os.Debug.threadCpuTimeNanos()
+                val count = tree.searchCount(query)
+                val pages = List(4) { tree.searchPage(query, it * 20, 20) }
+                val elapsed = android.os.Debug.threadCpuTimeNanos() - start
+                android.util.Log.i("BrowserProjection", "$size $sample $elapsed")
+                assertEquals(expected.size, count)
+                assertEquals(expected.take(80), pages.flatten().map { it.mediaId })
+            }
+        }
+    }
+
     private class FakeLibraryReader(
         songs: List<Song>,
         permissionGranted: Boolean = true,

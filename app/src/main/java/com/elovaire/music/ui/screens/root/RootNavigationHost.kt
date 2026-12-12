@@ -27,12 +27,14 @@ internal fun RootNavigationHost(
     navState: RootNavigationState,
     motionTransitions: MotionTransitions,
     modifier: Modifier = Modifier,
+    songs: List<elovaire.music.droidbeauty.app.domain.model.Song> = emptyList(),
     content: NavGraphBuilder.() -> Unit,
 ) {
     val navigationMotionResolver = remember { NavigationMotionResolver() }
     val sharedTransitionController = remember { AlbumSharedTransitionController() }
     SharedTransitionLayout(modifier = modifier) {
         CompositionLocalProvider(
+            LocalSmartProjection provides rememberSmartProjection(songs),
             LocalAlbumSharedTransitionScope provides this,
             LocalAlbumSharedTransitionController provides sharedTransitionController,
         ) {

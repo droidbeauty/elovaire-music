@@ -410,7 +410,7 @@ private fun formatTimestamp(durationMs: Long): String {
     val seconds = totalSeconds % 60
     val locale = Locale.getDefault(Locale.Category.FORMAT)
     val cached = timestampDigits
-    val zero = if (cached?.first == locale) cached.second else {
+    val zero = if (cached != null && cached.first == locale) cached.second else {
         DecimalFormatSymbols.getInstance(locale).zeroDigit.also { timestampDigits = locale to it }
     }
     return buildString(16) {

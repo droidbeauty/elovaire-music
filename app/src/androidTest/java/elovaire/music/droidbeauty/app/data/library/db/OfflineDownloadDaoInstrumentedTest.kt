@@ -15,6 +15,39 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OfflineDownloadDaoInstrumentedTest {
     @Test
+    fun explicitRetrySurvivesEitherOrderingOfSnapshotInvalidation() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        try {
+            val dao = database.offlineDownloadDao()
+            for (invalidateFirst in listOf(false, true)) {
+                val key = "item-$invalidateFirst"
+                val media = OfflineMediaEntity(key, "source", "scope", "$key.flac", 1)
+                val stage = "${java.util.UUID.randomUUID()}.partial"
+                val file = stage.removeSuffix(".partial") + ".media"
+                val hash = "a".repeat(64)
+                dao.enqueue(media, OfflinePinEntity(key, "playlist", "42"), "first")
+                assertEquals(1, dao.claim(key, "first"))
+                assertEquals(1, dao.attachStage(key, "first", stage, "revision", 1))
+                assertEquals(1, dao.checkpoint(key, "first", stage, 1))
+                assertTrue(dao.publish(key, "first", stage, "revision", file, 1, hash).published)
+                assertFalse(dao.queueTrackRetry(key, "second"))
+                dao.enqueue(media, OfflinePinEntity(key, "track", "explicit"), "ignored")
+                if (invalidateFirst) {
+                    assertEquals(1, dao.markSnapshotUnavailable(key, file, 1, hash, "revision"))
+                }
+                assertTrue(dao.queueTrackRetry(key, "second"))
+                assertEquals(0, dao.markSnapshotUnavailable(key, file, 1, hash, "revision"))
+                assertFalse(dao.queueTrackRetry(key, "third"))
+                assertEquals("second", dao.download(key)?.requestId)
+                assertEquals(file, dao.media(key)?.fileName)
+            }
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun collectionEnqueueIsAtomicAndDeduplicatesOverlappingPins(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()

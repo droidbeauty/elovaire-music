@@ -1,10 +1,8 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistEngine
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -16,24 +14,18 @@ internal fun PlaylistsRouteHost(
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
 ) {
-    val smartSummaries = remember(
+    val smartSummaries = smartProjection(
         state.appState.smartPlaylists,
         state.appState.library.songs,
         state.appState.favoriteSongIds,
         state.appState.songPlayCounts,
-    ) {
-        SmartPlaylistEngine.resolveAll(
-            definitions = state.appState.smartPlaylists,
-            songs = state.appState.library.songs,
-            favoriteSongIds = state.appState.favoriteSongIds,
-            playCounts = state.appState.songPlayCounts,
-        )
-    }
+    )
     PlaylistsScreen(
         playlists = state.appState.playlists,
         playlistsReady = state.appState.userDataReady,
         playlistsFailed = state.appState.userDataFailed,
-        smartPlaylists = smartSummaries,
+        smartPlaylists = smartSummaries?.results.orEmpty(),
+        smartLoading = smartSummaries == null && state.appState.smartPlaylists.isNotEmpty(),
         songsById = state.libraryDerivedState.songsById,
         topPadding = padding.topContent,
         bottomPadding = padding.bottomContent,

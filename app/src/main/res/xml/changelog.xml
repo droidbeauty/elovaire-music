@@ -7,7 +7,7 @@
       3. Add newer releases above older ones.
     -->
     <release version="3.3.3">
-        <item>Reliability improvements in the NAS support framework</item>
+        <item>General reliability improvements</item>
         <item>Performance and efficiency upgrades</item>
         <item>Bug fixes</item>
     </release>

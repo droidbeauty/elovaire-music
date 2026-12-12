@@ -277,6 +277,13 @@ internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQu
         return checkNotNull(download(itemKey)).requestId
     }
 
+    // Verification can move Complete to Failed between the two conditional updates.
+    @Transaction
+    suspend fun queueTrackRetry(itemKey: String, requestId: String): Boolean {
+        if (!hasNonCollectionPin(itemKey)) return false
+        return queueRetry(itemKey, requestId) == 1 || queueRefresh(itemKey, requestId) == 1
+    }
+
     @Transaction
     suspend fun publish(
         itemKey: String, requestId: String, stageName: String, revisionKey: String,

@@ -1,6 +1,7 @@
 object AppBuildConfig {
     object Android {
         const val compileSdk = 37
+        const val compileSdkMinor = 2
         const val minSdk = 29
         const val targetSdk = 37
     }

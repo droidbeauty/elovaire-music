@@ -282,6 +282,97 @@ class PlaybackPartialLibraryPersistenceInstrumentedTest {
         }
     }
 
+    @Test
+    fun verifiedEvidenceRefreshesOnlyQueuedOccurrences() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefix = "projection-${UUID.randomUUID()}-"
+        val preferences = ConcurrentHashMap.newKeySet<String>()
+        val isolated = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences((prefix + name).also(preferences::add), mode)
+        }
+        val wave = File(context.cacheDir, "${prefix}audio.wav")
+        wave.writeBytes(silentWave())
+        val scopes = mutableListOf<CoroutineScope>()
+        val fixture = fixtureSongs(wave, 50_000).map { song ->
+            val pathId = if (song.id == 50_000L) 2L else song.id
+            song.copy(libraryPath = "/fixture/$pathId.wav")
+        }
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val catalog = object : AbstractList<Song>() {
+            override val size = fixture.size
+            override fun get(index: Int): Song {
+                reads.incrementAndGet()
+                return fixture[index]
+            }
+        }
+        val library = FixtureLibrary(catalog)
+        val ids = (1L..19L).toList() + 2L
+        PlaybackSessionStore(isolated).save(fixtureSession().copy(queueSongIds = ids, currentIndex = 19))
+        val (manager, integration) = startRuntime(context, isolated, library, scopes)
+        try {
+            withTimeout(10_000) { manager.queueState.first { it.queue.size == ids.size } }
+            val content = library.contentState.value
+            val verified = content.playbackEvidence.verifiedSongIds
+            repeat(13) { sample ->
+                val updated = if (sample % 2 == 0) verified - 2L else verified - 50_000L
+                val next = content.copy(playbackEvidence = content.playbackEvidence.copy(verifiedSongIds = updated))
+                reads.set(0)
+                val start = System.nanoTime()
+                library.contentState.value = next
+                withTimeout(10_000) {
+                    manager.queueState.first { state ->
+                        state.queue[1].title == if (sample % 2 == 0) "Fixture 50000" else "Fixture 2"
+                    }
+                }
+                assertEquals(manager.queueState.value.queue[1], manager.queueState.value.queue.last())
+                android.util.Log.i("QueueProjection", "evidence 50000 $sample ${System.nanoTime() - start} ${reads.get()}")
+            }
+        } finally {
+            withContext(Dispatchers.Main) { integration.release() }.await()
+            withContext(Dispatchers.Main) { manager.release() }
+            scopes.forEach(CoroutineScope::cancel)
+            preferences.forEach { context.deleteSharedPreferences(it) }
+            wave.delete()
+        }
+    }
+
+    @Test
+    fun duplicateRemoteQueueRetainsRecoveryPosition() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefix = "remote-checkpoint-${UUID.randomUUID()}-"
+        val names = mutableSetOf<String>()
+        val isolated = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences((prefix + name).also(names::add), mode)
+        }
+        try {
+            val store = PlaybackSessionStore(isolated)
+            for (size in listOf(1, 100, 10_000)) {
+                val ids = List(size) { -(it % maxOf(1, size - 1) + 2L) }
+                val session = fixtureSession().copy(queueSongIds = ids, currentSongId = ids.last(),
+                    currentIndex = ids.lastIndex, networkSourceScopes = ids.associateWith { "a".repeat(64) })
+                repeat(13) { sample ->
+                    val next = session.copy(positionMs = sample * 100L)
+                    val start = System.nanoTime()
+                    val cpu = android.os.Debug.threadCpuTimeNanos()
+                    store.save(next)
+                    val elapsed = android.os.Debug.threadCpuTimeNanos() - cpu
+                    android.util.Log.i("SessionProjection", "save $size $sample ${System.nanoTime() - start} $elapsed")
+                }
+                val restored = requireNotNull(PlaybackSessionStore(isolated).load())
+                assertEquals(ids, restored.queueSongIds)
+                assertEquals(ids.lastIndex, restored.currentIndex)
+                assertEquals(session.networkSourceScopes, restored.networkSourceScopes)
+                assertEquals(1200L, restored.positionMs)
+            }
+        } finally {
+            names.forEach { context.deleteSharedPreferences(it) }
+        }
+    }
+
     private fun fixturePrefix(phase: String?): String {
         require(phase == null || phase in setOf("write", "read", "pending", "previous", "read-integrated"))
         return when (phase) {

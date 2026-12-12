@@ -59,7 +59,11 @@ plugins {
 
 android {
     namespace = AppBuildConfig.Application.packageName
-    compileSdk = AppBuildConfig.Android.compileSdk
+    compileSdk {
+        version = release(AppBuildConfig.Android.compileSdk) {
+            minorApiLevel = AppBuildConfig.Android.compileSdkMinor
+        }
+    }
     testBuildType = providers.gradleProperty("app.testBuildType").orElse("debug").get()
 
     defaultConfig {
@@ -161,7 +165,7 @@ android {
     }
 
     sourceSets.named("profile") {
-        kotlin.srcDir("src/benchmark/java")
+        kotlin.directories.add("src/benchmark/java")
         manifest.srcFile("src/benchmark/AndroidManifest.xml")
     }
     sourceSets.named("androidTest") {
@@ -169,13 +173,13 @@ android {
     }
     if (testBuildType == "releaseQualification") {
         sourceSets.named("releaseQualification") {
-            kotlin.srcDir("src/debug/java")
+            kotlin.directories.add("src/debug/java")
             manifest.srcFile("src/debug/AndroidManifest.xml")
         }
     }
     if (testBuildType == "securityQualification") {
         sourceSets.named("securityQualification") {
-            kotlin.srcDir("src/debug/java")
+            kotlin.directories.add("src/debug/java")
         }
     }
 

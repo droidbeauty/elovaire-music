@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -23,6 +24,53 @@ class LyricsCachePersistenceInstrumentedTest {
 
     private fun identity(key: String) = LyricsIdentity(key, "artist", "album", 180_000, null, null, key, "artist", "album", key, listOf(key))
     private fun entry(payload: LyricsPayload) = LyricsCacheEntry(LyricsResult.Found(payload), System.currentTimeMillis() + 60_000, online = true)
+
+    @Test
+    fun disabledOnlineMissReadsGenericLocalFile() = withCache { context, cacheFile ->
+        val isolated = object : ContextWrapper(context) {
+            override fun getApplicationContext() = this
+            override fun getCacheDir() = filesDir
+        }
+        val file = File(cacheFile.parentFile, "silent.wav")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.wav").use {
+            input -> file.outputStream().use(input::copyTo)
+        }
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(10L * 1024 * 1024) }
+        val song = elovaire.music.droidbeauty.app.domain.model.Song(
+            id = 1, title = "Fixture", isExplicit = false, artist = "Fixture", album = "Album",
+            releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null, fileName = file.name,
+            albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
+            uri = android.net.Uri.fromFile(file), artUri = null,
+        )
+        val service = LyricsService(isolated, onlineLyricsEnabled = { false })
+        fun bytes() = File("/proc/self/io").readLines().first { it.startsWith("rchar:") }.substringAfter(": ").toLong()
+        runBlocking {
+            repeat(13) { sample ->
+                val before = bytes()
+                val start = System.nanoTime()
+                val result = service.localLyrics(song) ?: service.cachedLyrics(song, false)
+                    ?: service.lyricsForSong(song).first()
+                val elapsed = System.nanoTime() - start
+                android.util.Log.i("LyricsProjection", "miss 10 $sample $elapsed ${bytes() - before}")
+                assertEquals(LyricsResult.NotFound, result)
+            }
+        }
+    }
+
+    @Test
+    fun equivalentUpdatesPreserveEntries() = withCache { context, file ->
+        val cache = LyricsCache(context)
+        val payload = LyricsPayload(listOf(LyricsLine("line", 500, 999, 0)), true, sourceTextForEmbedding = "line")
+        val value = entry(payload)
+        repeat(50) { cache.put(identity("entry-$it"), value) }
+        repeat(13) { sample ->
+            val start = System.nanoTime()
+            cache.put(identity("entry-49"), value)
+            android.util.Log.i("LyricsProjection", "repeat 50 $sample ${System.nanoTime() - start}")
+        }
+        assertTrue(file.exists())
+        runBlocking { assertEquals(value.result, LyricsCache(context).get(identity("entry-49"), true)) }
+    }
 
     @Test fun persistedEntriesReloadWithEscapingAndDistinctResults() = withCache { context, file ->
         val cache = LyricsCache(context)
