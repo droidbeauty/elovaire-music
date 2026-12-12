@@ -767,6 +767,36 @@ internal object ArtworkGradientCache {
     private const val MAX_GRADIENTS = 160
     private val _invalidationRevision = MutableStateFlow(0L)
     val invalidationRevision = _invalidationRevision.asStateFlow()
+    private val observers = mutableSetOf<Observation>()
+
+    // Keep only mounted consumers. A stopped lifecycle still records matching changes.
+    class Observation(private val uris: List<Uri>) {
+        private val revision = MutableStateFlow(_invalidationRevision.value)
+        val changes = revision.asStateFlow()
+
+        fun start() {
+            synchronized(ArtworkGradientCache) {
+                observers.add(this)
+                // Cover an edit between composition and effect registration.
+                revision.value = _invalidationRevision.value
+            }
+        }
+
+        fun stop() {
+            synchronized(ArtworkGradientCache) { observers.remove(this) }
+        }
+
+        fun invalidate(next: Long, matches: (Uri) -> Boolean) {
+            if (uris.any(matches)) revision.value = next
+        }
+    }
+
+    private fun invalidate(matches: (Uri) -> Boolean) {
+        val next = _invalidationRevision.value + 1
+        _invalidationRevision.value = next
+        observers.forEach { it.invalidate(next, matches) }
+    }
+
     private val gradients = object : LinkedHashMap<String, List<Int>>(MAX_GRADIENTS, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Int>>?): Boolean {
             return size > MAX_GRADIENTS
@@ -817,7 +847,7 @@ internal object ArtworkGradientCache {
         }
         gradients.keys.removeAll(::matchesUri)
         accents.keys.removeAll(::matchesUri)
-        _invalidationRevision.value += 1L
+        invalidate { it.toString() in uriKeys }
     }
 
     @Synchronized
@@ -834,7 +864,7 @@ internal object ArtworkGradientCache {
         }
         gradients.keys.removeAll(::matches)
         accents.keys.removeAll(::matches)
-        _invalidationRevision.value += 1L
+        invalidate { matches(it.toString()) }
     }
 }
 

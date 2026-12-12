@@ -43,11 +43,13 @@ internal fun SmartPlaylistDetailRouteHost(
     state: RootRouteState,
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
+    paired: Boolean = false,
 ) {
     val playlist = state.appState.smartPlaylists.firstOrNull { it.id == playlistId }
     val scope = rememberCoroutineScope()
     SmartPlaylistDetailScreen(
         playlist = playlist,
+        paired = paired,
         lookupComplete = state.appState.userDataReady,
         lookupFailed = state.appState.userDataFailed,
         songs = state.appState.library.songs,
@@ -149,10 +151,14 @@ internal fun PlaylistDetailRouteHost(
     state: RootRouteState,
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
+    paired: Boolean = false,
+    onEditing: (Boolean) -> Unit = {},
 ) {
     val playlist = playlistId?.let { id -> state.appState.playlists.firstOrNull { it.id == id } }
     PlaylistDetailScreen(
         playlist = playlist,
+        paired = paired,
+        onEditing = onEditing,
         lookupComplete = state.appState.userDataReady,
         lookupFailed = state.appState.userDataFailed,
         libraryAuthoritative = state.appState.library.isAuthoritative && state.appState.library.errorMessage == null,

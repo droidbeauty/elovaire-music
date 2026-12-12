@@ -93,6 +93,13 @@ private data class PlayerArtworkFrame(
     val bitmap: ImageBitmap?,
 )
 
+internal fun dockFallbackContentColor(surface: Color): Color {
+    val luminance = surface.luminance() + 0.05f
+    val darkContrast = luminance / (InkText.luminance() + 0.05f)
+    val lightContrast = 1.05f / luminance
+    return if (darkContrast > lightContrast) InkText else Color.White
+}
+
 @Composable
 internal fun CompactNowPlayingDockHost(
     viewModel: NowPlayingViewModel,
@@ -188,9 +195,7 @@ private fun StandaloneNowPlayingDock(
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val baseTint = if (darkTheme) Color(0xFF141414).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
     val albumTint = gradient.first().copy(alpha = 0.5f)
-    val resolvedSurface = albumTint.compositeOver(baseTint)
-    val contentColor = if (resolvedSurface.luminance() > 0.42f) InkText else Color.White
-    val secondaryContentColor = contentColor.copy(alpha = 0.72f)
+    val fallbackSurface = albumTint.compositeOver(baseTint).compositeOver(MaterialTheme.colorScheme.background)
     ForceDarkColorScheme {
         ElovaireAnimatedVisibility(
             visible = visible,
@@ -231,6 +236,7 @@ private fun StandaloneNowPlayingDock(
                 )
                 NowPlayingBar(
                     song = song,
+                    fallbackSurface = fallbackSurface.takeIf { artworkBitmap == null },
                     isPlaying = isPlaying,
                     progressState = progressState,
                     visible = visible,
@@ -271,7 +277,9 @@ private fun CompactNowPlayingBar(
         barGradient.last().copy(alpha = 0.22f).compositeOver(Color.White.copy(alpha = 0.16f))
     }
     val controlIconTint by animateColorAsState(
-        targetValue = if (controlBaseTint.luminance() > 0.42f) InkText else Color.White,
+        targetValue = if (artwork.value == null) {
+            dockFallbackContentColor(albumTint.compositeOver(baseTint).compositeOver(MaterialTheme.colorScheme.background))
+        } else if (controlBaseTint.luminance() > 0.42f) InkText else Color.White,
         animationSpec = motionSpecs.tween(durationMillis = MotionDuration.Fast),
         label = "MiniPlayerButtonIconTint",
     )
@@ -422,7 +430,7 @@ private fun CompactNowPlayingBar(
                                     Icon(
                                         painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
                                         contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
-                                        tint = contentColor.copy(alpha = 0.72f),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                                         modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                                     )
                                 }
@@ -513,6 +521,7 @@ private fun CompactNowPlayingBar(
 @Composable
 private fun NowPlayingBar(
     song: Song,
+    fallbackSurface: Color?,
     isPlaying: Boolean,
     progressState: MutableFloatState,
     visible: Boolean,
@@ -530,7 +539,8 @@ private fun NowPlayingBar(
     } else {
         barGradient.last().copy(alpha = 0.22f).compositeOver(Color.White.copy(alpha = 0.16f))
     }
-    val controlIconTint = if (controlBaseTint.luminance() > 0.42f) InkText else Color.White
+    val controlIconTint = fallbackSurface?.let(::dockFallbackContentColor)
+        ?: if (controlBaseTint.luminance() > 0.42f) InkText else Color.White
     val resolvedPrimaryTextColor = controlIconTint
     val resolvedSecondaryTextColor = controlIconTint.copy(alpha = 0.72f)
     val compactControlBackground = controlIconTint.copy(alpha = 0.2f)
@@ -687,7 +697,7 @@ private fun NowPlayingBar(
                             Icon(
                                 painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
                                 contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
-                                tint = controlIconTint.copy(alpha = 0.72f),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                                 modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                             )
                         }

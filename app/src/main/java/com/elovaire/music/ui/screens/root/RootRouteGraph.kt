@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -51,9 +52,9 @@ internal fun RootRouteGraph(
                 )
             }
         }
-        composable(RootRouteRegistry.AUDIOBOOKS) {
+        composable(RootRouteRegistry.AUDIOBOOKS) { entry ->
             AlbumTransitionContent(this) {
-                AudiobooksRouteHost(routeState, routeActions, padding)
+                AudiobooksRouteHost(routeState, routeActions, padding, entry.savedStateHandle)
             }
         }
         composable(
@@ -61,14 +62,28 @@ internal fun RootRouteGraph(
             arguments = listOf(navArgument("bookKey") { type = NavType.StringType }),
         ) { backStackEntry ->
             AlbumTransitionContent(this) {
-                AudiobookDetailRouteHost(
-                    stableKey = backStackEntry.audiobookRouteKey(),
-                    routeState = routeState,
-                    routeActions = routeActions,
-                    padding = padding,
-                    chapterReader = audiobookChapterReader,
-                    descriptionReader = audiobookDescriptionReader,
-                )
+                val bookKey = backStackEntry.audiobookRouteKey()
+                // Share the originating collection's preferences, but never borrow a search or home entry.
+                val browserOwner = remember(backStackEntry) {
+                    navState.navController.previousBackStackEntry
+                        ?.takeIf { it.destination.route == RootRouteRegistry.AUDIOBOOKS }
+                        ?: backStackEntry
+                }
+                BrowseDetailRoute(
+                    browser = { AudiobooksRouteHost(routeState, routeActions, padding, browserOwner.savedStateHandle, bookKey) },
+                ) { paired ->
+                    androidx.compose.runtime.key(bookKey) {
+                        AudiobookDetailRouteHost(
+                            stableKey = bookKey,
+                            routeState = routeState,
+                            routeActions = routeActions,
+                            padding = padding,
+                            chapterReader = audiobookChapterReader,
+                            descriptionReader = audiobookDescriptionReader,
+                            paired = paired,
+                        )
+                    }
+                }
             }
         }
         composable(
@@ -96,13 +111,18 @@ internal fun RootRouteGraph(
             route = RootRouteRegistry.PLAYLIST,
             arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
         ) { backStackEntry ->
-            PlaylistDetailRouteHost(backStackEntry.playlistRouteId(), routeState, routeActions, padding)
+            val id = backStackEntry.playlistRouteId()
+            PlaylistBrowseRoute(backStackEntry, navState, routeState, padding) { paired, onEditing ->
+                PlaylistDetailRouteHost(id, routeState, routeActions, padding, paired, onEditing)
+            }
         }
         composable(
             route = RootRouteRegistry.SMART_PLAYLIST,
             arguments = listOf(navArgument("smartPlaylistId") { type = NavType.LongType }),
         ) { backStackEntry ->
-            SmartPlaylistDetailRouteHost(backStackEntry.smartPlaylistRouteId(), routeState, routeActions, padding)
+            PlaylistBrowseRoute(backStackEntry, navState, routeState, padding) { paired, _ ->
+                SmartPlaylistDetailRouteHost(backStackEntry.smartPlaylistRouteId(), routeState, routeActions, padding, paired)
+            }
         }
         composable(RootRouteRegistry.SMART_PLAYLIST_EDITOR) {
             SmartPlaylistEditorRouteHost(null, routeState, routeActions, padding)
@@ -118,7 +138,28 @@ internal fun RootRouteGraph(
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
         ) { backStackEntry ->
             AlbumTransitionContent(this) {
-                AlbumRouteHost(backStackEntry.albumRouteId(), navState, routeState, routeActions, padding)
+                val albumId = backStackEntry.albumRouteId()
+                val fromAlbums = remember(backStackEntry) {
+                    val previous = navState.navController.previousBackStackEntry
+                    previous?.destination?.route == RootRouteRegistry.LIBRARY_COLLECTION &&
+                        previous.libraryCollectionKindArg() == LibraryCollectionKind.Albums
+                }
+                if (fromAlbums) {
+                    BrowseDetailRoute(
+                        browser = {
+                            LibraryCollectionRouteHost(
+                                LibraryCollectionKind.Albums, routeState, routeActions, padding,
+                                artistImageRepository, openedAlbumId = albumId,
+                            )
+                        },
+                    ) { paired ->
+                        androidx.compose.runtime.key(albumId) {
+                            AlbumRouteHost(albumId, navState, routeState, routeActions, padding, paired)
+                        }
+                    }
+                } else {
+                    AlbumRouteHost(albumId, navState, routeState, routeActions, padding)
+                }
             }
         }
         composable(
@@ -160,14 +201,28 @@ internal fun RootRouteGraph(
             arguments = listOf(navArgument("artistName") { type = NavType.StringType }),
         ) { backStackEntry ->
             AlbumTransitionContent(this) {
-                ArtistRouteHost(
-                    backStackEntry.artistRouteArg(),
-                    routeState,
-                    routeActions,
-                    padding,
-                    artistImageRepository,
-                    overlayState,
-                )
+                val artist = backStackEntry.artistRouteArg()
+                val fromArtists = remember(backStackEntry) {
+                    val previous = navState.navController.previousBackStackEntry
+                    previous?.destination?.route == RootRouteRegistry.LIBRARY_COLLECTION &&
+                        previous.libraryCollectionKindArg() == LibraryCollectionKind.Artists
+                }
+                if (fromArtists) {
+                    BrowseDetailRoute(
+                        browser = {
+                            LibraryCollectionRouteHost(
+                                LibraryCollectionKind.Artists, routeState, routeActions, padding,
+                                artistImageRepository, openedArtist = artist,
+                            )
+                        },
+                    ) { paired ->
+                        androidx.compose.runtime.key(artist) {
+                            ArtistRouteHost(artist, routeState, routeActions, padding, artistImageRepository, overlayState, paired)
+                        }
+                    }
+                } else {
+                    ArtistRouteHost(artist, routeState, routeActions, padding, artistImageRepository, overlayState)
+                }
             }
         }
         composable(RootRouteRegistry.EQUALIZER) {

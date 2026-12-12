@@ -99,22 +99,37 @@ class NetworkMetadataParityTest {
     fun boundedFlacMp4VorbisAndWavTagsUseTheLocalParser() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val id = UUID.randomUUID().toString()
-        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "test-$id")
+        val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.WebDav, "https://nas.example", "Music", "user", "test-$id")
         val sources = NetworkLibrarySourceStore(context)
         val credentials = NetworkCredentialStore(context)
         var bytes = byteArrayOf()
-        val fileSystem = object : NetworkFileSystem {
-            override fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials) = NetworkProbeResult(NetworkAvailability.Available)
-            override fun listBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, maxEntries: Int, maxDepth: Int) =
-                NetworkListingResult.Complete(emptyList())
-            override fun openBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, path: String,
-                position: Long, length: Long): NetworkReadHandle {
-                val end = if (length < 0) bytes.size else minOf(bytes.size.toLong(), position + length).toInt()
-                val segment = bytes.copyOfRange(position.toInt(), end)
-                return NetworkReadHandle(ByteArrayInputStream(segment), segment.size.toLong()) { }
+        var fetched = 0L
+        var opens = 0
+        val etag = "\"fixture\""
+        val fileSystem = WebDavNetworkFileSystem(connectionFactory = { url ->
+            opens++
+            object : java.net.HttpURLConnection(url) {
+                val range get() = getRequestProperty("Range")?.substringAfter('=')
+                val start get() = range?.substringBefore('-')?.toInt() ?: 0
+                val end get() = range?.substringAfter('-')?.toIntOrNull()?.coerceAtMost(bytes.lastIndex) ?: bytes.lastIndex
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = if (range == null) 200 else 206
+                override fun getContentLengthLong() = end - start + 1L
+                override fun getHeaderField(name: String?) = when (name) {
+                    "ETag" -> etag
+                    "Content-Range" -> "bytes $start-$end/${bytes.size}"
+                    "Content-Length" -> contentLengthLong.toString()
+                    else -> null
+                }
+                override fun getInputStream(): java.io.InputStream {
+                    fetched += contentLengthLong
+                    return ByteArrayInputStream(bytes, start, end - start + 1)
+                }
             }
-        }
-        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.Smb to fileSystem))
+        })
+        val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to fileSystem))
         try {
             sources.upsert(source)
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
@@ -147,6 +162,18 @@ class NetworkMetadataParityTest {
                             sourceBytes.copyInto(it, moovOffset + padding, moovOffset)
                             ByteBuffer.wrap(it, 36, 4).putInt(4468 + padding)
                         }
+                    }
+                    val reader = NetworkMetadataReader(registry, context)
+                    val entry = NetworkFileEntry("song.$extension", false, sizeBytes = bytes.size.toLong())
+                    val reference = requireNotNull(reader.read(source, entry))
+                    repeat(13) { sample ->
+                        fetched = 0
+                        opens = 0
+                        val start = System.nanoTime()
+                        val actual = reader.read(source, entry.copy(etag = etag), force = true)
+                        val elapsed = System.nanoTime() - start
+                        android.util.Log.i("NetworkProjection", "$extension ${bytes.size} $sample $elapsed $fetched $opens")
+                        assertEquals(reference, actual)
                     }
                     val reserve = maxOf(512L * 1024L * 1024L, context.cacheDir.totalSpace / 20L)
                     val result = NetworkMetadataReader(registry, context, availableSpace = { reserve + 1024 * 1024L })

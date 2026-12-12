@@ -222,7 +222,18 @@ internal class RootNavigationState(
         }
     }
 
-    fun navigateTo(route: String) {
+    fun navigateTo(route: String) = navigateTo(route, replacePlaylist = false)
+
+    fun selectPlaylistInPane(route: String) {
+        val current = navController.currentBackStackEntry ?: return
+        if (navController.previousBackStackEntry?.destination?.route != PLAYLISTS_ROUTE ||
+            current.destination.route !in setOf(RootRouteRegistry.PLAYLIST, RootRouteRegistry.SMART_PLAYLIST) ||
+            current.concreteNavigationRoute() == route
+        ) return
+        navigateTo(route, replacePlaylist = true)
+    }
+
+    private fun navigateTo(route: String, replacePlaylist: Boolean) {
         if (route in TopLevelRoutes) {
             navigateBottomTab(
                 route = route,
@@ -241,6 +252,7 @@ internal class RootNavigationState(
         }
         beginNavigationGuard()
         navController.navigate(route) {
+            if (replacePlaylist) popUpTo(PLAYLISTS_ROUTE) { inclusive = false }
             launchSingleTop = true
         }
         RootInteractionState.begin("navigation")

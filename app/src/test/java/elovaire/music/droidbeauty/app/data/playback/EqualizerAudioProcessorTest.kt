@@ -16,6 +16,39 @@ import org.junit.Test
 
 class EqualizerAudioProcessorTest {
     @Test
+    fun settledBandsReuseThePlanUntilSettingsOrFormatChange() {
+        val processor = EqualizerAudioProcessor()
+        val bands = List(EqualizerDspModel.BAND_COUNT) { if (it == 2) 0.6f else 0f }
+        processor.updateSettings(EqSettings(bands = bands))
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val input = ByteBuffer.allocateDirect(256 * 4).order(ByteOrder.nativeOrder())
+        repeat(512) { input.putShort(4_000) }
+        fun process(blocks: Int): Long {
+            repeat(blocks) {
+                input.rewind()
+                processor.queueInput(input)
+                assertEquals(input.capacity(), processor.output.remaining())
+            }
+            return processor.debugSnapshot().coefficientPlanBuilds
+        }
+
+        val settled = process(375)
+        assertTrue(settled > 0)
+        assertEquals(settled, process(32))
+        processor.updateSettings(EqSettings(bands = bands, bass = 0.8f))
+        val dynamic = process(375)
+        assertTrue(dynamic > settled)
+        val active = process(32)
+        assertTrue(active > dynamic)
+        processor.configure(AudioProcessor.AudioFormat(96_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertTrue(process(1) > active)
+        assertEquals(96_000, processor.debugSnapshot().sampleRateHz)
+        processor.reset()
+    }
+
+    @Test
     fun harmonicEnhancementIsAudibleInTheProcessedPathAndSettlesBackToBypass() {
         val processor = EqualizerAudioProcessor().apply {
             updateSettings(EqSettings(harmonicEnabled = true, harmonicAmount = 1f))

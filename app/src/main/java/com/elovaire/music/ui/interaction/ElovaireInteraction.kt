@@ -3,6 +3,8 @@ package elovaire.music.droidbeauty.app.ui.interaction
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -12,10 +14,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import elovaire.music.droidbeauty.app.ui.motion.MotionScale
 import elovaire.music.droidbeauty.app.ui.motion.elovairePressScaleMotion
@@ -69,7 +77,7 @@ fun Modifier.elovaireClickable(
         enabled = enabled,
         pressedScale = MotionScale.SelectionPressed,
         interactionSource = source,
-    ).clickable(
+    ).inputFeedback(source, enabled).clickable(
         enabled = enabled,
         interactionSource = source,
         indication = null,
@@ -93,7 +101,7 @@ fun Modifier.elovaireCombinedClickable(
         enabled = enabled,
         pressedScale = MotionScale.SelectionPressed,
         interactionSource = source,
-    ).combinedClickable(
+    ).inputFeedback(source, enabled).combinedClickable(
         enabled = enabled,
         interactionSource = source,
         indication = null,
@@ -102,6 +110,29 @@ fun Modifier.elovaireCombinedClickable(
         onLongClick = onLongClick,
         onClick = onClick,
     )
+}
+
+// Keep keyboard and mouse feedback inside the existing clip and out of layout.
+@Composable
+private fun Modifier.inputFeedback(source: MutableInteractionSource, enabled: Boolean): Modifier {
+    if (!enabled) return this
+    val focused = source.collectIsFocusedAsState()
+    val hovered = source.collectIsHoveredAsState()
+    val ink = MaterialTheme.colorScheme.onSurface
+    return drawWithContent {
+        drawContent()
+        if (!focused.value && !hovered.value) return@drawWithContent
+        val radius = CornerRadius(minOf(size.minDimension / 2f, 10.dp.toPx()))
+        if (hovered.value) drawRoundRect(ink.copy(alpha = 0.09f), cornerRadius = radius)
+        val stroke = 2.dp.toPx()
+        if (focused.value && size.minDimension > stroke) {
+            drawRoundRect(
+                color = ink, topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
+                cornerRadius = radius, style = Stroke(stroke),
+            )
+        }
+    }
 }
 
 internal fun pillActionTargetScale(
@@ -189,17 +220,15 @@ fun Modifier.elovairePressScale(
 }
 
 fun Modifier.consumePointersWithoutSemantics(): Modifier {
-    return clearAndSetSemantics {}
-        .pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Final)
-                    event.changes.forEach { change ->
-                        if (!change.isConsumed) {
-                            change.consume()
-                        }
-                    }
+    // A pointer-only barrier must not clear the semantics of controls inside it.
+    return pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                event.changes.forEach { change ->
+                    if (!change.isConsumed) change.consume()
                 }
             }
         }
+    }
 }

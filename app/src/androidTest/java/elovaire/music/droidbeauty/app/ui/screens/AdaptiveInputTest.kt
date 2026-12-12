@@ -1,0 +1,98 @@
+package elovaire.music.droidbeauty.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
+import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class AdaptiveInputTest {
+    @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun playerWithoutArtworkUsesContrastingControlsInBothThemes() {
+        assertTrue(dockFallbackContentColor(Color(0xFFEBF2FC)).luminance() < 0.1f)
+        assertEquals(Color.White, dockFallbackContentColor(Color(0xFF141414)))
+    }
+
+    @Test
+    fun spaceInNestedEditorIsNotAParentClick() {
+        var clicks = 0
+        val text = androidx.compose.runtime.mutableStateOf("Test")
+        rule.setContent {
+            Box(Modifier.elovaireClickable { clicks++ }) {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = text.value,
+                    onValueChange = { text.value = it },
+                    modifier = Modifier.testTag("editor").size(120.dp),
+                )
+            }
+        }
+        val editor = rule.onNodeWithTag("editor", useUnmergedTree = true)
+        editor.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        editor.assertIsFocused().performKeyInput { pressKey(Key.Spacebar) }
+        rule.runOnIdle {
+            assertEquals(0, clicks)
+            assertEquals("Test", text.value.trim())
+            assertEquals(5, text.value.length)
+        }
+    }
+
+    @Test
+    fun hoverAndTabShowFeedbackWithoutActivatingEitherControl() {
+        var clicks = 0
+        rule.setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Row {
+                    val base = Modifier.size(60.dp).background(Color.Black)
+                    Box(base.testTag("first").elovaireClickable { clicks++ })
+                    Box(base.testTag("second").elovaireCombinedClickable { clicks++ })
+                }
+            }
+        }
+        val first = rule.onNodeWithTag("first")
+        val second = rule.onNodeWithTag("second")
+        first.performMouseInput { enter(center) }
+        val pixels = first.captureToImage().toPixelMap()
+        assertTrue(pixels[pixels.width / 2, pixels.height / 2].red > 0f)
+        first.performMouseInput { exit() }
+        // Dispatch through Android so the window leaves touch mode.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+        first.assertIsFocused()
+        val outline = first.captureToImage().toPixelMap()
+        assertTrue(outline[1, outline.height / 2].red > 0.5f)
+        first.performKeyInput { pressKey(Key.Tab) }
+        second.assertIsFocused()
+        val cleared = first.captureToImage().toPixelMap()
+        assertEquals(0f, cleared[1, cleared.height / 2].red, 0.01f)
+        rule.runOnIdle { assertEquals(0, clicks) }
+        second.performKeyInput { pressKey(Key.Enter) }
+        rule.runOnIdle { assertEquals(1, clicks) }
+        second.performKeyInput { pressKey(Key.Spacebar) }
+        rule.runOnIdle { assertEquals(2, clicks) }
+    }
+}

@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -40,6 +39,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -289,19 +292,15 @@ internal fun AudiobooksScreen(
     onAddSongsToPlaylist: (Long, List<Long>) -> PlaylistMutationRequest,
     onCreatePlaylist: PlaylistCreateAction,
     onDeleteSongsFromDevice: (List<Song>) -> Unit,
+    openedBookKey: String? = null,
+    browserState: SavedStateHandle,
 ) {
     val copy = audiobookCopy(LocalAppLanguage.current)
-    var layoutModeName by rememberSaveable { mutableStateOf(AlbumLayoutMode.Compact.name) }
-    var sortModeName by rememberSaveable { mutableStateOf(AudiobookSortMode.Title.name) }
+    val layoutMode by browserState.getStateFlow("bookLayout", AlbumLayoutMode.Compact).collectAsStateWithLifecycle()
+    val sortMode by browserState.getStateFlow("bookSort", AudiobookSortMode.Title).collectAsStateWithLifecycle()
     var showSortOptions by rememberSaveable { mutableStateOf(false) }
     var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
-    val layoutMode = remember(layoutModeName) {
-        AlbumLayoutMode.entries.firstOrNull { it.name == layoutModeName } ?: AlbumLayoutMode.Compact
-    }
-    val sortMode = remember(sortModeName) {
-        AudiobookSortMode.entries.firstOrNull { it.name == sortModeName } ?: AudiobookSortMode.Title
-    }
     val sortedBooks = rememberSortedAudiobooksForDisplay(books, progressByBookKey, sortMode)
     val selectionModeActive = selectedBookKeys.isNotEmpty()
     val (selectedBooks, selectedSongs) = remember(books, selectedBookKeys) {
@@ -335,18 +334,19 @@ internal fun AudiobooksScreen(
         ) {
             AudiobookCollectionContent(
                 books = sortedBooks,
+                openedBookKey = openedBookKey,
                 progressByBookKey = progressByBookKey,
                 layoutMode = layoutMode,
                 bottomPadding = bottomPadding,
                 selectionTopInset = selectionTopInset,
                 selectionModeActive = selectionModeActive,
                 selectedBookKeys = selectedBookKeys,
-                onLayoutModeChanged = { layoutModeName = it.name },
+                onLayoutModeChanged = { browserState["bookLayout"] = it },
                 sortMode = sortMode,
                 sortOptionsExpanded = showSortOptions,
                 onSortOptionsToggle = { showSortOptions = !showSortOptions },
                 onSortModeChanged = {
-                    sortModeName = it.name
+                    browserState["bookSort"] = it
                     showSortOptions = false
                 },
                 onBookClick = ::onBookClick,
@@ -419,13 +419,19 @@ internal fun AudiobookCollectionContent(
     onSortModeChanged: (AudiobookSortMode) -> Unit,
     onBookClick: (Audiobook) -> Unit,
     onBookLongPress: (Audiobook) -> Unit,
+    openedBookKey: String? = null,
 ) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val gridState = rememberElovaireLazyGridState("audiobooks_screen_grid")
+    val highlighted = Modifier.background(
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+        RoundedCornerShape(ElovaireRadii.card),
+    ).semantics { selected = true }
+    RevealCollectionSelection(openedBookKey, books, layoutMode, listState, gridState) { book, key ->
+        book.stableKey == key
+    }
     val motionSpecs = rememberMotionSpecs()
     val widthClass = LocalRootWindowSizeClass.current.width
-    val audiobookGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
-    val denseAudiobookGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(3) else GridCells.Adaptive(130.dp)
     @Composable
     fun CollectionControls() {
         AudiobookCollectionControls(
@@ -464,7 +470,8 @@ internal fun AudiobookCollectionContent(
                         progress = progressByBookKey[book.stableKey],
                         selectionMode = selectionModeActive,
                         selected = book.stableKey in selectedBookKeys,
-                        modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
+                        modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement())
+                            .then(if (!selectionModeActive && book.stableKey == openedBookKey) highlighted else Modifier),
                         onClick = { onBookClick(book) },
                         onLongPress = { onBookLongPress(book) },
                     )
@@ -482,7 +489,7 @@ internal fun AudiobookCollectionContent(
             val dense = layoutMode == AlbumLayoutMode.DenseGrid
             LazyVerticalGrid(
                 state = gridState,
-                columns = if (dense) denseAudiobookGridCells else audiobookGridCells,
+                columns = collectionGridCells(widthClass, dense),
                 modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(gridState),
                 overscrollEffect = null,
                 contentPadding = PaddingValues(
@@ -506,7 +513,8 @@ internal fun AudiobookCollectionContent(
                         book = book,
                         selectionMode = selectionModeActive,
                         selected = book.stableKey in selectedBookKeys,
-                        modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement()),
+                        modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement())
+                            .then(if (!selectionModeActive && book.stableKey == openedBookKey) highlighted else Modifier),
                         onClick = { onBookClick(book) },
                         onLongPress = { onBookLongPress(book) },
                     )
@@ -928,6 +936,7 @@ internal fun AudiobookDetailScreen(
     onOpenTagEditor: () -> Unit,
     onPlay: (AudiobookPart, Boolean) -> Unit,
     onStartOver: () -> Unit,
+    paired: Boolean = false,
 ) {
     if (book.parts.isEmpty()) {
         AudiobookUnavailableScreen(bottomPadding = bottomPadding, onBack = onBack)
@@ -1168,6 +1177,7 @@ internal fun AudiobookDetailScreen(
         }
         DetailListTopBar(
             title = book.title,
+            showBack = !paired,
             subtitle = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
             onBack = onBack,
             actions = listOf(

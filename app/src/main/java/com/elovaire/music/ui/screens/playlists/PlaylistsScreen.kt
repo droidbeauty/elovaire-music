@@ -92,7 +92,7 @@ internal fun PlaylistsScreen(
     val playlistGridCells = playlistGridColumns(LocalRootWindowSizeClass.current.width)
     val scope = rememberCoroutineScope()
     var playlistBeingRenamedId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val playlistBeingRenamed = playlists.firstOrNull { it.id == playlistBeingRenamedId && !it.isSystem }
+    val playlistBeingRenamed = playlists.findUserPlaylist(playlistBeingRenamedId)
     var selectedPlaylistIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
     val playlistRows = remember(playlists, songsById) {
         buildPlaylistRowModels(
@@ -434,6 +434,9 @@ internal fun PlaylistGridTile(
         )
     }
 }
+
+private fun List<Playlist>.findUserPlaylist(id: Long?): Playlist? =
+    if (id == null) null else firstOrNull { it.id == id && !it.isSystem }
 
 private fun Set<Long>.togglePlaylistSelection(playlistId: Long): Set<Long> {
     return if (playlistId in this) this - playlistId else this + playlistId

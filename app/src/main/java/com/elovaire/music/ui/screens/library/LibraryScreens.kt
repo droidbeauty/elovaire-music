@@ -190,6 +190,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.composed
@@ -1188,6 +1189,7 @@ private fun AlbumMonthSeparator(
 @Composable
 internal fun AlbumCollectionContent(
     albums: List<Album>,
+    openedAlbumId: Long? = null,
     removingAlbumIds: Set<Long> = emptySet(),
     playlists: List<Playlist>,
     layoutMode: AlbumLayoutMode,
@@ -1211,8 +1213,6 @@ internal fun AlbumCollectionContent(
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
     val widthClass = LocalRootWindowSizeClass.current.width
-    val albumGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
-    val denseAlbumGridCells = if (widthClass == RootWindowWidthClass.Compact) GridCells.Fixed(3) else GridCells.Adaptive(130.dp)
     var showSortOptions by rememberSaveable { mutableStateOf(false) }
     var selectedAlbumIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
@@ -1226,6 +1226,9 @@ internal fun AlbumCollectionContent(
     }
     val displayItems = remember(sortedAlbums, sortMode) {
         albumCollectionDisplayItems(sortedAlbums, sortMode)
+    }
+    RevealCollectionSelection(openedAlbumId, displayItems, layoutMode, listState, gridState) { item, id ->
+        item is AlbumCollectionDisplayItem.AlbumItem && item.album.id == id
     }
     val selectedAlbums = remember(sortedAlbums, selectedAlbumIds) {
         sortedAlbums.filter { it.id in selectedAlbumIds }
@@ -1271,7 +1274,8 @@ internal fun AlbumCollectionContent(
                                 index = item.revealIndex,
                                 registry = revealRegistry,
                             )
-                            .libraryRemovalAnimation(album.id in removingAlbumIds),
+                            .libraryRemovalAnimation(album.id in removingAlbumIds)
+                            .openedCollectionRow(!selectionModeActive && album.id == openedAlbumId),
                     ) {
                         CompactAlbumRow(
                             album = album,
@@ -1327,7 +1331,7 @@ internal fun AlbumCollectionContent(
             LazyVerticalGrid(
                 state = gridState,
                 overscrollEffect = null,
-                columns = if (dense) denseAlbumGridCells else albumGridCells,
+                columns = collectionGridCells(widthClass, dense),
                 modifier = Modifier
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(gridState),
@@ -1367,6 +1371,7 @@ internal fun AlbumCollectionContent(
                 albumGridItems(
                     displayItems, motionSpecs, revealRegistry, removingAlbumIds, selectionModeActive,
                     selectedAlbumIds, dense,
+                    openedAlbumId = openedAlbumId,
                     onOpen = { album, origin ->
                         if (selectionModeActive) selectedAlbumIds = selectedAlbumIds.toggleSelection(album.id)
                         else onAlbumSelected(album, origin)
@@ -1501,6 +1506,42 @@ internal fun AlbumCollectionDisplayItem.collectionKey(): String = when (this) {
 internal fun AlbumCollectionDisplayItem.collectionContentType(albumType: String): String =
     if (this is AlbumCollectionDisplayItem.MonthHeader) "album_month_header" else albumType
 
+internal fun collectionGridCells(width: RootWindowWidthClass, dense: Boolean): GridCells =
+    if (width == RootWindowWidthClass.Compact) GridCells.Fixed(if (dense) 3 else 2)
+    else GridCells.Adaptive(if (dense) 130.dp else 170.dp)
+
+@Composable
+internal fun <T, K : Any> RevealCollectionSelection(
+    selection: K?,
+    items: List<T>,
+    layout: AlbumLayoutMode,
+    listState: LazyListState,
+    gridState: LazyGridState,
+    matches: (T, K) -> Boolean,
+) {
+    LaunchedEffect(selection, items, layout) {
+        if (selection == null) return@LaunchedEffect
+        val index = items.indexOfFirst { matches(it, selection) }
+        if (index < 0) return@LaunchedEffect
+        // Item zero holds the controls. Keep the preceding row for context when possible.
+        val target = index + 1
+        if (layout == AlbumLayoutMode.Compact) {
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == target }) listState.scrollToItem(index)
+        } else if (gridState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+            gridState.scrollToItem(index)
+        }
+    }
+}
+
+@Composable
+private fun Modifier.openedCollectionRow(open: Boolean): Modifier {
+    if (!open) return this
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(ElovaireRadii.artwork)
+    return semantics { selected = true }
+        .background(accent.copy(alpha = 0.1f), shape)
+}
+
 private fun androidx.compose.foundation.lazy.grid.LazyGridScope.albumGridItems(
     displayItems: List<AlbumCollectionDisplayItem>,
     motionSpecs: MotionSpecs,
@@ -1509,6 +1550,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.albumGridItems(
     selectionModeActive: Boolean,
     selectedAlbumIds: Set<Long>,
     dense: Boolean,
+    openedAlbumId: Long?,
     onOpen: (Album, ExpandOrigin) -> Unit,
     onLongPress: (Album) -> Unit,
 ) {
@@ -1537,6 +1579,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.albumGridItems(
                             registry = revealRegistry,
                         )
                         .libraryRemovalAnimation(album.id in removingAlbumIds),
+                    opened = !selectionModeActive && album.id == openedAlbumId,
                     selectionMode = selectionModeActive,
                     selected = album.id in selectedAlbumIds,
                     showText = !dense,
@@ -2024,6 +2067,8 @@ private fun LibraryHubRow(
 @Composable
 internal fun LibraryCollectionScreen(
     kind: LibraryCollectionKind,
+    openedAlbumId: Long? = null,
+    openedArtist: String? = null,
     libraryState: LibraryUiState,
     artistImageRepository: ArtistImageReader,
     playlists: List<Playlist>,
@@ -2079,6 +2124,7 @@ internal fun LibraryCollectionScreen(
             AlbumCollectionContent(
                 albums = libraryState.albums,
                 removingAlbumIds = libraryState.removingAlbumIds,
+                openedAlbumId = openedAlbumId,
                 playlists = playlists,
                 layoutMode = albumCollectionLayoutMode,
                 sortMode = albumSortMode,
@@ -2107,6 +2153,7 @@ internal fun LibraryCollectionScreen(
 
         LibraryCollectionKind.Artists -> ArtistCollectionScreen(
             songs = musicSongs,
+            openedArtist = openedArtist,
             artistImageRepository = artistImageRepository,
             bottomPadding = bottomPadding,
             onBack = onBack,
@@ -2319,6 +2366,7 @@ private fun SongSortControl(
 @Composable
 private fun ArtistCollectionScreen(
     songs: List<Song>,
+    openedArtist: String?,
     artistImageRepository: ArtistImageReader,
     bottomPadding: Dp,
     onBack: () -> Unit,
@@ -2328,6 +2376,13 @@ private fun ArtistCollectionScreen(
     val common = remember(language) { commonUiCopy(language) }
     val listState = rememberElovaireLazyListState("artist_collection")
     val artists = remember(songs) { artistEntriesFor(songs) }
+    LaunchedEffect(openedArtist, artists) {
+        if (openedArtist == null) return@LaunchedEffect
+        val index = artists.indexOfFirst { it.name == openedArtist }
+        if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            listState.scrollToItem(index)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -2351,6 +2406,7 @@ private fun ArtistCollectionScreen(
             ) { index, artist ->
                 ArtistRow(
                     artist = artist,
+                    opened = artist.name == openedArtist,
                     artistImageRepository = artistImageRepository,
                     onClick = { onArtistSelected(artist.name) },
                 )
@@ -2490,6 +2546,7 @@ internal fun GenreAlbumsScreen(
 @Composable
 internal fun ArtistDetailScreen(
     artistName: String,
+    paired: Boolean = false,
     artistSongs: List<Song>,
     artistAlbums: List<Album>,
     artistBackdropState: ArtistBackdropState,
@@ -2650,6 +2707,7 @@ internal fun ArtistDetailScreen(
 
         DetailListTopBar(
             title = commonUiCopy(language).artists,
+            showBack = !paired,
             subtitle = null,
             onBack = onBack,
             actions = listOf(
@@ -3468,6 +3526,7 @@ private fun FavoriteAlbumCompactCell(
 internal fun ArtistRow(
     artist: ArtistEntry,
     artistImageRepository: ArtistImageReader? = null,
+    opened: Boolean = false,
     onClick: () -> Unit,
 ) {
     val language = LocalAppLanguage.current
@@ -3477,6 +3536,7 @@ internal fun ArtistRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .openedCollectionRow(opened)
             .elovaireClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -3794,6 +3854,7 @@ internal fun SelectionIndicatorIcon(
 private fun AlbumGridCard(
     album: Album,
     modifier: Modifier = Modifier,
+    opened: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
     showText: Boolean = true,
@@ -3813,6 +3874,7 @@ private fun AlbumGridCard(
 
     Column(
         modifier = modifier
+            .then(if (opened) Modifier.semantics { this.selected = true } else Modifier)
             .onGloballyPositioned { bounds = it.boundsInWindow() }
             .elovaireCombinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -3829,7 +3891,8 @@ private fun AlbumGridCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .then(if (opened) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(artworkCornerRadius)) else Modifier),
         ) {
             ArtworkImage(
                 uri = rememberAlbumArtworkUri(album),

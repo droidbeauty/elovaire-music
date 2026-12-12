@@ -17,6 +17,19 @@ import java.util.Locale
 
 class SearchIndexTest {
     @Test
+    fun noiseRemovalRespectsWordBoundariesAndQueryTerms() {
+        for (phrase in listOf("feat", "ft", "featuring", "prod", "remaster", "remastered",
+            "explicit", "clean", "official audio", "official video")) {
+            assertEquals("a b", normalizeSearchText("A $phrase B"))
+            assertEquals("a b", normalizeSearchText("A-$phrase-B"))
+            assertEquals("a$phrase", normalizeSearchText("A$phrase"))
+            assertEquals(phrase, normalizeSearchQueryText(phrase))
+        }
+        assertEquals("a+ +b", normalizeSearchText("A+clean+B"))
+        assertEquals("track 12", normalizeSearchText("Track 12"))
+    }
+
+    @Test
     fun previewPreservesInputOrderWhenDifferentSongsHaveEqualSortKeys() {
         val base = song(id = 1L, title = "Track", artist = "Artist", albumArtist = null)
         val songs = (0 until 30).map { index -> base.copy(uri = TestUri("content://songs/$index")) }

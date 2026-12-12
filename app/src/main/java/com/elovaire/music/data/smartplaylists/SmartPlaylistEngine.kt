@@ -66,6 +66,36 @@ internal object SmartPlaylistEngine {
             evaluate(definitions, favorites, counts, nowMs, countOnly) { context.ensureActive() }
         }
 
+        private fun Resolved.isCurrent(prior: ResolutionContext?, current: ResolutionContext, recent: Boolean): Boolean {
+            if (prior == null) return false
+            if (prepared.usesFavorites && prior.favoriteSongIds != current.favoriteSongIds) return false
+            if (prepared.usesCounts && prior.playCounts != current.playCounts) return false
+            return !recent || current.nowMs in prior.nowMs until expires
+        }
+
+        private fun countMatches(
+            item: PreparedSmartPlaylist,
+            rows: List<NormalizedSong>?,
+            context: ResolutionContext,
+            checkActive: () -> Unit,
+        ): Batch {
+            val limit = item.source.limit?.takeIf { it > 0 } ?: Int.MAX_VALUE
+            var count = 0
+            var next = Long.MAX_VALUE
+            val recent = item.source.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
+            for (index in (rows ?: songs).indices) {
+                if (index and 127 == 0) checkActive()
+                val row = if (rows != null) rows[index] else {
+                    val song = songs[index]
+                    if (song.mediaKind != AudioMediaKind.Music) continue
+                    NormalizedSong.create(song, item.normalizationNeeds)
+                }
+                if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, context.nowMs))
+                if (row.matches(item, context) && ++count == limit && !recent) break
+            }
+            return Batch(emptyList(), next, minOf(count, limit))
+        }
+
         internal fun evaluate(
             definitions: List<SmartPlaylist>,
             favorites: Set<Long>,
@@ -92,35 +122,14 @@ internal object SmartPlaylistEngine {
                 needs = required
             }
             val rows = normalized.takeIf { needs == required }
-            if (countOnly) {
-                val item = prepared.single()
-                val limit = item.source.limit?.takeIf { it > 0 } ?: Int.MAX_VALUE
-                var count = 0
-                var next = Long.MAX_VALUE
-                val recent = item.source.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
-                for (index in (rows ?: songs).indices) {
-                    if (index and 127 == 0) checkActive()
-                    val row = if (rows != null) rows[index] else {
-                        val song = songs[index]
-                        if (song.mediaKind != AudioMediaKind.Music) continue
-                        NormalizedSong.create(song, item.normalizationNeeds)
-                    }
-                    if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, nowMs))
-                    if (row.matches(item, context) && ++count == limit && !recent) break
-                }
-                return Batch(emptyList(), next, minOf(count, limit))
-            }
+            if (countOnly) return countMatches(prepared.single(), rows, context, checkActive)
             checkNotNull(rows)
             val resolved = prepared.map { item ->
                 checkActive()
                 val definition = item.source
                 val old = previous[definition.id]
                 val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
-                if (old != null && old.prepared === item && prior != null &&
-                    (!item.usesFavorites || prior.favoriteSongIds == favorites) &&
-                    (!item.usesCounts || prior.playCounts == counts) &&
-                    (!recent || nowMs >= prior.nowMs && nowMs < old.expires)
-                ) return@map old
+                if (old != null && old.prepared === item && old.isCurrent(prior, context, recent)) return@map old
                 var next = Long.MAX_VALUE
                 val matched = ArrayList<NormalizedSong>()
                 rows.forEachIndexed { index, row ->
@@ -357,9 +366,8 @@ internal fun String.normalizeSmartText(): String {
     val text = trim().lowercase(Locale.ROOT)
     for (index in text.indices) {
         val char = text[index]
-        if (char == ' ' && index > 0 && text[index - 1] == ' ' ||
-            char != ' ' && (char.isWhitespace() || char == '\u0085')
-        ) {
+        val repeatedSpace = char == ' ' && index > 0 && text[index - 1] == ' '
+        if (repeatedSpace || char != ' ' && (char.isWhitespace() || char == '\u0085')) {
             return text.replace(SmartWhitespaceRegex, " ")
         }
     }

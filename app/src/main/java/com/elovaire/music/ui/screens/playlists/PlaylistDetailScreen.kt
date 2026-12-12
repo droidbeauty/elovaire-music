@@ -108,6 +108,8 @@ import kotlinx.coroutines.Job
 @Composable
 internal fun PlaylistDetailScreen(
     playlist: Playlist?,
+    paired: Boolean = false,
+    onEditing: (Boolean) -> Unit = {},
     lookupComplete: Boolean = true,
     lookupFailed: Boolean = false,
     libraryAuthoritative: Boolean = true,
@@ -133,6 +135,7 @@ internal fun PlaylistDetailScreen(
     }
     val detailStateHolder = rememberSaveableStateHolder()
     if (detailState.playlist == null) {
+        androidx.compose.runtime.SideEffect { onEditing(false) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -140,6 +143,7 @@ internal fun PlaylistDetailScreen(
         ) {
             DetailListTopBar(
                 title = commonUiCopy(LocalAppLanguage.current).playlists,
+                showBack = !paired,
                 subtitle = null,
                 onBack = onBack,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -204,6 +208,7 @@ internal fun PlaylistDetailScreen(
     val saveViewModel: PlaylistSaveViewModel = viewModel(key = "playlist-save-${playlistState.id}")
     val saveState = saveViewModel.state
     val isSaving = saveState != PlaylistSaveState.Idle
+    androidx.compose.runtime.SideEffect { onEditing(editMode || showAddSongsPicker || isSaving) }
     var autoScrollJob by remember { mutableStateOf<Job?>(null) }
     val language = LocalAppLanguage.current
     val rootCopy = rootUiCopy(language)
@@ -573,6 +578,7 @@ internal fun PlaylistDetailScreen(
 
             DetailListTopBar(
                 title = playlistState.name,
+                showBack = !paired || editMode || showAddSongsPicker,
                 subtitle = localizedCountLabel(playlistSongs.size, "song", LocalAppLanguage.current),
                 onBack = {
                     if (showAddSongsPicker) {

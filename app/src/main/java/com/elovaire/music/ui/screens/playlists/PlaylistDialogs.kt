@@ -265,12 +265,12 @@ internal fun PlaylistNameDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (useFoldPlacement) Modifier.imePadding() else Modifier)
-                .then(if (useFoldPlacement) placement.containerModifier else Modifier)
-                .pointerInput(onDismiss) {
-                    detectTapGestures { onDismiss() }
-                },
+                .then(if (useFoldPlacement) placement.containerModifier else Modifier),
             contentAlignment = Alignment.Center,
         ) {
+            Box(Modifier.matchParentSize().pointerInput(onDismiss) {
+                detectTapGestures { onDismiss() }
+            })
             PopupCardMotionHost(
                 surfaceId = surfaceId,
                 visible = visible && (!useFoldPlacement || placement.ready),
@@ -283,7 +283,8 @@ internal fun PlaylistNameDialog(
                 DynamicBackdropSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .consumePointersWithoutSemantics(),
+                        // Keep taps on card whitespace off the scrim without consuming child gestures.
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
                     shape = RoundedCornerShape(ElovaireRadii.card),
                     overlayAlpha = 0.6f,
                     borderColor = blurSurfaceBorderColor(),

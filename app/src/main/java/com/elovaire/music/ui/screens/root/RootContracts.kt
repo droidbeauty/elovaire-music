@@ -712,6 +712,8 @@ internal fun String?.normalizedNavigationRoute(): String? {
         startsWith("$ALBUM_TAG_EDITOR_ROUTE/") -> "$ALBUM_TAG_EDITOR_ROUTE/{albumId}"
         startsWith("$AUDIOBOOK_TAG_EDITOR_ROUTE/") -> "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}"
         startsWith("$PLAYLIST_ROUTE/") -> "$PLAYLIST_ROUTE/{playlistId}"
+        startsWith("$SMART_PLAYLIST_ROUTE/") -> RootRouteRegistry.SMART_PLAYLIST
+        startsWith("$AUDIOBOOK_ROUTE/") -> RootRouteRegistry.AUDIOBOOK
         startsWith("$GENRE_ROUTE/") -> "$GENRE_ROUTE/{genre}"
         startsWith("$ARTIST_ROUTE/") -> "$ARTIST_ROUTE/{artistName}"
         startsWith("$LIBRARY_COLLECTION_ROUTE/") -> "$LIBRARY_COLLECTION_ROUTE/{kind}"
@@ -725,6 +727,8 @@ internal fun androidx.navigation.NavBackStackEntry.elovaireConcreteRoute(): Stri
         "$ALBUM_TAG_EDITOR_ROUTE/{albumId}" -> Routes.tagEditor(arguments.routeLongArg("albumId") ?: return null)
         "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}" -> Routes.audiobookTagEditor(arguments?.getString("bookKey") ?: return null)
         "$PLAYLIST_ROUTE/{playlistId}" -> Routes.playlist(arguments.routeLongArg("playlistId") ?: return null)
+        RootRouteRegistry.SMART_PLAYLIST -> Routes.smartPlaylist(smartPlaylistRouteId() ?: return null)
+        RootRouteRegistry.AUDIOBOOK -> Routes.audiobook(audiobookRouteKey())
         "$GENRE_ROUTE/{genre}" -> Routes.genre(arguments?.getString("genre") ?: return null)
         "$ARTIST_ROUTE/{artistName}" -> Routes.artist(arguments?.getString("artistName") ?: return null)
         "$LIBRARY_COLLECTION_ROUTE/{kind}" -> "$LIBRARY_COLLECTION_ROUTE/${arguments?.getString("kind") ?: return null}"
@@ -745,6 +749,8 @@ internal fun androidx.navigation.NavBackStackEntry.concreteNavigationRoute(): St
         "$ALBUM_TAG_EDITOR_ROUTE/{albumId}" -> args.routeLongArg("albumId")?.let(Routes::tagEditor)
         "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}" -> args?.getString("bookKey")?.let(Routes::audiobookTagEditor)
         "$PLAYLIST_ROUTE/{playlistId}" -> args.routeLongArg("playlistId")?.let(Routes::playlist)
+        RootRouteRegistry.SMART_PLAYLIST -> smartPlaylistRouteId()?.let(Routes::smartPlaylist)
+        RootRouteRegistry.AUDIOBOOK -> Routes.audiobook(audiobookRouteKey())
         "$LIBRARY_COLLECTION_ROUTE/{kind}" -> args?.getString("kind")?.let { "$LIBRARY_COLLECTION_ROUTE/$it" }
         "$GENRE_ROUTE/{genre}" -> args?.getString("genre")?.let(Routes::genre)
         "$ARTIST_ROUTE/{artistName}" -> args?.getString("artistName")?.let(Routes::artist)
@@ -762,7 +768,7 @@ internal fun topLevelOwnerRoute(
         ALBUMS_ROUTE -> ALBUMS_ROUTE
         PLAYLISTS_ROUTE -> PLAYLISTS_ROUTE
         "$LIBRARY_COLLECTION_ROUTE/{kind}" -> ALBUMS_ROUTE
-        "$PLAYLIST_ROUTE/{playlistId}" -> PLAYLISTS_ROUTE
+        RootRouteRegistry.SMART_PLAYLIST, RootRouteRegistry.PLAYLIST -> PLAYLISTS_ROUTE
         "$GENRE_ROUTE/{genre}",
         "$ARTIST_ROUTE/{artistName}",
         "$ALBUM_ROUTE/{albumId}",
@@ -788,7 +794,7 @@ internal fun transitionTopLevelOwnerRoute(
         "$ARTIST_ROUTE/{artistName}",
         -> ALBUMS_ROUTE
 
-        "$PLAYLIST_ROUTE/{playlistId}" -> PLAYLISTS_ROUTE
+        RootRouteRegistry.SMART_PLAYLIST, RootRouteRegistry.PLAYLIST -> PLAYLISTS_ROUTE
         "$ALBUM_ROUTE/{albumId}" -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE
         "$ALBUM_TAG_EDITOR_ROUTE/{albumId}" -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE
         "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}" -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE

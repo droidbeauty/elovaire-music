@@ -58,6 +58,8 @@ internal fun AudiobooksRouteHost(
     routeState: RootRouteState,
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
+    browserState: androidx.lifecycle.SavedStateHandle,
+    openedBookKey: String? = null,
 ) {
     val audiobookProgressRevision by routeActions.playback.audiobookProgressRevision.collectAsStateWithLifecycle()
     val progressByBookKey = remember(routeState.appState.library.audiobooks, audiobookProgressRevision) {
@@ -70,7 +72,11 @@ internal fun AudiobooksRouteHost(
         progressByBookKey = progressByBookKey,
         bottomPadding = padding.detailBottom,
         onBack = routeActions::navigateUp,
-        onBookSelected = { book -> routeActions.openAudiobook(book.stableKey) },
+        openedBookKey = openedBookKey,
+        browserState = browserState,
+        onBookSelected = { book ->
+            if (book.stableKey != openedBookKey) routeActions.openAudiobook(book.stableKey)
+        },
         playlists = routeState.appState.playlists,
         playlistSongsById = routeState.libraryDerivedState.songsById,
         onAddSongsToPlaylist = routeActions.playlists::addSongsToPlaylist,
@@ -87,6 +93,7 @@ internal fun AudiobookDetailRouteHost(
     padding: RootRoutePadding,
     chapterReader: AudiobookChapterReader,
     descriptionReader: AudiobookDescriptionReader,
+    paired: Boolean,
 ) {
     val book = routeState.appState.library.audiobooks.firstOrNull { it.stableKey == stableKey }
     if (book == null) {
@@ -148,6 +155,7 @@ internal fun AudiobookDetailRouteHost(
     }
     AudiobookDetailScreen(
         book = displayedBook,
+        paired = paired,
         currentSongId = routeState.appState.playback.currentSong?.id,
         isPlaying = routeState.appState.playback.isPlaying,
         progressMs = progress.positionMs,
@@ -215,6 +223,7 @@ internal fun AlbumRouteHost(
     routeState: RootRouteState,
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
+    paired: Boolean = false,
 ) {
     val appState = routeState.appState
     val libraryState = routeState.appState.library
@@ -222,6 +231,7 @@ internal fun AlbumRouteHost(
     val previousRoute = navState.navController.previousBackStackEntry?.destination?.route
     AlbumScreen(
         album = album,
+        paired = paired,
         albumLookupComplete = libraryState.isAuthoritative,
         albumLookupFailed = libraryState.errorMessage != null,
         removingSongIds = libraryState.removingSongIds,
@@ -272,10 +282,14 @@ internal fun LibraryCollectionRouteHost(
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
     artistImageRepository: ArtistImageReader,
+    openedAlbumId: Long? = null,
+    openedArtist: String? = null,
 ) {
     val appState = routeState.appState
     LibraryCollectionScreen(
         kind = kind,
+        openedAlbumId = openedAlbumId,
+        openedArtist = openedArtist,
         libraryState = routeState.appState.library,
         playlists = appState.playlists,
         songPlayCounts = appState.songPlayCounts,
@@ -381,6 +395,7 @@ internal fun ArtistRouteHost(
     padding: RootRoutePadding,
     artistImageRepository: ArtistImageReader,
     overlayState: RootOverlayStateHolder,
+    paired: Boolean = false,
 ) {
     val appState = routeState.appState
     val normalizedArtist = artistName.ifBlank { "Unknown Artist" }
@@ -404,6 +419,7 @@ internal fun ArtistRouteHost(
     )
     ArtistDetailScreen(
         artistName = artistName,
+        paired = paired,
         artistSongs = artistSongs,
         artistAlbums = artistAlbums,
         artistBackdropState = artistBackdropState,

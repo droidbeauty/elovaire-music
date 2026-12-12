@@ -17,6 +17,21 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
+import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistResult
+import elovaire.music.droidbeauty.app.domain.model.Playlist
+import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -53,6 +68,87 @@ class SmartPlaylistAdaptiveTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun smartAndRegularSelectionShareOneBackStepAndProtectEditingAcrossResize() {
+        val width = mutableStateOf(840.dp)
+        val lists = listOf(Playlist(1, "One", listOf(1L)), Playlist(2, "Two", listOf(1L)))
+        val mix = SmartPlaylist(id = 1, name = "Mix", createdAtMs = 0, updatedAtMs = 0)
+        val track = Song(1L, "Track", false, "Artist", "Album", null, "", "FLAC", null,
+            "track.flac", 1L, 1000L, 1, 1, 0L, uri = Uri.EMPTY, artUri = null)
+        val songs = mapOf(1L to track)
+        val mixes = listOf(SmartPlaylistResult(mix, listOf(track), 1))
+        lateinit var navigation: RootNavigationState
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides androidx.compose.ui.unit.Density(1f),
+                LocalAppLanguage provides AppLanguage.English,
+                LocalRootWindowHinges provides if (width.value == 840.dp)
+                    RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
+                    else RootWindowHinges(),
+            ) {
+                MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+                    val controller = rememberNavController()
+                    val nav = rememberRootNavigationState(controller)
+                    androidx.compose.runtime.SideEffect { navigation = nav }
+                    NavHost(controller, PLAYLISTS_ROUTE, Modifier.width(width.value).height(800.dp)) {
+                        composable(PLAYLISTS_ROUTE) { androidx.compose.material3.Text("All playlists") }
+                        listOf(RootRouteRegistry.PLAYLIST, RootRouteRegistry.SMART_PLAYLIST).forEach { route ->
+                            val smart = route == RootRouteRegistry.SMART_PLAYLIST
+                            val argument = if (smart) "smartPlaylistId" else "playlistId"
+                            composable(route, arguments = listOf(navArgument(argument) { type = NavType.LongType })) { entry ->
+                                PlaylistPaneContent(entry, nav, browser = { editing ->
+                                    PlaylistBrowser(lists, mixes, songs, entry.concreteNavigationRoute(), editing,
+                                        0.dp, nav::navigateUp, nav::selectPlaylistInPane)
+                                }) { paired, onEditing ->
+                                    if (smart) {
+                                        SmartPlaylistDetailScreen(
+                                            playlist = mix, paired = paired, songs = listOf(track), favoriteSongIds = emptySet(),
+                                            songPlayCounts = emptyMap(), currentSongId = null, isCurrentSongPlaying = false,
+                                            bottomPadding = 0.dp, onBack = nav::navigateUp, onEdit = {}, onDelete = {},
+                                            onPlay = { _, _, _ -> }, onSongSelected = { _, _, _ -> }, onToggleFavorite = {},
+                                        )
+                                    } else {
+                                        PlaylistDetailScreen(
+                                            playlist = lists.first { it.id == entry.playlistRouteId() }, paired = paired,
+                                            onEditing = onEditing, librarySongs = listOf(track), songsById = songs,
+                                            favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
+                                            bottomPadding = 0.dp, onBack = nav::navigateUp, onPlayPlaylist = { _, _ -> },
+                                            onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
+                                            onUpdateSongOrder = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                                            onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                                            onToggleFavorite = {},
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun row(name: String) = rule.onNode(hasText(name) and hasAnyAncestor(hasTestTag("browse_pane")))
+        rule.runOnIdle { navigation.navigateTo(Routes.playlist(1)) }
+        row("One").assertIsSelected()
+        row("Mix").performClick()
+        row("Mix").assertIsSelected()
+        row("Two").performClick()
+        row("Two").assertIsSelected()
+        rule.activity.cacheDir.resolve("playlist-browser.png").outputStream().use {
+            assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.onNodeWithContentDescription("Edit playlist").performClick()
+        row("Mix").assertIsNotEnabled()
+        rule.runOnIdle { width.value = 390.dp }
+        rule.onNodeWithTag("browse_pane").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Save playlist changes").assertIsDisplayed()
+        rule.runOnIdle { width.value = 840.dp }
+        row("One").assertIsNotEnabled()
+        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        row("Two").assertIsEnabled().assertIsSelected()
+        rule.runOnIdle { navigation.navigateUp() }
+        rule.onNodeWithText("All playlists").assertExists()
+    }
+
+    @Test
     fun playlistNameDialogKeepsEditingAndActionsOnOneSideOfBookHinge() {
         var savedName: String? = null
         rule.setContent {
@@ -72,17 +168,20 @@ class SmartPlaylistAdaptiveTest {
                 }
             }
         }
-        rule.onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("My playlist")
+        rule.onNode(hasSetTextAction()).performTextInput("My playlist")
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        val titleNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist), useUnmergedTree = true).fetchSemanticsNode()
-        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        val confirmNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).fetchSemanticsNode()
+        // The system keyboard animates independently of the Compose test clock.
+        device.waitForIdle()
+        rule.onNodeWithText("My playlist").assertIsDisplayed()
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist)).performScrollTo().assertIsDisplayed()
+        val titleNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.NewPlaylist)).fetchSemanticsNode()
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create)).performScrollTo().assertIsDisplayed()
+        val confirmNode = rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create)).fetchSemanticsNode()
         val title = titleNode.layoutInfo.coordinates.localToScreen(Offset(titleNode.size.width.toFloat(), 0f)).x
         val confirm = confirmNode.layoutInfo.coordinates.localToScreen(Offset(confirmNode.size.width.toFloat(), 0f)).x
         val hingeX = device.displayWidth / 2
         assertTrue("Playlist name dialog crosses the fold: title=$title, confirm=$confirm", title < hingeX && confirm < hingeX)
-        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create), useUnmergedTree = true).performClick()
+        rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Create)).assertIsEnabled().performClick()
         rule.runOnIdle { assertEquals("My playlist", savedName) }
     }
 
@@ -218,7 +317,6 @@ class SmartPlaylistAdaptiveTest {
             assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         rule.runOnIdle { folded.value = true }
-        android.util.Log.i("FoldProbe", rule.onNodeWithText("Example song").getUnclippedBoundsInRoot().toString())
         rule.onNodeWithText("Example song").assertIsDisplayed()
         rule.runOnIdle { folded.value = false; rtl.value = true }
         val rtlSummary = rule.onNodeWithTag("smart_playlist_summary").getUnclippedBoundsInRoot()

@@ -24,6 +24,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -54,6 +58,7 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.viewModeAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorScreen
 import elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorUiState
@@ -105,6 +110,85 @@ class AudiobookDetailInteractionTest {
         rule.onNodeWithContentDescription("Close description").assertIsDisplayed()
         rule.runOnIdle { book.value = initialBook.copy(stableKey = "second-book") }
         rule.onNodeWithContentDescription("Close description").assertDoesNotExist()
+    }
+
+    @Test
+    fun browsingBooksReplacesDetailAndKeepsOneBackStepAcrossResize() {
+        val width = mutableStateOf(840.dp)
+        val rtl = mutableStateOf(false)
+        val books = (1..12).map { id ->
+            val song = Song(id = id.toLong(), title = "Chapter $id", isExplicit = false,
+                artist = "Author", album = "Book $id", releaseYear = null, genre = "",
+                audioFormat = "M4B", audioQuality = null, fileName = "$id.m4b", albumId = id.toLong(),
+                durationMs = 100_000L, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1L,
+                uri = Uri.EMPTY, artUri = null, mediaKind = AudioMediaKind.Audiobook)
+            Audiobook("b$id", song.album, song.artist, null, song.durationMs, listOf(AudiobookPart(song, 1)))
+        }
+        lateinit var navigation: RootNavigationState
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f),
+                LocalAppLanguage provides AppLanguage.English,
+                LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalRootWindowHinges provides if (width.value == 840.dp)
+                    RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
+                    else RootWindowHinges(),
+            ) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    val controller = rememberNavController()
+                    val state = rememberRootNavigationState(controller)
+                    SideEffect { navigation = state }
+                    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                        @androidx.compose.runtime.Composable
+                        fun collection(selected: String?, handle: androidx.lifecycle.SavedStateHandle) {
+                            AudiobooksScreen(
+                                books, emptyMap(), 0.dp, state::navigateUp,
+                                { state.navigateTo(Routes.audiobook(it.stableKey)) },
+                                emptyList(), emptyMap(),
+                                { _, _ -> CompletableDeferred(PlaylistMutationResult.NotAllowed) },
+                                { CompletableDeferred(PlaylistMutationResult.NotAllowed) }, {}, selected, handle,
+                            )
+                        }
+                        NavHost(controller, AUDIOBOOKS_ROUTE, Modifier.width(width.value).height(800.dp)) {
+                            composable(AUDIOBOOKS_ROUTE) { collection(null, it.savedStateHandle) }
+                            composable(RootRouteRegistry.AUDIOBOOK) { entry ->
+                                val book = books.first { it.stableKey == entry.audiobookRouteKey() }
+                                val owner = androidx.compose.runtime.remember(entry) {
+                                    controller.getBackStackEntry(AUDIOBOOKS_ROUTE).savedStateHandle
+                                }
+                                BrowseDetailRoute(browser = { collection(book.stableKey, owner) }) { paired ->
+                                    AudiobookDetailScreen(
+                                        book, null, false, 0L, null, AudiobookDescriptionLoadState.Loaded("About ${book.title}"),
+                                        0.dp, state::navigateUp, {}, { _, _ -> }, {}, paired,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Book 1").performClick()
+        assertTrue(rule.onNodeWithTag("browse_pane").getUnclippedBoundsInRoot().right <= 410.dp)
+        assertTrue(rule.onNodeWithTag("detail_pane").getUnclippedBoundsInRoot().left >= 430.dp)
+        rule.onNodeWithText("Book 10").performClick()
+        rule.onNodeWithText("About Book 10").assertIsDisplayed()
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+            and androidx.compose.ui.test.hasText("Book 10")).assertIsSelected()
+        rule.activity.cacheDir.resolve("book-browser.png").outputStream().use {
+            assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.onNodeWithContentDescription(viewModeAccessibilityCopy(AppLanguage.English).grid).performClick()
+        rule.runOnIdle { width.value = 390.dp }
+        rule.onNodeWithTag("browse_pane").assertDoesNotExist()
+        rule.onNodeWithText("About Book 10").assertIsDisplayed()
+        rule.runOnIdle { rtl.value = true; width.value = 840.dp }
+        assertTrue(rule.onNodeWithTag("browse_pane").getUnclippedBoundsInRoot().left >= 430.dp)
+        rule.onNodeWithText("About Book 10").assertIsDisplayed()
+        rule.runOnIdle { navigation.navigateUp() }
+        rule.onNodeWithTag("detail_pane").assertDoesNotExist()
+        assertEquals(rule.onNodeWithText("Book 1").getUnclippedBoundsInRoot().top,
+            rule.onNodeWithText("Book 10").getUnclippedBoundsInRoot().top)
     }
 
     @Test
@@ -423,6 +507,7 @@ class AudiobookDetailInteractionTest {
         }
         val first = book(1L, "Book A")
         val second = book(2L, "Book B")
+        val browserState = androidx.lifecycle.SavedStateHandle()
         var opened: Audiobook? = null
         rule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
@@ -430,6 +515,7 @@ class AudiobookDetailInteractionTest {
                     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                         AudiobooksScreen(
                             books = listOf(first, second),
+                            browserState = browserState,
                             progressByBookKey = mapOf(
                                 first.stableKey to AudiobookProgress(1L, 60_000L, false, 1L),
                                 second.stableKey to AudiobookProgress(2L, 120_000L, true, 1L),

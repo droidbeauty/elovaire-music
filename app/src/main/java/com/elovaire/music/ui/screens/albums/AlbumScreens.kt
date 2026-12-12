@@ -389,6 +389,7 @@ internal fun AlbumScreen(
     onDeleteSongsFromDevice: (List<Song>) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onSetAlbumFavorite: (List<Long>, Boolean) -> Unit,
+    paired: Boolean = false,
 ) {
     val revealRegistry = rememberMotionRevealRegistry()
     val motionTransitions = rememberMotionTransitions()
@@ -402,6 +403,7 @@ internal fun AlbumScreen(
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             DetailListTopBar(
                 title = collapsedTopBarTitle,
+                showBack = !paired,
                 subtitle = null,
                 onBack = onBack,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -873,6 +875,7 @@ internal fun AlbumScreen(
 
         DetailListTopBar(
             title = detailTopBarTitle,
+            showBack = !paired,
             subtitle = null,
             onBack = onBack,
             actions = listOf(

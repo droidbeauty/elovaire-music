@@ -403,6 +403,21 @@ class PlaybackQueueReconciliationTest {
     }
 
     @Test
+    fun partialRefreshDoesNotSelectAnArbitrarySharedIdentity() = runBlocking {
+        val queued = song(1L).copy(libraryPath = "/music/original.wav")
+        val runtime = RecordingQueueRuntime(PlaybackUiState(queue = listOf(queued)))
+        val controller = PlaybackQueueController(runtime, PlaybackQueueMetadataRefresher())
+        val candidates = (2L..4L).map { id ->
+            song(id).copy(uri = queued.uri, libraryPath = "/music/$id.wav")
+        }
+
+        controller.refreshQueuedLibraryMetadataIfNeeded(candidates)
+
+        assertEquals(listOf(queued), runtime.state.queue)
+        assertFalse(runtime.playerAccessed)
+    }
+
+    @Test
     fun incrementalRefreshRetriesWhenQueueChangesDuringPreparation() = runTest {
         val songs = listOf(song(1L), song(2L))
         val runtime = RecordingQueueRuntime(PlaybackUiState(queue = songs))

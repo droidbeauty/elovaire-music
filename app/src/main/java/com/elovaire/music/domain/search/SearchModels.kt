@@ -270,7 +270,8 @@ private fun normalizeSearchText(
         .replace(SEARCH_DIACRITICS_REGEX, "")
 
     val lower = text.lowercase(Locale.ROOT)
-    val normalized = if (printableAscii && lower.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }) {
+    val simple = printableAscii && lower.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }
+    val normalized = if (simple) {
         lower
     } else {
         lower.replace('&', ' ')
@@ -278,9 +279,26 @@ private fun normalizeSearchText(
             .replace(SEARCH_PUNCTUATION_REGEX, " ")
     }
     // Noise matching distinguishes "official audio" from "official  audio".
-    val clean = if (removeMetadataNoise) normalized.replace(SEARCH_NOISE_REGEX, " ") else normalized
+    val clean = if (removeMetadataNoise && (!simple || normalized.mayContainMetadataNoise())) {
+        normalized.replace(SEARCH_NOISE_REGEX, " ")
+    } else normalized
     if (printableAscii && "  " !in clean) return clean.trim()
     return clean.replace(SEARCH_WHITESPACE_REGEX, " ").trim()
+}
+
+// Printable ASCII has already been reduced to lowercase letters, digits and spaces.
+// Avoid a regex matcher unless a word can start one of the noise phrases.
+private fun String.mayContainMetadataNoise(): Boolean {
+    var start = 0
+    while (start < length) {
+        when (this[start]) {
+            'f', 'p', 'r', 'e', 'c', 'o' -> return true
+        }
+        val end = indexOf(' ', start)
+        if (end < 0) return false
+        start = end + 1
+    }
+    return false
 }
 
 internal fun scoreMatch(
@@ -305,22 +323,8 @@ internal fun scoreMatch(
     )
     var score = 0
 
-    if (normalizedTitle == normalizedQuery) score += 120
-    if (normalizedArtist == normalizedQuery) score += 90
-    if (normalizedAlbumArtist == normalizedQuery) score += 65
-    if (normalizedAlbum == normalizedQuery) score += 75
-
-    if (normalizedTitle.startsWith(normalizedQuery)) score += 70
-    if (normalizedArtist.startsWith(normalizedQuery)) score += 55
-    if (normalizedAlbumArtist.startsWith(normalizedQuery)) score += 40
-    if (normalizedAlbum.startsWith(normalizedQuery)) score += 45
-
-    if (normalizedTitle.contains(normalizedQuery)) score += 35
-    if (normalizedArtist.contains(normalizedQuery)) score += 25
-    if (normalizedAlbumArtist.contains(normalizedQuery)) score += 18
-    if (normalizedAlbum.contains(normalizedQuery)) score += 20
-
-    for (token in tokens) {
+    for (index in tokens.indices) {
+        val token = tokens[index]
         val features = tokenMatchFeatures(
             token = token,
             normalizedComposite = composite,
@@ -344,6 +348,21 @@ internal fun scoreMatch(
         if (features and TOKEN_ALBUM_ACRONYM != 0) score += 10
         if (features and TOKEN_TITLE_FUZZY != 0) score += 4
     }
+
+    if (normalizedTitle == normalizedQuery) score += 120
+    if (normalizedArtist == normalizedQuery) score += 90
+    if (normalizedAlbumArtist == normalizedQuery) score += 65
+    if (normalizedAlbum == normalizedQuery) score += 75
+
+    if (normalizedTitle.startsWith(normalizedQuery)) score += 70
+    if (normalizedArtist.startsWith(normalizedQuery)) score += 55
+    if (normalizedAlbumArtist.startsWith(normalizedQuery)) score += 40
+    if (normalizedAlbum.startsWith(normalizedQuery)) score += 45
+
+    if (normalizedTitle.contains(normalizedQuery)) score += 35
+    if (normalizedArtist.contains(normalizedQuery)) score += 25
+    if (normalizedAlbumArtist.contains(normalizedQuery)) score += 18
+    if (normalizedAlbum.contains(normalizedQuery)) score += 20
 
     score -= min(composite.length / 80, 10)
     return score

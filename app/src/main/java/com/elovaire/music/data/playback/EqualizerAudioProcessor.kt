@@ -486,6 +486,8 @@ internal class EqualizerAudioProcessor(
     // Smooth targets every audio block, but rebuild trigonometric filter coefficients at a bounded cadence.
     private var framesSinceCoefficientUpdate = COEFFICIENT_UPDATE_STRIDE_FRAMES
     private var coefficientUpdatePending = true
+    private var controlsSettled = false
+    private var toneFiltersIdle = false
     private var coefficientPlanBuilds = 0L
     private var coefficientApplications = 0L
 
@@ -572,15 +574,18 @@ internal class EqualizerAudioProcessor(
         var processedFrames = 0
         while (processedFrames < totalFrames) {
             if (controlFramesRemaining == 0) {
-                stepTowardsTargets()
+                if (coefficientUpdatePending || !controlsSettled) stepTowardsTargets()
                 if (coefficientUpdatePending || framesSinceCoefficientUpdate >= COEFFICIENT_UPDATE_STRIDE_FRAMES) {
-                    rebuildCoefficients()
+                    if (coefficientUpdatePending || !controlsSettled) rebuildCoefficients()
                     framesSinceCoefficientUpdate = 0
                     coefficientUpdatePending = false
                 }
                 controlFramesRemaining = safeConfig.updateStrideFrames
             }
             val blockFrames = min(controlFramesRemaining, totalFrames - processedFrames)
+            val processSpatial = !spaciousnessProcessor.isBypassed()
+            val processReverb = !reverbProcessor.isBypassed()
+            val processHarmonics = !harmonicEnhancer.isBypassed()
             repeat(blockFrames) {
                 for (channelIndex in 0 until channelCount) {
                     val drySample = readSample(inputBuffer, encoding)
@@ -589,9 +594,9 @@ internal class EqualizerAudioProcessor(
                 for (channelIndex in 0 until channelCount) {
                     scratchWetFrame[channelIndex] = processChannelSample(channelIndex, scratchDryFrame[channelIndex])
                 }
-                spaciousnessProcessor.processFrame(scratchWetFrame, channelCount)
-                reverbProcessor.processFrame(scratchWetFrame, channelCount)
-                harmonicEnhancer.processFrame(scratchWetFrame, channelCount)
+                if (processSpatial) spaciousnessProcessor.processFrame(scratchWetFrame, channelCount)
+                if (processReverb) reverbProcessor.processFrame(scratchWetFrame, channelCount)
+                if (processHarmonics) harmonicEnhancer.processFrame(scratchWetFrame, channelCount)
                 var peak = 0f
                 for (channelIndex in 0 until channelCount) {
                     val mixed = mixDryWet(scratchDryFrame[channelIndex], scratchWetFrame[channelIndex], currentWetMix)
@@ -966,6 +971,11 @@ internal class EqualizerAudioProcessor(
             slope = safeConfig.trebleShelfSlope,
             gainDb = currentTrebleDb,
         )
+        applyCoefficientPlan()
+    }
+
+    private fun applyCoefficientPlan() {
+        toneFiltersIdle = true
         for (channelIndex in 0 until channelCount) {
             for (bandIndex in currentBandGainsDb.indices) {
                 bandFilters[channelIndex][bandIndex].setCoefficients(bandCoefficientPlan[bandIndex])
@@ -980,7 +990,19 @@ internal class EqualizerAudioProcessor(
             midrangeFilters[channelIndex].setCoefficients(midrangeCoefficient)
             trebleFilters[channelIndex].setCoefficients(trebleCoefficient)
             coefficientApplications += 8L
+            // Identity filters still carry up to two samples of delay after a settings change.
+            toneFiltersIdle = toneFiltersIdle && bassHighPassFilters[channelIndex].isIdle &&
+                bassFilters[channelIndex].isIdle && bassBodyFilters[channelIndex].isIdle &&
+                bassAccentFilters[channelIndex].isIdle && bassTrimFilters[channelIndex].isIdle &&
+                midrangeFilters[channelIndex].isIdle && trebleFilters[channelIndex].isIdle
         }
+        // Positive bass uses a signal-dependent envelope. Keep its original control cadence.
+        controlsSettled = currentWetMix == targetWetMix && currentAutoHeadroomDb == targetAutoHeadroomDb &&
+            currentBassPregainDb == targetBassPregainDb && currentBassAmount == 0f && targetBassAmount == 0f &&
+            currentBassDynamicReductionDb == 0f && currentBassShelfDb == targetBassShelfDb &&
+            currentBassBodyDb == targetBassBodyDb && currentBassAccentDb == targetBassAccentDb &&
+            currentBassTrimDb == targetBassTrimDb && currentMidrangeDb == targetMidrangeDb &&
+            currentTrebleDb == targetTrebleDb && currentBandGainsDb.contentEquals(targetBandGainsDb)
     }
 
     private fun processChannelSample(
@@ -993,6 +1015,7 @@ internal class EqualizerAudioProcessor(
             processed = bandFilters[channelIndex][activeBandIndices[activeIndex]].process(processed)
             activeIndex += 1
         }
+        if (toneFiltersIdle && currentBassAmount <= 0.0005f) return processed
         val bassDetectorInput = if (currentBassAmount > 0.0005f) {
             bassDetectorFilters[channelIndex].process(processed)
         } else {
@@ -1371,6 +1394,9 @@ private class BiquadFilterState {
     private var a2 = 0f
     private var z1 = 0f
     private var z2 = 0f
+
+    val isIdle: Boolean
+        get() = b0 == 1f && b1 == 0f && b2 == 0f && a1 == 0f && a2 == 0f && z1 == 0f && z2 == 0f
 
     fun setCoefficients(coefficients: BiquadCoefficients) {
         b0 = coefficients.b0

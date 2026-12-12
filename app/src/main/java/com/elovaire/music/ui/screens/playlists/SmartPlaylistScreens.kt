@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,6 +101,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistActionCopy
 @Composable
 internal fun SmartPlaylistDetailScreen(
     playlist: SmartPlaylist?,
+    paired: Boolean = false,
     lookupComplete: Boolean = true,
     lookupFailed: Boolean = false,
     songs: List<Song>,
@@ -120,7 +122,7 @@ internal fun SmartPlaylistDetailScreen(
         smartProjection(listOf(it), songs, favoriteSongIds, songPlayCounts)?.results?.single()
     }
     if (playlist == null || result == null) {
-        SmartPlaylistUnavailableScreen(lookupComplete = playlist == null && lookupComplete, lookupFailed = lookupFailed, onBack = onBack)
+        SmartPlaylistUnavailableScreen(lookupComplete = playlist == null && lookupComplete, lookupFailed = lookupFailed, onBack = onBack, paired = paired)
         return
     }
     val listState = rememberElovaireLazyListState(playlist.id, "smart_playlist_detail")
@@ -215,6 +217,7 @@ internal fun SmartPlaylistDetailScreen(
         }
         SmartPlaylistDetailTopBar(
             playlist = playlist,
+            paired = paired,
             songCountLabel = localizedCountLabel(result.songs.size, "song", language),
             onBack = onBack,
             onEdit = { onEdit(playlist) },
@@ -236,12 +239,13 @@ internal fun SmartPlaylistDetailScreen(
 }
 
 @Composable
-internal fun SmartPlaylistUnavailableScreen(lookupComplete: Boolean, lookupFailed: Boolean = false, onBack: () -> Unit) {
+internal fun SmartPlaylistUnavailableScreen(lookupComplete: Boolean, lookupFailed: Boolean = false, paired: Boolean = false, onBack: () -> Unit) {
     val language = LocalAppLanguage.current
     val copy = smartPlaylistMissingCopy(language)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         DetailListTopBar(
             title = if (lookupComplete) copy.title else playlistMainCopy(language).smartMixes,
+            showBack = !paired,
             subtitle = null,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -273,7 +277,7 @@ private fun SmartPlaylistDetailHeader(
         PlaylistArtworkPreview(
             songs = songs,
             title = title,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth(),
             placeholderIconSize = 30.dp,
         )
         Row(
@@ -344,6 +348,7 @@ private fun SmartPlaylistEmptyResult() {
 @Composable
 private fun SmartPlaylistDetailTopBar(
     playlist: SmartPlaylist,
+    paired: Boolean,
     songCountLabel: String,
     onBack: () -> Unit,
     onEdit: () -> Unit,
@@ -355,6 +360,7 @@ private fun SmartPlaylistDetailTopBar(
     DetailListTopBar(
         title = title,
         subtitle = songCountLabel,
+        showBack = !paired,
         onBack = onBack,
         actions = buildList {
             if (!playlist.isBuiltIn) {

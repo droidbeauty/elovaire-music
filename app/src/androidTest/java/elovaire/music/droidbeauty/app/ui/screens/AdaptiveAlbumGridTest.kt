@@ -2,6 +2,9 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -220,6 +223,91 @@ class AdaptiveAlbumGridTest {
         rule.activity.cacheDir.resolve("adaptive-album-grid.png").outputStream().use {
             assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }
+    }
+
+    @Test
+    fun albumBrowserKeepsSelectionAcrossFoldAndLayoutChanges() {
+        val width = mutableStateOf(840.dp)
+        val mode = mutableStateOf(AlbumLayoutMode.Grid)
+        val rtl = mutableStateOf(false)
+        val albums = (1L..6L).map { id ->
+            val song = Song(id, "Song $id", false, "Artist", "Album $id", null, "", "FLAC", null,
+                "$id.flac", id, 1000L, 1, 1, 0L, uri = Uri.parse("content://test/$id"), artUri = null)
+            Album(id, "Album $id", "Artist", null, 1, 1000L, listOf(song))
+        }
+        lateinit var navigation: RootNavigationState
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides androidx.compose.ui.unit.Density(1f),
+                LocalAppLanguage provides AppLanguage.English,
+                LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalRootWindowHinges provides if (width.value == 840.dp)
+                    RootWindowHinges(book = Rect(410f, 0f, 430f, 800f), bookSeparating = true)
+                    else RootWindowHinges(),
+            ) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    val controller = rememberNavController()
+                    val state = rememberRootNavigationState(controller)
+                    androidx.compose.runtime.SideEffect { navigation = state }
+                    @androidx.compose.runtime.Composable
+                    fun collection(id: Long?) {
+                        AlbumCollectionContent(
+                            albums = albums, openedAlbumId = id, playlists = emptyList(), layoutMode = mode.value,
+                            title = "Adaptive album browser",
+                            sortMode = AlbumSortMode.Album, topPadding = 0.dp, bottomPadding = 0.dp,
+                            onLayoutModeChanged = { mode.value = it }, onSortModeChanged = {},
+                            onAlbumSelected = { album, origin -> state.openAlbum(album, origin, AlbumOpenSource.LibraryAlbums) },
+                            onAddAlbumToQueue = {}, onAddAlbumToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                            onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                            playlistSongsById = emptyMap(), favoriteSongIds = emptySet(),
+                            onSetAlbumFavorite = { _, _ -> }, onDeleteAlbumFromDevice = {},
+                        )
+                    }
+                    androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                        NavHost(controller, "collection", Modifier.width(width.value).height(800.dp)) {
+                            composable("collection") { collection(null) }
+                            composable(RootRouteRegistry.ALBUM, arguments = listOf(
+                                androidx.navigation.navArgument("albumId") { type = androidx.navigation.NavType.LongType },
+                            )) { entry ->
+                                val album = albums.single { it.id == entry.albumRouteId() }
+                                BrowseDetailRoute(browser = { collection(album.id) }) { paired ->
+                                    AlbumScreen(
+                                        album = album, paired = paired, removingSongIds = emptySet(), favoriteSongIds = emptySet(),
+                                        currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp,
+                                        collapsedTopBarTitle = "Albums", playlists = emptyList(), playlistSongsById = emptyMap(),
+                                        onBack = state::navigateUp, onOpenTagEditor = {}, onPlayAlbum = {}, onShuffleAlbum = {},
+                                        onSongSelected = { _, _ -> }, onArtistSelected = {},
+                                        onAddSongsToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                                        onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                                        onDeleteSongsFromDevice = {}, onToggleFavorite = {}, onSetAlbumFavorite = { _, _ -> },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("Album 1").performClick()
+        assertTrue(rule.onNodeWithTag("browse_pane").getUnclippedBoundsInRoot().right <= 410.dp)
+        assertTrue(rule.onNodeWithTag("detail_pane").getUnclippedBoundsInRoot().left >= 430.dp)
+        rule.onNodeWithContentDescription("Album 3").performClick()
+        rule.onNodeWithText("Song 3").assertIsDisplayed()
+        val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        rule.onNode(selected).assertIsDisplayed()
+        rule.activity.cacheDir.resolve("album-browser.png").outputStream().use {
+            assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.runOnIdle { width.value = 390.dp }
+        rule.onNodeWithTag("browse_pane").assertDoesNotExist()
+        rule.onNodeWithText("Song 3").assertIsDisplayed()
+        rule.runOnIdle { rtl.value = true; mode.value = AlbumLayoutMode.Compact; width.value = 840.dp }
+        assertTrue(rule.onNodeWithTag("browse_pane").getUnclippedBoundsInRoot().left >= 430.dp)
+        rule.onNode(selected).assertIsDisplayed()
+        rule.onNodeWithText("Song 3").assertIsDisplayed()
+        rule.runOnIdle { navigation.navigateUp() }
+        rule.onNodeWithTag("detail_pane").assertDoesNotExist()
+        rule.onNodeWithText("Album 3").assertIsDisplayed()
     }
 
     @Test

@@ -93,6 +93,7 @@ internal fun DetailListTopBar(
     actions: List<TopBarActionSpec> = emptyList(),
     sharedTopBarPriority: Int = 0,
     modifier: Modifier = Modifier,
+    showBack: Boolean = true,
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val useSharedBackdrop = LocalUseSharedTopBarBackdrop.current
@@ -138,7 +139,7 @@ internal fun DetailListTopBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeaderIconButton(
+            if (showBack) HeaderIconButton(
                 iconResId = R.drawable.ic_lucide_chevron_left,
                 contentDescription = navigationAccessibilityCopy(LocalAppLanguage.current).back,
                 showBackground = false,

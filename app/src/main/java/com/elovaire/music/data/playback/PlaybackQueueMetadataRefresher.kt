@@ -134,7 +134,7 @@ internal data class PlaybackQueueReconciliation(
 private fun List<Song>.queueMetadataSignature(): List<PlaybackMetadataSignature> =
     map(Song::playbackMetadataSignature)
 
-private fun <K> MutableMap<K, Song>.putUnique(key: K, song: Song, ambiguous: MutableSet<K>) {
+internal fun <K> MutableMap<K, Song>.putUnique(key: K, song: Song, ambiguous: MutableSet<K>) {
     if (key !in ambiguous && putIfAbsent(key, song) != null) {
         remove(key)
         ambiguous.add(key)

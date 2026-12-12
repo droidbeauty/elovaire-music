@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -83,10 +84,21 @@ internal fun rememberAudiobookArtworkUri(book: Audiobook): Uri? {
 }
 
 @Composable
+private fun artworkRevision(uris: List<Uri>): Long {
+    if (uris.isEmpty()) return 0L
+    val observer = remember(uris) { ArtworkGradientCache.Observation(uris) }
+    DisposableEffect(observer) {
+        observer.start()
+        onDispose { observer.stop() }
+    }
+    return observer.changes.collectAsStateWithLifecycle().value
+}
+
+@Composable
 internal fun rememberAvailableArtworkUri(candidates: List<Uri>): Uri? {
     val context = LocalContext.current
     val resourceTracker = LocalBackendResourceTracker.current
-    val revision = ArtworkGradientCache.invalidationRevision.collectAsStateWithLifecycle().value
+    val revision = artworkRevision(candidates)
     return produceState(candidates.firstOrNull(), candidates, resourceTracker, revision) {
         value = candidates.firstOrNull()
         if (candidates.size > 1) {
@@ -209,7 +221,7 @@ fun rememberArtworkBitmap(
 ): State<ImageBitmap?> {
     val context = LocalContext.current
     val resourceTracker = LocalBackendResourceTracker.current
-    val invalidationRevision = ArtworkGradientCache.invalidationRevision.collectAsStateWithLifecycle().value
+    val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val normalizedSize = normalizeArtworkRequestSize(size)
     val requestKey = artworkRequestKey(
         uri = uri,
@@ -250,7 +262,7 @@ fun rememberArtworkBitmap(
 fun rememberArtworkGradient(uri: Uri?): State<List<Color>> {
     val context = LocalContext.current
     val resourceTracker = LocalBackendResourceTracker.current
-    val invalidationRevision = ArtworkGradientCache.invalidationRevision.collectAsStateWithLifecycle().value
+    val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val fallbackColor = MaterialTheme.colorScheme.primary
     val foundation = MaterialTheme.colorScheme.background
     val cacheKey = rememberGradientCacheKey(uri, 512, fallbackColor, foundation)
@@ -272,10 +284,11 @@ fun rememberArtworkGradient(uri: Uri?): State<List<Color>> {
             return@produceState
         }
         value = defaultArtworkGradient(fallbackColor, foundation)
+        val writeRevision = ArtworkGradientCache.invalidationRevision.value
         value = withContext(Dispatchers.IO) {
             val bitmap = loadArtworkBitmapAwaitingAdmission(context, uri, 512, resourceTracker = resourceTracker)
             (bitmap?.let { paletteFromBitmap(it, foundation) } ?: defaultArtworkGradient(fallbackColor, foundation)).also { gradient ->
-                ArtworkGradientCache.putGradient(cacheKey, gradient.map { it.toArgb() }, invalidationRevision)
+                ArtworkGradientCache.putGradient(cacheKey, gradient.map { it.toArgb() }, writeRevision)
             }
         }
     }
@@ -288,7 +301,7 @@ fun rememberArtworkPaletteAccent(
 ): State<Color?> {
     val context = LocalContext.current
     val resourceTracker = LocalBackendResourceTracker.current
-    val invalidationRevision = ArtworkGradientCache.invalidationRevision.collectAsStateWithLifecycle().value
+    val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val normalizedSize = normalizeArtworkRequestSize(size)
     val cacheKey = rememberPaletteAccentCacheKey(uri, normalizedSize)
     val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
@@ -308,6 +321,7 @@ fun rememberArtworkPaletteAccent(
             value = Color(cached)
             return@produceState
         }
+        val writeRevision = ArtworkGradientCache.invalidationRevision.value
         val bitmap = withContext(Dispatchers.IO) {
             loadArtworkBitmapAwaitingAdmission(context, uri, normalizedSize, resourceTracker = resourceTracker)
         }
@@ -324,7 +338,7 @@ fun rememberArtworkPaletteAccent(
         }
         value = accent
         if (accent != null) {
-            ArtworkGradientCache.putAccent(cacheKey, accent.toArgb(), invalidationRevision)
+            ArtworkGradientCache.putAccent(cacheKey, accent.toArgb(), writeRevision)
         }
     }
 }

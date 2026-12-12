@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ShortcutManager
 import android.media.AudioManager
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -85,6 +86,28 @@ class MainActivity : ComponentActivity() {
             if (result == IntegrityDecision.Allowed) attachAllowedRuntime(app)
             else if (app.integrityCoordinator.decision.value == result) discardBlockedIntents()
         }
+    }
+
+    // Focused editors and controls get first refusal. Use the same dismissal order
+    // and unsaved-change guards as system Back, without closing the root activity.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_SPACE && event.hasNoModifiers() &&
+            currentFocus?.onCheckIsTextEditor() != true && hasWindowFocus()
+        ) {
+            val playback = allowedRuntime?.container?.playbackManager
+            val queue = playback?.queueState?.value
+            if (queue != null && queue.currentIndex in queue.queue.indices) {
+                if (event.repeatCount == 0) playback.togglePlayback()
+                return true
+            }
+        }
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() &&
+            onBackPressedDispatcher.hasEnabledCallbacks()
+        ) {
+            if (event.repeatCount == 0) onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {
