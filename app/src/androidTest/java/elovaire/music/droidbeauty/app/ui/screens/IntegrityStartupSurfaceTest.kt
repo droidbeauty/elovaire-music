@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
 import android.content.res.Configuration
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -84,12 +85,19 @@ class IntegrityStartupSurfaceTest {
     @Test
     fun lightWarningFitsLandscapeWindow() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val originalRotation = device.executeShellCommand("wm user-rotation").trim()
-        require(originalRotation == "free" || originalRotation.matches(Regex("lock [0-3]")))
+        val resolver = composeRule.activity.contentResolver
+        val autoRotate = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1)
+        val originalRotation = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, 0)
+        require(autoRotate in 0..1 && originalRotation in 0..3)
+        val command = if ("set-user-rotation " in device.executeShellCommand("wm help")) {
+            "wm set-user-rotation"
+        } else {
+            "wm user-rotation"
+        }
         val isPortrait = composeRule.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val naturalPortrait = if (device.displayRotation % 2 == 0) isPortrait else !isPortrait
         try {
-            device.executeShellCommand("wm user-rotation lock ${if (naturalPortrait) 1 else 0}")
+            device.executeShellCommand("$command lock ${if (naturalPortrait) 1 else 0}")
             composeRule.waitUntil(10_000) {
                 composeRule.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             }
@@ -109,7 +117,9 @@ class IntegrityStartupSurfaceTest {
                 check(composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output))
             }
         } finally {
-            device.executeShellCommand("wm user-rotation $originalRotation")
+            // Freeing rotation alone leaves the test angle as the user's next locked angle.
+            device.executeShellCommand("$command lock $originalRotation")
+            if (autoRotate == 1) device.executeShellCommand("$command free")
         }
     }
 }

@@ -237,16 +237,7 @@ class PlaybackPlayerSwitcherRecoveryTest {
     fun appliedUpsamplingFactorFollowsTrackFormatChanges() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        fun silentWav(rate: Int): File {
-            val frames = rate * 3
-            val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
-            wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
-            wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
-            wav.putShort(1).putShort(2).putInt(rate).putInt(rate * 4).putShort(4).putShort(16)
-            wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 4)
-            return File.createTempFile("factor-transition-", ".wav", context.cacheDir).also { it.writeBytes(wav.array()) }
-        }
-        val files = listOf(silentWav(48_000), silentWav(96_000))
+        val files = listOf(silentWav(context.cacheDir, 48_000), silentWav(context.cacheDir, 96_000))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val settings = UpscalerSettings(enabled = true, multiplier = 4)
         val outputEncoding = AtomicInteger(-1)
@@ -715,4 +706,14 @@ class PlaybackPlayerSwitcherRecoveryTest {
             }
         }
     }
+}
+
+internal fun silentWav(directory: File, rate: Int): File {
+    val frames = rate * 3
+    val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
+    wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
+    wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+    wav.putShort(1).putShort(2).putInt(rate).putInt(rate * 4).putShort(4).putShort(16)
+    wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 4)
+    return File.createTempFile("factor-transition-", ".wav", directory).also { it.writeBytes(wav.array()) }
 }

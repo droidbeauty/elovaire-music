@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.data.playback
 
-import android.media.AudioManager
 import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
@@ -118,18 +117,15 @@ class UpscalerPlaybackInstrumentedTest {
 
     @Test
     fun changingSettingsRebuildsPlayerAndPreservesQueuePositionAndPauseState() {
-        val file = copyFixture("playback-fixture.wav")
+        val file = silentWav(context.cacheDir, 48_000)
         val effects = PlaybackEffectsController()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val audioManager = context.getSystemService(AudioManager::class.java)
-        val oldVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
         var manager: PlaybackManager? = null
         try {
             instrumentation.runOnMainSync {
                 manager = PlaybackManager(context, scope, audioProcessorsProvider = effects::audioProcessors,
                     hasSignalAlteringEffects = effects::hasSignalAlteringEffects,
                     upscalerSettingsProvider = { effects.upscalerSettings }).apply {
-                    setVolume(0f)
                     val song = Song(
                         id = 986001, title = "Upscaler fixture", artist = "Elovaire Test", album = "Upscaler Test",
                         isExplicit = false, releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
@@ -162,7 +158,6 @@ class UpscalerPlaybackInstrumentedTest {
         } finally {
             instrumentation.runOnMainSync {
                 manager?.release()
-                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, oldVolume, 0)
             }
             scope.cancel()
             assertTrue(file.delete())

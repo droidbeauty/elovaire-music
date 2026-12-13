@@ -71,7 +71,7 @@ class GeneratedAudioConformanceInstrumentedTest {
     fun generatedStereoFixtureReachesTheAppPlaybackPipeline() {
         val fixture = ConformanceFixture(
             name = "pcm_app_pipeline_stereo_48khz",
-            frequencyHz = 440.0,
+            frequencyHz = 0.0,
             leadingSilenceMs = 0,
             trailingSilenceMs = 0,
             sampleRate = 48_000,
@@ -95,7 +95,6 @@ class GeneratedAudioConformanceInstrumentedTest {
             instrumentation.runOnMainSync {
                 val manager = PlaybackManager(context, scope)
                 playbackManager = manager
-                manager.setVolume(0f)
                 manager.playAlbum(album)
             }
             val state = playbackManager?.let { manager ->
@@ -118,7 +117,7 @@ class GeneratedAudioConformanceInstrumentedTest {
 
     @Test
     fun audiobookPlaybackContinuesAdvancingAfterItStarts() {
-        val fixture = ConformanceFixture("pcm_audiobook", 220.0, 0, 0, durationMs = 8_000)
+        val fixture = ConformanceFixture("pcm_audiobook", 0.0, 0, 0, durationMs = 8_000)
         val uri = insertFixture(fixture)
         val song = fixtureSong(fixture, uri, id = 9_003L).copy(mediaKind = AudioMediaKind.Audiobook)
         val album = Album(song.albumId, song.album, song.artist, null, 1, song.durationMs, listOf(song))
@@ -127,7 +126,6 @@ class GeneratedAudioConformanceInstrumentedTest {
         try {
             instrumentation.runOnMainSync {
                 manager = PlaybackManager(context, scope).also {
-                    it.setVolume(0f)
                     it.playAlbum(album)
                 }
             }

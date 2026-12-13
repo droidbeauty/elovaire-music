@@ -314,6 +314,16 @@ tasks.withType<Detekt>().configureEach {
     })
 }
 
+val media3Version = libs.versions.media3.get()
+require(media3Version.matches(Regex("""\d+\.\d+\.\d+"""))) { "Media3 requires a stable release" }
+configurations.configureEach {
+    resolutionStrategy.componentSelection.all {
+        if (candidate.group == "androidx.media3" && candidate.version != media3Version) {
+            reject("All Media3 modules must use $media3Version")
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)

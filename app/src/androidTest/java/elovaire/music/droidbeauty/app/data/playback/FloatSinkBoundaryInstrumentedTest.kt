@@ -178,15 +178,59 @@ class FloatSinkBoundaryInstrumentedTest {
 
     @Test
     fun pcm24LowBitsReachAudioTrackAfterMedia3StartupRamp() {
+        verifyPcmOutput(production = false)
+    }
+
+    @Test
+    fun neutralProductionChainPreservesPcm24IncludingLowBits() {
+        verifyPcmOutput(production = true)
+    }
+
+    @Test
+    fun neutralPcmMatchesSubmittedChannelsAndPrecision() {
+        verifyPcmOutput(true, C.ENCODING_PCM_16BIT, 44_100, 1)
+        verifyPcmOutput(true, C.ENCODING_PCM_16BIT, 48_000, 6)
+        verifyPcmOutput(true, C.ENCODING_PCM_32BIT, 96_000, 2)
+        verifyPcmOutput(true, C.ENCODING_PCM_FLOAT, 48_000, 2)
+    }
+
+    private fun verifyPcmOutput(
+        production: Boolean,
+        encoding: Int = C.ENCODING_PCM_24BIT,
+        rate: Int = 48_000,
+        channels: Int = 2,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val samples = IntArray(2_400 * 2) { (it % 255) - 127 }
-        val wav = ByteBuffer.allocate(44 + samples.size * 3).order(ByteOrder.LITTLE_ENDIAN)
-        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + samples.size * 3)
-        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
-        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 6).putShort(6).putShort(24)
-        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(samples.size * 3)
-        samples.forEach { wav.put(it.toByte()).put((it shr 8).toByte()).put((it shr 16).toByte()) }
+        val floating = encoding == C.ENCODING_PCM_FLOAT
+        val width = when (encoding) {
+            C.ENCODING_PCM_16BIT -> 2
+            C.ENCODING_PCM_24BIT -> 3
+            else -> 4
+        }
+        val frames = rate / 20
+        val frameSize = width * channels
+        val samples = IntArray(frames * channels) { index ->
+            val frame = index / channels
+            val channel = index % channels
+            when {
+                frame < rate / 40 -> index % 255 - 127
+                frame == rate / 40 + channel -> 1024
+                frame < rate / 30 -> 0
+                width == 4 -> (index * 1_103_515_245) shr 5
+                else -> (index * 1337 and 2047) - 1024
+            }
+        }
+        val wav = ByteBuffer.allocate(44 + frames * frameSize).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray()).putInt(wav.capacity() - 8)
+        wav.put("WAVEfmt ".toByteArray()).putInt(16)
+        wav.putShort(if (floating) 3 else 1).putShort(channels.toShort()).putInt(rate)
+        wav.putInt(rate * frameSize).putShort(frameSize.toShort()).putShort((width * 8).toShort())
+        wav.put("data".toByteArray()).putInt(frames * frameSize)
+        samples.forEach { sample ->
+            if (floating) wav.putFloat(sample / 2_147_483_648f)
+            else repeat(width) { wav.put((sample shr (8 * it)).toByte()) }
+        }
         val file = java.io.File.createTempFile("float-boundary-", ".wav", context.cacheDir)
         file.writeBytes(wav.array())
         val capture = ByteArrayOutputStream()
@@ -222,10 +266,7 @@ class FloatSinkBoundaryInstrumentedTest {
                         enableFloatOutput: Boolean,
                         enableAudioOutputPlaybackParameters: Boolean,
                     ): AudioSink = object : ForwardingAudioSink(
-                        DefaultAudioSink.Builder(context)
-                            .setAudioOutputProvider(provider)
-                            .setEnableFloatOutput(enableFloatOutput)
-                            .build(),
+                        observedSink(context, provider, enableFloatOutput, production),
                     ) {
                         override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
                             sinkInputFormat.set(audioSinkConfig.format)
@@ -260,21 +301,61 @@ class FloatSinkBoundaryInstrumentedTest {
             assertTrue("Fixture did not finish", ended.await(10, TimeUnit.SECONDS))
             assertNull(failure.get())
             val config = requireNotNull(outputConfig.get())
-            assertEquals(48_000, config.sampleRate)
-            assertEquals(C.ENCODING_PCM_FLOAT, config.encoding)
-            assertEquals(C.ENCODING_PCM_24BIT, requireNotNull(sinkInputFormat.get()).pcmEncoding)
+            assertEquals(rate, config.sampleRate)
+            assertEquals(if (width == 2) C.ENCODING_PCM_16BIT else C.ENCODING_PCM_FLOAT, config.encoding)
+            val input = requireNotNull(sinkInputFormat.get())
+            assertEquals(encoding, input.pcmEncoding)
+            assertEquals(channels, input.channelCount)
             assertArrayEquals(wav.array().copyOfRange(44, wav.capacity()), sinkInput.toByteArray())
             val output = ByteBuffer.wrap(capture.toByteArray()).order(ByteOrder.nativeOrder())
-            assertEquals(samples.size * 4, output.remaining())
-            // Media3 1.11.1 ramps the first 20 ms inside DefaultAudioSink before AudioOutput.write.
-            assertEquals(0f, output.float, 0f)
-            output.position(960 * 2 * 4)
-            for (index in 960 * 2 until samples.size) {
-                assertEquals(samples[index] / 8_388_608f, output.float, 0f)
+            assertEquals(samples.size * (if (width == 2) 2 else 4), output.remaining())
+            // DefaultAudioSink scales the first 20 ms in signed Q31 before the delegated write.
+            val rampFrames = rate / 50
+            for (index in samples.indices) {
+                val frame = index / channels
+                val q31 = samples[index].toLong() shl (32 - width * 8)
+                val expected = if (frame < rampFrames) q31 * frame / rampFrames else q31
+                if (width == 2) {
+                    assertEquals("sample $index", (expected shr 16).toInt(), output.short.toInt())
+                } else {
+                    // Media3 converts signed PCM32 relative to positive full scale, rounding once.
+                    val reference = if (encoding == C.ENCODING_PCM_32BIT && frame >= rampFrames) {
+                        (q31.toDouble() / Int.MAX_VALUE).toFloat()
+                    } else {
+                        expected / 2_147_483_648f
+                    }
+                    val actual = output.int
+                    assertEquals("sample $index", reference.toRawBits(), actual)
+                    if (index == rampFrames * channels) {
+                        org.junit.Assert.assertThrows(AssertionError::class.java) {
+                            assertEquals(reference.toRawBits(), actual xor 1)
+                        }
+                    }
+                }
             }
         } finally {
             instrumentation.runOnMainSync { player?.release() }
             file.delete()
         }
+    }
+
+    private fun observedSink(
+        context: Context,
+        provider: AudioOutputProvider,
+        enableFloatOutput: Boolean,
+        production: Boolean,
+    ): AudioSink {
+        val builder = DefaultAudioSink.Builder(context)
+            .setAudioOutputProvider(provider)
+            .setEnableFloatOutput(enableFloatOutput)
+        if (!production) return builder.build()
+        val effects = PlaybackEffectsController()
+        val processors = effects.audioProcessors()
+        return PrecisionSwitchingAudioSink(
+            builder.setAudioProcessorChain(FloatCompatibleAudioProcessorChain(processors)).build(),
+            processingRequired = effects::hasSignalAlteringEffects,
+            processorsSettled = { processors.all { it is EqualizerAudioProcessor && it.isSettledForBypass } },
+            floatOutputEnabled = enableFloatOutput,
+        )
     }
 }

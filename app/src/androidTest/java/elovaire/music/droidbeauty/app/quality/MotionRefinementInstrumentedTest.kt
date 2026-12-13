@@ -1,5 +1,7 @@
 package elovaire.music.droidbeauty.app.quality
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +39,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import elovaire.music.droidbeauty.app.ui.interaction.CompactBarGestureActions
 import elovaire.music.droidbeauty.app.ui.interaction.compactBarGestures
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
@@ -50,6 +53,7 @@ import elovaire.music.droidbeauty.app.ui.motion.PlayerOverlayMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
+import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -74,6 +78,37 @@ class MotionRefinementInstrumentedTest {
         composeRule.runOnUiThread {
             composeRule.activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    @Test
+    fun topLevelDestinationsNeverBlendTheirContents() {
+        val next = mutableStateOf(false)
+        composeRule.setContent {
+            val transitions = rememberMotionTransitions()
+            Box(Modifier.size(100.dp).background(Color.Black).testTag("tab_capture")) {
+                AnimatedContent(
+                    targetState = next.value,
+                    transitionSpec = { transitions.topLevelEnter() togetherWith transitions.topLevelExit() },
+                    label = "tab_handoff",
+                ) { incoming ->
+                    Box(Modifier.size(100.dp).background(if (incoming) Color.Blue else Color.Red))
+                }
+            }
+        }
+        composeRule.mainClock.autoAdvance = false
+        val capture = composeRule.onNodeWithTag("tab_capture")
+        fun centerColor(): Color {
+            val pixels = capture.captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, pixels.height / 2]
+        }
+        assertTrue(centerColor().red > 0.95f)
+        composeRule.runOnUiThread { next.value = true }
+        repeat(24) {
+            composeRule.mainClock.advanceTimeByFrame()
+            val color = centerColor()
+            assertTrue("Two destinations visible at frame $it", color.red < 0.02f || color.blue < 0.02f)
+        }
+        assertTrue(centerColor().blue > 0.95f)
     }
 
     @Test
@@ -328,7 +363,8 @@ class MotionRefinementInstrumentedTest {
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
             composeRule.onNodeWithTag("player_action").performSemanticsAction(SemanticsActions.RequestFocus)
             composeRule.onNodeWithTag("player_action").assertIsFocused()
-            assertNotNull(device.findObject(By.desc("Player test action")))
+            // The accessibility service receives the restored node after Compose regains focus.
+            assertNotNull(device.wait(Until.findObject(By.desc("Player test action")), 5_000L))
             composeRule.onNodeWithTag("player_action").performTouchInput { click() }
             composeRule.runOnIdle { assertEquals(1, clicks) }
         } finally {

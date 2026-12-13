@@ -12,6 +12,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import androidx.test.uiautomator.waitForStableInActiveWindow
 
 internal val TARGET_PACKAGE: String
     get() = InstrumentationRegistry.getArguments().getString("elovaire.targetPackage")
@@ -380,14 +381,24 @@ internal fun MacrobenchmarkScope.playerJourney() {
 }
 
 internal fun MacrobenchmarkScope.routeOpenBackJourney() {
+    // Minimize disappears from accessibility before the player finishes handing input back.
+    check(!uiDevice.waitForStableInActiveWindow(requireStableScreenshot = false).isTimeout) {
+        "Player controls did not settle after minimizing"
+    }
     returnToHome()
     requireClickTopLevel("Albums")
-    waitForAppVisible()
-    uiDevice.click(uiDevice.displayWidth / 2, (uiDevice.displayHeight * 0.35f).toInt())
-    waitForAppVisible()
-    if (uiDevice.findObject(topLevelSelector("Playlists")) == null) {
-        uiDevice.pressBack()
-        waitForAppVisible()
+    check(uiDevice.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Genres")), CLICK_TIMEOUT_MS)) {
+        "Library did not open"
+    }
+    requireClickDescription("Benchmark Playback Album")
+    val albumBack = By.pkg(TARGET_PACKAGE).desc("Back")
+    check(uiDevice.wait(Until.hasObject(albumBack), CLICK_TIMEOUT_MS)) {
+        "The benchmark album did not open"
+    }
+    uiDevice.waitForIdle()
+    uiDevice.pressBack()
+    check(uiDevice.wait(Until.gone(albumBack), CLICK_TIMEOUT_MS)) {
+        "The benchmark album did not close"
     }
     requireClickTopLevel("Playlists")
     waitForAppVisible()

@@ -7,7 +7,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -63,6 +68,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.playback.PlaybackProgressConsumer
@@ -86,7 +92,8 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.InkText
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private data class PlayerArtworkFrame(
     val songId: Long,
@@ -111,45 +118,11 @@ internal fun CompactNowPlayingDockHost(
     onOpenPlayer: (NowPlayingTransitionSnapshot?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val motionRuntime = LocalMotionRuntime.current
-    var keepProgressActive by remember(song.id) { mutableStateOf(visible) }
-    val progressState = remember(song.id) { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(visible, song.id, motionRuntime.reduceMotion) {
-        if (visible) {
-            keepProgressActive = true
-        } else {
-            delay(
-                motionRuntime.duration(MotionDuration.Standard.toLong())
-                    .coerceAtLeast(if (motionRuntime.reduceMotion) 0L else 120L),
-            )
-            keepProgressActive = false
-        }
-    }
-    DisposableEffect(viewModel, keepProgressActive) {
-        viewModel.setProgressConsumerActive(PlaybackProgressConsumer.CompactDock, keepProgressActive)
-        onDispose {
-            viewModel.setProgressConsumerActive(PlaybackProgressConsumer.CompactDock, false)
-        }
-    }
-
-    if (keepProgressActive) {
-        LaunchedEffect(viewModel, song.id) {
-            viewModel.progressState().collect { playbackProgress ->
-                progressState.floatValue = if (playbackProgress.durationMs > 0L) {
-                    (playbackProgress.displayPositionMs.toFloat() / playbackProgress.durationMs.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-            }
-        }
-    }
-
     StandaloneNowPlayingDock(
         song = song,
         style = style,
         isPlaying = transportShowsPause,
-        progressState = progressState,
+        viewModel = viewModel,
         visible = visible,
         suppressEnterAnimation = suppressEnterAnimation,
         onOpenPlayer = onOpenPlayer,
@@ -160,12 +133,30 @@ internal fun CompactNowPlayingDockHost(
     )
 }
 
+// Called inside the visibility content so a reversed exit keeps the same subscription.
+@Composable
+private fun rememberDockProgress(viewModel: NowPlayingViewModel, songId: Long): FloatState {
+    val progress = remember(songId) { mutableFloatStateOf(0f) }
+    DisposableEffect(viewModel) {
+        viewModel.setProgressConsumerActive(PlaybackProgressConsumer.CompactDock, true)
+        onDispose { viewModel.setProgressConsumerActive(PlaybackProgressConsumer.CompactDock, false) }
+    }
+    LaunchedEffect(viewModel, songId) {
+        viewModel.progressState().collect { playback ->
+            progress.floatValue = if (playback.durationMs > 0L) {
+                (playback.displayPositionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f)
+            } else 0f
+        }
+    }
+    return progress
+}
+
 @Composable
 private fun StandaloneNowPlayingDock(
     song: Song,
     style: NowPlayingBarStyle,
     isPlaying: Boolean,
-    progressState: MutableFloatState,
+    viewModel: NowPlayingViewModel,
     visible: Boolean,
     suppressEnterAnimation: Boolean,
     onOpenPlayer: (NowPlayingTransitionSnapshot?) -> Unit,
@@ -178,7 +169,7 @@ private fun StandaloneNowPlayingDock(
         CompactNowPlayingBar(
             song = song,
             isPlaying = isPlaying,
-            progressState = progressState,
+            viewModel = viewModel,
             visible = visible,
             suppressEnterAnimation = suppressEnterAnimation,
             onOpenPlayer = onOpenPlayer,
@@ -238,7 +229,7 @@ private fun StandaloneNowPlayingDock(
                     song = song,
                     fallbackSurface = fallbackSurface.takeIf { artworkBitmap == null },
                     isPlaying = isPlaying,
-                    progressState = progressState,
+                    progressState = rememberDockProgress(viewModel, song.id),
                     visible = visible,
                     onOpenPlayer = onOpenPlayer,
                     onTogglePlayback = onTogglePlayback,
@@ -255,7 +246,7 @@ private fun StandaloneNowPlayingDock(
 private fun CompactNowPlayingBar(
     song: Song,
     isPlaying: Boolean,
-    progressState: MutableFloatState,
+    viewModel: NowPlayingViewModel,
     visible: Boolean,
     suppressEnterAnimation: Boolean,
     onOpenPlayer: (NowPlayingTransitionSnapshot?) -> Unit,
@@ -266,6 +257,7 @@ private fun CompactNowPlayingBar(
 ) {
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
+    val songTitle = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current)
     val artwork = rememberArtworkBitmap(song.artUri, size = 192)
     val barGradient = rememberArtworkGradient(song.artUri).value
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -320,17 +312,17 @@ private fun CompactNowPlayingBar(
                         .height(60.dp)
                         .background(albumTint),
                 )
+                val progress = rememberDockProgress(viewModel, song.id)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp)
-                        .background(controlIconTint.copy(alpha = 0.18f)),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progressState.floatValue.coerceIn(0f, 1f))
-                        .height(2.dp)
-                        .background(controlIconTint),
+                        .drawBehind {
+                            drawRect(controlIconTint.copy(alpha = 0.18f))
+                            val width = size.width * progress.floatValue
+                            val start = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                            drawRect(controlIconTint, Offset(start, 0f), Size(width, size.height))
+                        },
                 )
                 Box(
                     modifier = Modifier
@@ -343,6 +335,7 @@ private fun CompactNowPlayingBar(
                             .fillMaxWidth()
                             .height(60.dp)
                             .padding(end = 54.dp)
+                            .semantics { if (visible) contentDescription = songTitle }
                             .compactBarGestures(
                                 enabled = visible,
                                 actions = CompactBarGestureActions(
@@ -418,7 +411,7 @@ private fun CompactNowPlayingBar(
                                         )
                                         Image(
                                             bitmap = artworkBitmap,
-                                            contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                                            contentDescription = songTitle,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .size(40.dp)
@@ -429,7 +422,7 @@ private fun CompactNowPlayingBar(
                                 } else {
                                     Icon(
                                         painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
-                                        contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                                        contentDescription = songTitle,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                                         modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                                     )
@@ -441,7 +434,7 @@ private fun CompactNowPlayingBar(
                             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                         ) {
                             Text(
-                                text = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                                text = songTitle,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                                 color = contentColor,
@@ -523,7 +516,7 @@ private fun NowPlayingBar(
     song: Song,
     fallbackSurface: Color?,
     isPlaying: Boolean,
-    progressState: MutableFloatState,
+    progressState: FloatState,
     visible: Boolean,
     onOpenPlayer: (NowPlayingTransitionSnapshot?) -> Unit,
     onTogglePlayback: () -> Unit,
@@ -531,6 +524,7 @@ private fun NowPlayingBar(
     onSkipNext: () -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
+    val songTitle = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current)
     val artwork = rememberArtworkBitmap(song.artUri, size = 192)
     val barGradient = rememberArtworkGradient(song.artUri).value
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -545,18 +539,17 @@ private fun NowPlayingBar(
     val resolvedSecondaryTextColor = controlIconTint.copy(alpha = 0.72f)
     val compactControlBackground = controlIconTint.copy(alpha = 0.2f)
     val interactionSource = rememberElovaireInteractionSource()
+    val dragLimit = with(LocalDensity.current) { 12.dp.toPx() }
     var dragOffsetX by remember(song.id) { mutableFloatStateOf(0f) }
-    var isDragging by remember(song.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var settle by remember { mutableStateOf<Job?>(null) }
+    val reduceMotion = LocalMotionRuntime.current.reduceMotion
+    LaunchedEffect(song.id, reduceMotion) {
+        settle?.cancel()
+        dragOffsetX = 0f
+    }
     var barBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var artworkBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val animatedDragOffsetX by animateFloatAsState(
-        targetValue = if (isDragging) dragOffsetX else 0f,
-        animationSpec = motionSpecs.spring(
-            dampingRatio = 0.82f,
-            stiffness = 380f,
-        ),
-        label = "MiniPlayerDragOffsetX",
-    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -573,6 +566,7 @@ private fun NowPlayingBar(
             modifier = Modifier
                 .matchParentSize()
                 .padding(end = 66.dp)
+                .semantics { if (visible) contentDescription = songTitle }
                 .compactBarGestures(
                     enabled = visible,
                     actions = CompactBarGestureActions(
@@ -596,14 +590,26 @@ private fun NowPlayingBar(
                         onSwipePrevious = onSkipPrevious,
                         onSwipeNext = onSkipNext,
                         onDragStarted = {
-                            isDragging = true
+                            settle?.cancel()
                         },
                         onDragDelta = { delta ->
-                            dragOffsetX = (dragOffsetX + delta).coerceIn(-160f, 160f)
+                            dragOffsetX = (dragOffsetX + delta).coerceIn(-dragLimit, dragLimit)
                         },
-                        onGestureFinished = {
-                            isDragging = false
-                            dragOffsetX = 0f
+                        onGestureFinished = { velocity ->
+                            if (reduceMotion || dragOffsetX == 0f) {
+                                dragOffsetX = 0f
+                            } else {
+                                val start = dragOffsetX
+                                val limit = kotlin.math.abs(start) * 16f
+                                settle = scope.launch {
+                                    animate(
+                                        initialValue = start,
+                                        targetValue = 0f,
+                                        initialVelocity = velocity.coerceIn(-limit, limit),
+                                        animationSpec = motionSpecs.spring(stiffness = 380f),
+                                    ) { value, _ -> dragOffsetX = value }
+                                }
+                            }
                         },
                     ),
                 ),
@@ -616,11 +622,9 @@ private fun NowPlayingBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                    modifier = Modifier
-                        .weight(1f)
-                    .graphicsLayer {
-                        translationX = (if (isDragging) dragOffsetX else animatedDragOffsetX) * 0.18f
-                    },
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { translationX = dragOffsetX },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -684,7 +688,7 @@ private fun NowPlayingBar(
                                 )
                                 Image(
                                     bitmap = artworkBitmap,
-                                    contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                                    contentDescription = songTitle,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -696,7 +700,7 @@ private fun NowPlayingBar(
                         } else {
                             Icon(
                                 painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
-                                contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                                contentDescription = songTitle,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                                 modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                             )
@@ -708,7 +712,7 @@ private fun NowPlayingBar(
                     verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                 ) {
                     Text(
-                        text = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                        text = songTitle,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         color = resolvedPrimaryTextColor,

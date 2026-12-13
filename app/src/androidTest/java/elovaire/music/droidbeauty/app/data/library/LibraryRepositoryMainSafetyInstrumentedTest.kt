@@ -41,6 +41,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LibraryRepositoryMainSafetyInstrumentedTest {
     @Test
+    fun evidenceUpdateReusesOnlyAnIdenticalOrderedCatalog() {
+        val songs = listOf(song(1), song(2))
+        fun publish(next: List<Song>): List<Song> {
+            val snapshot = elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot(next, emptyList())
+            val changes = LibraryChangeSetCalculator.diffIfChanged(songs, next)
+            return snapshot.forPublication(songs, changes).songs
+        }
+        assertTrue(publish(songs.map { it.copy() }) === songs)
+        assertEquals(songs.reversed(), publish(songs.reversed()))
+        val edited = listOf(song(1).copy(title = "Edited"), song(2))
+        assertEquals(edited, publish(edited))
+    }
+
+    @Test
     fun scanPreparationDoesNotPublishAfterPermissionIsRevoked() = runBlocking {
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)

@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import kotlin.math.abs
 
 @Immutable
@@ -18,7 +21,7 @@ data class CompactBarGestureActions(
     val onSwipeNext: () -> Unit,
     val onDragStarted: () -> Unit = {},
     val onDragDelta: (Float) -> Unit = {},
-    val onGestureFinished: () -> Unit = {},
+    val onGestureFinished: (velocityX: Float) -> Unit = {},
 )
 
 fun Modifier.compactBarGestures(
@@ -26,40 +29,63 @@ fun Modifier.compactBarGestures(
     actions: CompactBarGestureActions,
 ): Modifier = composed {
     val latestActions by rememberUpdatedState(actions)
-    pointerInput(enabled) {
-        if (!enabled) return@pointerInput
-
+    if (!enabled) return@composed this
+    semantics {
+        onClick {
+            latestActions.onTap()
+            true
+        }
+    }.pointerInput(Unit) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            var totalDx = 0f
-            var isDragging = false
+            val down = awaitFirstDown()
             val slop = viewConfiguration.touchSlop
-
-            do {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                totalDx += change.positionChange().x
-
-                if (!isDragging && abs(totalDx) > slop) {
-                    isDragging = true
-                    latestActions.onDragStarted()
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            var dragging = false
+            var releaseVelocity = 0f
+            try {
+                while (true) {
+                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                    if (change.id != down.id || change.isConsumed) break
+                    val distance = change.position - down.position
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    if (!dragging && distance.getDistance() > slop) {
+                        if (abs(distance.y) >= abs(distance.x)) break
+                        dragging = true
+                        latestActions.onDragStarted()
+                        latestActions.onDragDelta(distance.x - kotlin.math.sign(distance.x) * slop)
+                    } else if (dragging) {
+                        latestActions.onDragDelta(change.positionChange().x)
+                    }
+                    if (dragging) change.consume()
+                    if (change.pressed) continue
+                    if (!dragging) {
+                        change.consume()
+                        latestActions.onTap()
+                    } else {
+                        val maximum = viewConfiguration.maximumFlingVelocity
+                        releaseVelocity = tracker.calculateVelocity().x.coerceIn(-maximum, maximum)
+                        val direction = compactSwipeDirection(
+                            distance.x, releaseVelocity, slop, viewConfiguration.minimumFlingVelocity,
+                        )
+                        if (direction > 0f) latestActions.onSwipePrevious()
+                        if (direction < 0f) latestActions.onSwipeNext()
+                    }
+                    break
                 }
-
-                if (isDragging) {
-                    latestActions.onDragDelta(change.positionChange().x)
-                    change.consume()
-                }
-            } while (event.changes.any { it.pressed })
-
-            if (isDragging) {
-                when {
-                    totalDx > slop * 3f -> latestActions.onSwipePrevious()
-                    totalDx < -slop * 3f -> latestActions.onSwipeNext()
-                }
-                latestActions.onGestureFinished()
-            } else {
-                latestActions.onTap()
+            } finally {
+                if (dragging) latestActions.onGestureFinished(releaseVelocity)
             }
         }
+    }
+}
+
+private fun compactSwipeDirection(distance: Float, velocity: Float, slop: Float, minimumFlingVelocity: Float): Float {
+    val fling = abs(velocity) >= minimumFlingVelocity
+    return when {
+        fling && velocity * distance < 0f -> 0f
+        abs(distance) >= 3f * slop -> distance
+        fling && abs(distance) >= 2f * slop -> velocity
+        else -> 0f
     }
 }

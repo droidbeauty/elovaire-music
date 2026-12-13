@@ -408,6 +408,7 @@ internal fun SharedTopBarOverlay(
                         ) {
                             ElovaireAnimatedContent(
                                 targetState = currentSpec.title,
+                                modifier = Modifier.fillMaxWidth(),
                                 transitionSpec = {
                                     motionTransitions.topBarTextForwardTransform()
                                 },

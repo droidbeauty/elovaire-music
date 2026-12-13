@@ -40,6 +40,8 @@ internal fun RootPlayerLayerHost(
     PlayerOverlayMotionHost(
         visible = visible,
         surfaceId = "root.full_player",
+        expandingFromDock = transitionSnapshot != null,
+        returnedToDock = transitionSnapshot != null && playerLayerState == PlayerLayerState.ReturningToCompact,
         onExitFinished = {
             onExitFinished(transitionGeneration)
             if (playerLayerState == PlayerLayerState.ReturningToCompact) {

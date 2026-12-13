@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Rect
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 internal enum class RootWindowWidthClass {
@@ -176,9 +178,10 @@ internal fun narrowSeparatingFoldPane(
     val rightUsable = rightWidth - if (isRtl) leadingInsetPx.coerceAtLeast(0f) else 0f
     if (leftUsable >= minimumPaneWidthPx && rightUsable >= minimumPaneWidthPx) return null
     return if (leftUsable > rightUsable || (leftUsable == rightUsable && !isRtl)) {
-        0f to leftWidth
+        0f to floor(leftWidth)
     } else {
-        (hinge.right - bounds.left) to rightWidth
+        val start = ceil(hinge.right - bounds.left)
+        start to floor(bounds.width - start).coerceAtLeast(0f)
     }
 }
 

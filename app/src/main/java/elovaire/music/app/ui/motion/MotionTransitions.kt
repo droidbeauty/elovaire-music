@@ -19,11 +19,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
 
 @Stable
 class MotionTransitions internal constructor(
     private val specs: MotionSpecs,
+    private val isRtl: Boolean = false,
 ) {
     private val cachedTransitions = mutableMapOf<StaticMotionTransition, Any>()
 
@@ -375,17 +378,11 @@ class MotionTransitions internal constructor(
 
     fun topBarTextForwardTransform(): ContentTransform =
         cached(StaticMotionTransition.TopBarTextForwardTransform) {
-            (fadeIn(
-                animationSpec = specs.tween(MotionDuration.Component, delayMillis = 32, easing = MotionEasing.FadeIn),
-            ) + slideInHorizontally(
-                animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
-                initialOffsetX = { it / 18 },
-            )) togetherWith (fadeOut(
-                animationSpec = specs.tween(MotionDuration.Quick, easing = MotionEasing.SoftOut),
-            ) + slideOutHorizontally(
-                animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.RefinedAccelerate),
-                targetOffsetX = { -(it / 24) },
-            ))
+            (fadeIn(animationSpec = specs.fadeIn(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit)) +
+                slideInHorizontally(
+                    animationSpec = specs.refinedEnter(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit),
+                    initialOffsetX = { if (isRtl) -it / 18 else it / 18 },
+                )) togetherWith topLevelExit()
         }
 
     fun topBarActionSwapTransform(): ContentTransform =
@@ -450,14 +447,19 @@ class MotionTransitions internal constructor(
         targetOffsetX = { it / 5 },
     ) }
 
-    fun topLevelEnter(): EnterTransition = cached(StaticMotionTransition.TopLevelEnter) { fadeIn(
-        animationSpec = specs.tween(MotionDuration.TopLevelEnter, easing = MotionEasing.FadeIn),
-        initialAlpha = 0.02f,
-    ) }
+    // One fade-through: neither destination paints over the other at the handoff.
+    fun topLevelEnter(forward: Boolean = true): EnterTransition =
+        cached(if (forward) StaticMotionTransition.TopLevelEnter else StaticMotionTransition.TopLevelBackEnter) {
+            fadeIn(animationSpec = specs.fadeIn(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit)) +
+                slideInHorizontally(
+                    animationSpec = specs.refinedEnter(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit),
+                    initialOffsetX = { width -> if (forward != isRtl) width / 32 else -width / 32 },
+                )
+        }
 
-    fun topLevelExit(): ExitTransition = cached(StaticMotionTransition.TopLevelExit) { fadeOut(
-        animationSpec = specs.tween(MotionDuration.TopLevelExit, easing = MotionEasing.FadeOut),
-    ) }
+    fun topLevelExit(): ExitTransition = cached(StaticMotionTransition.TopLevelExit) {
+        fadeOut(animationSpec = specs.fadeOut(MotionDuration.TopLevelExit))
+    }
 
     fun detailForwardEnter(): EnterTransition = cached(StaticMotionTransition.DetailForwardEnter) { fadeIn(
         animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.FadeIn),
@@ -583,6 +585,7 @@ internal enum class StaticMotionTransition {
     FullScreenBackEnter,
     FullScreenBackExit,
     TopLevelEnter,
+    TopLevelBackEnter,
     TopLevelExit,
     DetailForwardEnter,
     DetailForwardExit,
@@ -604,5 +607,6 @@ internal enum class StaticMotionTransition {
 @Composable
 fun rememberMotionTransitions(): MotionTransitions {
     val specs = rememberMotionSpecs()
-    return remember(specs) { MotionTransitions(specs) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return remember(specs, isRtl) { MotionTransitions(specs, isRtl) }
 }

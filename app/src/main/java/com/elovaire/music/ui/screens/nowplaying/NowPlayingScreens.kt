@@ -82,7 +82,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -92,11 +91,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -114,6 +112,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -384,7 +383,6 @@ import kotlin.math.cos
 import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.roundToInt
 import kotlin.math.pow
@@ -439,6 +437,12 @@ internal fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     val liveCurrentSong = playerUiState.currentSong
+    var playerHasRenderedSong by rememberSaveable { mutableStateOf(liveCurrentSong != null) }
+    // Keep the dock visible until the route collects its first track.
+    if (liveCurrentSong == null && !playerHasRenderedSong) {
+        BackHandler(enabled = isPlayerVisible, onBack = onBack)
+        return
+    }
     val currentSongChapters by produceState(
         initialValue = emptyList<AudiobookChapter>(),
         key1 = audiobookChapterReader,
@@ -463,7 +467,6 @@ internal fun NowPlayingScreen(
     val density = LocalDensity.current
     val queueGapPx = with(density) { 30.dp.toPx() }
     var playerDismissTriggered by rememberSaveable { mutableStateOf(false) }
-    var playerHasRenderedSong by rememberSaveable { mutableStateOf(liveCurrentSong != null) }
     LaunchedEffect(liveCurrentSong?.id) {
         if (liveCurrentSong == null) {
             if (playerHasRenderedSong && !playerDismissTriggered) {
@@ -570,7 +573,7 @@ internal fun NowPlayingScreen(
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     val lyricsStateHolder = rememberSaveableStateHolder()
     var playerBoundsInWindow by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    var playerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var playerOrigin by remember { mutableStateOf(Offset.Zero) }
     var playerContainerBoundsInWindow by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var artworkTopInWindow by remember { mutableFloatStateOf(-1f) }
     var upperContentBottomInWindow by remember { mutableFloatStateOf(-1f) }
@@ -578,31 +581,35 @@ internal fun NowPlayingScreen(
     var queueSummaryHeightPx by remember { mutableFloatStateOf(0f) }
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val singleFoldPane = narrowSeparatingFoldPane(
-        bounds = playerContainerBoundsInWindow,
+        bounds = if (bookHingeSeparating && bookHinge != null) playerContainerBoundsInWindow else null,
         hinge = bookHinge,
         separating = bookHingeSeparating,
         minimumPaneWidthPx = with(density) { 300.dp.toPx() },
         isRtl = isRtl,
     )
-    val bookPaneWidths = bookHinge?.takeIf { bookHingeSeparating }?.let { hinge ->
-        val bounds = playerBoundsInWindow
-        if (bounds != null &&
-            hinge.top < bounds.bottom && hinge.bottom > bounds.top &&
-            hinge.left - bounds.left >= with(density) { 300.dp.toPx() } &&
-            bounds.right - hinge.right >= with(density) { 300.dp.toPx() }
-        ) {
-            val left = with(density) { (hinge.left - bounds.left).toDp() }
-            val right = with(density) { (bounds.right - hinge.right).toDp() }
-            if (isRtl) right to left else left to right
-        } else null
-    } ?: playerBoundsInWindow?.takeIf { bounds ->
-        (bookHinge == null || !bookHingeSeparating) && tabletopHinge == null &&
-            bounds.width >= with(density) { 840.dp.toPx() } &&
-            bounds.height >= with(density) { 600.dp.toPx() }
-    }?.let { bounds ->
-        val paneWidth = with(density) { (bounds.width / 2f).toDp() }
-        paneWidth to paneWidth
-    }
+    val bookPaneWidths = remember(bookHinge, bookHingeSeparating, tabletopHinge, density, isRtl) {
+        derivedStateOf {
+            bookHinge?.takeIf { bookHingeSeparating }?.let { hinge ->
+                val bounds = playerBoundsInWindow
+                if (bounds != null &&
+                    hinge.top < bounds.bottom && hinge.bottom > bounds.top &&
+                    hinge.left - bounds.left >= with(density) { 300.dp.toPx() } &&
+                    bounds.right - hinge.right >= with(density) { 300.dp.toPx() }
+                ) {
+                    val left = with(density) { (hinge.left - bounds.left).toDp() }
+                    val right = with(density) { (bounds.right - hinge.right).toDp() }
+                    if (isRtl) right to left else left to right
+                } else null
+            } ?: playerBoundsInWindow?.takeIf { bounds ->
+                (bookHinge == null || !bookHingeSeparating) && tabletopHinge == null &&
+                    bounds.width >= with(density) { 840.dp.toPx() } &&
+                    bounds.height >= with(density) { 600.dp.toPx() }
+            }?.let { bounds ->
+                val paneWidth = with(density) { (bounds.width / 2f).toDp() }
+                paneWidth to paneWidth
+            }
+        }
+    }.value
     var bookQueueInitialized by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(bookPaneWidths != null, windowLayoutReady) {
         if (windowLayoutReady && bookPaneWidths != null && !bookQueueInitialized) {
@@ -761,7 +768,7 @@ internal fun NowPlayingScreen(
             .fillMaxSize()
             .onGloballyPositioned {
                 playerBoundsInWindow = it.boundsInWindow()
-                playerBoundsInRoot = it.boundsInRoot()
+                playerOrigin = it.localToRoot(Offset.Zero)
             }
             .clipToBounds()
             .then(
@@ -802,57 +809,28 @@ internal fun NowPlayingScreen(
         }
         // The dock records root coordinates, while this surface may occupy only
         // one offset foldable pane. Convert before clipping or interpolating.
-        val playerOrigin = playerBoundsInRoot?.topLeft ?: androidx.compose.ui.geometry.Offset.Zero
         val sourceSurfaceBounds = (activeTransitionSnapshot?.barBounds?.translate(-playerOrigin)
             ?: fullSurfaceBounds).coerceWithin(fullSurfaceBounds)
-        val statusBarTopInsetPx = WindowInsets.statusBars.getTop(density).toFloat()
-        val navigationBarBottomInsetPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-        val fallbackTargetArtworkBounds = remember(
-            screenWidthPx,
-            screenHeightPx,
-            statusBarTopInsetPx,
-            navigationBarBottomInsetPx,
-            density,
-            singleFoldPane,
-            bookPaneWidths,
-        ) {
-            val horizontalInset = with(density) { 20.dp.toPx() }
-            val landscape = screenWidthPx > screenHeightPx * 1.15f
-            val availableContentHeight = screenHeightPx - statusBarTopInsetPx - navigationBarBottomInsetPx -
-                with(density) { 108.dp.toPx() }
-            val unconstrainedArtworkSize = (if (landscape) {
-                min(screenWidthPx - (horizontalInset * 2f), availableContentHeight * 0.34f)
-                    .coerceAtLeast(with(density) { 120.dp.toPx() })
-            } else {
-                screenWidthPx - (horizontalInset * 2f)
-            }) - with(density) { 10.dp.toPx() }
-            val artworkSize = if (singleFoldPane != null ||
-                (bookPaneWidths == null && screenWidthPx >= with(density) { 600.dp.toPx() })
-            ) minOf(unconstrainedArtworkSize, screenHeightPx * 0.42f) else unconstrainedArtworkSize
-            val topInset = statusBarTopInsetPx + with(density) { 70.dp.toPx() }
-            val artworkLeft = (screenWidthPx - artworkSize) / 2f
-            androidx.compose.ui.geometry.Rect(
-                left = artworkLeft,
-                top = topInset,
-                right = artworkLeft + artworkSize,
-                bottom = topInset + artworkSize,
-            )
+        val sourceArtworkBounds = activeTransitionSnapshot?.artworkBounds
+            ?.translate(-playerOrigin)?.coerceWithin(fullSurfaceBounds)
+        // The real artwork slot accounts for insets, RTL, scroll, queue layout and paused scale.
+        // Only the moving layer observes this endpoint, never the outer composition.
+        var artworkEndpoint by remember(fullSurfaceBounds, playerOrigin) {
+            mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
         }
-        val targetArtworkBounds = fallbackTargetArtworkBounds.coerceWithin(fullSurfaceBounds)
-        val sourceArtworkBounds = (activeTransitionSnapshot?.artworkBounds?.translate(-playerOrigin)
-            ?: targetArtworkBounds).coerceWithin(fullSurfaceBounds)
         fun artworkReveal() = ((presentationProgress() - 0.08f) / 0.92f).coerceIn(0f, 1f)
         fun contentReveal() = ((presentationProgress() - 0.22f) / 0.78f).coerceIn(0f, 1f)
         val hidePlayerContent = (showLyricsSheet && bookPaneWidths == null) || (compactLandscape && showQueueSheet)
         fun sectionReveal(start: Float): Float = FastOutSlowInEasing.transform(
             ((presentationProgress() - start) / 0.25f).coerceIn(0f, 1f),
         )
+        val backdropWidth = maxWidth
+        val backdropHeight = maxHeight
         val useSharedArtworkOverlay =
             activeTransitionSnapshot != null &&
                 activeTabletopHinge == null && bookPaneWidths == null &&
                 transitionState != PlayerOverlayTransitionState.Expanded &&
-                sourceArtworkBounds.isValidTransitionBounds &&
-                targetArtworkBounds.isValidTransitionBounds &&
+                sourceArtworkBounds != null && sourceArtworkBounds.isValidTransitionBounds &&
                 artwork.value != null
 
         Box(
@@ -889,8 +867,10 @@ internal fun NowPlayingScreen(
                                 bitmap = backgroundArtworkBitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
+                                // Let the surface reveal a fixed blur layer instead of resizing
+                                // its offscreen render target on every frame.
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .requiredSize(backdropWidth, backdropHeight)
                                     .graphicsLayer {
                                         scaleX = 1.04f
                                         scaleY = 1.04f
@@ -932,31 +912,26 @@ internal fun NowPlayingScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
+                    .drawWithCache {
+                        val shade = Brush.verticalGradient(
                             colors = listOf(
                                 tintColor.copy(alpha = 0.38f),
                                 baseSurface.copy(alpha = 0.44f),
                                 baseSurface.copy(alpha = 0.7f),
                                 baseSurface.copy(alpha = 0.9f),
                             ),
-                        ),
-                    ),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                gradient.first().copy(alpha = 0.18f),
-                                Color.Transparent,
-                            ),
+                        )
+                        val glow = Brush.radialGradient(
+                            colors = listOf(gradient.first().copy(alpha = 0.18f), Color.Transparent),
                             radius = 1200f,
-                        ),
-                    ),
+                        )
+                        onDrawBehind {
+                            val opacity = presentationProgress()
+                            drawRect(shade, alpha = opacity)
+                            drawRect(glow, alpha = opacity)
+                        }
+                    },
             )
-
         }
         CompositionLocalProvider(LocalPlayerHazeState provides playerBackdropHazeState) {
             val flatSplit = bookPaneWidths != null && (bookHinge == null || !bookHingeSeparating)
@@ -977,7 +952,7 @@ internal fun NowPlayingScreen(
                             Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 600.dp).fillMaxWidth()
                         } else Modifier.fillMaxSize(),
                     )
-                    .focusProperties { canFocus = !(compactLandscape && showQueueSheet) }
+                    .focusProperties { if (hidePlayerContent) canFocus = false }
                     .then(if (compactLandscape && showQueueSheet) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
             Column(
@@ -994,7 +969,8 @@ internal fun NowPlayingScreen(
                 Spacer(modifier = Modifier.fillMaxSize())
             } else {
 
-            PlayerControlLayout(shortPlayer, wideControls) {
+            val controlsScroll = if (shortPlayer) rememberScrollState() else null
+            PlayerControlLayout(controlsScroll, wideControls, hidePlayerContent) {
             val centeredInfoWidth = 0.95f
             val nowPlayingTitleTopGap = ElovaireSpacing.nowPlayingTitleTopGap
             val nowPlayingTitleBottomGap = ElovaireSpacing.nowPlayingTitleBottomGap
@@ -1159,7 +1135,7 @@ internal fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (compactQueueLayout || showSleepTimerDialog || shortPlayer) {
+                                if (compactQueueLayout || showSleepTimerDialog || (controlsScroll != null && controlsScroll.maxValue > 0)) {
                                     Modifier
                                 } else {
                                     Modifier.nowPlayingDismissGesture()
@@ -1226,51 +1202,62 @@ internal fun NowPlayingScreen(
                                     .then(if (activeTabletopHinge != null) Modifier.onGloballyPositioned { artworkTopInWindow = it.boundsInWindow().top } else Modifier)
                                     .height(animatedArtworkWidth),
                             ) {
-                                if (!useSharedArtworkOverlay) {
-                                    AnimatedContent(
-                                        targetState = currentSong.id,
-                                        transitionSpec = { motionTransitions.quickContentSwapTransform() },
-                                        label = "player_artwork_content",
+                                AnimatedContent(
+                                    targetState = currentSong.id,
+                                    transitionSpec = { motionTransitions.quickContentSwapTransform() },
+                                    label = "player_artwork_content",
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .offset {
+                                            IntOffset(
+                                                x = ((artworkContainerWidth - animatedArtworkWidth).toPx() *
+                                                    (if (compactLandscape) 0f else 1f - queueProgressTransition) / 2f).roundToInt(),
+                                                y = 0,
+                                            )
+                                        }
+                                        .testTag("player_queue_artwork")
+                                        .then(
+                                            if (activeTransitionSnapshot == null) Modifier else Modifier
+                                                .onGloballyPositioned { slot ->
+                                                    val origin = slot.localToRoot(Offset.Zero) - playerOrigin
+                                                    val inset = with(density) { pausedArtworkInset.toPx() } / 2f
+                                                    val side = slot.size.width.toFloat()
+                                                    artworkEndpoint = androidx.compose.ui.geometry.Rect(
+                                                        origin.x + inset, origin.y + inset,
+                                                        origin.x + side - inset, origin.y + side - inset,
+                                                    ).takeIf { it.isValidTransitionBounds }
+                                                }
+                                                .graphicsLayer { alpha = if (useSharedArtworkOverlay) 0f else 1f },
+                                        ),
+                                ) { songId ->
+                                    val animatedSong = playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
+                                    ArtworkImage(
+                                        uri = animatedSong.artUri,
+                                        title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(animatedSong.title, animatedSong.id, language),
+                                        placeholderIconResId = if (animatedSong.mediaKind == AudioMediaKind.Audiobook) {
+                                            R.drawable.ic_lucide_book_headphones
+                                        } else {
+                                            R.drawable.ic_lucide_music
+                                        },
                                         modifier = Modifier
-                                            .align(Alignment.CenterStart)
-                                            .offset {
-                                                IntOffset(
-                                                    x = ((artworkContainerWidth - animatedArtworkWidth).toPx() *
-                                                        (if (compactLandscape) 0f else 1f - queueProgressTransition) / 2f).roundToInt(),
-                                                    y = 0,
-                                                )
-                                            }
-                                            .testTag("player_queue_artwork"),
-                                    ) { songId ->
-                                        val animatedSong = playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
-                                        ArtworkImage(
-                                            uri = animatedSong.artUri,
-                                            title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(animatedSong.title, animatedSong.id, language),
-                                            placeholderIconResId = if (animatedSong.mediaKind == AudioMediaKind.Audiobook) {
-                                                R.drawable.ic_lucide_book_headphones
-                                            } else {
-                                                R.drawable.ic_lucide_music
+                                            .width(animatedArtworkWidth)
+                                            .aspectRatio(1f)
+                                            .align(Alignment.Center)
+                                            .graphicsLayer {
+                                                val artworkWidthPx = size.width
+                                                val insetPx = pausedArtworkInset.toPx()
+                                                val scale = if (artworkWidthPx > 0f) {
+                                                    ((artworkWidthPx - insetPx) / artworkWidthPx).coerceAtLeast(0f)
+                                                } else {
+                                                    1f
+                                                }
+                                                scaleX = scale
+                                                scaleY = scale
+                                                transformOrigin = TransformOrigin(0.5f, 0.5f)
                                             },
-                                            modifier = Modifier
-                                                .width(animatedArtworkWidth)
-                                                .aspectRatio(1f)
-                                                .align(Alignment.Center)
-                                                .graphicsLayer {
-                                                    val artworkWidthPx = size.width
-                                                    val insetPx = pausedArtworkInset.toPx()
-                                                    val scale = if (artworkWidthPx > 0f) {
-                                                        ((artworkWidthPx - insetPx) / artworkWidthPx).coerceAtLeast(0f)
-                                                    } else {
-                                                        1f
-                                                    }
-                                                    scaleX = scale
-                                                    scaleY = scale
-                                                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                                                },
-                                            cornerRadius = animatedArtworkCornerRadius,
-                                            requestedSizePx = 1024,
-                                        )
-                                    }
+                                        cornerRadius = animatedArtworkCornerRadius,
+                                        requestedSizePx = 1024,
+                                    )
                                 }
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = compactArtworkLayout,
@@ -1434,7 +1421,7 @@ internal fun NowPlayingScreen(
                         .align(Alignment.Center)
                         .then(playerSwipePushModifier)
                         .graphicsLayer {
-                            alpha = if (compactQueueLayout) 0f else sectionReveal(0.30f)
+                            alpha = if (compactQueueLayout) 0f else sectionReveal(if (useSharedArtworkOverlay) 0.75f else 0.30f)
                         },
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1508,7 +1495,7 @@ internal fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .width(48.dp)
-                            .graphicsLayer { alpha = queueControlsAlpha * sectionReveal(0.30f) },
+                            .graphicsLayer { alpha = queueControlsAlpha },
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         if (!compactQueueLayout) {
@@ -1752,23 +1739,24 @@ internal fun NowPlayingScreen(
             }
             }
         }
-        if (useSharedArtworkOverlay && currentSong != null) {
+        if (useSharedArtworkOverlay && currentSong != null && sourceArtworkBounds != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .size(with(density) { targetArtworkBounds.width.toDp() })
+                    .size(minOf(maxWidth, maxHeight))
                     .graphicsLayer {
                         val progress = artworkReveal()
-                        val bounds = lerpRect(sourceArtworkBounds, targetArtworkBounds, progress)
+                        val bounds = lerpRect(sourceArtworkBounds, artworkEndpoint ?: sourceArtworkBounds, progress)
                         transformOrigin = TransformOrigin(0f, 0f)
-                        translationX = bounds.left - if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                        translationX = bounds.left - if (isRtl) {
                             fullSurfaceBounds.width - size.width
                         } else 0f
                         translationY = bounds.top
                         scaleX = bounds.width / size.width
                         scaleY = bounds.height / size.height
                         clip = true
-                        val corner = lerpFloat(ElovaireRadii.artworkSmall.toPx(), ElovaireRadii.module.toPx(), progress)
+                        val targetCorner = if (compactQueueLayout) 8.dp else ElovaireRadii.module
+                        val corner = lerpFloat(ElovaireRadii.artworkSmall.toPx(), targetCorner.toPx(), progress)
                         shape = RoundedCornerShape(corner / scaleX)
                     }
                     .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -1777,7 +1765,7 @@ internal fun NowPlayingScreen(
                 if (sharedArtworkBitmap != null) {
                     Image(
                         bitmap = sharedArtworkBitmap,
-                        contentDescription = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(currentSong.title, currentSong.id, language),
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -3489,15 +3477,18 @@ private fun seekCurrentPlaybackBy(
 // In short windows the header, transport and volume must not compete for remaining height.
 @Composable
 private fun ColumnScope.PlayerControlLayout(
-    short: Boolean,
+    scrollState: ScrollState?,
     wide: Boolean,
+    hidden: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!short) {
+    if (scrollState == null) {
         content()
         return
     }
-    val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    // The scroll container is itself a focus target. Gate its descendants too.
+    val scroll = Modifier.fillMaxSize().verticalScroll(scrollState)
+        .focusProperties { if (hidden) canFocus = false }
     if (!wide) {
         Column(scroll, verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
         return

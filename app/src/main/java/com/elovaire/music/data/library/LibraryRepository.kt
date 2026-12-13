@@ -740,21 +740,17 @@ internal class LibraryRepository internal constructor(
                         LibrarySnapshotAssembler.assembleDeduplicatedSongs(visibleSongs)
                     }
                 }
+                val changes = ElovaireTrace.section("library_diff") {
+                    LibraryChangeSetCalculator.diffIfChanged(previousSongs, preparedSnapshot.songs)
+                }
+                val nextSnapshot = preparedSnapshot.forPublication(previousSongs, changes)
                 val state = ElovaireTrace.section("library_prepare_content_state") {
-                    snapshotPublisher.stateForSnapshot(preparedSnapshot, emptySet(), emptySet())
+                    snapshotPublisher.stateForSnapshot(nextSnapshot, emptySet(), emptySet())
                 }
-                val nextSnapshot = snapshotPublisher.snapshotOf(state)
-                val changeSet = ElovaireTrace.section("library_diff") {
-                    LibraryChangeSetCalculator.between(previousSongs, nextSnapshot.songs)
-                }
-                val needsMetadata = !attempt.request.enrichMetadata && nextSnapshot.songs.any { song ->
-                    !song.metadataResolved ||
-                        song.releaseYear == null ||
-                        song.qualityNeedsEnrichment() ||
-                        song.genre.isBlank() ||
-                        song.genre == "Unknown Genre"
-                }
-                PreparedLibrarySnapshot(nextSnapshot, changeSet, state, resolvedSongIds, resolvedPaths, needsMetadata)
+                val needsMetadata = !attempt.request.enrichMetadata && cachedSongsNeedMetadata(nextSnapshot.songs)
+                PreparedLibrarySnapshot(
+                    nextSnapshot, changes ?: LibraryChangeSet.Empty, state, resolvedSongIds, resolvedPaths, needsMetadata,
+                )
             }
             if (!isCurrentScan(attempt)) return null
             deletionMarkers.clearConfirmedSongs(confirmedSongIds, prepared.resolvedSongIds)
@@ -1499,6 +1495,13 @@ internal fun deletionFailures(songs: List<Song>, songIds: Set<Long>): List<Libra
             reason = "The file is still present after deletion.",
         )
     }
+}
+
+internal fun LibrarySnapshot.forPublication(previous: List<Song>, changes: LibraryChangeSet?): LibrarySnapshot {
+    // Preserve the catalog reference when only playback evidence changes.
+    val orderedSongs = if (changes == null) previous else songs
+    if (orderedSongs === songs && contentRevision.isNotBlank()) return this
+    return copy(songs = orderedSongs, contentRevision = contentRevision.ifBlank { librarySongsContentRevision(orderedSongs) })
 }
 
 private fun cachedSongsNeedMetadata(songs: List<Song>): Boolean = songs.any { song ->

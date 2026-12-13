@@ -146,14 +146,16 @@ fun PlayerOverlayMotionHost(
     surfaceId: String,
     onExitFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    expandingFromDock: Boolean = false,
+    returnedToDock: Boolean = false,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
     val transitions = rememberMotionTransitions()
     MotionVisibilityHost(
         visible = visible,
         surfaceId = surfaceId,
-        enter = transitions.playerOverlayEnter(),
-        exit = transitions.playerOverlayExit(),
+        enter = if (expandingFromDock) EnterTransition.None else transitions.playerOverlayEnter(),
+        exit = if (returnedToDock) ExitTransition.None else transitions.playerOverlayExit(),
         label = surfaceId,
         modifier = modifier.suppressExitInput(visible),
         onExitFinished = onExitFinished,

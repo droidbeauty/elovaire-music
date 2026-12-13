@@ -23,8 +23,8 @@ object MotionDuration {
     const val TopBarActionEnter = 180
     const val ChromeResize = 220
     const val Emphasized = 460
-    const val TopLevelEnter = 320
-    const val TopLevelExit = 240
+    const val TopLevelExit = Micro
+    const val TopLevelEnter = Component
     const val DetailEnter = 480
     const val DetailExit = 340
     const val AlbumDetail = 540

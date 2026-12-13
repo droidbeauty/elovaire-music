@@ -47,16 +47,36 @@ class PrecisionPathInstrumentedTest {
         verifyLiveTransitions(changeSpeed = true)
     }
 
-    private fun verifyLiveTransitions(changeSpeed: Boolean, harmonic: Boolean = false) {
+    @Test
+    fun disabledHarmonicPresetDoesNotRestartHighResolutionOutput() {
+        verifyLiveTransitions(changeSpeed = false, neutral = true)
+    }
+
+    @Test
+    fun neutralPcm16PlaysWithoutReinitialization() {
+        verifyLiveTransitions(changeSpeed = false, neutral = true, pcm16 = true)
+    }
+
+    private fun verifyLiveTransitions(
+        changeSpeed: Boolean,
+        harmonic: Boolean = false,
+        neutral: Boolean = false,
+        pcm16: Boolean = false,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val frames = 48_000 * 4
-        val wav = ByteBuffer.allocate(44 + frames * 6).order(ByteOrder.LITTLE_ENDIAN)
-        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 6)
+        val frameSize = if (pcm16) 4 else 6
+        val wav = ByteBuffer.allocate(44 + frames * frameSize).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * frameSize)
         wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
-        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * 6).putShort(6).putShort(24)
-        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * 6)
-        repeat(frames * 2) { wav.put(0x40).put(0x42).put(0x0f) }
+        wav.putShort(1).putShort(2).putInt(48_000).putInt(48_000 * frameSize)
+        wav.putShort(frameSize.toShort()).putShort((frameSize * 4).toShort())
+        wav.put("data".toByteArray(Charsets.US_ASCII)).putInt(frames * frameSize)
+        repeat(frames * 2) {
+            if (!pcm16) wav.put(0x40)
+            wav.putShort(512)
+        }
         val file = File.createTempFile("precision-path-", ".wav", context.cacheDir)
         file.writeBytes(wav.array())
         val effects = PlaybackEffectsController()
@@ -93,6 +113,10 @@ class PrecisionPathInstrumentedTest {
                         ) {
                             initialized.add(audioTrackConfig.encoding)
                             positions.add(player?.currentPosition ?: 0L)
+                            if (neutral) {
+                                effects.applyEffectSettings(EqSettings(harmonicEnabled = false, harmonicAmount = 0.75f))
+                                return
+                            }
                             when (initialized.toList()) {
                                 listOf(C.ENCODING_PCM_FLOAT) -> {
                                     if (changeSpeed) player?.playbackParameters = PlaybackParameters(1.5f)
@@ -116,7 +140,12 @@ class PrecisionPathInstrumentedTest {
             }
             assertTrue("Precision transitions did not complete", finished.await(12, TimeUnit.SECONDS))
             assertNull(failure.get())
-            assertEquals(listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT), initialized.toList())
+            val expected = when {
+                pcm16 -> listOf(C.ENCODING_PCM_16BIT)
+                neutral -> listOf(C.ENCODING_PCM_FLOAT)
+                else -> listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)
+            }
+            assertEquals(expected, initialized.toList())
             assertTrue("Playback position moved backwards: $positions", positions.zipWithNext().all { (a, b) -> b >= a })
         } finally {
             instrumentation.runOnMainSync { player?.release() }

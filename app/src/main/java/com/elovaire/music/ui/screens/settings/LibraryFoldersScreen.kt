@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -149,6 +150,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -294,7 +297,9 @@ internal fun LibraryFoldersScreen(
                     key = { folder -> folder.uri?.toString() ?: folder.path },
                     contentType = { "library-folder-row" },
                 ) { folder ->
-                    val unavailable = remember(folder, context) { !folder.isAvailable(context) }
+                    val unavailable by produceState(false, folder, context) {
+                        value = withContext(Dispatchers.IO) { !folder.isAvailable(context) }
+                    }
                     val folderSongs = songsByFolder[folder].orEmpty()
                     val isAudiobookFolder = folder.displayName.contains("audiobook", ignoreCase = true) ||
                         folder.path.contains("audiobook", ignoreCase = true) ||

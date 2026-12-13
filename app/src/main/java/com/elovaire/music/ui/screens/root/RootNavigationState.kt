@@ -393,7 +393,7 @@ internal fun resolveForwardEnterTransition(
 ): EnterTransition = when {
     transition.targetRoute == PLAYER_ROUTE -> EnterTransition.None
     transition.targetUsesTileExpand -> motionTransitions.albumDetailForwardEnter(expandOrigin.toTransformOrigin())
-    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter()
+    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter(transition.topLevelTransition.isForward)
     transition.targetRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailForwardEnter(expandOrigin.toTransformOrigin())
     transition.targetUsesDetailTransition -> motionTransitions.detailForwardEnter()
     else -> motionTransitions.fullScreenForwardEnter()
@@ -417,7 +417,7 @@ internal fun resolvePopEnterTransition(
 ): EnterTransition = when {
     transition.initialRoute == PLAYER_ROUTE -> EnterTransition.None
     transition.initialUsesTileExpand -> motionTransitions.albumDetailBackEnter()
-    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter()
+    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter(transition.topLevelTransition.isForward)
     transition.targetRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailBackEnter()
     transition.targetUsesDetailTransition -> motionTransitions.detailBackEnter()
     else -> motionTransitions.fullScreenBackEnter()

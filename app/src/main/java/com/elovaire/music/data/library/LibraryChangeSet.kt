@@ -85,8 +85,11 @@ internal object LibraryChangeSetCalculator {
     fun between(
         previous: List<Song>,
         next: List<Song>,
-    ): LibraryChangeSet {
-        if (previous == next) return LibraryChangeSet.Empty
+    ): LibraryChangeSet = diffIfChanged(previous, next) ?: LibraryChangeSet.Empty
+
+    // Null means exact ordered equality. A reorder can have an empty, non-null change set.
+    fun diffIfChanged(previous: List<Song>, next: List<Song>): LibraryChangeSet? {
+        if (previous == next) return null
         val previousByKey = indexByStableKey(previous)
         val nextByKey = indexByStableKey(next)
         val directRelocations = ArrayList<IndexedLibrarySongRelocation>()

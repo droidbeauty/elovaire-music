@@ -149,7 +149,7 @@ internal class NowPlayingViewModel(
         .distinctUntilChanged()
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000L),
+            started = SharingStarted.WhileSubscribed(5_000L, replayExpirationMillis = 0L),
             initialValue = PlayerUiState(),
         )
 

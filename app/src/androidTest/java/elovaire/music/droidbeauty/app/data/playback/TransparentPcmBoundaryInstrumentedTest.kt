@@ -42,6 +42,42 @@ import org.junit.runner.RunWith
 @UnstableApi
 class TransparentPcmBoundaryInstrumentedTest {
     @Test
+    fun preampReleaseIsContinuousAndLimiterStateReturnsToUnity() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        // Processor only. Keep the limiter stimulus away from hardware.
+        val block = ByteBuffer.allocateDirect(4096 * 4).order(ByteOrder.nativeOrder())
+        fun feed(level: Int): ByteBuffer {
+            block.clear()
+            repeat(4096 * 2) { block.putShort(level.toShort()) }
+            block.flip()
+            processor.queueInput(block)
+            return processor.output
+        }
+        processor.updateSettings(EqSettings(preampDb = -6f))
+        repeat(8) { feed(10_000) }
+        val before = feed(10_000).let { it.getShort(it.limit() - 2).toInt() }
+        assertEquals(5012.0, before.toDouble(), 2.0)
+        processor.updateSettings(EqSettings())
+        val after = feed(10_000).short.toInt()
+        // One 16-frame control step at the configured 42 ms smoothing time.
+        assertTrue("Abrupt preamp release: $before to $after", kotlin.math.abs(after - before) < 100)
+        repeat(10) { feed(10_000) }
+        assertEquals(10_000, feed(10_000).short.toInt())
+
+        processor.updateSettings(EqSettings(preampDb = 6f))
+        repeat(8) { feed(30_000) }
+        assertTrue(processor.debugSnapshot().limiterEvents > 0)
+        processor.updateSettings(EqSettings())
+        repeat(24) { feed(1000) }
+        assertTrue(processor.isSettledForBypass)
+        assertEquals(0f, processor.debugSnapshot().limiterGainReductionDb, 0f)
+        assertEquals(1000, feed(1000).short.toInt())
+        processor.reset()
+    }
+
+    @Test
     fun changingReverbDurationKeepsThePlayerProcessorOutputContinuous() {
         val pcm = ByteBuffer.allocate(96_000 * 4).order(ByteOrder.LITTLE_ENDIAN)
         repeat(96_000) { frame ->
@@ -205,7 +241,7 @@ class TransparentPcmBoundaryInstrumentedTest {
     }
 
     @Test
-    fun productionSinkTruncatesPcm24BeforeTheNeutralAppProcessor() {
+    fun forcedProcessorCaptureConvertsPcm24ToPcm16() {
         val pcm = ByteArray(2_400 * 2 * 3)
         val expected = ByteBuffer.allocate(2_400 * 2 * 2).order(ByteOrder.LITTLE_ENDIAN)
         repeat(2_400 * 2) { index ->
