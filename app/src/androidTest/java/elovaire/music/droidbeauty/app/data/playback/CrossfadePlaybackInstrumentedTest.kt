@@ -178,6 +178,15 @@ class CrossfadePlaybackInstrumentedTest {
 
     @Test
     fun transientAlarmInterruptionWaitsForFocusGainBeforeResumingMusic() {
+        verifyAlarmInterruption(reacquireFocus = false)
+    }
+
+    @Test
+    fun secondInterruptionCancelsPendingFocusGain() {
+        verifyAlarmInterruption(reacquireFocus = true)
+    }
+
+    private fun verifyAlarmInterruption(reacquireFocus: Boolean) {
         val outgoing = fixtureSong(1L, firstUri, 20_000L)
         val album = Album(
             id = 9_002L,
@@ -246,8 +255,20 @@ class CrossfadePlaybackInstrumentedTest {
             audioManager.abandonAudioFocusRequest(focusRequest)
             alarmTrack.release()
             alarmAudioTrack = null
-            alarmFocusRequest = null
         }
+        if (reacquireFocus) {
+            // Return focus briefly, then interrupt again within the gain settling window.
+            runBlocking { delay(55L) }
+            instrumentation.runOnMainSync {
+                check(audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+            }
+            runBlocking {
+                val resumed = withTimeoutOrNull(1_000L) { playbackManager.state.first { it.isPlaying } }
+                check(resumed == null) { "A stale focus gain restarted music during the second interruption" }
+            }
+            instrumentation.runOnMainSync { audioManager.abandonAudioFocusRequest(focusRequest) }
+        }
+        alarmFocusRequest = null
         runBlocking {
             checkNotNull(withTimeoutOrNull(5_000L) {
                 playbackManager.state.first { state -> state.isPlaying }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
@@ -33,6 +34,17 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceScreenState
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
 import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
+
+@Composable
+internal fun PlaybackProgressEffect(
+    consumer: PlaybackProgressConsumer,
+    setActive: (PlaybackProgressConsumer, Boolean) -> Unit,
+) {
+    LifecycleStartEffect(consumer, setActive) {
+        setActive(consumer, true)
+        onStopOrDispose { setActive(consumer, false) }
+    }
+}
 
 internal data class RootWindowHinges(
     val tabletop: androidx.compose.ui.geometry.Rect? = null,
@@ -139,11 +151,9 @@ internal fun NowPlayingRouteHost(
             }
         }
     }
-    DisposableEffect(viewModel) {
-        viewModel.setProgressConsumerActive(PlaybackProgressConsumer.NowPlaying, true)
-        onDispose {
-            viewModel.setProgressConsumerActive(PlaybackProgressConsumer.NowPlaying, false)
-        }
+    PlaybackProgressEffect(PlaybackProgressConsumer.NowPlaying, viewModel::setProgressConsumerActive)
+    if ((lyricsUiState as? LyricsUiState.Ready)?.payload?.isSynced == true) {
+        PlaybackProgressEffect(PlaybackProgressConsumer.SyncedLyrics, viewModel::setProgressConsumerActive)
     }
     DisposableEffect(viewModel) {
         onDispose {

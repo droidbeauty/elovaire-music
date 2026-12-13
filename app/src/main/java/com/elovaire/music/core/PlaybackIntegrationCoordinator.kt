@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -247,9 +247,11 @@ internal class PlaybackIntegrationCoordinator(
         scope.launch {
             val stateChanges = merge(
                 combine(playback.queueState, playback.transportState) { _, _ -> Unit },
-                combine(playback.progressState, playback.transportState) { _, transport -> transport.isPlaying }
-                    .filter { isPlaying -> !isPlaying }
-                    .sample(PLAYBACK_POSITION_PERSIST_INTERVAL_MS)
+                // StateFlow conflates seeks during the delay. Idle sessions need no periodic timer.
+                playback.progressState
+                    .filter { it.currentMediaId != null && !it.isPlaying }
+                    .onEach { delay(PLAYBACK_POSITION_PERSIST_INTERVAL_MS) }
+                    .filter { !playback.transportState.value.isPlaying }
                     .map { Unit },
             )
                 .map { PlaybackCheckpoint.StateChange }
@@ -502,10 +504,10 @@ internal class PlaybackIntegrationCoordinator(
                 SessionRestorationState.WaitingForLibrary,
                 SessionRestorationState.RetryableFailure,
             )) return
+        // A pending write supersedes the durable state, even when returning to an earlier position.
+        val latestKey = lastSubmittedSessionKey ?: lastDurableSessionKey
         if (snapshot.queueSongIds.isEmpty()) {
-            if (!allowAfterRelease && (lastDurableSessionKey == SessionKey.Empty ||
-                    lastSubmittedSessionKey == SessionKey.Empty)
-            ) return
+            if (!allowAfterRelease && latestKey == SessionKey.Empty) return
             playback.checkpointAudiobookProgress()
             lastSubmittedSessionKey = SessionKey.Empty
             enqueueSessionWrite(SessionKey.Empty, null)
@@ -536,11 +538,10 @@ internal class PlaybackIntegrationCoordinator(
             shuffleEnabled = snapshot.shuffleEnabled,
             sourcePlaylistId = snapshot.sourcePlaylistId,
             wasPlaying = snapshot.wasPlaying,
+            pausedPositionMs = snapshot.positionMs.takeUnless { snapshot.wasPlaying },
             networkSourceScopes = activeQueueScopes,
         )
-        if (positionOverrideMs == null && !allowAfterRelease &&
-            (sessionKey == lastDurableSessionKey || sessionKey == lastSubmittedSessionKey)
-        ) return
+        if (positionOverrideMs == null && !allowAfterRelease && sessionKey == latestKey) return
         lastSubmittedSessionKey = sessionKey
         playback.checkpointAudiobookProgress()
         enqueueSessionWrite(
@@ -633,6 +634,7 @@ private data class SessionKey(
     val shuffleEnabled: Boolean,
     val sourcePlaylistId: Long?,
     val wasPlaying: Boolean,
+    val pausedPositionMs: Long? = null,
     val networkSourceScopes: Map<Long, String> = emptyMap(),
 ) {
     companion object {

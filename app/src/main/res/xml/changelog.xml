@@ -6,10 +6,10 @@
       2. Edit the bullet points inside that release.
       3. Add newer releases above older ones.
     -->
-    <release version="3.3.3">
-        <item>Improved UI quality for tablets and foldable phones</item>
+    <release version="3.3.4">
+        <item>Improved quality and efficiency of animations</item>
         <item>General reliability improvements</item>
-        <item>Performance and efficiency upgrades</item>
+        <item>Improved playback architecture for lossy audio formats</item>
         <item>Bug fixes</item>
     </release>
 </changelog>

@@ -75,6 +75,50 @@ import org.junit.runner.RunWith
 @UnstableApi
 class PlaybackPartialLibraryPersistenceInstrumentedTest {
     @Test
+    fun pausedSeeksPersistTheLatestPositionBeforeShutdown() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<ElovaireApp>()
+        assertEquals(IntegrityDecision.Allowed, context.integrityCoordinator.ensureEvaluated())
+        val prefix = fixturePrefix(null)
+        val preferences = ConcurrentHashMap.newKeySet<String>()
+        val isolated = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences((prefix + name).also(preferences::add), mode)
+        }
+        val wave = File(context.cacheDir, "${prefix}audio.wav")
+        val scopes = mutableListOf<CoroutineScope>()
+        try {
+            wave.writeBytes(silentWave())
+            val store = PlaybackSessionStore(isolated)
+            store.save(fixtureSession())
+            val library = FixtureLibrary(fixtureSongs(wave, 3))
+            val (manager, integration) = startRuntime(context, isolated, library, scopes)
+            try {
+                assertRestored(manager, listOf(2L, 1L, 2L), 2, 1_000L)
+                for (target in listOf(7_000L, 1_000L)) {
+                    withContext(Dispatchers.Main) {
+                        manager.seekTo(3_000L)
+                        manager.seekTo(target)
+                    }
+                    withTimeoutOrNull(10_000L) {
+                        while (store.load()?.positionMs != target) delay(100L)
+                    }
+                    assertEquals("Paused seek did not reach storage", target, store.load()?.positionMs)
+                    assertFalse(manager.transportState.value.isPlaying)
+                }
+            } finally {
+                val drain = withContext(Dispatchers.Main) { integration.release() }
+                withContext(Dispatchers.Main) { manager.release() }
+                withTimeout(10_000L) { drain.await() }
+            }
+        } finally {
+            scopes.forEach(CoroutineScope::cancel)
+            preferences.forEach { context.deleteSharedPreferences(it) }
+            wave.delete()
+        }
+    }
+
+    @Test
     fun localQueueRestoresAndReplacementSurvivesRuntimeRecreationWhileNasIsUnavailable() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(IntegrityDecision.Allowed, (context as ElovaireApp).integrityCoordinator.ensureEvaluated())

@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +69,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.playback.PlaybackProgressConsumer
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -137,15 +139,15 @@ internal fun CompactNowPlayingDockHost(
 @Composable
 private fun rememberDockProgress(viewModel: NowPlayingViewModel, songId: Long): FloatState {
     val progress = remember(songId) { mutableFloatStateOf(0f) }
-    DisposableEffect(viewModel) {
-        viewModel.setProgressConsumerActive(PlaybackProgressConsumer.CompactDock, true)
-        onDispose { viewModel.setProgressConsumerActive(PlaybackProgressConsumer.CompactDock, false) }
-    }
-    LaunchedEffect(viewModel, songId) {
-        viewModel.progressState().collect { playback ->
-            progress.floatValue = if (playback.durationMs > 0L) {
-                (playback.displayPositionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f)
-            } else 0f
+    PlaybackProgressEffect(PlaybackProgressConsumer.CompactDock, viewModel::setProgressConsumerActive)
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, viewModel, songId) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.progressState().collect { playback ->
+                progress.floatValue = if (playback.durationMs > 0L) {
+                    (playback.displayPositionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f)
+                } else 0f
+            }
         }
     }
     return progress

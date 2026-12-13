@@ -2278,14 +2278,16 @@ internal class PlaybackManager internal constructor(
     private fun handleAudioFocusChange(focusChange: Int) {
         if (released.get() || !audioFocusController.isActive) return
         beginPlaybackOperation()
+        // A second interruption can arrive while a previous gain is still settling.
+        pendingAutoResumeRetryJob?.cancel()
+        pendingAutoResumeRetryJob = null
         when (AudioFocusStateMachine.actionFor(focusChange)) {
             AudioFocusAction.Gain -> {
                 duckedForAudioFocus = false
-                pendingAutoResumeRetryJob?.cancel()
-                pendingAutoResumeRetryJob = null
                 if (shouldKeepInterruptionResumeIntent()) {
-                    scope.launch {
+                    pendingAutoResumeRetryJob = scope.launch {
                         delay(AUTO_RESUME_SETTLE_DELAY_MS)
+                        pendingAutoResumeRetryJob = null
                         attemptAutoResumeAfterInterruption("focus-gain")
                     }
                 } else {

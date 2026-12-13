@@ -240,18 +240,6 @@ internal class NowPlayingViewModel(
                     )
                 }
         }
-        viewModelScope.launch {
-            combine(
-                lyricsVisible,
-                lyricsUiState,
-            ) { visible, state ->
-                visible && (state as? LyricsUiState.Ready)?.payload?.isSynced == true
-            }
-                .distinctUntilChanged()
-                .collect { active ->
-                    playbackManager.setProgressConsumerActive(PlaybackProgressConsumer.SyncedLyrics, active)
-                }
-        }
     }
 
     fun setLyricsVisible(visible: Boolean) {
