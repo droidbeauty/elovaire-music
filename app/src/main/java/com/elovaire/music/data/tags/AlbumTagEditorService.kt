@@ -330,15 +330,6 @@ internal class AlbumTagEditorService(
                 )
                 check(verificationFailures.isEmpty()) { verificationFailures.joinToString() }
             },
-            verifyPersistedCopy = { persistedFile ->
-                logPhase(TagEditWritePhase.PersistedVerification, song, writeConsentGranted)
-                val verificationFailures = verifyWrittenTags(
-                    tempFile = persistedFile,
-                    expected = expected,
-                    expectedArtwork = coverArtBytes,
-                )
-                check(verificationFailures.isEmpty()) { verificationFailures.joinToString() }
-            },
         )) {
             is VerifiedMediaFileMutationResult.Success -> {
                 val editedSong = song.copy(

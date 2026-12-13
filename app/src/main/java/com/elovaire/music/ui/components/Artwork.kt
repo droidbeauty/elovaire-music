@@ -128,7 +128,8 @@ fun ArtworkImage(
 ) {
     val image = rememberArtworkBitmap(uri = uri, size = requestedSizePx)
     val artworkBitmap = image.value
-    val shadowTint = rememberArtworkPaletteAccent(uri, requestedSizePx).value
+    // A placeholder has no palette. Let the image request populate the cache first.
+    val shadowTint = if (artworkBitmap != null) rememberArtworkPaletteAccent(uri, requestedSizePx).value else null
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
     Box(

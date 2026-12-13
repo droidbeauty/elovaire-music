@@ -80,6 +80,8 @@ internal class PlaybackCrossfadeController(
     private var outgoing: ExoPlayer? = null
     private var incoming: ExoPlayer? = null
     private var incomingReady = false
+    private var secondaryListener: Player.Listener? = null
+    private var envelope = equalPowerCrossfadeEnvelope(0f)
     private var outgoingGain = 1f
     private var incomingGain = 1f
     private var queue: List<Song> = emptyList()
@@ -107,9 +109,9 @@ internal class PlaybackCrossfadeController(
             val elapsed = clock.elapsedTimeMs() - fadeStartedAtElapsedMs
             val progress = (elapsed.toFloat() / fadeDurationMs.coerceAtLeast(1L))
                 .coerceIn(0f, 1f)
-            val (outgoingEnvelope, incomingEnvelope) = equalPowerCrossfadeEnvelope(progress)
-            outgoingPlayer.volume = (outgoingGain * outgoingEnvelope).coerceIn(0f, 1f)
-            incomingPlayer.volume = (incomingGain * incomingEnvelope).coerceIn(0f, 1f)
+            envelope = equalPowerCrossfadeEnvelope(progress)
+            outgoingPlayer.volume = (outgoingGain * envelope.first).coerceIn(0f, 1f)
+            incomingPlayer.volume = (incomingGain * envelope.second).coerceIn(0f, 1f)
             if (progress >= 1f) {
                 promote()
             } else {
@@ -271,9 +273,14 @@ internal class PlaybackCrossfadeController(
         }
     }
 
-    fun refresh(primary: ExoPlayer, outgoingGain: Float) {
-        if (primary !== outgoing || state !in READY_STATES) return
-        this.outgoingGain = outgoingGain.coerceIn(0f, 1f)
+    fun refreshGains(primary: ExoPlayer, target: Float, gainForIncoming: (Song) -> Float): Float {
+        if (primary !== outgoing) return target
+        outgoingGain = target.coerceIn(0f, 1f)
+        incomingSong?.let { incomingGain = gainForIncoming(it).coerceIn(0f, 1f) }
+        if (state != CrossfadeState.Fading) return outgoingGain
+        // A gain change between fade frames must preserve both envelope positions.
+        incoming?.volume = incomingGain * envelope.second
+        return (outgoingGain * envelope.first).coerceIn(0f, 1f)
     }
 
     fun cancel() {
@@ -291,6 +298,7 @@ internal class PlaybackCrossfadeController(
         startRunnable = null
         handler.removeCallbacks(frameRunnable)
         outgoing?.volume = outgoingGain
+        secondaryListener = null
         incoming?.let(releasePlayer)
         outgoing = null
         incoming = null
@@ -440,7 +448,7 @@ internal class PlaybackCrossfadeController(
                     return
                 }
             }
-            secondary.addListener(object : Player.Listener {
+            val listener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (secondary !== incoming || token != transitionToken) return
                     if (playbackState == Player.STATE_READY) {
@@ -452,7 +460,9 @@ internal class PlaybackCrossfadeController(
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     if (secondary === incoming && token == transitionToken) fail("secondary_player_error")
                 }
-            })
+            }
+            secondaryListener = listener
+            secondary.addListener(listener)
             secondary.prepare()
         } catch (_: RuntimeException) {
             fail("secondary_prepare_failure")
@@ -511,9 +521,9 @@ internal class PlaybackCrossfadeController(
         }
         state = CrossfadeState.Fading
         logDebug("fade duration=$fadeDurationMs position=${outgoingPlayer.currentPosition}")
-        incomingPlayer.playWhenReady = true
-        incomingPlayer.play()
+        envelope = equalPowerCrossfadeEnvelope(0f)
         fadeStartedAtElapsedMs = clock.elapsedTimeMs()
+        incomingPlayer.play()
         frameRunnable.run()
     }
 
@@ -528,6 +538,8 @@ internal class PlaybackCrossfadeController(
         startRunnable?.let(handler::removeCallbacks)
         startRunnable = null
         handler.removeCallbacks(frameRunnable)
+        secondaryListener?.let(incomingPlayer::removeListener)
+        secondaryListener = null
         incomingPlayer.volume = incomingGain
         outgoing = null
         incoming = null
@@ -563,10 +575,5 @@ internal class PlaybackCrossfadeController(
     private companion object {
         const val FRAME_INTERVAL_MS = 16L
         const val TAG = "PlaybackCrossfade"
-        val READY_STATES = setOf(
-            CrossfadeState.Ready,
-            CrossfadeState.Fading,
-            CrossfadeState.PromotingNext,
-        )
     }
 }

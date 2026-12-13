@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
+import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationPolicy
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,8 +25,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
@@ -110,7 +114,9 @@ class CrossfadePlaybackInstrumentedTest {
     @Test
     fun promotesPreparedIncomingPlayerAfterCueDrivenEqualPowerFade() {
         val outgoing = fixtureSong(1L, firstUri, 20_000L)
-        val incoming = fixtureSong(2L, secondUri, 20_000L)
+        val incoming = fixtureSong(2L, secondUri, 20_000L).copy(
+            volumeNormalization = VolumeNormalizationMetadata(trackGainDb = -6f),
+        )
         val album = Album(
             id = 9_002L,
             title = "Generated Crossfade",
@@ -132,12 +138,25 @@ class CrossfadePlaybackInstrumentedTest {
         val initialPlayerVersion = playbackManager.playerInstanceVersion.value
         runBlocking {
             withTimeout(25_000L) {
+                withContext(Dispatchers.Main) {
+                    val primary = playbackManager.playerInstance
+                    while (primary.currentPosition < 2_000L || primary.volume !in 0.3f..0.7f) delay(16)
+                    val fadingGain = primary.volume
+                    // Only the incoming track has gain metadata. The outgoing
+                    // envelope must not jump to full volume on a settings update.
+                    playbackManager.setVolumeNormalizationEnabled(true)
+                    assertEquals(fadingGain, primary.volume, 0.0001f)
+                }
                 playbackManager.state.first { state -> state.currentSong?.id == incoming.id }
             }
         }
 
         assertEquals(incoming.id, playbackManager.state.value.currentSong?.id)
         assertTrue(playbackManager.playerInstanceVersion.value > initialPlayerVersion)
+        instrumentation.runOnMainSync {
+            val expected = VolumeNormalizationPolicy.multiplierFor(incoming.volumeNormalization)
+            assertEquals(expected, playbackManager.playerInstance.volume, 0.0001f)
+        }
         val positionAfterPromotion = runBlocking {
             withTimeout(3_000L) {
                 playbackManager.progressState.first { progress ->

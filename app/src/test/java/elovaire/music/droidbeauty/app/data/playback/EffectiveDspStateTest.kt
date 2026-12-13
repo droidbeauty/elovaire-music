@@ -10,11 +10,14 @@ class EffectiveDspStateTest {
     @Test
     fun requestedChangesBlockDirectPlaybackEvenWhenCurrentPathBypassesThem() {
         val metadata = VolumeNormalizationMetadata(trackGainDb = -6f)
-        assertTrue(hasRequestedSignalChanges(false, true, metadata))
-        assertTrue(hasRequestedSignalChanges(true, false, null))
-        assertTrue(hasRequestedSignalChanges(false, false, null, softwareGainActive = true))
-        assertTrue(hasRequestedSignalChanges(false, false, null, playbackParametersActive = true))
-        assertFalse(hasRequestedSignalChanges(false, false, null))
+        assertTrue(requestedAudioProcessing(false, true, metadata).requiresProcessing)
+        assertTrue(requestedAudioProcessing(true, false, null).requiresProcessing)
+        assertTrue(requestedAudioProcessing(false, false, null, softwareGainActive = true).requiresProcessing)
+        assertTrue(requestedAudioProcessing(false, false, null, playbackParametersActive = true).requiresProcessing)
+        assertFalse(requestedAudioProcessing(false, false, null).requiresProcessing)
+        assertFalse(requestedAudioProcessing(false, true, null).requiresProcessing)
+        assertFalse(requestedAudioProcessing(false, true, VolumeNormalizationMetadata(trackGainDb = 0f)).requiresProcessing)
+        assertTrue(requestedAudioProcessing(false, false, null, crossfadeEnabled = true).requiresProcessing)
     }
 
     @Test

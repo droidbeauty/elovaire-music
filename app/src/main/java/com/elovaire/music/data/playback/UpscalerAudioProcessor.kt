@@ -48,12 +48,20 @@ internal class UpscalerAudioProcessor(
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         configurationGeneration++
-        pendingFactor = 1
+        val output = selectOutput(inputAudioFormat)
+        pendingFactor = if (output == AudioProcessor.AudioFormat.NOT_SET) 1 else output.sampleRate / inputAudioFormat.sampleRate
+        return output
+    }
+
+    internal fun reportBypass() {
+        configurationGeneration++
+        effectiveFactor = 1
+        onEffectiveFactorChanged?.invoke(1, configurationGeneration)
+    }
+
+    internal fun selectOutput(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (!settings.enabled || inputAudioFormat.channelCount !in 1..8 ||
-            inputAudioFormat.sampleRate <= 0 ||
-            inputAudioFormat.encoding !in intArrayOf(
-                C.ENCODING_PCM_16BIT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT,
-            )
+            inputAudioFormat.sampleRate <= 0 || inputAudioFormat.encoding !in SUPPORTED_ENCODINGS
         ) return AudioProcessor.AudioFormat.NOT_SET
         var candidate = settings.multiplier
         while (candidate >= 2) {
@@ -61,7 +69,6 @@ internal class UpscalerAudioProcessor(
             if (rate <= MAX_OUTPUT_RATE) {
                 val floatSupported = preferFloatOutput && supportsFloatOutput(rate.toInt(), inputAudioFormat.channelCount)
                 if (floatSupported || supportsOutput(rate.toInt(), inputAudioFormat.channelCount)) {
-                    pendingFactor = candidate
                     val encoding = if (floatSupported) C.ENCODING_PCM_FLOAT else C.ENCODING_PCM_16BIT
                     return AudioProcessor.AudioFormat(rate.toInt(), inputAudioFormat.channelCount, encoding)
                 }
@@ -76,14 +83,19 @@ internal class UpscalerAudioProcessor(
         factor = pendingFactor
         inputFrames = 0
         nextCenter = 0
-        val frameSize = inputAudioFormat.bytesPerFrame.coerceAtLeast(0)
-        if (partialFrame.capacity() != frameSize) {
+        val frameSize = if (factor > 1) inputAudioFormat.bytesPerFrame else 0
+        if (frameSize == 0) {
+            partialFrame = AudioProcessor.EMPTY_BUFFER
+        } else if (partialFrame.capacity() != frameSize) {
             partialFrame = ByteBuffer.allocateDirect(frameSize).order(ByteOrder.nativeOrder())
         } else {
             partialFrame.clear()
         }
-        // Mirror each channel's ring so a filter window stays contiguous across a wrap.
-        history = Array(inputAudioFormat.channelCount.coerceAtLeast(0)) { FloatArray(capacity * 2) }
+        // Tap bounds exclude every slot that hasn't been written since this flush.
+        val channels = if (factor > 1) inputAudioFormat.channelCount else 0
+        if (history.size != channels) {
+            history = Array(channels) { FloatArray(capacity * 2) }
+        }
         kernels = when {
             factor <= 1 -> emptyArray()
             kernels.size == factor -> kernels
@@ -261,6 +273,9 @@ internal class UpscalerAudioProcessor(
     }
 
     private companion object {
+        val SUPPORTED_ENCODINGS = intArrayOf(
+            C.ENCODING_PCM_16BIT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT,
+        )
         const val BLOCK_FRAMES = 256
         const val MAX_OUTPUT_RATE = 384_000L
     }

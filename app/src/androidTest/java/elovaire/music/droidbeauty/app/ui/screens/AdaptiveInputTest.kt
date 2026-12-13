@@ -89,6 +89,33 @@ class AdaptiveInputTest {
     }
 
     @Test
+    fun playerTransitionsInvalidateOnlyObserversOfTheLayer() {
+        lateinit var player: RootPlayerLayerController
+        var shellCompositions = 0
+        rule.setContent {
+            val controller = rememberRootPlayerLayerController(1L, true)
+            androidx.compose.runtime.SideEffect {
+                player = controller
+                shellCompositions++
+            }
+            PlayerStateProbe(controller)
+        }
+        val initial = rule.runOnIdle { shellCompositions }
+        rule.runOnIdle { player.requestOpen(null) }
+        rule.onNodeWithTag(PlayerLayerState.Expanded.name).assertExists()
+        rule.runOnIdle { player.hide(returnToCompact = true) }
+        rule.onNodeWithTag(PlayerLayerState.ReturningToCompact.name).assertExists()
+        rule.runOnIdle { player.finishReturnToCompact() }
+        rule.onNodeWithTag(PlayerLayerState.Compact.name).assertExists()
+        rule.runOnIdle { assertEquals(initial, shellCompositions) }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PlayerStateProbe(controller: RootPlayerLayerController) {
+        Box(Modifier.size(20.dp).testTag(controller.state.name))
+    }
+
+    @Test
     fun recreationKeepsOpenPlayerButSettlesInterruptedDismissal() {
         val restoration = StateRestorationTester(rule)
         lateinit var player: RootPlayerLayerController

@@ -126,7 +126,6 @@ internal class EmbeddedLyricsWriter(
             mutationId = mutationId,
             mutateWorkingCopy = { file -> EmbeddedLyricsMetadata.write(file, request) },
             verifyWorkingCopy = { file -> verifyLyrics(file, request) },
-            verifyPersistedCopy = { file -> verifyLyrics(file, request) },
         )) {
             is VerifiedMediaFileMutationResult.Success -> successResult(lyrics)
             is VerifiedMediaFileMutationResult.Failure -> mapTransactionFailure(

@@ -36,6 +36,8 @@ class EqualizerAudioProcessorTest {
         val settled = process(375)
         assertTrue(settled > 0)
         assertEquals(settled, process(32))
+        processor.updateSettings(EqSettings(bands = bands, harmonicAmount = 0.9f, reverbProfile = ReverbProfile.Wet))
+        assertEquals(settled, process(1))
         processor.updateSettings(EqSettings(bands = bands, bass = 0.8f))
         val dynamic = process(375)
         assertTrue(dynamic > settled)
@@ -46,6 +48,51 @@ class EqualizerAudioProcessorTest {
         assertTrue(process(1) > active)
         assertEquals(96_000, processor.debugSnapshot().sampleRateHz)
         processor.reset()
+    }
+
+    @Test
+    fun bypassedBassDoesNotRetainReductionOnReactivation() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val input = ByteBuffer.allocateDirect(256 * 4).order(ByteOrder.nativeOrder())
+        fun process(blocks: Int, sample: Short) {
+            input.clear()
+            repeat(512) { input.putShort(sample) }
+            repeat(blocks) {
+                input.rewind()
+                processor.queueInput(input)
+                assertEquals(input.capacity(), processor.output.remaining())
+            }
+        }
+
+        processor.updateSettings(EqSettings(bass = 0.6f))
+        process(100, 30_000)
+        assertTrue(processor.debugSnapshot().bassDynamicReductionDb < 0f)
+        processor.updateSettings(EqSettings())
+        process(80, 30_000)
+        process(250, 0)
+        assertTrue(processor.isSettledForBypass)
+        processor.updateSettings(EqSettings(bass = 0.6f))
+        process(2, 0)
+        assertEquals(0f, processor.debugSnapshot().bassDynamicReductionDb, 0f)
+    }
+
+    @Test
+    fun monoBypassesStereoWidthButStillSupportsReverb() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(44_100, 1, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.updateSettings(EqSettings(spaciousness = 1f))
+        val input = ByteBuffer.allocateDirect(8192).order(ByteOrder.nativeOrder())
+        repeat(4096) { input.putShort(12_003) }
+        input.flip()
+        processor.queueInput(input)
+        val output = processor.output
+        repeat(4096) { assertEquals(12_003, output.short.toInt()) }
+        assertTrue(processor.isSettledForBypass)
+        processor.updateSettings(EqSettings(spaciousness = 1f, reverbDurationMs = 100))
+        assertFalse(processor.isSettledForBypass)
     }
 
     @Test
@@ -479,6 +526,7 @@ class EqualizerProcessingContractTest {
         listOf(6, 7, 8).forEach { channels ->
             processor.configure(AudioProcessor.AudioFormat(48_000, channels, C.ENCODING_PCM_16BIT))
             processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            assertTrue("Stereo-only controls should not copy surround PCM", processor.isSettledForBypass)
             val input = ByteBuffer.allocateDirect(channels * 2 * 64).order(ByteOrder.nativeOrder())
             repeat(64) { repeat(channels) { channel -> input.putShort((1000 * (channel + 1)).toShort()) } }
             input.flip()
@@ -494,6 +542,7 @@ class EqualizerProcessingContractTest {
 
         processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertFalse(processor.isSettledForBypass)
         processor.queueInput(pcmBuffer())
         assertTrue(!processor.debugSnapshot().dspBypassed)
         processor.reset()

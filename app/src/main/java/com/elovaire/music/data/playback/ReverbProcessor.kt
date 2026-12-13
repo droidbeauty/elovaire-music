@@ -141,9 +141,9 @@ internal class ReverbProcessor {
     private var tapBlend = 1f
     private var tapBlendStep = 1f
     private var smoothingAlpha = 1f
-    private var leftDelay = FloatArray(1)
-    private var rightDelay = FloatArray(1)
-    private var monoDelay = FloatArray(1)
+    private val emptyDelay = FloatArray(0)
+    private var leftDelay = emptyDelay
+    private var rightDelay = emptyDelay
     private var writeIndex = 0
     private val leftDamping = ReverbLowPassState()
     private val rightDamping = ReverbLowPassState()
@@ -172,17 +172,17 @@ internal class ReverbProcessor {
             sampleRateHz = this.sampleRateHz,
             smoothingTimeMs = activeConfig.smoothingTimeMs,
         )
-        val maxDelaySamples = ((this.sampleRateHz / 1_000f) * (MAX_REVERB_DURATION_MS + 96)).toInt().coerceAtLeast(128)
-        leftDelay = FloatArray(maxDelaySamples)
-        rightDelay = FloatArray(maxDelaySamples)
-        monoDelay = FloatArray(maxDelaySamples)
+        leftDelay = emptyDelay
+        rightDelay = emptyDelay
         reset()
     }
 
     fun reset() {
         leftDelay.fill(0f)
         rightDelay.fill(0f)
-        monoDelay.fill(0f)
+        currentFeedback = 0f
+        currentCrossMix = 0f
+        currentDampingFrequencyHz = 6_400f
         writeIndex = 0
         leftDamping.reset()
         rightDamping.reset()
@@ -214,7 +214,8 @@ internal class ReverbProcessor {
         if (currentWetMix <= 0.0005f) return
         updateDampingAlpha()
 
-        if (channels == 1 || frame.size == 1) {
+        if (channelCount == 1 || channels == 1 || frame.size == 1) {
+            val monoDelay = leftDelay
             val dry = sanitize(frame[0])
             val primary = readTap(monoDelay, previousTapSamples.primary, activeTapSamples.primary)
             val secondary = readTap(monoDelay, previousTapSamples.secondary, activeTapSamples.secondary)
@@ -275,6 +276,11 @@ internal class ReverbProcessor {
             // Retain the active taps and feedback while the existing wet signal fades out.
             targetWetMix = 0f
             return
+        }
+        if (leftDelay.isEmpty()) {
+            val size = (samplesPerMillisecond * (MAX_REVERB_DURATION_MS + 96)).toInt().coerceAtLeast(128)
+            leftDelay = FloatArray(size)
+            if (channelCount > 1) rightDelay = FloatArray(size)
         }
         targetWetMix = ReverbProcessorModel.wetMix(activeConfig.profile, activeConfig.decayMs)
         targetFeedback = ReverbProcessorModel.feedback(activeConfig.profile, activeConfig.decayMs)

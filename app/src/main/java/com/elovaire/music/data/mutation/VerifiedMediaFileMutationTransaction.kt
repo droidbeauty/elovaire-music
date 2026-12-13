@@ -44,7 +44,6 @@ internal class VerifiedMediaFileMutationTransaction(
         mutationId: String? = null,
         mutateWorkingCopy: (File) -> T,
         verifyWorkingCopy: (File) -> Unit,
-        verifyPersistedCopy: (File) -> Unit,
     ): VerifiedMediaFileMutationResult<T> {
         val effectiveMutationId = mutationId ?: run {
             faultInjector.checkpoint(MediaMutationTransactionPhase.BeforeJournal)
@@ -52,7 +51,6 @@ internal class VerifiedMediaFileMutationTransaction(
         }
         var backupFile: File? = null
         var workingFile: File? = null
-        var persistedFile: File? = null
         var stage = MediaMutationStage.SourceRead
         var rollbackFailed = false
         var originalOverwriteStarted = false
@@ -165,8 +163,8 @@ internal class VerifiedMediaFileMutationTransaction(
             effectiveMutationId?.let { mediaMutationJournal?.mark(it, MediaMutationStatus.Committed) }
 
             stage = MediaMutationStage.PersistedVerification
-            persistedFile = mutationRunner.copySongToTemp(song, "verify")
-            verifyPersistedCopy(persistedFile)
+            // The working copy already passed metadata validation. Verify the entire saved file, including audio.
+            mutationRunner.verifyOriginalBytes(song.uri, workingFile)
             effectiveMutationId?.let { mediaMutationJournal?.mark(it, MediaMutationStatus.PersistedVerified) }
             effectiveMutationId?.let { mediaMutationJournal?.mark(it, MediaMutationStatus.Completed) }
             originalSafe = true
@@ -207,7 +205,6 @@ internal class VerifiedMediaFileMutationTransaction(
                 }
             } finally {
                 if (!retainWorkingFile) workingFile?.delete()
-                persistedFile?.delete()
                 checkpointCleanup()
             }
         }

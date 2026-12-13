@@ -23,7 +23,7 @@ import kotlinx.coroutines.CancellationException
 internal class PlaybackPlayerFactory(
     private val context: Context,
     private val dataSourceFactory: DataSource.Factory,
-    private val extractorsFactory: DefaultExtractorsFactory,
+    extractorsFactory: DefaultExtractorsFactory,
     private val playbackAudioAttributes: AudioAttributes,
     private val audioProcessorsProvider: () -> Array<AudioProcessor>,
     private val preferredOutputDevice: () -> AudioDeviceInfo?,
@@ -33,6 +33,8 @@ internal class PlaybackPlayerFactory(
     private val allowHighResolutionOutput: () -> Boolean = { true },
     private val repeatAwareStallDetection: Boolean = false,
 ) {
+    private val extractorsFactory = Mp3GaplessExtractorsFactory(extractorsFactory)
+
     // Preserve the fallback failure and attach the original configuration failure.
     @Suppress("TooGenericExceptionCaught")
     fun create(enableSignalProcessing: Boolean): ExoPlayer {
@@ -45,7 +47,7 @@ internal class PlaybackPlayerFactory(
                 if (!enableSignalProcessing) throw failure
                 Log.w("PlaybackPlayerFactory", "Player configuration failed (${failure.javaClass.simpleName}); trying fallback")
                 try {
-                    createFallbackPlayer()
+                    createConfiguredPlayer(enableSignalProcessing = true, fallback = true)
                 } catch (fallbackFailure: Exception) {
                     if (fallbackFailure !== failure) fallbackFailure.addSuppressed(failure)
                     throw fallbackFailure
@@ -54,8 +56,8 @@ internal class PlaybackPlayerFactory(
         }
     }
 
-    private fun createConfiguredPlayer(enableSignalProcessing: Boolean): ExoPlayer {
-        val offloadPreferences = resolveOffloadPreferences(enableSignalProcessing)
+    private fun createConfiguredPlayer(enableSignalProcessing: Boolean, fallback: Boolean = false): ExoPlayer {
+        val offloadPreferences = resolveOffloadPreferences(enableSignalProcessing && !fallback)
         val audioProcessors = if (enableSignalProcessing) audioProcessorsProvider() else emptyArray()
         val configuredPlayer = playerBuilder()
             .setTrackSelector(createTrackSelector())
@@ -68,12 +70,19 @@ internal class PlaybackPlayerFactory(
                 )
                     .setEnableAudioFloatOutput(allowHighResolutionOutput())
                     .setEnableDecoderFallback(true)
-                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER),
+                    .setExtensionRendererMode(
+                        if (fallback) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                        else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER,
+                    ),
             )
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(context, extractorsFactory)
-                    .setDataSourceFactory(dataSourceFactory)
-                    .setLoadErrorHandlingPolicy(NetworkLoadErrorHandlingPolicy()),
+                WavSeekMediaSourceFactory(
+                    DefaultMediaSourceFactory(context, extractorsFactory)
+                        .setDataSourceFactory(dataSourceFactory)
+                        .setLoadErrorHandlingPolicy(NetworkLoadErrorHandlingPolicy()),
+                    dataSourceFactory,
+                    extractorsFactory,
+                ),
             )
             .setAudioAttributes(playbackAudioAttributes, false)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -86,32 +95,6 @@ internal class PlaybackPlayerFactory(
             applyPreferredOutputDevice(configuredPlayer)
             handedOff = true
             configuredPlayer
-        }
-    }
-
-    private fun createFallbackPlayer(): ExoPlayer {
-        val fallbackPlayer = playerBuilder()
-            .setTrackSelector(createTrackSelector())
-            .setRenderersFactory(
-                ElovaireRenderersFactory(context, audioProcessorsProvider(), processingRequired, encodedProcessingRequired)
-                    .setEnableAudioFloatOutput(allowHighResolutionOutput())
-                    .setEnableDecoderFallback(true),
-            )
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(context, extractorsFactory)
-                    .setDataSourceFactory(dataSourceFactory)
-                    .setLoadErrorHandlingPolicy(NetworkLoadErrorHandlingPolicy()),
-            )
-            .setAudioAttributes(playbackAudioAttributes, false)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
-            .setHandleAudioBecomingNoisy(false)
-            .build()
-        var handedOff = false
-        return Closeable { if (!handedOff) fallbackPlayer.release() }.use {
-            fallbackPlayer.repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
-            applyPreferredOutputDevice(fallbackPlayer)
-            handedOff = true
-            fallbackPlayer
         }
     }
 

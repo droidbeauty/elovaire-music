@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.core.AppBackgroundWorkPolicy
 import elovaire.music.droidbeauty.app.core.backend.NoOpBackendEventSink
+import elovaire.music.droidbeauty.app.data.library.LibraryFolderSelection
 import elovaire.music.droidbeauty.app.data.library.LibraryRepository
 import elovaire.music.droidbeauty.app.data.library.LibraryScanCoordinator
 import elovaire.music.droidbeauty.app.data.library.MediaStoreScanner
@@ -112,7 +113,10 @@ class NetworkScanProcessDeathInstrumentedTest {
         val db = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
         val registry = NetworkFileSystemRegistry(sources, credentials, mapOf(NetworkLibraryProtocol.WebDav to filesystem()))
         val scanner = NetworkLibraryScanner(context, registry, NetworkInventoryStore(context, db.networkInventoryDao()))
-        val coordinator = LibraryScanCoordinator(MediaStoreScanner(context), SafTreeLibraryScanner(context), { scanner })
+        val localScanner = MediaStoreScanner(context).apply {
+            setLibraryFolders(listOf(LibraryFolderSelection(null, files.absolutePath, "Fixture")))
+        }
+        val coordinator = LibraryScanCoordinator(localScanner, SafTreeLibraryScanner(context), { scanner })
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val repository = LibraryRepository(context, coordinator, scope,
             AppBackgroundWorkPolicy(MutableStateFlow(true)), backendEventSink = NoOpBackendEventSink)

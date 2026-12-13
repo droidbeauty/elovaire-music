@@ -10,11 +10,18 @@ internal data class RootChromeVisibility(
     val hideCompactNowPlaying: Boolean,
     val reserveCompactNowPlayingSpace: Boolean,
     val canHostCompactNowPlaying: Boolean,
-    val showPlayerOverlay: Boolean,
-    val showGlobalNowPlaying: Boolean,
-    val reenteringFromPlayer: Boolean,
+    private val playerLayerState: () -> PlayerLayerState,
+    private val artistInfoOverlayVisible: Boolean,
     val showSharedTopBarBackdrop: Boolean,
-)
+) {
+    val showPlayerOverlay: Boolean
+        get() = canHostCompactNowPlaying && playerLayerState() == PlayerLayerState.Expanded
+    val showGlobalNowPlaying: Boolean
+        get() = canHostCompactNowPlaying && !hideCompactNowPlaying &&
+            !artistInfoOverlayVisible && playerLayerState() != PlayerLayerState.Expanded
+    val reenteringFromPlayer: Boolean
+        get() = playerLayerState() == PlayerLayerState.ReturningToCompact
+}
 
 internal fun rootChromeVisibility(
     currentRoute: String?,
@@ -23,22 +30,30 @@ internal fun rootChromeVisibility(
     currentSongPresent: Boolean,
     playerLayerState: PlayerLayerState,
     artistInfoOverlayVisible: Boolean = false,
+): RootChromeVisibility = rootChromeVisibility(
+    currentRoute, keyboardVisible, searchQueryActive, currentSongPresent, { playerLayerState }, artistInfoOverlayVisible,
+)
+
+internal fun rootChromeVisibility(
+    currentRoute: String?,
+    keyboardVisible: Boolean,
+    searchQueryActive: Boolean,
+    currentSongPresent: Boolean,
+    playerLayerState: () -> PlayerLayerState,
+    artistInfoOverlayVisible: Boolean = false,
 ): RootChromeVisibility {
     val hideCompactNowPlaying = (keyboardVisible && currentRoute == PLAYLISTS_ROUTE) ||
         (currentRoute == SEARCH_ROUTE && searchQueryActive) ||
         currentRoute in CompactNowPlayingHiddenRoutes
     val canHostCompactNowPlaying = currentSongPresent
-    val showPlayerOverlay = playerLayerState == PlayerLayerState.Expanded && currentSongPresent
     return RootChromeVisibility(
         showTopLevelChrome = currentRoute in TopLevelRoutes,
         showBottomNavigation = currentRoute in BottomNavigationRoutes,
         hideCompactNowPlaying = hideCompactNowPlaying,
         reserveCompactNowPlayingSpace = currentSongPresent && !hideCompactNowPlaying,
         canHostCompactNowPlaying = canHostCompactNowPlaying,
-        showPlayerOverlay = showPlayerOverlay,
-        showGlobalNowPlaying = canHostCompactNowPlaying && !hideCompactNowPlaying &&
-            !artistInfoOverlayVisible && playerLayerState != PlayerLayerState.Expanded,
-        reenteringFromPlayer = playerLayerState == PlayerLayerState.ReturningToCompact,
+        playerLayerState = playerLayerState,
+        artistInfoOverlayVisible = artistInfoOverlayVisible,
         showSharedTopBarBackdrop = currentRoute != null && currentRoute != PLAYER_ROUTE,
     )
 }

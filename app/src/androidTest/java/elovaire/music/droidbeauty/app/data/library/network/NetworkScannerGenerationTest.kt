@@ -237,13 +237,13 @@ class NetworkScannerGenerationTest {
             val transaction = VerifiedMediaFileMutationTransaction(runner, journal, NoOpMediaMutationFaultInjector)
             val operation = MediaMutationOperation(type = MediaMutationType.TagEdit, songId = song.id, uri = song.uri)
             val success = transaction.execute(song, operation, mutateWorkingCopy = { it.writeText("edited") },
-                verifyWorkingCopy = {}, verifyPersistedCopy = {})
+                verifyWorkingCopy = {})
             assertTrue(success is VerifiedMediaFileMutationResult.Success)
             assertEquals("edited", contents.toString(Charsets.UTF_8))
             val failed = transaction.execute(song, operation, mutateWorkingCopy = {
                 it.writeText("other edit")
                 contents = "external change".toByteArray()
-            }, verifyWorkingCopy = {}, verifyPersistedCopy = {})
+            }, verifyWorkingCopy = {})
             assertTrue(failed is VerifiedMediaFileMutationResult.Failure && failed.rollbackFailed)
             assertEquals("external change", contents.toString(Charsets.UTF_8))
             val row = checkNotNull(database.mediaMutationDao().mutation((failed as VerifiedMediaFileMutationResult.Failure).mutationId!!))
@@ -270,6 +270,7 @@ class NetworkScannerGenerationTest {
         val source = NetworkLibrarySource(id, "NAS", NetworkLibraryProtocol.Smb, "nas.example", "Music", "user", "test-$id")
         val sources = NetworkLibrarySourceStore(context)
         val credentialStore = NetworkCredentialStore(context)
+        var reportLength = true
         var contents = "original audio".toByteArray()
         val fileSystem = object : NetworkFileSystem {
             override fun probeBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials) = NetworkProbeResult(NetworkAvailability.Available)
@@ -278,7 +279,7 @@ class NetworkScannerGenerationTest {
             override fun openBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, path: String, position: Long, length: Long): NetworkReadHandle {
                 val end = if (length < 0) contents.size else minOf(contents.size.toLong(), position + length).toInt()
                 val bytes = contents.copyOfRange(position.toInt(), end)
-                return NetworkReadHandle(ByteArrayInputStream(bytes), bytes.size.toLong()) { }
+                return NetworkReadHandle(ByteArrayInputStream(bytes), if (reportLength) bytes.size.toLong() else null) { }
             }
         }
         val registry = NetworkFileSystemRegistry(sources, credentialStore, mapOf(NetworkLibraryProtocol.Smb to fileSystem))
@@ -295,6 +296,12 @@ class NetworkScannerGenerationTest {
             backup = runner.copySongToTemp(song, "backup")
             assertEquals("original audio", backup.readText())
             assertTrue(runner.originalMatchesBackup(song.uri, backup))
+            reportLength = false
+            assertTrue(runner.originalMatchesBackup(song.uri, backup))
+            contents = "original audio plus extra bytes".toByteArray()
+            assertFalse(runner.originalMatchesBackup(song.uri, backup))
+            contents = "original".toByteArray()
+            assertFalse(runner.originalMatchesBackup(song.uri, backup))
             contents = "changed audio!".toByteArray()
             assertFalse(runner.originalMatchesBackup(song.uri, backup))
             assertEquals(NetworkSourceIdentity.locationFingerprint(source), runner.networkSourceFingerprint(song.uri))

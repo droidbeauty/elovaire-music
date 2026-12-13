@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,14 +72,14 @@ internal fun rememberRootUiRuntime(
         currentSongPresent = currentSongPresent,
     )
     var searchQueryActive by remember { mutableStateOf(false) }
-    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboardVisible = routeObservation.route == PLAYLISTS_ROUTE && isKeyboardVisible()
     val overlayState = rememberRootOverlayStateHolder(routeObservation.route)
     val chromeVisibility = rootChromeVisibility(
         currentRoute = routeObservation.route,
         keyboardVisible = keyboardVisible,
         searchQueryActive = searchQueryActive,
         currentSongPresent = currentSongPresent,
-        playerLayerState = playerLayerController.state,
+        playerLayerState = { playerLayerController.state },
         artistInfoOverlayVisible = overlayState.artistInfoArtist != null,
     )
     val sharedTopBarController = remember { SharedTopBarController() }
@@ -134,4 +135,11 @@ private fun rememberRootShellInputs(
         navHostScrimAlpha = 0f,
         darkTheme = darkTheme,
     )
+}
+
+@Composable
+internal fun isKeyboardVisible(): Boolean {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    return remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }.value
 }

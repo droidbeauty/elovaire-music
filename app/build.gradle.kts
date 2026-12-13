@@ -431,6 +431,8 @@ tasks.register<Exec>("queryPlanCheck") {
         "--no-daemon",
         ":app:connectedDebugAndroidTest",
         "-P$ANDROID_TEST_CLASS_PROPERTY=$ROOM_QUERY_PLAN_TEST_CLASS",
+        "-PintegrityQualificationCertSha256=$qualificationSigningCertificateSha256",
+        "-PintegrityQualificationToolPackage=$qualificationToolPackage",
         "--console=plain",
     )
     mustRunAfter("connectedDebugAndroidTest")

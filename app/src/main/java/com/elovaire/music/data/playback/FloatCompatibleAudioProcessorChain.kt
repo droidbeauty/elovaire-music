@@ -20,8 +20,14 @@ internal class FloatCompatibleAudioProcessorChain(processors: Array<AudioProcess
     private val silence = FloatCompatibleSilenceSkippingProcessor()
     private val sonic = SonicAudioProcessor()
     private val chain = processors + arrayOf(silence, sonic)
+    val equalizer = processors.firstOrNull() as? EqualizerAudioProcessor
+    private val delegatedStart = if (equalizer == null) 0 else 1
+    val hasDelegatedProcessors = processors.size > delegatedStart
+    val upscaler = if (processors.size == delegatedStart + 1) processors[delegatedStart] as? UpscalerAudioProcessor else null
+    private val withoutEqualizer = if (equalizer == null) chain else chain.copyOfRange(1, chain.size)
+    var equalizerAtInput = false
 
-    override fun getAudioProcessors(): Array<AudioProcessor> = chain
+    override fun getAudioProcessors(): Array<AudioProcessor> = if (equalizerAtInput) withoutEqualizer else chain
 
     override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters {
         sonic.setSpeed(playbackParameters.speed)

@@ -9,6 +9,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
+import elovaire.music.droidbeauty.app.domain.model.EqSettings
+import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -194,26 +196,55 @@ class FloatSinkBoundaryInstrumentedTest {
         verifyPcmOutput(true, C.ENCODING_PCM_FLOAT, 48_000, 2)
     }
 
-    private fun verifyPcmOutput(
-        production: Boolean,
-        encoding: Int = C.ENCODING_PCM_24BIT,
-        rate: Int = 48_000,
-        channels: Int = 2,
-    ) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val floating = encoding == C.ENCODING_PCM_FLOAT
-        val width = when (encoding) {
-            C.ENCODING_PCM_16BIT -> 2
-            C.ENCODING_PCM_24BIT -> 3
-            else -> 4
+    @Test
+    fun neutralTrimPreservesLowBitsThroughTheFinalFrame() {
+        verifyPcmOutput(production = true, delay = 2, padding = 3)
+    }
+
+    @Test
+    fun unsupportedUpsamplingDoesNotTruncateTheOriginal() {
+        val upscaler = UpscalerAudioProcessor(UpscalerSettings(enabled = true, multiplier = 2)) { _, _ -> false }
+        verifyPcmOutput(production = true, upscaler = upscaler)
+        assertEquals(1, upscaler.effectiveFactor)
+    }
+
+    @Test
+    fun livePreampKeepsPrecisionAndReleasesToExactNeutralPcm() {
+        verifyPcmOutput(true, C.ENCODING_PCM_24BIT, liveEffect = EqSettings(preampDb = -6f))
+        verifyPcmOutput(true, C.ENCODING_PCM_16BIT, liveEffect = EqSettings(preampDb = -6f))
+    }
+
+    @Test
+    fun liveEffectsAlterTheSignalThenReleaseToExactLowBits() {
+        for (settings in listOf(
+            EqSettings(bands = List(18) { if (it == 9) 4f else 0f }),
+            EqSettings(bass = 3f),
+            EqSettings(midrange = -3f),
+            EqSettings(treble = 3f),
+            EqSettings(spaciousness = 0.6f),
+            EqSettings(reverbProfile = ReverbProfile.Wet, reverbDurationMs = 500),
+            EqSettings(harmonicEnabled = true),
+            EqSettings(harmonicEnabled = true, bass = 2f, spaciousness = 0.5f),
+        )) {
+            verifyPcmOutput(true, liveEffect = settings)
         }
-        val frames = rate / 20
+    }
+
+    private fun pcmFixture(
+        frames: Int,
+        channels: Int,
+        rate: Int,
+        width: Int,
+        floating: Boolean,
+        liveEffect: EqSettings?,
+    ): Pair<IntArray, ByteBuffer> {
         val frameSize = width * channels
         val samples = IntArray(frames * channels) { index ->
             val frame = index / channels
             val channel = index % channels
             when {
+                liveEffect?.preampDb == -6f -> if (channel == 0) 10_001 else -8_003
+                liveEffect != null -> (index * 1_103_515_245) shr 11
                 frame < rate / 40 -> index % 255 - 127
                 frame == rate / 40 + channel -> 1024
                 frame < rate / 30 -> 0
@@ -231,6 +262,33 @@ class FloatSinkBoundaryInstrumentedTest {
             if (floating) wav.putFloat(sample / 2_147_483_648f)
             else repeat(width) { wav.put((sample shr (8 * it)).toByte()) }
         }
+        return samples to wav
+    }
+
+    private fun verifyPcmOutput(
+        production: Boolean,
+        encoding: Int = C.ENCODING_PCM_24BIT,
+        rate: Int = 48_000,
+        channels: Int = 2,
+        delay: Int = 0,
+        padding: Int = 0,
+        liveEffect: EqSettings? = null,
+        upscaler: UpscalerAudioProcessor? = null,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val floating = encoding == C.ENCODING_PCM_FLOAT
+        val width = when (encoding) {
+            C.ENCODING_PCM_16BIT -> 2
+            C.ENCODING_PCM_24BIT -> 3
+            else -> 4
+        }
+        val effects = PlaybackEffectsController()
+        val frames = if (liveEffect != null) rate * 2 else rate / 20
+        var enabledAt = Int.MAX_VALUE
+        var disabledAt = Int.MAX_VALUE
+        val frameSize = width * channels
+        val (samples, wav) = pcmFixture(frames, channels, rate, width, floating, liveEffect)
         val file = java.io.File.createTempFile("float-boundary-", ".wav", context.cacheDir)
         file.writeBytes(wav.array())
         val capture = ByteArrayOutputStream()
@@ -266,13 +324,26 @@ class FloatSinkBoundaryInstrumentedTest {
                         enableFloatOutput: Boolean,
                         enableAudioOutputPlaybackParameters: Boolean,
                     ): AudioSink = object : ForwardingAudioSink(
-                        observedSink(context, provider, enableFloatOutput, production),
+                        observedSink(context, provider, enableFloatOutput, production, effects, upscaler),
                     ) {
                         override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
                             sinkInputFormat.set(audioSinkConfig.format)
-                            super.configure(audioSinkConfig)
+                            if (delay == 0 && padding == 0) return super.configure(audioSinkConfig)
+                            val trimmed = audioSinkConfig.format.buildUpon()
+                                .setEncoderDelay(delay).setEncoderPadding(padding).build()
+                            super.configure(AudioSink.AudioSinkConfig.Builder(trimmed).build())
                         }
                         override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+                            if (liveEffect != null) {
+                                val frame = sinkInput.size() / frameSize
+                                if (frame >= rate / 5 && enabledAt == Int.MAX_VALUE) {
+                                    enabledAt = frame
+                                    effects.applyEffectSettings(liveEffect)
+                                } else if (frame >= rate && disabledAt == Int.MAX_VALUE) {
+                                    disabledAt = frame
+                                    effects.applyEffectSettings(EqSettings())
+                                }
+                            }
                             val before = buffer.position()
                             val copy = buffer.duplicate()
                             val submitted = ByteArray(copy.remaining()).also(copy::get)
@@ -308,35 +379,66 @@ class FloatSinkBoundaryInstrumentedTest {
             assertEquals(channels, input.channelCount)
             assertArrayEquals(wav.array().copyOfRange(44, wav.capacity()), sinkInput.toByteArray())
             val output = ByteBuffer.wrap(capture.toByteArray()).order(ByteOrder.nativeOrder())
-            assertEquals(samples.size * (if (width == 2) 2 else 4), output.remaining())
-            // DefaultAudioSink scales the first 20 ms in signed Q31 before the delegated write.
-            val rampFrames = rate / 50
-            for (index in samples.indices) {
-                val frame = index / channels
-                val q31 = samples[index].toLong() shl (32 - width * 8)
-                val expected = if (frame < rampFrames) q31 * frame / rampFrames else q31
-                if (width == 2) {
-                    assertEquals("sample $index", (expected shr 16).toInt(), output.short.toInt())
-                } else {
-                    // Media3 converts signed PCM32 relative to positive full scale, rounding once.
-                    val reference = if (encoding == C.ENCODING_PCM_32BIT && frame >= rampFrames) {
-                        (q31.toDouble() / Int.MAX_VALUE).toFloat()
-                    } else {
-                        expected / 2_147_483_648f
-                    }
-                    val actual = output.int
-                    assertEquals("sample $index", reference.toRawBits(), actual)
-                    if (index == rampFrames * channels) {
-                        org.junit.Assert.assertThrows(AssertionError::class.java) {
-                            assertEquals(reference.toRawBits(), actual xor 1)
-                        }
-                    }
-                }
-            }
+            val submittedSamples = (frames - delay - padding) * channels
+            assertEquals(submittedSamples * (if (width == 2) 2 else 4), output.remaining())
+            verifySamples(output, samples, channels, rate, width, encoding, delay, submittedSamples, liveEffect, enabledAt, disabledAt)
         } finally {
             instrumentation.runOnMainSync { player?.release() }
             file.delete()
         }
+    }
+
+    private fun verifySamples(
+        output: ByteBuffer,
+        samples: IntArray,
+        channels: Int,
+        rate: Int,
+        width: Int,
+        encoding: Int,
+        delay: Int,
+        submittedSamples: Int,
+        liveEffect: EqSettings?,
+        enabledAt: Int,
+        disabledAt: Int,
+    ) {
+        // DefaultAudioSink scales the first 20 ms in signed Q31 before the delegated write.
+        val rampFrames = rate / 50
+        if (liveEffect != null) {
+            assertTrue(enabledAt in rate / 5 until rate / 2)
+            assertTrue(disabledAt in rate until rate * 3 / 2)
+        }
+        var changed = false
+        for (index in 0 until submittedSamples) {
+            val frame = index / channels
+            val q31 = samples[index + delay * channels].toLong() shl (32 - width * 8)
+            val expected = if (frame < rampFrames) q31 * frame / rampFrames else q31
+            if (liveEffect != null && frame in enabledAt until (disabledAt + rate / 2)) {
+                val value = if (width == 2) output.short.toDouble() else output.float * 8_388_608.0
+                if (frame in (enabledAt + rate / 2) until disabledAt) {
+                    if (value != samples[index].toDouble()) changed = true
+                    if (liveEffect.preampDb == -6f) {
+                        assertEquals(samples[index] * Math.pow(10.0, -6.0 / 20.0), value, 1.0)
+                    }
+                }
+            } else if (width == 2) {
+                assertEquals("sample $index", (expected shr 16).toInt(), output.short.toInt())
+            } else {
+                // Media3 converts signed PCM32 relative to positive full scale, rounding once.
+                val reference = if (encoding == C.ENCODING_PCM_32BIT && frame >= rampFrames) {
+                    (q31.toDouble() / Int.MAX_VALUE).toFloat()
+                } else {
+                    expected / 2_147_483_648f
+                }
+                val actual = output.int
+                assertEquals("sample $index", reference.toRawBits(), actual)
+                if (index == rampFrames * channels) {
+                    org.junit.Assert.assertThrows(AssertionError::class.java) {
+                        assertEquals(reference.toRawBits(), actual xor 1)
+                    }
+                }
+            }
+        }
+        if (liveEffect != null) assertTrue("No active signal change for $liveEffect", changed)
     }
 
     private fun observedSink(
@@ -344,18 +446,16 @@ class FloatSinkBoundaryInstrumentedTest {
         provider: AudioOutputProvider,
         enableFloatOutput: Boolean,
         production: Boolean,
+        effects: PlaybackEffectsController,
+        upscaler: UpscalerAudioProcessor?,
     ): AudioSink {
         val builder = DefaultAudioSink.Builder(context)
             .setAudioOutputProvider(provider)
             .setEnableFloatOutput(enableFloatOutput)
         if (!production) return builder.build()
-        val effects = PlaybackEffectsController()
         val processors = effects.audioProcessors()
-        return PrecisionSwitchingAudioSink(
-            builder.setAudioProcessorChain(FloatCompatibleAudioProcessorChain(processors)).build(),
-            processingRequired = effects::hasSignalAlteringEffects,
-            processorsSettled = { processors.all { it is EqualizerAudioProcessor && it.isSettledForBypass } },
-            floatOutputEnabled = enableFloatOutput,
-        )
+        return ElovaireRenderersFactory(context, if (upscaler == null) processors else processors + upscaler,
+            processingRequired = { upscaler != null || effects.hasSignalAlteringEffects() })
+            .createSink(builder, enableFloatOutput, false)
     }
 }

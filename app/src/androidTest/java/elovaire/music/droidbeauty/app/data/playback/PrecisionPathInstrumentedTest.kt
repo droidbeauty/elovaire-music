@@ -33,12 +33,12 @@ import org.junit.runner.RunWith
 @UnstableApi
 class PrecisionPathInstrumentedTest {
     @Test
-    fun liveEffectChangesSwitchPrecisionWithoutReplacingThePlayer() {
+    fun liveEffectChangesPreserveFloatOutput() {
         verifyLiveTransitions(changeSpeed = false)
     }
 
     @Test
-    fun harmonicEnhancementSwitchesPrecisionWithoutReplacingThePlayer() {
+    fun harmonicEnhancementPreservesFloatOutput() {
         verifyLiveTransitions(changeSpeed = false, harmonic = true)
     }
 
@@ -83,6 +83,7 @@ class PrecisionPathInstrumentedTest {
         val initialized = Collections.synchronizedList(mutableListOf<Int>())
         val positions = Collections.synchronizedList(mutableListOf<Long>())
         val finished = CountDownLatch(1)
+        val toggles = CountDownLatch(2)
         val failure = AtomicReference<PlaybackException?>()
         var player: ExoPlayer? = null
         try {
@@ -117,32 +118,36 @@ class PrecisionPathInstrumentedTest {
                                 effects.applyEffectSettings(EqSettings(harmonicEnabled = false, harmonicAmount = 0.75f))
                                 return
                             }
-                            when (initialized.toList()) {
-                                listOf(C.ENCODING_PCM_FLOAT) -> {
-                                    if (changeSpeed) player?.playbackParameters = PlaybackParameters(1.5f)
-                                    else effects.applyEffectSettings(
-                                        if (harmonic) EqSettings(harmonicEnabled = true, harmonicAmount = 0.5f)
-                                        else EqSettings(preampDb = -6f),
-                                    )
+                            if (changeSpeed) {
+                                when (initialized.size) {
+                                    1 -> player?.playbackParameters = PlaybackParameters(1.5f)
+                                    2 -> player?.playbackParameters = PlaybackParameters.DEFAULT
+                                    3 -> finished.countDown()
                                 }
-                                listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT) -> {
-                                    if (changeSpeed) player?.playbackParameters = PlaybackParameters.DEFAULT
-                                    else effects.applyEffectSettings(EqSettings())
-                                }
-                                listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT) -> finished.countDown()
                             }
                         }
                     })
                     setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                    if (!changeSpeed && !neutral) {
+                        val active = if (harmonic) EqSettings(harmonicEnabled = true, harmonicAmount = 0.5f)
+                            else EqSettings(preampDb = -6f)
+                        for ((position, setting) in listOf(300L to active, 1800L to EqSettings())) {
+                            createMessage { _, _ ->
+                                effects.applyEffectSettings(setting)
+                                toggles.countDown()
+                            }.setLooper(applicationLooper).setPosition(position).send()
+                        }
+                    }
                     prepare()
                     play()
                 }
             }
             assertTrue("Precision transitions did not complete", finished.await(12, TimeUnit.SECONDS))
             assertNull(failure.get())
+            if (!changeSpeed && !neutral) assertEquals(0L, toggles.count)
             val expected = when {
                 pcm16 -> listOf(C.ENCODING_PCM_16BIT)
-                neutral -> listOf(C.ENCODING_PCM_FLOAT)
+                !changeSpeed -> listOf(C.ENCODING_PCM_FLOAT)
                 else -> listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)
             }
             assertEquals(expected, initialized.toList())

@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.playback
 import androidx.media3.exoplayer.ExoPlayer
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
+import kotlinx.coroutines.CancellationException
 
 internal class PlaybackPlayerSwitcher(
     private val createPlayer: (Boolean) -> ExoPlayer,
@@ -21,15 +22,13 @@ internal class PlaybackPlayerSwitcher(
         playbackSnapshot: PlaybackSnapshot = PlaybackSnapshot.from(currentPlayer),
     ): ExoPlayer {
         var replacementPlayer: ExoPlayer? = null
-        var replacementObserversAttached = false
-        var currentObserversDetached = false
+        var handoffStarted = false
         var publicationAttempted = false
-        val result = try {
+        var pausedOriginal = false
+        val result = runCatching {
             val replacement = createPlayer(!useDirectPlayback)
             replacementPlayer = replacement
             replacement.volume = targetPlayerOutputGain(useDirectPlayback)
-            attachPlayerObservers(replacement)
-            replacementObserversAttached = true
             replacement.repeatMode = currentPlayer.repeatMode
             replacement.shuffleModeEnabled = currentPlayer.shuffleModeEnabled
             replacement.playbackParameters = playbackSnapshot.playbackParameters
@@ -40,28 +39,33 @@ internal class PlaybackPlayerSwitcher(
                     playbackSnapshot.positionMs,
                 )
                 replacement.prepare()
-                replacement.playWhenReady = playbackSnapshot.playWhenReady
-                if (playbackSnapshot.playWhenReady) {
-                    replacement.play()
-                }
             }
+            // Attaching the candidate advances the single observer generation, even if registration fails.
+            handoffStarted = true
             detachPlayerObservers(currentPlayer)
-            currentObserversDetached = true
+            attachPlayerObservers(replacement)
             publicationAttempted = true
             onPlayerReplaced(replacement)
             applyPreferredAudioDevice(true)
+            if (queueSnapshot.isNotEmpty() && playbackSnapshot.playWhenReady) {
+                pausedOriginal = currentPlayer.playWhenReady
+                if (pausedOriginal) currentPlayer.pause()
+                replacement.play()
+            }
             replacement
-        } catch (_: RuntimeException) {
+        }.getOrElse { failure ->
             if (publicationAttempted) {
                 runCatching { onPlayerReplaced(currentPlayer) }
             }
-            if (replacementObserversAttached) {
+            if (handoffStarted) {
                 replacementPlayer?.let { runCatching { detachPlayerObservers(it) } }
             }
             replacementPlayer?.let { runCatching { releasePlayer(it) } }
-            if (currentObserversDetached) {
+            if (pausedOriginal) runCatching { currentPlayer.play() }
+            if (handoffStarted) {
                 runCatching { attachPlayerObservers(currentPlayer) }
             }
+            if (failure !is RuntimeException || failure is CancellationException) throw failure
             currentPlayer
         }
         if (result !== currentPlayer) {

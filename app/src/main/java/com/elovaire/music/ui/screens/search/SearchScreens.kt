@@ -85,13 +85,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -188,7 +186,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -472,7 +469,6 @@ private fun SearchScreen(
     }
     val allSongsListState = rememberElovaireLazyListState("search_all_songs", trimmedQuery, state.searchSongSortMode)
     var isFieldFocused by remember { mutableStateOf(false) }
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val isSearchUiActive = trimmedQuery.isNotBlank() || isFieldFocused || state.showAllSongResults
     val collapseAllSongResults: () -> Unit = {
         onShowAllSongResultsChange(false)
@@ -519,7 +515,7 @@ private fun SearchScreen(
     BackHandler(
         enabled = state.showSearchSongSortOptions ||
             state.showAllSongResults ||
-            (!paired && trimmedQuery.isNotBlank() && !imeVisible),
+            (!paired && trimmedQuery.isNotBlank() && !isKeyboardVisible()),
     ) {
         when {
             state.showSearchSongSortOptions -> onShowSearchSongSortOptionsChange(false)

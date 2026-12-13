@@ -349,24 +349,22 @@ internal fun scoreMatch(
         if (features and TOKEN_TITLE_FUZZY != 0) score += 4
     }
 
-    if (normalizedTitle == normalizedQuery) score += 120
-    if (normalizedArtist == normalizedQuery) score += 90
-    if (normalizedAlbumArtist == normalizedQuery) score += 65
-    if (normalizedAlbum == normalizedQuery) score += 75
-
-    if (normalizedTitle.startsWith(normalizedQuery)) score += 70
-    if (normalizedArtist.startsWith(normalizedQuery)) score += 55
-    if (normalizedAlbumArtist.startsWith(normalizedQuery)) score += 40
-    if (normalizedAlbum.startsWith(normalizedQuery)) score += 45
-
-    if (normalizedTitle.contains(normalizedQuery)) score += 35
-    if (normalizedArtist.contains(normalizedQuery)) score += 25
-    if (normalizedAlbumArtist.contains(normalizedQuery)) score += 18
-    if (normalizedAlbum.contains(normalizedQuery)) score += 20
+    // A single lookup gives the exact, prefix and substring bonuses for each field.
+    score += queryFieldScore(normalizedTitle, normalizedQuery, exact = 120, prefix = 70, contains = 35)
+    score += queryFieldScore(normalizedArtist, normalizedQuery, exact = 90, prefix = 55, contains = 25)
+    score += queryFieldScore(normalizedAlbumArtist, normalizedQuery, exact = 65, prefix = 40, contains = 18)
+    score += queryFieldScore(normalizedAlbum, normalizedQuery, exact = 75, prefix = 45, contains = 20)
 
     score -= min(composite.length / 80, 10)
     return score
 }
+
+private fun queryFieldScore(field: String, query: String, exact: Int, prefix: Int, contains: Int): Int =
+    when (field.indexOf(query)) {
+        -1 -> 0
+        0 -> if (field.length == query.length) exact + prefix + contains else prefix + contains
+        else -> contains
+    }
 
 private fun tokenMatchFeatures(
     token: String,
@@ -392,10 +390,10 @@ private fun tokenMatchFeatures(
     val artistStartsWith = normalizedArtist.startsWith(token)
     val albumArtistStartsWith = normalizedAlbumArtist.startsWith(token)
     val albumStartsWith = normalizedAlbum.startsWith(token)
-    val titleWordStartsWith = wordStartsWith(normalizedTitle, token)
-    val artistWordStartsWith = wordStartsWith(normalizedArtist, token)
-    val albumArtistWordStartsWith = wordStartsWith(normalizedAlbumArtist, token)
-    val albumWordStartsWith = wordStartsWith(normalizedAlbum, token)
+    val titleWordStartsWith = wordStartsWith(normalizedTitle, token, titleStartsWith)
+    val artistWordStartsWith = wordStartsWith(normalizedArtist, token, artistStartsWith)
+    val albumArtistWordStartsWith = wordStartsWith(normalizedAlbumArtist, token, albumArtistStartsWith)
+    val albumWordStartsWith = wordStartsWith(normalizedAlbum, token, albumStartsWith)
     val fuzzyTitleMatch = token.length >= 4 && fuzzyTokenMatches(normalizedTitle, token)
 
     var features = TOKEN_MATCHED
@@ -582,9 +580,10 @@ private fun Song.libraryArtistName(): String {
     return albumArtist?.takeIf { it.isNotBlank() } ?: artist
 }
 
-private fun wordStartsWith(value: String, token: String): Boolean {
-    if (token.isEmpty()) return true
-    var wordStart = 0
+private fun wordStartsWith(value: String, token: String, matchesPrefix: Boolean): Boolean {
+    if (matchesPrefix) return true
+    var wordStart = value.indexOf(' ') + 1
+    if (wordStart == 0) return false
     while (wordStart <= value.length - token.length) {
         if (value.regionMatches(wordStart, token, 0, token.length)) return true
         val separator = value.indexOf(' ', wordStart)

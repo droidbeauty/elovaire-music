@@ -37,7 +37,7 @@ abstract class PhysicalDeviceQualificationTask : DefaultTask() {
         val devices = runAdb("devices", "-l")
         val selectedDevices = parseAdbDevices(devices).filter { it.serial == selectedSerial }
         check(selectedDevices.size == 1 && selectedDevices.single().state == "device") {
-            "ANDROID_SERIAL=$selectedSerial is not the only matching responsive device entry."
+            "ANDROID_SERIAL must match exactly one responsive device."
         }
 
         val properties = runAdb("-s", selectedSerial, "shell", "getprop")
@@ -45,7 +45,7 @@ abstract class PhysicalDeviceQualificationTask : DefaultTask() {
             .mapNotNull(::parseAdbProperty)
             .toMap()
         check(isPhysicalDeviceProperties(properties)) {
-            "Performance qualification requires a physical device; $selectedSerial appears to be an emulator."
+            "Performance qualification requires a physical device. The selected target appears to be an emulator."
         }
 
         val battery = runOptionalAdb(selectedSerial, "shell", "dumpsys", "battery")
@@ -53,7 +53,7 @@ abstract class PhysicalDeviceQualificationTask : DefaultTask() {
         val storage = runOptionalAdb(selectedSerial, "shell", "df", "-k", "/data")
         val display = runOptionalAdb(selectedSerial, "shell", "dumpsys", "display")
         logger.lifecycle(
-            "physical_benchmark_device serial=$selectedSerial " +
+            "physical_benchmark_device " +
                 "model=${properties["ro.product.model"].orUnknown()} " +
                 "fingerprint=${properties["ro.build.fingerprint"].orUnknown()} " +
                 "api=${properties["ro.build.version.sdk"].orUnknown()} " +
@@ -86,11 +86,11 @@ abstract class PhysicalDeviceQualificationTask : DefaultTask() {
             check(process.waitFor(ADB_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
                 outputFuture.cancel(true)
-                "adb ${args.joinToString(" ")} timed out."
+                "adb ${args.last()} timed out."
             }
             val output = outputFuture.get(OUTPUT_DRAIN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             check(process.exitValue() == 0) {
-                "adb ${args.joinToString(" ")} failed: ${output.trim()}"
+                "adb ${args.last()} failed with exit code ${process.exitValue()}."
             }
             return output
         } finally {

@@ -94,6 +94,32 @@ class MetadataWritePersistenceTest {
     }
 
     @Test
+    fun sameSizeAudioCorruptionWithIntactTagsRestoresOriginalFile() {
+        val song = insertFixtureSong("write-fixture.mp3", id = 704L)
+        val original = copyPersistedToTemp(song).readBytes()
+        var injected = false
+        val editor = AlbumTagEditorService(context, faultInjector = MediaMutationFaultInjector { phase ->
+            if (phase == MediaMutationTransactionPhase.OriginalCommitted && !injected) {
+                injected = true
+                val audioBefore = encodedAudioDigest(song.uri)
+                val bytes = copyPersistedToTemp(song).readBytes()
+                val offset = bytes.size - 512
+                bytes[offset] = (bytes[offset].toInt() xor 1).toByte()
+                resolver.openOutputStream(song.uri, "rwt")!!.use { it.write(bytes) }
+                assertTrue(!audioBefore.contentEquals(encodedAudioDigest(song.uri)))
+                assertEquals("Persisted Track Title", persistedTag(song).getFirst(FieldKey.TITLE))
+            }
+        })
+
+        val result = runBlocking { editor.applyEdits(editRequest(song)) }
+
+        assertTrue(injected)
+        assertTrue(result.editedSongs.isEmpty())
+        assertEquals(TagEditFailureCause.PersistedVerificationFailed, result.failures.single().cause)
+        assertArrayEquals(original, copyPersistedToTemp(song).readBytes())
+    }
+
+    @Test
     fun failedPersistedVerificationRestoresOriginalFileExactly() {
         val song = insertFixtureSong("write-fixture.mp3", id = 703L)
         val original = copyPersistedToTemp(song).readBytes()

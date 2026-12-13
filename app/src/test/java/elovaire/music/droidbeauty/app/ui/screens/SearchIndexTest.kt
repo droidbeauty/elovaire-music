@@ -254,6 +254,16 @@ class SearchIndexTest {
     }
 
     @Test
+    fun scoreMatchKeepsCumulativeExactPrefixAndSubstringBonuses() {
+        val query = NormalizedSearchQuery.from("sun")
+        assertEquals(247, scoreMatch(query, "sun", ""))
+        assertEquals(127, scoreMatch(query, "sunrise", ""))
+        assertEquals(45, scoreMatch(query, "bright sun", ""))
+        assertEquals(35, scoreMatch(query, "mid_sun", ""))
+        assertNull(scoreMatch(query, "moon", ""))
+    }
+
+    @Test
     fun scoreMatchPreservesTitleAcronymsAndWordScores() {
         val title = normalizeSearchText("Northern Signal Memories")
         assertEquals(0, scoreMatch(NormalizedSearchQuery.from("nsm"), title, ""))

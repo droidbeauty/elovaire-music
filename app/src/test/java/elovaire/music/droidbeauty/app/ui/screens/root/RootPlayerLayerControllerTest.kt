@@ -203,14 +203,17 @@ class RootPlayerLayerControllerTest {
         transitionGeneration: Long = 0L,
         setTransitionGeneration: (Long) -> Unit = {},
     ): RootPlayerLayerController {
+        var layer = stateName
+        var snapshot = transitionSnapshot
+        var generation = transitionGeneration
         return RootPlayerLayerController(
-            stateName = stateName,
-            setStateName = setStateName,
-            transitionSnapshot = transitionSnapshot,
-            setTransitionSnapshot = setTransitionSnapshot,
+            stateName = { layer },
+            setStateName = { layer = it; setStateName(it) },
+            readSnapshot = { snapshot },
+            setTransitionSnapshot = { snapshot = it; setTransitionSnapshot(it) },
             currentSongPresent = currentSongPresent,
-            transitionGeneration = transitionGeneration,
-            setTransitionGeneration = setTransitionGeneration,
+            readGeneration = { generation },
+            setTransitionGeneration = { generation = it; setTransitionGeneration(it) },
         )
     }
 }

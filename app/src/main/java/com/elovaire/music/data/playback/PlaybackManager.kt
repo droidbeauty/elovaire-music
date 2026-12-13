@@ -226,8 +226,7 @@ internal class PlaybackManager internal constructor(
         (appContext as? elovaire.music.droidbeauty.app.ElovaireApp)?.integrityCoordinator?.allowsAccess() == true
     private val audioProcessorsProvider = audioProcessorsProvider
     private val hasSignalAlteringEffects = hasSignalAlteringEffects
-    private var appliedUpscalerSettings = upscalerSettingsProvider()
-    private var observedUpscalerSettings = appliedUpscalerSettings
+    private var observedUpscalerSettings = upscalerSettingsProvider()
     private val onRecentPlaybackChanged = onRecentPlaybackChanged
     private var audiobookPlaybackSpeed = audiobookPlaybackSpeedPreferences.value.coerceIn(0.5f, 2.5f)
     @Volatile
@@ -266,8 +265,7 @@ internal class PlaybackManager internal constructor(
     private val audioSinkRecoveryGuard = AudioSinkRecoveryGuard()
     // Player construction is main-thread owned; the factory may invoke the provider again on retry.
     private var upscalerForPlayerBeingCreated: UpscalerAudioProcessor? = null
-    private val playerUpscalers = IdentityHashMap<ExoPlayer, UpscalerAudioProcessor>()
-    @Volatile private var encodedProcessingRequired = false
+    @Volatile private var processingRequirements = AudioProcessingRequirements(false, false, false)
     private val playerFactory = PlaybackPlayerFactory(
         context = appContext,
         dataSourceFactory = dataSourceFactory,
@@ -278,20 +276,17 @@ internal class PlaybackManager internal constructor(
             val selected = if (audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation)) {
                 processors.filterNot { it is UpscalerAudioProcessor }.toTypedArray()
             } else processors
-            selected.filterIsInstance<UpscalerAudioProcessor>().forEach {
-                it.preferFloatOutput = !audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)
-            }
-            upscalerForPlayerBeingCreated = selected.filterIsInstance<UpscalerAudioProcessor>().singleOrNull()
+            val upscalers = selected.filterIsInstance<UpscalerAudioProcessor>()
+            upscalers.forEach { it.preferFloatOutput = !softwareFallbackActive() }
+            upscalerForPlayerBeingCreated = upscalers.singleOrNull()
             selected
         },
         preferredOutputDevice = bitPerfectUsbManager::preferredOutputDevice,
         offloadPolicyProvider = ::currentOffloadPolicy,
         processingRequired = hasSignalAlteringEffects,
-        encodedProcessingRequired = { encodedProcessingRequired },
+        encodedProcessingRequired = { processingRequirements.requiresProcessing },
         repeatAwareStallDetection = true,
-        allowHighResolutionOutput = {
-            !audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)
-        },
+        allowHighResolutionOutput = { !softwareFallbackActive() },
     )
     private val playbackHandler = Handler(Looper.getMainLooper())
     private val audiobookPlaybackSpeedSyncJob = scope.launch {
@@ -336,8 +331,15 @@ internal class PlaybackManager internal constructor(
     private var currentAudioRouteSnapshot: AudioOutputRouteSnapshot
         get() = audioOutputController.currentAudioRouteSnapshot
         set(value) { audioOutputController.currentAudioRouteSnapshot = value }
-    private val playerResourceLeases = IdentityHashMap<ExoPlayer, Closeable>()
-    private val playerStallMonitors = IdentityHashMap<ExoPlayer, RepeatAwarePlaybackStallMonitor>()
+    private class PlayerResources(
+        val lease: Closeable,
+        val monitor: RepeatAwarePlaybackStallMonitor,
+        val upscaler: UpscalerAudioProcessor?,
+        val settings: UpscalerSettings,
+        val softwareFallback: Boolean,
+    )
+
+    private val playerResources = IdentityHashMap<ExoPlayer, PlayerResources>()
     private var player = createPlayer(enableSignalProcessing = true)
     private val playerGenerationGate = PlaybackPlayerGenerationGate<ExoPlayer>()
     private val playerObserverBindings = IdentityHashMap<ExoPlayer, Player.Listener>()
@@ -373,20 +375,17 @@ internal class PlaybackManager internal constructor(
         onFocusChange = ::handleAudioFocusChange,
     )
     private val audioDeviceCallback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            if (released.get()) return
-            if (addedDevices.hasUsbOutputDeviceChange()) {
-                refreshUsbAudioOutputState()
-                scheduleAudioPathReevaluation("audio-device-added", AUDIO_PATH_REEVALUATION_DELAY_MS)
-            }
-            syncFromObservedSystemVolume()
-        }
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) =
+            onDevicesChanged(addedDevices)
 
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) =
+            onDevicesChanged(removedDevices)
+
+        private fun onDevicesChanged(devices: Array<out AudioDeviceInfo>) {
             if (released.get()) return
-            if (removedDevices.hasUsbOutputDeviceChange()) {
-                refreshUsbAudioOutputState()
-                scheduleAudioPathReevaluation("audio-device-removed", AUDIO_PATH_REEVALUATION_DELAY_MS)
+            if (devices.any { runCatching { it.isSink }.getOrDefault(false) }) {
+                refreshAudioOutputState()
+                scheduleAudioPathReevaluation("audio-devices-changed", AUDIO_PATH_REEVALUATION_DELAY_MS)
             }
             syncFromObservedSystemVolume()
         }
@@ -827,7 +826,7 @@ internal class PlaybackManager internal constructor(
 
     init {
         updateSignalProcessingRequirements()
-        refreshUsbAudioOutputState()
+        refreshAudioOutputState()
         applyPreferredAudioDeviceIfNeeded(force = true)
         attachPlayerObservers(player)
         syncFromObservedSystemVolume()
@@ -845,11 +844,11 @@ internal class PlaybackManager internal constructor(
             scheduleStatePublish()
         }
         updateSignalProcessingRequirements()
-        if (!hasActiveQueue() && !shouldReconfigureUpscaler()) {
+        if (!hasActiveQueue() && !needsNewAudioSink()) {
             updateOffloadPreferences()
             return
         }
-        refreshUsbAudioOutputState()
+        refreshAudioOutputState()
         updateOffloadPreferences()
         scheduleAudioPathReevaluation("effects-updated", AUDIO_PATH_REEVALUATION_DELAY_MS)
         player.volume = targetPlayerOutputGain()
@@ -1130,18 +1129,24 @@ internal class PlaybackManager internal constructor(
     }
 
     private fun createPlayer(enableSignalProcessing: Boolean): ExoPlayer {
+        val settings = effectiveUpscalerSettings()
+        val softwareFallback = softwareFallbackActive()
         upscalerForPlayerBeingCreated = null
         return try {
             playerFactory.create(enableSignalProcessing).also { created ->
-                playerResourceLeases[created] = resourceTracker.acquire(BackendResourceKind.ActivePlayer)
-                playerStallMonitors[created] = RepeatAwarePlaybackStallMonitor(
-                    created, playbackHandler, onStalled = { onPlayerStalled(created) },
+                playerResources[created] = PlayerResources(
+                    lease = resourceTracker.acquire(BackendResourceKind.ActivePlayer),
+                    monitor = RepeatAwarePlaybackStallMonitor(
+                        created, playbackHandler, onStalled = { onPlayerStalled(created) },
+                    ),
+                    upscaler = upscalerForPlayerBeingCreated,
+                    settings = settings,
+                    softwareFallback = softwareFallback,
                 )
                 upscalerForPlayerBeingCreated?.let { upscaler ->
-                    playerUpscalers[created] = upscaler
                     upscaler.onEffectiveFactorChanged = { _, generation ->
                         playbackHandler.post {
-                            if (!released.get() && playerUpscalers[player] === upscaler &&
+                            if (!released.get() && playerResources[player]?.upscaler === upscaler &&
                                 upscaler.isConfigurationCurrent(generation)
                             ) {
                                 scheduleStatePublish()
@@ -1156,7 +1161,7 @@ internal class PlaybackManager internal constructor(
     }
 
     private fun onPlayerStalled(target: ExoPlayer) {
-        if (released.get() || !playerStallMonitors.containsKey(target)) return
+        if (released.get() || !playerResources.containsKey(target)) return
         Log.e("PlaybackManager", "Playback stopped making progress")
         if (target !== player) {
             crossfadeController.onPlayerStalled(target)
@@ -1171,23 +1176,20 @@ internal class PlaybackManager internal constructor(
     }
 
     private fun releasePlayer(target: ExoPlayer) {
-        playerStallMonitors.remove(target)?.close()
-        playerUpscalers.remove(target)?.onEffectiveFactorChanged = null
-        playerResourceLeases.remove(target)?.close()
+        val resources = playerResources.remove(target) ?: return
+        resources.upscaler?.onEffectiveFactorChanged = null
+        resources.monitor.close()
+        resources.lease.close()
         runCatching { target.release() }
     }
 
     private fun currentOffloadPolicy(): PlaybackOffloadPolicy {
-        if (audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)) {
+        if (softwareFallbackActive()) {
             return PlaybackOffloadPolicy.Disabled
         }
         val decision = AudioOutputPolicy.decide(
             capabilities = outputCapabilities,
-            requirements = AudioProcessingRequirements(
-                signalAlteringEffectsActive = hasActiveSignalAlteringEffects(),
-                normalizationActive = volumeNormalizationEnabled,
-                crossfadeActive = false,
-            ),
+            requirements = processingRequirements,
             directPathActive = isDirectPlaybackActive,
         )
         return PlaybackOffloadPolicy(enabled = decision.offloadAllowed)
@@ -1474,12 +1476,12 @@ internal class PlaybackManager internal constructor(
             volumeFineGain = userVolume
             updateSignalProcessingRequirements()
             scheduleAudioPathReevaluation("volume-changed")
-            player.volume = effectivePlayerGain()
+            player.volume = targetPlayerOutputGain()
             updateState()
             return
         }
         applyFineGrainedVolume(requestedVolume)
-        player.volume = effectivePlayerGain()
+        player.volume = targetPlayerOutputGain()
         updateState()
     }
 
@@ -1673,14 +1675,11 @@ internal class PlaybackManager internal constructor(
         playbackHandler.postDelayed(audioPathReevaluationRunnable, delayMs.coerceAtLeast(0L))
     }
 
-    private fun refreshUsbAudioOutputState() {
+    private fun refreshAudioOutputState() {
         if (released.get()) return
         runCatching {
-            outputCapabilities = AudioOutputCapabilityReader.read(
-                audioManager = audioManager,
-                attributes = platformPlaybackAudioAttributes,
-            )
             currentAudioRouteSnapshot = resolveAudioRouteSnapshot()
+            outputCapabilities = AudioOutputCapabilityReader.fromRoute(currentAudioRouteSnapshot)
             scheduleStatePublish()
             updateSignalProcessingRequirements()
             bitPerfectUsbManager.refreshConnectedDevices(currentAudioRouteSnapshot)
@@ -1713,15 +1712,22 @@ internal class PlaybackManager internal constructor(
         } else requested
     }
 
-    private fun shouldReconfigureUpscaler(): Boolean {
+    private fun softwareFallbackActive(): Boolean =
+        audioSinkRecoveryGuard.isSoftwareFallbackActive(currentAudioRouteSnapshot.generation)
+
+    private fun needsNewAudioSink(): Boolean {
+        val applied = playerResources[player] ?: return false
+        // Float output is fixed at construction. Clearing a route's fallback flag
+        // alone cannot restore precision on an existing PCM16-only player.
+        if (applied.softwareFallback && !softwareFallbackActive()) return true
         val requested = effectiveUpscalerSettings()
-        return (requested.enabled || appliedUpscalerSettings.enabled) && requested != appliedUpscalerSettings
+        return (requested.enabled || applied.settings.enabled) && requested != applied.settings
     }
 
     private fun maybeRebuildPlayerForAudioPath(reason: String) {
         if (runtimeTransition !is PlaybackRuntimeTransition.Idle) return
         updateOffloadPreferences()
-        if (_state.value.queue.isEmpty() && player.mediaItemCount == 0 && !shouldReconfigureUpscaler()) {
+        if (_state.value.queue.isEmpty() && player.mediaItemCount == 0 && !needsNewAudioSink()) {
             lastAppliedAudioPathDecisionKey = null
             player.volume = targetPlayerOutputGain()
             return
@@ -1742,8 +1748,8 @@ internal class PlaybackManager internal constructor(
                 ?.let { PreferredAudioDeviceKey(it.id, it.type) },
             outputCapabilitySignature = outputCapabilities.routeSignature,
         )
-        if (shouldReconfigureUpscaler()) {
-            switchPlayerAudioPath(false, "upscaler-settings", nextDecisionKey.copy(useDirectPlayback = false))
+        if (needsNewAudioSink()) {
+            switchPlayerAudioPath(false, "audio-sink-settings", nextDecisionKey.copy(useDirectPlayback = false))
             return
         }
         if (nextDecisionKey == lastAppliedAudioPathDecisionKey) {
@@ -1812,7 +1818,6 @@ internal class PlaybackManager internal constructor(
                 player.volume = targetPlayerOutputGain()
                 return false
             }
-            appliedUpscalerSettings = effectiveUpscalerSettings()
             isDirectPlaybackActive = useDirectPlayback
             lastAppliedPreferredDeviceKey = null
             lastAppliedAudioPathDecisionKey = decisionKey
@@ -1960,7 +1965,7 @@ internal class PlaybackManager internal constructor(
         ).copy(
             upscalerUnavailableAfterSinkError = upscalerSettingsProvider().enabled &&
                 audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation),
-            effectiveUpscalerFactor = playerUpscalers[player]?.effectiveFactor.takeIf { currentSong != null },
+            effectiveUpscalerFactor = playerResources[player]?.upscaler?.effectiveFactor.takeIf { currentSong != null },
         )
         if (BuildConfig.DEBUG) {
             assertPlaybackInvariants(updatedState)
@@ -2143,7 +2148,7 @@ internal class PlaybackManager internal constructor(
         }
         cancelPauseFade(resetVolume = false)
         updateSignalProcessingRequirements()
-        refreshUsbAudioOutputState()
+        refreshAudioOutputState()
         scheduleAudioPathReevaluation(
             when (reason) {
                 ResumeFadeReason.Manual -> "resume-playback"
@@ -2737,20 +2742,18 @@ internal class PlaybackManager internal constructor(
         return if (duckedForAudioFocus) gain * DUCK_GAIN else gain
     }
 
-    private fun hasActiveSignalAlteringEffects(): Boolean {
-        return crossfadeEnabled || upscalerSettingsProvider().enabled || hasRequestedSignalChanges(
-            effectsRequested = hasSignalAlteringEffects(),
+    private fun updateSignalProcessingRequirements() {
+        val requirements = requestedAudioProcessing(
+            effectsRequested = upscalerSettingsProvider().enabled || hasSignalAlteringEffects(),
             normalizationRequested = volumeNormalizationEnabled,
             normalizationMetadata = currentSong()?.volumeNormalization,
             softwareGainActive = shouldBypassSystemStreamVolume() && userVolume < 1f,
             playbackParametersActive = player.playbackParameters != PlaybackParameters.DEFAULT,
+            // Both players need software gain before the overlap can begin.
+            crossfadeEnabled = crossfadeEnabled,
         )
-    }
-
-    private fun updateSignalProcessingRequirements() {
-        val active = hasActiveSignalAlteringEffects()
-        encodedProcessingRequired = active
-        bitPerfectUsbManager.updateEffectsActive(active)
+        processingRequirements = requirements
+        bitPerfectUsbManager.updateEffectsActive(requirements.requiresProcessing)
     }
 
     private fun effectiveDspState(
@@ -2827,8 +2830,9 @@ internal class PlaybackManager internal constructor(
         } else {
             effectivePlayerGain(directPlaybackActive = directPlaybackActive)
         }
-        crossfadeController.refresh(player, target)
-        return target
+        return crossfadeController.refreshGains(player, target) { song ->
+            effectivePlayerGain(song, directPlaybackActive)
+        }
     }
 
     private fun currentEffectiveVolumeFraction(): Float {
@@ -3025,12 +3029,6 @@ private fun PlaybackException.isUnsupportedFormatError(): Boolean {
 
 private fun Float.quantizedVolume(): Float {
     return ((coerceIn(0f, 1f) * 100f).roundToInt() / 100f).coerceIn(0f, 1f)
-}
-
-private fun Array<out AudioDeviceInfo>.hasUsbOutputDeviceChange(): Boolean {
-    return any { device ->
-        runCatching { device.isSink && device.type in USB_AUDIO_OUTPUT_DEVICE_TYPES }.getOrDefault(false)
-    }
 }
 
 internal data class PlaybackSnapshot(

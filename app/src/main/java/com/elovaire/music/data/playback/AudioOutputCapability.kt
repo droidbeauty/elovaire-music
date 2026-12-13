@@ -1,11 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playback
 
-import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import android.os.Build
-import android.annotation.SuppressLint
-import androidx.annotation.RequiresApi
 
 internal enum class AudioOutputRouteKind {
     BuiltIn,
@@ -64,60 +60,19 @@ internal data class AudioOutputCapabilitySnapshot(
 }
 
 internal object AudioOutputCapabilityReader {
-    @SuppressLint("NewApi")
-    fun read(
-        audioManager: AudioManager?,
-        attributes: AudioAttributes,
-        sdkInt: Int = Build.VERSION.SDK_INT,
-    ): AudioOutputCapabilitySnapshot {
-        if (audioManager == null) {
-            return AudioOutputCapabilitySnapshot(
-                devices = emptyList(),
-                platformSdk = sdkInt,
-                source = AudioOutputCapabilitySource.Unknown,
-            )
-        }
-        val (rawDevices, source) = if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
-            val routed = runCatching { readRoutedOutputDevices(audioManager, attributes) }
-                .getOrElse {
-                    return AudioOutputCapabilitySnapshot(
-                        devices = emptyList(),
-                        platformSdk = sdkInt,
-                        source = AudioOutputCapabilitySource.Unknown,
-                    )
-                }
-            if (routed.isEmpty()) {
-                return AudioOutputCapabilitySnapshot(
-                    devices = emptyList(),
-                    platformSdk = sdkInt,
-                    source = AudioOutputCapabilitySource.Unknown,
-                )
-            }
-            routed to AudioOutputCapabilitySource.ActiveRoute
-        } else {
-            val available = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() }
-                .getOrElse {
-                    return AudioOutputCapabilitySnapshot(
-                        devices = emptyList(),
-                        platformSdk = sdkInt,
-                        source = AudioOutputCapabilitySource.Unknown,
-                    )
-                }
-            available to AudioOutputCapabilitySource.AvailableDevices
-        }
-        val devices = rawDevices
+    fun fromRoute(route: AudioOutputRouteSnapshot, sdkInt: Int = Build.VERSION.SDK_INT): AudioOutputCapabilitySnapshot {
+        val devices = route.routedDevices
             .filter { runCatching { it.isSink }.getOrDefault(false) }
-            .map(::toCapability)
             .distinctBy { it.id to it.type }
+            .map(::toCapability)
             .sortedWith(compareBy(AudioOutputDeviceCapability::id, AudioOutputDeviceCapability::type))
+        val source = when {
+            devices.isEmpty() -> AudioOutputCapabilitySource.Unknown
+            sdkInt >= Build.VERSION_CODES.TIRAMISU -> AudioOutputCapabilitySource.ActiveRoute
+            else -> AudioOutputCapabilitySource.AvailableDevices
+        }
         return AudioOutputCapabilitySnapshot(devices = devices, platformSdk = sdkInt, source = source)
     }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun readRoutedOutputDevices(
-        audioManager: AudioManager,
-        attributes: AudioAttributes,
-    ): List<AudioDeviceInfo> = audioManager.getAudioDevicesForAttributes(attributes)
 
     private fun toCapability(device: AudioDeviceInfo): AudioOutputDeviceCapability {
         return AudioOutputDeviceCapability(
@@ -136,7 +91,10 @@ internal data class AudioProcessingRequirements(
     val signalAlteringEffectsActive: Boolean,
     val normalizationActive: Boolean,
     val crossfadeActive: Boolean,
-)
+) {
+    val requiresProcessing: Boolean
+        get() = signalAlteringEffectsActive || normalizationActive || crossfadeActive
+}
 
 internal data class AudioOutputPolicyDecision(
     val signalProcessingRequired: Boolean,
@@ -149,9 +107,7 @@ internal object AudioOutputPolicy {
         requirements: AudioProcessingRequirements,
         directPathActive: Boolean,
     ): AudioOutputPolicyDecision {
-        val processingRequired = requirements.signalAlteringEffectsActive ||
-            requirements.normalizationActive ||
-            requirements.crossfadeActive
+        val processingRequired = requirements.requiresProcessing
         return AudioOutputPolicyDecision(
             signalProcessingRequired = processingRequired || !directPathActive,
             // A failed/unknown route query must not be treated as a known safe route. Staying

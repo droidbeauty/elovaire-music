@@ -211,6 +211,8 @@ class PlayerTransitionInstrumentedTest {
             composeRule.mainClock.advanceTimeByFrame()
             composeRule.mainClock.advanceTimeByFrame()
             val initial = composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("playback_progress_slider", useUnmergedTree = true).assertExists()
             composeRule.mainClock.advanceTimeBy(600)
             val expanded = composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot()
             assertTrue("First entry should expand from the compact player", initial.right - initial.left < expanded.right - expanded.left)
@@ -320,6 +322,7 @@ class PlayerTransitionInstrumentedTest {
         composeRule.onNodeWithContentDescription("Minimize").performClick()
         composeRule.mainClock.advanceTimeBy(600)
         composeRule.runOnIdle { assertEquals(1, dismissals()) }
+        composeRule.onNodeWithTag("playback_progress_slider", useUnmergedTree = true).assertDoesNotExist()
         composeRule.runOnIdle { visible.value = true; generation.longValue++ }
         composeRule.mainClock.advanceTimeBy(600)
         composeRule.onNodeWithContentDescription("Minimize").performClick()

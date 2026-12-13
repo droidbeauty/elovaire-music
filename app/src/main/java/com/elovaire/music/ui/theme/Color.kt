@@ -6,10 +6,10 @@ import androidx.compose.ui.graphics.Color
 val Night = Color(0xFF000000)
 
 // Shared card/module background in dark mode.
-val Carbon = Color(0xFF101010)
+val Carbon = Color(0xFF0A0A0A)
 
 // Secondary dark surface for chips, controls, and layered UI.
-val Graphite = Color(0xFF181818)
+val Graphite = Color(0xFF111111)
 
 // Main background for light mode screens.
 val Cloud = Color(0xFFFFFFFF)

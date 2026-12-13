@@ -285,17 +285,21 @@ internal class MediaFileMutationRunner(
         expected: File,
     ) {
         faultInjector.checkpoint(MediaMutationTransactionPhase.PersistedVerification)
-        check(originalMatchesBackup(uri, expected)) { "The restored song does not match the backup." }
+        check(originalMatchesBackup(uri, expected)) { "The saved song does not match the expected file." }
     }
 
     fun originalMatchesBackup(uri: Uri, expected: File): Boolean {
+        val expectedSize = expected.length()
         val actualDigest = if (NetworkResourceUri.isNetworkUri(uri)) {
-            networkRead(uri).use { sha256(it.input) }
+            networkRead(uri).use { handle ->
+                if (handle.length != null && handle.length != expectedSize) return false
+                sha256(handle.input, expectedSize) ?: return false
+            }
         } else {
-            contentResolver.openInputStream(uri)?.use(::sha256)
-                ?: error("Unable to verify the restored song.")
+            contentResolver.openInputStream(uri)?.use { sha256(it, expectedSize) ?: return false }
+                ?: error("Unable to verify the saved song.")
         }
-        val expectedDigest = expected.inputStream().use(::sha256)
+        val expectedDigest = expected.inputStream().use { sha256(it, expectedSize) ?: return false }
         return actualDigest.contentEquals(expectedDigest)
     }
 
@@ -315,15 +319,19 @@ internal class MediaFileMutationRunner(
         return registry.openBlocking(sourceId, path, 0L, -1L, NetworkReadPurpose.Metadata)
     }
 
-    private fun sha256(input: InputStream): ByteArray {
+    private fun sha256(input: InputStream, expectedSize: Long): ByteArray? {
+        var remaining = expectedSize
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(COMPARE_BUFFER_SIZE)
         while (true) {
+            if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException("Song verification interrupted")
             val count = input.readWithProgress(buffer)
             if (count < 0) break
-            if (count > 0) digest.update(buffer, 0, count)
+            remaining -= count
+            if (remaining < 0L) return null
+            digest.update(buffer, 0, count)
         }
-        return digest.digest()
+        return if (remaining == 0L) digest.digest() else null
     }
 
     private companion object {

@@ -72,7 +72,7 @@ class TrimmedHighResolutionBoundaryInstrumentedTest {
                 val renderers = object : DefaultRenderersFactory(context) {
                     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink {
                         val stock = DefaultAudioSink.Builder(context).setEnableFloatOutput(true).setAudioProcessors(arrayOf(capture)).build()
-                        val switching = PrecisionSwitchingAudioSink(stock, { false }, { true })
+                        val switching = PrecisionSwitchingAudioSink(stock, { true }, { true })
                         return object : ForwardingAudioSink(switching) {
                             override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
                                 // WAV has no encoder trim metadata; inject it at the renderer boundary.
@@ -98,14 +98,7 @@ class TrimmedHighResolutionBoundaryInstrumentedTest {
             assertNull(failure.get())
             assertEquals(C.ENCODING_PCM_24BIT, inputEncoding.get())
             val first = expected.array().copyOfRange(2 * 4, (frames - 3) * 4)
-            val second = expected.array().copyOfRange(2 * 4, (frames - 3) * 4)
-            val expectedPrefix = first + second
-            val actual = captured.toByteArray()
-            // Media3 may drain the final item's padding at end of stream; only the
-            // inter-item boundary is required to discard it before the next item.
-            assertTrue(actual.size in expectedPrefix.size..expectedPrefix.size + 3 * 4)
-            assertTrue(actual.size % 4 == 0)
-            assertArrayEquals(expectedPrefix, actual.copyOf(expectedPrefix.size))
+            assertArrayEquals(first + first, captured.toByteArray())
         } finally {
             instrumentation.runOnMainSync { player?.release() }
             file.delete()

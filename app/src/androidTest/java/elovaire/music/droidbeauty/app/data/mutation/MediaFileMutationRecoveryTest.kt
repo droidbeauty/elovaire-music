@@ -99,7 +99,7 @@ class MediaFileMutationRecoveryTest {
                 transaction.execute(
                     song, operation(song),
                     mutateWorkingCopy = { it.appendBytes(byteArrayOf(1, 2, 3)) },
-                    verifyWorkingCopy = {}, verifyPersistedCopy = {},
+                    verifyWorkingCopy = {},
                 )
             }
         }
@@ -168,7 +168,7 @@ class MediaFileMutationRecoveryTest {
         val result = VerifiedMediaFileMutationTransaction(runner, journal, NoOpMediaMutationFaultInjector).execute(
             song, operation(song),
             mutateWorkingCopy = { it.appendBytes(byteArrayOf(1, 2, 3)) },
-            verifyWorkingCopy = {}, verifyPersistedCopy = {},
+            verifyWorkingCopy = {},
         )
         assertTrue(result is VerifiedMediaFileMutationResult.Success)
         val id = (result as VerifiedMediaFileMutationResult.Success).mutationId!!
@@ -190,7 +190,7 @@ class MediaFileMutationRecoveryTest {
 
         val result = VerifiedMediaFileMutationTransaction(runner, journal, NoOpMediaMutationFaultInjector).execute(
             song, operation(song), mutationId = id,
-            mutateWorkingCopy = {}, verifyWorkingCopy = {}, verifyPersistedCopy = {},
+            mutateWorkingCopy = {}, verifyWorkingCopy = {},
         )
 
         assertTrue(result is VerifiedMediaFileMutationResult.Failure)
@@ -236,7 +236,7 @@ class MediaFileMutationRecoveryTest {
         val result = VerifiedMediaFileMutationTransaction(
             MediaFileMutationRunner(context, "media-recovery-test", faults), journal(), faults,
         ).execute(
-            song, operation(song), mutateWorkingCopy = {}, verifyWorkingCopy = {}, verifyPersistedCopy = {},
+            song, operation(song), mutateWorkingCopy = {}, verifyWorkingCopy = {},
         )
         assertTrue(result is VerifiedMediaFileMutationResult.Failure)
         assertFalse((result as VerifiedMediaFileMutationResult.Failure).rollbackFailed)
@@ -286,7 +286,7 @@ class MediaFileMutationRecoveryTest {
         val result = VerifiedMediaFileMutationTransaction(runner, journal, NoOpMediaMutationFaultInjector).execute(
             song, operation(song), mutationId = id,
             mutateWorkingCopy = { assertArrayEquals(original, it.readBytes()) },
-            verifyWorkingCopy = {}, verifyPersistedCopy = {},
+            verifyWorkingCopy = {},
         )
         assertTrue(result is VerifiedMediaFileMutationResult.Success)
         assertArrayEquals(original, read(song.uri))

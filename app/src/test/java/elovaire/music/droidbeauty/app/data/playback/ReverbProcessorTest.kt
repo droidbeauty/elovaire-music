@@ -2,10 +2,32 @@ package elovaire.music.droidbeauty.app.data.playback
 
 import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
 import kotlin.math.abs
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReverbProcessorTest {
+    @Test
+    fun newStreamStartsWithFreshFeedbackAndDamping() {
+        fun render(processor: ReverbProcessor): FloatArray {
+            processor.configure(44_100, 1)
+            processor.setConfig(ReverbConfig(enabled = true, profile = ReverbProfile.Dry, decayMs = 50))
+            val frame = FloatArray(1)
+            return FloatArray(9_000) { index ->
+                frame[0] = if (index % 173 == 0) 0.3f else 0f
+                processor.processFrame(frame, 1)
+                frame[0]
+            }
+        }
+
+        val reused = ReverbProcessor()
+        reused.configure(96_000, 2)
+        reused.setConfig(ReverbConfig(enabled = true, profile = ReverbProfile.Wet, decayMs = 500))
+        val silence = FloatArray(2)
+        repeat(48_000) { reused.processFrame(silence, 2) }
+        assertArrayEquals(render(ReverbProcessor()), render(reused), 0f)
+    }
+
     @Test
     fun silentDecayDoesNotRetainSubnormalDelayState() {
         for (channels in listOf(1, 2)) {

@@ -11,20 +11,18 @@ internal data class EffectiveDspState(
     val configurationKey: String,
 )
 
-internal fun hasRequestedSignalChanges(
+internal fun requestedAudioProcessing(
     effectsRequested: Boolean,
     normalizationRequested: Boolean,
     normalizationMetadata: VolumeNormalizationMetadata?,
     softwareGainActive: Boolean = false,
     playbackParametersActive: Boolean = false,
-): Boolean = resolveEffectiveDspState(
-    effectsRequested = effectsRequested,
-    normalizationRequested = normalizationRequested,
-    normalizationMetadata = normalizationMetadata,
-    directPlaybackActive = false,
-    softwareGainAllowed = true,
-    baseGain = 1f,
-).altersSignal || softwareGainActive || playbackParametersActive
+    crossfadeEnabled: Boolean = false,
+): AudioProcessingRequirements = AudioProcessingRequirements(
+    signalAlteringEffectsActive = effectsRequested || softwareGainActive || playbackParametersActive,
+    normalizationActive = VolumeNormalizationPolicy.isSignalAltering(normalizationMetadata, normalizationRequested),
+    crossfadeActive = crossfadeEnabled,
+)
 
 internal fun resolveEffectiveDspState(
     effectsRequested: Boolean,

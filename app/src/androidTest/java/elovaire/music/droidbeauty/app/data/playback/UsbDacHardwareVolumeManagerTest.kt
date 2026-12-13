@@ -18,6 +18,21 @@ import kotlinx.coroutines.cancel
 @RunWith(AndroidJUnit4::class)
 class UsbDacHardwareVolumeManagerTest {
     @Test
+    fun capabilitiesFollowOnlyTheSuppliedRouteIncludingRouteLoss() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val audio = context.getSystemService(AudioManager::class.java)
+        val output = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).first { it.isSink }
+        val route = AudioOutputRouteSnapshot(1L, listOf(output, output), null, emptyList())
+        val active = AudioOutputCapabilityReader.fromRoute(route, 33)
+        assertEquals(AudioOutputCapabilitySource.ActiveRoute, active.source)
+        assertEquals(output.id, active.devices.single().id)
+        assertEquals(AudioOutputCapabilitySource.AvailableDevices, AudioOutputCapabilityReader.fromRoute(route, 32).source)
+        val lost = AudioOutputCapabilityReader.fromRoute(route.copy(generation = 2L, routedDevices = emptyList()))
+        assertTrue(lost.devices.isEmpty())
+        assertEquals(AudioOutputCapabilitySource.Unknown, lost.source)
+    }
+
+    @Test
     fun usbSliderAndSystemVolumeStayInSync() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -57,9 +72,9 @@ class UsbDacHardwareVolumeManagerTest {
 
     @Test
     fun normalizationPreventsDirectModeWhenItChangesTheSignal() {
-        assertTrue(hasRequestedSignalChanges(false, true,
-            elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata(trackGainDb = -6f)))
-        assertFalse(hasRequestedSignalChanges(false, false, null))
+        assertTrue(requestedAudioProcessing(false, true,
+            elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata(trackGainDb = -6f)).requiresProcessing)
+        assertFalse(requestedAudioProcessing(false, false, null).requiresProcessing)
     }
 
     @Test

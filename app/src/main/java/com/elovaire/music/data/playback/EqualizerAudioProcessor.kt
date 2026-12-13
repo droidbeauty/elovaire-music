@@ -14,6 +14,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
+import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
+import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
 
 private const val COEFFICIENT_UPDATE_STRIDE_FRAMES = 256
 
@@ -406,14 +408,34 @@ internal class EqualizerAudioProcessor(
 ) : BaseAudioProcessor() {
     private val safeConfig = config.sanitized()
     private val safeBassConfig = safeConfig.bassConfig.sanitized()
-    @Volatile
-    private var currentSettings: EqSettings = EqSettings()
-    @Volatile
-    var isSettledForBypass: Boolean = true
-        private set
+    private class EffectiveSettings(val settings: EqSettings) {
+        val active = EqValuePolicy.hasSignalAlteringEffects(settings)
+    }
+
+    private class Request(val settings: EqSettings) {
+        // Resolve eligibility before the sink decides whether to copy PCM.
+        private val stereo = EffectiveSettings(settings)
+        private val mono = if (settings.spaciousness == 0f) stereo else {
+            EffectiveSettings(settings.copy(spaciousness = 0f, spaciousnessMode = SpaciousnessMode.Off))
+        }
+        private val surround = if (settings.reverbDurationMs == 0) mono else {
+            EffectiveSettings(mono.settings.copy(reverbDurationMs = 0, reverbProfile = ReverbProfile.Dry))
+        }
+
+        fun forChannels(count: Int) = when {
+            count == 1 -> mono
+            count > 2 -> surround
+            else -> stereo
+        }
+    }
+
+    @Volatile private var request = Request(EqSettings())
+    @Volatile private var settled = true
+    val isSettledForBypass: Boolean get() = settled && !request.forChannels(inputAudioFormat.channelCount).active
     private var settingsHaveSignalAlteringEffects = false
 
     private var manualPreampDb = 0f
+    private var targetPreampDb = 0f
     private var appliedSettings: EqSettings? = null
 
     private var channelCount = 0
@@ -492,6 +514,11 @@ internal class EqualizerAudioProcessor(
     private var coefficientApplications = 0L
 
     fun updateSettings(settings: EqSettings) {
+        val spaciousness = if (settings.spaciousnessMode == SpaciousnessMode.Off) {
+            0f
+        } else EqValuePolicy.clampPositiveMacro(settings.spaciousness)
+        val duration = normalizeReverbDurationMs(settings.reverbDurationMs)
+        val harmonic = if (settings.harmonicEnabled) EqValuePolicy.clampPositiveMacro(settings.harmonicAmount) else 0f
         val normalized = settings.copy(
             bands = List(EqualizerDspModel.BAND_COUNT) { index ->
                 settings.bands.getOrElse(index) { 0f }.coerceIn(-1f, 1f)
@@ -499,16 +526,14 @@ internal class EqualizerAudioProcessor(
             bass = settings.bass.coerceIn(-1f, 1f),
             midrange = settings.midrange.coerceIn(-1f, 1f),
             treble = settings.treble.coerceIn(-1f, 1f),
-            spaciousness = settings.spaciousness.coerceIn(-1f, 1f),
-            spaciousnessMode = settings.spaciousnessMode,
-            reverbDurationMs = normalizeReverbDurationMs(settings.reverbDurationMs),
-            reverbProfile = settings.reverbProfile,
-            harmonicAmount = settings.harmonicAmount.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
+            spaciousness = spaciousness,
+            spaciousnessMode = if (spaciousness > 0f) settings.spaciousnessMode else SpaciousnessMode.Off,
+            reverbDurationMs = duration,
+            reverbProfile = if (duration > 0) settings.reverbProfile else ReverbProfile.Dry,
+            harmonicEnabled = harmonic > 0f,
+            harmonicAmount = harmonic,
         )
-        if (normalized != currentSettings) {
-            isSettledForBypass = false
-            currentSettings = normalized
-        }
+        if (normalized != request.settings) request = Request(normalized)
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -541,7 +566,7 @@ internal class EqualizerAudioProcessor(
         check(completeBytes <= Int.MAX_VALUE) { "PCM input buffer is too large" }
         val outputBuffer = replaceOutputBuffer(completeBytes.toInt())
         val bypass = canBypassProcessing()
-        isSettledForBypass = bypass
+        settled = bypass
         if (bypass) controlFramesRemaining = 0
 
         if (partialFrame.position() > 0) {
@@ -603,7 +628,8 @@ internal class EqualizerAudioProcessor(
                     scratchWetFrame[channelIndex] = mixed
                     peak = max(peak, abs(mixed))
                 }
-                val frameGain = safetyLimiterGain(peak)
+                // Once the wet path fades out, dry peaks must not keep the limiter engaged.
+                val frameGain = safetyLimiterGain(if (currentWetMix == 0f && targetWetMix == 0f) 0f else peak)
                 for (channelIndex in 0 until channelCount) {
                     val mixed = scratchWetFrame[channelIndex]
                     val limited = mixed * frameGain
@@ -636,13 +662,15 @@ internal class EqualizerAudioProcessor(
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        resetProcessingState()
-        isSettledForBypass = !EqValuePolicy.hasSignalAlteringEffects(currentSettings)
+        // A neutral stream may never need the filters or delay lines.
+        configInitialized = false
+        partialFrame.clear()
+        settled = true
     }
 
     override fun onReset() {
         resetRuntimeStates()
-        isSettledForBypass = !EqValuePolicy.hasSignalAlteringEffects(currentSettings)
+        settled = true
         configInitialized = false
         channelCount = 0
         sampleRateHz = 48_000
@@ -702,6 +730,8 @@ internal class EqualizerAudioProcessor(
     }
 
     private fun resetRuntimeStates() {
+        manualPreampDb = 0f
+        targetPreampDb = 0f
         currentWetMix = 0f
         targetWetMix = 0f
         currentBassShelfDb = 0f
@@ -749,16 +779,15 @@ internal class EqualizerAudioProcessor(
     }
 
     private fun updateTargets() {
-        val requestedSettings = currentSettings
-        if (requestedSettings === appliedSettings) return
-        // Stereo scene effects must not alter the front pair of an authored surround mix.
-        val settingsSnapshot = if (channelCount > 2) {
-            requestedSettings.copy(spaciousness = 0f, reverbDurationMs = 0)
-        } else {
-            requestedSettings
+        val current = request.forChannels(channelCount)
+        val settingsSnapshot = current.settings
+        if (settingsSnapshot === appliedSettings) return
+        if (settingsSnapshot == appliedSettings) {
+            appliedSettings = settingsSnapshot
+            return
         }
-        manualPreampDb = settingsSnapshot.preampDb.coerceIn(safeConfig.minPreampDb, safeConfig.maxPreampDb)
-        settingsHaveSignalAlteringEffects = EqValuePolicy.hasSignalAlteringEffects(settingsSnapshot)
+        targetPreampDb = settingsSnapshot.preampDb.coerceIn(safeConfig.minPreampDb, safeConfig.maxPreampDb)
+        settingsHaveSignalAlteringEffects = current.active
         harmonicEnhancer.setAmount(if (settingsSnapshot.harmonicEnabled) settingsSnapshot.harmonicAmount else 0f)
         val flat = EqualizerDspModel.isFlat(settingsSnapshot)
         targetWetMix = if (flat) 0f else 1f
@@ -832,11 +861,12 @@ internal class EqualizerAudioProcessor(
             config = safeConfig,
         )
         coefficientUpdatePending = true
-        appliedSettings = requestedSettings
+        appliedSettings = settingsSnapshot
     }
 
     private fun canBypassProcessing(): Boolean {
         return !settingsHaveSignalAlteringEffects &&
+            limiterGain == 1f &&
             abs(manualPreampDb) <= 0.0001f &&
             abs(currentWetMix) <= 0.0001f &&
             abs(targetWetMix) <= 0.0001f &&
@@ -858,24 +888,27 @@ internal class EqualizerAudioProcessor(
     }
 
     private fun stepTowardsTargets() {
+        manualPreampDb = smooth(manualPreampDb, targetPreampDb, smoothingAlpha)
         currentWetMix = smooth(currentWetMix, targetWetMix, smoothingAlpha)
         currentBassShelfDb = smooth(currentBassShelfDb, targetBassShelfDb, smoothingAlpha)
         currentBassBodyDb = smooth(currentBassBodyDb, targetBassBodyDb, smoothingAlpha)
         currentBassAccentDb = smooth(currentBassAccentDb, targetBassAccentDb, smoothingAlpha)
         currentBassTrimDb = smooth(currentBassTrimDb, targetBassTrimDb, smoothingAlpha)
         currentBassPregainDb = smooth(currentBassPregainDb, targetBassPregainDb, smoothingAlpha)
+        val detectorWasActive = currentBassAmount > 0.0005f
         currentBassAmount = smooth(currentBassAmount, targetBassAmount, smoothingAlpha)
-        val averageBassEnvelope = if (bassEnergyEnvelope.isNotEmpty()) {
-            bassEnergyEnvelope.sum() / bassEnergyEnvelope.size.toFloat()
-        } else {
-            0f
+        if (currentBassAmount > 0.0005f) {
+            val reduction = HighQualityBassProcessorModel.dynamicReductionDbForSanitizedConfig(
+                lowBandEnvelope = bassEnergyEnvelope.sum() / bassEnergyEnvelope.size,
+                amountNormalized = currentBassAmount,
+                safeConfig = safeBassConfig,
+            )
+            currentBassDynamicReductionDb = smooth(currentBassDynamicReductionDb, reduction, smoothingAlpha * 0.55f)
+        } else if (detectorWasActive) {
+            bassEnergyEnvelope.fill(0f)
+            bassDetectorFilters.forEach(BiquadFilterState::reset)
+            currentBassDynamicReductionDb = 0f
         }
-        val targetDynamicReductionDb = HighQualityBassProcessorModel.dynamicReductionDbForSanitizedConfig(
-            lowBandEnvelope = averageBassEnvelope,
-            amountNormalized = currentBassAmount,
-            safeConfig = safeBassConfig,
-        )
-        currentBassDynamicReductionDb = smooth(currentBassDynamicReductionDb, targetDynamicReductionDb, smoothingAlpha * 0.55f)
         currentMidrangeDb = smooth(currentMidrangeDb, targetMidrangeDb, smoothingAlpha)
         currentTrebleDb = smooth(currentTrebleDb, targetTrebleDb, smoothingAlpha)
         currentAutoHeadroomDb = smooth(currentAutoHeadroomDb, targetAutoHeadroomDb, smoothingAlpha)
@@ -998,6 +1031,7 @@ internal class EqualizerAudioProcessor(
         }
         // Positive bass uses a signal-dependent envelope. Keep its original control cadence.
         controlsSettled = currentWetMix == targetWetMix && currentAutoHeadroomDb == targetAutoHeadroomDb &&
+            manualPreampDb == targetPreampDb &&
             currentBassPregainDb == targetBassPregainDb && currentBassAmount == 0f && targetBassAmount == 0f &&
             currentBassDynamicReductionDb == 0f && currentBassShelfDb == targetBassShelfDb &&
             currentBassBodyDb == targetBassBodyDb && currentBassAccentDb == targetBassAccentDb &&
@@ -1125,7 +1159,9 @@ internal class EqualizerAudioProcessor(
         limiterGain = if (targetGain < limiterGain) {
             limiterGain + ((targetGain - limiterGain) * attack)
         } else {
-            limiterGain + ((targetGain - limiterGain) * limiterReleaseAlpha)
+            val released = limiterGain + ((targetGain - limiterGain) * limiterReleaseAlpha)
+            // At high sample rates the last release step can round back to the same float.
+            if (released == limiterGain) targetGain else released
         }.coerceIn(0f, 1f)
         // Link channels to the frame peak so their relative levels do not depend on channel order.
         return min(limiterGain, targetGain)

@@ -227,6 +227,7 @@ private fun StandaloneNowPlayingDock(
                 )
                 NowPlayingBar(
                     song = song,
+                    artwork = artworkBitmap,
                     fallbackSurface = fallbackSurface.takeIf { artworkBitmap == null },
                     isPlaying = isPlaying,
                     progressState = rememberDockProgress(viewModel, song.id),
@@ -514,6 +515,7 @@ private fun CompactNowPlayingBar(
 @Composable
 private fun NowPlayingBar(
     song: Song,
+    artwork: ImageBitmap?,
     fallbackSurface: Color?,
     isPlaying: Boolean,
     progressState: FloatState,
@@ -525,7 +527,6 @@ private fun NowPlayingBar(
 ) {
     val motionSpecs = rememberMotionSpecs()
     val songTitle = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current)
-    val artwork = rememberArtworkBitmap(song.artUri, size = 192)
     val barGradient = rememberArtworkGradient(song.artUri).value
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val controlBaseTint = if (darkTheme) {
@@ -639,7 +640,7 @@ private fun NowPlayingBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
-                        targetState = PlayerArtworkFrame(song.id, artwork.value),
+                        targetState = PlayerArtworkFrame(song.id, artwork),
                         contentKey = { it.songId },
                         transitionSpec = {
                             (

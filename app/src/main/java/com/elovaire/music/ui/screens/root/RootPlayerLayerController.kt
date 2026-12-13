@@ -11,24 +11,20 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 
 internal class RootPlayerLayerController(
-    stateName: String,
+    private val stateName: () -> String,
     private val setStateName: (String) -> Unit,
-    transitionSnapshot: NowPlayingTransitionSnapshot?,
+    private val readSnapshot: () -> NowPlayingTransitionSnapshot?,
     private val setTransitionSnapshot: (NowPlayingTransitionSnapshot?) -> Unit,
     val currentSongPresent: Boolean,
-    transitionGeneration: Long = 0L,
-    private val setTransitionGeneration: (Long) -> Unit = {},
+    private val readGeneration: () -> Long,
+    private val setTransitionGeneration: (Long) -> Unit,
 ) {
-    private var currentState: PlayerLayerState = stateName.toPlayerLayerStateOrDefault()
-    private var currentTransitionGeneration: Long = transitionGeneration
-    private var currentTransitionSnapshot: NowPlayingTransitionSnapshot? = transitionSnapshot
-
     val state: PlayerLayerState
-        get() = currentState
+        get() = stateName().toPlayerLayerStateOrDefault()
     val transitionSnapshot: NowPlayingTransitionSnapshot?
-        get() = currentTransitionSnapshot
+        get() = readSnapshot()
     val transitionGeneration: Long
-        get() = currentTransitionGeneration
+        get() = readGeneration()
 
     fun requestOpen(snapshot: NowPlayingTransitionSnapshot?) {
         if (!currentSongPresent || state == PlayerLayerState.Expanded) {
@@ -36,7 +32,7 @@ internal class RootPlayerLayerController(
         }
         advanceTransitionGeneration()
         updateState(PlayerLayerState.Expanded)
-        updateTransitionSnapshot(snapshot)
+        setTransitionSnapshot(snapshot)
     }
 
     fun hide(returnToCompact: Boolean) {
@@ -52,13 +48,13 @@ internal class RootPlayerLayerController(
                 advanceTransitionGeneration()
             }
             updateState(PlayerLayerState.Compact)
-            updateTransitionSnapshot(null)
+            setTransitionSnapshot(null)
         }
     }
 
     fun clearTransitionSnapshot(expectedGeneration: Long = transitionGeneration) {
         if (expectedGeneration == transitionGeneration) {
-            updateTransitionSnapshot(null)
+            setTransitionSnapshot(null)
         }
     }
 
@@ -69,18 +65,11 @@ internal class RootPlayerLayerController(
     }
 
     private fun advanceTransitionGeneration() {
-        currentTransitionGeneration += 1L
-        setTransitionGeneration(currentTransitionGeneration)
+        setTransitionGeneration(transitionGeneration + 1L)
     }
 
     private fun updateState(nextState: PlayerLayerState) {
-        currentState = nextState
         setStateName(nextState.name)
-    }
-
-    private fun updateTransitionSnapshot(nextSnapshot: NowPlayingTransitionSnapshot?) {
-        currentTransitionSnapshot = nextSnapshot
-        setTransitionSnapshot(nextSnapshot)
     }
 }
 
@@ -98,19 +87,17 @@ internal fun rememberRootPlayerLayerController(
     var transitionSnapshot by remember { mutableStateOf<NowPlayingTransitionSnapshot?>(null) }
     var stateName by rememberSaveable(stateSaver = PlayerLayerSaver) { mutableStateOf(PlayerLayerState.Compact.name) }
     var transitionGeneration by rememberSaveable { mutableLongStateOf(0L) }
-    val controller = RootPlayerLayerController(
-        stateName = stateName,
-        setStateName = { stateName = it },
-        transitionSnapshot = transitionSnapshot,
-        setTransitionSnapshot = { transitionSnapshot = it },
-        currentSongPresent = currentSongPresent,
-        transitionGeneration = transitionGeneration,
-        setTransitionGeneration = { transitionGeneration = it },
-    )
-    LaunchedEffect(controller.state.name) {
-        if (stateName != controller.state.name) {
-            stateName = controller.state.name
-        }
+    // Defer snapshot reads to the layers that display the player and dock.
+    val controller = remember(currentSongPresent) {
+        RootPlayerLayerController(
+            stateName = { stateName },
+            setStateName = { stateName = it },
+            readSnapshot = { transitionSnapshot },
+            setTransitionSnapshot = { transitionSnapshot = it },
+            currentSongPresent = currentSongPresent,
+            readGeneration = { transitionGeneration },
+            setTransitionGeneration = { transitionGeneration = it },
+        )
     }
     LaunchedEffect(currentSongId) {
         controller.resetIfSongMissing(currentSongId != null)

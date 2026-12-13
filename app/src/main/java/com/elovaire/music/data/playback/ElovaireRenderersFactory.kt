@@ -26,9 +26,16 @@ internal class ElovaireRenderersFactory(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParameters: Boolean,
+    ): AudioSink = createSink(DefaultAudioSink.Builder(context), enableFloatOutput, enableAudioOutputPlaybackParameters)
+
+    internal fun createSink(
+        builder: DefaultAudioSink.Builder,
+        enableFloatOutput: Boolean,
+        enableAudioOutputPlaybackParameters: Boolean,
     ): AudioSink {
-        val sink = DefaultAudioSink.Builder(context)
-            .setAudioProcessorChain(FloatCompatibleAudioProcessorChain(audioProcessors))
+        val chain = FloatCompatibleAudioProcessorChain(audioProcessors)
+        val sink = builder
+            .setAudioProcessorChain(chain)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(
                 enableAudioOutputPlaybackParameters && audioProcessors.isNotEmpty(),
@@ -36,6 +43,7 @@ internal class ElovaireRenderersFactory(
             .build()
         return PrecisionSwitchingAudioSink(
             sink = sink,
+            processorChain = chain,
             processingRequired = processingRequired,
             encodedProcessingRequired = encodedProcessingRequired,
             floatOutputEnabled = enableFloatOutput,
