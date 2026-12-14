@@ -238,18 +238,18 @@ fun rememberArtworkBitmap(
     val resourceTracker = LocalBackendResourceTracker.current
     val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val normalizedSize = normalizeArtworkRequestSize(size)
-    val requestKey = artworkRequestKey(
-        uri = uri,
-        targetPx = normalizedSize,
-        purpose = artworkPurposeForSize(normalizedSize),
-    )
-    val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
-    val cachedImage = if (serverArtwork) null else requestKey?.let { ArtworkBitmapCache[it.cacheKey]?.asImageBitmap() }
-    val fallbackImage = if (!serverArtwork && cachedImage == null) requestKey?.let {
-        ArtworkBitmapCache.bestForUri(it.uri, it.targetPx, it.purpose)?.asImageBitmap()
-    } else null
+    val requestKey = remember(uri, normalizedSize) {
+        artworkRequestKey(uri, normalizedSize, artworkPurposeForSize(normalizedSize))
+    }
+    val serverArtwork = remember(uri) { uri?.let(ServerArtworkUri::isServerArtwork) == true }
+    // Only the initial frame and a restarted load need a synchronous fallback.
+    val initialImage = remember(requestKey, resourceTracker, invalidationRevision) {
+        if (serverArtwork || requestKey == null) null else {
+            ArtworkBitmapCache.bestForUri(requestKey.uri, requestKey.targetPx, requestKey.purpose)?.asImageBitmap()
+        }
+    }
     return produceState<ImageBitmap?>(
-        initialValue = cachedImage ?: fallbackImage,
+        initialValue = initialImage,
         key1 = requestKey,
         key2 = resourceTracker,
         key3 = invalidationRevision,
@@ -263,7 +263,7 @@ fun rememberArtworkBitmap(
             value = cached.asImageBitmap()
             return@produceState
         }
-        value = fallbackImage
+        value = initialImage
         val loaded = withContext(Dispatchers.IO) {
             loadArtworkBitmapAwaitingAdmission(context, requestKey, resourceTracker)?.also { bitmap ->
                 bitmap.prepareToDraw()

@@ -23,6 +23,14 @@ internal data class SearchResults(
 
 private const val SONG_PREVIEW_LIMIT = 20
 
+private val rankedArtistComparator = compareByDescending<RankedResult<SearchableArtist>> { it.score }
+    .thenByDescending { it.value.songCount }
+    .thenBy { it.value.normalizedName }
+
+private val rankedAudiobookComparator = compareByDescending<RankedResult<SearchableAudiobook>> { it.score }
+    .thenBy { it.value.normalizedTitle }
+    .thenBy { it.value.normalizedAuthor }
+
 internal fun buildSearchResults(
     query: NormalizedSearchQuery,
     sortMode: SearchSortMode,
@@ -61,10 +69,7 @@ internal fun buildSearchResults(
     val matchingAlbums = topRankedMatches(
         items = index.albums,
         limit = 12,
-        rankedComparator = compareByDescending<RankedResult<SearchableAlbum>> { it.score }
-            .thenBy { it.value.normalizedArtist }
-            .thenBy { it.value.normalizedTitle }
-            .thenBy { it.value.album.id },
+        rankedComparator = rankedAlbumComparator,
         score = { album ->
             scoreMatch(
                 query = query,
@@ -80,9 +85,7 @@ internal fun buildSearchResults(
     val matchingArtists = topRankedMatches(
         items = index.artists,
         limit = 6,
-        rankedComparator = compareByDescending<RankedResult<SearchableArtist>> { it.score }
-            .thenByDescending { it.value.songCount }
-            .thenBy { it.value.normalizedName },
+        rankedComparator = rankedArtistComparator,
         score = { artist ->
             scoreMatch(
                 query = query,
@@ -105,9 +108,7 @@ internal fun buildSearchResults(
     val matchingAudiobooks = topRankedMatches(
         items = index.audiobooks,
         limit = 6,
-        rankedComparator = compareByDescending<RankedResult<SearchableAudiobook>> { it.score }
-            .thenBy { it.value.normalizedTitle }
-            .thenBy { it.value.normalizedAuthor },
+        rankedComparator = rankedAudiobookComparator,
         score = { audiobook ->
             scoreMatch(
                 query = query,
@@ -135,7 +136,7 @@ private data class TopMatchingSongs(
     val matchCount: Int,
 )
 
-private fun <T> topRankedMatches(
+private inline fun <T> topRankedMatches(
     items: List<T>,
     limit: Int,
     rankedComparator: Comparator<RankedResult<T>>,
@@ -146,8 +147,9 @@ private fun <T> topRankedMatches(
     // A stable sort already preserves source order for ties when every item fits.
     if (items.size <= limit) {
         val matches = ArrayList<RankedResult<T>>(items.size)
-        items.forEachIndexed { index, item ->
+        for (index in items.indices) {
             if (index and SEARCH_CANCELLATION_CHECK_MASK == 0) cancellationCheck()
+            val item = items[index]
             score(item)?.let { matches.add(RankedResult(item, it, sourceIndex = index)) }
         }
         cancellationCheck()

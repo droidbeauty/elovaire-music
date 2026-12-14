@@ -987,7 +987,7 @@ internal fun AnimatedAudioLinesIcon(
 ) {
     val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()
-    val phaseState = if (animate && !motionRuntime.reduceMotion) {
+    val phaseState = if (animate && !motionRuntime.reduceMotion && !LocalPlayerOverlayVisible.current()) {
         val infiniteTransition = rememberInfiniteTransition(label = "audio_lines_phase")
         infiniteTransition.animateFloat(
             initialValue = 0f,

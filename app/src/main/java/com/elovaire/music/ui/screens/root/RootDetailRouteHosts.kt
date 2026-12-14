@@ -4,6 +4,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
@@ -382,15 +383,17 @@ internal fun ArtistRouteHost(
     val appState = routeState.appState
     val normalizedArtist = artistName.ifBlank { "Unknown Artist" }
     val library = appState.library
-    val catalog by produceState<Pair<List<Song>, List<Album>>?>(
-        null, normalizedArtist, library.songs, library.albums,
-    ) {
-        value = withContext(Dispatchers.Default) {
-            val songs = library.songs.filter { song ->
-                song.mediaKind == AudioMediaKind.Music &&
-                    song.libraryArtistName().equals(normalizedArtist, ignoreCase = true)
+    val catalog by key(normalizedArtist) {
+        produceState<Pair<List<Song>, List<Album>>?>(
+            null, library.songs, library.albums,
+        ) {
+            value = withContext(Dispatchers.Default) {
+                val songs = library.songs.filter { song ->
+                    song.mediaKind == AudioMediaKind.Music &&
+                        song.libraryArtistName().equals(normalizedArtist, ignoreCase = true)
+                }
+                songs to artistAlbumsFor(library.albums, normalizedArtist)
             }
-            songs to artistAlbumsFor(library.albums, normalizedArtist)
         }
     }
     val (artistSongs, artistAlbums) = catalog ?: return

@@ -122,13 +122,13 @@ class AlbumTagEditorComposeTest {
             val firstTrack = By.res("album_tag_editor_track_1")
             scrollTo(firstTrack).click()
             val titleField = By.clazz("android.widget.EditText").textContains("First Light")
-            val field = scrollTo(titleField)
-            field.click()
-            field.text = ""
+            scrollTo(titleField).click()
+            val focusedField = By.clazz("android.widget.EditText").focused(true)
+            node(focusedField).text = ""
             node(By.textContains("track title cannot be empty"))
             node(By.text("Save")).click()
             assertEquals(0, saveRequests.get())
-            field.text = "Edited First Light"
+            node(focusedField).text = "Edited First Light"
             node(By.text("Save"))
             device.pressBack()
             capture("album-editor-track.png")

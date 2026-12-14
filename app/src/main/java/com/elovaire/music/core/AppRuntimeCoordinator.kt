@@ -1,5 +1,8 @@
 package elovaire.music.droidbeauty.app.core
 
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.locks.Condition
 import java.util.concurrent.locks.ReentrantLock
 
@@ -258,3 +261,10 @@ internal fun releaseBestEffort(vararg actions: () -> Unit) {
     }
     firstFailure?.let { throw it }
 }
+
+internal suspend fun <T> MutableList<Throwable>.awaitShutdown(drain: Deferred<T>?): T? =
+    runCatching { drain?.await() }.getOrElse { failure ->
+        currentCoroutineContext().ensureActive()
+        add(failure)
+        null
+    }

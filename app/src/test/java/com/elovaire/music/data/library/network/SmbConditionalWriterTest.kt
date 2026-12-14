@@ -124,6 +124,25 @@ class SmbConditionalWriterTest {
         assertEquals("original", store.contents()["music/song.mp3"])
     }
 
+    @Test
+    fun recoveryReadsTemporaryOnlyOnceForEqualLengthCandidates() {
+        val store = Store("original")
+        val (original, replacement) = files()
+        val path = "music/.elovaire-id-9.tmp"
+        val writer = SmbConditionalWriter(store)
+        replacement.writeText("modified")
+        store.put(path, "tampered")
+        assertThrows(IOException::class.java) {
+            writer.cleanup("music/song.mp3", path, "id-9", listOf(original, replacement), {})
+        }
+        assertEquals("tampered", store.contents()[path])
+        assertEquals(1, store.reads)
+        store.put(path, "modified")
+        writer.cleanup("music/song.mp3", path, "id-9", listOf(original, replacement), {})
+        assertEquals(2, store.reads)
+        assertEquals(mapOf("music/song.mp3" to "original"), store.contents())
+    }
+
     private fun files(): Pair<File, File> =
         files.newFile("original").apply { writeText("original") } to
             files.newFile("replacement").apply { writeText("edited") }
@@ -131,6 +150,7 @@ class SmbConditionalWriterTest {
     private class Store(original: String) : SmbEditStore {
         private class Node(var bytes: ByteArray)
         private val entries = mutableMapOf("music/song.mp3" to Node(original.toByteArray()))
+        var reads = 0
         var failStagedRename = false
         var loseStagedRenameResponse = false
         fun put(path: String, value: String) { entries[path] = Node(value.toByteArray()) }
@@ -146,7 +166,7 @@ class SmbConditionalWriterTest {
         private fun handle(start: String, node: Node): SmbEditHandle = object : SmbEditHandle {
             var path = start
             var delete = false
-            override fun input() = ByteArrayInputStream(node.bytes)
+            override fun input() = ByteArrayInputStream(node.bytes).also { reads++ }
             override fun output() = object : ByteArrayOutputStream() {
                 override fun close() { node.bytes = toByteArray() }
             }

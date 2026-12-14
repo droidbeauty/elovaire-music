@@ -69,49 +69,11 @@ internal class WebDavNetworkFileSystem(
     ): NetworkListingResult {
         checkNotReleased()
         require(maxEntries > 0)
-        val results = ArrayList<NetworkFileEntry>()
-        val pending = ArrayDeque<Pair<String, Int>>()
         val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath)
             ?: throw IOException("Invalid WebDAV root path")
-        pending.addLast(root to 0)
-        val visited = hashSetOf<String>()
-        var directoryCount = 0
-        var incompleteReason: String? = null
-        while (pending.isNotEmpty() && results.size < maxEntries) {
-            val (directory, depth) = pending.removeFirst()
-            val normalized = NetworkPathPolicy.normalizeRelativePath(directory)
-            if (!visited.add(normalized)) continue
-            if (++directoryCount > MAX_DIRECTORY_COUNT) {
-                incompleteReason = "directory-budget"
-                break
-            }
-            val directoryEntries = try {
-                listDirectoryBlocking(source, credentials, normalized)
-            } catch (failure: IOException) {
-                // A failed child does not invalidate already confirmed siblings, but it can
-                // never establish that missing paths were deleted.
-                if (results.isEmpty() || Thread.currentThread().isInterrupted) throw failure
-                return NetworkListingResult.Incomplete(results, "directory-failure", failure)
-            }
-            directoryEntries.forEach { child ->
-                val entry = child.entry
-                if (results.size >= maxEntries) {
-                    incompleteReason = "entry-budget"
-                    return@forEach
-                }
-                results += entry
-                if (child.canDescend) {
-                    if (depth < maxDepth) {
-                        pending.addLast(entry.path to depth + 1)
-                    } else {
-                        incompleteReason = incompleteReason ?: "depth-budget"
-                    }
-                }
-            }
+        return walkNetworkDirectories(root, NetworkLibraryProtocol.WebDav, maxEntries, maxDepth) { directory ->
+            listDirectoryBlocking(source, credentials, directory)
         }
-        if (results.size >= maxEntries && pending.isNotEmpty()) incompleteReason = incompleteReason ?: "entry-budget"
-        return incompleteReason?.let { NetworkListingResult.Incomplete(results, it) }
-            ?: NetworkListingResult.Complete(results)
     }
 
     override fun listDirectoryBlocking(
@@ -602,7 +564,6 @@ internal class WebDavNetworkFileSystem(
 
     private companion object {
         const val MAX_PROPFIND_BYTES = 16 * 1024 * 1024
-        const val MAX_DIRECTORY_COUNT = 25_000
         const val TIMEOUT_MS = 12_000
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
         const val MAX_REDIRECTS = 3

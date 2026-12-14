@@ -52,56 +52,50 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
     override fun listDirectoryBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, directory: String): List<NetworkDirectoryChild> {
         val root = validatedRoot(source)
         val path = checkedPath(root, directory)
-        return connect(source, credentials).use { session ->
-            session.requireSafePath(root, path, directory = true)
-            var count = 0
-            var truncated = false
-            val entries = session.sftp.ls(path, RemoteResourceSelector {
-                if (++count > MAX_DIRECTORY_ENTRIES) {
-                    truncated = true
-                    RemoteResourceSelector.Result.BREAK
-                } else RemoteResourceSelector.Result.ACCEPT
-            })
-            if (truncated) throw IOException("SFTP directory exceeds the safe listing limit")
-            entries.mapNotNull { entry ->
-                val name = entry.name
-                if (name.isBlank() || name == "." || name == ".." || name.length > 255) {
-                    throw IOException("Invalid SFTP directory entry")
-                }
-                if (name.any { it == '/' || it == '\\' || it.isISOControl() }) {
-                    throw IOException("Invalid SFTP directory entry")
-                }
-                val attrs = entry.attributes
-                val type = if (attrs.has(FileAttributes.Flag.MODE)) attrs.type else FileMode.Type.UNKNOWN
-                if (type == FileMode.Type.UNKNOWN) throw IOException("SFTP directory entry type is unavailable")
-                if (type != FileMode.Type.DIRECTORY && type != FileMode.Type.REGULAR) return@mapNotNull null
-                val relative = listOf(directory.trim('/'), name).filter(String::isNotEmpty).joinToString("/")
-                val size = if (attrs.has(FileAttributes.Flag.SIZE)) attrs.size.takeIf { it >= 0L } else null
-                // SFTP size and timestamp cannot establish that metadata is unchanged.
-                NetworkDirectoryChild(NetworkFileEntry(relative, type == FileMode.Type.DIRECTORY, size),
-                    canDescend = type == FileMode.Type.DIRECTORY)
+        return connect(source, credentials).use { session -> listDirectory(session, root, path, directory) }
+    }
+
+    private fun listDirectory(session: SftpSession, root: String, path: String, directory: String): List<NetworkDirectoryChild> {
+        if (released.get() || Thread.currentThread().isInterrupted) throw IOException("SFTP listing interrupted")
+        session.requireSafePath(root, path, directory = true)
+        var count = 0
+        var truncated = false
+        val entries = session.sftp.ls(path, RemoteResourceSelector {
+            if (++count > MAX_DIRECTORY_ENTRIES) {
+                truncated = true
+                RemoteResourceSelector.Result.BREAK
+            } else RemoteResourceSelector.Result.ACCEPT
+        })
+        if (truncated) throw IOException("SFTP directory exceeds the safe listing limit")
+        return entries.mapNotNull { entry ->
+            val name = entry.name
+            if (name.isBlank() || name == "." || name == ".." || name.length > 255) {
+                throw IOException("Invalid SFTP directory entry")
             }
+            if (name.any { it == '/' || it == '\\' || it.isISOControl() }) {
+                throw IOException("Invalid SFTP directory entry")
+            }
+            val attrs = entry.attributes
+            val type = if (attrs.has(FileAttributes.Flag.MODE)) attrs.type else FileMode.Type.UNKNOWN
+            if (type == FileMode.Type.UNKNOWN) throw IOException("SFTP directory entry type is unavailable")
+            if (type != FileMode.Type.DIRECTORY && type != FileMode.Type.REGULAR) return@mapNotNull null
+            val relative = listOf(directory.trim('/'), name).filter(String::isNotEmpty).joinToString("/")
+            val size = if (attrs.has(FileAttributes.Flag.SIZE)) attrs.size.takeIf { it >= 0L } else null
+            // SFTP size and timestamp cannot establish that metadata is unchanged.
+            NetworkDirectoryChild(NetworkFileEntry(relative, type == FileMode.Type.DIRECTORY, size),
+                canDescend = type == FileMode.Type.DIRECTORY)
         }
     }
 
     override fun listBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, maxEntries: Int, maxDepth: Int): NetworkListingResult {
         require(maxEntries > 0 && maxDepth >= 0)
         val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath) ?: throw IOException("Invalid SFTP root")
-        val queue = ArrayDeque<Pair<String, Int>>()
-        val entries = ArrayList<NetworkFileEntry>()
-        queue.add(root to 0)
-        while (queue.isNotEmpty()) {
-            val (path, depth) = queue.removeFirst()
-            for (child in listDirectoryBlocking(source, credentials, path)) {
-                if (entries.size >= maxEntries) return NetworkListingResult.Incomplete(entries, "entry-budget")
-                entries += child.entry
-                if (child.canDescend) {
-                    if (depth >= maxDepth) return NetworkListingResult.Incomplete(entries, "depth-budget")
-                    queue.add(child.entry.path to depth + 1)
-                }
+        val absoluteRoot = "/$root"
+        return connect(source, credentials).use { session ->
+            walkNetworkDirectories(root, NetworkLibraryProtocol.Sftp, maxEntries, maxDepth) { directory ->
+                listDirectory(session, absoluteRoot, checkedPath(absoluteRoot, directory), directory)
             }
         }
-        return NetworkListingResult.Complete(entries)
     }
 
     override fun openBlocking(source: NetworkLibrarySource, credentials: NetworkCredentials, path: String, position: Long, length: Long): NetworkReadHandle {

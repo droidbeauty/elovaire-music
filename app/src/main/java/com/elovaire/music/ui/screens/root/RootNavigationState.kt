@@ -74,13 +74,15 @@ internal class RootNavigationState(
         pendingTopLevelRoute = state.pendingTopLevelRoute
     }
 
-    fun logRouteTransition(previousRoute: String?, currentRoute: String?) {
-        if (BuildConfig.DEBUG && previousRoute != currentRoute) {
-            Log.d(
-                "ElovaireMotion",
-                "Route ${previousRoute.normalizedNavigationRoute().orEmpty()} -> ${currentRoute.normalizedNavigationRoute().orEmpty()}",
-            )
-        }
+    private var lastLoggedRoute: String? = null
+
+    fun logRouteTransition(currentRoute: String?) {
+        if (!BuildConfig.DEBUG || lastLoggedRoute == currentRoute) return
+        Log.d(
+            "ElovaireMotion",
+            "Route ${lastLoggedRoute.normalizedNavigationRoute().orEmpty()} -> ${currentRoute.normalizedNavigationRoute().orEmpty()}",
+        )
+        lastLoggedRoute = currentRoute
     }
 
     fun syncTopLevelSelection(currentRoute: String?) {

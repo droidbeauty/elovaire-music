@@ -40,6 +40,9 @@ fun MotionVisibilityHost(
 ) {
     val state = remember { MutableTransitionState(initialVisible) }
     val exitCallbackGate = remember { MotionExitCallbackGate() }
+    // A never-opened surface has no enter, exit or callback to drive yet.
+    // Once targeted, keep the same transition alive through reversals and disposal.
+    if (!visible && !state.currentState && !state.targetState && !exitCallbackGate.hasEntered) return
     val motionObservation = remember(surfaceId) {
         if (BuildConfig.DEBUG) MotionVisibilityObservation(surfaceId) else null
     }
@@ -110,7 +113,8 @@ private fun Modifier.suppressExitInput(visible: Boolean): Modifier =
     }
 
 internal class MotionExitCallbackGate {
-    private var hasEntered = false
+    var hasEntered = false
+        private set
     private var lastVisibilityTarget: Boolean? = null
     private var visibilityGeneration = 0L
     private var pendingExitGeneration: Long? = null

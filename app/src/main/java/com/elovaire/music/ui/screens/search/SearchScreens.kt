@@ -467,7 +467,6 @@ private fun SearchScreen(
     } else {
         state.contentMode
     }
-    val allSongsListState = rememberElovaireLazyListState("search_all_songs", trimmedQuery, state.searchSongSortMode)
     var isFieldFocused by remember { mutableStateOf(false) }
     val isSearchUiActive = trimmedQuery.isNotBlank() || isFieldFocused || state.showAllSongResults
     val collapseAllSongResults: () -> Unit = {
@@ -525,11 +524,6 @@ private fun SearchScreen(
     }
     LaunchedEffect(isSearchUiActive) {
         onSearchActiveChanged(isSearchUiActive)
-    }
-    LaunchedEffect(scrollToTopRequestVersion, state.contentMode) {
-        if (scrollToTopRequestVersion > 0L && state.contentMode == SearchContentMode.AllSongs) {
-            allSongsListState.animateScrollToItem(0)
-        }
     }
     val matchingPlaylists = remember(playlists, state.resultQuery) {
         if (state.resultQuery.trim().isBlank()) {
@@ -683,6 +677,14 @@ private fun SearchScreen(
                     ),
             ) {
                 if (showAllSongs) {
+                    val allSongsListState = rememberElovaireLazyListState(
+                        "search_all_songs", trimmedQuery, state.searchSongSortMode,
+                    )
+                    LaunchedEffect(scrollToTopRequestVersion, state.contentMode) {
+                        if (scrollToTopRequestVersion > 0L && state.contentMode == SearchContentMode.AllSongs) {
+                            allSongsListState.animateScrollToItem(0)
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -781,7 +783,11 @@ private fun SearchScreen(
                     end = 20.dp,
                     bottom = bottomPadding + if (isSearchUiActive) 20.dp else 12.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = if (browsingContentMode == SearchContentMode.Results) {
+                    Arrangement.Top
+                } else {
+                    Arrangement.spacedBy(18.dp)
+                },
             ) {
                 when (browsingContentMode) {
                     SearchContentMode.AllSongs -> Unit
@@ -858,7 +864,11 @@ private fun SearchScreen(
                     }
 
                     SearchContentMode.Results -> {
-                        if (matchingArtists.isNotEmpty()) {
+                        val hasArtists = matchingArtists.isNotEmpty()
+                        val hasAlbums = state.matchingAlbums.isNotEmpty()
+                        val hasSongs = state.matchingSongs.isNotEmpty()
+                        val hasBooks = state.matchingAudiobooks.isNotEmpty()
+                        if (hasArtists) {
                             item(
                                 key = "search_artists",
                                 contentType = "search_history",
@@ -882,11 +892,12 @@ private fun SearchScreen(
                             }
                         }
 
-                        if (state.matchingAlbums.isNotEmpty()) {
+                        if (hasAlbums) {
                             item(
                                 key = "search_albums",
                                 contentType = "search_album_module",
                             ) {
+                                if (hasArtists) Spacer(Modifier.size(18.dp))
                                 ModuleCard(
                                     contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 2.dp),
                                 ) {
@@ -907,51 +918,50 @@ private fun SearchScreen(
                             }
                         }
 
-                        if (state.matchingSongs.isNotEmpty()) {
-                            item(
-                                key = "search_songs",
-                                contentType = "search_song_results",
-                            ) {
-                                val previewSongs = state.matchingSongs.take(10)
-                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    SearchSongsPreviewHeader(
-                                        resultCount = state.totalSongMatchCount,
-                                        showSeeAll = state.totalSongMatchCount > 10,
-                                        onShowAll = {
-                                            dismissSearchInput()
-                                            onShowAllSongResultsChange(true)
-                                        },
+                        if (hasSongs) {
+                            val previewCount = minOf(state.matchingSongs.size, 10)
+                            item(key = "search_songs", contentType = "search_song_header") {
+                                if (hasArtists || hasAlbums) Spacer(Modifier.size(18.dp))
+                                SearchSongsPreviewHeader(
+                                    resultCount = state.totalSongMatchCount,
+                                    showSeeAll = state.totalSongMatchCount > 10,
+                                    onShowAll = {
+                                        dismissSearchInput()
+                                        onShowAllSongResultsChange(true)
+                                    },
+                                )
+                                Spacer(Modifier.size(14.dp))
+                            }
+                            items(
+                                count = previewCount,
+                                key = { index -> state.matchingSongs[index].id },
+                                contentType = { "search_song_row" },
+                            ) { index ->
+                                val song = state.matchingSongs[index]
+                                Box(
+                                    modifier = Modifier.elovaireListReveal(
+                                        itemKey = song.id,
+                                        index = index,
+                                        registry = revealRegistry,
+                                    ),
+                                ) {
+                                    HomeRecentSongRow(
+                                        song = song,
+                                        isFavorite = song.id in favoriteSongIds,
+                                        onClick = { selectSong(song, state.matchingSongs) },
+                                        onToggleFavorite = { onToggleFavorite(song.id) },
+                                        showDivider = index != previewCount - 1,
                                     )
-                                    Column {
-                                        previewSongs.forEachIndexed { index, song ->
-                                            Box(
-                                                modifier = Modifier.elovaireListReveal(
-                                                    itemKey = song.id,
-                                                    index = index,
-                                                    registry = revealRegistry,
-                                                ),
-                                            ) {
-                                                HomeRecentSongRow(
-                                                    song = song,
-                                                    isFavorite = song.id in favoriteSongIds,
-                                                    onClick = {
-                                                        selectSong(song, state.matchingSongs)
-                                                    },
-                                                    onToggleFavorite = { onToggleFavorite(song.id) },
-                                                    showDivider = index != previewSongs.lastIndex,
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }
 
-                        if (state.matchingAudiobooks.isNotEmpty()) {
+                        if (hasBooks) {
                             item(
                                 key = "search_audiobooks",
                                 contentType = "search_audiobook_results",
                             ) {
+                                if (hasArtists || hasAlbums || hasSongs) Spacer(Modifier.size(18.dp))
                                 SearchAudiobooksResults(
                                     books = state.matchingAudiobooks,
                                     onBookSelected = selectAudiobook,
@@ -964,6 +974,7 @@ private fun SearchScreen(
                                 key = "search_playlists",
                                 contentType = "search_playlist_results",
                             ) {
+                                if (hasArtists || hasAlbums || hasSongs || hasBooks) Spacer(Modifier.size(18.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     SearchResultsCategoryHeader(
                                         title = commonUiCopy(language).playlists,

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+
+internal val LocalPlayerOverlayVisible = compositionLocalOf<() -> Boolean> { { false } }
 
 internal data class RootChromeLayout(
     val topBarHeight: Dp,
@@ -136,6 +139,7 @@ internal fun ElovaireRootShell(
                             .offset(x = layout.contentPaneStart),
                     ) {
                     CompositionLocalProvider(
+                        LocalPlayerOverlayVisible provides { chromeVisibility.showPlayerOverlay },
                         LocalUseSharedTopBarBackdrop provides chromeVisibility.showSharedTopBarBackdrop,
                         LocalSharedTopBarController provides sharedTopBarController,
                         LocalRootWindowSizeClass provides rootContentPaneSizeClass(routeWidth, windowHeight),

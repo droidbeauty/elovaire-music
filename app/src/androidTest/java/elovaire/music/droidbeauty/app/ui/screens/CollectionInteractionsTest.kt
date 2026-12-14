@@ -289,7 +289,13 @@ class CollectionInteractionsTest {
             assertEquals(1, played)
             assertEquals(1, shuffled)
         }
+        rule.onNodeWithText("Evening listening").assertIsDisplayed()
         capture("playlist-preview-compact.png")
+        val list = rule.onNodeWithTag("playlist_detail_songs")
+        list.performScrollToIndex(20)
+        rule.onNodeWithText("Evening listening").assertIsDisplayed()
+        list.performScrollToIndex(0)
+        rule.onNodeWithText("Play").assertIsDisplayed()
     }
 
     private fun setContent(content: @androidx.compose.runtime.Composable () -> Unit) {

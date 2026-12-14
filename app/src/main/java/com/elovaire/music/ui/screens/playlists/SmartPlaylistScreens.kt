@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,17 +33,18 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
+import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRevealRegistry
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -53,7 +53,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -67,7 +66,6 @@ import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistSort
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistSortField
 import elovaire.music.droidbeauty.app.data.smartplaylists.SortDirection
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.playlistMainCopy
@@ -79,8 +77,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.builtInSmartPlaylistTitle
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistEmptyCopy
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistDeleteCopy
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistMissingCopy
@@ -126,6 +122,7 @@ internal fun SmartPlaylistDetailScreen(
         return
     }
     val listState = rememberElovaireLazyListState(playlist.id, "smart_playlist_detail")
+    val revealRegistry = rememberMotionRevealRegistry()
     val summaryScrollState = rememberScrollState()
     var showDeleteConfirm by rememberSaveable(playlist.id) { mutableStateOf(false) }
     BackHandler(enabled = showDeleteConfirm) { showDeleteConfirm = false }
@@ -156,7 +153,7 @@ internal fun SmartPlaylistDetailScreen(
             modifier = Modifier.fillMaxSize().testTag("smart_playlist_songs").ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = 20.dp,
-                top = detailTopBarOccupiedHeight() + ElovaireSpacing.albumHeaderTopGap,
+                top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                 end = 20.dp,
                 bottom = bottomPadding,
             ),
@@ -176,7 +173,7 @@ internal fun SmartPlaylistDetailScreen(
                     key = { _, song -> song.id },
                     contentType = { _, _ -> "smart_playlist_song_row" },
                 ) { index, song ->
-                    GroupedListRowContainer(index = index, lastIndex = result.songs.lastIndex) {
+                    Box(Modifier.elovaireListReveal(itemKey = song.id, index = index, registry = revealRegistry)) {
                         PlaylistSongRow(
                             song = song,
                             isFavorite = song.id in favoriteSongIds,
@@ -186,7 +183,6 @@ internal fun SmartPlaylistDetailScreen(
                             onLongPress = {},
                             onToggleFavorite = { onToggleFavorite(song.id) },
                             showOverflowMenu = true,
-                            showDivider = index != result.songs.lastIndex,
                         )
                     }
                 }
@@ -205,7 +201,7 @@ internal fun SmartPlaylistDetailScreen(
                     modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
                         .verticalScroll(summaryScrollState)
                         .padding(start = 20.dp, end = 20.dp,
-                            top = detailTopBarOccupiedHeight() + ElovaireSpacing.albumHeaderTopGap,
+                            top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                             bottom = bottomPadding),
                 ) { summary() }
                 Spacer(Modifier.width(paneLayout.gap))
@@ -214,16 +210,17 @@ internal fun SmartPlaylistDetailScreen(
         } else {
             songPane(true)
         }
-        }
         SmartPlaylistDetailTopBar(
             playlist = playlist,
             paired = paired,
+            collapsed = playlistTitleCollapsed(listState, summaryScrollState, paneLayout?.summaryWidth ?: maxWidth, paneLayout != null),
             songCountLabel = localizedCountLabel(result.songs.size, "song", language),
             onBack = onBack,
             onEdit = { onEdit(playlist) },
             onDelete = { showDeleteConfirm = true },
             modifier = Modifier.align(Alignment.TopCenter),
         )
+        }
         SimpleConfirmDialog(
             visible = showDeleteConfirm,
             title = smartPlaylistDeleteCopy(language).title,
@@ -273,54 +270,14 @@ private fun SmartPlaylistDetailHeader(
 ) {
     val language = LocalAppLanguage.current
     val title = playlist.builtInType?.let { builtInSmartPlaylistTitle(it, language) } ?: playlist.name
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        PlaylistArtworkPreview(
-            songs = songs,
-            title = title,
-            modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth(),
-            placeholderIconSize = 30.dp,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = elovaireScaledSp(ALBUM_HEADER_TITLE_TEXT_SIZE_SP),
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 0.8f,
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = songCountLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = elovaireScaledSp(12f)),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AlbumHeaderPlayButton(
-                    tint = Color.White,
-                    backgroundColor = RoseAccent,
-                    onClick = onPlay,
-                )
-                AlbumHeaderActionButton(
-                    iconResId = R.drawable.ic_lucide_shuffle,
-                    contentDescription = smartPlaylistActionCopy(LocalAppLanguage.current).shuffle,
-                    tint = Color.White,
-                    backgroundColor = RoseAccent,
-                    iconSize = 18.dp,
-                    onClick = onShuffle,
-                )
-            }
-        }
-    }
+    PlaylistDetailHeader(
+        title = title,
+        metadata = songCountLabel,
+        songs = songs,
+        shuffleLabel = smartPlaylistActionCopy(language).shuffle,
+        onPlay = onPlay,
+        onShuffle = onShuffle,
+    )
 }
 
 @Composable
@@ -349,6 +306,7 @@ private fun SmartPlaylistEmptyResult() {
 private fun SmartPlaylistDetailTopBar(
     playlist: SmartPlaylist,
     paired: Boolean,
+    collapsed: Boolean,
     songCountLabel: String,
     onBack: () -> Unit,
     onEdit: () -> Unit,
@@ -358,8 +316,8 @@ private fun SmartPlaylistDetailTopBar(
     val language = LocalAppLanguage.current
     val title = playlist.builtInType?.let { builtInSmartPlaylistTitle(it, language) } ?: playlist.name
     DetailListTopBar(
-        title = title,
-        subtitle = songCountLabel,
+        title = if (collapsed) title else playlistMainCopy(language).smartMixes,
+        subtitle = songCountLabel.takeIf { collapsed },
         showBack = !paired,
         onBack = onBack,
         actions = buildList {

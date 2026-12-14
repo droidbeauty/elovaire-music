@@ -4,7 +4,6 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.Call
@@ -68,7 +67,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
                 response.body?.byteStream()?.use { digest(it, expectedSize) }
                     ?: throw IOException("WebDAV file has no response body")
             }
-            if (!MessageDigest.isEqual(expectedDigest, remoteDigest)) throw IOException("WebDAV file changed during editing")
+            if (!expectedDigest.matches(remoteDigest)) throw IOException("WebDAV file changed during editing")
             recordTemporary(temporaryPath)
             withResponse(
                 request(temporary).header("If-None-Match", "*")
@@ -85,7 +84,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
                 response.body?.byteStream()?.use { digest(it, replacementSize) }
                     ?: throw IOException("WebDAV temporary file has no response body")
             }
-            if (!MessageDigest.isEqual(replacementDigest, stagedDigest)) {
+            if (!replacementDigest.matches(stagedDigest)) {
                 throw IOException("WebDAV temporary file does not match the replacement")
             }
             onCommitStarting()
@@ -143,7 +142,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
         if (temporaryPath !in allowed) throw IOException("Invalid WebDAV recovery temporary path")
         val expected = expectedFiles.map { file ->
             if (!file.isFile || file.length() <= 0L) throw IOException("WebDAV recovery file is unavailable")
-            file.length() to file.inputStream().use { digest(it, file.length()) }
+            file.inputStream().use { digest(it, file.length()) }
         }
         if (expected.isEmpty()) throw IOException("WebDAV recovery verification is unavailable")
         val url = NetworkPathPolicy.webDavResourceUrl(source.server, temporaryPath)
@@ -155,9 +154,9 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
             requireStatus(response, 200)
             val etag = response.header("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
                 ?: throw IOException("WebDAV temporary file has no strong ETag")
-            val (size, hash) = response.body?.byteStream()?.use { digestUpTo(it, expected.maxOf { item -> item.first }) }
+            val actual = response.body?.byteStream()?.use { digestUpTo(it, expected.maxOf(BoundedDigest::size)) }
                 ?: throw IOException("WebDAV temporary file has no response body")
-            if (expected.none { it.first == size && MessageDigest.isEqual(it.second, hash) }) {
+            if (expected.none(actual::matches)) {
                 throw IOException("WebDAV temporary file does not match recovery data")
             }
             etag
@@ -191,28 +190,12 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
         if (response.code !in accepted) throw WebDavHttpException(response.code)
     }
 
-    private fun digest(input: InputStream, expectedSize: Long): ByteArray {
-        val (size, hash) = digestUpTo(input, expectedSize)
-        if (size != expectedSize) throw IOException("WebDAV file changed during editing")
-        return hash
-    }
+    private fun digest(input: InputStream, expectedSize: Long): BoundedDigest =
+        digestUpTo(input, expectedSize).takeIf { it.size == expectedSize }
+            ?: throw IOException("WebDAV file changed during editing")
 
-    private fun digestUpTo(input: InputStream, maximumSize: Long): Pair<Long, ByteArray> {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(64 * 1024)
-        var total = 0L
-        while (true) {
-            if (Thread.currentThread().isInterrupted) throw IOException("WebDAV write was interrupted")
-            val count = input.read(buffer)
-            if (count < 0) {
-                return total to digest.digest()
-            }
-            if (count == 0) throw IOException("WebDAV read made no progress")
-            total += count
-            if (total > maximumSize) throw IOException("WebDAV file exceeds its expected size")
-            digest.update(buffer, 0, count)
-        }
-    }
+    private fun digestUpTo(input: InputStream, maximumSize: Long): BoundedDigest =
+        input.sha256UpTo(maximumSize) ?: throw IOException("WebDAV file exceeds its expected size")
 
     private companion object {
         val OPERATION_ID = Regex("[A-Za-z0-9_-]{1,80}")

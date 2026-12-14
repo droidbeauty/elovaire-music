@@ -38,6 +38,9 @@
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.SM4
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.SM4$* { public <init>(); }
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.symmetric.util.IvAlgorithmParameters { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings { public <init>(); }
+-keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi { public <init>(); }
+-keepnames class net.schmizz.sshj.SSHClient
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.EdEC$Mappings { public <init>(); }
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$* { public <init>(); }
 -keep,allowoptimization class org.bouncycastle.jcajce.provider.asymmetric.edec.SignatureSpi$* { public <init>(); }

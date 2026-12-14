@@ -40,6 +40,54 @@ internal sealed interface NetworkListingResult {
 /** A confirmed direct child and whether traversal may enter it. */
 internal data class NetworkDirectoryChild(val entry: NetworkFileEntry, val canDescend: Boolean)
 
+internal fun walkNetworkDirectories(
+    root: String,
+    protocol: NetworkLibraryProtocol,
+    maxEntries: Int,
+    maxDepth: Int,
+    list: (String) -> List<NetworkDirectoryChild>,
+): NetworkListingResult {
+    val webDav = protocol == NetworkLibraryProtocol.WebDav
+    require(webDav || protocol == NetworkLibraryProtocol.Sftp)
+    val entries = ArrayList<NetworkFileEntry>()
+    val pending = ArrayDeque<Pair<String, Int>>()
+    val visited = if (webDav) hashSetOf<String>() else null
+    var incomplete: String? = null
+    pending.addLast(root to 0)
+    while (pending.isNotEmpty()) {
+        if (webDav && entries.size >= maxEntries) {
+            return NetworkListingResult.Incomplete(entries, incomplete ?: "entry-budget")
+        }
+        val (path, depth) = pending.removeFirst()
+        val directory = if (webDav) NetworkPathPolicy.normalizeRelativePath(path) else path
+        if (visited != null) {
+            if (!visited.add(directory)) continue
+            if (visited.size > MAX_WEB_DAV_DIRECTORIES) return NetworkListingResult.Incomplete(entries, "directory-budget")
+        }
+        val children = try {
+            list(directory)
+        } catch (failure: IOException) {
+            if (!webDav || entries.isEmpty() || Thread.currentThread().isInterrupted) throw failure
+            return NetworkListingResult.Incomplete(entries, "directory-failure", failure)
+        }
+        for (child in children) {
+            if (entries.size >= maxEntries) return NetworkListingResult.Incomplete(entries, "entry-budget")
+            entries.add(child.entry)
+            if (!child.canDescend) continue
+            if (depth < maxDepth) {
+                pending.addLast(child.entry.path to depth + 1)
+            } else if (webDav) {
+                incomplete = "depth-budget"
+            } else {
+                return NetworkListingResult.Incomplete(entries, "depth-budget")
+            }
+        }
+    }
+    return incomplete?.let { NetworkListingResult.Incomplete(entries, it) } ?: NetworkListingResult.Complete(entries)
+}
+
+private const val MAX_WEB_DAV_DIRECTORIES = 25_000
+
 internal interface NetworkFileSystem {
     val supportsDirectoryListing: Boolean get() = false
     fun probeBlocking(

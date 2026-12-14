@@ -1,5 +1,10 @@
 # A separate instrumentation APK needs APIs that production code does not call.
 -dontshrink
+-keepclassmembers interface elovaire.music.droidbeauty.app.data.playback.NowPlayingPlayback {
+    *** getProgressState();
+    void setProgressConsumerActive(...);
+    void cancelScrub();
+}
 -keepclassmembers interface androidx.media3.session.MediaBrowser$Listener {
     public void onSearchResultChanged(...);
 }

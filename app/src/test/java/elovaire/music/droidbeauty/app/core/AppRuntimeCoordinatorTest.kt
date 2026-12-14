@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.core
 
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,6 +10,40 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class AppRuntimeCoordinatorTest {
+    @Test
+    fun offlineShutdownWaitsForAdmittedWorkAndRejectsLateCommands() = kotlinx.coroutines.runBlocking {
+        val released = java.util.concurrent.atomic.AtomicBoolean(false)
+        val gate = OfflineCommandDrain(released)
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val resume = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val operation = launch {
+            gate.run {
+                entered.complete(Unit)
+                resume.await()
+            }
+        }
+        entered.await()
+        released.set(true)
+        val drain = gate.drain()
+        assertFalse(drain.isCompleted)
+        assertTrue(runCatching { gate.run { } }.exceptionOrNull() is IllegalStateException)
+        resume.complete(Unit)
+        operation.join()
+        assertTrue(drain.isCompleted)
+        assertSame(drain, gate.drain())
+    }
+
+    @Test
+    fun failedDrainDoesNotHideTheNextDrain() = kotlinx.coroutines.runBlocking {
+        val failures = mutableListOf<Throwable>()
+        val failed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val reason = IllegalStateException("write failed")
+        failed.completeExceptionally(reason)
+        failures.awaitShutdown(failed)
+        assertSame(reason, generateSequence(failures.single()) { it.cause }.last())
+        assertEquals(42, failures.awaitShutdown(kotlinx.coroutines.CompletableDeferred(42)))
+    }
+
     @Test
     fun playback_then_full_start_runs_each_phase_once() {
         val events = mutableListOf<String>()

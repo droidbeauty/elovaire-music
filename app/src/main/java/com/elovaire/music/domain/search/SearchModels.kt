@@ -256,11 +256,15 @@ internal fun normalizeSearchText(value: String): String {
 }
 
 internal fun normalizeSearchQueryText(value: String): String {
-    return normalizeSearchText(limitSearchQueryInput(value), removeMetadataNoise = false)
+    val limited = limitSearchQueryInput(value)
+    if (limited.all { it in 'a'..'z' || it in '0'..'9' }) return limited
+    return normalizeSearchText(limited, removeMetadataNoise = false)
 }
 
 internal fun limitSearchQueryInput(value: String): String {
-    if (value.codePointCount(0, value.length) <= MAX_SEARCH_QUERY_CODE_POINTS) return value
+    if (value.length <= MAX_SEARCH_QUERY_CODE_POINTS ||
+        value.codePointCount(0, value.length) <= MAX_SEARCH_QUERY_CODE_POINTS
+    ) return value
     return value.substring(0, value.offsetByCodePoints(0, MAX_SEARCH_QUERY_CODE_POINTS))
 }
 
@@ -330,52 +334,62 @@ internal fun scoreMatch(
         normalizedAlbumArtist,
         normalizedAlbum,
     )
+    val singleToken = tokens.size == 1 && tokens[0] == normalizedQuery
     var score = 0
-
     for (index in tokens.indices) {
         val token = tokens[index]
-        val features = tokenMatchFeatures(
-            token = token,
-            normalizedComposite = composite,
-            normalizedTitle = normalizedTitle,
-            normalizedArtist = normalizedArtist,
-            normalizedAlbumArtist = normalizedAlbumArtist,
-            normalizedAlbum = normalizedAlbum,
-        )
-        if (features and TOKEN_MATCHED == 0) return null
-
-        if (features and TOKEN_TITLE_START != 0) score += 12
-        if (features and TOKEN_ARTIST_START != 0) score += 8
-        if (features and TOKEN_ALBUM_ARTIST_START != 0) score += 7
-        if (features and TOKEN_ALBUM_START != 0) score += 6
-        if (features and TOKEN_TITLE_WORD_START != 0) score += 10
-        if (features and TOKEN_ARTIST_WORD_START != 0) score += 7
-        if (features and TOKEN_ALBUM_ARTIST_WORD_START != 0) score += 6
-        if (features and TOKEN_ALBUM_WORD_START != 0) score += 5
-        if (features and TOKEN_ARTIST_ACRONYM != 0) score += 12
-        if (features and TOKEN_ALBUM_ARTIST_ACRONYM != 0) score += 6
-        if (features and TOKEN_ALBUM_ACRONYM != 0) score += 10
-        if (features and TOKEN_TITLE_FUZZY != 0) score += 4
+        val bonus = tokenBonus(token, composite, normalizedTitle, normalizedArtist, normalizedAlbumArtist, normalizedAlbum)
+        if (bonus < 0) return null
+        score += bonus
+        score += titleWeights.tokenScore(normalizedTitle, token, singleToken)
+        score += artistWeights.tokenScore(normalizedArtist, token, singleToken)
+        score += albumArtistWeights.tokenScore(normalizedAlbumArtist, token, singleToken)
+        score += albumWeights.tokenScore(normalizedAlbum, token, singleToken)
     }
 
-    // A single lookup gives the exact, prefix and substring bonuses for each field.
-    score += queryFieldScore(normalizedTitle, normalizedQuery, exact = 120, prefix = 70, contains = 35)
-    score += queryFieldScore(normalizedArtist, normalizedQuery, exact = 90, prefix = 55, contains = 25)
-    score += queryFieldScore(normalizedAlbumArtist, normalizedQuery, exact = 65, prefix = 40, contains = 18)
-    score += queryFieldScore(normalizedAlbum, normalizedQuery, exact = 75, prefix = 45, contains = 20)
-
-    score -= min(composite.length / 80, 10)
-    return score
+    if (!singleToken) {
+        score += titleWeights.queryScore(normalizedTitle, normalizedQuery)
+        score += artistWeights.queryScore(normalizedArtist, normalizedQuery)
+        score += albumArtistWeights.queryScore(normalizedAlbumArtist, normalizedQuery)
+        score += albumWeights.queryScore(normalizedAlbum, normalizedQuery)
+    }
+    return score - min(composite.length / 80, 10)
 }
 
-private fun queryFieldScore(field: String, query: String, exact: Int, prefix: Int, contains: Int): Int =
-    when (field.indexOf(query)) {
-        -1 -> 0
-        0 -> if (field.length == query.length) exact + prefix + contains else prefix + contains
-        else -> contains
+private val titleWeights = FieldWeights(12, 10, 120, 70, 35)
+private val artistWeights = FieldWeights(8, 7, 90, 55, 25)
+private val albumArtistWeights = FieldWeights(7, 6, 65, 40, 18)
+private val albumWeights = FieldWeights(6, 5, 75, 45, 20)
+
+private class FieldWeights(
+    val tokenPrefix: Int,
+    val wordPrefix: Int,
+    val exact: Int,
+    val prefix: Int,
+    val contains: Int,
+) {
+    fun tokenScore(field: String, token: String, singleToken: Boolean): Int {
+        var index = field.indexOf(token)
+        if (index < 0) return 0
+        // Reuse the token lookup when it also covers the entire query.
+        val bonus = if (singleToken) queryScore(field, token, index) else 0
+        if (index == 0) return bonus + tokenPrefix + wordPrefix
+        while (index > 0) {
+            if (field[index - 1] == ' ') return bonus + wordPrefix
+            index = field.indexOf(token, startIndex = index + 1)
+        }
+        return bonus
     }
 
-private fun tokenMatchFeatures(
+    fun queryScore(field: String, query: String, index: Int = field.indexOf(query)): Int =
+        when (index) {
+            -1 -> 0
+            0 -> if (field.length == query.length) exact + prefix + contains else prefix + contains
+            else -> contains
+        }
+}
+
+private fun tokenBonus(
     token: String,
     normalizedComposite: String,
     normalizedTitle: String,
@@ -394,45 +408,31 @@ private fun tokenMatchFeatures(
         albumAcronymStartsWith
     if (!compositeContains && !hasAcronymMatch &&
         !(token.length >= 4 && fuzzyTokenMatches(normalizedComposite, token))
-    ) return 0
-    val titleStartsWith = normalizedTitle.startsWith(token)
-    val artistStartsWith = normalizedArtist.startsWith(token)
-    val albumArtistStartsWith = normalizedAlbumArtist.startsWith(token)
-    val albumStartsWith = normalizedAlbum.startsWith(token)
-    val titleWordStartsWith = wordStartsWith(normalizedTitle, token, titleStartsWith)
-    val artistWordStartsWith = wordStartsWith(normalizedArtist, token, artistStartsWith)
-    val albumArtistWordStartsWith = wordStartsWith(normalizedAlbumArtist, token, albumArtistStartsWith)
-    val albumWordStartsWith = wordStartsWith(normalizedAlbum, token, albumStartsWith)
-    val fuzzyTitleMatch = token.length >= 4 && fuzzyTokenMatches(normalizedTitle, token)
+    ) return -1
 
-    var features = TOKEN_MATCHED
-    if (titleStartsWith) features = features or TOKEN_TITLE_START
-    if (artistStartsWith) features = features or TOKEN_ARTIST_START
-    if (albumArtistStartsWith) features = features or TOKEN_ALBUM_ARTIST_START
-    if (albumStartsWith) features = features or TOKEN_ALBUM_START
-    if (titleWordStartsWith) features = features or TOKEN_TITLE_WORD_START
-    if (artistWordStartsWith) features = features or TOKEN_ARTIST_WORD_START
-    if (albumArtistWordStartsWith) features = features or TOKEN_ALBUM_ARTIST_WORD_START
-    if (albumWordStartsWith) features = features or TOKEN_ALBUM_WORD_START
-    if (artistAcronymStartsWith) features = features or TOKEN_ARTIST_ACRONYM
-    if (albumArtistAcronymStartsWith) features = features or TOKEN_ALBUM_ARTIST_ACRONYM
-    if (albumAcronymStartsWith) features = features or TOKEN_ALBUM_ACRONYM
-    if (fuzzyTitleMatch) features = features or TOKEN_TITLE_FUZZY
-    return features
+    var bonus = 0
+    if (artistAcronymStartsWith) bonus += 12
+    if (albumArtistAcronymStartsWith) bonus += 6
+    if (albumAcronymStartsWith) bonus += 10
+    if (token.length >= 4 && fuzzyTokenMatches(normalizedTitle, token)) bonus += 4
+    return bonus
 }
 
 internal fun sortRankedSongs(
     ranked: List<RankedResult<SearchableSong>>,
     sortMode: SearchSortMode,
 ): List<Song> {
+    if (ranked.size < 2) return ranked.map { it.value.song }
     return ranked.sortedWith(rankedSongComparator(sortMode)).map { it.value.song }
 }
 
 internal fun rankedSongComparator(
     sortMode: SearchSortMode,
-): Comparator<RankedResult<SearchableSong>> {
+): Comparator<RankedResult<SearchableSong>> = rankedSongComparators[sortMode.ordinal]
+
+private val rankedSongComparators = SearchSortMode.entries.map { sortMode ->
     val songComparator = searchableSongComparator(sortMode)
-    return compareByDescending<RankedResult<SearchableSong>> { it.score }
+    compareByDescending<RankedResult<SearchableSong>> { it.score }
         .thenComparator { left, right -> songComparator.compare(left.value, right.value) }
 }
 
@@ -451,14 +451,13 @@ internal fun searchableSongComparator(sortMode: SearchSortMode): Comparator<Sear
     }
 }
 
+internal val rankedAlbumComparator = compareByDescending<RankedResult<SearchableAlbum>> { it.score }
+    .thenBy { it.value.normalizedArtist }
+    .thenBy { it.value.normalizedTitle }
+    .thenBy { it.value.album.id }
+
 internal fun sortRankedAlbums(ranked: List<RankedResult<SearchableAlbum>>): List<Album> {
-    return ranked
-        .sortedWith(
-            compareByDescending<RankedResult<SearchableAlbum>> { it.score }
-                .thenBy { it.value.normalizedArtist }
-                .thenBy { it.value.normalizedTitle }
-                .thenBy { it.value.album.id },
-        )
+    return ranked.sortedWith(rankedAlbumComparator)
         .map { it.value.album }
 }
 
@@ -589,21 +588,10 @@ private fun Song.libraryArtistName(): String {
     return albumArtist?.takeIf { it.isNotBlank() } ?: artist
 }
 
-private fun wordStartsWith(value: String, token: String, matchesPrefix: Boolean): Boolean {
-    if (matchesPrefix) return true
-    var wordStart = value.indexOf(' ') + 1
-    if (wordStart == 0) return false
-    while (wordStart <= value.length - token.length) {
-        if (value.regionMatches(wordStart, token, 0, token.length)) return true
-        val separator = value.indexOf(' ', wordStart)
-        if (separator < 0) return false
-        wordStart = separator + 1
-    }
-    return false
-}
-
 private fun acronymStartsWith(value: String, token: String): Boolean {
     if (token.isEmpty()) return true
+    if (token.length > value.length) return false
+    if (value[0] != ' ' && value[0] != token[0]) return false
     var tokenIndex = 0
     var atWordStart = true
     value.forEach { character ->
@@ -620,6 +608,8 @@ private fun acronymStartsWith(value: String, token: String): Boolean {
 }
 
 private fun fuzzyTokenMatches(value: String, token: String): Boolean {
+    // With at most one edit, at least one of the first two characters must survive.
+    if (token[0] !in value && token[1] !in value) return false
     var wordStart = 0
     while (wordStart < value.length) {
         val wordEnd = value.indexOf(' ', wordStart).let { separator ->
@@ -636,30 +626,14 @@ private fun fuzzyTokenMatches(value: String, token: String): Boolean {
 
 private fun editDistanceAtMostOne(value: String, start: Int, end: Int, right: String): Boolean {
     val leftLength = end - start
-    if (leftLength == right.length && value.regionMatches(start, right, 0, right.length)) return true
     if (kotlin.math.abs(leftLength - right.length) > 1) return false
-
-    var differences = 0
-    var leftIndex = start
-    var rightIndex = 0
-    while (leftIndex < end && rightIndex < right.length) {
-        if (value[leftIndex] == right[rightIndex]) {
-            leftIndex++
-            rightIndex++
-        } else {
-            differences++
-            if (differences > 1) return false
-            when {
-                leftLength > right.length -> leftIndex++
-                right.length > leftLength -> rightIndex++
-                else -> {
-                    leftIndex++
-                    rightIndex++
-                }
-            }
-        }
-    }
-    return differences + (end - leftIndex) + (right.length - rightIndex) <= 1
+    val shorter = min(leftLength, right.length)
+    var common = 0
+    while (common < shorter && value[start + common] == right[common]) common++
+    if (common == shorter) return true
+    // Spend the one permitted insertion, deletion or substitution at the first mismatch.
+    val remaining = shorter - common - if (leftLength == right.length) 1 else 0
+    return value.regionMatches(end - remaining, right, right.length - remaining, remaining)
 }
 
 private val SEARCH_DIACRITICS_REGEX = Regex("\\p{Mn}+")
@@ -672,17 +646,3 @@ private val SEARCH_WHITESPACE_REGEX = Regex("\\s+")
 
 internal const val MAX_SEARCH_QUERY_CODE_POINTS = 256
 internal const val SEARCH_CANCELLATION_CHECK_MASK = 255
-
-private const val TOKEN_MATCHED = 1
-private const val TOKEN_TITLE_START = 1 shl 1
-private const val TOKEN_ARTIST_START = 1 shl 2
-private const val TOKEN_ALBUM_ARTIST_START = 1 shl 3
-private const val TOKEN_ALBUM_START = 1 shl 4
-private const val TOKEN_TITLE_WORD_START = 1 shl 5
-private const val TOKEN_ARTIST_WORD_START = 1 shl 6
-private const val TOKEN_ALBUM_ARTIST_WORD_START = 1 shl 7
-private const val TOKEN_ALBUM_WORD_START = 1 shl 8
-private const val TOKEN_ARTIST_ACRONYM = 1 shl 9
-private const val TOKEN_ALBUM_ARTIST_ACRONYM = 1 shl 10
-private const val TOKEN_ALBUM_ACRONYM = 1 shl 11
-private const val TOKEN_TITLE_FUZZY = 1 shl 12

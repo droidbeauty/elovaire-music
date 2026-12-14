@@ -41,6 +41,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -311,6 +312,14 @@ class SmartPlaylistAdaptiveTest {
         }
     }
 
+    private fun openDeleteConfirmation() {
+        val label = smartPlaylistActionCopy(AppLanguage.English).delete
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().size == 1
+        }
+        rule.onNodeWithContentDescription(label).assertIsDisplayed().assertIsEnabled().performClick()
+    }
+
     @Test
     fun deleteConfirmationStaysOnOneSideOfBookHinge() {
         val playlist = SmartPlaylist(id = 1, name = "Smart mix", createdAtMs = 0, updatedAtMs = 0)
@@ -337,7 +346,7 @@ class SmartPlaylistAdaptiveTest {
                 }
             }
         }
-        rule.onNodeWithContentDescription(smartPlaylistActionCopy(AppLanguage.English).delete).performClick()
+        openDeleteConfirmation()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         // The dialog has its own window. Compare both nodes in display coordinates.
         fun visibleBounds(text: String): Rect {
@@ -367,7 +376,7 @@ class SmartPlaylistAdaptiveTest {
         assertTrue("Tabletop confirmation crosses the fold: title=$tabletopTitle, confirm=$tabletopConfirm", tabletopTitle.top > hingeY && tabletopConfirm.top > hingeY)
         rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Cancel)).performClick()
         rule.runOnIdle { assertEquals(0, deleteCount) }
-        rule.onNodeWithContentDescription(smartPlaylistActionCopy(AppLanguage.English).delete).performClick()
+        openDeleteConfirmation()
         rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Delete)).performClick()
         rule.runOnIdle { assertEquals(1, deleteCount) }
     }
@@ -389,7 +398,7 @@ class SmartPlaylistAdaptiveTest {
                 }
             }
         }
-        rule.onNodeWithContentDescription(smartPlaylistActionCopy(AppLanguage.English).delete).performClick()
+        openDeleteConfirmation()
         rule.onNodeWithText(uiPhrase(AppLanguage.English, UiPhrase.Delete)).performClick()
         rule.runOnIdle {
             assertEquals(playlist.id, deleted)

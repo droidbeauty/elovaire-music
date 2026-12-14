@@ -131,6 +131,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -452,20 +453,16 @@ internal fun NowPlayingScreen(
         BackHandler(enabled = isPlayerVisible, onBack = onBack)
         return
     }
-    val currentSongChapters by produceState(
-        initialValue = emptyList<AudiobookChapter>(),
-        key1 = audiobookChapterReader,
-        key2 = liveCurrentSong?.let { Triple(it.uri, it.durationMs, it.dateModifiedSeconds) },
-        key3 = isPlayerVisible,
-    ) {
-        val audiobook = liveCurrentSong?.takeIf {
-            isPlayerVisible && it.mediaKind == AudioMediaKind.Audiobook
-        }
-        value = if (audiobook != null) {
-            audiobookChapterReader.chapters(audiobook)
-        } else {
-            emptyList()
-        }
+    val currentSongChapters = if (isPlayerVisible && liveCurrentSong?.mediaKind == AudioMediaKind.Audiobook) {
+        produceState(
+            initialValue = emptyList<AudiobookChapter>(),
+            key1 = audiobookChapterReader,
+            key2 = Triple(liveCurrentSong.uri, liveCurrentSong.durationMs, liveCurrentSong.dateModifiedSeconds),
+        ) {
+            value = audiobookChapterReader.chapters(liveCurrentSong)
+        }.value
+    } else {
+        emptyList()
     }
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
@@ -846,17 +843,24 @@ internal fun NowPlayingScreen(
         )
         val backdropWidth = maxWidth
         val backdropHeight = maxHeight
+        // The queue, lyrics and chapter popup sample these layers. Keep them through
+        // overlay exits, but avoid recording two full-screen sources during a plain transition.
+        var backdropUsed by remember { mutableStateOf(false) }
+        val needsBackdrop = showQueueSheet || showLyricsSheet || currentSong?.mediaKind == AudioMediaKind.Audiobook
+        if (needsBackdrop && !backdropUsed) SideEffect { backdropUsed = true }
+        val captureBackdrop = !transitionInFlight || needsBackdrop || backdropUsed
+        val backgroundArtworkBitmap = artwork.value
         val useSharedArtworkOverlay =
             activeTransitionSnapshot != null &&
                 activeTabletopHinge == null && bookPaneWidths == null &&
                 transitionState != PlayerOverlayTransitionState.Expanded &&
                 sourceArtworkBounds != null && sourceArtworkBounds.isValidTransitionBounds &&
-                artwork.value != null
+                backgroundArtworkBitmap != null
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(playerBackdropHazeState, zIndex = -1f),
+                .then(if (captureBackdrop) Modifier.hazeSource(playerBackdropHazeState, zIndex = -1f) else Modifier),
         ) {
             Box(
                 modifier = Modifier
@@ -873,13 +877,20 @@ internal fun NowPlayingScreen(
                         }
                     }
                     .testTag("player_transition_surface")
-                    .graphicsLayer {
-                        clip = true
-                        shape = RoundedCornerShape(ElovaireRadii.card * (1f - presentationProgress()))
-                    }
-                    .drawBehind { drawRect(baseSurface) },
+                    .then(
+                        if (backgroundArtworkBitmap == null) {
+                            Modifier.drawBehind {
+                                val radius = ElovaireRadii.card.toPx() * (1f - presentationProgress())
+                                drawRoundRect(baseSurface, cornerRadius = CornerRadius(radius))
+                            }
+                        } else {
+                            Modifier.graphicsLayer {
+                                clip = true
+                                shape = RoundedCornerShape(ElovaireRadii.card * (1f - presentationProgress()))
+                            }.drawBehind { drawRect(baseSurface) }
+                        },
+                    ),
             ) {
-                val backgroundArtworkBitmap = artwork.value
                 if (backgroundArtworkBitmap != null) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (transitionInFlight) {
@@ -987,7 +998,7 @@ internal fun NowPlayingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(playerBackdropHazeState, zIndex = 0f)
+                    .then(if (captureBackdrop) Modifier.hazeSource(playerBackdropHazeState, zIndex = 0f) else Modifier)
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 20.dp)
@@ -2086,11 +2097,10 @@ private fun rememberRenderedPlaybackProgress(
     currentSongId: Long?,
     freezeUpdates: Boolean,
 ): PlaybackProgressState {
-    val liveProgress by playbackManager.progressState.collectAsStateWithLifecycle()
-    val frozenProgress = remember(currentSongId, freezeUpdates) {
-        liveProgress
+    if (freezeUpdates) {
+        return remember(playbackManager, currentSongId) { playbackManager.progressState.value }
     }
-    return if (freezeUpdates) frozenProgress else liveProgress
+    return playbackManager.progressState.collectAsStateWithLifecycle().value
 }
 
 internal fun audiobookChapterIndexAt(chapters: List<AudiobookChapter>, positionMs: Long): Int {

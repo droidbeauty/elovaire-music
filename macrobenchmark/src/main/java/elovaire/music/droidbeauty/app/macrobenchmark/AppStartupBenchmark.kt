@@ -5,8 +5,10 @@ import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.TraceMetric
 import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
+import androidx.benchmark.traceprocessor.TraceProcessor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import org.junit.Rule
@@ -138,11 +140,7 @@ class AppStartupBenchmark : BenchmarkFixtureOwner() {
             mode = TraceSectionMetric.Mode.Count,
             label = "route_change_count",
         ),
-        TraceSectionMetric(
-            sectionName = "route_change",
-            mode = TraceSectionMetric.Mode.Sum,
-            label = "route_change_duration_ms",
-        ),
+        RouteNextFrameMetric(),
     ) + BACKEND_TRACE_SECTIONS.flatMap { section ->
         buildList {
             add(
@@ -191,7 +189,6 @@ class AppStartupBenchmark : BenchmarkFixtureOwner() {
             "deferred_startup",
         )
         val DURATION_TRACE_SECTIONS = setOf(
-            "route_change",
             "library_refresh_scan",
             "library_prepare_content",
             "library_diff",
@@ -225,6 +222,40 @@ class AppStartupBenchmark : BenchmarkFixtureOwner() {
             "artwork_remote_fetch",
             "artwork_decode",
             "artwork_disk_commit",
+        )
+    }
+}
+
+@OptIn(ExperimentalMetricApi::class)
+private class RouteNextFrameMetric : TraceMetric() {
+    override fun getMeasurements(
+        captureInfo: CaptureInfo,
+        traceSession: TraceProcessor.Session,
+    ): List<Measurement> {
+        val timings = traceSession.query(
+            """
+            WITH frames AS (
+                SELECT track_id, ts, dur FROM slice
+                WHERE name LIKE 'Choreographer#doFrame%'
+                  AND name NOT LIKE 'Choreographer#doFrame - resynced to%'
+                  AND dur > 0
+            )
+            SELECT (
+                SELECT f.ts + f.dur - s.ts FROM frames f
+                WHERE f.track_id = s.track_id AND f.ts >= s.ts
+                ORDER BY f.ts LIMIT 1
+            ) AS latency_ns
+            FROM slice s
+            JOIN thread_track t ON s.track_id = t.id
+            JOIN thread USING (utid)
+            JOIN process USING (upid)
+            WHERE s.name = 'route_change' AND process.name = '${captureInfo.targetPackageName}'
+            """.trimIndent(),
+        ).map { checkNotNull(it.nullableLong("latency_ns")) { "Missing UI frame after route change" } }.toList()
+        check(timings.isNotEmpty()) { "No route changes captured" }
+        return listOf(
+            Measurement("route_next_frame_msCount", timings.size.toDouble()),
+            Measurement("route_next_frame_msSumMs", timings.sum() / 1_000_000.0),
         )
     }
 }

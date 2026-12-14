@@ -19,6 +19,34 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class NetworkLibraryScannerTest {
+    @Test
+    fun traversalPreservesProtocolSpecificBudgetAndFailureBoundaries() {
+        val folder = NetworkDirectoryChild(NetworkFileEntry("root/a", true), true)
+        val song = NetworkDirectoryChild(NetworkFileEntry("root/song", false), false)
+        val children = listOf(folder, song)
+        val web = NetworkLibraryProtocol.WebDav
+        val sftp = NetworkLibraryProtocol.Sftp
+        fun listing(protocol: NetworkLibraryProtocol, count: Int, depth: Int) =
+            walkNetworkDirectories("root", protocol, count, depth) { path ->
+                if (path == "root") children else emptyList()
+            }
+        assertEquals(1, listing(sftp, 2, 0).entries.size)
+        assertEquals(2, listing(web, 2, 0).entries.size)
+        assertTrue(listing(sftp, 2, 1) is NetworkListingResult.Complete)
+        assertEquals("entry-budget", (listing(web, 2, 1) as NetworkListingResult.Incomplete).reason)
+        val partial = walkNetworkDirectories("root", web, 4, 1) { path ->
+            if (path == "root") children else throw java.io.IOException("gone")
+        }
+        assertEquals("directory-failure", (partial as NetworkListingResult.Incomplete).reason)
+        assertEquals(listOf(folder.entry, song.entry), partial.entries)
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            walkNetworkDirectories("root", sftp, 4, 1) { path ->
+                if (path == "root") children else throw java.io.IOException("gone")
+            }
+        }
+    }
+
+
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 

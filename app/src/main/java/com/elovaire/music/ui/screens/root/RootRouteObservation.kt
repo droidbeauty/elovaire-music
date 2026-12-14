@@ -2,10 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -27,20 +24,20 @@ internal fun rememberRootRouteObservation(
     libraryState: LibraryUiState,
     isPlaybackActuallyPlaying: Boolean,
 ): RootRouteObservation {
-    val backStackEntry by navController.currentBackStackEntryAsState()
+    val backStackEntry = navController.currentBackStackEntryAsState().value
     val route = backStackEntry?.destination?.route
-    val concreteRoute = backStackEntry?.concreteNavigationRoute() ?: route
+    val concreteRoute = remember(backStackEntry, route) {
+        backStackEntry?.concreteNavigationRoute() ?: route
+    }
     RootPerformanceStates(
         route = route,
         libraryState = libraryState,
         isPlaybackActuallyPlaying = isPlaybackActuallyPlaying,
     )
-    var previousMotionRoute by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(concreteRoute) {
         ElovaireTrace.section("route_change") {
-            navigationState.logRouteTransition(previousMotionRoute, concreteRoute)
+            navigationState.logRouteTransition(concreteRoute)
         }
-        previousMotionRoute = concreteRoute
         RootInteractionState.finish()
     }
     LaunchedEffect(route) {
@@ -54,7 +51,7 @@ internal fun rememberRootRouteObservation(
         route = route,
         concreteRoute = concreteRoute,
         activeBottomRoute = navigationState.activeBottomRoute(concreteRoute, route),
-        currentAlbumRouteId = backStackEntry?.currentAlbumRouteId(),
+        currentAlbumRouteId = remember(backStackEntry) { backStackEntry?.currentAlbumRouteId() },
     )
 }
 

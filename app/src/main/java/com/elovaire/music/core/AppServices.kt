@@ -161,7 +161,7 @@ internal class AppServices(
     }
     private val networkSourceStore = NetworkLibrarySourceStore(applicationContext)
     internal val offlineDownloadRuntime = OfflineDownloadRuntime(
-        applicationContext, appDispatchers, optionalScope, backendDiagnostics, releaseStarted, networkSourceStore,
+        applicationContext, appDispatchers, optionalScope, backendDiagnostics, releaseStarted, networkSourceStore, database.offlineDownloadDao(),
     )
     private val networkSourceMutationJournal = NetworkSourceMutationJournal(applicationContext)
     private val purgeServerArtwork: suspend (String) -> Unit = { sourceId ->
@@ -627,16 +627,7 @@ internal class AppServices(
 
     fun release(): Deferred<AppServicesShutdownResult> {
         if (!releaseStarted.compareAndSet(false, true)) return releaseCompletion
-        val databaseClosed = AtomicBoolean(false)
-        val closeDatabase = {
-            if (databaseClosed.compareAndSet(false, true)) {
-                try {
-                    database.close()
-                } finally {
-                    databaseResource.close()
-                }
-            }
-        }
+        val offlineDrain = offlineDownloadRuntime.drain()
         val failures = mutableListOf<Throwable>()
         try {
             releaseBestEffort(
@@ -668,19 +659,8 @@ internal class AppServices(
             failures += failure
         }
 
-        var settingsDrain: Deferred<SettingsDrainResult>? = null
-        var userDataDrain: Deferred<Unit>? = null
-        try {
-            settingsDrain = preferenceStore.release()
-        } catch (failure: Throwable) {
-            failures += failure
-        }
-        try {
-            userDataDrain = userDataStore.release(closeDatabase)
-        } catch (failure: Throwable) {
-            failures += failure
-            runCatching { closeDatabase() }.onFailure(failures::add)
-        }
+        val settingsDrain = runCatching { preferenceStore.release() }.onFailure(failures::add).getOrNull()
+        val userDataDrain = runCatching { userDataStore.release() }.onFailure(failures::add).getOrNull()
         appScope.launch {
             try {
                 val (runtime, cache) = synchronized(networkCacheLifecycleLock) {
@@ -695,19 +675,17 @@ internal class AppServices(
             } catch (failure: Exception) {
                 failures += failure
             }
-            settingsDrain?.let { drain ->
-                runCatching { drain.await() }.onSuccess { result ->
-                    when (result) {
-                        SettingsDrainResult.Drained -> Unit
-                        is SettingsDrainResult.Failed -> failures += result.cause ?: IllegalStateException("Settings drain failed")
-                        is SettingsDrainResult.TimedOut -> failures += result.cause ?: IllegalStateException("Settings drain timed out")
-                    }
-                }.onFailure(failures::add)
+            when (val result = failures.awaitShutdown(settingsDrain)) {
+                null, SettingsDrainResult.Drained -> Unit
+                is SettingsDrainResult.Failed -> failures += result.cause ?: IllegalStateException("Settings drain failed")
+                is SettingsDrainResult.TimedOut -> failures += result.cause ?: IllegalStateException("Settings drain timed out")
             }
-            userDataDrain?.let { drain ->
-                runCatching { drain.await() }.onFailure(failures::add)
+            failures.awaitShutdown(userDataDrain)
+            offlineDrain.await()
+            withContext(appDispatchers.io) {
+                runCatching { database.close() }.onFailure(failures::add)
+                runCatching { databaseResource.close() }.onFailure(failures::add)
             }
-            failures.forEach { failure -> backendDiagnostics.recordWorkerFailure("app-shutdown", failure) }
             releaseCompletion.complete(AppServicesShutdownResult(failures.toList()))
         }
         return releaseCompletion

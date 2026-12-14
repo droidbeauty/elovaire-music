@@ -1081,7 +1081,7 @@ private fun LastPlayedPlaylistModule(
 
 @Composable
 private fun Modifier.lastPlayedHeroArtworkMotion(): Modifier {
-    if (LocalMotionRuntime.current.reduceMotion) {
+    if (LocalMotionRuntime.current.reduceMotion || LocalPlayerOverlayVisible.current()) {
         return graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
     }
     val motionSpecs = rememberMotionSpecs()
@@ -1110,11 +1110,20 @@ private fun Modifier.lastPlayedHeroArtworkMotion(): Modifier {
         ),
         label = "last_played_hero_artwork_translation_y",
     )
+    val density = LocalDensity.current.density
+    val translation by remember(infiniteTransition, density) {
+        derivedStateOf {
+            Offset(
+                (driftX * density * 2f).roundToInt() / 2f,
+                (driftY * density * 2f).roundToInt() / 2f,
+            )
+        }
+    }
     return graphicsLayer {
         scaleX = 1.08f
         scaleY = 1.08f
-        translationX = driftX * density
-        translationY = driftY * density
+        translationX = translation.x
+        translationY = translation.y
     }
 }
 

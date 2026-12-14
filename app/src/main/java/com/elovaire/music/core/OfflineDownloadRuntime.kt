@@ -1,8 +1,12 @@
 package elovaire.music.droidbeauty.app.core
 
 import android.content.Context
+import androidx.work.await
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
+import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import elovaire.music.droidbeauty.app.data.library.db.OfflineCollectionQueueItem
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadState
 import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
@@ -20,12 +24,37 @@ import elovaire.music.droidbeauty.app.data.library.network.enqueueOfflineFileRec
 import elovaire.music.droidbeauty.app.data.library.network.enqueueOfflineRemovalSweep
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.util.UUID
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal class OfflineCommandDrain(private val releaseStarted: AtomicBoolean) {
+    private var active = 0
+    private val completion = CompletableDeferred<Unit>()
+
+    fun drain(): Deferred<Unit> = synchronized(this) {
+        check(releaseStarted.get())
+        if (active == 0) completion.complete(Unit)
+        completion
+    }
+
+    suspend fun <T> run(block: suspend () -> T): T {
+        synchronized(this) {
+            check(!releaseStarted.get()) { "App services are shutting down" }
+            active++
+        }
+        return try {
+            block()
+        } finally {
+            synchronized(this) {
+                active--
+                if (active == 0 && releaseStarted.get()) completion.complete(Unit)
+            }
+        }
+    }
+}
 
 internal class OfflineDownloadRuntime(
     private val applicationContext: Context,
@@ -34,25 +63,22 @@ internal class OfflineDownloadRuntime(
     private val backendDiagnostics: BackendDiagnosticsRuntime,
     private val releaseStarted: AtomicBoolean,
     private val networkSourceStore: NetworkLibrarySourceStore,
+    private val dao: OfflineDownloadDao,
 ) {
     private val offlineRecoveryStarted = AtomicBoolean(false)
 
-    suspend fun reconcileOfflineOwnership(sourceId: String, source: NetworkLibrarySource?) {
-        val offlineDatabase = ElovaireDatabase.create(applicationContext)
-        try {
-            val keepScope = source?.let(OfflineMediaIdentity::sourceScope)
-            if (offlineDatabase.offlineDownloadDao().removeObsoleteSourcePins(sourceId, keepScope) > 0) {
-                try {
-                    enqueueOfflineRemovalSweep(applicationContext).result.get()
-                } catch (failure: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    throw CancellationException("Offline cleanup scheduling interrupted").apply { initCause(failure) }
-                } catch (failure: ExecutionException) {
-                    throw IllegalStateException("Offline cleanup scheduling failed", failure.cause ?: failure)
-                }
-            }
-        } finally {
-            offlineDatabase.close()
+    private val commands = OfflineCommandDrain(releaseStarted)
+
+    fun drain() = commands.drain()
+
+    private suspend fun <T> command(block: suspend () -> T): T = withContext(appDispatchers.io) {
+        commands.run(block)
+    }
+
+    suspend fun reconcileOfflineOwnership(sourceId: String, source: NetworkLibrarySource?) = command {
+        val keepScope = source?.let(OfflineMediaIdentity::sourceScope)
+        if (dao.removeObsoleteSourcePins(sourceId, keepScope) > 0) {
+            enqueueOfflineRemovalSweep(applicationContext).await()
         }
     }
 
@@ -62,39 +88,31 @@ internal class OfflineDownloadRuntime(
 
     internal suspend fun queueOfflineResource(
         sourceId: String, resource: NetworkResourceReference, songId: Long, ownerKind: String, ownerId: String,
-    ): String = withContext(appDispatchers.io) {
-        check(!releaseStarted.get()) { "App services are shutting down" }
+    ): String = command {
         val collectionOwner = ownerKind in setOf("album", "playlist")
         if (collectionOwner) require(ownerId.toLongOrNull()?.toString() == ownerId)
         OfflineItemCoordination.withSource(sourceId) {
             val source = networkSourceStore.sources.value.firstOrNull { it.id == sourceId && it.enabled }
                 ?: throw IllegalArgumentException("Offline source is unavailable")
             val itemKey = OfflineMediaIdentity.itemKey(source, resource)
-            val offlineDatabase = ElovaireDatabase.create(applicationContext)
-            try {
-                val dao = offlineDatabase.offlineDownloadDao()
-                OfflineItemCoordination.withOwnership(itemKey) {
-                    dao.enqueue(
-                        offlineMedia(itemKey, source, resource, songId),
-                        OfflinePinEntity(itemKey, ownerKind, ownerId), UUID.randomUUID().toString(),
-                    )
-                }
-                val download = checkNotNull(dao.download(itemKey))
-                if (download.state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
-                        OfflineDownloadState.RetryableFailure.name)) {
-                    if (collectionOwner) OfflineCollectionWork.enqueue(applicationContext, ownerKind, ownerId).result.get()
-                    else OfflineDownloadWork.enqueue(applicationContext, itemKey, download.requestId).result.get()
-                }
-                itemKey
-            } finally {
-                offlineDatabase.close()
+            OfflineItemCoordination.withOwnership(itemKey) {
+                dao.enqueue(
+                    offlineMedia(itemKey, source, resource, songId),
+                    OfflinePinEntity(itemKey, ownerKind, ownerId), UUID.randomUUID().toString(),
+                )
             }
+            val download = checkNotNull(dao.download(itemKey))
+            if (download.state in setOf(OfflineDownloadState.Queued.name, OfflineDownloadState.Downloading.name,
+                    OfflineDownloadState.RetryableFailure.name)) {
+                if (collectionOwner) OfflineCollectionWork.enqueue(applicationContext, ownerKind, ownerId).await()
+                else OfflineDownloadWork.enqueue(applicationContext, itemKey, download.requestId).await()
+            }
+            itemKey
         }
     }
 
     internal suspend fun queueOfflineCollection(ownerKind: String, ownerId: Long, songs: List<Song>): Int =
-        withContext(appDispatchers.io) {
-            check(!releaseStarted.get()) { "App services are shutting down" }
+        command {
             require(ownerKind in setOf("album", "playlist"))
             val remote = songs.filter { NetworkResourceUri.isNetworkUri(it.uri) }
             require(remote.isNotEmpty()) { "Collection has no remote tracks" }
@@ -111,16 +129,12 @@ internal class OfflineDownloadRuntime(
                         UUID.randomUUID().toString(),
                     )
                 }
-                val offlineDatabase = ElovaireDatabase.create(applicationContext)
-                try {
-                    OfflineItemCoordination.withOwnerships(items.map { it.media.itemKey }) {
-                        offlineDatabase.offlineDownloadDao().enqueueCollection(items, ownerKind, ownerId.toString())
-                    }
-                    OfflineCollectionWork.enqueue(applicationContext, ownerKind, ownerId.toString()).result.get()
-                    items.map { it.media.itemKey }.distinct().size
-                } finally {
-                    offlineDatabase.close()
+                val itemKeys = items.mapTo(linkedSetOf()) { it.media.itemKey }
+                OfflineItemCoordination.withOwnerships(itemKeys) {
+                    dao.enqueueCollection(items, ownerKind, ownerId.toString())
                 }
+                OfflineCollectionWork.enqueue(applicationContext, ownerKind, ownerId.toString()).await()
+                itemKeys.size
             }
         }
 
@@ -130,65 +144,39 @@ internal class OfflineDownloadRuntime(
             serverItemId = (resource as? NetworkResourceReference.ServerItem)?.itemId)
 
     internal suspend fun removeOfflinePin(itemKey: String, ownerKind: String, ownerId: String): Boolean =
-        withContext(appDispatchers.io) {
-            check(!releaseStarted.get()) { "App services are shutting down" }
-            val offlineDatabase = ElovaireDatabase.create(applicationContext)
-            try {
-                val result = offlineDatabase.offlineDownloadDao().removePinWithResult(itemKey, ownerKind, ownerId)
-                result.cleanupRequestId?.let { requestId ->
-                    OfflineRemovalWork.enqueue(applicationContext, itemKey, requestId).result.get()
-                }
-                result.removed
-            } finally {
-                offlineDatabase.close()
+        command {
+            val result = dao.removePinWithResult(itemKey, ownerKind, ownerId)
+            result.cleanupRequestId?.let { requestId ->
+                OfflineRemovalWork.enqueue(applicationContext, itemKey, requestId).await()
             }
+            result.removed
         }
 
-    internal suspend fun removeOfflineCollection(ownerKind: String, ownerId: Long): Int = withContext(appDispatchers.io) {
-        check(!releaseStarted.get()) { "App services are shutting down" }
+    internal suspend fun removeOfflineCollection(ownerKind: String, ownerId: Long): Int = command {
         require(ownerKind in setOf("album", "playlist"))
-        val database = ElovaireDatabase.create(applicationContext)
-        try {
-            val removed = database.offlineDownloadDao().removeCollection(ownerKind, ownerId.toString())
-            if (removed > 0) enqueueOfflineRemovalSweep(applicationContext).result.get()
-            removed
-        } finally { database.close() }
+        val removed = dao.removeCollection(ownerKind, ownerId.toString())
+        if (removed > 0) enqueueOfflineRemovalSweep(applicationContext).await()
+        removed
     }
 
-    internal suspend fun retryOfflineCollection(ownerKind: String, ownerId: Long): Int = withContext(appDispatchers.io) {
-        check(!releaseStarted.get()) { "App services are shutting down" }
+    internal suspend fun retryOfflineCollection(ownerKind: String, ownerId: Long): Int = command {
         require(ownerKind in setOf("album", "playlist"))
-        val database = ElovaireDatabase.create(applicationContext)
-        try {
-            val queued = database.offlineDownloadDao().queueCollectionRetries(ownerKind, ownerId.toString(), UUID.randomUUID().toString())
-            if (queued > 0) OfflineCollectionWork.enqueue(applicationContext, ownerKind, ownerId.toString()).result.get()
-            queued
-        } finally { database.close() }
+        val queued = dao.queueCollectionRetries(ownerKind, ownerId.toString(), UUID.randomUUID().toString())
+        if (queued > 0) OfflineCollectionWork.enqueue(applicationContext, ownerKind, ownerId.toString()).await()
+        queued
     }
 
-    internal suspend fun pauseOfflineDownload(itemKey: String): Boolean = withContext(appDispatchers.io) {
-        check(!releaseStarted.get()) { "App services are shutting down" }
-        val offlineDatabase = ElovaireDatabase.create(applicationContext)
-        try {
-            val requestId = offlineDatabase.offlineDownloadDao().pauseAndGetRequest(itemKey)
-            if (requestId != null) OfflineDownloadWork.cancel(applicationContext, itemKey, requestId).result.get()
-            requestId != null
-        } finally {
-            offlineDatabase.close()
-        }
+    internal suspend fun pauseOfflineDownload(itemKey: String): Boolean = command {
+        val requestId = dao.pauseAndGetRequest(itemKey)
+        if (requestId != null) OfflineDownloadWork.cancel(applicationContext, itemKey, requestId).await()
+        requestId != null
     }
 
-    internal suspend fun retryOfflineDownload(itemKey: String): Boolean = withContext(appDispatchers.io) {
-        check(!releaseStarted.get()) { "App services are shutting down" }
-        val offlineDatabase = ElovaireDatabase.create(applicationContext)
-        try {
-            val requestId = UUID.randomUUID().toString()
-            val queued = offlineDatabase.offlineDownloadDao().queueTrackRetry(itemKey, requestId)
-            if (queued) OfflineDownloadWork.enqueue(applicationContext, itemKey, requestId).result.get()
-            queued
-        } finally {
-            offlineDatabase.close()
-        }
+    internal suspend fun retryOfflineDownload(itemKey: String): Boolean = command {
+        val requestId = UUID.randomUUID().toString()
+        val queued = dao.queueTrackRetry(itemKey, requestId)
+        if (queued) OfflineDownloadWork.enqueue(applicationContext, itemKey, requestId).await()
+        queued
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -203,7 +191,7 @@ internal class OfflineDownloadRuntime(
                     val page = offlineDatabase.offlineDownloadDao().pendingDownloads(afterItemKey)
                     if (page.isEmpty()) break
                     page.forEach { download ->
-                        OfflineDownloadWork.enqueue(applicationContext, download.itemKey, download.requestId).result.get()
+                        OfflineDownloadWork.enqueue(applicationContext, download.itemKey, download.requestId).await()
                     }
                     afterItemKey = page.last().itemKey
                 }
@@ -213,7 +201,7 @@ internal class OfflineDownloadRuntime(
                     val page = offlineDatabase.offlineDownloadDao().pendingCollectionOwners(afterKind, afterOwnerId)
                     if (page.isEmpty()) break
                     page.forEach { owner ->
-                        OfflineCollectionWork.enqueue(applicationContext, owner.ownerKind, owner.ownerId).result.get()
+                        OfflineCollectionWork.enqueue(applicationContext, owner.ownerKind, owner.ownerId).await()
                     }
                     afterKind = page.last().ownerKind
                     afterOwnerId = page.last().ownerId
@@ -223,11 +211,11 @@ internal class OfflineDownloadRuntime(
                     val page = offlineDatabase.offlineDownloadDao().pendingRemovals(afterItemKey)
                     if (page.isEmpty()) break
                     page.forEach { removal ->
-                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).result.get()
+                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).await()
                     }
                     afterItemKey = page.last().itemKey
                 }
-                enqueueOfflineFileReconciliation(applicationContext).result.get()
+                enqueueOfflineFileReconciliation(applicationContext).await()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

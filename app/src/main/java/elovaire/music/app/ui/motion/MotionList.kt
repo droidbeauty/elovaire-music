@@ -1,12 +1,12 @@
 package elovaire.music.droidbeauty.app.ui.motion
 
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -54,37 +54,24 @@ fun Modifier.elovaireListReveal(
     if (!enabled || previouslyRevealed || index > MaxAnimatedRevealIndex || LocalMotionRuntime.current.reduceMotion) return this
     val specs = rememberMotionSpecs()
     val density = LocalDensity.current
-    var started by remember(itemKey) { mutableStateOf(false) }
+    val hiddenOffsetPx = with(density) { -8.dp.toPx() }
+    var progress by remember(itemKey) { mutableFloatStateOf(0f) }
     LaunchedEffect(itemKey) {
         withFrameNanos { }
-        started = true
         registry.markRevealed(itemKey)
-    }
-    val delay = specs.listRevealDelay(index)
-    val transition = updateTransition(
-        targetState = started,
-        label = "elovaireListRevealTransition",
-    )
-    val alpha by transition.animateFloat(
-        transitionSpec = {
-            specs.tween(
+        animate(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = specs.tween(
                 durationMillis = MotionDuration.ListReveal,
-                delayMillis = delay,
-                easing = MotionEasing.FadeIn,
-            )
-        },
-        label = "elovaireListRevealAlpha",
-    ) { visible -> if (visible) 1f else 0f }
-    val hiddenOffsetPx = with(density) { -8.dp.toPx() }
-    val offsetY by transition.animateFloat(
-        transitionSpec = {
-            specs.listReveal(delayMillis = delay)
-        },
-        label = "elovaireListRevealOffsetY",
-    ) { visible -> if (visible) 0f else hiddenOffsetPx }
+                delayMillis = specs.listRevealDelay(index),
+                easing = LinearEasing,
+            ),
+        ) { value, _ -> progress = value }
+    }
     return graphicsLayer {
-        this.alpha = alpha
-        translationY = offsetY
+        alpha = MotionEasing.FadeIn.transform(progress)
+        translationY = hiddenOffsetPx * (1f - MotionEasing.RefinedDecelerate.transform(progress))
     }
 }
 
