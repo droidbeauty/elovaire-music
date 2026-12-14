@@ -38,23 +38,18 @@ internal fun buildSearchResults(
     includeAllSongs: Boolean = true,
     cancellationCheck: () -> Unit = {},
 ): SearchResults {
-    if (query.value.isBlank()) return SearchResults()
+    if (query.isBlank) return SearchResults()
 
     val (sortedSongs, totalSongMatchCount) = if (includeAllSongs || index.songs.size <= SONG_PREVIEW_LIMIT) {
-        val rankedSongs = index.songs.rankMatching(
-            query = query,
-            normalizedTitle = SearchableSong::normalizedTitle,
-            normalizedArtist = SearchableSong::normalizedArtist,
-            normalizedAlbum = SearchableSong::normalizedAlbum,
-            normalizedComposite = SearchableSong::normalizedComposite,
-            normalizedAlbumArtist = SearchableSong::normalizedAlbumArtist,
+        val matches = topRankedMatches(
+            items = index.songs,
+            limit = index.songs.size,
+            rankedComparator = rankedSongComparator(sortMode),
+            score = { song -> song.scoreFor(query) },
             cancellationCheck = cancellationCheck,
         )
         cancellationCheck()
-        sortRankedSongs(
-            ranked = rankedSongs,
-            sortMode = sortMode,
-        ).also { cancellationCheck() } to rankedSongs.size
+        TopMatchingSongs(matches.map { it.value.song }, matches.size)
     } else {
         topMatchingSongs(
             songs = index.songs,
@@ -62,7 +57,7 @@ internal fun buildSearchResults(
             sortMode = sortMode,
             limit = SONG_PREVIEW_LIMIT,
             cancellationCheck = cancellationCheck,
-        ).let { it.songs to it.matchCount }
+        )
     }
 
     cancellationCheck()
@@ -146,7 +141,7 @@ private inline fun <T> topRankedMatches(
     if (limit <= 0 || items.isEmpty()) return emptyList()
     // A stable sort already preserves source order for ties when every item fits.
     if (items.size <= limit) {
-        val matches = ArrayList<RankedResult<T>>(items.size)
+        val matches = ArrayList<RankedResult<T>>(minOf(items.size, SONG_PREVIEW_LIMIT))
         for (index in items.indices) {
             if (index and SEARCH_CANCELLATION_CHECK_MASK == 0) cancellationCheck()
             val item = items[index]
@@ -176,6 +171,15 @@ private inline fun <T> topRankedMatches(
     return heap.sortedWith(stableBestFirst)
 }
 
+private fun SearchableSong.scoreFor(query: NormalizedSearchQuery): Int? = scoreMatch(
+    query = query,
+    normalizedTitle = normalizedTitle,
+    normalizedArtist = normalizedArtist,
+    normalizedAlbum = normalizedAlbum,
+    normalizedComposite = normalizedComposite,
+    normalizedAlbumArtist = normalizedAlbumArtist,
+)
+
 private fun topMatchingSongs(
     songs: List<SearchableSong>,
     query: NormalizedSearchQuery,
@@ -183,28 +187,22 @@ private fun topMatchingSongs(
     limit: Int,
     cancellationCheck: () -> Unit = {},
 ): TopMatchingSongs {
+    val songOrder = searchableSongComparator(sortMode)
     val bestFirst = rankedSongComparator(sortMode).thenBy { it.sourceIndex }
     val worstFirst = bestFirst.reversed()
     val heap = PriorityQueue<RankedResult<SearchableSong>>(limit, worstFirst)
     var matchCount = 0
     songs.forEachIndexed { index, song ->
         if (index and SEARCH_CANCELLATION_CHECK_MASK == 0) cancellationCheck()
-        scoreMatch(
-            query = query,
-            normalizedTitle = song.normalizedTitle,
-            normalizedArtist = song.normalizedArtist,
-            normalizedAlbum = song.normalizedAlbum,
-            normalizedComposite = song.normalizedComposite,
-            normalizedAlbumArtist = song.normalizedAlbumArtist,
-        )?.let { score ->
+        song.scoreFor(query)?.let { score ->
             matchCount++
-            val candidate = RankedResult(song, score, sourceIndex = index)
-            if (heap.size < limit) {
-                heap += candidate
-            } else if (bestFirst.compare(candidate, requireNotNull(heap.peek())) < 0) {
+            if (heap.size == limit) {
+                val worst = heap.element()
+                // An equal item arrived later, so it cannot win the stable source-order tie.
+                if (score < worst.score || score == worst.score && songOrder.compare(song, worst.value) >= 0) return@let
                 heap.poll()
-                heap += candidate
             }
+            heap += RankedResult(song, score, sourceIndex = index)
         }
     }
     cancellationCheck()

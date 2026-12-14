@@ -22,6 +22,7 @@ data class CompactBarGestureActions(
     val onDragStarted: () -> Unit = {},
     val onDragDelta: (Float) -> Unit = {},
     val onGestureFinished: (velocityX: Float) -> Unit = {},
+    val onPressChanged: (Boolean) -> Unit = {},
 )
 
 fun Modifier.compactBarGestures(
@@ -43,7 +44,9 @@ fun Modifier.compactBarGestures(
             tracker.addPosition(down.uptimeMillis, down.position)
             var dragging = false
             var releaseVelocity = 0f
+            val onPressChanged = latestActions.onPressChanged
             try {
+                onPressChanged(true)
                 while (true) {
                     val change = awaitPointerEvent().changes.singleOrNull() ?: break
                     if (change.id != down.id || change.isConsumed) break
@@ -52,6 +55,7 @@ fun Modifier.compactBarGestures(
                     if (!dragging && distance.getDistance() > slop) {
                         if (abs(distance.y) >= abs(distance.x)) break
                         dragging = true
+                        onPressChanged(false)
                         latestActions.onDragStarted()
                         latestActions.onDragDelta(distance.x - kotlin.math.sign(distance.x) * slop)
                     } else if (dragging) {
@@ -74,7 +78,7 @@ fun Modifier.compactBarGestures(
                     break
                 }
             } finally {
-                if (dragging) latestActions.onGestureFinished(releaseVelocity)
+                if (dragging) latestActions.onGestureFinished(releaseVelocity) else onPressChanged(false)
             }
         }
     }

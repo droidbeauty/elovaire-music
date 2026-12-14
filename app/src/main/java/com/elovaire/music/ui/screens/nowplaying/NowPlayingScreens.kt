@@ -894,19 +894,21 @@ internal fun NowPlayingScreen(
                 if (backgroundArtworkBitmap != null) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (transitionInFlight) {
+                            val blurScale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 2f else 1f
                             Image(
                                 bitmap = backgroundArtworkBitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                // Let the surface reveal a fixed blur layer instead of resizing
-                                // its offscreen render target on every frame.
+                                // Only the blurred backdrop needs an offscreen target. Scale its
+                                // radius with the target to preserve the on-screen blur and crop.
                                 modifier = Modifier
-                                    .requiredSize(backdropWidth, backdropHeight)
+                                    .align(Alignment.Center)
+                                    .requiredSize(backdropWidth / blurScale, backdropHeight / blurScale)
                                     .graphicsLayer {
-                                        scaleX = 1.04f
-                                        scaleY = 1.04f
+                                        scaleX = 1.04f * blurScale
+                                        scaleY = 1.04f * blurScale
                                     }
-                                    .blur(56.dp),
+                                    .blur(56.dp / blurScale),
                                 alpha = 0.92f,
                             )
                         } else {

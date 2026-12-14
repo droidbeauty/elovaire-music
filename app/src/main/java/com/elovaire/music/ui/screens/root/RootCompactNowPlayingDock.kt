@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -290,6 +292,7 @@ private fun CompactNowPlayingBar(
             exit = motionTransitions.compactBarExit(),
             label = "CompactNowPlayingDockVisibility",
         ) {
+            val dockPressed = remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,6 +318,7 @@ private fun CompactNowPlayingBar(
                         .height(60.dp)
                         .background(albumTint),
                 )
+                DockPressFeedback(dockPressed, controlIconTint, Modifier.matchParentSize())
                 val progress = rememberDockProgress(viewModel, song.id)
                 Box(
                     modifier = Modifier
@@ -343,6 +347,7 @@ private fun CompactNowPlayingBar(
                                 enabled = visible,
                                 actions = CompactBarGestureActions(
                                     onTap = { onOpenPlayer(null) },
+                                    onPressChanged = { dockPressed.value = it },
                                     onSwipePrevious = onSkipPrevious,
                                     onSwipeNext = onSkipNext,
                                 ),
@@ -515,6 +520,20 @@ private fun CompactNowPlayingBar(
 }
 
 @Composable
+private fun DockPressFeedback(pressed: State<Boolean>, tint: Color, modifier: Modifier) {
+    val specs = rememberMotionSpecs()
+    val isPressed = pressed.value
+    val opacity = animateFloatAsState(
+        targetValue = if (isPressed) 0.08f else 0f,
+        animationSpec = if (isPressed) specs.pressDown() else specs.chromeRelease(),
+        label = "DockPressFeedback",
+    )
+    Canvas(modifier) {
+        if (opacity.value > 0f) drawRect(tint.copy(alpha = opacity.value))
+    }
+}
+
+@Composable
 private fun NowPlayingBar(
     song: Song,
     artwork: ImageBitmap?,
@@ -551,6 +570,7 @@ private fun NowPlayingBar(
         settle?.cancel()
         dragOffsetX = 0f
     }
+    val dockPressed = remember { mutableStateOf(false) }
     var barBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var artworkBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     Box(
@@ -558,13 +578,13 @@ private fun NowPlayingBar(
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.card))
             .onGloballyPositioned { barBounds = it.boundsInRoot() }
-            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.08f else 0.05f),
                 shape = RoundedCornerShape(ElovaireRadii.card),
             ),
     ) {
+        DockPressFeedback(dockPressed, controlIconTint, Modifier.matchParentSize())
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -592,6 +612,7 @@ private fun NowPlayingBar(
                         },
                         onSwipePrevious = onSkipPrevious,
                         onSwipeNext = onSkipNext,
+                        onPressChanged = { dockPressed.value = it },
                         onDragStarted = {
                             settle?.cancel()
                         },

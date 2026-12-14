@@ -114,12 +114,14 @@ class MotionRefinementInstrumentedTest {
     @Test
     fun dockRejectsVerticalMultiTouchAndCancelledSwipesThenAcceptsTapAndSwipe() {
         val actions = mutableListOf<String>()
+        val presses = mutableListOf<Boolean>()
         composeRule.setContent {
             Box(
                 Modifier.size(240.dp).testTag("dock").compactBarGestures(
                     enabled = true,
                     actions = CompactBarGestureActions(
                         onTap = { actions += "open" },
+                        onPressChanged = { presses += it },
                         onSwipePrevious = { actions += "previous" },
                         onSwipeNext = { actions += "next" },
                     ),
@@ -147,7 +149,10 @@ class MotionRefinementInstrumentedTest {
             moveBy(Offset(-width * 0.4f, 0f))
             up()
         }
-        composeRule.runOnIdle { assertEquals(listOf("open", "next"), actions) }
+        composeRule.runOnIdle {
+            assertEquals(listOf("open", "next"), actions)
+            assertEquals(List(5) { listOf(true, false) }.flatten(), presses)
+        }
     }
 
     @Test

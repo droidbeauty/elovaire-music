@@ -66,6 +66,9 @@ internal data class NormalizedSearchQuery(
     val value: String,
     val tokens: List<String>,
 ) {
+    val isBlank = value.isBlank()
+    val isSingleToken = tokens.size == 1 && tokens[0] == value
+
     companion object {
         fun from(rawQuery: String): NormalizedSearchQuery {
             val normalized = normalizeSearchQueryText(rawQuery)
@@ -323,7 +326,7 @@ internal fun scoreMatch(
     normalizedAlbumArtist: String = "",
 ): Int? {
     val normalizedQuery = query.value
-    if (normalizedQuery.isBlank()) return null
+    if (query.isBlank) return null
 
     val tokens = query.tokens
     if (tokens.isEmpty()) return null
@@ -334,7 +337,7 @@ internal fun scoreMatch(
         normalizedAlbumArtist,
         normalizedAlbum,
     )
-    val singleToken = tokens.size == 1 && tokens[0] == normalizedQuery
+    val singleToken = query.isSingleToken
     var score = 0
     for (index in tokens.indices) {
         val token = tokens[index]
@@ -369,6 +372,7 @@ private class FieldWeights(
     val contains: Int,
 ) {
     fun tokenScore(field: String, token: String, singleToken: Boolean): Int {
+        if (field.length < token.length) return 0
         var index = field.indexOf(token)
         if (index < 0) return 0
         // Reuse the token lookup when it also covers the entire query.
@@ -591,7 +595,10 @@ private fun Song.libraryArtistName(): String {
 private fun acronymStartsWith(value: String, token: String): Boolean {
     if (token.isEmpty()) return true
     if (token.length > value.length) return false
-    if (value[0] != ' ' && value[0] != token[0]) return false
+    if (value[0] != ' ') {
+        if (value[0] != token[0]) return false
+        if (token.length == 1) return true
+    }
     var tokenIndex = 0
     var atWordStart = true
     value.forEach { character ->

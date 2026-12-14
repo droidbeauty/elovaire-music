@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,6 +10,25 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class NetworkPlaybackReadAheadTest {
+    @Test
+    fun failedRefillDoesNotExposeThePreviousWindowAgain() {
+        val source = object : ByteArrayInputStream(byteArrayOf(1, 2)) {
+            var failNext = false
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (failNext) throw IOException("Interrupted before delivery")
+                return super.read(b, off, minOf(len, 1))
+            }
+        }
+        NetworkPlaybackReadAhead(source, 2).use { input ->
+            assertEquals(1, input.read())
+            source.failNext = true
+            assertThrows(IOException::class.java) { input.read() }
+            source.failNext = false
+            assertEquals(2, input.read())
+            assertEquals(-1, input.read())
+        }
+    }
+
     @Test
     fun sequentialReadsPreserveBytesAndReduceRemoteCalls() {
         val data = ByteArray(1024 * 1024) { (it * 31).toByte() }

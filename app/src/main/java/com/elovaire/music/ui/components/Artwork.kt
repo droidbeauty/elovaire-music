@@ -280,25 +280,25 @@ fun rememberArtworkGradient(uri: Uri?): State<List<Color>> {
     val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val fallbackColor = MaterialTheme.colorScheme.primary
     val foundation = MaterialTheme.colorScheme.background
-    val cacheKey = rememberGradientCacheKey(uri, 512, fallbackColor, foundation)
-    val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
+    val cacheKey = remember(uri, fallbackColor, foundation) {
+        rememberGradientCacheKey(uri, 512, fallbackColor, foundation)
+    }
+    val cached = remember(cacheKey, resourceTracker, invalidationRevision) {
+        if (uri == null || ServerArtworkUri.isServerArtwork(uri)) null else {
+            ArtworkGradientCache.gradient(cacheKey)?.toComposeColors()
+        }
+    }
+    val initial = remember(cached, fallbackColor, foundation) {
+        cached ?: defaultArtworkGradient(fallbackColor, foundation)
+    }
     return produceState(
-        initialValue = (if (serverArtwork) null else ArtworkGradientCache.gradient(cacheKey))?.toComposeColors()
-            ?: defaultArtworkGradient(fallbackColor, foundation),
+        initialValue = initial,
         key1 = cacheKey,
         key2 = resourceTracker,
         key3 = invalidationRevision,
     ) {
-        if (uri == null) {
-            value = defaultArtworkGradient(fallbackColor, foundation)
-            return@produceState
-        }
-        val cached = if (serverArtwork) null else ArtworkGradientCache.gradient(cacheKey)
-        if (cached != null) {
-            value = cached.toComposeColors()
-            return@produceState
-        }
-        value = defaultArtworkGradient(fallbackColor, foundation)
+        value = initial
+        if (uri == null || cached != null) return@produceState
         val writeRevision = ArtworkGradientCache.invalidationRevision.value
         value = withContext(Dispatchers.IO) {
             val bitmap = loadArtworkBitmapAwaitingAdmission(context, uri, 512, resourceTracker = resourceTracker)

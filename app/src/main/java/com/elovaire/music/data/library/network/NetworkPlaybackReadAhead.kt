@@ -32,15 +32,14 @@ internal class NetworkPlaybackReadAhead(
             if (limit == buffer.size && buffer.size < MAX_WINDOW) {
                 buffer = ByteArray(minOf(buffer.size * 2, MAX_WINDOW))
             }
-            cursor = 0
             val requested = minOf(buffer.size.toLong(), this.length - fetched).toInt()
-            limit = upstream.read(buffer, 0, requested)
-            if (limit == 0 || limit > requested) throw IOException("Invalid network read length")
-            if (limit < 0) {
-                limit = 0
-                return -1
-            }
-            fetched += limit
+            val count = upstream.read(buffer, 0, requested)
+            if (count < 0) return -1
+            if (count == 0 || count > requested) throw IOException("Invalid network read length")
+            // Keep the exhausted window empty until a refill succeeds.
+            cursor = 0
+            limit = count
+            fetched += count
         }
         checkCurrent()
         val count = minOf(length, limit - cursor)
