@@ -28,6 +28,31 @@ class AlbumTagEditorViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
+    fun largeDraftValidatesOnlyChangedRowsAndRestoresUndo() = runTest(mainDispatcherRule.scheduler) {
+        val songs = (1L..1000L).map { testSong(id = it) }
+        val library = FakeLibraryReader(LibraryContentState(songs = songs, albums = listOf(testAlbum(songs = songs))))
+        val handle = SavedStateHandle()
+        fun editor() = AlbumTagEditorViewModel(
+            library, FakeLibraryTagUpdateWriter(), FakeAlbumTagEditor(), savedStateHandle = handle,
+        ).also { it.loadAlbum(1L) }
+        val first = editor()
+        advanceUntilIdle()
+        val unchanged = first.uiState.value.tracks[500]
+        first.onTrackTitleChange(1L, "")
+        first.onTrackTitleChange(1000L, "Last")
+        assertFalse(first.uiState.value.canSave)
+        first.onTrackTitleChange(1L, songs.first().title)
+        assertTrue(first.uiState.value.canSave)
+        assertTrue(first.uiState.value.tracks[500] === unchanged)
+        val restored = editor()
+        advanceUntilIdle()
+        assertEquals("Last", restored.uiState.value.tracks.last().title)
+        restored.onTrackTitleChange(1000L, songs.last().title)
+        assertFalse(restored.uiState.value.hasUnsavedChanges)
+        assertFalse(restored.uiState.value.canSave)
+    }
+
+    @Test
     fun albumDraftIsRestoredFromSavedStateAfterRecreation() =
         runTest(mainDispatcherRule.scheduler) {
             val song = testSong()
@@ -171,6 +196,11 @@ class AlbumTagEditorViewModelTest {
         assertTrue(editor.requests.isEmpty())
         viewModel.requestSave()
         assertTrue(viewModel.uiState.value.platformAction is AlbumTagEditorPlatformAction.RequestWritePermission)
+        val retry = viewModel.uiState.value.platformAction
+        viewModel.onWritePermissionResult(action.operationId, granted = true)
+        advanceUntilIdle()
+        assertEquals(retry, viewModel.uiState.value.platformAction)
+        assertTrue(editor.requests.isEmpty())
     }
 
     @Test

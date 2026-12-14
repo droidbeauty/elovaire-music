@@ -185,6 +185,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -300,6 +301,7 @@ import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchSongsForPicker
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.ArtworkImageContent
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
@@ -1258,7 +1260,14 @@ internal fun NowPlayingScreen(
                                         ),
                                 ) { songId ->
                                     val animatedSong = playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
-                                    ArtworkImage(
+                                    // The outgoing track keeps its own cover while the live track shares the backdrop request.
+                                    val cover = if (animatedSong.artUri == currentSong.artUri) {
+                                        artwork
+                                    } else {
+                                        rememberArtworkBitmap(animatedSong.artUri, playerArtworkSizePx)
+                                    }
+                                    ArtworkImageContent(
+                                        artworkBitmap = cover.value,
                                         uri = animatedSong.artUri,
                                         title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(animatedSong.title, animatedSong.id, language),
                                         placeholderIconResId = if (animatedSong.mediaKind == AudioMediaKind.Audiobook) {
@@ -1704,6 +1713,16 @@ internal fun NowPlayingScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (deferPlayerControl(
+                                expanding = transitionState == PlayerOverlayTransitionState.Expanding && !fitPlayerToHeight,
+                                progress = transitionProgress,
+                                threshold = contentStart,
+                            )
+                        ) {
+                            // Match the icon plus both padding edges, including pixel rounding.
+                            Spacer(Modifier.padding(vertical = 10.dp).height(20.dp))
+                            return@Row
+                        }
                         PlayerSecondaryActionButton(
                             iconResId = R.drawable.ic_lucide_align_left,
                             label = "",
@@ -1766,18 +1785,27 @@ internal fun NowPlayingScreen(
 
             }
 
-            VolumeControlBar(
-                volume = playerUiState.volume,
-                contentColor = contentColor,
-                onVolumeChanged = onVolumeChanged,
-                modifier = Modifier
-                    .then(playerSwipePushModifier)
-                    .graphicsLayer {
-                        alpha = sectionReveal(0.66f)
-                    }
-                    .fillMaxWidth(centeredInfoWidth)
-                    .align(Alignment.CenterHorizontally),
-            )
+            if (deferPlayerControl(
+                    expanding = transitionState == PlayerOverlayTransitionState.Expanding && !fitPlayerToHeight,
+                    progress = transitionProgress,
+                    threshold = controlsStart,
+                )
+            ) {
+                Spacer(Modifier.height(32.dp))
+            } else {
+                VolumeControlBar(
+                    volume = playerUiState.volume,
+                    contentColor = contentColor,
+                    onVolumeChanged = onVolumeChanged,
+                    modifier = Modifier
+                        .then(playerSwipePushModifier)
+                        .graphicsLayer {
+                            alpha = sectionReveal(0.66f)
+                        }
+                        .fillMaxWidth(centeredInfoWidth)
+                        .align(Alignment.CenterHorizontally),
+                )
+            }
             }
             }
             }
@@ -5515,6 +5543,19 @@ private fun LyricsReadyContent(
     }
 }
 
+// Reserve the final bounds during entry. Read progress only at the preceding section's
+// reveal boundary, so each hidden group mounts before its own fade without a per-frame read.
+@Composable
+private fun deferPlayerControl(
+    expanding: Boolean,
+    progress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    threshold: Float,
+): Boolean {
+    if (!expanding || LocalMotionRuntime.current.reduceMotion) return false
+    val waiting by remember(progress, threshold) { derivedStateOf { progress.value < threshold } }
+    return waiting
+}
+
 @Composable
 private fun PlayerSecondaryActionButton(
     iconResId: Int,
@@ -5612,7 +5653,7 @@ internal fun PlaybackProgressBar(
     val latestOnScrubCancelled by rememberUpdatedState(onScrubCancelled)
     val latestOnScrubFractionChanged by rememberUpdatedState(onScrubFractionChanged)
     val latestOnScrubFinished by rememberUpdatedState(onScrubFinished)
-    val motionSpecs = rememberMotionSpecs()
+    val sliderWidth = remember { mutableIntStateOf(0) }
     var isFocused by remember { mutableStateOf(false) }
     val clampedProgress = progress.coerceIn(0f, 1f)
     fun seekToFraction(requested: Float): Boolean {
@@ -5628,10 +5669,11 @@ internal fun PlaybackProgressBar(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .height(38.dp)
+                .onSizeChanged { sliderWidth.intValue = it.width }
                 .testTag("playback_progress_slider")
                 .onFocusChanged { isFocused = it.isFocused }
                 .then(if (isFocused) Modifier.border(2.dp, contentColor, RoundedCornerShape(8.dp)) else Modifier)
@@ -5657,7 +5699,6 @@ internal fun PlaybackProgressBar(
                 .focusable(),
         ) {
             val density = LocalDensity.current
-            val maxWidthPx = with(density) { maxWidth.toPx() }
             val segmentGapPx = with(density) { 2.dp.toPx() }
 
             Canvas(
@@ -5665,9 +5706,10 @@ internal fun PlaybackProgressBar(
                     .fillMaxWidth()
                     .height(32.dp)
                     .align(Alignment.CenterStart)
-                    .pointerInput(maxWidthPx) {
+                    .pointerInput(sliderWidth.intValue) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            val maxWidthPx = size.width.toFloat()
                             if (maxWidthPx <= 0f) return@awaitEachGesture
                             latestOnScrubStarted()
                             var committed = false
@@ -5678,6 +5720,7 @@ internal fun PlaybackProgressBar(
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (size.width.toFloat() != maxWidthPx) break
                                     if (!change.pressed) {
                                         if (!change.isConsumed) {
                                             latestOnScrubFinished(latestFraction)
@@ -5697,7 +5740,7 @@ internal fun PlaybackProgressBar(
             ) {
                 drawPlaybackProgress(durationMs, chapters, contentColor, clampedProgress, segmentGapPx)
             }
-            ChapterScrubPopup(progress, isInteracting, chapterPopupNumber, contentColor, maxWidth, motionSpecs)
+            ChapterScrubPopup(progress, isInteracting, chapterPopupNumber, contentColor) { sliderWidth.intValue }
         }
     }
 }
@@ -5708,17 +5751,18 @@ private fun BoxScope.ChapterScrubPopup(
     isInteracting: Boolean,
     chapterPopupNumber: Int?,
     contentColor: Color,
-    maxWidth: Dp,
-    motionSpecs: MotionSpecs,
+    sliderWidth: () -> Int,
 ) {
+    if (chapterPopupNumber == null) return
+    val motionSpecs = rememberMotionSpecs()
     var chapterPillWidthPx by remember { mutableIntStateOf(0) }
     val popupFraction = progress.coerceIn(0f, 1f)
     androidx.compose.animation.AnimatedVisibility(
-        visible = isInteracting && chapterPopupNumber != null,
+        visible = isInteracting,
         modifier = Modifier
             .align(Alignment.TopStart)
             .offset {
-                val widthPx = maxWidth.roundToPx()
+                val widthPx = sliderWidth()
                 IntOffset(
                     x = (widthPx * popupFraction - chapterPillWidthPx / 2)
                         .roundToInt()
@@ -5772,7 +5816,7 @@ private fun BoxScope.ChapterScrubPopup(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     AnimatedContent(
-                        targetState = chapterPopupNumber ?: 1,
+                        targetState = chapterPopupNumber,
                         transitionSpec = {
                             val direction = if (targetState >= initialState) 1 else -1
                             (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +

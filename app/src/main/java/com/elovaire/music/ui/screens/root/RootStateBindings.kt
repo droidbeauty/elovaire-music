@@ -76,9 +76,10 @@ internal fun buildRootSongIndexes(songs: List<Song>): RootSongIndexes {
     songs.forEach { song ->
         songsById[song.id] = song
     }
+    val membership by lazy { songs.groupBy(Song::albumId) }
     return RootSongIndexes(
         songsById = songsById,
-        songsForAlbumId = { albumId -> songs.filter { it.albumId == albumId } },
+        songsForAlbumId = { albumId -> membership[albumId].orEmpty() },
     )
 }
 

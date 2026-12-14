@@ -413,7 +413,7 @@ class AdaptiveAlbumGridTest {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     Box(Modifier.width(width.value).height(800.dp)) {
                         AudiobookCollectionContent(
-                            books = books, progressByBookKey = emptyMap(), layoutMode = AlbumLayoutMode.Grid,
+                            books = books, progressForBook = { null }, layoutMode = AlbumLayoutMode.Grid,
                             bottomPadding = 0.dp, selectionTopInset = 0.dp, selectionModeActive = false,
                             selectedBookKeys = emptySet(), onLayoutModeChanged = {}, sortMode = AudiobookSortMode.Title,
                             sortOptionsExpanded = false, onSortOptionsToggle = {}, onSortModeChanged = {},
@@ -448,7 +448,7 @@ class AdaptiveAlbumGridTest {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     Box(Modifier.width(360.dp).height(800.dp)) {
                         AudiobookCollectionContent(
-                            books = books, progressByBookKey = emptyMap(), layoutMode = mode.value,
+                            books = books, progressForBook = { null }, layoutMode = mode.value,
                             bottomPadding = 0.dp, selectionTopInset = 0.dp, selectionModeActive = false,
                             selectedBookKeys = emptySet(), onLayoutModeChanged = {}, sortMode = AudiobookSortMode.Title,
                             sortOptionsExpanded = false, onSortOptionsToggle = {}, onSortModeChanged = {},

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import elovaire.music.droidbeauty.app.core.runSuspendCatching
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.platform.ContentIo
@@ -22,15 +23,15 @@ import elovaire.music.droidbeauty.app.platform.ContentIoException
 import elovaire.music.droidbeauty.app.platform.ContentIoFailureKind
 import elovaire.music.droidbeauty.app.platform.MediaWriteTarget
 import elovaire.music.droidbeauty.app.platform.MediaWriteTargetClassifier
-import elovaire.music.droidbeauty.app.platform.mediaStoreWriteRequest
+import elovaire.music.droidbeauty.app.platform.classifiedMediaStoreWriteRequest
 import elovaire.music.droidbeauty.app.platform.safTreeUriForDocument
 import elovaire.music.droidbeauty.app.platform.takePersistableTreeWritePermission
-import elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorPlatformAction
+import elovaire.music.droidbeauty.app.ui.screens.tags.TagWriteAction
+import elovaire.music.droidbeauty.app.ui.screens.tags.TagWriteResults
 import elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorSaveOutcome
 import elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorViewModel
 import elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorScreen
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -48,12 +49,10 @@ internal fun AlbumTagEditorRouteHost(
     )
     val tagEditorState by tagEditorViewModel.uiState.collectAsStateWithLifecycle()
 
-    AlbumTagWriteEffects(
-        viewModel = tagEditorViewModel,
-        platformAction = tagEditorState.platformAction,
-        saveOutcome = tagEditorState.saveOutcome,
-        onBack = onBack,
-    )
+    TagWriteEffects(tagEditorViewModel, tagEditorState.platformAction)
+    LaunchedEffect(tagEditorState.saveOutcome) {
+        if (tagEditorState.saveOutcome is AlbumTagEditorSaveOutcome.Succeeded) onBack()
+    }
 
     val coverArtPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -89,12 +88,7 @@ internal fun AlbumTagEditorRouteHost(
 }
 
 @Composable
-private fun AlbumTagWriteEffects(
-    viewModel: AlbumTagEditorViewModel,
-    platformAction: AlbumTagEditorPlatformAction?,
-    saveOutcome: AlbumTagEditorSaveOutcome?,
-    onBack: () -> Unit,
-) {
+internal fun TagWriteEffects(viewModel: TagWriteResults, platformAction: TagWriteAction?) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var pendingWriteOperationId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSafWriteOperationId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -126,115 +120,76 @@ private fun AlbumTagWriteEffects(
     }
     LaunchedEffect(platformAction) {
         val action = platformAction ?: return@LaunchedEffect
-        when (action) {
-            is AlbumTagEditorPlatformAction.RequestWritePermission -> {
-                val unsupported = action.uris
-                        .map { MediaWriteTargetClassifier.classify(context, it) }
-                        .filterIsInstance<MediaWriteTarget.Unsupported>()
-                        .firstOrNull()
-                if (unsupported != null) {
-                    viewModel.onWritePreflightFailed(action.operationId, unsupported.reason)
-                    return@LaunchedEffect
-                }
-                val safProblem = withContext(Dispatchers.IO) {
-                    firstSafWriteProblem(context, action.uris)
-                }
-                if (safProblem != null) {
-                    if (safWriteAttemptedOperationId == action.operationId) {
-                        safWriteAttemptedOperationId = null
-                        viewModel.onSafWritePermissionResult(
-                            action.operationId,
-                            granted = false,
-                            failureMessage = safProblem.message,
-                        )
-                        return@LaunchedEffect
+        val id = action.operationId
+        runSuspendCatching {
+            val request = action.intentSender?.let { IntentSenderRequest.Builder(it).build() }
+                ?: when (val check = withContext(Dispatchers.IO) { checkTagWrite(context, action.uris) }) {
+                    is TagWriteCheck.Unsupported -> {
+                        viewModel.onWritePreflightFailed(id, check.reason)
+                        return@runSuspendCatching
                     }
-                    safWriteAttemptedOperationId = action.operationId
-                    pendingSafWriteOperationId = action.operationId
-                    runCatching {
-                        safWriteLauncher.launch(safTreeUriForDocument(safProblem.uri))
-                    }.onSuccess {
-                        viewModel.consumePlatformAction(action.operationId)
-                    }.onFailure {
-                        pendingSafWriteOperationId = null
-                        safWriteAttemptedOperationId = null
-                        viewModel.onWritePermissionLaunchFailed(action.operationId)
-                    }
-                    return@LaunchedEffect
-                }
-                safWriteAttemptedOperationId = null
-                pendingWriteOperationId = action.operationId
-                val requestResult = withContext(Dispatchers.IO) {
-                    runCatching { mediaStoreWriteRequest(context, action.uris) }
-                }
-                if (requestResult.isFailure) {
-                    viewModel.onWritePermissionLaunchFailed(action.operationId)
-                    pendingWriteOperationId = null
-                    return@LaunchedEffect
-                }
-                when (val request = requestResult.getOrNull()) {
-                    null -> {
-                        viewModel.consumePlatformAction(action.operationId)
-                        viewModel.onWritePermissionNotRequired(action.operationId)
-                        pendingWriteOperationId = null
-                    }
-                    else -> runCatching { mediaStoreLauncher.launch(request) }
-                        .onSuccess { viewModel.consumePlatformAction(action.operationId) }
-                        .onFailure {
-                            viewModel.onWritePermissionLaunchFailed(action.operationId)
-                            pendingWriteOperationId = null
+                    is TagWriteCheck.Document -> {
+                        if (safWriteAttemptedOperationId == id) {
+                            safWriteAttemptedOperationId = null
+                            viewModel.onSafWritePermissionResult(id, false, check.message)
+                        } else {
+                            safWriteAttemptedOperationId = id
+                            pendingSafWriteOperationId = id
+                            safWriteLauncher.launch(safTreeUriForDocument(check.uri))
+                            viewModel.consumePlatformAction(id)
                         }
+                        return@runSuspendCatching
+                    }
+                    is TagWriteCheck.Ready -> check.request
                 }
+            safWriteAttemptedOperationId = null
+            if (request == null) {
+                viewModel.consumePlatformAction(id)
+                viewModel.onWritePermissionNotRequired(id)
+            } else {
+                pendingWriteOperationId = id
+                mediaStoreLauncher.launch(request)
+                viewModel.consumePlatformAction(id)
             }
-            is AlbumTagEditorPlatformAction.RequestRecoverableWritePermission -> {
-                pendingWriteOperationId = action.operationId
-                runCatching {
-                    mediaStoreLauncher.launch(IntentSenderRequest.Builder(action.intentSender).build())
-                }.onSuccess {
-                    viewModel.consumePlatformAction(action.operationId)
-                }.onFailure {
-                    viewModel.onWritePermissionLaunchFailed(action.operationId)
-                    pendingWriteOperationId = null
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(saveOutcome) {
-        if (saveOutcome is AlbumTagEditorSaveOutcome.Succeeded) {
-            onBack()
+        }.onFailure { failure ->
+            pendingWriteOperationId = null
+            pendingSafWriteOperationId = null
+            safWriteAttemptedOperationId = null
+            Log.w("TagEditor", safePrivacyFailureMessage("Unable to request write access", failure))
+            viewModel.onWritePermissionLaunchFailed(id)
         }
     }
 }
 
-private data class SafWriteProblem(
-    val uri: Uri,
-    val message: String,
-)
+private sealed interface TagWriteCheck {
+    data class Unsupported(val reason: String) : TagWriteCheck
+    data class Document(val uri: Uri, val message: String) : TagWriteCheck
+    data class Ready(val request: IntentSenderRequest?) : TagWriteCheck
+}
 
-private fun firstSafWriteProblem(
-    context: android.content.Context,
-    uris: List<Uri>,
-): SafWriteProblem? {
-    val contentIo = ContentIo(context.contentResolver)
-    return uris.asSequence()
-        .map { MediaWriteTargetClassifier.classify(context, it) }
-        .filterIsInstance<MediaWriteTarget.SafDocument>()
-        .mapNotNull { target ->
-            runCatching { contentIo.requireSafWriteAccess(target.uri) }
-                .exceptionOrNull()
-                ?.let { failure ->
-                    if (failure is CancellationException) throw failure
-                    if (failure !is ContentIoException) {
-                        Log.w("AlbumTagEditor", safePrivacyFailureMessage("Unable to check document write access", failure))
-                    }
-                    SafWriteProblem(
-                        uri = target.uri,
-                        message = safWriteErrorMessage(failure),
-                    )
-                }
+private suspend fun checkTagWrite(context: android.content.Context, uris: List<Uri>): TagWriteCheck {
+    val media = mutableListOf<Uri>()
+    val documents = mutableListOf<Uri>()
+    for (uri in uris) {
+        when (val target = MediaWriteTargetClassifier.classify(context, uri)) {
+            is MediaWriteTarget.Unsupported -> return TagWriteCheck.Unsupported(target.reason)
+            is MediaWriteTarget.SafDocument -> documents.add(target.uri)
+            is MediaWriteTarget.MediaStoreItem -> media.add(target.uri)
+            is MediaWriteTarget.FileUri -> Unit
         }
-        .firstOrNull()
+    }
+    if (documents.isNotEmpty()) {
+        val contentIo = ContentIo(context.contentResolver)
+        for (uri in documents) {
+            runSuspendCatching { contentIo.requireSafWriteAccess(uri) }.onFailure { failure ->
+                if (failure !is ContentIoException) {
+                    Log.w("TagEditor", safePrivacyFailureMessage("Unable to check document write access", failure))
+                }
+                return TagWriteCheck.Document(uri, safWriteErrorMessage(failure))
+            }
+        }
+    }
+    return TagWriteCheck.Ready(classifiedMediaStoreWriteRequest(context, media))
 }
 
 internal fun safWriteErrorMessage(failure: Throwable): String = when ((failure as? ContentIoException)?.kind) {

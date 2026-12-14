@@ -64,6 +64,12 @@ private fun Song.recentLibraryTimestampSeconds(): Long {
     return dateAddedSeconds.takeIf { it > 0L } ?: dateModifiedSeconds ?: 0L
 }
 
+internal fun Album.recentExpiryMs(): Long {
+    val latest = songs.maxOf(Song::recentLibraryTimestampSeconds)
+    return (latest.coerceAtMost(Long.MAX_VALUE / 1_000L - RECENTLY_ADDED_WINDOW_SECONDS - 1L) +
+        RECENTLY_ADDED_WINDOW_SECONDS + 1L) * 1_000L
+}
+
 private const val RECENTLY_ADDED_WINDOW_SECONDS = 14L * 24L * 60L * 60L
 
 internal fun recentAlbumsFor(

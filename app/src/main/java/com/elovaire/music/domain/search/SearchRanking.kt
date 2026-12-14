@@ -21,6 +21,8 @@ internal data class SearchResults(
     val matchingAudiobooks: List<Audiobook> = emptyList(),
 )
 
+private const val SONG_PREVIEW_LIMIT = 20
+
 internal fun buildSearchResults(
     query: NormalizedSearchQuery,
     sortMode: SearchSortMode,
@@ -30,7 +32,7 @@ internal fun buildSearchResults(
 ): SearchResults {
     if (query.value.isBlank()) return SearchResults()
 
-    val (sortedSongs, totalSongMatchCount) = if (includeAllSongs) {
+    val (sortedSongs, totalSongMatchCount) = if (includeAllSongs || index.songs.size <= SONG_PREVIEW_LIMIT) {
         val rankedSongs = index.songs.rankMatching(
             query = query,
             normalizedTitle = SearchableSong::normalizedTitle,
@@ -50,7 +52,7 @@ internal fun buildSearchResults(
             songs = index.songs,
             query = query,
             sortMode = sortMode,
-            limit = 20,
+            limit = SONG_PREVIEW_LIMIT,
             cancellationCheck = cancellationCheck,
         ).let { it.songs to it.matchCount }
     }
@@ -120,7 +122,7 @@ internal fun buildSearchResults(
 
     return SearchResults(
         allMatchingSongs = if (includeAllSongs) sortedSongs else emptyList(),
-        matchingSongs = if (includeAllSongs) sortedSongs.take(20) else sortedSongs,
+        matchingSongs = if (includeAllSongs) sortedSongs.take(SONG_PREVIEW_LIMIT) else sortedSongs,
         totalSongMatchCount = totalSongMatchCount,
         matchingAlbums = matchingAlbums,
         matchingArtists = matchingArtists,
@@ -141,6 +143,17 @@ private fun <T> topRankedMatches(
     cancellationCheck: () -> Unit,
 ): List<RankedResult<T>> {
     if (limit <= 0 || items.isEmpty()) return emptyList()
+    // A stable sort already preserves source order for ties when every item fits.
+    if (items.size <= limit) {
+        val matches = ArrayList<RankedResult<T>>(items.size)
+        items.forEachIndexed { index, item ->
+            if (index and SEARCH_CANCELLATION_CHECK_MASK == 0) cancellationCheck()
+            score(item)?.let { matches.add(RankedResult(item, it, sourceIndex = index)) }
+        }
+        cancellationCheck()
+        matches.sortWith(rankedComparator)
+        return matches
+    }
     val stableBestFirst = rankedComparator.thenComparator { left, right ->
         left.sourceIndex.compareTo(right.sourceIndex)
     }

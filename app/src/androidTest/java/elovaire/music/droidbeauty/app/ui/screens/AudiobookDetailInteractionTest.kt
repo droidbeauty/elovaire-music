@@ -144,7 +144,7 @@ class AudiobookDetailInteractionTest {
                         @androidx.compose.runtime.Composable
                         fun collection(selected: String?, handle: androidx.lifecycle.SavedStateHandle) {
                             AudiobooksScreen(
-                                books, emptyMap(), 0.dp, state::navigateUp,
+                                books, { null }, 0.dp, state::navigateUp,
                                 { state.navigateTo(Routes.audiobook(it.stableKey)) },
                                 emptyList(), emptyMap(),
                                 { _, _ -> CompletableDeferred(PlaylistMutationResult.NotAllowed) },
@@ -284,7 +284,7 @@ class AudiobookDetailInteractionTest {
         var mode by mutableStateOf(AudiobookSortMode.Title)
         var displayed = emptyList<Audiobook>()
         rule.setContent {
-            val sorted = rememberSortedAudiobooksForDisplay(books, progress, mode)
+            val sorted = rememberSortedAudiobooksForDisplay(books, progress::get, mode)
             SideEffect { displayed = sorted }
         }
         lateinit var initial: List<Audiobook>
@@ -396,7 +396,7 @@ class AudiobookDetailInteractionTest {
                     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                         AudiobookMiniGallery(
                             books = listOf(book),
-                            progressByBookKey = mapOf("book" to AudiobookProgress(1L, 100_000L, true, 1L)),
+                            progressForBook = mapOf("book" to AudiobookProgress(1L, 100_000L, true, 1L))::get,
                             onOpenCollection = {}, onBookSelected = {},
                         )
                     }
@@ -424,7 +424,7 @@ class AudiobookDetailInteractionTest {
                     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                         AudiobookMiniGallery(
                             books = listOf(book),
-                            progressByBookKey = mapOf("book" to AudiobookProgress(1L, 100_000L, true, 1L)),
+                            progressForBook = mapOf("book" to AudiobookProgress(1L, 100_000L, true, 1L))::get,
                             currentSongId = activeSongId,
                             onOpenCollection = {}, onBookSelected = {},
                         )
@@ -514,10 +514,10 @@ class AudiobookDetailInteractionTest {
                         AudiobooksScreen(
                             books = listOf(first, second),
                             browserState = browserState,
-                            progressByBookKey = mapOf(
+                            progressForBook = mapOf(
                                 first.stableKey to AudiobookProgress(1L, 60_000L, false, 1L),
                                 second.stableKey to AudiobookProgress(2L, 120_000L, true, 1L),
-                            ),
+                            )::get,
                             bottomPadding = 0.dp, onBack = {}, onBookSelected = { opened = it },
                             playlists = emptyList(), playlistSongsById = emptyMap(),
                             onAddSongsToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.NotAllowed) },

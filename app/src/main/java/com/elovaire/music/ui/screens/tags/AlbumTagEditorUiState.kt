@@ -10,19 +10,35 @@ import elovaire.music.droidbeauty.app.data.tags.TagEditFailureCause
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
 
-internal sealed interface AlbumTagEditorPlatformAction {
+internal sealed interface TagWriteAction {
     val operationId: String
+    val uris: List<Uri> get() = emptyList()
+    val intentSender: IntentSender? get() = null
+}
+
+internal interface TagWriteResults {
+    fun consumePlatformAction(operationId: String)
+    fun onWritePermissionResult(operationId: String, granted: Boolean)
+    fun onWritePermissionNotRequired(operationId: String)
+    fun onSafWritePermissionResult(operationId: String, granted: Boolean, failureMessage: String = "Write access was not granted")
+    fun onWritePreflightFailed(operationId: String, message: String)
+    fun onWritePermissionLaunchFailed(operationId: String) {
+        onWritePreflightFailed(operationId, "Android could not open the write-access request")
+    }
+}
+
+internal sealed interface AlbumTagEditorPlatformAction : TagWriteAction {
 
     data class RequestWritePermission(
         override val operationId: String,
         val request: AlbumTagEditRequest,
-        val uris: List<Uri>,
+        override val uris: List<Uri>,
     ) : AlbumTagEditorPlatformAction
 
     data class RequestRecoverableWritePermission(
         override val operationId: String,
         val request: AlbumTagEditRequest,
-        val intentSender: IntentSender,
+        override val intentSender: IntentSender,
     ) : AlbumTagEditorPlatformAction
 }
 
@@ -58,18 +74,18 @@ internal data class AlbumTagEditorUiState(
 
 @Immutable
 internal data class EditableTrackTagState(
-    val songId: Long,
+    override val songId: Long,
     val uri: Uri,
     val originalTitle: String,
     val originalArtist: String,
     val originalAlbum: String,
-    val title: String,
-    val artist: String,
-    val trackNumber: String,
-    val discNumber: String,
+    override val title: String,
+    override val artist: String,
+    override val trackNumber: String,
+    override val discNumber: String,
     val durationMs: Long,
-    val fileName: String,
-)
+    override val fileName: String,
+) : TagDraftRow
 
 @Immutable
 internal data class TagEditFailureUi(
@@ -161,33 +177,26 @@ private fun String.toTextEdit(original: String): TagFieldEdit<String> {
     }
 }
 
-private fun AlbumTagEditorUiState.computeValidationErrors(): List<TagValidationIssue> {
+private fun AlbumTagEditorUiState.computeValidationErrors(draft: TagDraftRows<EditableTrackTagState>?): List<TagValidationIssue> {
     val errors = mutableListOf<TagValidationIssue>()
     if (albumTitle.isBlank()) errors += TagValidationIssue(TagValidationKind.AlbumTitle)
     if (albumArtist.isBlank()) errors += TagValidationIssue(TagValidationKind.AlbumArtist)
     if (releaseYear.isNotBlank() && releaseYear.toIntOrNull() !in 1..9999) {
         errors += TagValidationIssue(TagValidationKind.ReleaseYear)
     }
-    tracks.forEach { track ->
-        if (track.trackNumber.toIntOrNull() !in 1..9999 || track.discNumber.toIntOrNull() !in 1..9999) {
-            errors += TagValidationIssue(TagValidationKind.TrackNumbers, track.fileName)
-        }
-        if (track.title.isBlank()) {
-            errors += TagValidationIssue(TagValidationKind.TrackTitle, track.fileName)
-        }
-        if (track.artist.isBlank()) {
-            errors += TagValidationIssue(TagValidationKind.TrackArtist, track.fileName)
-        }
-    }
+    if (draft == null) tracks.forEach { errors.validateRow(it) } else draft.errors.forEach { errors.addAll(it) }
     return errors
 }
 
-private fun AlbumTagEditorUiState.computeHasUnsavedChanges(): Boolean {
+private fun AlbumTagEditorUiState.computeHasUnsavedChanges(draft: TagDraftRows<EditableTrackTagState>?): Boolean {
     val album = originalAlbum ?: return false
     if (selectedArtworkBytes != null) return true
     if (selectedArtworkUri?.toString() != album.artUri?.toString()) return true
     if (albumTitle.trim() != album.title.trim()) return true
     if (albumArtist.trim() != album.artist.trim()) return true
+    if (draft != null) {
+        return releaseYear.trim() != draft.year.trim() || genre.trim() != draft.genre.trim() || draft.hasChanges
+    }
     if (releaseYear.trim() != album.songs.firstNotNullOfOrNull { it.releaseYear }?.toString().orEmpty().trim()) return true
     if (genre.trim() != album.songs.firstOrNull { it.genre.isNotBlank() }?.genre.orEmpty().trim()) return true
     val originalTracks = album.songs.associateBy { it.id }
@@ -202,9 +211,9 @@ private fun AlbumTagEditorUiState.computeHasUnsavedChanges(): Boolean {
     }
 }
 
-internal fun AlbumTagEditorUiState.recalculateFlags(): AlbumTagEditorUiState {
-    val errors = computeValidationErrors()
-    val unsaved = computeHasUnsavedChanges()
+internal fun AlbumTagEditorUiState.recalculateFlags(draft: TagDraftRows<EditableTrackTagState>? = null): AlbumTagEditorUiState {
+    val errors = computeValidationErrors(draft)
+    val unsaved = computeHasUnsavedChanges(draft)
     return copy(
         validationErrors = errors,
         hasUnsavedChanges = unsaved,

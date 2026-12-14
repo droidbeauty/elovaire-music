@@ -1866,7 +1866,7 @@ private fun AlbumSortControl(
 @Composable
 internal fun LibraryHubScreen(
     libraryState: LibraryUiState,
-    audiobookProgressByKey: Map<String, elovaire.music.droidbeauty.app.data.playback.AudiobookProgress> = emptyMap(),
+    progressForBook: (String) -> elovaire.music.droidbeauty.app.data.playback.AudiobookProgress? = { null },
     currentSongId: Long? = null,
     topPadding: Dp,
     bottomPadding: Dp,
@@ -1982,7 +1982,7 @@ internal fun LibraryHubScreen(
                 item(key = "library_audiobooks") {
                     AudiobookMiniGallery(
                         books = libraryState.audiobooks,
-                        progressByBookKey = audiobookProgressByKey,
+                        progressForBook = progressForBook,
                         currentSongId = currentSongId,
                         onOpenCollection = onOpenAudiobooks,
                         onBookSelected = onAudiobookSelected,

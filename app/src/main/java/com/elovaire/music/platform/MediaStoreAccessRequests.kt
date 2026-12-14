@@ -109,6 +109,12 @@ internal fun mediaStoreWriteRequest(
     return IntentSenderRequest.Builder(pendingIntent.intentSender).build()
 }
 
+internal fun classifiedMediaStoreWriteRequest(context: Context, items: List<Uri>): IntentSenderRequest? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || items.isEmpty()) return null
+    val pendingIntent = createMediaStoreWritePendingIntent(context, items)
+    return IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+}
+
 internal fun mediaStoreWritePendingIntent(
     context: Context,
     uris: Collection<Uri>,

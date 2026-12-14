@@ -238,23 +238,6 @@ internal class PortableSettingsBackup(
         }
     }
 
-    private fun androidx.datastore.preferences.core.MutablePreferences.putDataStoreValue(
-        key: String,
-        value: Any?,
-    ) {
-        when (value) {
-            is Boolean -> set(androidx.datastore.preferences.core.booleanPreferencesKey(key), value)
-            is Float -> set(androidx.datastore.preferences.core.floatPreferencesKey(key), value)
-            is Int -> set(androidx.datastore.preferences.core.intPreferencesKey(key), value)
-            is Long -> set(androidx.datastore.preferences.core.longPreferencesKey(key), value)
-            is String -> set(androidx.datastore.preferences.core.stringPreferencesKey(key), value)
-            is Set<*> -> set(
-                androidx.datastore.preferences.core.stringSetPreferencesKey(key),
-                value.filterIsInstance<String>().toSet(),
-            )
-        }
-    }
-
     private companion object {
         const val BACKUP_FILE_NAME = "portable_settings"
         const val BACKUP_FORMAT_VERSION_KEY = "_format_version"

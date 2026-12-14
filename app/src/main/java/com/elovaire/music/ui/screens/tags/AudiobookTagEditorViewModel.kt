@@ -37,11 +37,13 @@ internal class AudiobookTagEditorViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val operationIdGenerator: OperationIdGenerator = UuidOperationIdGenerator,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
-) : ViewModel() {
+) : ViewModel(), TagWriteResults {
     private val bookKey = MutableStateFlow<String?>(savedStateHandle[KEY_BOOK_KEY])
     private val _uiState = MutableStateFlow(AudiobookTagEditorUiState())
     val uiState: StateFlow<AudiobookTagEditorUiState> = _uiState.asStateFlow()
     private val writePermissionState = AudiobookTagWritePermissionState(operationIdGenerator)
+
+    private var draft: TagDraftRows<EditableAudiobookPartState>? = null
 
     init {
         viewModelScope.launch {
@@ -49,19 +51,25 @@ internal class AudiobookTagEditorViewModel(
                 targetKey?.let { key -> content.audiobooks.firstOrNull { it.stableKey == key } }
             }.collectLatest { book ->
                 if (book == null) {
+                    draft = null
                     _uiState.value = _uiState.value.copy(originalBook = null, isLoading = false).recalculateFlags()
                     return@collectLatest
                 }
                 val current = _uiState.value
                 if (current.bookKey == book.stableKey && current.hasUnsavedChanges && current.originalBook != null) return@collectLatest
-                _uiState.value = restoreDraft(book.toTagEditorUiState())
+                val original = book.toTagEditorUiState()
+                val edits = TagDraftRows(original.parts, original.releaseYear, original.genre)
+                draft = edits
+                val restored = savedStateHandle.restoreDraft(original, edits)
+                edits.initialize(restored.parts)
+                _uiState.value = restored
             }
         }
     }
 
     fun loadBook(targetBookKey: String) {
         if (_uiState.value.bookKey == targetBookKey && _uiState.value.originalBook != null) return
-        if (savedStateHandle.get<String>(KEY_DRAFT_BOOK_KEY) != targetBookKey) clearSavedDraft()
+        if (savedStateHandle.get<String>(KEY_DRAFT_BOOK_KEY) != targetBookKey) savedStateHandle.clearSavedDraft()
         savedStateHandle[KEY_BOOK_KEY] = targetBookKey
         bookKey.value = targetBookKey
         _uiState.value = AudiobookTagEditorUiState(bookKey = targetBookKey, isLoading = true)
@@ -86,7 +94,7 @@ internal class AudiobookTagEditorViewModel(
     }
 
     fun requestSave() {
-        val current = _uiState.value
+        val current = _uiState.value.recalculateFlags()
         if (current.isSaving || !current.canSave) return
         val request = current.toAudiobookTagEditRequest() ?: return
         val pending = writePermissionState.begin(request) ?: return
@@ -103,33 +111,33 @@ internal class AudiobookTagEditorViewModel(
         ).recalculateFlags()
     }
 
-    fun consumePlatformAction(operationId: String) {
+    override fun consumePlatformAction(operationId: String) {
         if (_uiState.value.platformAction?.operationId == operationId) {
             _uiState.value = _uiState.value.copy(platformAction = null)
         }
     }
 
-    fun onWritePermissionResult(operationId: String, granted: Boolean) {
+    override fun onWritePermissionResult(operationId: String, granted: Boolean) {
         if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         if (!granted) {
-            finishFailure("Write access was not granted")
+            _uiState.finishFailure("Write access was not granted")
             return
         }
         viewModelScope.launch { performSave(pending.request, true) }
     }
 
-    fun onWritePermissionNotRequired(operationId: String) {
+    override fun onWritePermissionNotRequired(operationId: String) {
         if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         viewModelScope.launch { performSave(pending.request, false) }
     }
 
-    fun onSafWritePermissionResult(operationId: String, granted: Boolean, failureMessage: String) {
+    override fun onSafWritePermissionResult(operationId: String, granted: Boolean, failureMessage: String) {
         val pending = writePermissionState.pending(operationId) ?: return
         if (!granted) {
             writePermissionState.consume(operationId)
-            finishFailure(failureMessage)
+            _uiState.finishFailure(failureMessage)
             return
         }
         _uiState.value = _uiState.value.copy(
@@ -141,12 +149,8 @@ internal class AudiobookTagEditorViewModel(
         )
     }
 
-    fun onWritePreflightFailed(operationId: String, message: String) {
-        if (writePermissionState.consume(operationId) != null) finishFailure(message)
-    }
-
-    fun onWritePermissionLaunchFailed(operationId: String) {
-        if (writePermissionState.consume(operationId) != null) finishFailure("Android could not open the write-access request")
+    override fun onWritePreflightFailed(operationId: String, message: String) {
+        if (writePermissionState.consume(operationId) != null) _uiState.finishFailure(message)
     }
 
     private suspend fun performSave(request: AudiobookTagEditRequest, writeConsentGranted: Boolean) {
@@ -197,7 +201,7 @@ internal class AudiobookTagEditorViewModel(
                         )
                     }
                 } else if (failures.isEmpty() && result.editedSongs.isNotEmpty()) {
-                    clearSavedDraft()
+                    savedStateHandle.clearSavedDraft()
                 }
             }
             .onFailure { throwable ->
@@ -217,115 +221,107 @@ internal class AudiobookTagEditorViewModel(
                     }
                 } else {
                     Log.w("AudiobookTagEditor", safePrivacyFailureMessage("Unable to save audiobook tags", throwable))
-                    finishFailure("Unable to save audiobook tags")
+                    _uiState.finishFailure("Unable to save audiobook tags")
                 }
             }
     }
 
     private fun updatePart(songId: Long, transform: (EditableAudiobookPartState) -> EditableAudiobookPartState) {
-        updateDraft { state -> state.copy(parts = state.parts.map { if (it.songId == songId) transform(it) else it }, statusMessage = null, saveFailures = emptyList()) }
+        val edits = draft ?: return
+        updateDraft { state ->
+            state.copy(parts = edits.edit(state.parts, songId, transform), statusMessage = null, saveFailures = emptyList())
+        }
     }
 
     private fun updateDraft(transform: (AudiobookTagEditorUiState) -> AudiobookTagEditorUiState) {
-        if (_uiState.value.isSaving) return
-        val next = transform(_uiState.value).recalculateFlags()
+        val edits = draft ?: return
+        val current = _uiState.value
+        val original = current.originalBook ?: return
+        if (current.isSaving) return
+        val next = transform(current).recalculateFlags(edits)
         _uiState.value = next
-        persistDraft(next)
-    }
-
-    private fun persistDraft(state: AudiobookTagEditorUiState) {
-        val key = state.bookKey ?: return
-        if (state.originalBook == null) return
-        savedStateHandle[KEY_DRAFT_BOOK_KEY] = key
-        savedStateHandle[KEY_TITLE] = state.bookTitle
-        savedStateHandle[KEY_AUTHOR] = state.author
-        savedStateHandle[KEY_DESCRIPTION] = state.description
-        savedStateHandle[KEY_YEAR] = state.releaseYear
-        savedStateHandle[KEY_GENRE] = state.genre
-        savedStateHandle[KEY_ARTWORK] = state.selectedArtworkUri?.toString()
-        val originalById = state.originalBook.parts.map { it.song }.associateBy { it.id }
-        val parts = state.parts.mapIndexedNotNull { index, part ->
-            val original = originalById[part.songId] ?: return@mapIndexedNotNull null
-            if (part.title == original.title && part.artist == original.artist &&
-                part.trackNumber == (original.trackNumber.takeIf { it > 0 } ?: index + 1).toString() &&
-                part.discNumber == (original.discNumber.takeIf { it > 0 } ?: 1).toString()
-            ) return@mapIndexedNotNull null
-            listOf(part.songId.toString(), part.title, part.artist, part.trackNumber, part.discNumber)
-                .joinToString("|", transform = ::escapeDraftValue)
-        }.joinToString("\n")
-        savedStateHandle[KEY_PARTS] = parts
-    }
-
-    private fun restoreDraft(state: AudiobookTagEditorUiState): AudiobookTagEditorUiState {
-        if (savedStateHandle.get<String>(KEY_DRAFT_BOOK_KEY) != state.bookKey) return state
-        val partDrafts = savedStateHandle.get<String>(KEY_PARTS).orEmpty()
-            .lineSequence()
-            .mapNotNull { line ->
-                val values = line.split('|').map(::unescapeDraftValue)
-                if (values.size != 5) return@mapNotNull null
-                values[0].toLongOrNull()?.let { id -> id to values.drop(1) }
-            }.toMap()
-        val restoredParts = state.parts.map { part ->
-            val draft = partDrafts[part.songId] ?: return@map part
-            part.copy(
-                title = draft[0],
-                artist = draft[1],
-                trackNumber = draft[2],
-                discNumber = draft[3],
-            )
+        if (savedStateHandle.get<String>(KEY_DRAFT_BOOK_KEY) != next.bookKey) {
+            savedStateHandle[KEY_DRAFT_BOOK_KEY] = next.bookKey
         }
-        return state.copy(
-            bookTitle = savedStateHandle.get<String>(KEY_TITLE) ?: state.bookTitle,
-            author = savedStateHandle.get<String>(KEY_AUTHOR) ?: state.author,
-            description = savedStateHandle.get<String>(KEY_DESCRIPTION) ?: state.description,
-            releaseYear = savedStateHandle.get<String>(KEY_YEAR) ?: state.releaseYear,
-            genre = savedStateHandle.get<String>(KEY_GENRE) ?: state.genre,
-            selectedArtworkUri = savedStateHandle.get<String>(KEY_ARTWORK)?.takeIf(String::isNotBlank)?.let(Uri::parse)
-                ?: state.selectedArtworkUri,
-            parts = restoredParts,
-        ).recalculateFlags()
-    }
-
-    private fun clearSavedDraft() {
-        savedStateHandle.remove<String>(KEY_DRAFT_BOOK_KEY)
-        savedStateHandle.remove<String>(KEY_TITLE)
-        savedStateHandle.remove<String>(KEY_AUTHOR)
-        savedStateHandle.remove<String>(KEY_DESCRIPTION)
-        savedStateHandle.remove<String>(KEY_YEAR)
-        savedStateHandle.remove<String>(KEY_GENRE)
-        savedStateHandle.remove<String>(KEY_ARTWORK)
-        savedStateHandle.remove<String>(KEY_PARTS)
-    }
-
-    private fun finishFailure(message: String) {
-        _uiState.value = _uiState.value.copy(isSaving = false, statusMessage = message, platformAction = null, saveOutcome = null)
-            .recalculateFlags()
-    }
-
-    private fun escapeDraftValue(value: String): String = value
-        .replace("%", "%25")
-        .replace("|", "%7C")
-        .replace("\n", "%0A")
-
-    private fun unescapeDraftValue(value: String): String = value
-        .replace("%0A", "\n")
-        .replace("%7C", "|")
-        .replace("%25", "%")
-
-    private fun TagEditFailure.toUiFailure() = TagEditFailureUi(songId, fileName, reason, cause)
-
-    private companion object {
-        const val KEY_BOOK_KEY = "audiobook_tag_editor.book_key"
-        const val KEY_DRAFT_BOOK_KEY = "audiobook_tag_editor.draft_book_key"
-        const val KEY_TITLE = "audiobook_tag_editor.title"
-        const val KEY_AUTHOR = "audiobook_tag_editor.author"
-        const val KEY_DESCRIPTION = "audiobook_tag_editor.description"
-        const val KEY_YEAR = "audiobook_tag_editor.year"
-        const val KEY_GENRE = "audiobook_tag_editor.genre"
-        const val KEY_ARTWORK = "audiobook_tag_editor.artwork"
-        const val KEY_PARTS = "audiobook_tag_editor.parts"
+        if (next.parts !== current.parts) {
+            edits.save(savedStateHandle, KEY_PART_ROWS)
+            savedStateHandle.remove<String>(KEY_PARTS)
+            return
+        }
+        savedStateHandle.saveEdit(KEY_TITLE, next.bookTitle, original.title)
+        savedStateHandle.saveEdit(KEY_AUTHOR, next.author, original.author)
+        savedStateHandle.saveEdit(KEY_DESCRIPTION, next.description, original.description.orEmpty())
+        savedStateHandle.saveEdit(KEY_YEAR, next.releaseYear, edits.year)
+        savedStateHandle.saveEdit(KEY_GENRE, next.genre, edits.genre)
+        savedStateHandle.saveEdit(KEY_ARTWORK, next.selectedArtworkUri?.toString(), original.artUri?.toString())
     }
 }
+
+private fun SavedStateHandle.restoreDraft(state: AudiobookTagEditorUiState, edits: TagDraftRows<EditableAudiobookPartState>): AudiobookTagEditorUiState {
+    if (get<String>(KEY_DRAFT_BOOK_KEY) != state.bookKey) return state
+    val partDrafts = get<String>(KEY_PARTS).orEmpty()
+        .lineSequence()
+        .mapNotNull { line ->
+            val values = line.split('|').map(::unescapeDraftValue)
+            if (values.size != 5) return@mapNotNull null
+            values[0].toLongOrNull()?.let { id -> id to values.drop(1) }
+        }.toMap()
+    val saved = get<HashMap<String, ArrayList<String>>>(KEY_PART_ROWS).orEmpty()
+    val restoredParts = state.parts.mapIndexed { index, part ->
+        val draft = saved[edits.key(index)]?.takeIf { it.size == 4 } ?: partDrafts[part.songId] ?: return@mapIndexed part
+        part.copy(
+            title = draft[0],
+            artist = draft[1],
+            trackNumber = draft[2],
+            discNumber = draft[3],
+        )
+    }
+    return state.copy(
+        bookTitle = get<String>(KEY_TITLE) ?: state.bookTitle,
+        author = get<String>(KEY_AUTHOR) ?: state.author,
+        description = get<String>(KEY_DESCRIPTION) ?: state.description,
+        releaseYear = get<String>(KEY_YEAR) ?: state.releaseYear,
+        genre = get<String>(KEY_GENRE) ?: state.genre,
+        selectedArtworkUri = get<String>(KEY_ARTWORK)?.takeIf(String::isNotBlank)?.let(Uri::parse)
+            ?: state.selectedArtworkUri,
+        parts = restoredParts,
+    ).recalculateFlags()
+}
+
+private fun SavedStateHandle.clearSavedDraft() {
+    remove<String>(KEY_DRAFT_BOOK_KEY)
+    remove<String>(KEY_TITLE)
+    remove<String>(KEY_AUTHOR)
+    remove<String>(KEY_DESCRIPTION)
+    remove<String>(KEY_YEAR)
+    remove<String>(KEY_GENRE)
+    remove<String>(KEY_ARTWORK)
+    remove<Any>(KEY_PART_ROWS)
+    remove<String>(KEY_PARTS)
+}
+
+private fun MutableStateFlow<AudiobookTagEditorUiState>.finishFailure(message: String) {
+    value = value.copy(isSaving = false, statusMessage = message, platformAction = null, saveOutcome = null)
+        .recalculateFlags()
+}
+
+private fun unescapeDraftValue(value: String): String = value
+    .replace("%0A", "\n")
+    .replace("%7C", "|")
+    .replace("%25", "%")
+
+private fun TagEditFailure.toUiFailure() = TagEditFailureUi(songId, fileName, reason, cause)
+
+private const val KEY_BOOK_KEY = "audiobook_tag_editor.book_key"
+private const val KEY_DRAFT_BOOK_KEY = "audiobook_tag_editor.draft_book_key"
+private const val KEY_TITLE = "audiobook_tag_editor.title"
+private const val KEY_AUTHOR = "audiobook_tag_editor.author"
+private const val KEY_DESCRIPTION = "audiobook_tag_editor.description"
+private const val KEY_YEAR = "audiobook_tag_editor.year"
+private const val KEY_GENRE = "audiobook_tag_editor.genre"
+private const val KEY_ARTWORK = "audiobook_tag_editor.artwork"
+private const val KEY_PART_ROWS = "audiobook_tag_editor.part_rows"
+private const val KEY_PARTS = "audiobook_tag_editor.parts"
 
 private data class PendingAudiobookTagWrite(
     val operationId: String,

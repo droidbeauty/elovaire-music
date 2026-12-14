@@ -48,9 +48,7 @@ internal class LibrarySnapshotStore(
     }
     private val atomicFile = atomicFileFactory(snapshotFile)
     private val snapshotLock = Any()
-    private var lastSavedContentRevision: String? = null
-    private var lastSavedFilterFingerprint: String? = null
-    private var lastSavedSyncState: LibraryMediaStoreSyncState? = null
+    private var lastSaved: SnapshotSaveKey? = null
 
     fun load(): CachedLibrarySnapshot? = load(songsOnly = false)
 
@@ -93,9 +91,7 @@ internal class LibrarySnapshotStore(
             val loadedSongs = decodedSongs
             val songs = LibrarySongDuplicateResolver.dedupeLoadedSnapshotSongs(loadedSongs)
             if (songsOnly && songs.size == loadedSongs.size) {
-                lastSavedContentRevision = null
-                lastSavedFilterFingerprint = null
-                lastSavedSyncState = null
+                lastSaved = null
                 return@synchronized CachedLibrarySnapshot(
                     snapshot = LibrarySnapshot(
                         songs = LibrarySnapshotAssembler.canonicalizeAlbumIds(songs),
@@ -121,13 +117,7 @@ internal class LibrarySnapshotStore(
                     syncState = cachedSnapshot.syncState,
                 )
             }
-            lastSavedContentRevision = librarySnapshotContentRevision(
-                snapshot = cachedSnapshot.snapshot,
-                filterFingerprint = cachedSnapshot.signature.filterFingerprint,
-                syncState = cachedSnapshot.syncState,
-            )
-            lastSavedFilterFingerprint = cachedSnapshot.signature.filterFingerprint
-            lastSavedSyncState = cachedSnapshot.syncState
+            lastSaved = cachedSnapshot.snapshot.saveKey(cachedSnapshot.signature.filterFingerprint, syncState)
             cachedSnapshot
         } catch (_: IOException) {
             null
@@ -271,18 +261,8 @@ internal class LibrarySnapshotStore(
         } else {
             LibrarySnapshotAssembler.assembleDeduplicatedSongs(songs)
         }
-        val contentRevision = librarySnapshotContentRevision(
-            snapshot = revisionSnapshot,
-            filterFingerprint = filterFingerprint,
-            syncState = syncState,
-        )
-        if (
-            lastSavedContentRevision == contentRevision &&
-            lastSavedFilterFingerprint == filterFingerprint &&
-            lastSavedSyncState == syncState
-        ) {
-            return@synchronized
-        }
+        val saveKey = revisionSnapshot.saveKey(filterFingerprint, syncState)
+        if (lastSaved == saveKey) return@synchronized
         val signature = signatureFromSongs(
             songs = songs,
             filterFingerprint = filterFingerprint,
@@ -314,9 +294,7 @@ internal class LibrarySnapshotStore(
             writer.endArray().endObject()
             writer.flush()
             atomicFile.finishWrite(output)
-            lastSavedContentRevision = contentRevision
-            lastSavedFilterFingerprint = filterFingerprint
-            lastSavedSyncState = syncState
+            lastSaved = saveKey
         } catch (failure: Throwable) {
             atomicFile.failWrite(output)
             throw failure
@@ -331,9 +309,7 @@ internal class LibrarySnapshotStore(
     }
 
     private fun discardSnapshot() {
-        lastSavedContentRevision = null
-        lastSavedFilterFingerprint = null
-        lastSavedSyncState = null
+        lastSaved = null
         try {
             atomicFile.delete()
         } catch (_: Exception) {
@@ -362,24 +338,26 @@ internal fun libraryContentRevision(
     return digest.digest().toHexString()
 }
 
-internal fun librarySnapshotContentRevision(
-    snapshot: LibrarySnapshot,
+// These fields are compared only in memory. Keep the revision and the complete sync
+// metadata separate instead of hashing them together on every completed scan.
+private data class SnapshotSaveKey(
+    val contentRevision: String,
+    val computedFromSongs: Boolean,
+    val filterFingerprint: String,
+    val syncState: LibraryMediaStoreSyncState?,
+)
+
+private fun LibrarySnapshot.saveKey(
     filterFingerprint: String,
     syncState: LibraryMediaStoreSyncState?,
-): String {
-    if (snapshot.contentRevision.isBlank()) {
-        return libraryContentRevision(snapshot.songs, filterFingerprint, syncState)
-    }
-    val digest = MessageDigest.getInstance("SHA-256")
-    digest.appendRevisionValue(filterFingerprint)
-    digest.appendRevisionValue(syncState?.filterFingerprint)
-    syncState?.volumes?.forEach { volume ->
-        digest.appendRevisionValue(volume.volumeName)
-        digest.appendRevisionValue(volume.version)
-        digest.appendRevisionValue(volume.generation)
-    }
-    digest.appendRevisionValue(snapshot.contentRevision)
-    return digest.digest().toHexString()
+): SnapshotSaveKey {
+    val missingRevision = contentRevision.isBlank()
+    return SnapshotSaveKey(
+        contentRevision = if (missingRevision) libraryContentRevision(songs, filterFingerprint, syncState) else contentRevision,
+        computedFromSongs = missingRevision,
+        filterFingerprint = filterFingerprint,
+        syncState = syncState?.copy(volumes = syncState.volumes.toList()),
+    )
 }
 
 internal fun librarySongsContentRevision(songs: List<Song>): String {
@@ -558,16 +536,20 @@ internal fun signatureFromSongs(
     songs: List<Song>,
     filterFingerprint: String = "",
 ): LibrarySignature {
+    var newest = Long.MIN_VALUE
+    var checksum = 0L
+    for (song in songs) {
+        newest = maxOf(newest, song.dateAddedSeconds)
+        checksum = checksum xor songSignatureChecksum(
+            id = song.id,
+            dateAddedSeconds = song.dateAddedSeconds,
+            dateModifiedSeconds = song.dateModifiedSeconds,
+        )
+    }
     return LibrarySignature(
         songCount = songs.size,
-        newestDateAddedSeconds = songs.maxOfOrNull(Song::dateAddedSeconds) ?: 0L,
-        idChecksum = songs.fold(0L) { acc, song ->
-            acc xor songSignatureChecksum(
-                id = song.id,
-                dateAddedSeconds = song.dateAddedSeconds,
-                dateModifiedSeconds = song.dateModifiedSeconds,
-            )
-        },
+        newestDateAddedSeconds = if (songs.isEmpty()) 0L else newest,
+        idChecksum = checksum,
         filterFingerprint = filterFingerprint,
     )
 }

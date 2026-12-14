@@ -11,6 +11,20 @@ import org.junit.Test
 
 class AudiobookPreferenceUpdatesTest {
     @Test
+    fun normalizedEditsPersistOneCompleteGroupAndIgnoreEquivalentValues() {
+        val state = MutableStateFlow(AudiobookSettings())
+        val writes = mutableListOf<Map<String, Any?>>()
+        val updates = AudiobookPreferenceUpdates(state, SettingsCheckpoint { writes.add(it.toMap()) }, SettingsPublicationGuard())
+        updates.setAudiobookRewindSeconds(1)
+        updates.setAudiobookRewindSeconds(5)
+        val saved = writes.single()
+        assertEquals(5, saved["audiobook_rewind_seconds"])
+        assertEquals(state.value.forwardSeconds, saved["audiobook_forward_seconds"])
+        assertEquals(state.value.resumePlayback, saved["audiobook_resume_playback"])
+        assertEquals(state.value.rewindOnResume, saved["audiobook_rewind_on_resume"])
+    }
+
+    @Test
     fun staleSnapshotCannotReplaceAnOverlappingEdit() {
         val state = MutableStateFlow(AudiobookSettings())
         val checkpointEntered = CountDownLatch(1)
@@ -18,7 +32,6 @@ class AudiobookPreferenceUpdatesTest {
         val publication = SettingsPublicationGuard()
         val updates = AudiobookPreferenceUpdates(
             state,
-            {},
             SettingsCheckpoint {
                 checkpointEntered.countDown()
                 check(resumeCheckpoint.await(5, TimeUnit.SECONDS))
@@ -48,7 +61,7 @@ class AudiobookPreferenceUpdatesTest {
     fun currentSnapshotIsAcceptedWhenNoEditOverlaps() {
         val state = MutableStateFlow(AudiobookSettings())
         val publication = SettingsPublicationGuard()
-        val updates = AudiobookPreferenceUpdates(state, {}, SettingsCheckpoint {}, publication)
+        val updates = AudiobookPreferenceUpdates(state, SettingsCheckpoint {}, publication)
         val external = AudiobookSettings(rewindSeconds = 25)
 
         updates.publish(external, publication.revision())

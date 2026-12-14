@@ -10,19 +10,18 @@ import elovaire.music.droidbeauty.app.data.tags.TagFieldEdit
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.domain.model.Song
 
-internal sealed interface AudiobookTagEditorPlatformAction {
-    val operationId: String
+internal sealed interface AudiobookTagEditorPlatformAction : TagWriteAction {
 
     data class RequestWritePermission(
         override val operationId: String,
         val request: AudiobookTagEditRequest,
-        val uris: List<Uri>,
+        override val uris: List<Uri>,
     ) : AudiobookTagEditorPlatformAction
 
     data class RequestRecoverableWritePermission(
         override val operationId: String,
         val request: AudiobookTagEditRequest,
-        val intentSender: IntentSender,
+        override val intentSender: IntentSender,
     ) : AudiobookTagEditorPlatformAction
 }
 
@@ -58,19 +57,19 @@ internal data class AudiobookTagEditorUiState(
 
 @Immutable
 internal data class EditableAudiobookPartState(
-    val songId: Long,
+    override val songId: Long,
     val uri: Uri,
     val originalTitle: String,
     val originalArtist: String,
     val originalTrackNumber: Int,
     val originalDiscNumber: Int,
-    val title: String,
-    val artist: String,
-    val trackNumber: String,
-    val discNumber: String,
+    override val title: String,
+    override val artist: String,
+    override val trackNumber: String,
+    override val discNumber: String,
     val durationMs: Long,
-    val fileName: String,
-)
+    override val fileName: String,
+) : TagDraftRow
 
 internal fun Audiobook.toTagEditorUiState(): AudiobookTagEditorUiState {
     val songs = canonicalSongs()
@@ -146,25 +145,12 @@ internal fun AudiobookTagEditorUiState.toAudiobookTagEditRequest(): AudiobookTag
     )
 }
 
-internal fun AudiobookTagEditorUiState.recalculateFlags(): AudiobookTagEditorUiState {
+internal fun AudiobookTagEditorUiState.recalculateFlags(draft: TagDraftRows<EditableAudiobookPartState>? = null): AudiobookTagEditorUiState {
     val book = originalBook
-    val errors = buildList {
-        if (bookTitle.isBlank()) add(TagValidationIssue(TagValidationKind.BookTitle))
-        if (author.isBlank()) add(TagValidationIssue(TagValidationKind.Author))
-        if (releaseYear.isNotBlank() && releaseYear.toIntOrNull() !in 1..9999) {
-            add(TagValidationIssue(TagValidationKind.ReleaseYear))
-        }
-        parts.forEach { part ->
-            if (part.trackNumber.toIntOrNull() !in 1..9999 || part.discNumber.toIntOrNull() !in 1..9999) {
-                add(TagValidationIssue(TagValidationKind.TrackNumbers, part.fileName))
-            }
-            if (part.title.isBlank()) add(TagValidationIssue(TagValidationKind.ChapterTitle, part.fileName))
-            if (part.artist.isBlank()) add(TagValidationIssue(TagValidationKind.ChapterAuthor, part.fileName))
-        }
-    }
-    val originalSongs = book?.canonicalSongs().orEmpty()
-    val originalYear = originalSongs.firstNotNullOfOrNull { it.releaseYear }?.toString().orEmpty()
-    val originalGenre = originalSongs.firstOrNull { it.genre.isNotBlank() }?.genre.orEmpty()
+    val errors = validationIssues(draft)
+    val originalSongs = if (draft == null) book?.canonicalSongs().orEmpty() else emptyList()
+    val originalYear = draft?.year ?: originalSongs.firstNotNullOfOrNull { it.releaseYear }?.toString().orEmpty()
+    val originalGenre = draft?.genre ?: originalSongs.firstOrNull { it.genre.isNotBlank() }?.genre.orEmpty()
     val hasChanges = book != null && (
         selectedArtworkBytes != null ||
             selectedArtworkUri?.toString() != book.artUri?.toString() ||
@@ -173,12 +159,12 @@ internal fun AudiobookTagEditorUiState.recalculateFlags(): AudiobookTagEditorUiS
             description.trim() != book.description.orEmpty().trim() ||
             releaseYear.trim() != originalYear.trim() ||
             genre.trim() != originalGenre.trim() ||
-            parts.any { part ->
+            (draft?.hasChanges ?: parts.any { part ->
                 part.title.trim() != part.originalTitle.trim() ||
                     part.artist.trim() != part.originalArtist.trim() ||
                     part.trackNumber.toIntOrNull()?.coerceAtLeast(1) != part.originalTrackNumber ||
                     part.discNumber.toIntOrNull()?.coerceAtLeast(1) != part.originalDiscNumber
-            }
+            })
         )
     return copy(
         validationErrors = errors,
@@ -199,3 +185,14 @@ private fun String.toTextEdit(original: String): TagFieldEdit<String> {
 private fun Audiobook.canonicalSongs(): List<Song> = parts
     .map { it.song }
     .distinctBy { song -> song.uri.toString().ifBlank { "id:${song.id}" } }
+
+private fun AudiobookTagEditorUiState.validationIssues(
+    draft: TagDraftRows<EditableAudiobookPartState>?,
+): List<TagValidationIssue> = buildList {
+    if (bookTitle.isBlank()) add(TagValidationIssue(TagValidationKind.BookTitle))
+    if (author.isBlank()) add(TagValidationIssue(TagValidationKind.Author))
+    if (releaseYear.isNotBlank() && releaseYear.toIntOrNull() !in 1..9999) {
+        add(TagValidationIssue(TagValidationKind.ReleaseYear))
+    }
+    if (draft == null) parts.forEach { validateRow(it) } else draft.errors.forEach { addAll(it) }
+}

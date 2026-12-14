@@ -30,11 +30,13 @@ internal class AlbumTagEditorViewModel(
     private val tagEditorService: AlbumTagEditor,
     private val operationIdGenerator: OperationIdGenerator = UuidOperationIdGenerator,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
-) : ViewModel() {
+) : ViewModel(), TagWriteResults {
     private val albumId = MutableStateFlow<Long?>(savedStateHandle[KEY_ALBUM_ID])
     private val _uiState = MutableStateFlow(AlbumTagEditorUiState())
     val uiState: StateFlow<AlbumTagEditorUiState> = _uiState.asStateFlow()
     private val writePermissionState = AlbumTagWritePermissionState(operationIdGenerator)
+
+    private var draft: TagDraftRows<EditableTrackTagState>? = null
 
     init {
         viewModelScope.launch {
@@ -45,6 +47,7 @@ internal class AlbumTagEditorViewModel(
                 targetAlbumId?.let { id -> content.albums.firstOrNull { it.id == id } }
             }.collectLatest { album ->
                 if (album == null) {
+                    draft = null
                     _uiState.value = _uiState.value.copy(
                         originalAlbum = null,
                         isLoading = false,
@@ -55,7 +58,12 @@ internal class AlbumTagEditorViewModel(
                 if (current.albumId == album.id && current.hasUnsavedChanges && current.originalAlbum != null) {
                     return@collectLatest
                 }
-                _uiState.value = restoreDraft(album.toTagEditorUiState(), savedStateHandle)
+                val original = album.toTagEditorUiState()
+                val edits = TagDraftRows(original.tracks, original.releaseYear, original.genre)
+                draft = edits
+                val restored = restoreDraft(original, savedStateHandle, edits)
+                edits.initialize(restored.tracks)
+                _uiState.value = restored
             }
         }
     }
@@ -63,7 +71,7 @@ internal class AlbumTagEditorViewModel(
     fun loadAlbum(targetAlbumId: Long) {
         if (_uiState.value.albumId == targetAlbumId && _uiState.value.originalAlbum != null) return
         if (savedStateHandle.get<Long>(KEY_DRAFT_ALBUM_ID) != targetAlbumId) {
-            clearSavedDraft()
+            savedStateHandle.clearSavedDraft()
         }
         savedStateHandle[KEY_ALBUM_ID] = targetAlbumId
         _uiState.value = AlbumTagEditorUiState(albumId = targetAlbumId, isLoading = true)
@@ -72,122 +80,34 @@ internal class AlbumTagEditorViewModel(
 
     fun clearAlbum() {
         savedStateHandle[KEY_ALBUM_ID] = null
-        clearSavedDraft()
+        savedStateHandle.clearSavedDraft()
+        draft = null
         albumId.value = null
         _uiState.value = AlbumTagEditorUiState(isLoading = false)
     }
 
-    fun onAlbumTitleChange(value: String) {
-        updateDraft {
-            it.copy(
-                albumTitle = value,
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
+    fun onAlbumTitleChange(value: String) = updateDraft { it.copy(albumTitle = value) }
+    fun onAlbumArtistChange(value: String) = updateDraft { it.copy(albumArtist = value) }
+    fun onReleaseYearChange(value: String) = updateDraft {
+        it.copy(releaseYear = value.filter(Char::isDigit).take(4), yearClearedExplicitly = value.isBlank())
+    }
+    fun onGenreChange(value: String) = updateDraft { it.copy(genre = value) }
+
+    fun onTrackTitleChange(songId: Long, value: String) = updateTrack(songId) { it.copy(title = value) }
+    fun onTrackArtistChange(songId: Long, value: String) = updateTrack(songId) { it.copy(artist = value) }
+    fun onTrackNumberChange(songId: Long, value: String) = updateTrack(songId) {
+        it.copy(trackNumber = value.filter(Char::isDigit))
+    }
+    fun onDiscNumberChange(songId: Long, value: String) = updateTrack(songId) {
+        it.copy(discNumber = value.filter(Char::isDigit))
     }
 
-    fun onAlbumArtistChange(value: String) {
-        updateDraft {
-            it.copy(
-                albumArtist = value,
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onReleaseYearChange(value: String) {
-        val normalizedYear = value.filter(Char::isDigit).take(4)
-        updateDraft {
-            it.copy(
-                releaseYear = normalizedYear,
-                yearClearedExplicitly = value.isBlank(),
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onGenreChange(value: String) {
-        updateDraft {
-            it.copy(
-                genre = value,
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onTrackTitleChange(songId: Long, value: String) {
-        updateDraft {
-            it.copy(
-                tracks = it.tracks.map { track ->
-                    if (track.songId == songId) track.copy(title = value) else track
-                },
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onTrackArtistChange(songId: Long, value: String) {
-        updateDraft {
-            it.copy(
-                tracks = it.tracks.map { track ->
-                    if (track.songId == songId) track.copy(artist = value) else track
-                },
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onTrackNumberChange(songId: Long, value: String) {
-        updateDraft {
-            it.copy(
-                tracks = it.tracks.map { track ->
-                    if (track.songId == songId) {
-                        track.copy(trackNumber = value.filter(Char::isDigit))
-                    } else {
-                        track
-                    }
-                },
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onDiscNumberChange(songId: Long, value: String) {
-        updateDraft {
-            it.copy(
-                tracks = it.tracks.map { track ->
-                    if (track.songId == songId) {
-                        track.copy(discNumber = value.filter(Char::isDigit))
-                    } else {
-                        track
-                    }
-                },
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
-    }
-
-    fun onPickedCoverArt(uri: Uri?) {
-        updateDraft {
-            it.copy(
-                selectedArtworkUri = uri ?: it.selectedArtworkUri,
-                selectedArtworkBytes = null,
-                statusMessage = null,
-                saveFailures = emptyList(),
-            )
-        }
+    fun onPickedCoverArt(uri: Uri?) = updateDraft {
+        it.copy(selectedArtworkUri = uri ?: it.selectedArtworkUri, selectedArtworkBytes = null)
     }
 
     fun requestSave() {
-        val currentState = _uiState.value
+        val currentState = _uiState.value.recalculateFlags()
         if (!currentState.canSave) return
         val request = currentState.toAlbumTagEditRequest() ?: return
         val pending = writePermissionState.begin(request) ?: return
@@ -204,12 +124,12 @@ internal class AlbumTagEditorViewModel(
         ).recalculateFlags()
     }
 
-    fun consumePlatformAction(operationId: String) {
+    override fun consumePlatformAction(operationId: String) {
         if (_uiState.value.platformAction?.operationId != operationId) return
         _uiState.value = _uiState.value.copy(platformAction = null)
     }
 
-    fun onWritePermissionResult(
+    override fun onWritePermissionResult(
         operationId: String,
         granted: Boolean,
     ) {
@@ -229,7 +149,7 @@ internal class AlbumTagEditorViewModel(
     }
 
     /** A grouped MediaStore request is unavailable; the write itself must establish access. */
-    fun onWritePermissionNotRequired(operationId: String) {
+    override fun onWritePermissionNotRequired(operationId: String) {
         if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         viewModelScope.launch {
@@ -237,10 +157,10 @@ internal class AlbumTagEditorViewModel(
         }
     }
 
-    fun onSafWritePermissionResult(
+    override fun onSafWritePermissionResult(
         operationId: String,
         granted: Boolean,
-        failureMessage: String = "Write access was not granted",
+        failureMessage: String,
     ) {
         val pending = writePermissionState.pending(operationId) ?: return
         if (!granted) {
@@ -262,7 +182,7 @@ internal class AlbumTagEditorViewModel(
         )
     }
 
-    fun onWritePreflightFailed(
+    override fun onWritePreflightFailed(
         operationId: String,
         message: String,
     ) {
@@ -270,15 +190,6 @@ internal class AlbumTagEditorViewModel(
         _uiState.value = _uiState.value.copy(
             isSaving = false,
             statusMessage = message,
-            platformAction = null,
-        ).recalculateFlags()
-    }
-
-    fun onWritePermissionLaunchFailed(operationId: String) {
-        if (writePermissionState.consume(operationId) == null) return
-        _uiState.value = _uiState.value.copy(
-            isSaving = false,
-            statusMessage = "Android could not open the write-access request",
             platformAction = null,
         ).recalculateFlags()
     }
@@ -339,7 +250,7 @@ internal class AlbumTagEditorViewModel(
                 },
             ).recalculateFlags()
             if (result.permissionRequest == null && failures.isEmpty() && result.editedSongIds.isNotEmpty()) {
-                clearSavedDraft()
+                savedStateHandle.clearSavedDraft()
             }
             if (result.permissionRequest != null) {
                 val retryRequest = request.retryForFailures(
@@ -402,77 +313,77 @@ internal class AlbumTagEditorViewModel(
         }
     }
 
-    private fun updateDraft(transform: (AlbumTagEditorUiState) -> AlbumTagEditorUiState) {
-        val next = transform(_uiState.value).recalculateFlags()
-        _uiState.value = next
-        persistDraft(next)
-    }
-
-    private fun persistDraft(state: AlbumTagEditorUiState) {
-        val targetAlbumId = state.albumId ?: return
-        if (state.originalAlbum == null) return
-        savedStateHandle[KEY_DRAFT_ALBUM_ID] = targetAlbumId
-        savedStateHandle[KEY_ALBUM_TITLE] = state.albumTitle
-        savedStateHandle[KEY_ALBUM_ARTIST] = state.albumArtist
-        savedStateHandle[KEY_RELEASE_YEAR] = state.releaseYear
-        savedStateHandle[KEY_GENRE] = state.genre
-        savedStateHandle[KEY_YEAR_CLEARED] = state.yearClearedExplicitly
-        savedStateHandle[KEY_ARTWORK_URI] = state.selectedArtworkUri?.toString()
-        val originals = state.originalAlbum.songs.associateBy { it.id }
-        savedStateHandle[KEY_TRACKS] = state.tracks.filterIndexed { index, track ->
-            val original = originals[track.songId] ?: return@filterIndexed false
-            track.title != original.title || track.artist != original.artist ||
-                track.trackNumber != (original.trackNumber.takeIf { it > 0 } ?: index + 1).toString() ||
-                track.discNumber != (original.discNumber.takeIf { it > 0 } ?: 1).toString()
+    private fun updateTrack(songId: Long, transform: (EditableTrackTagState) -> EditableTrackTagState) {
+        val edits = draft ?: return
+        updateDraft { state ->
+            state.copy(tracks = edits.edit(state.tracks, songId, transform), statusMessage = null, saveFailures = emptyList())
         }
-            .associateTo(hashMapOf()) { track ->
-                track.songId.toString() to arrayListOf(track.title, track.artist, track.trackNumber, track.discNumber)
-            }
     }
 
-    private fun clearSavedDraft() {
-        savedStateHandle.remove<Long>(KEY_DRAFT_ALBUM_ID)
-        savedStateHandle.remove<String>(KEY_ALBUM_TITLE)
-        savedStateHandle.remove<String>(KEY_ALBUM_ARTIST)
-        savedStateHandle.remove<String>(KEY_RELEASE_YEAR)
-        savedStateHandle.remove<String>(KEY_GENRE)
-        savedStateHandle.remove<Boolean>(KEY_YEAR_CLEARED)
-        savedStateHandle.remove<String>(KEY_ARTWORK_URI)
-        savedStateHandle.remove<HashMap<String, ArrayList<String>>>(KEY_TRACKS)
-    }
-
-    private fun restoreDraft(
-        state: AlbumTagEditorUiState,
-        handle: SavedStateHandle,
-    ): AlbumTagEditorUiState {
-        if (handle.get<Long>(KEY_DRAFT_ALBUM_ID) != state.albumId) return state
-        val trackDrafts = handle.get<HashMap<String, ArrayList<String>>>(KEY_TRACKS).orEmpty()
-        return state.copy(
-            tracks = state.tracks.map { track ->
-                val draft = trackDrafts[track.songId.toString()]?.takeIf { it.size == 4 } ?: return@map track
-                track.copy(title = draft[0], artist = draft[1], trackNumber = draft[2], discNumber = draft[3])
-            },
-            albumTitle = handle.get<String>(KEY_ALBUM_TITLE) ?: state.albumTitle,
-            albumArtist = handle.get<String>(KEY_ALBUM_ARTIST) ?: state.albumArtist,
-            releaseYear = handle.get<String>(KEY_RELEASE_YEAR) ?: state.releaseYear,
-            genre = handle.get<String>(KEY_GENRE) ?: state.genre,
-            yearClearedExplicitly = handle.get<Boolean>(KEY_YEAR_CLEARED) ?: state.yearClearedExplicitly,
-            selectedArtworkUri = handle.get<String>(KEY_ARTWORK_URI)
-                ?.takeIf(String::isNotBlank)
-                ?.let(Uri::parse)
-                ?: state.selectedArtworkUri,
-        ).recalculateFlags()
-    }
-
-    private companion object {
-        const val KEY_ALBUM_ID = "album_tag_editor.album_id"
-        const val KEY_DRAFT_ALBUM_ID = "album_tag_editor.draft_album_id"
-        const val KEY_ALBUM_TITLE = "album_tag_editor.album_title"
-        const val KEY_ALBUM_ARTIST = "album_tag_editor.album_artist"
-        const val KEY_RELEASE_YEAR = "album_tag_editor.release_year"
-        const val KEY_GENRE = "album_tag_editor.genre"
-        const val KEY_YEAR_CLEARED = "album_tag_editor.year_cleared"
-        const val KEY_ARTWORK_URI = "album_tag_editor.artwork_uri"
-        const val KEY_TRACKS = "album_tag_editor.tracks"
+    private fun updateDraft(transform: (AlbumTagEditorUiState) -> AlbumTagEditorUiState) {
+        val edits = draft ?: return
+        val current = _uiState.value
+        val original = current.originalAlbum ?: return
+        val next = transform(current).copy(statusMessage = null, saveFailures = emptyList()).recalculateFlags(edits)
+        _uiState.value = next
+        if (savedStateHandle.get<Long>(KEY_DRAFT_ALBUM_ID) != next.albumId) {
+            savedStateHandle[KEY_DRAFT_ALBUM_ID] = next.albumId
+        }
+        if (next.tracks !== current.tracks) {
+            edits.save(savedStateHandle, KEY_TRACKS)
+            return
+        }
+        savedStateHandle.saveEdit(KEY_ALBUM_TITLE, next.albumTitle, original.title)
+        savedStateHandle.saveEdit(KEY_ALBUM_ARTIST, next.albumArtist, original.artist)
+        savedStateHandle.saveEdit(KEY_RELEASE_YEAR, next.releaseYear, edits.year)
+        savedStateHandle.saveEdit(KEY_YEAR_CLEARED, next.yearClearedExplicitly, false)
+        savedStateHandle.saveEdit(KEY_GENRE, next.genre, edits.genre)
+        savedStateHandle.saveEdit(KEY_ARTWORK_URI, next.selectedArtworkUri?.toString(), original.artUri?.toString())
     }
 }
+
+private fun SavedStateHandle.clearSavedDraft() {
+    remove<Long>(KEY_DRAFT_ALBUM_ID)
+    remove<String>(KEY_ALBUM_TITLE)
+    remove<String>(KEY_ALBUM_ARTIST)
+    remove<String>(KEY_RELEASE_YEAR)
+    remove<String>(KEY_GENRE)
+    remove<Boolean>(KEY_YEAR_CLEARED)
+    remove<String>(KEY_ARTWORK_URI)
+    remove<HashMap<String, ArrayList<String>>>(KEY_TRACKS)
+}
+
+private fun restoreDraft(
+    state: AlbumTagEditorUiState,
+    handle: SavedStateHandle,
+    edits: TagDraftRows<EditableTrackTagState>,
+): AlbumTagEditorUiState {
+    if (handle.get<Long>(KEY_DRAFT_ALBUM_ID) != state.albumId) return state
+    val trackDrafts = handle.get<HashMap<String, ArrayList<String>>>(KEY_TRACKS).orEmpty()
+    return state.copy(
+        tracks = state.tracks.mapIndexed { index, track ->
+            val draft = (trackDrafts[edits.key(index)] ?: trackDrafts[track.songId.toString()])
+                ?.takeIf { it.size == 4 } ?: return@mapIndexed track
+            track.copy(title = draft[0], artist = draft[1], trackNumber = draft[2], discNumber = draft[3])
+        },
+        albumTitle = handle.get<String>(KEY_ALBUM_TITLE) ?: state.albumTitle,
+        albumArtist = handle.get<String>(KEY_ALBUM_ARTIST) ?: state.albumArtist,
+        releaseYear = handle.get<String>(KEY_RELEASE_YEAR) ?: state.releaseYear,
+        genre = handle.get<String>(KEY_GENRE) ?: state.genre,
+        yearClearedExplicitly = handle.get<Boolean>(KEY_YEAR_CLEARED) ?: state.yearClearedExplicitly,
+        selectedArtworkUri = handle.get<String>(KEY_ARTWORK_URI)
+            ?.takeIf(String::isNotBlank)
+            ?.let(Uri::parse)
+            ?: state.selectedArtworkUri,
+    ).recalculateFlags()
+}
+
+private const val KEY_ALBUM_ID = "album_tag_editor.album_id"
+private const val KEY_DRAFT_ALBUM_ID = "album_tag_editor.draft_album_id"
+private const val KEY_ALBUM_TITLE = "album_tag_editor.album_title"
+private const val KEY_ALBUM_ARTIST = "album_tag_editor.album_artist"
+private const val KEY_RELEASE_YEAR = "album_tag_editor.release_year"
+private const val KEY_GENRE = "album_tag_editor.genre"
+private const val KEY_YEAR_CLEARED = "album_tag_editor.year_cleared"
+private const val KEY_ARTWORK_URI = "album_tag_editor.artwork_uri"
+private const val KEY_TRACKS = "album_tag_editor.tracks"

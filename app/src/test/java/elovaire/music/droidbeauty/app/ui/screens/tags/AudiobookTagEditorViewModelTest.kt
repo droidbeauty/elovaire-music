@@ -69,6 +69,11 @@ class AudiobookTagEditorViewModelTest {
         first.loadBook(book.stableKey)
         advanceUntilIdle()
         first.onAuthorChange("New Author")
+        first.onPartTitleChange(song.id, "A|B%0A\nC")
+        first.onPartDiscNumberChange(song.id, "")
+        assertFalse(first.uiState.value.canSave)
+        first.onPartDiscNumberChange(song.id, "2")
+        assertTrue(first.uiState.value.canSave)
 
         val recreated = AudiobookTagEditorViewModel(
             library,
@@ -82,6 +87,8 @@ class AudiobookTagEditorViewModelTest {
         advanceUntilIdle()
 
         assertEquals("New Author", recreated.uiState.value.author)
+        assertEquals("A|B%0A\nC", recreated.uiState.value.parts.single().title)
+        assertEquals("2", recreated.uiState.value.parts.single().discNumber)
         assertTrue(recreated.uiState.value.hasUnsavedChanges)
     }
 
@@ -116,6 +123,11 @@ class AudiobookTagEditorViewModelTest {
         assertEquals("Retry title", viewModel.uiState.value.bookTitle)
         viewModel.requestSave()
         assertTrue(viewModel.uiState.value.platformAction is AudiobookTagEditorPlatformAction.RequestWritePermission)
+        val retry = viewModel.uiState.value.platformAction
+        viewModel.onWritePermissionResult(action.operationId, granted = true)
+        advanceUntilIdle()
+        assertEquals(retry, viewModel.uiState.value.platformAction)
+        assertTrue(editor.requests.isEmpty())
     }
 
     private class RecordingEditor(private val editedSong: Song) : AudiobookTagEditor {

@@ -16,6 +16,20 @@ import org.junit.Test
 @Suppress("UNCHECKED_CAST")
 class PlaybackStateReducerTest {
     @Test
+    fun unrelatedPlaybackUpdatesPreserveQueueAndRecentDomains() {
+        val state = PlaybackUiState(queue = listOf(song, song), currentIndex = 0, recentSongIds = listOf(song.id))
+        val volume = state.copy(volume = 0.3f, isPlaying = true)
+        assertTrue(state.sameQueue(volume))
+        assertTrue(state.sameRecents(volume))
+        assertFalse(state.sameQueue(state.copy(currentIndex = 1)))
+        assertFalse(state.sameQueue(state.copy(sourcePlaylistId = 32L)))
+        assertFalse(state.sameQueue(state.copy(queue = listOf(song))))
+        assertFalse(state.sameRecents(state.copy(recentSongIds = emptyList())))
+        assertFalse(state.sameRecents(state.copy(recentAlbumIds = listOf(5L))))
+        assertFalse(state.sameRecents(state.copy(lastPlayedCollectionId = 3L)))
+    }
+
+    @Test
     fun detectsOnlySelectedDolbyAtmosAudioTracks() {
         assertTrue(isDolbyAtmosAudioTrack(true, MimeTypes.AUDIO_E_AC3_JOC))
         assertFalse(isDolbyAtmosAudioTrack(false, MimeTypes.AUDIO_E_AC3_JOC))

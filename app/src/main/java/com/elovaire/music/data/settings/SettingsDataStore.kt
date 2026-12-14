@@ -84,6 +84,20 @@ internal fun MutablePreferences.putString(key: String, value: String) {
     this[stringPreferencesKey(key)] = value
 }
 
+internal fun MutablePreferences.putDataStoreValue(key: String, value: Any?) {
+    when (value) {
+        null -> remove(key)
+        is Boolean -> putBoolean(key, value)
+        is Float -> putFloat(key, value)
+        is Int -> putInt(key, value)
+        is Long -> putLong(key, value)
+        is String -> putString(key, value)
+        is Set<*> -> this[androidx.datastore.preferences.core.stringSetPreferencesKey(key)] =
+            value.filterIsInstance<String>().toSet()
+        else -> error("Unsupported setting type for $key")
+    }
+}
+
 internal fun MutablePreferences.remove(key: String) {
     val existing = asMap().keys.firstOrNull { it.name == key } ?: return
     @Suppress("UNCHECKED_CAST")

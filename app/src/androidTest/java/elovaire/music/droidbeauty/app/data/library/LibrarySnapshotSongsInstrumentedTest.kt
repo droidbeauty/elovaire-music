@@ -120,6 +120,21 @@ class LibrarySnapshotSongsInstrumentedTest {
     }
 
     @Test
+    fun unchangedCatalogStillPersistsVolumeAndFilterChanges() {
+        withStore { store, _ ->
+            val snapshot = LibrarySnapshot(listOf(song(1L)), emptyList(), contentRevision = "same")
+            val volumes = mutableListOf(LibraryMediaStoreVolumeSyncState("primary", "v1", 1L))
+            val sync = LibraryMediaStoreSyncState("music", volumes)
+            store.save(snapshot, "music", sync)
+            volumes[0] = volumes.single().copy(generation = 2L)
+            store.save(snapshot, "music", sync)
+            assertEquals(2L, store.load()?.syncState?.volumes?.single()?.generation)
+            store.save(snapshot, "books", sync)
+            assertEquals("books", store.load()?.signature?.filterFingerprint)
+        }
+    }
+
+    @Test
     fun legacyAndUnknownMediaKindsRetainClassification() {
         withStore { store, directory ->
             val songs = listOf(

@@ -8,6 +8,7 @@
     -->
     <release version="3.3.4">
         <item>Improved quality and efficiency of animations</item>
+        <item>Improved speed of media library scanning</item>
         <item>General reliability improvements</item>
         <item>Improved playback architecture for lossy audio formats</item>
         <item>Bug fixes</item>

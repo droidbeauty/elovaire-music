@@ -152,6 +152,13 @@ data class PlaybackUiState(
         get() = queue.getOrNull(currentIndex)
 }
 
+internal fun PlaybackUiState.sameQueue(other: PlaybackUiState): Boolean =
+    queue === other.queue && currentIndex == other.currentIndex && sourcePlaylistId == other.sourcePlaylistId
+
+internal fun PlaybackUiState.sameRecents(other: PlaybackUiState): Boolean =
+    recentSongIds === other.recentSongIds && recentAlbumIds === other.recentAlbumIds &&
+        lastPlayedCollectionKind == other.lastPlayedCollectionKind && lastPlayedCollectionId == other.lastPlayedCollectionId
+
 data class PlaybackNowPlayingState(
     val currentSong: Song? = null,
     val sourceLabel: String? = null,
@@ -633,96 +640,34 @@ internal class PlaybackManager internal constructor(
     private var persistenceQueueReference: List<Song>? = null
     private var persistenceQueueSongIds: List<Long> = emptyList()
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
-    override val nowPlayingState: StateFlow<PlaybackNowPlayingState> = state
-        .map { snapshot ->
-            PlaybackNowPlayingState(
-                currentSong = snapshot.currentSong,
-                sourceLabel = snapshot.sourceLabel,
-                audioSessionId = snapshot.audioSessionId,
-                hasDolbyAtmosContent = snapshot.hasDolbyAtmosContent,
-                upscalerUnavailableAfterSinkError = snapshot.upscalerUnavailableAfterSinkError,
-                effectiveUpscalerFactor = snapshot.effectiveUpscalerFactor,
-            )
-        }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = scope,
-            started = uiSharing,
-            initialValue = PlaybackNowPlayingState(
-                currentSong = _state.value.currentSong,
-                sourceLabel = _state.value.sourceLabel,
-                audioSessionId = _state.value.audioSessionId,
-                hasDolbyAtmosContent = _state.value.hasDolbyAtmosContent,
-                upscalerUnavailableAfterSinkError = _state.value.upscalerUnavailableAfterSinkError,
-                effectiveUpscalerFactor = _state.value.effectiveUpscalerFactor,
-            ),
+    private fun <T> projection(
+        unchanged: ((PlaybackUiState, PlaybackUiState) -> Boolean)? = null,
+        select: (PlaybackUiState) -> T,
+    ): StateFlow<T> {
+        val snapshots = if (unchanged == null) state else state.distinctUntilChanged(unchanged)
+        return snapshots.map { select(it) }.stateIn(scope, uiSharing, select(state.value))
+    }
+
+    override val nowPlayingState = projection {
+        PlaybackNowPlayingState(
+            currentSong = it.currentSong,
+            sourceLabel = it.sourceLabel,
+            audioSessionId = it.audioSessionId,
+            hasDolbyAtmosContent = it.hasDolbyAtmosContent,
+            upscalerUnavailableAfterSinkError = it.upscalerUnavailableAfterSinkError,
+            effectiveUpscalerFactor = it.effectiveUpscalerFactor,
         )
-    override val transportState: StateFlow<PlaybackTransportState> = state
-        .map { snapshot ->
-            PlaybackTransportState(
-                isPlaying = snapshot.isPlaying,
-                transportShowsPause = snapshot.transportShowsPause,
-                repeatMode = snapshot.repeatMode,
-                shuffleEnabled = snapshot.shuffleEnabled,
-            )
-        }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = scope,
-            started = uiSharing,
-            initialValue = PlaybackTransportState(
-                isPlaying = _state.value.isPlaying,
-                transportShowsPause = _state.value.transportShowsPause,
-                repeatMode = _state.value.repeatMode,
-                shuffleEnabled = _state.value.shuffleEnabled,
-            ),
-        )
-    override val queueState: StateFlow<PlaybackQueueState> = state
-        .map { snapshot ->
-            PlaybackQueueState(
-                queue = snapshot.queue,
-                currentIndex = snapshot.currentIndex,
-                sourcePlaylistId = snapshot.sourcePlaylistId,
-            )
-        }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = scope,
-            started = uiSharing,
-            initialValue = PlaybackQueueState(
-                queue = _state.value.queue,
-                currentIndex = _state.value.currentIndex,
-                sourcePlaylistId = _state.value.sourcePlaylistId,
-            ),
-        )
-    override val volumeState: StateFlow<PlaybackVolumeState> = state
-        .map { snapshot -> PlaybackVolumeState(volume = snapshot.volume) }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = scope,
-            started = uiSharing,
-            initialValue = PlaybackVolumeState(volume = _state.value.volume),
-        )
-    override val recentPlaybackState: StateFlow<RecentPlaybackState> = state
-        .map { snapshot ->
-            RecentPlaybackState(
-                recentSongIds = snapshot.recentSongIds,
-                recentAlbumIds = snapshot.recentAlbumIds,
-                lastPlayedCollectionKind = snapshot.lastPlayedCollectionKind,
-                lastPlayedCollectionId = snapshot.lastPlayedCollectionId,
-            )
-        }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = scope,
-            started = uiSharing,
-            initialValue = RecentPlaybackState(
-                recentSongIds = _state.value.recentSongIds,
-                recentAlbumIds = _state.value.recentAlbumIds,
-                lastPlayedCollectionKind = _state.value.lastPlayedCollectionKind,
-                lastPlayedCollectionId = _state.value.lastPlayedCollectionId,
-            ),
-        )
+    }
+    override val transportState = projection {
+        PlaybackTransportState(it.isPlaying, it.transportShowsPause, it.repeatMode, it.shuffleEnabled)
+    }
+    override val queueState = projection(PlaybackUiState::sameQueue) {
+        PlaybackQueueState(it.queue, it.currentIndex, it.sourcePlaylistId)
+    }
+    override val volumeState = projection({ a, b -> a.volume == b.volume }) { PlaybackVolumeState(it.volume) }
+    override val recentPlaybackState = projection(PlaybackUiState::sameRecents) {
+        RecentPlaybackState(it.recentSongIds, it.recentAlbumIds, it.lastPlayedCollectionKind, it.lastPlayedCollectionId)
+    }
     private val _progressState = MutableStateFlow(PlaybackProgressState())
     override val progressState: StateFlow<PlaybackProgressState> = _progressState.asStateFlow()
     private val _playbackFormatFailure = MutableStateFlow<PlaybackFormatFailure?>(null)

@@ -96,7 +96,7 @@ internal class RootNavigationState(
         currentBackStackEntry: androidx.navigation.NavBackStackEntry?,
         currentRoute: String?,
     ) {
-        val concreteRoute = currentBackStackEntry?.elovaireConcreteRoute() ?: return
+        val concreteRoute = currentBackStackEntry?.concreteNavigationRoute() ?: return
         val normalizedConcreteRoute = concreteRoute.normalizedNavigationRoute()
         val ownerRoute = when (normalizedConcreteRoute) {
             HOME_ROUTE -> HOME_ROUTE
@@ -132,7 +132,7 @@ internal class RootNavigationState(
         ) {
             return
         }
-        if (normalizedConcreteRoute in setOf("$ALBUM_ROUTE/{albumId}", "$PLAYLIST_ROUTE/{playlistId}")) {
+        if (normalizedConcreteRoute == RootRouteRegistry.ALBUM || normalizedConcreteRoute == RootRouteRegistry.PLAYLIST) {
             return
         }
         when (ownerRoute) {

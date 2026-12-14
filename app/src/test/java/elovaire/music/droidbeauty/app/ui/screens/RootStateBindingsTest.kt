@@ -77,6 +77,9 @@ class RootStateBindingsTest {
         val albumSongs = indexes.songsForAlbumId(42L)
         assertEquals(listOf(2L, 1L), albumSongs.map(Song::id))
         assertSame(second, albumSongs.first())
+        assertSame(albumSongs, indexes.songsForAlbumId(42L))
+        val repeated = buildRootSongIndexes(listOf(second, first, second))
+        assertEquals(listOf(second, first, second), repeated.songsForAlbumId(42L))
         assertEquals(emptyList<Song>(), indexes.songsForAlbumId(99L))
     }
 

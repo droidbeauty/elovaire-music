@@ -127,7 +127,33 @@ fun ArtworkImage(
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val image = rememberArtworkBitmap(uri = uri, size = requestedSizePx)
-    val artworkBitmap = image.value
+    ArtworkImageContent(
+        artworkBitmap = image.value,
+        uri = uri,
+        modifier = modifier,
+        title = title,
+        cornerRadius = cornerRadius,
+        requestedSizePx = requestedSizePx,
+        placeholderIconSize = placeholderIconSize,
+        placeholderIconResId = placeholderIconResId,
+        showArtworkGlow = showArtworkGlow,
+        overlay = overlay,
+    )
+}
+
+@Composable
+internal fun ArtworkImageContent(
+    artworkBitmap: ImageBitmap?,
+    uri: Uri?,
+    modifier: Modifier = Modifier,
+    title: String = "",
+    cornerRadius: Dp = ElovaireRadii.artwork,
+    requestedSizePx: Int = 384,
+    placeholderIconSize: Dp = 30.dp,
+    @DrawableRes placeholderIconResId: Int = R.drawable.ic_lucide_music,
+    showArtworkGlow: Boolean = false,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
+) {
     // A placeholder has no palette. Let the image request populate the cache first.
     val shadowTint = if (artworkBitmap != null) rememberArtworkPaletteAccent(uri, requestedSizePx).value else null
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
@@ -140,19 +166,13 @@ fun ArtworkImage(
             tint = shadowTint,
             blurRadius = if (showArtworkGlow) 22.dp else 18.dp,
         )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            MaterialTheme.colorScheme.surface,
-                        ),
-                    ),
-                ),
-        ) {
+        val surface = MaterialTheme.colorScheme.surfaceVariant
+        val background = if (artworkBitmap == null && surface.alpha == 1f) {
+            Modifier.background(surface)
+        } else {
+            Modifier.background(Brush.linearGradient(listOf(surface, MaterialTheme.colorScheme.surface)))
+        }
+        Box(modifier = Modifier.fillMaxSize().clip(shape).then(background)) {
             if (artworkBitmap != null) {
                 Image(
                     bitmap = artworkBitmap,
@@ -161,19 +181,13 @@ fun ArtworkImage(
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(id = placeholderIconResId),
-                        contentDescription = title.ifBlank { artworkPlaceholderLabel(LocalAppLanguage.current) },
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                        modifier = Modifier.size(placeholderIconSize),
-                    )
-                }
+                if (surface.alpha < 1f) Box(Modifier.matchParentSize().background(surface))
+                Icon(
+                    painter = painterResource(id = placeholderIconResId),
+                    contentDescription = title.ifBlank { artworkPlaceholderLabel(LocalAppLanguage.current) },
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                    modifier = Modifier.align(Alignment.Center).size(placeholderIconSize),
+                )
             }
 
             overlay?.invoke(this)

@@ -308,33 +308,13 @@ internal object ElovaireNavigationTransitions {
             null,
             -> 0
 
-            SETTINGS_ROUTE,
-            MANAGE_PLAYLISTS_ROUTE,
-            LIBRARY_FOLDERS_ROUTE,
-            SERVER_SETTINGS_ROUTE,
-            NOW_PLAYING_BAR_STYLE_ROUTE,
-            HOME_LAYOUT_ROUTE,
-            AUDIOBOOK_SETTINGS_ROUTE,
-            SMART_PLAYLIST_SETTINGS_ROUTE,
-            EQUALIZER_ROUTE,
-            CROSSFADE_ROUTE,
-            UPSCALER_ROUTE,
-            CHANGELOG_ROUTE,
-            ABOUT_ROUTE,
-            PRIVACY_POLICY_ROUTE,
-            RECENTLY_ADDED_ROUTE,
-            "$LIBRARY_COLLECTION_ROUTE/{kind}",
-            "$GENRE_ROUTE/{genre}",
-            "$ARTIST_ROUTE/{artistName}",
-            -> 1
-
-            "$PLAYLIST_ROUTE/{playlistId}",
-            "$SMART_PLAYLIST_ROUTE/{smartPlaylistId}",
+            RootRouteRegistry.PLAYLIST,
+            RootRouteRegistry.SMART_PLAYLIST,
             SMART_PLAYLIST_EDITOR_ROUTE,
-            "$SMART_PLAYLIST_EDITOR_ROUTE/{smartPlaylistId}",
-            "$ALBUM_ROUTE/{albumId}",
-            "$ALBUM_TAG_EDITOR_ROUTE/{albumId}",
-            "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}",
+            RootRouteRegistry.SMART_PLAYLIST_EDITOR_EXISTING,
+            RootRouteRegistry.ALBUM,
+            RootRouteRegistry.ALBUM_TAG_EDITOR,
+            RootRouteRegistry.AUDIOBOOK_TAG_EDITOR,
             -> 2
 
             else -> 1
@@ -345,16 +325,16 @@ internal object ElovaireNavigationTransitions {
         route: String?,
         mode: DetailRouteTransitionMode,
     ): Boolean {
-        return mode == DetailRouteTransitionMode.TileExpand && route.normalizedNavigationRoute().isExpandFromTileRoute()
+        return mode == DetailRouteTransitionMode.TileExpand && route.isExpandFromTileRoute()
     }
 
     fun usesDetailTransition(route: String?): Boolean {
         return when (route.normalizedNavigationRoute()) {
-            "$ALBUM_ROUTE/{albumId}",
-            "$PLAYLIST_ROUTE/{playlistId}",
-            "$LIBRARY_COLLECTION_ROUTE/{kind}",
-            "$GENRE_ROUTE/{genre}",
-            "$ARTIST_ROUTE/{artistName}",
+            RootRouteRegistry.ALBUM,
+            RootRouteRegistry.PLAYLIST,
+            RootRouteRegistry.LIBRARY_COLLECTION,
+            RootRouteRegistry.GENRE,
+            RootRouteRegistry.ARTIST,
             -> true
 
             else -> false
@@ -699,8 +679,8 @@ internal fun detailFallbackTitle(route: String?, language: AppLanguage): String 
     return when (route) {
         HOME_ROUTE -> common.home
         SEARCH_ROUTE -> common.search
-        PLAYLISTS_ROUTE, "$PLAYLIST_ROUTE/{playlistId}" -> common.playlists
-        ALBUMS_ROUTE, "$LIBRARY_COLLECTION_ROUTE/{kind}", "$GENRE_ROUTE/{genre}" -> common.library
+        PLAYLISTS_ROUTE, RootRouteRegistry.PLAYLIST -> common.playlists
+        ALBUMS_ROUTE, RootRouteRegistry.LIBRARY_COLLECTION, RootRouteRegistry.GENRE -> common.library
         else -> common.library
     }
 }
@@ -708,97 +688,61 @@ internal fun detailFallbackTitle(route: String?, language: AppLanguage): String 
 internal fun String?.normalizedNavigationRoute(): String? {
     return when {
         this == null -> null
-        startsWith("$ALBUM_ROUTE/") -> "$ALBUM_ROUTE/{albumId}"
-        startsWith("$ALBUM_TAG_EDITOR_ROUTE/") -> "$ALBUM_TAG_EDITOR_ROUTE/{albumId}"
-        startsWith("$AUDIOBOOK_TAG_EDITOR_ROUTE/") -> "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}"
-        startsWith("$PLAYLIST_ROUTE/") -> "$PLAYLIST_ROUTE/{playlistId}"
+        startsWith("$ALBUM_ROUTE/") -> RootRouteRegistry.ALBUM
+        startsWith("$ALBUM_TAG_EDITOR_ROUTE/") -> RootRouteRegistry.ALBUM_TAG_EDITOR
+        startsWith("$AUDIOBOOK_TAG_EDITOR_ROUTE/") -> RootRouteRegistry.AUDIOBOOK_TAG_EDITOR
+        startsWith("$PLAYLIST_ROUTE/") -> RootRouteRegistry.PLAYLIST
         startsWith("$SMART_PLAYLIST_ROUTE/") -> RootRouteRegistry.SMART_PLAYLIST
         startsWith("$AUDIOBOOK_ROUTE/") -> RootRouteRegistry.AUDIOBOOK
-        startsWith("$GENRE_ROUTE/") -> "$GENRE_ROUTE/{genre}"
-        startsWith("$ARTIST_ROUTE/") -> "$ARTIST_ROUTE/{artistName}"
-        startsWith("$LIBRARY_COLLECTION_ROUTE/") -> "$LIBRARY_COLLECTION_ROUTE/{kind}"
+        startsWith("$GENRE_ROUTE/") -> RootRouteRegistry.GENRE
+        startsWith("$ARTIST_ROUTE/") -> RootRouteRegistry.ARTIST
+        startsWith("$LIBRARY_COLLECTION_ROUTE/") -> RootRouteRegistry.LIBRARY_COLLECTION
         else -> this
     }
 }
 
-internal fun androidx.navigation.NavBackStackEntry.elovaireConcreteRoute(): String? {
-    return when (destination.route) {
-        "$ALBUM_ROUTE/{albumId}" -> Routes.album(arguments.routeLongArg("albumId") ?: return null)
-        "$ALBUM_TAG_EDITOR_ROUTE/{albumId}" -> Routes.tagEditor(arguments.routeLongArg("albumId") ?: return null)
-        "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}" -> Routes.audiobookTagEditor(arguments?.getString("bookKey") ?: return null)
-        "$PLAYLIST_ROUTE/{playlistId}" -> Routes.playlist(arguments.routeLongArg("playlistId") ?: return null)
-        RootRouteRegistry.SMART_PLAYLIST -> Routes.smartPlaylist(smartPlaylistRouteId() ?: return null)
-        RootRouteRegistry.AUDIOBOOK -> Routes.audiobook(audiobookRouteKey())
-        "$GENRE_ROUTE/{genre}" -> Routes.genre(arguments?.getString("genre") ?: return null)
-        "$ARTIST_ROUTE/{artistName}" -> Routes.artist(arguments?.getString("artistName") ?: return null)
-        "$LIBRARY_COLLECTION_ROUTE/{kind}" -> "$LIBRARY_COLLECTION_ROUTE/${arguments?.getString("kind") ?: return null}"
-        else -> destination.route
-    }
-}
-
-internal fun String?.isExpandFromTileRoute(): Boolean {
-    return this.normalizedNavigationRoute() == "$ALBUM_ROUTE/{albumId}" ||
-        this.normalizedNavigationRoute() == "$PLAYLIST_ROUTE/{playlistId}"
+internal fun String?.isExpandFromTileRoute(): Boolean = when (normalizedNavigationRoute()) {
+    RootRouteRegistry.ALBUM, RootRouteRegistry.PLAYLIST -> true
+    else -> false
 }
 
 internal fun androidx.navigation.NavBackStackEntry.concreteNavigationRoute(): String? {
     val route = destination.route ?: return null
     val args = arguments
     return when (route) {
-        "$ALBUM_ROUTE/{albumId}" -> args.routeLongArg("albumId")?.let(Routes::album)
-        "$ALBUM_TAG_EDITOR_ROUTE/{albumId}" -> args.routeLongArg("albumId")?.let(Routes::tagEditor)
-        "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}" -> args?.getString("bookKey")?.let(Routes::audiobookTagEditor)
-        "$PLAYLIST_ROUTE/{playlistId}" -> args.routeLongArg("playlistId")?.let(Routes::playlist)
+        RootRouteRegistry.ALBUM -> args.routeLongArg("albumId")?.let(Routes::album)
+        RootRouteRegistry.ALBUM_TAG_EDITOR -> args.routeLongArg("albumId")?.let(Routes::tagEditor)
+        RootRouteRegistry.AUDIOBOOK_TAG_EDITOR -> args?.getString("bookKey")?.let(Routes::audiobookTagEditor)
+        RootRouteRegistry.PLAYLIST -> args.routeLongArg("playlistId")?.let(Routes::playlist)
         RootRouteRegistry.SMART_PLAYLIST -> smartPlaylistRouteId()?.let(Routes::smartPlaylist)
         RootRouteRegistry.AUDIOBOOK -> Routes.audiobook(audiobookRouteKey())
-        "$LIBRARY_COLLECTION_ROUTE/{kind}" -> args?.getString("kind")?.let { "$LIBRARY_COLLECTION_ROUTE/$it" }
-        "$GENRE_ROUTE/{genre}" -> args?.getString("genre")?.let(Routes::genre)
-        "$ARTIST_ROUTE/{artistName}" -> args?.getString("artistName")?.let(Routes::artist)
+        RootRouteRegistry.LIBRARY_COLLECTION -> args?.getString("kind")?.let { "$LIBRARY_COLLECTION_ROUTE/$it" }
+        RootRouteRegistry.GENRE -> args?.getString("genre")?.let(Routes::genre)
+        RootRouteRegistry.ARTIST -> args?.getString("artistName")?.let(Routes::artist)
         else -> route
     }
 }
 
-internal fun topLevelOwnerRoute(
-    route: String?,
-    browsingOriginRoute: String?,
-): String? {
-    return when (route.normalizedNavigationRoute()) {
-        HOME_ROUTE -> HOME_ROUTE
-        SEARCH_ROUTE -> SEARCH_ROUTE
-        ALBUMS_ROUTE -> ALBUMS_ROUTE
-        PLAYLISTS_ROUTE -> PLAYLISTS_ROUTE
-        "$LIBRARY_COLLECTION_ROUTE/{kind}" -> ALBUMS_ROUTE
-        RootRouteRegistry.SMART_PLAYLIST, RootRouteRegistry.PLAYLIST -> PLAYLISTS_ROUTE
-        "$GENRE_ROUTE/{genre}",
-        "$ARTIST_ROUTE/{artistName}",
-        "$ALBUM_ROUTE/{albumId}",
-        "$ALBUM_TAG_EDITOR_ROUTE/{albumId}",
-        "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}",
-        -> browsingOriginRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE
+internal fun topLevelOwnerRoute(route: String?, browsingOriginRoute: String?): String? =
+    ownerForPattern(route.normalizedNavigationRoute(), browsingOriginRoute)
 
-        else -> browsingOriginRoute.takeIf { it in TopLevelRoutes }
+internal fun transitionTopLevelOwnerRoute(route: String?, fallbackTopLevelRoute: String?): String? {
+    val pattern = route.normalizedNavigationRoute()
+    return when (pattern) {
+        RootRouteRegistry.GENRE, RootRouteRegistry.ARTIST -> ALBUMS_ROUTE
+        else -> ownerForPattern(pattern, fallbackTopLevelRoute)
     }
 }
 
-internal fun transitionTopLevelOwnerRoute(
-    route: String?,
-    fallbackTopLevelRoute: String?,
-): String? {
-    return when (route.normalizedNavigationRoute()) {
-        HOME_ROUTE -> HOME_ROUTE
-        SEARCH_ROUTE -> SEARCH_ROUTE
-        ALBUMS_ROUTE -> ALBUMS_ROUTE
-        PLAYLISTS_ROUTE -> PLAYLISTS_ROUTE
-        "$LIBRARY_COLLECTION_ROUTE/{kind}",
-        "$GENRE_ROUTE/{genre}",
-        "$ARTIST_ROUTE/{artistName}",
-        -> ALBUMS_ROUTE
-
+private fun ownerForPattern(pattern: String?, origin: String?): String? {
+    val fallback = origin.takeIf { it in TopLevelRoutes }
+    return when (pattern) {
+        in TopLevelRoutes -> pattern
+        RootRouteRegistry.LIBRARY_COLLECTION -> ALBUMS_ROUTE
         RootRouteRegistry.SMART_PLAYLIST, RootRouteRegistry.PLAYLIST -> PLAYLISTS_ROUTE
-        "$ALBUM_ROUTE/{albumId}" -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE
-        "$ALBUM_TAG_EDITOR_ROUTE/{albumId}" -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE
-        "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}" -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes } ?: ALBUMS_ROUTE
-        else -> fallbackTopLevelRoute.takeIf { it in TopLevelRoutes }
+        RootRouteRegistry.GENRE, RootRouteRegistry.ARTIST, RootRouteRegistry.ALBUM,
+        RootRouteRegistry.ALBUM_TAG_EDITOR, RootRouteRegistry.AUDIOBOOK_TAG_EDITOR -> fallback ?: ALBUMS_ROUTE
+        else -> fallback
     }
 }
 

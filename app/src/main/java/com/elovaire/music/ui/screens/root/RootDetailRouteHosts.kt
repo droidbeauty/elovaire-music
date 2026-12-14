@@ -6,6 +6,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,23 +26,21 @@ import elovaire.music.droidbeauty.app.data.playback.AudiobookProgress
 import kotlinx.coroutines.CancellationException
 
 @Composable
+private fun rememberBookProgress(playback: RootPlaybackActions): (String) -> AudiobookProgress? {
+    val revision by playback.audiobookProgressRevision.collectAsStateWithLifecycle()
+    return remember(playback, revision) { { key -> playback.audiobookProgress(key) } }
+}
+
+@Composable
 internal fun LibraryHubRouteHost(
     navState: RootNavigationState,
     routeState: RootRouteState,
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
 ) {
-    val audiobookProgressRevision by routeActions.playback.audiobookProgressRevision.collectAsStateWithLifecycle()
-    val audiobookProgressByKey = remember(routeState.appState.library.audiobooks, audiobookProgressRevision) {
-        routeState.appState.library.audiobooks.mapNotNull { book ->
-            routeActions.playback.audiobookProgress(book.stableKey)?.let { progress ->
-                book.stableKey to progress
-            }
-        }.toMap()
-    }
     LibraryHubScreen(
         libraryState = routeState.appState.library,
-        audiobookProgressByKey = audiobookProgressByKey,
+        progressForBook = rememberBookProgress(routeActions.playback),
         currentSongId = routeState.appState.playback.currentSong?.id.takeIf { routeState.isPlaybackActuallyPlaying },
         topPadding = padding.topContent,
         bottomPadding = padding.bottomContent,
@@ -61,15 +63,9 @@ internal fun AudiobooksRouteHost(
     browserState: androidx.lifecycle.SavedStateHandle,
     openedBookKey: String? = null,
 ) {
-    val audiobookProgressRevision by routeActions.playback.audiobookProgressRevision.collectAsStateWithLifecycle()
-    val progressByBookKey = remember(routeState.appState.library.audiobooks, audiobookProgressRevision) {
-        routeState.appState.library.audiobooks.mapNotNull { book ->
-            routeActions.playback.audiobookProgress(book.stableKey)?.let { book.stableKey to it }
-        }.toMap()
-    }
     AudiobooksScreen(
         books = routeState.appState.library.audiobooks,
-        progressByBookKey = progressByBookKey,
+        progressForBook = rememberBookProgress(routeActions.playback),
         bottomPadding = padding.detailBottom,
         onBack = routeActions::navigateUp,
         openedBookKey = openedBookKey,
@@ -315,9 +311,16 @@ internal fun RecentlyAddedRouteHost(
     padding: RootRoutePadding,
 ) {
     val library = routeState.appState.library
-    val nowSeconds = System.currentTimeMillis() / 1_000L
-    val recentAlbums = remember(library.albums, nowSeconds) {
-        recentlyAddedAlbumsFor(library, nowSeconds = nowSeconds)
+    val recentAlbums by produceState<List<Album>>(emptyList(), library.albums) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val albums = withContext(Dispatchers.Default) {
+                recentlyAddedAlbumsFor(library, nowSeconds = now / 1_000L)
+            }
+            value = albums
+            val oldest = albums.lastOrNull() ?: break
+            delay((oldest.recentExpiryMs() - System.currentTimeMillis()).coerceAtLeast(1L))
+        }
     }
     RecentlyAddedAlbumsScreen(
         albums = recentAlbums,
@@ -378,15 +381,19 @@ internal fun ArtistRouteHost(
 ) {
     val appState = routeState.appState
     val normalizedArtist = artistName.ifBlank { "Unknown Artist" }
-    val artistSongs = remember(normalizedArtist, routeState.appState.library.songs) {
-        routeState.appState.library.songs.filter { song ->
-            song.mediaKind == AudioMediaKind.Music &&
-            song.libraryArtistName().equals(normalizedArtist, ignoreCase = true)
+    val library = appState.library
+    val catalog by produceState<Pair<List<Song>, List<Album>>?>(
+        null, normalizedArtist, library.songs, library.albums,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val songs = library.songs.filter { song ->
+                song.mediaKind == AudioMediaKind.Music &&
+                    song.libraryArtistName().equals(normalizedArtist, ignoreCase = true)
+            }
+            songs to artistAlbumsFor(library.albums, normalizedArtist)
         }
     }
-    val artistAlbums = remember(normalizedArtist, routeState.appState.library.albums) {
-        artistAlbumsFor(routeState.appState.library.albums, normalizedArtist)
-    }
+    val (artistSongs, artistAlbums) = catalog ?: return
     val artistBackdropState by remember(normalizedArtist, artistSongs, artistAlbums, artistImageRepository) {
         artistImageRepository.backdropState(normalizedArtist, artistSongs, artistAlbums)
     }.collectAsStateWithLifecycle(

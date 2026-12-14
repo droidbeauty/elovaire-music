@@ -71,7 +71,11 @@ internal data class NormalizedSearchQuery(
             val normalized = normalizeSearchQueryText(rawQuery)
             return NormalizedSearchQuery(
                 value = normalized,
-                tokens = if (normalized.isEmpty()) emptyList() else normalized.split(' '),
+                tokens = when {
+                    normalized.isEmpty() -> emptyList()
+                    ' ' !in normalized -> listOf(normalized)
+                    else -> normalized.split(' ')
+                },
             )
         }
     }
@@ -292,7 +296,12 @@ private fun String.mayContainMetadataNoise(): Boolean {
     var start = 0
     while (start < length) {
         when (this[start]) {
-            'f', 'p', 'r', 'e', 'c', 'o' -> return true
+            'f' -> if (startsWith("feat", start) || startsWith("ft", start)) return true
+            'p' -> if (startsWith("prod", start)) return true
+            'r' -> if (startsWith("remaster", start)) return true
+            'e' -> if (startsWith("explicit", start)) return true
+            'c' -> if (startsWith("clean", start)) return true
+            'o' -> if (startsWith("official ", start)) return true
         }
         val end = indexOf(' ', start)
         if (end < 0) return false

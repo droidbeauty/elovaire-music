@@ -110,7 +110,7 @@ import java.util.Locale
 @Composable
 internal fun AudiobookMiniGallery(
     books: List<Audiobook>,
-    progressByBookKey: Map<String, AudiobookProgress> = emptyMap(),
+    progressForBook: (String) -> AudiobookProgress? = { null },
     currentSongId: Long? = null,
     onOpenCollection: () -> Unit,
     onBookSelected: (Audiobook) -> Unit,
@@ -140,7 +140,7 @@ internal fun AudiobookMiniGallery(
                 ) { book ->
                     AudiobookMiniCard(
                         book = book,
-                        progress = progressByBookKey[book.stableKey],
+                        progress = progressForBook(book.stableKey),
                         isCurrentlyPlaying = currentSongId != null && book.parts.any { it.song.id == currentSongId },
                         onClick = { onBookSelected(book) },
                     )
@@ -235,7 +235,7 @@ private data class AudiobookSortEntry(
 
 internal fun sortAudiobooksForDisplay(
     books: List<Audiobook>,
-    progressByBookKey: Map<String, AudiobookProgress>,
+    progressForBook: (String) -> AudiobookProgress?,
     sortMode: AudiobookSortMode,
 ): List<Audiobook> {
     if (books.size < 2) return books
@@ -247,8 +247,8 @@ internal fun sortAudiobooksForDisplay(
                 book.author.lowercase(Locale.ROOT)
             } else "",
             priority = when (sortMode) {
-                AudiobookSortMode.AlreadyListened -> if (progressByBookKey[book.stableKey]?.completed == true) 0 else 1
-                AudiobookSortMode.NeverListened -> if ((progressByBookKey[book.stableKey]?.positionMs ?: 0L) == 0L) 0 else 1
+                AudiobookSortMode.AlreadyListened -> if (progressForBook(book.stableKey)?.completed == true) 0 else 1
+                AudiobookSortMode.NeverListened -> if ((progressForBook(book.stableKey)?.positionMs ?: 0L) == 0L) 0 else 1
                 else -> 0
             },
         )
@@ -265,25 +265,25 @@ internal fun sortAudiobooksForDisplay(
 @Composable
 internal fun rememberSortedAudiobooksForDisplay(
     books: List<Audiobook>,
-    progressByBookKey: Map<String, AudiobookProgress>,
+    progressForBook: (String) -> AudiobookProgress?,
     sortMode: AudiobookSortMode,
 ): List<Audiobook> {
-    val sortProgress = remember(books, progressByBookKey, sortMode) {
+    val sortProgress = remember(books, progressForBook, sortMode) {
         when (sortMode) {
-            AudiobookSortMode.AlreadyListened -> books.map { progressByBookKey[it.stableKey]?.completed == true }
-            AudiobookSortMode.NeverListened -> books.map { (progressByBookKey[it.stableKey]?.positionMs ?: 0L) == 0L }
+            AudiobookSortMode.AlreadyListened -> books.map { progressForBook(it.stableKey)?.completed == true }
+            AudiobookSortMode.NeverListened -> books.map { (progressForBook(it.stableKey)?.positionMs ?: 0L) == 0L }
             else -> null
         }
     }
     return remember(books, sortProgress, sortMode) {
-        sortAudiobooksForDisplay(books, progressByBookKey, sortMode)
+        sortAudiobooksForDisplay(books, progressForBook, sortMode)
     }
 }
 
 @Composable
 internal fun AudiobooksScreen(
     books: List<Audiobook>,
-    progressByBookKey: Map<String, AudiobookProgress>,
+    progressForBook: (String) -> AudiobookProgress?,
     bottomPadding: Dp,
     onBack: () -> Unit,
     onBookSelected: (Audiobook) -> Unit,
@@ -301,7 +301,7 @@ internal fun AudiobooksScreen(
     var showSortOptions by rememberSaveable { mutableStateOf(false) }
     var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
-    val sortedBooks = rememberSortedAudiobooksForDisplay(books, progressByBookKey, sortMode)
+    val sortedBooks = rememberSortedAudiobooksForDisplay(books, progressForBook, sortMode)
     val selectionModeActive = selectedBookKeys.isNotEmpty()
     val (selectedBooks, selectedSongs) = remember(books, selectedBookKeys) {
         summarizeAudiobookSelection(books, selectedBookKeys)
@@ -335,7 +335,7 @@ internal fun AudiobooksScreen(
             AudiobookCollectionContent(
                 books = sortedBooks,
                 openedBookKey = openedBookKey,
-                progressByBookKey = progressByBookKey,
+                progressForBook = progressForBook,
                 layoutMode = layoutMode,
                 bottomPadding = bottomPadding,
                 selectionTopInset = selectionTopInset,
@@ -406,7 +406,7 @@ private fun rememberAudiobookSelectionTopInset(active: Boolean): androidx.compos
 @Composable
 internal fun AudiobookCollectionContent(
     books: List<Audiobook>,
-    progressByBookKey: Map<String, AudiobookProgress>,
+    progressForBook: (String) -> AudiobookProgress?,
     layoutMode: AlbumLayoutMode,
     bottomPadding: Dp,
     selectionTopInset: Dp,
@@ -467,7 +467,7 @@ internal fun AudiobookCollectionContent(
                 ) { index, book ->
                     AudiobookCollectionRow(
                         book = book,
-                        progress = progressByBookKey[book.stableKey],
+                        progress = progressForBook(book.stableKey),
                         selectionMode = selectionModeActive,
                         selected = book.stableKey in selectedBookKeys,
                         modifier = Modifier.animateItem(placementSpec = motionSpecs.listPlacement())
