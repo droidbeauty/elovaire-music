@@ -219,7 +219,7 @@ internal fun buildSearchIndex(
         albums = searchableAlbums,
         audiobooks = searchableAudiobooks,
         artists = searchableArtists,
-        albumsById = searchableAlbums.associate { it.album.id to it.album },
+        albumsById = albums.associateBy(Album::id),
         artistsByNormalizedName = searchableArtists.associateBy(SearchableArtist::normalizedName),
     )
 }
@@ -537,59 +537,49 @@ internal fun Audiobook.toSearchableAudiobook(): SearchableAudiobook {
     )
 }
 
-private data class SearchableArtistCounts(
-    val displayNameCounts: LinkedHashMap<String, Int> = linkedMapOf(),
-    var firstDisplayName: String = "",
-    var artUri: Uri? = null,
-    var songCount: Int = 0,
-)
+private class SearchableArtistCounts(val firstName: String) {
+    var spellings: MutableMap<String, Int>? = null
+    var artUri: Uri? = null
+    var songCount = 0
+
+    fun add(name: String, artwork: Uri?) {
+        // Most artists use one spelling. Only allocate a histogram for actual variants.
+        if (name != firstName || spellings != null) {
+            val counts = spellings ?: linkedMapOf(firstName to songCount).also { spellings = it }
+            counts[name] = (counts[name] ?: 0) + 1
+        }
+        songCount++
+        if (artUri == null) artUri = artwork
+    }
+
+    fun displayName(): String = spellings?.entries
+        ?.maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length })
+        ?.key ?: firstName
+}
 
 private fun addSearchableArtist(
     song: Song,
     searchableSong: SearchableSong,
     groups: MutableMap<String, SearchableArtistCounts>,
 ) {
-    val artistName = song.libraryArtistName()
-    if (artistName.isBlank()) return
-    val normalizedName = if (song.albumArtist?.isNotBlank() == true) {
-        searchableSong.normalizedAlbumArtist
-    } else {
-        searchableSong.normalizedArtist
-    }
+    val albumArtist = song.albumArtist?.takeIf { it.isNotBlank() }
+    val normalizedName = if (albumArtist != null) searchableSong.normalizedAlbumArtist else searchableSong.normalizedArtist
     if (normalizedName.isBlank()) return
-    val displayName = artistName.trim()
-    val counts = groups.getOrPut(normalizedName, ::SearchableArtistCounts)
-    if (counts.songCount == 0) counts.firstDisplayName = displayName
-    counts.songCount++
-    if (displayName.isNotBlank()) {
-        counts.displayNameCounts[displayName] = (counts.displayNameCounts[displayName] ?: 0) + 1
-    }
-    if (counts.artUri == null) counts.artUri = song.artUri
+    val displayName = (albumArtist ?: song.artist).trim()
+    if (displayName.isEmpty()) return
+    groups.getOrPut(normalizedName) { SearchableArtistCounts(displayName) }.add(displayName, song.artUri)
 }
 
 private fun buildSearchableArtists(
     groups: Map<String, SearchableArtistCounts>,
-): List<SearchableArtist> = groups
-    .map { (normalizedName, counts) ->
-        val displayName = counts.displayNameCounts.entries
-            .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length })
-            ?.key
-            ?: counts.firstDisplayName
-        SearchableArtist(
-            displayName = displayName,
-            normalizedName = normalizedName,
-            songCount = counts.songCount,
-            artUri = counts.artUri,
-        )
+): List<SearchableArtist> {
+    val artists = ArrayList<SearchableArtist>(groups.size)
+    groups.forEach { (normalizedName, counts) ->
+        artists.add(SearchableArtist(counts.displayName(), normalizedName, counts.songCount, counts.artUri))
     }
-    .sortedWith(
-        compareBy<SearchableArtist> { it.normalizedName }
-            .thenByDescending { it.songCount }
-            .thenBy { it.displayName },
-    )
-
-private fun Song.libraryArtistName(): String {
-    return albumArtist?.takeIf { it.isNotBlank() } ?: artist
+    // The grouping key is unique, so there are no secondary ties to resolve.
+    artists.sortBy(SearchableArtist::normalizedName)
+    return artists
 }
 
 private fun acronymStartsWith(value: String, token: String): Boolean {

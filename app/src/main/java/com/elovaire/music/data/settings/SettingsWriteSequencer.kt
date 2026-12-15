@@ -10,7 +10,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -37,6 +39,7 @@ internal class SettingsWriteSequencer(
         val key: String,
         val readyAtMs: Long,
         val write: suspend () -> Unit,
+        val assignments: MutableMap<String, Any?>? = null,
     )
 
     private val lock = Any()
@@ -85,6 +88,25 @@ internal class SettingsWriteSequencer(
             signalLocked()
             return SettingsWriteAdmission.Accepted
         }
+    }
+
+    // Only adjacent, unconditional assignments commute. A migration or other ordered
+    // operation seals the batch, as does removal from the queue by the writer.
+    fun assign(
+        changes: Array<out Pair<String, Any?>>,
+        persistBatch: suspend (Map<String, Any?>) -> Unit,
+    ): SettingsWriteAdmission = synchronized(lock) {
+        if (closed) return SettingsWriteAdmission.RejectedClosed
+        val batch = ordered.lastOrNull()?.assignments
+        if (batch != null) {
+            batch.putAll(changes)
+        } else {
+            check(ordered.size < MAX_ORDERED_WRITES) { "Settings write queue is full." }
+            val values = changes.toMap(linkedMapOf())
+            ordered += PendingWrite("settings", nowMs(), { persistBatch(values) }, values)
+            signalLocked()
+        }
+        SettingsWriteAdmission.Accepted
     }
 
     fun replaceLatest(
@@ -146,15 +168,14 @@ internal class SettingsWriteSequencer(
             if (next == null) return
             try {
                 persist(next.key, next.write)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (failure: Exception) {
+                // A cancelled store operation can fail independently of the writer's own job.
+                currentCoroutineContext().ensureActive()
                 synchronized(lock) { lastFailure = failure }
                 try {
                     onWriteFailure(next.key, failure)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
                 } catch (_: RuntimeException) {
+                    currentCoroutineContext().ensureActive()
                     // Diagnostics must not prevent later independent writes from draining.
                 }
             }

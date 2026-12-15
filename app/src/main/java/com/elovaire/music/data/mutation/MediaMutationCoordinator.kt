@@ -2,15 +2,19 @@ package elovaire.music.droidbeauty.app.data.mutation
 
 import android.net.Uri
 import java.io.Closeable
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** Serializes destructive media replacement per target while allowing independent files to proceed. */
 internal class MediaMutationRuntime : Closeable {
     private val registryLock = Any()
     private val targetLocks = mutableMapOf<String, TargetLock>()
-    private val released = AtomicBoolean(false)
+    private var released = false
+    private var admitted = 0
+    private val drained = CompletableDeferred<Unit>()
 
     suspend fun <T> withTarget(
         uri: Uri,
@@ -21,47 +25,50 @@ internal class MediaMutationRuntime : Closeable {
         uris: Collection<Uri>,
         block: suspend () -> T,
     ): T {
-        check(!released.get()) { "Media mutation runtime is released." }
         val keys = uris.asSequence()
             .map(Uri::toString)
             .distinct()
             .sorted()
             .toList()
-        return withTargetLocks(keys, 0, block)
-    }
-
-    private suspend fun <T> withTargetLocks(
-        keys: List<String>,
-        index: Int,
-        block: suspend () -> T,
-    ): T {
-        if (index == keys.size) return block()
-        val key = keys[index]
-        val targetLock = synchronized(registryLock) {
-            check(!released.get()) { "Media mutation runtime is released." }
-            targetLocks.getOrPut(key, ::TargetLock).also { it.references += 1 }
+        val locks = synchronized(registryLock) {
+            check(!released) { "Media mutation runtime is released." }
+            admitted++
+            keys.map { key -> targetLocks.getOrPut(key, ::TargetLock).also { it.references++ } }
         }
+        var acquired = 0
         return try {
-            targetLock.mutex.withLock {
-                withTargetLocks(keys, index + 1, block)
+            for (target in locks) {
+                target.mutex.lock()
+                acquired++
             }
+            currentCoroutineContext().ensureActive()
+            block()
         } finally {
-            synchronized(registryLock) {
-                targetLock.references -= 1
-                if (targetLock.references == 0) {
-                    targetLocks.remove(key, targetLock)
+            for (index in acquired - 1 downTo 0) locks[index].mutex.unlock()
+            val finished = synchronized(registryLock) {
+                locks.forEachIndexed { index, target ->
+                    if (--target.references == 0) targetLocks.remove(keys[index])
                 }
+                admitted--
+                released && admitted == 0
             }
+            if (finished) drained.complete(Unit)
         }
     }
 
     internal fun activeTargetLockCount(): Int = synchronized(registryLock) { targetLocks.size }
 
-    override fun close() {
-        synchronized(registryLock) {
-            if (!released.compareAndSet(false, true)) return
-            targetLocks.entries.removeIf { it.value.references == 0 }
+    fun closeAndDrain(): Deferred<Unit> {
+        val finished = synchronized(registryLock) {
+            released = true
+            admitted == 0
         }
+        if (finished) drained.complete(Unit)
+        return drained
+    }
+
+    override fun close() {
+        closeAndDrain()
     }
 
     private class TargetLock {

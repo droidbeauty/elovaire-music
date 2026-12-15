@@ -92,6 +92,13 @@ internal class BitPerfectUsbManager(
     private var currentRouteFingerprint: List<RouteFingerprint> = emptyList()
     private var preferredRouteDevice: AudioDeviceInfo? = null
     private var cachedEvaluation: CachedDirectPlaybackEvaluation? = null
+    private val usbMixer = if (Build.VERSION.SDK_INT >= 34 && audioManager != null) {
+        UsbMixerPreference(audioManager, playbackAudioAttributes)
+    } else null
+
+    fun release() {
+        if (Build.VERSION.SDK_INT >= 34) usbMixer?.clear()
+    }
 
     fun refreshConnectedDevices(routeSnapshot: AudioOutputRouteSnapshot? = null) {
         publishStatus(routeSnapshot)
@@ -131,6 +138,7 @@ internal class BitPerfectUsbManager(
         runCatching {
             publishStatusUnsafe(routeSnapshot)
         }.onFailure {
+            if (Build.VERSION.SDK_INT >= 34) usbMixer?.clear()
             preferredRouteDevice = null
             cachedEvaluation = null
             updateStatus(
@@ -190,6 +198,15 @@ internal class BitPerfectUsbManager(
             routeType = routeSnapshot.preferredUsbDevice?.safeType(),
             effectsActive = effectsActive,
         )
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            val mixerKey = evaluationKey?.takeIf {
+                routeSnapshot.fingerprint.size == 1 && routeSnapshot.isAttributeRouteQuery &&
+                    routeSnapshot.primaryRoutedDevice == preferredRouteDevice &&
+                    it.routeDeviceId != null && !it.effectsActive && !trackConfig.offload && !trackConfig.tunneling
+            }
+            usbMixer?.update(preferredRouteDevice, mixerKey)
+        }
 
         val earlyDecision = BitPerfectEligibilityPolicy.evaluate(
             sdkInt = Build.VERSION.SDK_INT,

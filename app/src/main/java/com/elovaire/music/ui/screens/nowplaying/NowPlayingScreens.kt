@@ -1452,7 +1452,15 @@ internal fun NowPlayingScreen(
                 }
             }
 
-            if (!compactLandscape) Box(
+            // In portrait the weighted controls absorb the space until the title mounts.
+            // Keep the first layout complete when a hinge or height constraint needs it.
+            val deferMetadata = singlePane && !fitPlayerToHeight && !compactLandscape &&
+                !reopening && deferPlayerControl(
+                    expanding = transitionState == PlayerOverlayTransitionState.Expanding,
+                    progress = transitionProgress,
+                    threshold = 0.08f,
+                )
+            if (!compactLandscape && !deferMetadata) Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("player_primary_metadata")

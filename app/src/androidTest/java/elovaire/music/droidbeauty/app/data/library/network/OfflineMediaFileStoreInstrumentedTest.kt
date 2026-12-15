@@ -8,6 +8,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -142,6 +143,44 @@ class OfflineMediaFileStoreInstrumentedTest {
             val complete = store.commit(stage, bytes.size.toLong())
             assertArrayEquals(bytes, File(directory, complete.name).readBytes())
         } finally { directory.deleteRecursively() }
+    }
+
+    @Test
+    fun verifiedSeekKeepsItsDescriptorAndRejectsSameSizeCorruptionOnReopen() {
+        val directory = testDirectory()
+        val store = OfflineMediaFileStore(directory)
+        try {
+            val original = ByteArray(150_000) { (it * 17).toByte() }
+            val size = original.size.toLong()
+            val stage = store.createStage()
+            store.append(stage, 0, size, original.inputStream())
+            val media = store.commit(stage, size)
+            val file = directory.resolve(media.name)
+            val time = Files.getLastModifiedTime(file.toPath())
+            val other = directory.resolve("fixture-replacement")
+            val changed = original.copyOf().apply { this[70_000] = 1 }
+            other.writeBytes(changed)
+            Files.setLastModifiedTime(other.toPath(), time)
+            fun seek() = store.openVerified(media.name, size, media.sha256, 69_000, 2_000)
+            checkNotNull(store.readLease(media.name)).use {
+                assertTrue(store.deleteLease(media.name) == null)
+                seek().use { handle ->
+                    Files.move(other.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    assertArrayEquals(original.copyOfRange(69_000, 71_000), handle.input.readBytes())
+                }
+                assertThrows(IOException::class.java) { seek().close() }
+                file.writeBytes(original)
+                Files.setLastModifiedTime(file.toPath(), time)
+                seek().use { assertEquals(2_000, it.input.readBytes().size) }
+                file.writeBytes(changed)
+                Files.setLastModifiedTime(file.toPath(), time)
+                assertThrows(IOException::class.java) { seek().close() }
+            }
+            checkNotNull(store.deleteLease(media.name)).use { store.discardMedia(media.name) }
+            assertFalse(file.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     private fun testDirectory(): File =

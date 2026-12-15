@@ -10,7 +10,7 @@ import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicBoolean
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
@@ -18,7 +18,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
@@ -45,11 +51,11 @@ internal class PortableSettingsBackup(
             appContext.getSharedPreferences(BOOT_SNAPSHOT_FILE_NAME, Context.MODE_PRIVATE)
         }
     }
-    private val restored = AtomicBoolean(false)
-    private val started = AtomicBoolean(false)
-    private val released = AtomicBoolean(false)
+    private var restored = false
+    private var releaseResult: Deferred<Unit>? = null
+    private val snapshotWriter = Mutex()
     private val pendingBootSnapshot = AtomicReference<Map<String, Any?>?>(null)
-    private val bootSnapshotJobLock = Any()
+    private val lifecycleLock = Any()
     private var bootSnapshotJob: Job? = null
     private val mirrorScope = CoroutineScope(
             (ownerScope?.coroutineContext ?: EmptyCoroutineContext) +
@@ -73,14 +79,29 @@ internal class PortableSettingsBackup(
 
     /** Checkpoints only the small immutable settings snapshot needed for the next process start. */
     fun checkpointBootSettings(values: Map<String, Any?>) {
-        if (released.get()) return
         val filtered = values.filterKeys { it in settingsPreferenceKeys }
+        synchronized(lifecycleLock) {
+            if (releaseResult != null) return
             pendingBootSnapshot.set(filtered)
-            synchronized(bootSnapshotJobLock) {
-                if (bootSnapshotJob?.isActive != true && !released.get()) {
-                bootSnapshotJob = mirrorScope.launch {
-                    kotlinx.coroutines.delay(BOOT_SNAPSHOT_COALESCE_DELAY_MS)
-                    flushPendingBootSnapshot()
+            if (bootSnapshotJob == null) scheduleSnapshotLocked()
+        }
+    }
+
+    private fun scheduleSnapshotLocked() {
+        bootSnapshotJob = mirrorScope.launch {
+            kotlinx.coroutines.delay(BOOT_SNAPSHOT_COALESCE_DELAY_MS)
+            var failed = false
+            try {
+                flushPendingBootSnapshot()
+            } catch (failure: IllegalStateException) {
+                failed = true
+                android.util.Log.w(TAG, safePrivacyFailureMessage("Unable to persist boot settings.", failure))
+            } finally {
+                synchronized(lifecycleLock) {
+                    bootSnapshotJob = null
+                    if (!failed && pendingBootSnapshot.get() != null && releaseResult == null) {
+                        scheduleSnapshotLocked()
+                    }
                 }
             }
         }
@@ -91,13 +112,13 @@ internal class PortableSettingsBackup(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    fun start() {
-        if (released.get()) return
-        if (!started.compareAndSet(false, true)) return
+    fun start() = synchronized(lifecycleLock) {
+        if (releaseResult != null || settingsObservationJob != null) return@synchronized
         settingsObservationJob = mirrorScope.launch {
             try {
                 ElovaireTrace.suspendSection("portable_settings_restore") {
                     restoreDataStoreIfEmpty()
+                    restored = true
                 }
                 settingsDataStore.data
                     .debounce(MIRROR_COALESCE_DELAY_MS)
@@ -112,47 +133,47 @@ internal class PortableSettingsBackup(
                     }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
+            } catch (failure: IOException) {
+                android.util.Log.w(TAG, safePrivacyFailureMessage("Unable to read settings.", failure))
             } catch (failure: RuntimeException) {
                 android.util.Log.w(TAG, safePrivacyFailureMessage("Portable settings backup observation stopped.", failure))
             }
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
-    fun release() {
-        if (!released.compareAndSet(false, true)) return
-        if (started.compareAndSet(true, false)) {
-            settingsObservationJob?.cancel()
-        }
-        settingsObservationJob = null
-        mirrorScope.launch {
-            try {
+    fun release(): Deferred<Unit> = synchronized(lifecycleLock) {
+        releaseResult?.let { return it }
+        val observer = settingsObservationJob
+        val drain = mirrorScope.async {
+            withTimeout(DRAIN_TIMEOUT_MS) {
+                observer?.cancelAndJoin()
                 flushBootSnapshot()
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (failure: RuntimeException) {
-                android.util.Log.w(TAG, safePrivacyFailureMessage("Unable to flush settings boot snapshot during release.", failure))
-            } finally {
-                mirrorScope.cancel()
+                if (observer != null) {
+                    // A cancelled initial restore must not replace a valid backup with an empty store.
+                    if (!restored) restoreDataStoreIfEmpty()
+                    syncAll(settingsDataStore.data.first())
+                }
             }
         }
+        releaseResult = drain
+        drain.invokeOnCompletion { mirrorScope.cancel() }
+        drain
     }
 
     suspend fun flushBootSnapshot() {
-        val job = synchronized(bootSnapshotJobLock) { bootSnapshotJob }
+        val job = synchronized(lifecycleLock) { bootSnapshotJob }
         job?.join()
         flushPendingBootSnapshot()
     }
 
-    private suspend fun flushPendingBootSnapshot() {
+    private suspend fun flushPendingBootSnapshot() = snapshotWriter.withLock {
         while (true) {
             val values = pendingBootSnapshot.getAndSet(null) ?: break
-            writeBootSnapshot(values)
-        }
-        synchronized(bootSnapshotJobLock) {
-            bootSnapshotJob = null
-            if (pendingBootSnapshot.get() != null && !released.get()) {
-                bootSnapshotJob = mirrorScope.launch { flushPendingBootSnapshot() }
+            try {
+                writeBootSnapshot(values)
+            } catch (failure: IllegalStateException) {
+                pendingBootSnapshot.compareAndSet(null, values)
+                throw failure
             }
         }
     }
@@ -194,7 +215,6 @@ internal class PortableSettingsBackup(
     }
 
     private suspend fun restoreDataStoreIfEmpty() {
-        if (restored.getAndSet(true)) return
         val current = settingsDataStore.data.first().asMap()
         if (current.isNotEmpty()) return
         val values = readBootSnapshot() ?: backup.all.filterKeys(::isPortableSettingKey)
@@ -239,6 +259,7 @@ internal class PortableSettingsBackup(
     }
 
     private companion object {
+        const val DRAIN_TIMEOUT_MS = 15_000L
         const val BACKUP_FILE_NAME = "portable_settings"
         const val BACKUP_FORMAT_VERSION_KEY = "_format_version"
         const val BACKUP_CHECKSUM_KEY = "_checksum"

@@ -57,25 +57,25 @@ class PortableSettingsRestoreInstrumentedTest {
             owner = newOwner().also { it.start() }
             withTimeout(10_000) { mirrored.await() }
             assertEquals("English", store.data.first()[key])
-            owner.release()
+            owner.release().await()
 
             store.edit { it.clear() }
             check(backup.edit().clear().putString(key.name, "Polish").commit())
             owner = newOwner().also { it.start() }
             val restored = withTimeout(10_000) { store.data.first { it[key] == "Polish" } }
             assertEquals("Polish", restored[key])
-            owner.release()
+            owner.release().await()
             owner = newOwner()
             owner.checkpointBootSettings(mapOf(key.name to "German"))
             owner.flushBootSnapshot()
-            owner.release()
+            owner.release().await()
 
             store.edit { it.clear() }
             check(backup.edit().clear().putString(key.name, "Polish").commit())
             owner = newOwner().also { it.start() }
             val bootRestored = withTimeout(10_000) { store.data.first { it[key] == "German" } }
             assertEquals("German", bootRestored[key])
-            owner.release()
+            owner.release().await()
 
             store.edit { it.clear() }
             val committed = CompletableDeferred<Preferences>()
@@ -89,7 +89,7 @@ class PortableSettingsRestoreInstrumentedTest {
             owner.start()
             assertEquals("English", withTimeout(10_000) { committed.await() }[key])
         } finally {
-            owner?.release()
+            owner?.release()?.await()
             job.cancelAndJoin()
             backup.unregisterOnSharedPreferenceChangeListener(listener)
             target.deleteSharedPreferences(prefix + "portable_settings")

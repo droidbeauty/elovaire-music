@@ -316,10 +316,23 @@ tasks.withType<Detekt>().configureEach {
 
 val media3Version = libs.versions.media3.get()
 require(media3Version.matches(Regex("""\d+\.\d+\.\d+"""))) { "Media3 requires a stable release" }
+val runtimeReleaseVersion = Regex("""\d+(?:\.\d+)+""")
+val guavaAndroidVersion = libs.versions.guava.get()
+require(guavaAndroidVersion.matches(Regex("""\d+\.\d+\.\d+-android""")))
 configurations.configureEach {
+    val shippedRuntime = name.endsWith("RuntimeClasspath") && !name.contains("Test")
+    if (shippedRuntime) resolutionStrategy.failOnNonReproducibleResolution()
     resolutionStrategy.componentSelection.all {
         if (candidate.group == "androidx.media3" && candidate.version != media3Version) {
             reject("All Media3 modules must use $media3Version")
+        } else if (shippedRuntime && !runtimeReleaseVersion.matches(candidate.version)) {
+            // These suffixes identify Guava's Android flavor and its empty conflict-avoidance artifact.
+            val approvedGuava = candidate.group == "com.google.guava" && when (candidate.module) {
+                "guava" -> candidate.version == guavaAndroidVersion
+                "listenablefuture" -> candidate.version == "9999.0-empty-to-avoid-conflict-with-guava"
+                else -> false
+            }
+            if (!approvedGuava) reject("Unreviewed runtime release channel: $candidate")
         }
     }
 }

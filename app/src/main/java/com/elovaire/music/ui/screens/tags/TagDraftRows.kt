@@ -30,6 +30,12 @@ internal class TagDraftRows<T : TagDraftRow>(
     val genre: String,
 ) {
     private val positions = originals.indices.groupBy { originals[it].songId }
+    // Only repeated IDs need an occurrence suffix in the saved draft.
+    private val occurrences = if (positions.size == originals.size) null else IntArray(originals.size) { -1 }.also { ordinals ->
+        for (indices in positions.values) {
+            if (indices.size > 1) indices.forEachIndexed { ordinal, index -> ordinals[index] = ordinal }
+        }
+    }
     private val edits = hashMapOf<String, ArrayList<String>>()
     private val dirty = mutableSetOf<Int>()
     private val invalid = sortedMapOf<Int, List<TagValidationIssue>>()
@@ -46,7 +52,7 @@ internal class TagDraftRows<T : TagDraftRow>(
         if (issues.isEmpty()) invalid.remove(index) else invalid[index] = issues
         if (row == original) {
             dirty.remove(index)
-            edits.remove(key(index))
+            if (edits.isNotEmpty()) edits.remove(key(index))
             return
         }
         edits[key(index)] = arrayListOf(row.title, row.artist, row.trackNumber, row.discNumber)
@@ -65,8 +71,8 @@ internal class TagDraftRows<T : TagDraftRow>(
 
     fun key(index: Int): String {
         val id = originals[index].songId
-        val indices = positions.getValue(id)
-        return if (indices.size == 1) id.toString() else "$id:${indices.indexOf(index)}"
+        val ordinal = occurrences?.get(index) ?: -1
+        return if (ordinal < 0) id.toString() else "$id:$ordinal"
     }
 
     fun edit(rows: List<T>, id: Long, transform: (T) -> T): List<T> {

@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import androidx.work.workDataOf
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
@@ -36,7 +37,7 @@ import kotlinx.coroutines.selects.select
 
 internal suspend fun runOfflineWorker(
     onFailure: (Exception) -> ListenableWorker.Result,
-    cleanup: () -> Unit,
+    cleanup: () -> Unit = {},
     work: suspend () -> ListenableWorker.Result,
 ): ListenableWorker.Result = try {
     networkOperationResult(attempt = { work() }, onFailure = onFailure)
@@ -87,7 +88,6 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
             !app.integrityCoordinator.allowsAccess()
         ) return offlineWorkWhenNotAdmitted(app.integrityCoordinator.decision.value)
-        var database: ElovaireDatabase? = null
         var transferStarted = false
         var transferFinished = false
         return runOfflineWorkUntilRevoked(app.integrityCoordinator.decision) {
@@ -100,28 +100,26 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
                         Result.failure()
                     }
                 },
-                cleanup = { database?.close() },
             ) {
-                // AppContainer owns the single registry and therefore shares admission with playback.
-                val registry = withContext(Dispatchers.Main.immediate) {
-                    app.integrityCoordinator.ifAllowed { app.container.offlineNetworkRegistry() }
+                val owner = withContext(Dispatchers.Main.immediate) {
+                    app.integrityCoordinator.ifAllowed { app.container }
                 } ?: return@runOfflineWorker offlineWorkWhenNotAdmitted(app.integrityCoordinator.decision.value)
-                val openedDatabase = ElovaireDatabase.create(applicationContext)
-                database = openedDatabase
-                val engine = OfflineTransferEngine(
-                    openedDatabase.offlineDownloadDao(),
-                    OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
-                    registry,
-                    OFFLINE_FREE_SPACE_RESERVE_BYTES,
-                )
-                transferStarted = true
-                val completed = withTimeoutOrNull(OFFLINE_ATTEMPT_TIMEOUT_MS) {
-                    engine.transfer(itemKey, requestId)
-                    transferFinished = true
-                    enqueueOfflineFileReconciliation(applicationContext).result.get()
-                    true
-                } ?: false
-                if (completed) Result.success() else Result.retry()
+                owner.withOfflineTransfer { dao, registry ->
+                    val engine = OfflineTransferEngine(
+                        dao,
+                        OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
+                        registry,
+                        OFFLINE_FREE_SPACE_RESERVE_BYTES,
+                    )
+                    transferStarted = true
+                    val completed = withTimeoutOrNull(OFFLINE_ATTEMPT_TIMEOUT_MS) {
+                        engine.transfer(itemKey, requestId)
+                        transferFinished = true
+                        enqueueOfflineFileReconciliation(applicationContext).await()
+                        true
+                    } ?: false
+                    if (completed) Result.success() else Result.retry()
+                }
             }
         }
     }
@@ -178,32 +176,29 @@ class OfflineCollectionWorker(context: Context, parameters: WorkerParameters) : 
         if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
             !app.integrityCoordinator.allowsAccess()
         ) return offlineWorkWhenNotAdmitted(app.integrityCoordinator.decision.value)
-        var database: ElovaireDatabase? = null
         return runOfflineWorkUntilRevoked(app.integrityCoordinator.decision) {
             runOfflineWorker(
                 onFailure = { failure ->
                     app.diagnosticsRuntime.recordWorkerFailure("offline-collection-worker", failure)
                     Result.retry()
                 },
-                cleanup = { database?.close() },
             ) {
-                val registry = withContext(Dispatchers.Main.immediate) {
-                    app.integrityCoordinator.ifAllowed { app.container.offlineNetworkRegistry() }
+                val owner = withContext(Dispatchers.Main.immediate) {
+                    app.integrityCoordinator.ifAllowed { app.container }
                 } ?: return@runOfflineWorker offlineWorkWhenNotAdmitted(app.integrityCoordinator.decision.value)
-                val openedDatabase = ElovaireDatabase.create(applicationContext)
-                database = openedDatabase
-                val dao = openedDatabase.offlineDownloadDao()
-                val engine = OfflineTransferEngine(dao,
-                    OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
-                    registry, OFFLINE_FREE_SPACE_RESERVE_BYTES)
-                val finished = withTimeoutOrNull(OFFLINE_ATTEMPT_TIMEOUT_MS) {
-                    val complete = processOfflineCollection(dao, kind, id,
-                        transfer = { engine.transfer(it.itemKey, it.requestId) },
-                        recordFailure = { app.diagnosticsRuntime.recordWorkerFailure("offline-collection-download", it) })
-                    enqueueOfflineFileReconciliation(applicationContext).result.get()
-                    complete
+                owner.withOfflineTransfer { dao, registry ->
+                    val engine = OfflineTransferEngine(dao,
+                        OfflineMediaFileStore(File(applicationContext.filesDir, "remote-offline-v1")),
+                        registry, OFFLINE_FREE_SPACE_RESERVE_BYTES)
+                    val finished = withTimeoutOrNull(OFFLINE_ATTEMPT_TIMEOUT_MS) {
+                        val complete = processOfflineCollection(dao, kind, id,
+                            transfer = { engine.transfer(it.itemKey, it.requestId) },
+                            recordFailure = { app.diagnosticsRuntime.recordWorkerFailure("offline-collection-download", it) })
+                        enqueueOfflineFileReconciliation(applicationContext).await()
+                        complete
+                    }
+                    if (finished == true) Result.success() else Result.retry()
                 }
-                if (finished == true) Result.success() else Result.retry()
             }
         }
     }
@@ -330,7 +325,7 @@ class OfflineRemovalSweepWorker(context: Context, parameters: WorkerParameters) 
                     if (page.isEmpty()) break
                     page.forEach { removal ->
                         currentCoroutineContext().ensureActive()
-                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).result.get()
+                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).await()
                     }
                     after = page.last().itemKey
                 }

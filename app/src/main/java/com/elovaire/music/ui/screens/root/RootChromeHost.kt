@@ -18,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
@@ -37,14 +40,11 @@ import elovaire.music.droidbeauty.app.ui.theme.InkText
 @Composable
 internal fun BoxScope.RootChromeHost(
     sharedTopBarSpec: SharedTopBarSpec?,
-    showSharedTopBarBackdrop: Boolean,
+    chromeVisibility: RootChromeVisibility,
     sharedTopBarHeight: Dp,
-    canHostCompactNowPlaying: Boolean,
     playbackState: PlaybackUiState,
     nowPlayingBarStyle: NowPlayingBarStyle,
     nowPlayingViewModel: NowPlayingViewModel,
-    showGlobalNowPlaying: Boolean,
-    reenteringFromPlayer: Boolean,
     showBottomNavigation: Boolean,
     bottomNavHeight: Dp,
     navigationRailWidth: Dp,
@@ -58,7 +58,10 @@ internal fun BoxScope.RootChromeHost(
     motionTransitions: MotionTransitions,
     onOpenPlayer: (NowPlayingTransitionSnapshot?) -> Unit,
 ) {
-    val showCompactBottomNavigation = showBottomNavigation
+    // Opening the player changes the dock, but navigation only needs the return edge.
+    val reenteringFromPlayer by remember(chromeVisibility) {
+        derivedStateOf { chromeVisibility.reenteringFromPlayer }
+    }
     if (showNavigationRail) {
         TabletNavigationRail(
             currentRoute = activeBottomRoute,
@@ -78,16 +81,16 @@ internal fun BoxScope.RootChromeHost(
         )
     }
     SharedTopBarChrome(
-        sharedTopBarSpec, showSharedTopBarBackdrop, sharedTopBarHeight, contentPaneStart, contentPaneWidth,
+        sharedTopBarSpec, chromeVisibility.showSharedTopBarBackdrop, sharedTopBarHeight, contentPaneStart, contentPaneWidth,
     )
-    if (canHostCompactNowPlaying) {
+    if (chromeVisibility.canHostCompactNowPlaying) {
         playbackState.currentSong?.let { song: Song ->
             val dockModifier = if (nowPlayingBarStyle == NowPlayingBarStyle.Compact) {
                 Modifier
                     .align(Alignment.BottomStart)
                     .offset(x = contentPaneStart)
                     .width(contentPaneWidth)
-                    .padding(bottom = if (showCompactBottomNavigation) bottomNavHeight else navigationBarInsetDp())
+                    .padding(bottom = if (showBottomNavigation) bottomNavHeight else navigationBarInsetDp())
             } else {
                 Modifier
                     .align(Alignment.BottomStart)
@@ -97,7 +100,7 @@ internal fun BoxScope.RootChromeHost(
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        bottom = if (showCompactBottomNavigation) bottomNavHeight + 8.dp else navigationBarInsetDp() + 10.dp,
+                        bottom = if (showBottomNavigation) bottomNavHeight + 8.dp else navigationBarInsetDp() + 10.dp,
                     )
             }
             Box(
@@ -109,8 +112,7 @@ internal fun BoxScope.RootChromeHost(
                     song = song,
                     style = nowPlayingBarStyle,
                     transportShowsPause = playbackState.transportShowsPause,
-                    visible = showGlobalNowPlaying,
-                    suppressEnterAnimation = reenteringFromPlayer,
+                    chromeVisibility = chromeVisibility,
                     onOpenPlayer = onOpenPlayer,
                     modifier = if (nowPlayingBarStyle == NowPlayingBarStyle.Compact) {
                         Modifier
@@ -129,7 +131,7 @@ internal fun BoxScope.RootChromeHost(
             .align(Alignment.BottomCenter)
             .zIndex(RootLayerZ.BottomNavigation)
             .fillMaxWidth(),
-        visible = showCompactBottomNavigation,
+        visible = showBottomNavigation,
         enter = if (reenteringFromPlayer) {
             EnterTransition.None
         } else {

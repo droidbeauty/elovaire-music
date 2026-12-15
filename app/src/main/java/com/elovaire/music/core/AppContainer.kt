@@ -13,6 +13,8 @@ import elovaire.music.droidbeauty.app.data.artwork.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagArtworkInvalidator
 import androidx.media3.common.Player
 import elovaire.music.droidbeauty.app.data.library.LibraryReader
+import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
+import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry
 import elovaire.music.droidbeauty.app.data.settings.AppearanceSettingsStore
 import elovaire.music.droidbeauty.app.data.settings.FavoritesStore
 import elovaire.music.droidbeauty.app.data.settings.PlaylistStore
@@ -20,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -93,6 +96,13 @@ class AppContainer internal constructor(
         },
     )
     internal fun offlineNetworkRegistry() = services.offlineNetworkRegistry()
+
+    internal suspend fun <T> withOfflineTransfer(
+        work: suspend (OfflineDownloadDao, NetworkFileSystemRegistry) -> T,
+    ): T = services.offlineDownloadRuntime.withDownloadDao { dao ->
+        work(dao, offlineNetworkRegistry())
+    }
+
     internal fun observeOfflineTrack(uri: android.net.Uri) = services.observeOfflineTrack(uri)
     internal suspend fun pauseOfflineDownload(itemKey: String) = services.offlineDownloadRuntime.pauseOfflineDownload(itemKey)
     internal suspend fun retryOfflineDownload(itemKey: String) = services.offlineDownloadRuntime.retryOfflineDownload(itemKey)
@@ -165,6 +175,13 @@ class AppContainer internal constructor(
             val servicesDrain = runCatching { services.release() }
                 .onFailure(failures::add)
                 .getOrNull()
+            // Bound the caller's wait without tearing the database out from under a write.
+            // Late cleanup stays owned by the application until the admitted work settles.
+            val watchdog = appScope.launch {
+                delay(SHUTDOWN_TIMEOUT_MS)
+                val timeout = IllegalStateException("Shutdown timed out. Resource cleanup is still pending.")
+                releaseCompletion.complete(AppShutdownResult(listOf(timeout)))
+            }
             appScope.launch {
                 when (val result = failures.awaitShutdown(bridgeDrain)) {
                     null, PlaybackSessionDrainResult.Drained -> Unit
@@ -173,10 +190,11 @@ class AppContainer internal constructor(
                 }
                 failures.awaitShutdown(servicesDrain)?.let { failures.addAll(it.failures) }
                 failures.forEach { failure -> backendDiagnostics.recordWorkerFailure("app-shutdown", failure) }
+                runCatching { appForegroundTracker.close() }.onFailure(failures::add)
+                runCatching { backendDiagnostics.close() }.onFailure(failures::add)
+                watchdog.cancel()
+                runCatching { appRuntimeScope.close() }.onFailure(failures::add)
                 releaseCompletion.complete(AppShutdownResult(failures.toList()))
-                appRuntimeScope.close()
-                appForegroundTracker.close()
-                backendDiagnostics.close()
             }
         },
     )
@@ -223,6 +241,8 @@ class AppContainer internal constructor(
         return notificationControllerHolder.get()
     }
 }
+
+private const val SHUTDOWN_TIMEOUT_MS = 45_000L
 
 internal data class AppShutdownResult(
     val failures: List<Throwable>,

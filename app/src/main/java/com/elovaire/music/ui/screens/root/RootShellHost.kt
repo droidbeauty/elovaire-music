@@ -38,14 +38,11 @@ internal fun BoxScope.RootChromeSlot(
 ) {
     RootChromeHost(
         sharedTopBarSpec = sharedTopBarSpec,
-        showSharedTopBarBackdrop = chromeVisibility.showSharedTopBarBackdrop,
+        chromeVisibility = chromeVisibility,
         sharedTopBarHeight = layout.sharedTopBarHeight,
-        canHostCompactNowPlaying = chromeVisibility.canHostCompactNowPlaying,
         playbackState = playbackState,
         nowPlayingBarStyle = nowPlayingBarStyle,
         nowPlayingViewModel = nowPlayingViewModel,
-        showGlobalNowPlaying = chromeVisibility.showGlobalNowPlaying,
-        reenteringFromPlayer = chromeVisibility.reenteringFromPlayer,
         showBottomNavigation = layout.showBottomNavigation,
         bottomNavHeight = layout.bottomNavHeight,
         navigationRailWidth = layout.navigationRailWidth,

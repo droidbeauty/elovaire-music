@@ -5,7 +5,6 @@ import androidx.work.await
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
-import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import elovaire.music.droidbeauty.app.data.library.db.OfflineCollectionQueueItem
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadState
@@ -70,6 +69,10 @@ internal class OfflineDownloadRuntime(
     private val commands = OfflineCommandDrain(releaseStarted)
 
     fun drain() = commands.drain()
+
+    suspend fun <T> withDownloadDao(work: suspend (OfflineDownloadDao) -> T): T = command {
+        work(dao)
+    }
 
     private suspend fun <T> command(block: suspend () -> T): T = withContext(appDispatchers.io) {
         commands.run(block)
@@ -183,48 +186,48 @@ internal class OfflineDownloadRuntime(
     fun startOfflineDownloadRecovery() {
         if (!offlineRecoveryStarted.compareAndSet(false, true)) return
         optionalScope.launch(appDispatchers.io) {
-            var offlineDatabase: ElovaireDatabase? = null
             try {
-                offlineDatabase = ElovaireDatabase.create(applicationContext)
-                var afterItemKey = ""
-                while (true) {
-                    val page = offlineDatabase.offlineDownloadDao().pendingDownloads(afterItemKey)
-                    if (page.isEmpty()) break
-                    page.forEach { download ->
-                        OfflineDownloadWork.enqueue(applicationContext, download.itemKey, download.requestId).await()
-                    }
-                    afterItemKey = page.last().itemKey
-                }
-                var afterKind = ""
-                var afterOwnerId = ""
-                while (true) {
-                    val page = offlineDatabase.offlineDownloadDao().pendingCollectionOwners(afterKind, afterOwnerId)
-                    if (page.isEmpty()) break
-                    page.forEach { owner ->
-                        OfflineCollectionWork.enqueue(applicationContext, owner.ownerKind, owner.ownerId).await()
-                    }
-                    afterKind = page.last().ownerKind
-                    afterOwnerId = page.last().ownerId
-                }
-                afterItemKey = ""
-                while (true) {
-                    val page = offlineDatabase.offlineDownloadDao().pendingRemovals(afterItemKey)
-                    if (page.isEmpty()) break
-                    page.forEach { removal ->
-                        OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).await()
-                    }
-                    afterItemKey = page.last().itemKey
-                }
-                enqueueOfflineFileReconciliation(applicationContext).await()
+                command { resumePendingWork() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 offlineRecoveryStarted.set(false)
                 if (!releaseStarted.get()) backendDiagnostics.recordWorkerFailure("offline-download-recovery", failure)
-            } finally {
-                offlineDatabase?.close()
             }
         }
+    }
+
+    private suspend fun resumePendingWork() {
+        var afterItemKey = ""
+        while (true) {
+            val page = dao.pendingDownloads(afterItemKey)
+            if (page.isEmpty()) break
+            page.forEach { download ->
+                OfflineDownloadWork.enqueue(applicationContext, download.itemKey, download.requestId).await()
+            }
+            afterItemKey = page.last().itemKey
+        }
+        var afterKind = ""
+        var afterOwnerId = ""
+        while (true) {
+            val page = dao.pendingCollectionOwners(afterKind, afterOwnerId)
+            if (page.isEmpty()) break
+            page.forEach { owner ->
+                OfflineCollectionWork.enqueue(applicationContext, owner.ownerKind, owner.ownerId).await()
+            }
+            afterKind = page.last().ownerKind
+            afterOwnerId = page.last().ownerId
+        }
+        afterItemKey = ""
+        while (true) {
+            val page = dao.pendingRemovals(afterItemKey)
+            if (page.isEmpty()) break
+            page.forEach { removal ->
+                OfflineRemovalWork.enqueue(applicationContext, removal.itemKey, removal.requestId).await()
+            }
+            afterItemKey = page.last().itemKey
+        }
+        enqueueOfflineFileReconciliation(applicationContext).await()
     }
 
 }

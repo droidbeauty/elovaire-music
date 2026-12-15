@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
@@ -17,6 +18,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegi
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadPurpose
 import elovaire.music.droidbeauty.app.data.library.network.RangeMediaDataSource
 import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkReference
+import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.memoryPressureForTrimLevel
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
@@ -131,11 +133,9 @@ internal fun loadArtworkBitmap(
     ArtworkBitmapCache.ensureRegistered(context.applicationContext, resourceTracker)
     val size = normalizeArtworkRequestSize(targetPx)
     val key = artworkRequestKey(requestUri, size, purpose)
-    val cached = key?.let {
-        cachedArtwork(it)
-    }
+    val cached = key?.let { ArtworkBitmapCache[it.cacheKey] }
     if (cached != null) return cached.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
-    val decode = artworkDecoder(context, requestUri, size, purpose, resourceTracker)
+    val decode = artworkDecoder(context, requestUri, size, purpose, resourceTracker, key?.cacheKey)
     val result = if (key != null) ArtworkBitmapCache.getOrLoad(key.cacheKey, onAdmissionRejected, decode) else decode()
     return result?.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
 }
@@ -154,10 +154,10 @@ internal suspend fun loadArtworkBitmapAwaitingAdmission(
     ArtworkBitmapCache.ensureRegistered(context.applicationContext, resourceTracker)
     val size = normalizeArtworkRequestSize(targetPx)
     val key = artworkRequestKey(requestUri, size, purpose)
-    key?.let(::cachedArtwork)?.let {
+    key?.let { ArtworkBitmapCache[it.cacheKey] }?.let {
         return@withContext it.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
     }
-    val decode = artworkDecoder(context, requestUri, size, purpose, resourceTracker)
+    val decode = artworkDecoder(context, requestUri, size, purpose, resourceTracker, key?.cacheKey)
     val result = if (key == null) decode() else ArtworkBitmapCache.getOrLoadAwaiting(key.cacheKey, decode)
     result?.takeIf { !serverArtwork || currentServerArtworkUri(context, original) == requestUri }
 }
@@ -176,17 +176,15 @@ internal fun loadArtworkBitmap(
     return loadArtworkBitmap(context, key.uri, key.targetPx, key.purpose, resourceTracker)
 }
 
-private fun cachedArtwork(key: ArtworkRequestKey): Bitmap? =
-    ArtworkBitmapCache[key.cacheKey]
-        ?: ArtworkBitmapCache.sameSizeForEquivalentPurpose(key.uri, key.targetPx, key.purpose)
-
 private fun artworkDecoder(
     context: Context,
     uri: Uri,
     size: Int,
     purpose: ArtworkPurpose,
     resourceTracker: BackendResourceTracker,
-): () -> Bitmap? = {
+    cacheKey: String?,
+): () -> Bitmap? = decode@{
+    if (cacheKey != null && ArtworkBitmapCache.recentlyMissing(cacheKey)) return@decode null
     val artworkResource = resourceTracker.acquire(BackendResourceKind.ActiveArtworkDecode)
     try {
         ElovaireTrace.section("artwork_decode") {
@@ -204,15 +202,24 @@ private fun artworkDecoder(
             } else {
                 null
             }
+            var noEmbeddedPicture = false
             bitmap
                 ?: if (audioUri) {
                     null
                 } else {
                     decodeBitmapStream(context, uri, targetSize, purpose, resourceTracker)
                 }
-                ?: decodeEmbeddedArtwork(context, uri, targetSize, purpose, resourceTracker)
+                ?: decodeEmbeddedArtwork(context, uri, targetSize, purpose, resourceTracker) { noEmbeddedPicture = true }
                 ?: if (audioUri && uri.scheme == "content") {
-                    runCatching { context.contentResolver.loadThumbnail(uri, Size(size, size), null) }.getOrNull()
+                    runCatching { context.contentResolver.loadThumbnail(uri, Size(size, size), null) }
+                        .onFailure { failure ->
+                            // Some MediaStore providers return an empty stream for a missing thumbnail.
+                            val missingThumbnail = failure is java.io.FileNotFoundException ||
+                                (failure is ImageDecoder.DecodeException && failure.cause == null)
+                            if (noEmbeddedPicture && uri.authority == "media" && cacheKey != null && missingThumbnail) {
+                                ArtworkBitmapCache.recordMissing(cacheKey)
+                            }
+                        }.getOrNull()
                 } else null
         }
     } finally {
@@ -396,6 +403,7 @@ private fun decodeEmbeddedArtwork(
     targetSize: ImageTargetSize,
     purpose: ArtworkPurpose,
     resourceTracker: BackendResourceTracker,
+    onNoPicture: () -> Unit,
 ): Bitmap? {
     return ArtworkBitmapCache.withRetrieverPermit {
         runCatching {
@@ -403,7 +411,10 @@ private fun decodeEmbeddedArtwork(
             val resource = resourceTracker.acquire(BackendResourceKind.ActiveRetriever)
             try {
                 retriever.setDataSource(context, uri)
-                val bytes = retriever.embeddedPicture ?: return@runCatching null
+                val bytes = retriever.embeddedPicture ?: run {
+                    onNoPicture()
+                    return@runCatching null
+                }
                 if (bytes.size > MAX_ENCODED_ARTWORK_BYTES) return@runCatching null
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -523,6 +534,25 @@ internal object ArtworkBitmapCache {
         var invalidated = false
     }
 
+    // Bound repeated probes during navigation. A tag edit invalidates even an in-flight miss.
+    private val missingUntil = LruCache<String, Long>(128)
+    private const val MISSING_ARTWORK_RETRY_MS = 5_000L
+
+    @Synchronized
+    fun recentlyMissing(key: String): Boolean {
+        val deadline = missingUntil.get(key) ?: return false
+        if (AndroidAppClock.elapsedTimeMs() < deadline) return true
+        missingUntil.remove(key)
+        return false
+    }
+
+    @Synchronized
+    fun recordMissing(key: String) {
+        if (inFlight[key]?.invalidated == false) {
+            missingUntil.put(key, AndroidAppClock.elapsedTimeMs() + MISSING_ARTWORK_RETRY_MS)
+        }
+    }
+
     private val inFlight = mutableMapOf<String, PendingArtworkLoad>()
     private val retrieverAdmission = java.util.concurrent.Semaphore(3, true)
     private val _completedDecodes = MutableStateFlow(0L)
@@ -588,6 +618,7 @@ internal object ArtworkBitmapCache {
 
     fun put(key: String, bitmap: Bitmap) {
         synchronized(this) {
+            missingUntil.remove(key)
             cache.put(key, bitmap)
             if (cache.get(key) !== bitmap) return
             val parsed = parseArtworkCacheKey(key) ?: return
@@ -704,6 +735,11 @@ internal object ArtworkBitmapCache {
     fun removeAllMatchingUris(uris: Collection<String>) {
         if (uris.isEmpty()) return
         val invalidatedUris = uris.toHashSet()
+        if (missingUntil.size() > 0) {
+            missingUntil.snapshot().keys.forEach { key ->
+                if (key in invalidatedUris || artworkCacheKeyUri(key) in invalidatedUris) missingUntil.remove(key)
+            }
+        }
         inFlight.forEach { (key, pending) ->
             if (key in invalidatedUris || artworkCacheKeyUri(key) in invalidatedUris) {
                 pending.invalidated = true
@@ -731,6 +767,7 @@ internal object ArtworkBitmapCache {
     private fun trim(level: Int) {
         when (memoryPressureForTrimLevel(level)) {
             MemoryPressure.Critical -> {
+                missingUntil.evictAll()
                 cache.evictAll()
                 ArtworkGradientCache.clear()
             }

@@ -163,7 +163,7 @@ class PreferenceStore internal constructor(
     override val crossfadeSilenceThresholdDb: StateFlow<Float> = _crossfadeSilenceThresholdDb.asStateFlow()
     private val crossfadeSettings = CrossfadePreferenceUpdates(
         _crossfadeEnabled, _crossfadeDurationMs, _crossfadeSilenceThresholdDb,
-        settingsDataStore, settingsWriteSequencer, ::enqueueSettingsEdit,
+        settingsDataStore, settingsWriteSequencer, SettingsCheckpoint(::saveSettings),
         SettingsCheckpoint { changes -> checkpointBootSettings(*changes) }, settingsPublication,
     )
 
@@ -379,7 +379,10 @@ class PreferenceStore internal constructor(
     override fun setLibraryFolders(selections: List<LibraryFolderSelection>) = settingsPublication.mutate { librarySettings.setLibraryFolders(selections) }
     override fun restoreDefaultLibraryFolderIfEmpty() = settingsPublication.mutate { librarySettings.restoreDefaultLibraryFolderIfEmpty() }
 
-    internal fun release(): Deferred<SettingsDrainResult> = persistence.release()
+    internal fun release(): Deferred<SettingsDrainResult> {
+        settingsPublication.close()
+        return persistence.release()
+    }
 
     private fun <T> updateStateAndPreference(
         state: MutableStateFlow<T>,
@@ -396,8 +399,10 @@ class PreferenceStore internal constructor(
 
     private fun saveSettings(vararg changes: Pair<String, Any?>) {
         checkpointBootSettings(*changes)
-        enqueueSettingsEdit {
-            changes.forEach { (key, value) -> putDataStoreValue(key, value) }
+        settingsWriteSequencer.assign(changes) { values ->
+            settingsDataStore.editSettings {
+                values.forEach { (key, value) -> putDataStoreValue(key, value) }
+            }
         }
     }
 
@@ -501,7 +506,8 @@ class PreferenceStore internal constructor(
                 changes.forEach { (key, value) ->
                     if (value == null) remove(key) else this[key] = value
                 }
-            }.filterKeys { it in settingsPreferenceKeys }
+                keys.retainAll(settingsPreferenceKeys)
+            }
         }
         currentSettings = SettingsSnapshot(values)
         bootSettingsInitialized = true
@@ -720,7 +726,14 @@ internal class SettingsPublicationGuard {
 
     fun <T> read(block: () -> T): T = synchronized(lock) { block() }
 
-    fun <T> mutate(block: () -> T): T = synchronized(lock) {
+    private var closed = false
+
+    fun close() = synchronized(lock) {
+        closed = true
+    }
+
+    fun mutate(block: () -> Unit) = synchronized(lock) {
+        if (closed) return@synchronized
         revision.incrementAndGet()
         try {
             block()
@@ -730,6 +743,7 @@ internal class SettingsPublicationGuard {
     }
 
     fun publish(observedRevision: Long, block: () -> Unit): Boolean = synchronized(lock) {
+        if (closed) return@synchronized true
         if (observedRevision and 1L != 0L || revision.get() != observedRevision) {
             false
         } else {
@@ -845,7 +859,7 @@ private class CrossfadePreferenceUpdates(
     private val _crossfadeSilenceThresholdDb: MutableStateFlow<Float>,
     private val settingsDataStore: DataStore<Preferences>,
     private val settingsWriteSequencer: SettingsWriteSequencer,
-    private val enqueueSettingsEdit: (MutablePreferences.() -> Unit) -> Unit,
+    private val saveSettings: SettingsCheckpoint,
     private val checkpoint: SettingsCheckpoint,
     private val publication: SettingsPublicationGuard,
 ) {
@@ -857,11 +871,7 @@ private class CrossfadePreferenceUpdates(
     fun setCrossfadeEnabled(enabled: Boolean) {
         if (_crossfadeEnabled.value == enabled) return
         _crossfadeEnabled.value = enabled
-        checkpoint.save(KEY_CROSSFADE_ENABLED to enabled)
-        enqueueSettingsEdit {
-            putBoolean(KEY_CROSSFADE_ENABLED, enabled)
-            remove(KEY_GAPLESS_PLAYBACK_ENABLED)
-        }
+        saveSettings.save(KEY_CROSSFADE_ENABLED to enabled, KEY_GAPLESS_PLAYBACK_ENABLED to null)
     }
 
     fun setCrossfadeDurationMs(value: Long) {
@@ -892,7 +902,7 @@ private class CrossfadePreferenceUpdates(
     }
 
     private suspend fun flushCrossfadePersistence() {
-        val (durationMs, thresholdDb) = publication.mutate {
+        val (durationMs, thresholdDb) = publication.read {
             val values = pendingCrossfadeDurationMs to pendingCrossfadeSilenceThresholdDb
             pendingCrossfadeDurationMs = null
             pendingCrossfadeSilenceThresholdDb = null

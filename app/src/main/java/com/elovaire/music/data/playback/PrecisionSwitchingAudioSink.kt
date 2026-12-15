@@ -35,6 +35,7 @@ internal class PrecisionSwitchingAudioSink(
     private var withheldFrames = 0L
     private var pendingTimeUs = 0L
     private var originalConfig: AudioSink.AudioSinkConfig? = null
+    private var nextConfig: AudioSink.AudioSinkConfig? = null
     private var highResolution = false
     private var maySwitch = false
     private var converted = false
@@ -78,6 +79,13 @@ internal class PrecisionSwitchingAudioSink(
         if (needsDecodedOutput()) AudioOffloadSupport.DEFAULT_UNSUPPORTED else super.getFormatOffloadSupport(format)
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        // A non-flushing format change must not invalidate a partially accepted
+        // delegate buffer or reset the processors that own its remaining bytes.
+        if (pendingInput != null) {
+            nextConfig = audioSinkConfig
+            return
+        }
+        nextConfig = null
         originalConfig = audioSinkConfig
         val format = audioSinkConfig.format
         // Channel mapping must precede DSP. For already ordered PCM, run the EQ directly
@@ -191,8 +199,21 @@ internal class PrecisionSwitchingAudioSink(
         withheldFrames += skipped
     }
 
+    private fun applyPendingConfiguration() {
+        val next = nextConfig ?: return
+        try {
+            configure(next)
+        } catch (failure: AudioSink.ConfigurationException) {
+            throw AudioSink.InitializationException(
+                "Unable to apply pending audio format", AudioTrack.STATE_UNINITIALIZED,
+                next.format, true, failure,
+            )
+        }
+    }
+
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (pendingInput == null) {
+            applyPendingConfiguration()
             val config = checkNotNull(originalConfig)
             if (config.format.sampleMimeType != MimeTypes.AUDIO_RAW && !canSubmitEncoded(buffer, config.format)) {
                 return false
@@ -281,6 +302,7 @@ internal class PrecisionSwitchingAudioSink(
         pendingInput = null
         pendingOutput = AudioProcessor.EMPTY_BUFFER
         originalConfig = null
+        nextConfig = null
         highResolution = false
         maySwitch = false
         converted = false

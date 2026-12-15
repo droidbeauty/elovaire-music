@@ -627,6 +627,7 @@ internal class AppServices(
 
     fun release(): Deferred<AppServicesShutdownResult> {
         if (!releaseStarted.compareAndSet(false, true)) return releaseCompletion
+        val mutationDrain = mediaMutationRuntime.closeAndDrain()
         val offlineDrain = offlineDownloadRuntime.drain()
         val failures = mutableListOf<Throwable>()
         try {
@@ -643,16 +644,6 @@ internal class AppServices(
                 { if (artistImageRepositoryDelegate.isInitialized()) artistImageRepository.release() },
                 { libraryRepository.release() },
                 { serviceScopes.cancelLibrary() },
-                {
-                    synchronized(networkRegistryLifecycleLock) {
-                        if (networkFileSystemRegistryDelegate.isInitialized()) {
-                            networkFileSystemRegistryDelegate.value.release()
-                        }
-                    }
-                },
-                { mediaMutationRuntime.close() },
-                { mediaMutationJournal.close() },
-                { portableSettingsBackup.release() },
                 { mediaLibraryReadExecutor.close() },
             )
         } catch (failure: Throwable) {
@@ -680,9 +671,16 @@ internal class AppServices(
                 is SettingsDrainResult.Failed -> failures += result.cause ?: IllegalStateException("Settings drain failed")
                 is SettingsDrainResult.TimedOut -> failures += result.cause ?: IllegalStateException("Settings drain timed out")
             }
+            failures.awaitShutdown(portableSettingsBackup.release())
             failures.awaitShutdown(userDataDrain)
             offlineDrain.await()
+            mutationDrain.await()
             withContext(appDispatchers.io) {
+                runCatching { mediaMutationJournal.close() }.onFailure(failures::add)
+                val registry = synchronized(networkRegistryLifecycleLock) {
+                    if (networkFileSystemRegistryDelegate.isInitialized()) networkFileSystemRegistryDelegate.value else null
+                }
+                runCatching { registry?.release() }.onFailure(failures::add)
                 runCatching { database.close() }.onFailure(failures::add)
                 runCatching { databaseResource.close() }.onFailure(failures::add)
             }

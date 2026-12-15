@@ -1602,6 +1602,7 @@ internal class PlaybackManager internal constructor(
         statePublishScheduled = false
         abandonAudioFocus()
         runtimeResources.release()
+        bitPerfectUsbManager.release()
         detachPlayerObservers(player)
         sessionOwner.release()
         releasePlayer(player)
