@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
 import elovaire.music.droidbeauty.app.R
 
@@ -22,31 +21,26 @@ private val GeistFamily = FontFamily(
 // Base typography tokens before the user text-size multiplier is applied.
 private val BaseTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = GeistFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 36.sp,
         lineHeight = 42.sp,
         letterSpacing = (-0.7).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = GeistFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 25.sp,
         lineHeight = 32.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = GeistFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 20.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = GeistFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 24.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = GeistFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         letterSpacing = 0.4.sp,
@@ -57,13 +51,23 @@ private val BaseTypography = Typography(
 val LocalTextScale = staticCompositionLocalOf { 1f }
 
 fun elovaireTypography(scaleFactor: Float): Typography {
-    // Central place that scales all core text styles with the current text-size setting.
+    // Keep the five custom definitions and the other Material roles' existing metrics.
     return BaseTypography.copy(
         displayLarge = BaseTypography.displayLarge.scaled(scaleFactor),
+        displayMedium = BaseTypography.displayMedium.scaled(scaleFactor),
+        displaySmall = BaseTypography.displaySmall.scaled(scaleFactor),
+        headlineLarge = BaseTypography.headlineLarge.scaled(scaleFactor),
         headlineMedium = BaseTypography.headlineMedium.scaled(scaleFactor),
+        headlineSmall = BaseTypography.headlineSmall.scaled(scaleFactor),
         titleLarge = BaseTypography.titleLarge.scaled(scaleFactor),
+        titleMedium = BaseTypography.titleMedium.scaled(scaleFactor),
+        titleSmall = BaseTypography.titleSmall.scaled(scaleFactor),
         bodyLarge = BaseTypography.bodyLarge.scaled(scaleFactor),
+        bodyMedium = BaseTypography.bodyMedium.scaled(scaleFactor),
+        bodySmall = BaseTypography.bodySmall.scaled(scaleFactor),
         labelLarge = BaseTypography.labelLarge.scaled(scaleFactor),
+        labelMedium = BaseTypography.labelMedium.scaled(scaleFactor),
+        labelSmall = BaseTypography.labelSmall.scaled(scaleFactor),
     )
 }
 
@@ -76,6 +80,7 @@ fun elovaireScaledSp(baseSize: Float): TextUnit {
 private fun TextStyle.scaled(scaleFactor: Float): TextStyle {
     // Keeps font size, line height, and letter spacing moving together when text size changes.
     return copy(
+        fontFamily = GeistFamily,
         fontSize = fontSize.scaled(scaleFactor),
         lineHeight = lineHeight.scaled(scaleFactor),
         letterSpacing = letterSpacing.scaled(scaleFactor),
@@ -83,6 +88,5 @@ private fun TextStyle.scaled(scaleFactor: Float): TextStyle {
 }
 
 private fun TextUnit.scaled(scaleFactor: Float): TextUnit {
-    // Leaves unspecified values untouched and scales real sp values only.
-    return if (isUnspecified) this else (value * scaleFactor).sp
+    return if (isSp) this * scaleFactor else this
 }

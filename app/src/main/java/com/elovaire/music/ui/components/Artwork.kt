@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -98,18 +100,18 @@ private fun artworkRevision(uris: List<Uri>): Long {
 internal fun rememberAvailableArtworkUri(candidates: List<Uri>): Uri? {
     val context = LocalContext.current
     val resourceTracker = LocalBackendResourceTracker.current
+    if (candidates.size < 2) return candidates.firstOrNull()
     val revision = artworkRevision(candidates)
-    return produceState(candidates.firstOrNull(), candidates, resourceTracker, revision) {
-        value = candidates.firstOrNull()
-        if (candidates.size > 1) {
+    return key(candidates, resourceTracker, revision) {
+        produceState<Uri?>(candidates.first()) {
             for (candidate in candidates) {
                 if (loadArtworkBitmapAwaitingAdmission(context, candidate, 384, resourceTracker = resourceTracker) != null) {
                     value = candidate
                     break
                 }
             }
-        }
-    }.value
+        }.value
+    }
 }
 
 internal val SmallArtworkPlaceholderIconSize = 20.dp
@@ -242,34 +244,28 @@ fun rememberArtworkBitmap(
         artworkRequestKey(uri, normalizedSize, artworkPurposeForSize(normalizedSize))
     }
     val serverArtwork = remember(uri) { uri?.let(ServerArtworkUri::isServerArtwork) == true }
-    // Only the initial frame and a restarted load need a synchronous fallback.
-    val initialImage = remember(requestKey, resourceTracker, invalidationRevision) {
-        if (serverArtwork || requestKey == null) null else {
-            ArtworkBitmapCache.bestForUri(requestKey.uri, requestKey.targetPx, requestKey.purpose)?.asImageBitmap()
+    if (requestKey == null) return rememberUpdatedState(null)
+    // produceState keys restart the producer but retain its last value. Replace the state too,
+    // so even the first committed frame belongs to this request.
+    return key(requestKey, resourceTracker, invalidationRevision) {
+        val exact = remember { if (serverArtwork) null else ArtworkBitmapCache[requestKey.cacheKey]?.asImageBitmap() }
+        if (exact != null) {
+            rememberUpdatedState(exact)
+        } else {
+            val fallback = remember {
+                if (serverArtwork) null else {
+                    ArtworkBitmapCache.bestForUri(requestKey.uri, requestKey.targetPx, requestKey.purpose)?.asImageBitmap()
+                }
+            }
+            produceState(fallback) {
+                val loaded = withContext(Dispatchers.IO) {
+                    loadArtworkBitmapAwaitingAdmission(context, requestKey, resourceTracker)?.also { bitmap ->
+                        bitmap.prepareToDraw()
+                    }?.asImageBitmap()
+                }
+                if (loaded != null) value = loaded
+            }
         }
-    }
-    return produceState<ImageBitmap?>(
-        initialValue = initialImage,
-        key1 = requestKey,
-        key2 = resourceTracker,
-        key3 = invalidationRevision,
-    ) {
-        if (requestKey == null) {
-            value = null
-            return@produceState
-        }
-        val cached = if (serverArtwork) null else ArtworkBitmapCache[requestKey.cacheKey]
-        if (cached != null) {
-            value = cached.asImageBitmap()
-            return@produceState
-        }
-        value = initialImage
-        val loaded = withContext(Dispatchers.IO) {
-            loadArtworkBitmapAwaitingAdmission(context, requestKey, resourceTracker)?.also { bitmap ->
-                bitmap.prepareToDraw()
-            }?.asImageBitmap()
-        }
-        if (loaded != null || value == null) value = loaded
     }
 }
 
@@ -291,19 +287,15 @@ fun rememberArtworkGradient(uri: Uri?): State<List<Color>> {
     val initial = remember(cached, fallbackColor, foundation) {
         cached ?: defaultArtworkGradient(fallbackColor, foundation)
     }
-    return produceState(
-        initialValue = initial,
-        key1 = cacheKey,
-        key2 = resourceTracker,
-        key3 = invalidationRevision,
-    ) {
-        value = initial
-        if (uri == null || cached != null) return@produceState
-        val writeRevision = ArtworkGradientCache.invalidationRevision.value
-        value = withContext(Dispatchers.IO) {
-            val bitmap = loadArtworkBitmapAwaitingAdmission(context, uri, 512, resourceTracker = resourceTracker)
-            (bitmap?.let { paletteFromBitmap(it, foundation) } ?: defaultArtworkGradient(fallbackColor, foundation)).also { gradient ->
-                ArtworkGradientCache.putGradient(cacheKey, gradient.map { it.toArgb() }, writeRevision)
+    if (uri == null || cached != null) return rememberUpdatedState(initial)
+    return key(cacheKey, resourceTracker, invalidationRevision) {
+        produceState(initial) {
+            val writeRevision = ArtworkGradientCache.invalidationRevision.value
+            value = withContext(Dispatchers.IO) {
+                val bitmap = loadArtworkBitmapAwaitingAdmission(context, uri, 512, resourceTracker = resourceTracker)
+                (bitmap?.let { paletteFromBitmap(it, foundation) } ?: defaultArtworkGradient(fallbackColor, foundation)).also { gradient ->
+                    ArtworkGradientCache.putGradient(cacheKey, gradient.map { it.toArgb() }, writeRevision)
+                }
             }
         }
     }
@@ -319,41 +311,35 @@ fun rememberArtworkPaletteAccent(
     val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val normalizedSize = normalizeArtworkRequestSize(size)
     val cacheKey = rememberPaletteAccentCacheKey(uri, normalizedSize)
-    val serverArtwork = uri?.let(ServerArtworkUri::isServerArtwork) == true
-    val cachedAccent = if (serverArtwork) null else cacheKey?.let { ArtworkGradientCache.accent(it) }
-    return produceState<Color?>(
-        initialValue = cachedAccent?.let(::Color),
-        key1 = cacheKey,
-        key2 = resourceTracker,
-        key3 = invalidationRevision,
-    ) {
-        if (cacheKey == null) {
-            value = null
-            return@produceState
+    if (cacheKey == null) return rememberUpdatedState(null)
+    return key(cacheKey, resourceTracker, invalidationRevision) {
+        val cached = remember {
+            if (uri != null && ServerArtworkUri.isServerArtwork(uri)) null else ArtworkGradientCache.accent(cacheKey)
         }
-        val cached = if (serverArtwork) null else ArtworkGradientCache.accent(cacheKey)
         if (cached != null) {
-            value = Color(cached)
-            return@produceState
-        }
-        val writeRevision = ArtworkGradientCache.invalidationRevision.value
-        val bitmap = withContext(Dispatchers.IO) {
-            loadArtworkBitmapAwaitingAdmission(context, uri, normalizedSize, resourceTracker = resourceTracker)
-        }
-        val accent = bitmap?.let {
-            withContext(Dispatchers.Default) {
-                val palette = Palette.from(it).generate()
-                val swatch = palette.darkMutedSwatch
-                    ?: palette.mutedSwatch
-                    ?: palette.dominantSwatch
-                    ?: palette.darkVibrantSwatch
-                    ?: palette.vibrantSwatch
-                swatch?.rgb?.let(::mutedPaletteColor)
+            rememberUpdatedState(Color(cached))
+        } else {
+            produceState<Color?>(null) {
+                val writeRevision = ArtworkGradientCache.invalidationRevision.value
+                val bitmap = withContext(Dispatchers.IO) {
+                    loadArtworkBitmapAwaitingAdmission(context, uri, normalizedSize, resourceTracker = resourceTracker)
+                }
+                val accent = bitmap?.let {
+                    withContext(Dispatchers.Default) {
+                        val palette = Palette.from(it).generate()
+                        val swatch = palette.darkMutedSwatch
+                            ?: palette.mutedSwatch
+                            ?: palette.dominantSwatch
+                            ?: palette.darkVibrantSwatch
+                            ?: palette.vibrantSwatch
+                        swatch?.rgb?.let(::mutedPaletteColor)
+                    }
+                }
+                value = accent
+                if (accent != null) {
+                    ArtworkGradientCache.putAccent(cacheKey, accent.toArgb(), writeRevision)
+                }
             }
-        }
-        value = accent
-        if (accent != null) {
-            ArtworkGradientCache.putAccent(cacheKey, accent.toArgb(), writeRevision)
         }
     }
 }

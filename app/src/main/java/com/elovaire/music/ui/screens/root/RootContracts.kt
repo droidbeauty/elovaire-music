@@ -201,21 +201,33 @@ internal class BoundedStateCache<T>(
 }
 
 private const val MAX_SAVED_SCROLL_POSITIONS = 128
-internal val topLevelScrollCachePrefixes = mapOf(
+// Only the screen name participates in tab resets. Lengths keep arbitrary user text unambiguous.
+internal fun scrollPositionKey(screen: String, vararg inputs: Any?): String {
+    if (inputs.isEmpty()) return screen
+    return buildString {
+        append(screen)
+        inputs.forEach { input ->
+            val value = input?.toString()
+            append('|').append(value?.length ?: -1).append(':').append(value.orEmpty())
+        }
+    }
+}
+
+internal val topLevelScrollScreens = mapOf(
     HOME_ROUTE to listOf("home_screen"),
     ALBUMS_ROUTE to listOf(
         "library_hub",
         "song_collection_list",
         "artist_collection",
-        "genre_collection",
+        "genre_collection_list",
         "album_collection_list",
         "album_collection_grid",
         "artist_detail",
-        "album_detail",
     ),
     PLAYLISTS_ROUTE to listOf(
         "playlists_screen",
         "playlist_detail",
+        "smart_playlist_detail",
         "playlist_add_songs_overlay",
     ),
     SEARCH_ROUTE to listOf("search_screen"),

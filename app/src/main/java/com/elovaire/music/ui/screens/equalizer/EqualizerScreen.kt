@@ -104,7 +104,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.verticalScroll
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.playback.EqualizerDspConfig
@@ -669,7 +668,7 @@ private fun EqMacroKnob(
         }
         Text(
             text = title.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = elovaireScaledSp(0.5f)),
             color = readableSecondaryTextColor(),
             maxLines = 1,
             softWrap = false,

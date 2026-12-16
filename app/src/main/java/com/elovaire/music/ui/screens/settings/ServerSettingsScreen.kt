@@ -124,7 +124,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                                 }
                             })
                     }
-                    ServerCacheActionRow(title = copy.used,
+                    SettingActionRow(title = copy.used,
                         subtitle = when {
                             cacheState.failed -> copy.unavailable
                             cacheState.usageBytes != null -> Formatter.formatShortFileSize(context, cacheState.usageBytes ?: 0L)
@@ -132,7 +132,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                         }, actionLabel = folders.refresh, onAction = model::refresh,
                         enabled = !cacheState.clearing && !cacheState.measuring,
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
-                    ServerCacheActionRow(title = copy.clear, subtitle = if (cacheState.clearing) copy.clearing else copy.clearDescription,
+                    SettingActionRow(title = copy.clear, subtitle = if (cacheState.clearing) copy.clearing else copy.clearDescription,
                         actionLabel = copy.clear, onAction = { confirmClear = true },
                         enabled = !cacheState.clearing && !cacheState.measuring,
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
@@ -187,30 +187,4 @@ private fun serverSettingsTopInset(width: Dp, title: String): Dp {
         constraints = Constraints(maxWidth = titleWidth),
     )
     return baseTopInset + with(density) { (titleLayout.size.height.toDp() - 40.dp).coerceAtLeast(0.dp) }
-}
-
-@Composable
-private fun ServerCacheActionRow(
-    title: String,
-    subtitle: String,
-    actionLabel: String,
-    onAction: () -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val effectiveTextSize = MaterialTheme.typography.bodyLarge.fontSize.value * LocalDensity.current.fontScale
-    BoxWithConstraints(modifier) {
-        if (maxWidth < 360.dp || effectiveTextSize > 22f) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface)
-                Text(subtitle, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                SettingActionButton(actionLabel, onAction, enabled, modifier = Modifier.align(Alignment.End))
-            }
-        } else {
-            SettingActionRow(title, subtitle, actionLabel, onAction = onAction,
-                modifier = Modifier.fillMaxWidth(), enabled = enabled)
-        }
-    }
 }

@@ -2260,28 +2260,14 @@ internal fun SettingNavigationRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (subtitle.isNotBlank()) Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-        }
+        SettingLabels(title, subtitle, Modifier.weight(1f))
         Icon(
             painter = painterResource(id = R.drawable.ic_lucide_chevron_left),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
             modifier = Modifier
                 .size(18.dp)
-                .rotate(180f),
+                .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
         )
     }
 }

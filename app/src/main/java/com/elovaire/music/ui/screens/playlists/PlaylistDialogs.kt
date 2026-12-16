@@ -738,7 +738,7 @@ internal fun PlaylistSelectionDialog(
     val revealRegistry = rememberMotionRevealRegistry()
     val language = LocalAppLanguage.current
     val motionSpecs = rememberMotionSpecs()
-    val listState = rememberElovaireLazyListState(title, subtitle, "playlist_picker")
+    val listState = rememberElovaireLazyListState("playlist_picker", title, subtitle)
     val createPlaylist = onCreatePlaylist
     var showPlaylistCreator by rememberSaveable(title, subtitle) { mutableStateOf(false) }
     var playlistCreatorMounted by remember { mutableStateOf(false) }
@@ -875,7 +875,7 @@ internal fun PlaylistSelectionDialog(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth(0.9f)
-                                .height(40.dp)
+                                .heightIn(min = 40.dp)
                                 .align(Alignment.CenterHorizontally)
                                 .elovaireActionBump(
                                     interactionSource = newPlaylistInteractionSource,
@@ -887,12 +887,12 @@ internal fun PlaylistSelectionDialog(
                                 selectedPlaylistId = null
                             },
                             shape = RoundedCornerShape(ElovaireRadii.pill),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                            contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f),
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             interactionSource = newPlaylistInteractionSource,
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

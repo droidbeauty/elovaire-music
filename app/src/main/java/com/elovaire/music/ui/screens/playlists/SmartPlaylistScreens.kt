@@ -121,7 +121,7 @@ internal fun SmartPlaylistDetailScreen(
         SmartPlaylistUnavailableScreen(lookupComplete = playlist == null && lookupComplete, lookupFailed = lookupFailed, onBack = onBack, paired = paired)
         return
     }
-    val listState = rememberElovaireLazyListState(playlist.id, "smart_playlist_detail")
+    val listState = rememberElovaireLazyListState("smart_playlist_detail", playlist.id)
     val revealRegistry = rememberMotionRevealRegistry()
     val summaryScrollState = rememberScrollState()
     var showDeleteConfirm by rememberSaveable(playlist.id) { mutableStateOf(false) }

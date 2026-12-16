@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
@@ -39,6 +40,10 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = Slate,
 )
 
+// Keep the saturated button fill, but lift blue text above 4.5:1 on Graphite.
+internal val ColorScheme.primaryText: Color
+    get() = if (surfaceVariant == Graphite) Color(0xFF5798FF) else primary
+
 @Composable
 fun ElovaireTheme(
     themeMode: ThemeMode,
@@ -55,7 +60,7 @@ fun ElovaireTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             // Global typography scaling for the text-size setting.
-            typography = elovaireTypography(textSizePreset.scaleFactor),
+            typography = remember(textSizePreset) { elovaireTypography(textSizePreset.scaleFactor) },
             // Shared shape system for cards, pills, and buttons.
             shapes = elovaireShapes(),
             content = content,

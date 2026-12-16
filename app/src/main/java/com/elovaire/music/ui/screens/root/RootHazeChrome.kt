@@ -12,13 +12,15 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.clip
@@ -42,7 +44,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
 
 private const val SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS = 100L
@@ -111,72 +112,51 @@ internal fun blurSurfaceBorderColor(): Color {
 @Composable
 internal fun Modifier.horizontalGestureSafe(): Modifier = this.systemGestureExclusion()
 
-@OptIn(FlowPreview::class)
 @Composable
 internal fun rememberElovaireLazyListState(
+    screen: String,
     vararg inputs: Any?,
     resetAtStart: Boolean = false,
 ): LazyListState {
-    val cacheKey = remember(*inputs) {
-        inputs.joinToString(separator = "|") { it?.toString().orEmpty() }
-    }
+    val cacheKey = remember(screen, *inputs) { scrollPositionKey(screen, *inputs) }
     val resetProcessKey = if (resetAtStart) android.os.Process.myPid() else 0
     return key(cacheKey, resetProcessKey) {
-        val cachedPosition = remember(cacheKey, resetAtStart) {
-            if (resetAtStart) 0 to 0 else lazyListPositionCache[cacheKey] ?: (0 to 0)
-        }
-        val state = rememberSaveable(cacheKey, saver = LazyListState.Saver) {
-            LazyListState(
-                firstVisibleItemIndex = cachedPosition.first,
-                firstVisibleItemScrollOffset = cachedPosition.second,
-            )
-        }
-        LaunchedEffect(state, cacheKey) {
-            snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
-                .distinctUntilChanged()
-                .sample(SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS)
-                .collect { position ->
-                    lazyListPositionCache[cacheKey] = position
-                }
-        }
-        androidx.compose.runtime.DisposableEffect(state, cacheKey) {
-            onDispose {
-                lazyListPositionCache[cacheKey] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
-            }
+        val initial = remember { if (resetAtStart) null else lazyListPositionCache[cacheKey] }
+        val state = rememberLazyListState(initial?.first ?: 0, initial?.second ?: 0)
+        TrackScrollPosition(lazyListPositionCache, cacheKey) {
+            state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
         }
         state
     }
 }
 
+@Composable
+internal fun rememberElovaireLazyGridState(screen: String, vararg inputs: Any?): LazyGridState {
+    val cacheKey = remember(screen, *inputs) { scrollPositionKey(screen, *inputs) }
+    return key(cacheKey) {
+        val initial = remember { lazyGridPositionCache[cacheKey] }
+        val state = rememberLazyGridState(initial?.first ?: 0, initial?.second ?: 0)
+        TrackScrollPosition(lazyGridPositionCache, cacheKey) {
+            state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+        }
+        state
+    }
+}
+
+// Saveable state owns recreation. The bounded cache seeds new entries, including overlapping routes.
 @OptIn(FlowPreview::class)
 @Composable
-internal fun rememberElovaireLazyGridState(vararg inputs: Any?): LazyGridState {
-    val cacheKey = remember(*inputs) {
-        inputs.joinToString(separator = "|") { it?.toString().orEmpty() }
+private fun TrackScrollPosition(
+    cache: BoundedStateCache<Pair<Int, Int>>,
+    cacheKey: String,
+    position: () -> Pair<Int, Int>,
+) {
+    LaunchedEffect(cacheKey, position) {
+        snapshotFlow(position).sample(SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS).collect { cache[cacheKey] = it }
     }
-    val cachedPosition = remember(cacheKey) {
-        lazyGridPositionCache[cacheKey] ?: (0 to 0)
+    DisposableEffect(cacheKey, position) {
+        onDispose { cache[cacheKey] = position() }
     }
-    val state = rememberSaveable(cacheKey, saver = LazyGridState.Saver) {
-        LazyGridState(
-            firstVisibleItemIndex = cachedPosition.first,
-            firstVisibleItemScrollOffset = cachedPosition.second,
-        )
-    }
-    LaunchedEffect(state, cacheKey) {
-        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
-            .distinctUntilChanged()
-            .sample(SCROLL_POSITION_CACHE_SAMPLE_INTERVAL_MS)
-            .collect { position ->
-                lazyGridPositionCache[cacheKey] = position
-            }
-    }
-    androidx.compose.runtime.DisposableEffect(state, cacheKey) {
-        onDispose {
-            lazyGridPositionCache[cacheKey] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
-        }
-    }
-    return state
 }
 
 @OptIn(ExperimentalHazeApi::class)

@@ -40,6 +40,8 @@ Verified theme sources are `app/src/main/java/com/elovaire/music/ui/theme/Theme.
 ## Typography, color, and content
 
 - Use the app's typography tokens and Geist family. Give titles, metadata, labels, and body copy distinct but consistent roles. Allow text to wrap where it carries meaning; truncate only when the full value remains available through an appropriate existing interaction.
+- Material typography already includes the app text preset. Use `elovaireScaledSp` only for independent sizes and leave system font scaling to Compose.
+- Use `SettingLabels` for settings title and supporting text, `SettingActionRow` for a trailing action that can wrap, and `SettingToggleRow` for a single switch. Keep the action reachable when labels expand.
 - Use semantic theme colors for text, controls, surfaces, selection, and destructive actions. Check the actual foreground/background pair in light and dark themes. As a baseline, meet 4.5:1 contrast for normal text and 3:1 for large text and meaningful non-text graphics.
 - Never rely on color alone to communicate selection, playback, enabled state, errors, or destructive meaning. Pair color with a shape, icon, label, position, or accessible state as appropriate.
 - Keep labels concise, specific, and action-oriented. Explain empty, loading, and error states in terms of what is happening; offer a useful next step when one exists. Do not add copy only to occupy space.

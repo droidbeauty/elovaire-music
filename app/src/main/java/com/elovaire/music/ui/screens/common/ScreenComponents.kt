@@ -49,7 +49,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -439,20 +438,9 @@ internal fun ModuleCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ElovaireRadii.module),
         color = readableCardSurfaceColor(),
-        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, readableCardBorderColor()),
     ) {
-        Box(
-            modifier = Modifier
-                .background(readableCardSurfaceColor())
-                .border(
-                    width = 1.dp,
-                    color = readableCardBorderColor(),
-                    shape = RoundedCornerShape(ElovaireRadii.module),
-                )
-                .padding(contentPadding),
-        ) {
-            content()
-        }
+        Box(Modifier.padding(contentPadding)) { content() }
     }
 }
 

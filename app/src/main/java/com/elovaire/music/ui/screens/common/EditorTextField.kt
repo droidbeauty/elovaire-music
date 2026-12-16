@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens.common
 
+import elovaire.music.droidbeauty.app.ui.theme.primaryText
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -72,7 +73,7 @@ internal fun EditorTextField(
             unfocusedBorderColor = Color.Transparent,
             disabledBorderColor = Color.Transparent,
             errorBorderColor = colors.error,
-            focusedLabelColor = colors.primary,
+            focusedLabelColor = colors.primaryText,
             unfocusedLabelColor = colors.onSurface.copy(alpha = 0.7f),
             cursorColor = colors.primary,
         ),

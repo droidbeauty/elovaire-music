@@ -188,6 +188,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -233,7 +237,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -328,6 +331,8 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.crossfadeToggleAccessibilityLabel
+import elovaire.music.droidbeauty.app.ui.i18n.builtInSmartPlaylistTitle
+import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
 import elovaire.music.droidbeauty.app.ui.i18n.songFavoriteAccessibilityLabel
 import elovaire.music.droidbeauty.app.ui.i18n.editLyricsAccessibilityLabel
 import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
@@ -1377,7 +1382,7 @@ internal fun NowPlayingScreen(
                                 }
                                 if (compactLandscape && !compactQueueLayout) {
                                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                        FavoriteSongButton(
+                                        FavoriteButton(
                                             isFavorite = isFavorite,
                                             tint = contentColor,
                                             onClick = { onToggleFavorite(currentSong.id) },
@@ -1556,7 +1561,7 @@ internal fun NowPlayingScreen(
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         if (!compactQueueLayout) {
-                            FavoriteSongButton(
+                            FavoriteButton(
                                 isFavorite = isFavorite,
                                 tint = contentColor,
                                 onClick = { onToggleFavorite(currentSong.id) },
@@ -3700,17 +3705,22 @@ private fun PlayerTransportButton(
 }
 
 @Composable
-internal fun FavoriteSongButton(
+internal fun FavoriteButton(
     isFavorite: Boolean,
     tint: Color,
     modifier: Modifier = Modifier,
     backgroundColor: Color = tint.copy(alpha = 0.2f),
     borderColor: Color = Color.Transparent,
     frosted: Boolean = false,
+    albumTitle: String? = null,
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
-    val motionSpecs = rememberMotionSpecs()
+    val description = if (albumTitle == null) {
+        listOf(songFavoriteAccessibilityLabel(isFavorite, LocalAppLanguage.current))
+    } else {
+        listOf(builtInSmartPlaylistTitle(BuiltInSmartPlaylistType.Favorites, LocalAppLanguage.current), albumTitle)
+    }
     Box(
         modifier = modifier
             .size(44.dp)
@@ -3719,7 +3729,12 @@ internal fun FavoriteSongButton(
                 label = "favorite_button_bump",
             )
             .clip(CircleShape)
+            .semantics {
+                this[SemanticsProperties.ContentDescription] = description
+                toggleableState = ToggleableState(isFavorite)
+            }
             .clickable(
+                role = Role.Button,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
@@ -3752,24 +3767,7 @@ internal fun FavoriteSongButton(
                     .background(backgroundColor),
             )
         }
-        AnimatedContent(
-            targetState = isFavorite,
-            transitionSpec = {
-                (fadeIn(motionSpecs.fadeIn(MotionDuration.Standard)) +
-                    scaleIn(motionSpecs.refinedEnter(MotionDuration.Standard), initialScale = 0.94f)) togetherWith
-                    fadeOut(motionSpecs.fadeOut(MotionDuration.Quick))
-            },
-            label = "favorite_button_icon",
-        ) { favorite ->
-            Icon(
-                painter = painterResource(
-                    id = if (favorite) R.drawable.ic_lucide_star_filled else R.drawable.ic_lucide_star,
-                ),
-                contentDescription = songFavoriteAccessibilityLabel(favorite, LocalAppLanguage.current),
-                tint = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        FavoriteIcon(isFavorite, tint, inline = false)
     }
 }
 
@@ -3869,7 +3867,7 @@ internal fun InlineFavoriteSongButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
-    val motionSpecs = rememberMotionSpecs()
+    val label = songFavoriteAccessibilityLabel(isFavorite, LocalAppLanguage.current)
     Box(
         modifier = Modifier
             .size(inlineMediaActionSize())
@@ -3877,31 +3875,42 @@ internal fun InlineFavoriteSongButton(
                 interactionSource = interactionSource,
                 label = "inline_favorite_bump",
             )
+            .semantics {
+                contentDescription = label
+                toggleableState = ToggleableState(isFavorite)
+            }
             .clickable(
+                role = Role.Button,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedContent(
-            targetState = isFavorite,
-            transitionSpec = {
-                (fadeIn(motionSpecs.fadeIn(MotionDuration.Standard)) +
-                    scaleIn(motionSpecs.refinedEnter(MotionDuration.Standard), initialScale = 0.94f)) togetherWith
-                    fadeOut(motionSpecs.fadeOut(MotionDuration.Quick))
-            },
-            label = "inline_favorite_icon",
-        ) { favorite ->
-            Icon(
-                painter = painterResource(
-                    id = if (favorite) R.drawable.ic_lucide_star_filled else R.drawable.ic_lucide_star,
-                ),
-                contentDescription = songFavoriteAccessibilityLabel(favorite, LocalAppLanguage.current),
-                tint = tint.copy(alpha = if (favorite) 1f else 0.82f),
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        FavoriteIcon(isFavorite, tint, inline = true)
+    }
+}
+
+@Composable
+private fun FavoriteIcon(isFavorite: Boolean, tint: Color, inline: Boolean) {
+    val motionSpecs = rememberMotionSpecs()
+    AnimatedContent(
+        targetState = isFavorite,
+        transitionSpec = {
+            (fadeIn(motionSpecs.fadeIn(MotionDuration.Standard)) +
+                scaleIn(motionSpecs.refinedEnter(MotionDuration.Standard), initialScale = 0.94f)) togetherWith
+                fadeOut(motionSpecs.fadeOut(MotionDuration.Quick))
+        },
+        label = "favorite_button_icon",
+    ) { favorite ->
+        Icon(
+            painter = painterResource(
+                id = if (favorite) R.drawable.ic_lucide_star_filled else R.drawable.ic_lucide_star,
+            ),
+            contentDescription = null,
+            tint = if (inline) tint.copy(alpha = if (favorite) 1f else 0.82f) else tint,
+            modifier = Modifier.size(if (inline) 18.dp else 20.dp),
+        )
     }
 }
 
@@ -5526,9 +5535,9 @@ private fun LyricsReadyContent(
             Text(
                 text = line.text,
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = if (isActive) 26.sp else 22.sp,
+                    fontSize = elovaireScaledSp(if (isActive) 26f else 22f),
                     fontWeight = FontWeight.Medium,
-                    lineHeight = if (isActive) 34.sp else 29.sp,
+                    lineHeight = elovaireScaledSp(if (isActive) 34f else 29f),
                 ),
                 color = contentColor,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,

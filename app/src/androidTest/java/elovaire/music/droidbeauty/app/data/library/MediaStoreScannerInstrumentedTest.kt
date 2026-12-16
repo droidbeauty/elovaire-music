@@ -9,6 +9,12 @@ import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.BuildConfig
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
+import elovaire.music.droidbeauty.app.core.backend.NoOpBackendResourceTracker
+import elovaire.music.droidbeauty.app.data.audio.AudioFormatDetector
+import java.io.Closeable
+
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -23,6 +29,53 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MediaStoreScannerInstrumentedTest {
+    @Test
+    fun missingDurationPreservesMetadataAndReleasesRetrieversAcrossRevisions() = runBlocking {
+        val uri = insertWav("elovaire-scan-${System.nanoTime()}.wav")
+        val row = MediaStoreAudioQuery.query(resolver, TEST_RELATIVE_ROOTS).cursor.use { cursor ->
+            val mapper = MediaStoreAudioRowMapper(context, cursor)
+            generateSequence { if (cursor.moveToNext()) mapper.row(cursor) else null }
+                .first { it.id == ContentUris.parseId(uri) }
+        }.copy(filePath = null)
+        var opens = 0
+        var live = 0
+        var peak = 0
+        val tracker = object : BackendResourceTracker by NoOpBackendResourceTracker {
+            override fun acquire(kind: BackendResourceKind): Closeable {
+                if (kind != BackendResourceKind.ActiveRetriever) return Closeable {}
+                opens++
+                live++
+                peak = maxOf(peak, live)
+                return Closeable { live-- }
+            }
+        }
+        val processor = MediaStoreRowProcessor(
+            context, ScannerMetadataCache(), AudioFormatDetector(context),
+            LocalAudioMetadataReader(context, resourceTracker = tracker),
+            LibraryAudioFileFilter(selectedRelativeRoots = TEST_RELATIVE_ROOTS, libraryRootPaths = emptySet()),
+            enrichMetadata = true, decisionMap = ScannerDebugLogger.ScannerDecisionMap(false),
+        )
+        suspend fun process(source: MediaStoreAudioRow): MediaStoreProcessedSong? {
+            opens = 0
+            val result = processor.process(source)
+            assertEquals(0, live)
+            return result
+        }
+        val missing = row.copy(durationMs = 0)
+        val first = requireNotNull(process(missing))
+        val coldOpens = opens
+        assertTrue(first.song.durationMs > 0)
+        assertEquals(first, process(missing))
+        assertEquals(1, opens)
+        assertEquals(first, process(row.copy(durationMs = first.song.durationMs)))
+        assertEquals(0, opens)
+        val changed = missing.copy(dateModifiedSeconds = (row.dateModifiedSeconds ?: 0L) + 1)
+        assertEquals(first.identityKey, requireNotNull(process(changed)).identityKey)
+        assertEquals(coldOpens, opens)
+        android.util.Log.i("ScanFixture", "indexedMs=${row.durationMs} missingOpens=$coldOpens peak=$peak")
+        assertEquals(1, peak)
+    }
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val resolver: ContentResolver = context.contentResolver
     private val insertedUris = mutableListOf<Uri>()

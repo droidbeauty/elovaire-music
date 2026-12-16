@@ -5,6 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.data.library.db.UserPlaylistEntity
+import elovaire.music.droidbeauty.app.data.library.db.UserDataDao
+
 import elovaire.music.droidbeauty.app.data.library.db.UserSmartPlaylistEntity
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.library.db.FavoriteSongEntity
@@ -32,6 +34,53 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RoomUserDataStoreTest {
+    @Test
+    fun failedInitialReadRestoresAllOrderedReferencesAndSurvivesReopening() = runBlocking {
+        val playlist = Playlist(37L, "Repeated", listOf(11L, 9L, 11L, 404L))
+        assertTrue(preferences.edit().putString("playlists", serializePlaylists(listOf(playlist))).commit())
+        suspend fun readAndClose(store: RoomUserDataStore): UserDataSnapshot = try {
+            withTimeout(10_000) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
+            store.userDataSnapshot.value
+        } finally {
+            store.release().await()
+        }
+        val dao = database.userDataDao()
+        val migrated = readAndClose(RoomUserDataStore(context, dao, FixedClock))
+        assertEquals(listOf(playlist), migrated.playlists)
+        val expected = migrated.copy(
+            favoriteSongIds = listOf(9L, 11L),
+            songPlayCounts = mapOf(11L to 3, 9L to 3),
+            albumPlayCounts = mapOf(5L to 6),
+            recentSongIds = listOf(11L, 9L),
+            recentAlbumIds = listOf(5L),
+            lastPlayedCollectionKind = PlaybackCollectionKind.Playlist,
+            lastPlayedCollectionId = playlist.id,
+        )
+        val file = context.filesDir.resolve("recovery-${java.util.UUID.randomUUID()}.json")
+        try {
+            val recovery = UserDataRecoverySnapshot(context, FixedClock, file.name)
+            recovery.write(expected)
+            var failRead = true
+            val interrupted = object : UserDataDao by dao {
+                override suspend fun playlistEntries(): List<UserPlaylistEntryEntity> {
+                    if (failRead) {
+                        failRead = false
+                        throw android.database.SQLException("Interrupted read")
+                    }
+                    return dao.playlistEntries()
+                }
+            }
+            val recovered = RoomUserDataStore(context, interrupted, FixedClock, recoverySnapshot = recovery)
+            assertEquals(expected, readAndClose(recovered))
+            assertEquals(playlist.songIds, dao.songIdsForPlaylist(playlist.id))
+            database.close()
+            database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
+            assertEquals(expected, readAndClose(RoomUserDataStore(context, database.userDataDao(), FixedClock)))
+        } finally {
+            file.delete()
+        }
+    }
+
     private val databaseName = "playlist_reliability_test.db"
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val preferences = context.getSharedPreferences(PreferenceStorage.PREFERENCE_FILE_NAME, 0)

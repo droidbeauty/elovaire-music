@@ -1,6 +1,13 @@
 package elovaire.music.droidbeauty.app.data.lyrics
 
 import android.content.ContextWrapper
+import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import elovaire.music.droidbeauty.app.domain.model.Song
+
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
@@ -14,6 +21,51 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LyricsCachePersistenceInstrumentedTest {
+    @Test
+    fun embeddedLyricsReadOnePipePerRevisionAtTheSameUri() = withCache { context, cacheFile ->
+        var opens = 0
+        var bytes = byteArrayOf()
+        val provider = object : ContentProvider() {
+            override fun onCreate() = true
+            override fun getType(uri: Uri) = "audio/*"
+            override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+                selectionArgs: Array<out String>?, sortOrder: String?) = null
+            override fun insert(uri: Uri, values: ContentValues?) = null
+            override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+            override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+            override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+                opens++
+                val (read, write) = ParcelFileDescriptor.createPipe()
+                ParcelFileDescriptor.AutoCloseOutputStream(write).use { it.write(bytes) }
+                return read
+            }
+        }
+        val isolated = object : ContextWrapper(context) {
+            private val resolver = ContentResolver.wrap(provider)
+            override fun getApplicationContext() = this
+            override fun getContentResolver() = resolver
+            override fun getCacheDir() = filesDir
+        }
+        val track = Song(
+            id = 1, title = "Pipe", isExplicit = false, artist = "Fixture", album = "Album",
+            releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null, fileName = "pipe.mp3",
+            albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
+            uri = Uri.parse("content://fixture/pipe"), artUri = null,
+        )
+        val resolver = LocalLyricsResolver(isolated)
+        val frame = byteArrayOf(3) + "eng".toByteArray() + byteArrayOf(0) + "First".toByteArray()
+        val tag = "USLT".toByteArray() + byteArrayOf(0, 0, 0, frame.size.toByte(), 0, 0) + frame
+        bytes = "ID3".toByteArray() + byteArrayOf(3, 0, 0, 0, 0, 0, tag.size.toByte()) + tag
+        fun lyrics() = runBlocking { resolver.resolve(track)?.payload?.lines?.single()?.text }
+        assertEquals("First", lyrics())
+        val comment = "LYRICS=Second".toByteArray()
+        val block = byteArrayOf(0, 0, 0, 0, 1, 0, 0, 0, comment.size.toByte(), 0, 0, 0) + comment
+        bytes = "fLaC".toByteArray() + byteArrayOf(0x84.toByte(), 0, 0, block.size.toByte()) + block
+        assertEquals("Second", lyrics())
+        assertTrue(cacheFile.parentFile!!.listFiles()!!.isEmpty())
+        assertEquals(2, opens)
+    }
+
     private inline fun withCache(block: (android.content.Context, File) -> Unit) {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = File(target.cacheDir, "lyrics-compat-${UUID.randomUUID()}")

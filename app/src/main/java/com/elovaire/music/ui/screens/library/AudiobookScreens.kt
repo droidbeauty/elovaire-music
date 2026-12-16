@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.theme.primaryText
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import androidx.activity.compose.BackHandler
@@ -63,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -212,7 +212,7 @@ private fun AudiobookMiniCard(
             )
         }
         when {
-            isCurrentlyPlaying -> Text(copy.listening, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            isCurrentlyPlaying -> Text(copy.listening, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primaryText)
             resolvedProgress.completed -> Text(copy.completed, style = MaterialTheme.typography.labelSmall, color = readableSecondaryTextColor())
             resolvedProgress.progressFraction > 0f -> {
                 LinearProgressIndicator(
@@ -1077,8 +1077,8 @@ internal fun AudiobookDetailScreen(
                             }
                         },
                         fontFamily = FontFamily.Serif,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        fontSize = elovaireScaledSp(14f),
+                        lineHeight = elovaireScaledSp(20f),
                         color = readableSecondaryTextColor(),
                     )
                     if (descriptionPreview.hasMore) {
@@ -1396,8 +1396,8 @@ private fun AudiobookDescriptionDialog(
                                 .ensureSingleItemRubberBand(scrollState)
                                 .verticalScroll(scrollState, overscrollEffect = null),
                             fontFamily = FontFamily.Serif,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
+                            fontSize = elovaireScaledSp(14f),
+                            lineHeight = elovaireScaledSp(20f),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }

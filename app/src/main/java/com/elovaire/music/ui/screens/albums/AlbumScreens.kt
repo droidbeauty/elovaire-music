@@ -625,7 +625,8 @@ internal fun AlbumScreen(
                                 cornerRadius = ElovaireRadii.artwork,
                             )
                         }
-                        FavoriteSongButton(
+                        FavoriteButton(
+                            albumTitle = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                             isFavorite = isAlbumFavorite,
                             tint = albumFavoriteTint,
                             backgroundColor = albumFavoriteBackground,

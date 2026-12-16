@@ -28,6 +28,84 @@ import kotlin.coroutines.CoroutineContext
 @RunWith(AndroidJUnit4::class)
 class PlaybackQueueRemovalInstrumentedTest {
     @Test
+    fun lateMetadataCannotReplaceAManuallySelectedQueue() = runBlocking {
+        val pending = LinkedBlockingQueue<Runnable>()
+        val barrier = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) { pending.add(block) }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val player = withContext(Dispatchers.Main) { ExoPlayer.Builder(context).build() }
+        val a = song(1L)
+        val old = listOf(a, song(2L), a, song(3L))
+        val replacement = listOf(song(4L), song(5L))
+        val runtime = QueueRuntime(player, PlaybackUiState())
+        val controller = PlaybackQueueController(runtime, PlaybackQueueMetadataRefresher(), defaultDispatcher = barrier)
+        try {
+            for (authoritative in listOf(false, true).shuffled(kotlin.random.Random(16122026))) {
+                var current = true
+                withContext(Dispatchers.Main) {
+                    player.setMediaItems(old.map { it.toPlaybackMediaItem() }, 2, 375L)
+                    controller.stageExternalQueue(old, 2, "Old", 42L, 80L)
+                }
+                val refresh = async(Dispatchers.Main) {
+                    controller.refreshQueuedLibraryMetadataIfNeeded(listOf(a.copy(title = "Stale")), authoritative) { current }
+                }
+                val work = checkNotNull(pending.poll(5, TimeUnit.SECONDS))
+                try {
+                    withContext(Dispatchers.Main) {
+                        current = false
+                        player.setMediaItems(replacement.map { it.toPlaybackMediaItem() }, 1, 150L)
+                        controller.stageExternalQueue(replacement, 1, "New", 43L, 80L)
+                    }
+                } finally {
+                    work.run()
+                }
+                refresh.await()
+                withContext(Dispatchers.Main) {
+                    assertEquals(replacement, runtime.state.queue)
+                    assertEquals(43L, runtime.state.sourcePlaylistId)
+                    assertEquals(1, player.currentMediaItemIndex)
+                    assertEquals(150L, player.currentPosition)
+                    assertFalse(player.playWhenReady)
+                }
+            }
+        } finally {
+            withContext(Dispatchers.Main) { player.release() }
+        }
+    }
+
+    @Test
+    fun partialThenAuthoritativeRefreshPreservesPausedSecondOccurrence() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val a = song(1L)
+        val b = song(2L)
+        val c = song(3L)
+        val updated = a.copy(title = "Revised")
+        val queue = listOf(a, b, a, c)
+        withContext(Dispatchers.Main) {
+            val player = ExoPlayer.Builder(instrumentation.targetContext).build()
+            try {
+                player.setMediaItems(queue.map { it.toPlaybackMediaItem() }, 2, 375L)
+                val runtime = QueueRuntime(player, PlaybackUiState())
+                val controller = PlaybackQueueController(runtime, PlaybackQueueMetadataRefresher())
+                controller.stageExternalQueue(queue, 2, "Fixture", 42L, 80L)
+                controller.refreshQueuedLibraryMetadataIfNeeded(listOf(updated, c))
+                assertEquals(listOf(updated, b, updated, c), runtime.state.queue)
+                assertEquals(2, player.currentMediaItemIndex)
+                controller.refreshQueuedLibraryMetadataIfNeeded(listOf(updated, c), authoritative = true)
+                assertEquals(listOf(updated, updated, c), runtime.state.queue)
+                assertEquals(1, runtime.state.currentIndex)
+                assertEquals(1, player.currentMediaItemIndex)
+                assertEquals(375L, player.currentPosition)
+                assertFalse(player.playWhenReady)
+                assertEquals(42L, runtime.state.sourcePlaylistId)
+            } finally {
+                player.release()
+            }
+        }
+    }
+
+    @Test
     fun queueStartsAtTheSelectedRepeatedOccurrence() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {

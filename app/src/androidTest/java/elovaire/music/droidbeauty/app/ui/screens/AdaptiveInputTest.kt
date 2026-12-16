@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -48,6 +51,30 @@ import org.junit.Test
 
 class AdaptiveInputTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun favoriteActionNamesTheAlbumAndTracksItsStateThroughReversal() {
+        val favorite = androidx.compose.runtime.mutableStateOf(false)
+        var calls = 0
+        rule.setContent {
+            FavoriteButton(favorite.value, Color.White, albumTitle = "Sky") {
+                calls++
+                favorite.value = !favorite.value
+            }
+        }
+        val action = rule.onNodeWithContentDescription("Sky")
+        rule.mainClock.autoAdvance = false
+        try {
+            action.assertIsOff().performClick()
+            rule.mainClock.advanceTimeBy(32)
+            action.assertIsOn().performClick()
+            rule.mainClock.advanceTimeBy(32)
+            action.assertIsOff()
+            assertEquals(2, calls)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
 
     @Test
     fun wideSongRowOffersSeparateFavoriteAndMenuTargets() {

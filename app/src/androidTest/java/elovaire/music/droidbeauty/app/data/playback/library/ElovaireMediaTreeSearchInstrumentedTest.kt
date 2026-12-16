@@ -34,6 +34,52 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ElovaireMediaTreeSearchInstrumentedTest {
     @Test
+    fun fullAndPagedChildrenUseOneSnapshotAndKeepBucketAndPlaylistOrder() {
+        for (size in listOf(0, 99, 100, 101)) {
+            val songs = (1L..size.toLong()).map { song(it, "Track ${it.toString().padStart(3, '0')}", "Artist") }
+            val source = FakeLibraryReader(songs)
+            var snapshots = 0
+            val library = object : LibraryReader by source {
+                override val contentState: StateFlow<LibraryContentState>
+                    get() {
+                        snapshots++
+                        return source.contentState
+                    }
+            }
+            val playlist = Playlist(9L, "Repeats", listOf(2L, 1L, 999L, 2L))
+            val tree = ElovaireMediaTree(library, FakeUserDataReader(UserDataSnapshot(playlists = listOf(playlist))))
+            val nodes = mutableListOf(ElovaireMediaId.Songs, ElovaireMediaId.Playlist(9L), ElovaireMediaId.Root)
+            val rows = tree.childrenOf(ElovaireMediaId.Songs)
+            if (size > 100) {
+                val bucket = ElovaireMediaIds.parse(rows.single().mediaId) as ElovaireMediaId.Bucket
+                assertEquals(size, tree.childrenOf(bucket).size)
+                nodes.add(0, bucket)
+            } else {
+                assertEquals(size, rows.size)
+            }
+            for (id in nodes) {
+                val full = tree.childrenOf(id)
+                if (size > 0 && id is ElovaireMediaId.Playlist) {
+                    assertEquals(listOf("Track 002", "Track 001", "Track 002"), full.map { it.mediaMetadata.title.toString() })
+                }
+                for (width in listOf(1, 17, 100)) {
+                    val pages = (0..full.size / width).flatMap { tree.childrenOfPage(id, it, width) }
+                    assertEquals(full.map { it.mediaId }, pages.map { it.mediaId })
+                    assertEquals(full.map { it.mediaMetadata }, pages.map { it.mediaMetadata })
+                }
+                assertTrue(tree.childrenOfPage(id, Int.MAX_VALUE, Int.MAX_VALUE).isEmpty())
+            }
+            source.scanState.value = source.scanState.value.copy(permissionGranted = false)
+            assertTrue(tree.childrenOfPage(ElovaireMediaId.Songs, 0, 1).isEmpty())
+            assertEquals(tree.rootChildren().single().mediaId, tree.childrenOfPage(ElovaireMediaId.Root, 0, 1).single().mediaId)
+            source.scanState.value = source.scanState.value.copy(permissionGranted = true)
+            snapshots = 0
+            tree.childrenOfPage(ElovaireMediaId.Root, 0, 1)
+            assertEquals(1, snapshots)
+        }
+    }
+
+    @Test
     fun playbackQueueLocalizesUnknownArtistAndGenreLabels() {
         val track = song(1L, "Track", "Unknown Artist").copy(genre = "Unknown Genre")
         val tree = ElovaireMediaTree(

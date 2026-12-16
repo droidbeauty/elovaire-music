@@ -13,6 +13,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -41,6 +44,28 @@ import org.junit.Test
 
 class AdaptiveSettingsTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun narrowActionKeepsBothLabelsVisibleAndRespectsDisabledState() {
+        val enabled = mutableStateOf(false)
+        var calls = 0
+        rule.setContent {
+            val density = androidx.compose.ui.unit.Density(LocalDensity.current.density, fontScale = 2f)
+            CompositionLocalProvider(LocalDensity provides density, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ElovaireTheme(ThemeMode.Light, TextSizePreset.ExtraLarge) {
+                    SettingActionRow("Updates", "Latest version", "Check for updates",
+                        onAction = { calls++ }, modifier = Modifier.width(260.dp), enabled = enabled.value)
+                }
+            }
+        }
+        rule.onNodeWithText("Updates").assertIsDisplayed()
+        val subtitle = rule.onNodeWithText("Latest version").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val button = rule.onNodeWithText("Check for updates").assertIsDisplayed().assertIsNotEnabled()
+        assertTrue(button.getUnclippedBoundsInRoot().top >= subtitle.bottom)
+        rule.runOnIdle { enabled.value = true }
+        button.performClick()
+        rule.runOnIdle { assertTrue(calls == 1) }
+    }
 
     @Test
     fun switchingSoundPreferencesReplacesOnlyTheDetail() {

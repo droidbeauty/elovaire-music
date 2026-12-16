@@ -38,7 +38,7 @@ internal fun buildPlaylistRowModels(
     return playlists.map { playlist ->
         PlaylistRowModel(
             playlist = playlist,
-            previewSongs = buildPlaylistPreview(playlist.songIds, songsById).songs,
+            previewSongs = playlistArtworkPreviewSongs(playlist.songIds, songsById),
         )
     }
 }

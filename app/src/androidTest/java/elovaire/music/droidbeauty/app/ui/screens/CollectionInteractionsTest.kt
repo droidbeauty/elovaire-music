@@ -52,6 +52,38 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CollectionInteractionsTest {
+    @Test
+    fun gridStopsAtFourthAlbumWhilePickerAndDetailKeepAllOccurrences() {
+        val catalog = songs.associateBy(Song::id)
+        var reads = 0
+        val counted = object : Map<Long, Song> by catalog {
+            override fun get(key: Long): Song? {
+                reads++
+                return catalog[key]
+            }
+        }
+        val early = List(10_000) { it % 4 + 1L }
+        val late = listOf(0L, 3L, 3L, 2L, 0L, 1L, 4L)
+        for (ids in listOf(late.dropLast(1), late, early)) {
+            val playlist = Playlist(42L, "Ordered", ids)
+            val playable = ids.mapNotNull(catalog::get)
+            val artwork = playable.distinctBy(Song::albumId).take(4)
+            reads = 0
+            val row = buildPlaylistRowModels(listOf(playlist), counted).single()
+            val gridReads = reads
+            assertEquals(artwork, row.previewSongs)
+            reads = 0
+            val picker = buildPlaylistPickerRowModels(listOf(playlist), counted).single()
+            assertEquals(ids.size, reads)
+            assertEquals(artwork, picker.previewSongs)
+            assertEquals(playable.sumOf(Song::durationMs), picker.durationMs)
+            val detail = buildPlaylistDetailState(playlist, catalog)
+            assertEquals(playable, detail.songs)
+            assertEquals(ids.filterNot(catalog::containsKey), detail.missingSongIds)
+            assertEquals(if (ids === early) 4 else ids.size, gridReads)
+        }
+    }
+
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
     private val songs = (1L..60L).map { id ->
         Song(
@@ -108,6 +140,8 @@ class CollectionInteractionsTest {
                 onSetAlbumFavorite = { _, _ -> }, onDeleteAlbumFromDevice = { deletedIds = it.songs.map(Song::id) },
             )
         }
+        // The list can restore a previous visit when these scenarios share a process.
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         rule.onNodeWithText("Album 01").performTouchInput { longClick() }
         rule.onNodeWithText("Add to playlist").assertIsDisplayed()
         rule.onNodeWithText("Album 02").performClick()

@@ -1203,8 +1203,8 @@ internal fun AlbumCollectionContent(
     var showSortOptions by rememberSaveable { mutableStateOf(false) }
     var selectedAlbumIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
-    val listState = rememberElovaireLazyListState(title, "album_collection_list")
-    val gridState = rememberElovaireLazyGridState(title, "album_collection_grid")
+    val listState = rememberElovaireLazyListState("album_collection_list", title)
+    val gridState = rememberElovaireLazyGridState("album_collection_grid", title)
     val selectionHazeState = rememberHazeState()
     val selectionModeActive = selectedAlbumIds.isNotEmpty()
     val albumSortEntries = remember(albums) { albumCollectionSortEntries(albums) }
@@ -2573,7 +2573,7 @@ internal fun ArtistDetailScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val listState = rememberElovaireLazyListState(normalizedArtist, "artist_detail")
+        val listState = rememberElovaireLazyListState("artist_detail", normalizedArtist)
         val summaryScrollState = rememberScrollState()
         val density = LocalDensity.current
         val hinges = LocalRootWindowHinges.current

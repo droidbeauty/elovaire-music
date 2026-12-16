@@ -376,14 +376,10 @@ private fun String.isOwnerTrackedRoute(): Boolean {
 }
 
 internal fun clearTopLevelScrollPositionMemory(route: String) {
-    val prefixes = topLevelScrollCachePrefixes[route].orEmpty()
-    if (prefixes.isEmpty()) return
-    lazyListPositionCache.removeIf { cacheKey ->
-        prefixes.any { prefix -> cacheKey.contains(prefix) }
-    }
-    lazyGridPositionCache.removeIf { cacheKey ->
-        prefixes.any { prefix -> cacheKey.contains(prefix) }
-    }
+    val screens = topLevelScrollScreens[route] ?: return
+    fun belongsToTab(key: String) = key.substringBefore('|') in screens
+    lazyListPositionCache.removeIf(::belongsToTab)
+    lazyGridPositionCache.removeIf(::belongsToTab)
 }
 
 internal fun String?.isAlbumDetailRoute(): Boolean = this == "$ALBUM_ROUTE/{albumId}"

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
+import elovaire.music.droidbeauty.app.ui.theme.primaryText
 import elovaire.music.droidbeauty.app.ui.i18n.*
 
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
@@ -285,7 +286,7 @@ private fun AudiobookEditorTextField(
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
-            focusedLabelColor = colors.primary,
+            focusedLabelColor = colors.primaryText,
             unfocusedLabelColor = colors.onSurface.copy(alpha = 0.7f),
             cursorColor = colors.primary,
         ),

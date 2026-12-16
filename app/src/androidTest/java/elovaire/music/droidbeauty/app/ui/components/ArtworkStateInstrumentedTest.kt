@@ -208,6 +208,7 @@ class ArtworkStateInstrumentedTest {
     fun changingToASongWithoutArtworkClearsThePreviousCover() {
         val uri = Uri.parse("content://artwork/state-${System.nanoTime()}")
         val selectedUri = mutableStateOf<Uri?>(uri)
+        val staleFrame = java.util.concurrent.atomic.AtomicBoolean()
         val observed = AtomicReference<ImageBitmap?>()
         val observedAccent = AtomicReference<Color?>()
         val bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
@@ -216,15 +217,21 @@ class ArtworkStateInstrumentedTest {
         try {
             ArtworkBitmapCache.put(key.cacheKey, bitmap)
             composeRule.setContent {
-                val image = rememberArtworkBitmap(selectedUri.value, 96).value
-                val accent = rememberArtworkPaletteAccent(selectedUri.value, 96).value
-                SideEffect { observed.set(image); observedAccent.set(accent) }
+                val current = selectedUri.value
+                val image = rememberArtworkBitmap(current, 96).value
+                val accent = rememberArtworkPaletteAccent(current, 96).value
+                SideEffect {
+                    if (current == null && (image != null || accent != null)) staleFrame.set(true)
+                    observed.set(image)
+                    observedAccent.set(accent)
+                }
             }
             composeRule.waitUntil(5_000L) { observed.get() != null && observedAccent.get() != null }
 
             composeRule.runOnIdle { selectedUri.value = null }
             composeRule.waitForIdle()
 
+            org.junit.Assert.assertFalse("Stale artwork in first committed frame", staleFrame.get())
             assertNull("A song without artwork must not show the preceding song's cover", observed.get())
             assertNull("A song without artwork must not retain the preceding cover's accent", observedAccent.get())
         } finally {

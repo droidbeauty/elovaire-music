@@ -306,7 +306,7 @@ internal fun PlaylistDetailScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            val listState = rememberElovaireLazyListState(playlistState.id, "playlist_detail")
+            val listState = rememberElovaireLazyListState("playlist_detail", playlistState.id)
             val density = androidx.compose.ui.platform.LocalDensity.current
             val summaryScrollState = rememberScrollState()
             val hinges = LocalRootWindowHinges.current

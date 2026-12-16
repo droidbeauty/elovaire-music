@@ -6,6 +6,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import elovaire.music.droidbeauty.app.data.playback.readNetworkPlayback
+import androidx.media3.common.C
+import elovaire.music.droidbeauty.app.data.playback.networkRetryDelay
+
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,6 +18,69 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NetworkReadPolicyInstrumentedTest {
+    @Test
+    fun earlyEndAndThrottledReopenRespectTheSameDelayLimitAsMedia3() {
+        val revision = NetworkWebDavRevision("v1", 8L)
+        for (header in listOf("5", "6", "invalid")) {
+            val delays = mutableListOf<Long>()
+            val offsets = mutableListOf<Long>()
+            val throttled = WebDavHttpException(503, header)
+            val initial = NetworkReadHandle(byteArrayOf(3, 4).inputStream(), 6L, revision) {}
+            var closed = 0
+            NetworkRecoveringInputStream(
+                initial, start = 2L, revision, isCurrent = { true },
+                reopen = { offset, remaining, version ->
+                    offsets += offset
+                    assertEquals(4L, remaining)
+                    assertEquals(revision, version)
+                    if (offsets.size == 1) throw throttled
+                    NetworkReadHandle(byteArrayOf(5, 6, 7, 8).inputStream(), remaining, version) { closed++ }
+                },
+                delay = { delays += it },
+            ).use { stream ->
+                val mediaDelay = networkRetryDelay(IOException(throttled), 1, 100, 0)
+                if (header == "5") {
+                    assertEquals(5_000L, mediaDelay)
+                    assertArrayEquals(byteArrayOf(3, 4, 5, 6, 7, 8), stream.readBytes())
+                    assertEquals(listOf(4L, 4L), offsets)
+                    assertEquals(mediaDelay, delays.last())
+                } else {
+                    assertEquals(C.TIME_UNSET, mediaDelay)
+                    assertEquals(throttled, assertThrows(WebDavHttpException::class.java) { stream.readBytes() })
+                    assertEquals(listOf(4L), offsets)
+                }
+                assertEquals(offsets.size, delays.size)
+                assertEquals(C.TIME_UNSET, networkRetryDelay(throttled, 3, 100, 0))
+            }
+            assertEquals(if (header == "5") 1 else 0, closed)
+        }
+    }
+
+    @Test
+    fun invalidatedBackoffCannotReopenAndChangedRevisionCannotSupplyBytes() {
+        val revision = NetworkWebDavRevision("v1", 2L)
+        for (invalidate in listOf(true, false)) {
+            var current = true
+            var opened = 0
+            var closed = 0
+            NetworkRecoveringInputStream(
+                NetworkReadHandle(byteArrayOf(1).inputStream(), 2L, revision) {},
+                0L, revision, { current },
+                reopen = { offset, remaining, version ->
+                    opened++
+                    assertEquals(1L, offset)
+                    NetworkReadHandle(byteArrayOf(9).inputStream(), remaining, version.copy(etag = "v2")) { closed++ }
+                },
+                delay = { current = !invalidate },
+            ).use { stream ->
+                assertEquals(1, stream.read())
+                assertThrows(IOException::class.java) { stream.read() }
+            }
+            assertEquals(if (invalidate) 0 else 1, opened)
+            assertEquals(opened, closed)
+        }
+    }
+
     @Test
     fun incompletePartialResponseCannotMasqueradeAsACompleteTrack() {
         val source = NetworkLibrarySource("id", "NAS", NetworkLibraryProtocol.WebDav,

@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +72,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -564,21 +568,7 @@ private fun LanguagePickerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-        ) {
-            Text(
-                text = copy.language,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = copy.currentlyUsed,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-        }
+        SettingLabels(copy.language, copy.currentlyUsed, Modifier.weight(1f))
         Box {
             val interactionSource = remember { MutableInteractionSource() }
             Surface(
@@ -1066,6 +1056,22 @@ private fun TextSizeStepper(
 
 
 @Composable
+internal fun SettingLabels(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (subtitle.isNotBlank()) Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        )
+    }
+}
+
+@Composable
 internal fun SettingToggleRow(
     title: String,
     subtitle: String,
@@ -1080,21 +1086,7 @@ internal fun SettingToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.weight(1f).alpha(contentAlpha),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-        }
+        SettingLabels(title, subtitle, Modifier.weight(1f).alpha(contentAlpha))
         Spacer(modifier = Modifier.width(18.dp))
         SettingsToggle(
             checked = enabled,
@@ -1115,27 +1107,16 @@ internal fun SettingActionRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Row(
+    // Keep a readable label column. A long action wraps as a unit at the logical end.
+    val labelSize = MaterialTheme.typography.bodyLarge.fontSize
+    val minLabelWidth = with(LocalDensity.current) { labelSize.toDp() * 12 }
+    FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-        }
-        Spacer(modifier = Modifier.width(18.dp))
+        SettingLabels(title, subtitle, Modifier.weight(1f).widthIn(min = minLabelWidth))
         SettingActionButton(actionLabel, onAction, enabled, actionIconResId)
     }
 }
@@ -1162,11 +1143,12 @@ internal fun SettingActionButton(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(ElovaireRadii.pill))
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        enabled = enabled,
-                        onClick = onAction,
+                .clickable(
+                    role = Role.Button,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onAction,
                 )
                 .padding(horizontal = 16.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1322,7 +1304,7 @@ private fun SettingsToggle(
     )
     Surface(
         modifier = Modifier
-            .elovaireClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch) { onCheckedChange(!checked) }
+            .elovaireClickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
             .semantics {
                 toggleableState = androidx.compose.ui.state.ToggleableState(checked)
                 contentDescription = label

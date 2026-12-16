@@ -36,6 +36,10 @@ class CrossfadePreparationInstrumentedTest {
     fun cancellationWhileQueueIsBeingBuiltDoesNotCreateAPlayer() = verifyPreparation(cancel = true)
 
     @Test
+    fun disablingAfterSilenceReanalysisRetiresBothPendingPreparations() =
+        verifyPreparation(cancel = true, changeDuration = true)
+
+    @Test
     fun languageChangeWhileQueueIsBeingBuiltUsesTheLatestLanguage() = verifyPreparation(cancel = false)
 
     @Test
@@ -114,11 +118,14 @@ class CrossfadePreparationInstrumentedTest {
             }
             assertTrue(entered.await(10, TimeUnit.SECONDS))
             instrumentation.runOnMainSync {
+                if (changeDuration) {
+                    controller.updateSettings(primary, 5_000L, CrossfadeSilencePolicy.BASE_LEVEL_DB)
+                    if (cancel) controller.updateSettings(primary, 5_000L, -70f)
+                }
                 when {
                     cancel -> controller.cancel()
-                    changeDuration -> controller.updateSettings(primary, 5_000L, CrossfadeSilencePolicy.BASE_LEVEL_DB)
                     failLanguage -> languageUnavailable.set(true)
-                    largeQueue -> Unit
+                    largeQueue || changeDuration -> Unit
                     else -> language.set(AppLanguage.Polish)
                 }
             }
