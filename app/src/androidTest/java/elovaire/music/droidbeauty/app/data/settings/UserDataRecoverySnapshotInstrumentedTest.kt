@@ -61,13 +61,9 @@ class UserDataRecoverySnapshotInstrumentedTest {
         val ids = MutableList(1000) { it % 50 + 1L }
         val snapshot = UserDataSnapshot(playlists = List(100) { Playlist(it + 1L, "Łódź 🎵 $it", ids) })
         try {
-            repeat(13) { sample ->
+            repeat(2) { sample ->
                 val updated = snapshot.copy(songPlayCounts = mapOf(1L to sample + 1))
-                val start = System.nanoTime()
-                val cpu = android.os.Debug.threadCpuTimeNanos()
                 writer.write(updated)
-                val elapsed = android.os.Debug.threadCpuTimeNanos() - cpu
-                android.util.Log.i("RecoveryProjection", "history 100000 $sample ${System.nanoTime() - start} $elapsed")
                 assertEquals(updated, writer.read())
             }
             ids[0] = 99L

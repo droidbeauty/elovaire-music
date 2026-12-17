@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens.settings
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -8,18 +7,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -33,7 +29,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.core.ServerSettingsActions
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
@@ -123,7 +118,6 @@ class ServerSettingsScreenInstrumentedTest {
             }
         }
         rule.onNodeWithText("Server settings").assertIsDisplayed()
-        saveScreenshot("server-settings-en.png")
         rule.onNodeWithContentDescription("Playback cache").performClick()
         assertEquals(false, actions.cacheEnabled.value)
         rule.onNodeWithContentDescription("Cache size").performSemanticsAction(SemanticsActions.SetProgress) { it(4_096f) }
@@ -211,7 +205,6 @@ class ServerSettingsScreenInstrumentedTest {
         assertTrue(titleLayouts.isNotEmpty())
         assertFalse("The title is vertically clipped", titleLayouts.last().didOverflowHeight)
         rule.onNode(hasText("Wyczyść pamięć podręczną") and hasClickAction()).performScrollTo().assertIsDisplayed()
-        saveScreenshot("server-settings-pl-large.png")
     }
 
     @Test
@@ -253,7 +246,6 @@ class ServerSettingsScreenInstrumentedTest {
         rule.onNodeWithContentDescription(copy.size).performTouchInput { click(Offset(center.x * 1.99f, center.y)) }
         assertEquals(256, actions.cacheSizeMiB.value)
         rule.onNode(hasText(copy.clear) and hasClickAction()).performScrollTo().assertIsDisplayed()
-        saveScreenshot("server-settings-rtl.png")
     }
 
     @Test
@@ -277,7 +269,6 @@ class ServerSettingsScreenInstrumentedTest {
         assertTrue(layouts.isNotEmpty())
         assertFalse(layouts.last().isLineEllipsized(0))
         assertFalse(layouts.last().didOverflowHeight)
-        saveScreenshot("server-settings-rtl-shared.png")
         rule.onNodeWithContentDescription(navigationAccessibilityCopy(language).back).performClick()
         assertTrue(wentBack)
     }
@@ -288,14 +279,6 @@ class ServerSettingsScreenInstrumentedTest {
             val copy = serverSettingsCopy(language)
             assertTrue(listOf(copy.title, copy.cache, copy.cacheDescription, copy.size, copy.used,
                 copy.clear, copy.clearDescription, copy.unavailable, copy.clearing).all(String::isNotBlank))
-        }
-    }
-
-    private fun saveScreenshot(name: String) {
-        val directory = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
-        val image = rule.onRoot().captureToImage().asAndroidBitmap()
-        directory.resolve(name).outputStream().use { output ->
-            assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, output))
         }
     }
 

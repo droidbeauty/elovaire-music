@@ -1156,6 +1156,33 @@ private fun SettingsToggle(
 }
 
 @Composable
+private fun StackedThemePicker(
+    options: List<ThemeMode>,
+    labels: List<String>,
+    selectedMode: ThemeMode,
+    onModeSelected: (ThemeMode) -> Unit,
+) {
+    val labelStyle = MaterialTheme.typography.labelLarge
+    Column {
+        options.forEachIndexed { index, option ->
+            val selected = selectedMode == option
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(ElovaireRadii.tile))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.11f else 0f))
+                    .semantics { this.selected = selected }
+                    .elovaireClickable(role = Role.RadioButton) { onModeSelected(option) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(labels[index], Modifier.weight(1f), style = labelStyle)
+                if (selected) Icon(painterResource(R.drawable.ic_lucide_check), null, Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ThemeModeSegmentedPicker(
     selectedMode: ThemeMode,
     onModeSelected: (ThemeMode) -> Unit,
@@ -1164,7 +1191,7 @@ internal fun ThemeModeSegmentedPicker(
     val motionSpecs = rememberMotionSpecs()
     val language = LocalAppLanguage.current
     val common = remember(language) { commonUiCopy(language) }
-    val options = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
+    val options = ThemeMode.entries
     val labels = listOf(common.system, common.light, common.dark)
     val labelStyle = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
@@ -1185,23 +1212,7 @@ internal fun ThemeModeSegmentedPicker(
         val labelWidth = with(density) { longest.toDp() }
         val showIcons = segmentWidth >= labelWidth + 32.dp
         if (segmentWidth < labelWidth + 8.dp) {
-            Column {
-                options.forEachIndexed { index, option ->
-                    val selected = selectedMode == option
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(ElovaireRadii.tile))
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.11f else 0f))
-                            .semantics { this.selected = selected }
-                            .elovaireClickable(role = Role.RadioButton) { onModeSelected(option) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(labels[index], Modifier.weight(1f), style = labelStyle)
-                        if (selected) Icon(painterResource(R.drawable.ic_lucide_check), null, Modifier.size(16.dp))
-                    }
-                }
-            }
+            StackedThemePicker(options, labels, selectedMode, onModeSelected)
             return@BoxWithConstraints
         }
         val segmentHeight = maxOf(40.dp, with(density) { labelStyle.lineHeight.toDp() } + 12.dp)

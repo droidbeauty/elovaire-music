@@ -76,8 +76,6 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
     val folders = remember(language) { libraryFoldersCopy(language) }
     val enabled by actions.cacheEnabled.collectAsStateWithLifecycle()
     val sizeMiB by actions.cacheSizeMiB.collectAsStateWithLifecycle()
-    val sizes = NetworkPlaybackCacheSizePolicy.sliderValues
-    val selectedSizeIndex = remember(sizeMiB) { NetworkPlaybackCacheSizePolicy.sliderIndex(sizeMiB) }
     val listState = rememberElovaireLazyListState("server_settings")
     val context = LocalContext.current
     val navigationInset = navigationBarInsetDp()
@@ -102,27 +100,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                     SettingToggleRow(copy.cache, copy.cacheDescription, enabled, actions::setCacheEnabled,
                         modifier = Modifier.fillMaxWidth())
                     DividerLine()
-                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val formattedSize = remember(sizeMiB, language) { formatNetworkPlaybackCacheSize(sizeMiB, language) }
-                        Text(copy.size, style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface)
-                        Text(formattedSize, style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        SteppedSlider(selectedIndex = selectedSizeIndex, stepCount = sizes.size,
-                            onSelectedIndexChanged = { actions.setCacheSizeMiB(sizes[it]) },
-                            modifier = Modifier.semantics {
-                                contentDescription = copy.size
-                                stateDescription = formattedSize
-                                progressBarRangeInfo = ProgressBarRangeInfo(sizes[selectedSizeIndex].toFloat(),
-                                    sizes.first().toFloat()..sizes.last().toFloat(), sizes.size - 2)
-                                setProgress { value ->
-                                    if (!value.isFinite()) false else {
-                                        actions.setCacheSizeMiB(NetworkPlaybackCacheSizePolicy.normalize(value.roundToInt()))
-                                        true
-                                    }
-                                }
-                            })
-                    }
+                    CacheSizeSlider(copy.size, sizeMiB, actions::setCacheSizeMiB)
                 }
             }
             item {
@@ -171,6 +149,34 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CacheSizeSlider(label: String, sizeMiB: Int, onSizeChanged: (Int) -> Unit) {
+    val language = LocalAppLanguage.current
+    val sizes = NetworkPlaybackCacheSizePolicy.sliderValues
+    val selectedSizeIndex = remember(sizeMiB) { NetworkPlaybackCacheSizePolicy.sliderIndex(sizeMiB) }
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val formattedSize = remember(sizeMiB, language) { formatNetworkPlaybackCacheSize(sizeMiB, language) }
+        Text(label, style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface)
+        Text(formattedSize, style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SteppedSlider(selectedIndex = selectedSizeIndex, stepCount = sizes.size,
+            onSelectedIndexChanged = { onSizeChanged(sizes[it]) },
+            modifier = Modifier.semantics {
+                contentDescription = label
+                stateDescription = formattedSize
+                progressBarRangeInfo = ProgressBarRangeInfo(sizes[selectedSizeIndex].toFloat(),
+                    sizes.first().toFloat()..sizes.last().toFloat(), sizes.size - 2)
+                setProgress { value ->
+                    if (!value.isFinite()) false else {
+                        onSizeChanged(NetworkPlaybackCacheSizePolicy.normalize(value.roundToInt()))
+                        true
+                    }
+                }
+            })
     }
 }
 

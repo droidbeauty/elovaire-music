@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +14,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.data.update.AppUpdateUiState
 import elovaire.music.droidbeauty.app.data.update.UpdateController
 import elovaire.music.droidbeauty.app.domain.model.*
@@ -63,14 +61,6 @@ class KeepScreenAwakeSettingsTest {
         rule.onNodeWithText("The app ignores system screen timeout when enabled").assertIsDisplayed()
         rule.onNodeWithContentDescription("Always on").performClick()
         rule.runOnIdle { assertTrue(enabled) }
-        val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        try {
-            rule.activity.cacheDir.resolve("keep-screen-awake-settings.png").outputStream().use {
-                assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
-            }
-        } finally {
-            screenshot.recycle()
-        }
     }
 
     private class FakeUpdateController : UpdateController {

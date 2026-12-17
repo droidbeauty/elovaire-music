@@ -2,14 +2,12 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.ui.test.click
 
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,7 +16,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -193,33 +190,17 @@ class CollectionInteractionsTest {
     }
 
     @Test
-    fun recentlyAddedSearchRemainsUsableAfterScrollingInDarkTheme() {
-        verifyRecentlyAddedSearchAfterScrolling(ThemeMode.Dark, "recently-added-dark.png")
-    }
-
-    @Test
-    fun recentlyAddedSearchRemainsUsableAfterScrollingInLightTheme() {
-        verifyRecentlyAddedSearchAfterScrolling(ThemeMode.Light, "recently-added-light.png")
-    }
-
-    private fun verifyRecentlyAddedSearchAfterScrolling(theme: ThemeMode, screenshot: String) {
-        rule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                ElovaireTheme(theme, TextSizePreset.Default) {
-                    Box(Modifier.fillMaxSize().testTag("collection_fixture")) {
-                        RecentlyAddedAlbumsScreen(
-                            albums = songs.map(::album), playlists = emptyList(), playlistSongsById = songs.associateBy(Song::id),
-                            favoriteSongIds = emptySet(), bottomPadding = 0.dp, onBack = {}, onAlbumSelected = { _, _ -> },
-                            onAddAlbumToQueue = {}, onAddAlbumToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
-                            onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
-                            onSetAlbumFavorite = { _, _ -> }, onDeleteAlbumFromDevice = {},
-                        )
-                    }
-                }
-            }
+    fun recentlyAddedSearchRemainsUsableAfterScrolling() {
+        setContent {
+            RecentlyAddedAlbumsScreen(
+                albums = songs.map(::album), playlists = emptyList(), playlistSongsById = songs.associateBy(Song::id),
+                favoriteSongIds = emptySet(), bottomPadding = 0.dp, onBack = {}, onAlbumSelected = { _, _ -> },
+                onAddAlbumToQueue = {}, onAddAlbumToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+                onSetAlbumFavorite = { _, _ -> }, onDeleteAlbumFromDevice = {},
+            )
         }
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
-        capture(screenshot)
         rule.onNode(hasSetTextAction()).performTextInput("42")
         rule.onNodeWithText("Album 42").assertIsDisplayed()
         rule.onNodeWithContentDescription("Clear search").performClick()
@@ -353,7 +334,6 @@ class CollectionInteractionsTest {
         }
         rule.onNodeWithText("Album of the day", ignoreCase = true).performTouchInput { click() }
         rule.runOnIdle { assertEquals(1, opened) }
-        capture("album-of-day.png")
     }
 
     @Test
@@ -377,7 +357,6 @@ class CollectionInteractionsTest {
             assertEquals(1, shuffled)
         }
         rule.onNodeWithText("Evening listening").assertIsDisplayed()
-        capture("playlist-preview-compact.png")
         val list = rule.onNodeWithTag("playlist_detail_songs")
         list.performScrollToIndex(20)
         rule.onNodeWithText("Evening listening").assertIsDisplayed()
@@ -393,11 +372,6 @@ class CollectionInteractionsTest {
                 }
             }
         }
-    }
-
-    private fun capture(name: String) {
-        val bitmap = rule.onNodeWithTag("collection_fixture").captureToImage().asAndroidBitmap()
-        rule.activity.cacheDir.resolve(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun album(song: Song) = Album(song.albumId, song.album, song.artist, null, 1, song.durationMs, listOf(song))

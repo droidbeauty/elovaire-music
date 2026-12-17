@@ -201,6 +201,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -5250,6 +5251,16 @@ private fun PlayerSecondaryActionButton(
     }
 }
 
+private fun KeyEvent.seekStepMs(): Float? {
+    if (type != KeyEventType.KeyDown) return null
+    val step = if (nativeKeyEvent.isShiftPressed) 30_000f else 5_000f
+    return when (key) {
+        Key.DirectionLeft -> -step
+        Key.DirectionRight -> step
+        else -> null
+    }
+}
+
 @Composable
 internal fun PlaybackProgressBar(
     progress: Float,
@@ -5306,17 +5317,9 @@ internal fun PlaybackProgressBar(
                     if (durationMs > 0L) setProgress { requested -> seekToFraction(requested) }
                 }
                 .onKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown || durationMs <= 0L) false else {
-                        val direction = when (event.key) {
-                            Key.DirectionLeft -> -1f
-                            Key.DirectionRight -> 1f
-                            else -> 0f
-                        }
-                        if (direction == 0f) false else {
-                            val step = if (event.nativeKeyEvent.isShiftPressed) 30_000f else 5_000f
-                            seekToFraction(clampedProgress + direction * step / durationMs)
-                        }
-                    }
+                    if (durationMs <= 0L) return@onKeyEvent false
+                    val step = event.seekStepMs() ?: return@onKeyEvent false
+                    seekToFraction(clampedProgress + step / durationMs)
                 }
                 .focusable(),
         ) {

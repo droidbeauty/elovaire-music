@@ -268,9 +268,6 @@ class NetworkSourceEditorTest {
         rule.onNodeWithText("Offline downloads for this source will also be removed").assertIsDisplayed()
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
-        val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("screencap -p /sdcard/Download/offline-source-removal.png")
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
         rule.onNodeWithText("Remove").performClick()
         rule.runOnIdle { assertEquals(source, removed) }
     }

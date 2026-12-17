@@ -1,8 +1,6 @@
 package elovaire.music.droidbeauty.app.data.smartplaylists
 
 import android.net.Uri
-import android.os.Debug
-import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -78,27 +76,10 @@ class SmartProjectionInstrumentedTest {
             val counts = favorites.associateWith { 3 }
             val editor = definitions.last().copy(rules = listOf(SmartPlaylistRule.TitleContains("track")))
             val projection = SmartPlaylistEngine.Projection(songs)
-            measure("preview", size) {
-                val count = projection.evaluate(listOf(editor), favorites, counts, now, true).previewCount
-                assertEquals(size, count)
-            }
-            measure("list", size) {
-                val results = projection.evaluate(definitions, favorites, counts, now, false).results
-                assertEquals(definitions.size, results.size)
-            }
-        }
-    }
-
-    private fun measure(operation: String, size: Int, block: () -> Unit) {
-        repeat(13) { sample ->
-            val bytes = Debug.getRuntimeStat("art.gc.bytes-allocated")!!.toLong()
-            val start = System.nanoTime()
-            val cpu = Debug.threadCpuTimeNanos()
-            block()
-            val cpuNs = Debug.threadCpuTimeNanos() - cpu
-            val elapsed = System.nanoTime() - start
-            val allocated = Debug.getRuntimeStat("art.gc.bytes-allocated")!!.toLong() - bytes
-            Log.i("SmartProjection", "$operation $size $sample $elapsed $cpuNs $allocated")
+            val count = projection.evaluate(listOf(editor), favorites, counts, now, true).previewCount
+            assertEquals(size, count)
+            val results = projection.evaluate(definitions, favorites, counts, now, false).results
+            assertEquals(definitions.size, results.size)
         }
     }
 }

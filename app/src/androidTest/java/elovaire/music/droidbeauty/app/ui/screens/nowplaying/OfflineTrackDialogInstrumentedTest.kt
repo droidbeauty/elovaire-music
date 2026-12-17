@@ -3,7 +3,6 @@ package elovaire.music.droidbeauty.app.ui.screens.nowplaying
 import android.net.Uri
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -58,7 +57,6 @@ class OfflineTrackDialogInstrumentedTest {
         rule.onNodeWithContentDescription("Song options").performClick()
         rule.onNodeWithText("Download").performClick()
         rule.onNodeWithText("Not started").assertIsDisplayed()
-        saveScreenshot("offline-dialog-en.png")
         rule.onNodeWithText("Download").performClick()
         rule.onNodeWithText("Waiting to download").assertIsDisplayed()
         rule.onNodeWithText("Done").assertIsDisplayed()
@@ -185,7 +183,6 @@ class OfflineTrackDialogInstrumentedTest {
         }
         rule.onNodeWithContentDescription("Opcje utworu").performClick()
         rule.onNodeWithText("Pobierz").performScrollTo().assertIsDisplayed()
-        saveScreenshot("offline-menu-pl-large.png")
     }
 
     @Test
@@ -203,13 +200,6 @@ class OfflineTrackDialogInstrumentedTest {
         }
         rule.onNodeWithText("Muzyka offline").assertIsDisplayed()
         rule.onNodeWithText("Pobierz").performScrollTo().assertIsDisplayed()
-        saveScreenshot("offline-dialog-pl-large.png")
-    }
-
-    private fun saveScreenshot(name: String) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val descriptor = instrumentation.uiAutomation.executeShellCommand("screencap -p /sdcard/Download/$name")
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
     }
 
     @Test

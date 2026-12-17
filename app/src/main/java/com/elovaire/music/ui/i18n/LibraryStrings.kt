@@ -832,46 +832,50 @@ private fun playCountName(language: AppLanguage): String = when (language) {
     AppLanguage.English -> EnglishTranslations.library_playCountName_1
 }
 
-internal fun randomOrderLabel(language: AppLanguage): String = when (language) {
-    AppLanguage.Bulgarian -> BulgarianTranslations.library_randomOrderLabel_1
-    AppLanguage.Catalan -> CatalanTranslations.library_randomOrderLabel_1
-    AppLanguage.Finnish -> FinnishTranslations.library_randomOrderLabel_1
-    AppLanguage.Romanian -> RomanianTranslations.library_randomOrderLabel_1
-    AppLanguage.Slovenian -> SlovenianTranslations.library_randomOrderLabel_1
-    AppLanguage.Bosnian -> BosnianTranslations.library_randomOrderLabel_1
-    AppLanguage.Indonesian -> IndonesianTranslations.library_randomOrderLabel_1
-    AppLanguage.Punjabi -> PunjabiTranslations.library_randomOrderLabel_1
-    AppLanguage.Polish -> PolishTranslations.library_randomOrderLabel_1
-    AppLanguage.Albanian -> AlbanianTranslations.library_randomOrderLabel_1
-    AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.library_randomOrderLabel_1
-    AppLanguage.Croatian -> CroatianTranslations.library_randomOrderLabel_1
-    AppLanguage.Czech -> CzechTranslations.library_randomOrderLabel_1
-    AppLanguage.Danish -> DanishTranslations.library_randomOrderLabel_1
-    AppLanguage.Dutch -> DutchTranslations.library_randomOrderLabel_1
-    AppLanguage.Estonian -> EstonianTranslations.library_randomOrderLabel_1
-    AppLanguage.French -> FrenchTranslations.library_randomOrderLabel_1
-    AppLanguage.German -> GermanTranslations.library_randomOrderLabel_1
-    AppLanguage.Greek -> GreekTranslations.library_randomOrderLabel_1
-    AppLanguage.Hindi -> HindiTranslations.library_randomOrderLabel_1
-    AppLanguage.Hungarian -> HungarianTranslations.library_randomOrderLabel_1
-    AppLanguage.Italian -> ItalianTranslations.library_randomOrderLabel_1
-    AppLanguage.Japanese -> JapaneseTranslations.library_randomOrderLabel_1
-    AppLanguage.Latvian -> LatvianTranslations.library_randomOrderLabel_1
-    AppLanguage.Lithuanian -> LithuanianTranslations.library_randomOrderLabel_1
-    AppLanguage.Macedonian -> MacedonianTranslations.library_randomOrderLabel_1
-    AppLanguage.Norwegian -> NorwegianTranslations.library_randomOrderLabel_1
-    AppLanguage.Portuguese -> PortugueseTranslations.library_randomOrderLabel_1
-    AppLanguage.Russian -> RussianTranslations.library_randomOrderLabel_1
-    AppLanguage.Serbian -> SerbianTranslations.library_randomOrderLabel_1
-    AppLanguage.Spanish -> SpanishTranslations.library_randomOrderLabel_1
-    AppLanguage.Swedish -> SwedishTranslations.library_randomOrderLabel_1
-    AppLanguage.Thai -> ThaiTranslations.library_randomOrderLabel_1
-    AppLanguage.Ukrainian -> UkrainianTranslations.library_randomOrderLabel_1
-    AppLanguage.Slovak -> SlovakTranslations.library_randomOrderLabel_1
-    AppLanguage.Korean -> KoreanTranslations.library_randomOrderLabel_1
-    AppLanguage.Malay -> MalayTranslations.library_randomOrderLabel_1
-    AppLanguage.Bengali -> BengaliTranslations.library_randomOrderLabel_1
-    AppLanguage.Urdu -> UrduTranslations.library_randomOrderLabel_1
-    AppLanguage.English -> EnglishTranslations.library_randomOrderLabel_1
+private val randomOrderLabels = AppLanguage.entries.associateWith { language ->
+    when (language) {
+        AppLanguage.Bulgarian -> BulgarianTranslations.library_randomOrderLabel_1
+        AppLanguage.Catalan -> CatalanTranslations.library_randomOrderLabel_1
+        AppLanguage.Finnish -> FinnishTranslations.library_randomOrderLabel_1
+        AppLanguage.Romanian -> RomanianTranslations.library_randomOrderLabel_1
+        AppLanguage.Slovenian -> SlovenianTranslations.library_randomOrderLabel_1
+        AppLanguage.Bosnian -> BosnianTranslations.library_randomOrderLabel_1
+        AppLanguage.Indonesian -> IndonesianTranslations.library_randomOrderLabel_1
+        AppLanguage.Punjabi -> PunjabiTranslations.library_randomOrderLabel_1
+        AppLanguage.Polish -> PolishTranslations.library_randomOrderLabel_1
+        AppLanguage.Albanian -> AlbanianTranslations.library_randomOrderLabel_1
+        AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.library_randomOrderLabel_1
+        AppLanguage.Croatian -> CroatianTranslations.library_randomOrderLabel_1
+        AppLanguage.Czech -> CzechTranslations.library_randomOrderLabel_1
+        AppLanguage.Danish -> DanishTranslations.library_randomOrderLabel_1
+        AppLanguage.Dutch -> DutchTranslations.library_randomOrderLabel_1
+        AppLanguage.Estonian -> EstonianTranslations.library_randomOrderLabel_1
+        AppLanguage.French -> FrenchTranslations.library_randomOrderLabel_1
+        AppLanguage.German -> GermanTranslations.library_randomOrderLabel_1
+        AppLanguage.Greek -> GreekTranslations.library_randomOrderLabel_1
+        AppLanguage.Hindi -> HindiTranslations.library_randomOrderLabel_1
+        AppLanguage.Hungarian -> HungarianTranslations.library_randomOrderLabel_1
+        AppLanguage.Italian -> ItalianTranslations.library_randomOrderLabel_1
+        AppLanguage.Japanese -> JapaneseTranslations.library_randomOrderLabel_1
+        AppLanguage.Latvian -> LatvianTranslations.library_randomOrderLabel_1
+        AppLanguage.Lithuanian -> LithuanianTranslations.library_randomOrderLabel_1
+        AppLanguage.Macedonian -> MacedonianTranslations.library_randomOrderLabel_1
+        AppLanguage.Norwegian -> NorwegianTranslations.library_randomOrderLabel_1
+        AppLanguage.Portuguese -> PortugueseTranslations.library_randomOrderLabel_1
+        AppLanguage.Russian -> RussianTranslations.library_randomOrderLabel_1
+        AppLanguage.Serbian -> SerbianTranslations.library_randomOrderLabel_1
+        AppLanguage.Spanish -> SpanishTranslations.library_randomOrderLabel_1
+        AppLanguage.Swedish -> SwedishTranslations.library_randomOrderLabel_1
+        AppLanguage.Thai -> ThaiTranslations.library_randomOrderLabel_1
+        AppLanguage.Ukrainian -> UkrainianTranslations.library_randomOrderLabel_1
+        AppLanguage.Slovak -> SlovakTranslations.library_randomOrderLabel_1
+        AppLanguage.Korean -> KoreanTranslations.library_randomOrderLabel_1
+        AppLanguage.Malay -> MalayTranslations.library_randomOrderLabel_1
+        AppLanguage.Bengali -> BengaliTranslations.library_randomOrderLabel_1
+        AppLanguage.Urdu -> UrduTranslations.library_randomOrderLabel_1
+        AppLanguage.English -> EnglishTranslations.library_randomOrderLabel_1
+    }
 }
+
+internal fun randomOrderLabel(language: AppLanguage): String = randomOrderLabels.getValue(language)
 

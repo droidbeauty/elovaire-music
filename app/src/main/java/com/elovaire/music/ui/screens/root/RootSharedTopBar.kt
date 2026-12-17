@@ -415,7 +415,7 @@ internal fun SharedTopBarOverlay(
                                 },
                                 label = "SharedTopBarUnifiedTitle",
                             ) { currentTitle ->
-                                if (currentTitle == rootUiCopy(language).appName) {
+                                if (currentTitle == copy.appName) {
                                     ElovaireWordmark(compact = true)
                                 } else {
                                     Text(
@@ -460,13 +460,17 @@ internal fun SharedTopBarOverlay(
                 }
 
                 is SharedTopBarSpec.Back -> {
+                    val compact = currentSpec.compactTitleLineHeight
+                    val titleHeight = if (compact) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)
+                    val headline = MaterialTheme.typography.headlineMedium
+                    val titleStyle = if (compact) headline.copy(lineHeight = elovaireScaledSp(25f)) else headline
                     if (currentSpec.centeredTitle) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .statusBarsPadding()
                                 .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
-                                .then(if (currentSpec.compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
+                                .then(titleHeight),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -483,10 +487,9 @@ internal fun SharedTopBarOverlay(
                                 ) { currentTitle ->
                                     Text(
                                         text = currentTitle,
-                                        style = MaterialTheme.typography.headlineMedium.copy(
-                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
+                                        style = titleStyle,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = backTitleMaxLines(currentSpec.compactTitleLineHeight),
+                                        maxLines = backTitleMaxLines(compact),
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
                                     )
@@ -510,7 +513,7 @@ internal fun SharedTopBarOverlay(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .then(if (currentSpec.compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
+                                    .then(titleHeight),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 ElovaireAnimatedContent(
@@ -522,10 +525,9 @@ internal fun SharedTopBarOverlay(
                                 ) { currentTitle ->
                                     Text(
                                         text = currentTitle,
-                                        style = MaterialTheme.typography.headlineMedium.copy(
-                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
+                                        style = titleStyle,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = backTitleMaxLines(currentSpec.compactTitleLineHeight),
+                                        maxLines = backTitleMaxLines(compact),
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }

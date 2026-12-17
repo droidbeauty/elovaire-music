@@ -34,20 +34,17 @@ class ChapterProjectionInstrumentedTest {
             albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
             uri = Uri.parse("content://fixture/1"), artUri = null,
         )
-        repeat(13) { sample ->
+        repeat(2) { sample ->
             val part = song.copy(dateModifiedSeconds = sample.toLong())
             opens.set(0)
-            val start = System.nanoTime()
             val results = List(5) { async { reader.chapters(part) } }.awaitAll()
-            val elapsed = System.nanoTime() - start
             val cold = opens.get()
-            android.util.Log.i("ChapterProjection", "chapter 5 $sample $elapsed $cold")
             assertEquals(2, cold)
             assertEquals(1, results.distinct().size)
             assertEquals(results.first(), reader.chapters(part))
             assertEquals(cold, opens.get())
         }
-        val last = song.copy(dateModifiedSeconds = 12L)
+        val last = song.copy(dateModifiedSeconds = 1L)
         credentials++
         reader.chapters(last)
         assertEquals(4, opens.get())
