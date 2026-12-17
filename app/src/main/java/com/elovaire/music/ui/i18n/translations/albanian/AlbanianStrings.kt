@@ -8,7 +8,7 @@ internal object AlbanianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Burimet"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Përditësim i disponueshëm", "Versioni", "Më vonë", "Shkarko", "Mbyll listën e ndryshimeve", "Ende nuk ka shënime në listën e ndryshimeve")
     const val aboutUpdate_bundledLicensesLabel_1 = "Tekstet e plota të licencave përfshihen në aplikacion"
-    const val aboutUpdate_droidBeautyDescription_1 = "Miniaplikacione dhe tema të kuruara për ta zbukuruar ekranin kryesor të Android. Jam gjithashtu krijuesi i këtij luajtësi muzikor që po përdor tani"
+    const val aboutUpdate_droidBeautyDescription_1 = "Miniaplikacione dhe tema për Android nga krijuesi i Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Kontrolli i përditësimeve në GitHub dështoi"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Ikonat Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Shkronjat Geist"
@@ -113,7 +113,7 @@ internal object AlbanianTranslations {
         tapToCreateNewPlaylist = "Prek për të krijuar një listë dëgjimi", playlistNamePlaceholder = "Emri i listës së dëgjimit",
         clearPlaylistName = "Pastro emrin e listës", noSongsInPlaylistYet = "Nuk ka ende këngë në këtë listë",
         searchLibrary = "Kërko në bibliotekë", addSongsTitle = "Shto këngë", loadingLyrics = "Po ngarkohen tekstet…",
-        noLyrics = "Duket se kjo këngë nuk ka tekst", hideLyrics = "Fshih tekstin", ok = "OK",
+        noLyrics = "Teksti nuk disponohet", hideLyrics = "Fshih tekstin", ok = "OK",
         albumNotFound = "Albumi nuk u gjet", playlistNotFound = "Lista e dëgjimit nuk u gjet",
         mostPlayedSongs = "Këngët më të dëgjuara", availableReleasesSuffix = "publikime të disponueshme",
         playAlbum = "Luaj albumin", shuffleAlbum = "Përziej albumin", editTags = "Redakto etiketat",
@@ -134,7 +134,7 @@ internal object AlbanianTranslations {
         MiscPhrase.WhatsNew -> "Çfarë ka të re?"
         MiscPhrase.NoSongsYet -> "Nuk ka ende këngë"
         MiscPhrase.AddSongsViaEdit -> "Shto këngë këtu duke prekur butonin e modifikimit"
-        MiscPhrase.NothingInHere -> "Asgjë këtu"
+        MiscPhrase.NothingInHere -> "Ende nuk ka playlista"
         MiscPhrase.TapPlusToCreatePlaylist -> "Prek butonin \"+\" për të krijuar një playlistë të re"
         MiscPhrase.Selected -> "zgjedhur"
         MiscPhrase.ChooseSongs -> "Zgjidh këngë"
@@ -174,17 +174,17 @@ internal object AlbanianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Veprimi nuk dha rezultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Veprimi mbi të dhënat e përdoruesit dështoi"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Ruajtja e të dhënave të përdoruesit është mbyllur"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Ruajtja e të dhënave të përdoruesit dështoi"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Playlistat nuk janë të disponueshme"
     const val privacy_libraryFoldersCopy_variant_1 = "Dosjet e bibliotekës"
     const val privacy_libraryFoldersCopy_variant_10 = "Qasja në dosje nuk është e disponueshme"
-    const val privacy_libraryFoldersCopy_variant_11 = "Heqja e një dosjeje e largon vetëm nga skanimi i bibliotekës së Elovaire. Skedarët audio mbeten në pajisje."
+    const val privacy_libraryFoldersCopy_variant_11 = "Heqja e një dosjeje e largon vetëm nga skanimi i bibliotekës së Elovaire. Skedarët audio mbeten në pajisje"
     const val privacy_libraryFoldersCopy_variant_2 = "Zgjidh dosjet që skanohen për muzikë"
     const val privacy_libraryFoldersCopy_variant_3 = "Shto dosje"
     const val privacy_libraryFoldersCopy_variant_4 = "Redakto"
     const val privacy_libraryFoldersCopy_variant_5 = "U krye"
     const val privacy_libraryFoldersCopy_variant_6 = "Rifresko"
     const val privacy_libraryFoldersCopy_variant_7 = "Nuk është zgjedhur asnjë dosje biblioteke"
-    const val privacy_libraryFoldersCopy_variant_8 = "Shto një dosje që muzika të shfaqet në bibliotekë."
+    const val privacy_libraryFoldersCopy_variant_8 = "Shto një dosje që muzika të shfaqet në bibliotekë"
     const val privacy_libraryFoldersCopy_variant_9 = "E padisponueshme"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Përmbledhje", "Elovaire është një luajtës lokal muzike i shpërndarë përmes GitHub. Nuk kërkon llogari, profil reklamash, analitikë ose bibliotekë muzikore në renë kompjuterike."),
@@ -196,7 +196,7 @@ internal object AlbanianTranslations {
             privacyPolicySection("Përditësimet nga GitHub", "Përditësuesi kontrollon vetëm publikimet në GitHub dhe shkarkon një APK dhe shumën e tij të kontrollit kur kërkoni një përditësim ose kur vjen koha për një kontroll automatik në plan të parë. GitHub merr informacionin e zakonshëm të kërkesës, si adresa juaj IP. Elovaire verifikon shumën e kontrollit, emrin e paketës, versionin dhe certifikatën e nënshkrimit përpara se t'i kërkojë Android-it të instalojë përditësimin."),
             privacyPolicySection("Ndarja, ruajtja dhe fshirja", "Elovaire nuk shet ose ndan të dhënat tuaja lokale muzikore. Të dhënat lokale qëndrojnë derisa të pastroni të dhënat e aplikacionit, t'i hiqni përmes një veçorie të aplikacionit ose ta çinstaloni atë. Skedarët e përkohshëm të përditësimit pastrohen kur nuk nevojiten më. Kodi burimor dhe APK-të e publikimit gjenden në github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Burimet e rrjetit", "E disponueshme", "Po testohet…", "Hyr", "Lejo rrjetin lokal", "Shto burim", "Mbyll zgjedhësin e burimit", "Zgjidh një dosje në këtë pajisje", "NAS ose WebDAV", "Lidhu me një burim muzikor në rrjet", "Të hiqet burimi i rrjetit?", "Kjo e heq burimin nga biblioteka. Skedarët në rrjet nuk fshihen.", "Hiq", "Burim rrjeti", "Ruaj burimin e rrjetit", "Emri", "Serveri", "Serveri HTTPS", "Shtegu i ndarjes", "Shtegu", "Emri i përdoruesit", "Domeni / grupi i punës (opsional)", "Fjalëkalimi", "Lidhja është e disponueshme", "Lejo qasjen në rrjetin lokal te cilësimet e Android", "Kërkohet vërtetimi", "Hosti nuk arrihet", "Kontrollo serverin dhe shtegun", "Burimi i rrjetit nuk është i disponueshëm", "Po testohet lidhja…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Burimet e rrjetit", "E disponueshme", "Po testohet…", "Hyr", "Lejo rrjetin lokal", "Shto burim", "Mbyll zgjedhësin e burimit", "Zgjidh një dosje në këtë pajisje", "NAS ose WebDAV", "Lidhu me një burim muzikor në rrjet", "Të hiqet burimi i rrjetit?", "Kjo e heq burimin nga biblioteka. Skedarët në rrjet nuk fshihen", "Hiq", "Burim rrjeti", "Ruaj burimin e rrjetit", "Emri", "Serveri", "Serveri HTTPS", "Shtegu i ndarjes", "Shtegu", "Emri i përdoruesit", "Domeni / grupi i punës (opsional)", "Fjalëkalimi", "Lidhja është e disponueshme", "Lejo qasjen në rrjetin lokal te cilësimet e Android", "Kërkohet vërtetimi", "Hosti nuk arrihet", "Kontrollo serverin dhe shtegun", "Burimi i rrjetit nuk është i disponueshëm", "Po testohet lidhja…")
     const val privacy_privacyPolicyCopy_1 = "Politika e privatësisë"
     const val search_labeledMatchingCount_1 = "Rezultate"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stili i shiritit të riprodhimit", "Personalizo modulin e riprodhimit", "Lundrues", "Kompakt")

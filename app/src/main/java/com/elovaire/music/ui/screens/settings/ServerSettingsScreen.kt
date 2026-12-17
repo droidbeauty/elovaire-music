@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,24 +92,24 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
             modifier = Modifier.fillMaxSize().padding(top = topInset, bottom = navigationInset)
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding,
-                top = ElovaireSpacing.sectionVerticalGap,
+                top = ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + ElovaireSpacing.scrollTailPadding),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.detailListTopGap),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                SettingsGroup(rowGap = 0.dp) {
                     SettingToggleRow(copy.cache, copy.cacheDescription, enabled, actions::setCacheEnabled,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        modifier = Modifier.fillMaxWidth())
+                    DividerLine()
+                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val formattedSize = remember(sizeMiB, language) { formatNetworkPlaybackCacheSize(sizeMiB, language) }
-                        Text(copy.size, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        Text(copy.size, style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface)
-                        Text(formattedSize, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                        Text(formattedSize, style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SteppedSlider(selectedIndex = selectedSizeIndex, stepCount = sizes.size,
                             onSelectedIndexChanged = { actions.setCacheSizeMiB(sizes[it]) },
-                            mirrorTouchInRtl = true,
                             modifier = Modifier.semantics {
                                 contentDescription = copy.size
                                 stateDescription = formattedSize
@@ -124,6 +123,10 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                                 }
                             })
                     }
+                }
+            }
+            item {
+                SettingsGroup(rowGap = 0.dp) {
                     SettingActionRow(title = copy.used,
                         subtitle = when {
                             cacheState.failed -> copy.unavailable
@@ -132,6 +135,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                         }, actionLabel = folders.refresh, onAction = model::refresh,
                         enabled = !cacheState.clearing && !cacheState.measuring,
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+                    DividerLine()
                     SettingActionRow(title = copy.clear, subtitle = if (cacheState.clearing) copy.clearing else copy.clearDescription,
                         actionLabel = copy.clear, onAction = { confirmClear = true },
                         enabled = !cacheState.clearing && !cacheState.measuring,
@@ -141,18 +145,18 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
         }
         PinnedBackTopBar(title = copy.title, onBack = onBack, modifier = Modifier.align(Alignment.TopCenter),
             mirrorBackInRtl = true, compactTitleLineHeight = true)
-        FastScrollbar(state = listState, topInset = topInset + ElovaireSpacing.sectionVerticalGap,
+        FastScrollbar(state = listState, topInset = topInset + ElovaireSpacing.detailListTopGap,
             bottomInset = bottomPadding + buttonNavigationScrollBoost() + navigationInset)
     }
 
     if (confirmClear) FoldSafeDialog(onDismissRequest = { confirmClear = false }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            DynamicBackdropSurface(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(ElovaireRadii.card), overlayAlpha = 0.95f,
+            DynamicBackdropSurface(modifier = Modifier.fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
+                shape = RoundedCornerShape(ElovaireRadii.card),
                 borderColor = blurSurfaceBorderColor()) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(copy.clear, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                    Text(copy.clear, style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface)
                     Text(copy.clearDescription, modifier = Modifier.testTag("clear_server_cache_explanation"),
                         style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
@@ -173,8 +177,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
 @Composable
 private fun serverSettingsTopInset(width: Dp, title: String): Dp {
     val baseTopInset = topBarOccupiedHeight()
-    val titleFontSize = elovaireScaledSp(25f)
-    val titleStyle = MaterialTheme.typography.displayLarge.copy(fontSize = titleFontSize, lineHeight = titleFontSize)
+    val titleStyle = MaterialTheme.typography.headlineMedium.copy(lineHeight = elovaireScaledSp(25f))
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // The back button, row gaps, and horizontal padding occupy 92 dp.

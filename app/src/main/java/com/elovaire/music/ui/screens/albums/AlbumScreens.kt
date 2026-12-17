@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
@@ -10,7 +11,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
@@ -40,8 +40,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
@@ -92,7 +90,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -124,10 +122,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import elovaire.music.droidbeauty.app.BuildConfig
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -146,12 +140,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -161,15 +153,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.painter.Painter
@@ -180,6 +169,8 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.TransformOrigin
@@ -267,7 +258,6 @@ import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedAlbumsForPicker
@@ -283,7 +273,6 @@ import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.invalidateArtworkCaches
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkPaletteAccent
 import elovaire.music.droidbeauty.app.ui.interaction.CompactBarGestureActions
 import elovaire.music.droidbeauty.app.ui.interaction.compactBarGestures
@@ -297,7 +286,6 @@ import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.LocalMotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
-import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
 import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.MotionRevealRegistry
@@ -308,7 +296,6 @@ import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
 import elovaire.music.droidbeauty.app.ui.i18n.localizedAlbumTitle
-import elovaire.music.droidbeauty.app.ui.i18n.localizedAudioFormat
 import elovaire.music.droidbeauty.app.ui.i18n.playlistAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.i18n.MiscPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.SettingsLanguageCopy
@@ -341,11 +328,9 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.AboutCardButtonAccent
 import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
-import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireResolvedColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.rememberElovaireOverscrollFactory
-import elovaire.music.droidbeauty.app.ui.theme.InkText
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
 import elovaire.music.droidbeauty.app.ui.theme.ToggleEnabledGreen
 import kotlin.math.atan2
@@ -409,7 +394,7 @@ internal fun AlbumScreen(
                 onBack = onBack,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            Box(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().padding(horizontal = ElovaireSpacing.screenHorizontalPadding), contentAlignment = Alignment.Center) {
                 when {
                     albumLookupFailed -> Text(elovaire.music.droidbeauty.app.ui.i18n.audiobookUnavailableCopy(LocalAppLanguage.current).retry)
                     albumLookupComplete -> Text(rootUiCopy(LocalAppLanguage.current).albumNotFound)
@@ -424,17 +409,8 @@ internal fun AlbumScreen(
     val windowSizeClass = LocalRootWindowSizeClass.current
     val useLandscapeAlbumHeader = windowSizeClass.width >= RootWindowWidthClass.Medium &&
         windowSizeClass.isLandscape
-    var allowHeavyAlbumEffects by remember(album.id) { mutableStateOf(false) }
-    LaunchedEffect(album.id) {
-        withFrameNanos { }
-        allowHeavyAlbumEffects = true
-        if (BuildConfig.DEBUG) {
-            Log.d("ElovaireMotion", "AlbumDetail heavy effects enabled after first frame")
-        }
-    }
     val albumArtworkUri = rememberAlbumArtworkUri(album)
-    val gradient by rememberArtworkGradient(albumArtworkUri)
-    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
     val albumSongIds = remember(album.songs) { album.songs.map(Song::id) }
     val discGroups = remember(album.songs) {
         album.songs
@@ -445,21 +421,7 @@ internal fun AlbumScreen(
     }
     val showDiscSections = discGroups.size > 1
     val isAlbumFavorite = albumSongIds.isNotEmpty() && albumSongIds.all { it in favoriteSongIds }
-    val albumFavoriteBackground = gradient.first()
-        .copy(alpha = if (isLightTheme) 0.2f else 0.26f)
-        .compositeOver(
-            if (isLightTheme) {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-            } else {
-                Color.Black.copy(alpha = 0.18f)
-            },
-        )
-    val albumFavoriteTint = if (albumFavoriteBackground.luminance() > 0.56f) InkText else Color.White
     val albumOnSurface = MaterialTheme.colorScheme.onSurface
-    val albumInfoPillBackground = gradient.first()
-        .copy(alpha = if (isLightTheme) 0.1f else 0.16f)
-        .compositeOver(MaterialTheme.colorScheme.surface.copy(alpha = if (isLightTheme) 0.94f else 0.88f))
-    val albumInfoPillTint = if (albumInfoPillBackground.luminance() > 0.56f) InkText else Color.White
     val density = LocalDensity.current
     var albumTitleBounds by remember(album.id) { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val albumYear = remember(album.songs) {
@@ -567,160 +529,87 @@ internal fun AlbumScreen(
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 ) {
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                    val availableArtworkWidth = maxWidth * if (useLandscapeAlbumHeader && !wideAlbumLayout) 0.5f else 1f
-                    val artworkWidth = if (windowSizeClass.width >= RootWindowWidthClass.Medium) {
-                        minOf(availableArtworkWidth, 400.dp)
-                    } else availableArtworkWidth
-                    Box(
-                        modifier = Modifier
-                            .width(artworkWidth)
-                            .aspectRatio(1f)
-                            .testTag("album_detail_artwork"),
-                    ) {
+                        val availableArtworkWidth = maxWidth * if (useLandscapeAlbumHeader && !wideAlbumLayout) 0.5f else 1f
+                        val artworkWidth = if (windowSizeClass.width >= RootWindowWidthClass.Medium) {
+                            minOf(availableArtworkWidth, if (wideAlbumLayout) 400.dp else 328.dp)
+                        } else availableArtworkWidth
                         Box(
                             modifier = Modifier
-                                .matchParentSize()
-                                .padding(horizontal = 28.dp, vertical = 36.dp)
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            gradient.first().copy(alpha = if (isLightTheme) 0.28f else 0.41f),
-                                            gradient.last().copy(alpha = if (isLightTheme) 0.1f else 0.14f),
-                                            Color.Transparent,
-                                        ),
-                                        radius = 780f,
-                                    ),
-                                    shape = RoundedCornerShape(ElovaireRadii.module),
-                                )
-                                .blur(
-                                    if (allowHeavyAlbumEffects) {
-                                        if (isLightTheme) 32.dp else 40.dp
-                                    } else {
-                                        0.dp
-                                    },
-                                ),
-                        )
-                        Surface(
-                            modifier = Modifier.matchParentSize(),
-                            shape = RoundedCornerShape(ElovaireRadii.module),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = if (isLightTheme) 0.08f else 0.16f),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 22.dp,
+                                .width(artworkWidth)
+                                .aspectRatio(1f)
+                                .testTag("album_detail_artwork"),
                         ) {
                             ArtworkImage(
                                 uri = albumArtworkUri,
                                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .albumSharedArtwork(
-                                        albumId = album.id,
-                                        destination = true,
-                                    ),
+                                    .albumSharedArtwork(albumId = album.id, destination = true),
                                 cornerRadius = ElovaireRadii.artwork,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
+                                color = albumOnSurface,
+                                style = MaterialTheme.typography.displaySmall,
+                                modifier = Modifier.onGloballyPositioned { albumTitleBounds = it.boundsInWindow() },
+                            )
+                            Text(
+                                text = localizedArtistName(album.artist, LocalAppLanguage.current),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.elovaireClickable {
+                                    onArtistSelected(album.artist.ifBlank { "Unknown Artist" })
+                                },
                             )
                         }
                         FavoriteButton(
                             albumTitle = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                             isFavorite = isAlbumFavorite,
-                            tint = albumFavoriteTint,
-                            backgroundColor = albumFavoriteBackground,
-                            borderColor = Color.White.copy(alpha = 0.16f),
-                            frosted = true,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(14.dp),
-                            onClick = {
-                                onSetAlbumFavorite(albumSongIds, !isAlbumFavorite)
-                            },
-                        )
-                    }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .align(Alignment.CenterHorizontally),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                            color = albumOnSurface,
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = elovaireScaledSp(ALBUM_HEADER_TITLE_TEXT_SIZE_SP),
-                                lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 0.8f,
-                            ),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.onGloballyPositioned { coordinates ->
-                                albumTitleBounds = coordinates.boundsInWindow()
-                            },
-                        )
-                        Text(
-                            text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = elovaireScaledSp(ALBUM_HEADER_ARTIST_TEXT_SIZE_SP),
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.elovaireClickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                onClick = { onArtistSelected(album.artist.ifBlank { "Unknown Artist" }) },
-                            ),
+                            tint = albumOnSurface,
+                            onClick = { onSetAlbumFavorite(albumSongIds, !isAlbumFavorite) },
                         )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.Bottom,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             horizontalAlignment = Alignment.Start,
                         ) {
-                            Text(
-                                text = albumMetaText,
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = elovaireScaledSp(12f)),
-                                color = albumOnSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(ElovaireRadii.pill),
-                                color = albumInfoPillBackground,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lucide_audio_waveform),
-                                        contentDescription = null,
-                                        tint = albumInfoPillTint.copy(alpha = 0.82f),
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    Text(
-                                        text = localizedAudioFormat(albumTechnicalReferenceSong?.audioFormat.orEmpty(), LocalAppLanguage.current),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = elovaireScaledSp(11f), fontWeight = FontWeight.Medium),
-                                        color = albumInfoPillTint.copy(alpha = 0.94f),
-                                        maxLines = 1,
-                                    )
-                                    Text(
-                                        text = albumTechnicalReferenceSong?.audioQuality ?: "--",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = elovaireScaledSp(11f), fontWeight = FontWeight.Medium),
-                                        color = albumInfoPillTint.copy(alpha = 0.74f),
-                                        maxLines = 1,
-                                    )
-                                }
+                            if (albumMetaText.isNotEmpty()) {
+                                Text(
+                                    text = albumMetaText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = albumOnSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (albumTechnicalReferenceSong != null) {
+                                SongFileInfoPill(
+                                    format = albumTechnicalReferenceSong.audioFormat,
+                                    quality = albumTechnicalReferenceSong.audioQuality,
+                                    tint = albumOnSurface,
+                                )
                             }
                         }
 
@@ -736,8 +625,8 @@ internal fun AlbumScreen(
                             AlbumHeaderActionButton(
                                 iconResId = R.drawable.ic_lucide_shuffle,
                                 contentDescription = copy.shuffleAlbum,
-                                tint = Color.White,
-                                backgroundColor = RoseAccent,
+                                tint = albumOnSurface,
+                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
                                 iconSize = 18.dp,
                                 onClick = { onShuffleAlbum(album) },
                             )
@@ -758,8 +647,8 @@ internal fun AlbumScreen(
                             .fillMaxHeight()
                             .verticalScroll(albumSummaryScrollState)
                             .padding(
-                                start = 20.dp,
-                                end = 20.dp,
+                                start = ElovaireSpacing.screenHorizontalPadding,
+                                end = ElovaireSpacing.screenHorizontalPadding,
                                 top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap,
                                 bottom = bottomPadding,
                             ),
@@ -776,9 +665,9 @@ internal fun AlbumScreen(
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
                     top = detailTopPadding + ElovaireSpacing.albumHeaderTopGap,
-                    end = 20.dp,
+                    end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -812,33 +701,28 @@ internal fun AlbumScreen(
                             )
                             .libraryRemovalAnimation(song.id in removingSongIds),
                     ) {
-                        GroupedListRowContainer(
-                            index = index,
-                            lastIndex = discSongs.lastIndex,
-                        ) {
-                            AlbumSongRow(
-                                motionTransitions = motionTransitions,
-                                song = song,
-                                trackIndex = if (song.trackNumber > 0) song.trackNumber else index + 1,
-                                selectionMode = selectionModeActive,
-                                selected = song.id in selectedSongIds,
-                                isFavorite = song.id in favoriteSongIds,
-                                isCurrentSong = song.id == currentSongId,
-                                isPlaybackActive = isCurrentSongPlaying,
-                                onClick = {
-                                    if (selectionModeActive) {
-                                        selectedSongIds = selectedSongIds.toggleSelection(song.id)
-                                    } else {
-                                        onSongSelected(song, album.songs)
-                                    }
-                                },
-                                onLongPress = {
-                                    selectedSongIds = selectedSongIds + song.id
-                                },
-                                onToggleFavorite = { onToggleFavorite(song.id) },
-                                showDivider = index != discSongs.lastIndex,
-                            )
-                        }
+                        AlbumSongRow(
+                            motionTransitions = motionTransitions,
+                            song = song,
+                            trackIndex = if (song.trackNumber > 0) song.trackNumber else index + 1,
+                            selectionMode = selectionModeActive,
+                            selected = song.id in selectedSongIds,
+                            isFavorite = song.id in favoriteSongIds,
+                            isCurrentSong = song.id == currentSongId,
+                            isPlaybackActive = isCurrentSongPlaying,
+                            onClick = {
+                                if (selectionModeActive) {
+                                    selectedSongIds = selectedSongIds.toggleSelection(song.id)
+                                } else {
+                                    onSongSelected(song, album.songs)
+                                }
+                            },
+                            onLongPress = {
+                                selectedSongIds = selectedSongIds + song.id
+                            },
+                            onToggleFavorite = { onToggleFavorite(song.id) },
+                            showDivider = index != discSongs.lastIndex,
+                        )
                     }
                 }
 
@@ -974,7 +858,7 @@ private fun DiscSectionHeader(
         )
         Text(
             text = "${discLabel(LocalAppLanguage.current)} $discNumber",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -1075,7 +959,7 @@ private fun AlbumSongRow(
                     onClick = onClick,
                     onLongClick = onLongPress,
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1123,7 +1007,7 @@ private fun AlbumSongRow(
                     ExplicitTitleText(
                         title = song.title,
                         isExplicit = song.isExplicit,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1132,24 +1016,22 @@ private fun AlbumSongRow(
                 }
                 Text(
                     text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Row(
-                modifier = Modifier.width(mediaRowTrailingWidth(94.dp)),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     maxLines = 1,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
                 )
                 InlineFavoriteSongButton(
                     isFavorite = isFavorite,
@@ -1174,6 +1056,7 @@ private fun AlbumSongRow(
 internal fun AddSongsToPlaylistOverlay(
     availableSongs: List<Song>,
     existingSongIds: Set<Long>,
+    bottomPadding: Dp = 0.dp,
     onDismiss: () -> Unit,
     onAddSongs: (List<Long>) -> Unit,
 ) {
@@ -1320,7 +1203,8 @@ internal fun AddSongsToPlaylistOverlay(
         stableHandleBack()
     }
     val overlayTopPadding = detailTopBarOccupiedHeight()
-    val overlayBottomPadding = 124.dp + buttonNavigationScrollBoost()
+    val overlayBottomPadding = if (isKeyboardVisible()) ElovaireSpacing.scrollTailPadding
+        else bottomPadding + ElovaireSpacing.moduleInset
     val toggleSongSelection: (Long) -> Unit = { songId ->
         val current = selectedSongIdsState.value
         selectedSongIdsState.value = if (songId in current) {
@@ -1356,147 +1240,59 @@ internal fun AddSongsToPlaylistOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .padding(top = overlayTopPadding),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = ElovaireSpacing.itemGap),
+                horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
-                    horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlaylistPickerTab.entries.forEach { tab ->
-                        val selected = selectedTab == tab
-                        val tabInteractionSource = rememberElovaireInteractionSource()
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(ElovaireRadii.pill))
-                                .elovaireActionBump(
-                                    interactionSource = tabInteractionSource,
-                                    label = "playlist_picker_${tab.name}_bump",
-                                )
-                                .clickable(
-                                    interactionSource = tabInteractionSource,
-                                    indication = null,
-                                ) {
-                                    if (selected) {
-                                        selectedAlbumId = null
-                                        selectedArtistName = null
-                                        listResetVersion += 1L
-                                    } else {
-                                        selectedTab = tab
-                                        selectedAlbumId = null
-                                        selectedArtistName = null
-                                        listResetVersion += 1L
-                                    }
-                                }
-                                .padding(vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = tab.iconResId),
-                                contentDescription = null,
-                                tint = if (selected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
-                                },
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = tab.label(language),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
-                                },
-                            )
-                        }
+                PlaylistPickerTab.entries.forEach { tab ->
+                    val active = selectedTab == tab
+                    val tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    val interaction = rememberElovaireInteractionSource()
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .elovaireActionBump(interactionSource = interaction, label = "playlist_picker_${tab.name}_bump")
+                            .semantics { selected = active }
+                            .clickable(interactionSource = interaction, indication = null, role = Role.Tab) {
+                                selectedTab = tab
+                                selectedAlbumId = null
+                                selectedArtistName = null
+                                listResetVersion += 1L
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(tab.iconResId), null, Modifier.size(16.dp), tint)
+                        Text(
+                            text = tab.label(language),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                        )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                )
             }
-
-            val searchBarContentColor = MaterialTheme.colorScheme.onSurface
+            DividerLine()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 16.dp),
+                    .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 16.dp, end = ElovaireSpacing.screenHorizontalPadding, bottom = 16.dp),
             ) {
-                OutlinedTextField(
+                InlineInputField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(ElovaireRadii.input),
-                    singleLine = true,
-                    placeholder = { Text(rootUiCopy(LocalAppLanguage.current).searchLibrary) },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_lucide_search),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    },
-                    trailingIcon = {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = trimmedQuery.isNotBlank(),
-                            enter = fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                                scaleIn(
-                                    animationSpec = motionSpecs.tween(easing = MotionEasing.SoftOut),
-                                    initialScale = 0.92f,
-                                ),
-                            exit = fadeOut(animationSpec = motionSpecs.fadeOut()) +
-                                scaleOut(
-                                    animationSpec = motionSpecs.fadeOut(),
-                                    targetScale = 0.92f,
-                                ),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(searchBarContentColor.copy(alpha = 0.1f))
-                                    .elovaireClickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        onClick = { query = "" },
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lucide_x),
-                                    contentDescription = searchCopy(LocalAppLanguage.current).clearSearch,
-                                    tint = searchBarContentColor.copy(alpha = 0.86f),
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        cursorColor = MaterialTheme.colorScheme.onSurface,
-                        focusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-                        unfocusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-                    ),
+                    placeholder = rootUiCopy(LocalAppLanguage.current).searchLibrary,
+                    clearLabel = searchCopy(LocalAppLanguage.current).clearSearch,
+                    onClear = { query = "" },
                 )
             }
 
@@ -1556,8 +1352,8 @@ internal fun AddSongsToPlaylistOverlay(
                             .fillMaxSize()
                             .ensureSingleItemRubberBand(listState),
                         contentPadding = PaddingValues(
-                            start = 20.dp,
-                            end = 20.dp,
+                            start = ElovaireSpacing.screenHorizontalPadding,
+                            end = ElovaireSpacing.screenHorizontalPadding,
                             bottom = overlayBottomPadding,
                         ),
                         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -1707,7 +1503,7 @@ private fun SelectableSongRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1740,7 +1536,7 @@ private fun SelectableSongRow(
                     ExplicitTitleText(
                         title = song.title,
                         isExplicit = song.isExplicit,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1749,7 +1545,7 @@ private fun SelectableSongRow(
                 }
                 Text(
                     text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1762,7 +1558,7 @@ private fun SelectableSongRow(
             ) {
                 Text(
                     text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.width(40.dp),
                     textAlign = TextAlign.End,
@@ -1827,13 +1623,13 @@ private fun SelectableAlbumPickerRow(
             ) {
                 Text(
                     text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1850,14 +1646,14 @@ private fun SelectableAlbumPickerRow(
                         append("  •  ")
                         withStyle(
                             SpanStyle(
-                                color = readableSecondaryTextColor().copy(alpha = 0.7f),
+                                color = readableSecondaryTextColor(),
                                 fontWeight = FontWeight.Medium,
                             ),
                         ) {
                             append(formatDuration(album.durationMs))
                         }
                     },
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
             Box(

@@ -10,7 +10,7 @@ internal object BengaliTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "রিসোর্স"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("আপডেট উপলভ্য", "সংস্করণ", "পরে", "ডাউনলোড", "পরিবর্তনপঞ্জি বন্ধ করুন", "পরিবর্তনপঞ্জিতে এখনও কোনো এন্ট্রি নেই")
     const val aboutUpdate_bundledLicensesLabel_1 = "লাইসেন্সের সম্পূর্ণ পাঠ অ্যাপের সঙ্গে অন্তর্ভুক্ত আছে"
-    const val aboutUpdate_droidBeautyDescription_1 = "Android-এর হোম স্ক্রিন সুন্দর করার জন্য যত্ন নিয়ে তৈরি উইজেট ও থিম। আপনি এখন যে মিউজিক প্লেয়ারটি ব্যবহার করছেন, সেটিও আমার তৈরি"
+    const val aboutUpdate_droidBeautyDescription_1 = "Elovaire-এর নির্মাতার তৈরি Android উইজেট ও থিম"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub-এ আপডেট পরীক্ষা ব্যর্থ হয়েছে"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide আইকন"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist ফন্ট"
@@ -108,7 +108,7 @@ internal object BengaliTranslations {
         firstLaunchPermissionButton = "স্টোরেজ অ্যাক্সেস দিন",
         appName = "Elovaire",
         allAlbumsTitle = "সব অ্যালবাম",
-        allAlbumsSubtitle = "অ্যালবাম শিল্পী অনুযায়ী, তারপর অ্যালবামের শিরোনাম অনুযায়ী বর্ণানুক্রমে।",
+        allAlbumsSubtitle = "অ্যালবাম শিল্পী অনুযায়ী, তারপর অ্যালবামের শিরোনাম অনুযায়ী বর্ণানুক্রমে",
         renamePlaylistTitle = "প্লেলিস্টের নাম বদলান",
         save = "সংরক্ষণ করুন",
         newPlaylist = "নতুন প্লেলিস্ট",
@@ -121,11 +121,11 @@ internal object BengaliTranslations {
         searchLibrary = "লাইব্রেরি খুঁজুন",
         addSongsTitle = "গান যোগ করুন",
         loadingLyrics = "গানের কথা লোড হচ্ছে…",
-        noLyrics = "মনে হচ্ছে এই গানের কথা নেই",
+        noLyrics = "গানের কথা পাওয়া যায়নি",
         hideLyrics = "গানের কথা লুকান",
         ok = "ঠিক আছে",
-        albumNotFound = "অ্যালবাম পাওয়া যায়নি।",
-        playlistNotFound = "প্লেলিস্ট পাওয়া যায়নি।",
+        albumNotFound = "অ্যালবাম পাওয়া যায়নি",
+        playlistNotFound = "প্লেলিস্ট পাওয়া যায়নি",
         mostPlayedSongs = "সবচেয়ে বেশি শোনা গান",
         availableReleasesSuffix = "টি উপলভ্য সংস্করণ",
         playAlbum = "অ্যালবাম চালান",
@@ -149,7 +149,7 @@ internal object BengaliTranslations {
         MiscPhrase.WhatsNew -> "নতুন কী?"
         MiscPhrase.NoSongsYet -> "এখনও কোনো গান নেই"
         MiscPhrase.AddSongsViaEdit -> "এডিট বোতাম ট্যাপ করে এখানে গান যোগ করুন"
-        MiscPhrase.NothingInHere -> "এখানে কিছুই নেই"
+        MiscPhrase.NothingInHere -> "এখনও কোনো প্লেলিস্ট নেই"
         MiscPhrase.TapPlusToCreatePlaylist -> "নতুন প্লেলিস্ট তৈরি করতে \"+\" বোতাম ট্যাপ করুন"
         MiscPhrase.Selected -> "নির্বাচিত"
         MiscPhrase.ChooseSongs -> "গান বেছে নিন"
@@ -192,19 +192,19 @@ internal object BengaliTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "পরিবর্তনের কাজ থেকে কোনো ফলাফল পাওয়া যায়নি"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "ব্যবহারকারীর তথ্যের কাজ ব্যর্থ হয়েছে"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "ব্যবহারকারীর তথ্যের সংরক্ষণব্যবস্থা বন্ধ হয়েছে"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "ব্যবহারকারীর তথ্যের সংরক্ষণব্যবস্থা ব্যর্থ হয়েছে"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "প্লেলিস্ট খোলা যাচ্ছে না"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "ঘ"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "মি"
     const val privacy_libraryFoldersCopy_variant_1 = "লাইব্রেরি ফোল্ডার"
     const val privacy_libraryFoldersCopy_variant_10 = "ফোল্ডার অ্যাক্সেস অনুপলব্ধ"
-    const val privacy_libraryFoldersCopy_variant_11 = "ফোল্ডার সরালে তা শুধু Elovaire-এর লাইব্রেরি স্ক্যান থেকে সরে যায়। আপনার অডিও ফাইল ডিভাইসে থাকে।"
+    const val privacy_libraryFoldersCopy_variant_11 = "ফোল্ডার সরালে তা শুধু Elovaire-এর লাইব্রেরি স্ক্যান থেকে সরে যায়। আপনার অডিও ফাইল ডিভাইসে থাকে"
     const val privacy_libraryFoldersCopy_variant_2 = "সঙ্গীত স্ক্যানের জন্য ফোল্ডার বেছে নিন"
     const val privacy_libraryFoldersCopy_variant_3 = "ফোল্ডার যোগ করুন"
     const val privacy_libraryFoldersCopy_variant_4 = "সম্পাদনা"
     const val privacy_libraryFoldersCopy_variant_5 = "সম্পন্ন"
     const val privacy_libraryFoldersCopy_variant_6 = "রিফ্রেশ"
     const val privacy_libraryFoldersCopy_variant_7 = "কোনো লাইব্রেরি ফোল্ডার নির্বাচিত নয়"
-    const val privacy_libraryFoldersCopy_variant_8 = "লাইব্রেরিতে সঙ্গীত দেখাতে একটি ফোল্ডার যোগ করুন।"
+    const val privacy_libraryFoldersCopy_variant_8 = "লাইব্রেরিতে সঙ্গীত দেখাতে একটি ফোল্ডার যোগ করুন"
     const val privacy_libraryFoldersCopy_variant_9 = "অনুপলব্ধ"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("সংক্ষিপ্ত বিবরণ", "Elovaire GitHub-এর মাধ্যমে বিতরণ করা একটি স্থানীয় মিউজিক প্লেয়ার। এতে অ্যাকাউন্ট, বিজ্ঞাপন প্রোফাইল, বিশ্লেষণ বা ক্লাউড মিউজিক লাইব্রেরি প্রয়োজন হয় না।"),
@@ -216,7 +216,7 @@ internal object BengaliTranslations {
             privacyPolicySection("GitHub আপডেট", "আপডেটারটি শুধু GitHub-এর প্রকাশনা পরীক্ষা করে এবং আপনি আপডেট খুঁজলে বা স্বয়ংক্রিয় foreground পরীক্ষা হলে একটি APK ও checksum ডাউনলোড করে। GitHub আপনার IP ঠিকানার মতো স্বাভাবিক অনুরোধের তথ্য পায়। Android-কে ইনস্টলের অনুরোধ করার আগে Elovaire checksum, প্যাকেজের নাম, সংস্করণ ও স্বাক্ষর শংসাপত্র যাচাই করে।"),
             privacyPolicySection("শেয়ার, সংরক্ষণ ও মুছে ফেলা", "Elovaire আপনার স্থানীয় মিউজিক ডেটা বিক্রি বা শেয়ার করে না। অ্যাপের ডেটা মুছে ফেলা, অ্যাপের কোনও সুবিধা দিয়ে অপসারণ বা অ্যাপ আনইনস্টল না করা পর্যন্ত স্থানীয় ডেটা থাকে। অস্থায়ী আপডেট ফাইল আর প্রয়োজন না হলে মুছে ফেলা হয়। সোর্স কোড ও প্রকাশিত APK github.com/droidbeauty/elovaire-music-এ প্রকাশিত হয়।"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("নেটওয়ার্ক সোর্স", "উপলভ্য", "পরীক্ষা চলছে…", "সাইন ইন", "স্থানীয় নেটওয়ার্কের অনুমতি দিন", "সোর্স যোগ করুন", "সোর্স বাছাই বন্ধ করুন", "এই ডিভাইসে একটি ফোল্ডার বেছে নিন", "NAS বা WebDAV", "একটি নেটওয়ার্ক মিউজিক সোর্সে সংযোগ করুন", "নেটওয়ার্ক সোর্স সরাবেন?", "এটি শুধু লাইব্রেরি থেকে সোর্সটি সরাবে। নেটওয়ার্কের ফাইল মুছে যাবে না।", "সরান", "নেটওয়ার্ক সোর্স", "নেটওয়ার্ক সোর্স সংরক্ষণ করুন", "নাম", "সার্ভার", "HTTPS সার্ভার", "শেয়ার / পাথ", "পাথ", "ব্যবহারকারীর নাম", "ডোমেইন / ওয়ার্কগ্রুপ (ঐচ্ছিক)", "পাসওয়ার্ড", "সংযোগ উপলভ্য", "Android সেটিংসে স্থানীয় নেটওয়ার্ক অ্যাক্সেসের অনুমতি দিন", "প্রমাণীকরণ প্রয়োজন", "হোস্টে পৌঁছানো যাচ্ছে না", "সার্ভার ও পাথ পরীক্ষা করুন", "নেটওয়ার্ক সোর্স উপলভ্য নয়", "সংযোগ পরীক্ষা চলছে…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("নেটওয়ার্ক সোর্স", "উপলভ্য", "পরীক্ষা চলছে…", "সাইন ইন", "স্থানীয় নেটওয়ার্কের অনুমতি দিন", "সোর্স যোগ করুন", "সোর্স বাছাই বন্ধ করুন", "এই ডিভাইসে একটি ফোল্ডার বেছে নিন", "NAS বা WebDAV", "একটি নেটওয়ার্ক মিউজিক সোর্সে সংযোগ করুন", "নেটওয়ার্ক সোর্স সরাবেন?", "এটি শুধু লাইব্রেরি থেকে সোর্সটি সরাবে। নেটওয়ার্কের ফাইল মুছে যাবে না", "সরান", "নেটওয়ার্ক সোর্স", "নেটওয়ার্ক সোর্স সংরক্ষণ করুন", "নাম", "সার্ভার", "HTTPS সার্ভার", "শেয়ার / পাথ", "পাথ", "ব্যবহারকারীর নাম", "ডোমেইন / ওয়ার্কগ্রুপ (ঐচ্ছিক)", "পাসওয়ার্ড", "সংযোগ উপলভ্য", "Android সেটিংসে স্থানীয় নেটওয়ার্ক অ্যাক্সেসের অনুমতি দিন", "প্রমাণীকরণ প্রয়োজন", "হোস্টে পৌঁছানো যাচ্ছে না", "সার্ভার ও পাথ পরীক্ষা করুন", "নেটওয়ার্ক সোর্স উপলভ্য নয়", "সংযোগ পরীক্ষা চলছে…")
     const val privacy_privacyPolicyCopy_1 = "গোপনীয়তা নীতি"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("এখন বাজছে বারের স্টাইল", "এখন বাজছে মডিউলটি কাস্টমাইজ করুন", "ভাসমান", "কমপ্যাক্ট")
     const val search_nowPlayingStyleDescription_variant_1 = "নেভিগেশন বারের ঠিক উপরে প্রান্ত-থেকে-প্রান্ত প্লেয়ার"

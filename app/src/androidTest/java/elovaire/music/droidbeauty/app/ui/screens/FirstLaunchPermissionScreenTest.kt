@@ -30,6 +30,18 @@ class FirstLaunchPermissionScreenTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun welcomeMontageRendersVideoBehindSetup() {
+        val frame = java.util.concurrent.atomic.AtomicBoolean()
+        rule.setContent {
+            FirstLaunchVideoBackdrop(
+                backgroundColor = androidx.compose.ui.graphics.Color.Black,
+                onFirstFrameRendered = { frame.set(true) },
+            )
+        }
+        rule.waitUntil(timeoutMillis = 10_000) { frame.get() }
+    }
+
+    @Test
     fun permissionScreenShowsBrandAndPreservesPermissionAction() {
         var requested = false
         val copy = rootUiCopy(AppLanguage.English)

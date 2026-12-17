@@ -10,7 +10,7 @@ internal object CatalanTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Recursos"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Actualització disponible", "Versió", "Més tard", "Baixa", "Tanca el registre de canvis", "Encara no hi ha entrades al registre de canvis")
     const val aboutUpdate_bundledLicensesLabel_1 = "Els textos complets de les llicències s’inclouen a l’aplicació"
-    const val aboutUpdate_droidBeautyDescription_1 = "Ginys i temes dissenyats amb cura per embellir la pantalla d’inici d’Android. També soc el creador del reproductor de música que fas servir ara mateix"
+    const val aboutUpdate_droidBeautyDescription_1 = "Ginys i temes per a Android del creador d’Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Ha fallat la cerca d’actualitzacions a GitHub"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Icones Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Tipografia Geist"
@@ -90,7 +90,7 @@ internal object CatalanTranslations {
     const val home_localizedCountLabel_plural_9 = "gènere"
     val home_localizedPlaylistCountLabel_1 get() = Triple("llista", "llistes", "llistes")
     val home_repeatModeLabel_1 get() = Triple("Ordre", "Repeteix-ne una", "Repeteix-les totes")
-    val home_rootUiCopy_1 get() = RootUiCopy("Cal accedir a l’emmagatzematge", "L’aplicació cerca música a la carpeta Music", "Permet l’accés", "Elovaire", "Tots els àlbums", "Alfabèticament per artista de l’àlbum i després per títol", "Canvia el nom de la llista", "Desa", "Llista nova", "Imatge de substitució de la portada de la llista", "Crea una llista", "Toca per crear una llista", "Nom de la llista", "Esborra el nom", "Encara no hi ha cançons en aquesta llista", "Cerca a la biblioteca", "Afegeix cançons", "S’està carregant la lletra…", "Sembla que aquesta cançó no té lletra", "Amaga la lletra", "D’acord", "No s’ha trobat l’àlbum", "No s’ha trobat la llista", "Cançons més escoltades", "edicions disponibles", "Reprodueix l’àlbum", "Barreja l’àlbum", "Edita les etiquetes", "Desa els canvis", "Edita la llista")
+    val home_rootUiCopy_1 get() = RootUiCopy("Cal accedir a l’emmagatzematge", "L’aplicació cerca música a la carpeta Music", "Permet l’accés", "Elovaire", "Tots els àlbums", "Alfabèticament per artista de l’àlbum i després per títol", "Canvia el nom de la llista", "Desa", "Llista nova", "Imatge de substitució de la portada de la llista", "Crea una llista", "Toca per crear una llista", "Nom de la llista", "Esborra el nom", "Encara no hi ha cançons en aquesta llista", "Cerca a la biblioteca", "Afegeix cançons", "S’està carregant la lletra…", "Lletra no disponible", "Amaga la lletra", "D’acord", "No s’ha trobat l’àlbum", "No s’ha trobat la llista", "Cançons més escoltades", "edicions disponibles", "Reprodueix l’àlbum", "Barreja l’àlbum", "Edita les etiquetes", "Desa els canvis", "Edita la llista")
     const val library_albumName_1 = "àlbum"
     const val library_artistName_1 = "artista"
     const val library_autoUpdatingLabel_1 = "S’actualitza automàticament"
@@ -106,7 +106,7 @@ internal object CatalanTranslations {
         MiscPhrase.WhatsNew -> "Què hi ha de nou?"
         MiscPhrase.NoSongsYet -> "Encara no hi ha cançons"
         MiscPhrase.AddSongsViaEdit -> "Afegeix cançons editant la llista"
-        MiscPhrase.NothingInHere -> "Aquí no hi ha res"
+        MiscPhrase.NothingInHere -> "Encara no hi ha llistes"
         MiscPhrase.TapPlusToCreatePlaylist -> "Toca el signe més per crear una llista"
         MiscPhrase.Selected -> "Seleccionades"
         MiscPhrase.ChooseSongs -> "Tria cançons"
@@ -146,7 +146,7 @@ internal object CatalanTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "La modificació no ha produït cap resultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Ha fallat l’operació de dades d’usuari"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "El magatzem de dades d’usuari està tancat"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Ha fallat el magatzem de dades d’usuari"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "No es pot accedir a les llistes"
     const val privacy_libraryFoldersCopy_variant_1 = "Carpetes de la biblioteca"
     const val privacy_libraryFoldersCopy_variant_10 = "No es pot accedir a la carpeta"
     const val privacy_libraryFoldersCopy_variant_11 = "En treure una carpeta, només s’exclou de l’escaneig d’Elovaire. Els fitxers d’àudio es conserven al dispositiu"

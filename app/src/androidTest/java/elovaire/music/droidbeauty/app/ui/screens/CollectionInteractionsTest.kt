@@ -11,8 +11,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -22,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -46,6 +52,7 @@ import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +100,37 @@ class CollectionInteractionsTest {
             fileName = "$id.mp3", albumId = id, durationMs = 180_000L, trackNumber = 1,
             discNumber = 1, dateAddedSeconds = id, uri = Uri.parse("content://collection-fixture/$id"), artUri = null,
         )
+    }
+
+    @Test
+    fun playlistPickerHasOneCreateActionAndOnlyOffersAddForAnAvailablePlaylist() {
+        val playlists = mutableStateOf(emptyList<Playlist>())
+        var addedTo: Long? = null
+        setContent {
+            AddToPlaylistPickerDialog(
+                visible = true,
+                playlists = playlists.value,
+                playlistSongsById = emptyMap(),
+                onDismiss = {},
+                onPlaylistSelected = {
+                    addedTo = it
+                    PlaylistMutationResult.Success(it)
+                },
+                onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
+            )
+        }
+        val add = rule.onNode(hasClickAction() and hasText("Add to playlist"))
+        rule.onNodeWithText("No playlists yet").assertIsDisplayed()
+        rule.onNodeWithText("New playlist").assertIsEnabled()
+        add.assertDoesNotExist()
+        rule.runOnIdle { playlists.value = listOf(Playlist(42L, "Evening", emptyList())) }
+        rule.onNodeWithText("No playlists yet").assertDoesNotExist()
+        add.assertIsDisplayed()
+        val playlist = rule.onNodeWithText("Evening")
+        playlist.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        playlist.assertIsSelected()
+        add.assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        rule.runOnIdle { assertEquals(42L, addedTo) }
     }
 
     @Test
@@ -212,6 +250,21 @@ class CollectionInteractionsTest {
         rule.onNodeWithText(uiPhrase(AppLanguage.Polish, UiPhrase.AddToPlaylist)).performClick()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithText("5 albumów wybranych • 5 utworów", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun songPickerScrollsItsLastTrackAboveThePlayerAndNavigation() {
+        val reserved = 184.dp
+        setContent {
+            AddSongsToPlaylistOverlay(
+                songs, emptySet(), bottomPadding = reserved, onDismiss = {}, onAddSongs = {},
+            )
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(songs.lastIndex)
+        val bottom = rule.onNodeWithTag("collection_fixture").getUnclippedBoundsInRoot().bottom
+        val lastTrack = rule.onNodeWithText("Track 60", useUnmergedTree = true)
+        lastTrack.assertIsDisplayed()
+        assertTrue(lastTrack.getUnclippedBoundsInRoot().bottom <= bottom - reserved)
     }
 
     @Test

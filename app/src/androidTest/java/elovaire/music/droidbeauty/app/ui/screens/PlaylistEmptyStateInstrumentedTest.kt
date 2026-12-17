@@ -37,8 +37,8 @@ class PlaylistEmptyStateInstrumentedTest {
             }
         }
         rule.runOnIdle { failed.value = true }
-        rule.onNodeWithText("User-data store failed").assertIsDisplayed()
+        rule.onNodeWithText("Playlists are unavailable").assertIsDisplayed()
         rule.runOnIdle { failed.value = false; ready.value = true }
-        rule.onNodeWithText("Nothing in here").assertIsDisplayed()
+        rule.onNodeWithText("No playlists yet").assertIsDisplayed()
     }
 }

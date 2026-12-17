@@ -12,7 +12,6 @@ import elovaire.music.droidbeauty.app.domain.model.EqCustomPreset
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +20,6 @@ internal interface AppearanceSettingsStore {
     val upscalerSettings: StateFlow<UpscalerSettings>
     val eqSettings: StateFlow<EqSettings>
     val themeMode: StateFlow<ThemeMode>
-    val textSizePreset: StateFlow<TextSizePreset>
     val appLanguage: StateFlow<AppLanguage>
     val albumCollectionLayoutMode: StateFlow<String>
     val songCollectionGridEnabled: StateFlow<Boolean>
@@ -97,7 +95,6 @@ internal interface NowPlayingSettingsStore {
 /** Read/write settings used only by search discovery. */
 internal interface AppearanceSettingsWriter {
     fun setThemeMode(themeMode: ThemeMode)
-    fun setTextSizePreset(textSizePreset: TextSizePreset)
     fun setAppLanguage(language: AppLanguage)
     fun setNowPlayingBarStyle(style: NowPlayingBarStyle)
 }

@@ -832,7 +832,7 @@ private fun playCountName(language: AppLanguage): String = when (language) {
     AppLanguage.English -> EnglishTranslations.library_playCountName_1
 }
 
-private fun randomOrderLabel(language: AppLanguage): String = when (language) {
+internal fun randomOrderLabel(language: AppLanguage): String = when (language) {
     AppLanguage.Bulgarian -> BulgarianTranslations.library_randomOrderLabel_1
     AppLanguage.Catalan -> CatalanTranslations.library_randomOrderLabel_1
     AppLanguage.Finnish -> FinnishTranslations.library_randomOrderLabel_1

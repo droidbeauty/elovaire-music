@@ -10,7 +10,7 @@ internal object RomanianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Resurse"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Actualizare disponibilă", "Versiunea", "Mai târziu", "Descarcă", "Închide lista de modificări", "Nu există încă intrări în jurnalul de modificări")
     const val aboutUpdate_bundledLicensesLabel_1 = "Textele complete ale licențelor sunt incluse în aplicație"
-    const val aboutUpdate_droidBeautyDescription_1 = "Widgeturi și teme atent concepute pentru un ecran principal Android mai frumos. Sunt și creatorul playerului muzical pe care îl folosești acum"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widgeturi și teme pentru Android de la creatorul Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Verificarea actualizărilor pe GitHub a eșuat"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Pictograme Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Fontul Geist"
@@ -92,7 +92,7 @@ internal object RomanianTranslations {
     const val home_localizedCountLabel_plural_9 = "gen"
     val home_localizedPlaylistCountLabel_1 get() = Triple("listă", "liste", "liste")
     val home_repeatModeLabel_1 get() = Triple("Ordine", "Repetă una", "Repetă toate")
-    val home_rootUiCopy_1 get() = RootUiCopy("Este necesar accesul la stocare", "Aplicația caută muzică în dosarul Music", "Permite accesul", "Elovaire", "Toate albumele", "În ordine alfabetică după artistul albumului, apoi după titlul albumului", "Redenumește lista", "Salvează", "Listă nouă", "Imagine substituentă pentru coperta listei", "Creează o listă", "Atinge pentru a crea o listă", "Numele listei", "Șterge numele", "Lista nu conține încă melodii", "Caută în bibliotecă", "Adaugă melodii", "Se încarcă versurile…", "Această melodie pare să nu aibă versuri", "Ascunde versurile", "OK", "Albumul nu a fost găsit", "Lista nu a fost găsită", "Cele mai ascultate melodii", "lansări disponibile", "Redă albumul", "Amestecă albumul", "Editează etichetele", "Salvează modificările", "Editează lista")
+    val home_rootUiCopy_1 get() = RootUiCopy("Este necesar accesul la stocare", "Aplicația caută muzică în dosarul Music", "Permite accesul", "Elovaire", "Toate albumele", "În ordine alfabetică după artistul albumului, apoi după titlul albumului", "Redenumește lista", "Salvează", "Listă nouă", "Imagine substituentă pentru coperta listei", "Creează o listă", "Atinge pentru a crea o listă", "Numele listei", "Șterge numele", "Lista nu conține încă melodii", "Caută în bibliotecă", "Adaugă melodii", "Se încarcă versurile…", "Versuri indisponibile", "Ascunde versurile", "OK", "Albumul nu a fost găsit", "Lista nu a fost găsită", "Cele mai ascultate melodii", "lansări disponibile", "Redă albumul", "Amestecă albumul", "Editează etichetele", "Salvează modificările", "Editează lista")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Se actualizează automat"
@@ -108,7 +108,7 @@ internal object RomanianTranslations {
         MiscPhrase.WhatsNew -> "Ce este nou?"
         MiscPhrase.NoSongsYet -> "Nu există încă melodii"
         MiscPhrase.AddSongsViaEdit -> "Adaugă melodii prin editare"
-        MiscPhrase.NothingInHere -> "Nu este nimic aici"
+        MiscPhrase.NothingInHere -> "Nu ai încă liste de redare"
         MiscPhrase.TapPlusToCreatePlaylist -> "Atinge plus pentru a crea o listă"
         MiscPhrase.Selected -> "Selectate"
         MiscPhrase.ChooseSongs -> "Alege melodiile"
@@ -149,7 +149,7 @@ internal object RomanianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Modificarea nu a produs un rezultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operațiunea cu datele utilizatorului a eșuat"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Stocarea datelor utilizatorului este închisă"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Stocarea datelor utilizatorului a eșuat"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Listele de redare nu sunt disponibile"
     const val privacy_libraryFoldersCopy_variant_1 = "Dosarele bibliotecii"
     const val privacy_libraryFoldersCopy_variant_10 = "Dosarul nu poate fi accesat"
     const val privacy_libraryFoldersCopy_variant_11 = "Eliminarea unui dosar îl exclude doar din scanarea bibliotecii Elovaire. Fișierele audio rămân pe dispozitiv"

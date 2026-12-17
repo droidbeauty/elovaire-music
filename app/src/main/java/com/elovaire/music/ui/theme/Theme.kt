@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ColorScheme
@@ -21,6 +22,18 @@ private val LightColors = lightColorScheme(
     background = Cloud,
     onBackground = InkText,
     surface = Snow,
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Cloud,
+    surfaceContainerLow = Snow,
+    surfaceContainer = Snow,
+    surfaceContainerHigh = Frost,
+    surfaceContainerHighest = Frost,
+    primaryContainer = RoseAccent.copy(alpha = 0.12f),
+    onPrimaryContainer = InkText,
+    secondaryContainer = Frost,
+    onSecondaryContainer = InkText,
+    outline = InkText.copy(alpha = 0.36f),
+    outlineVariant = InkText.copy(alpha = 0.09f),
     onSurface = InkText,
     surfaceVariant = Frost,
     onSurfaceVariant = InkTextSecondary,
@@ -35,6 +48,18 @@ private val DarkColors = darkColorScheme(
     background = Night,
     onBackground = Cloud,
     surface = Carbon,
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Night,
+    surfaceContainerLow = Carbon,
+    surfaceContainer = Carbon,
+    surfaceContainerHigh = Graphite,
+    surfaceContainerHighest = Graphite,
+    primaryContainer = RoseAccent.copy(alpha = 0.12f),
+    onPrimaryContainer = Cloud,
+    secondaryContainer = Graphite,
+    onSecondaryContainer = Cloud,
+    outline = Cloud.copy(alpha = 0.36f),
+    outlineVariant = Cloud.copy(alpha = 0.09f),
     onSurface = Cloud,
     surfaceVariant = Graphite,
     onSurfaceVariant = Slate,
@@ -42,12 +67,12 @@ private val DarkColors = darkColorScheme(
 
 // Keep the saturated button fill, but lift blue text above 4.5:1 on Graphite.
 internal val ColorScheme.primaryText: Color
-    get() = if (surfaceVariant == Graphite) Color(0xFF5798FF) else primary
+    get() = if (surfaceVariant == Graphite) Color(0xFF72A8FF) else primary
 
 @Composable
 fun ElovaireTheme(
     themeMode: ThemeMode,
-    textSizePreset: TextSizePreset,
+    textSizePreset: TextSizePreset = TextSizePreset.Default,
     content: @Composable () -> Unit,
 ) {
     // Resolves whether the app should render in dark mode for the current theme setting.
@@ -56,10 +81,13 @@ fun ElovaireTheme(
     // Picks the full Material color scheme for the resolved mode above.
     val colorScheme = elovaireResolvedColorScheme(darkTheme)
 
-    CompositionLocalProvider(LocalTextScale provides textSizePreset.scaleFactor) {
+    CompositionLocalProvider(
+        LocalTextScale provides textSizePreset.scaleFactor,
+        LocalContentColor provides colorScheme.onBackground,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            // Global typography scaling for the text-size setting.
+            // Android font scaling is applied by Compose.
             typography = remember(textSizePreset) { elovaireTypography(textSizePreset.scaleFactor) },
             // Shared shape system for cards, pills, and buttons.
             shapes = elovaireShapes(),

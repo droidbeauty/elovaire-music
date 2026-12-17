@@ -8,7 +8,7 @@ internal object BosnianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Resursi"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Dostupno je ažuriranje", "Verzija", "Kasnije", "Preuzmi", "Zatvori listu promjena", "Još nema unosa u listi promjena")
     const val aboutUpdate_bundledLicensesLabel_1 = "Puni tekstovi licenci uključeni su u aplikaciju"
-    const val aboutUpdate_droidBeautyDescription_1 = "Pažljivo dizajnirani widgeti i teme za ljepši Android početni ekran. Također sam autor ovog muzičkog plejera koji upravo koristite"
+    const val aboutUpdate_droidBeautyDescription_1 = "Android vidžeti i teme autora aplikacije Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Provjera ažuriranja na GitHubu nije uspjela"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide ikone"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist font"
@@ -99,7 +99,7 @@ internal object BosnianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanr"
     val home_localizedPlaylistCountLabel_1 get() = Triple("plejlista", "plejliste", "plejlista")
     val home_repeatModeLabel_1 get() = Triple("Redoslijed", "Ponovi pjesmu", "Ponovi sve")
-    val home_rootUiCopy_1 get() = RootUiCopy("Potreban je pristup pohrani", "Aplikacija traži muziku u mapi Music", "Dozvoli pristup pohrani", "Elovaire", "Svi albumi", "Abecedno po izvođaču i nazivu albuma", "Preimenuj plejlistu", "Sačuvaj", "Nova plejlista", "Zamjenska slika omota plejliste", "Kreiraj plejlistu", "Dodirni za kreiranje plejliste", "Naziv plejliste", "Obriši naziv plejliste", "Još nema pjesama u ovoj plejlisti", "Pretraži biblioteku", "Dodaj pjesme", "Učitavanje tekstova…", "Izgleda da ova pjesma nema tekst", "Sakrij tekst", "U redu", "Album nije pronađen", "Plejlista nije pronađena", "Najslušanije pjesme", "dostupnih izdanja", "Pusti album", "Nasumično pusti album", "Uredi oznake", "Sačuvaj izmjene plejliste", "Uredi plejlistu")
+    val home_rootUiCopy_1 get() = RootUiCopy("Potreban je pristup pohrani", "Aplikacija traži muziku u mapi Music", "Dozvoli pristup pohrani", "Elovaire", "Svi albumi", "Abecedno po izvođaču i nazivu albuma", "Preimenuj plejlistu", "Sačuvaj", "Nova plejlista", "Zamjenska slika omota plejliste", "Kreiraj plejlistu", "Dodirni za kreiranje plejliste", "Naziv plejliste", "Obriši naziv plejliste", "Još nema pjesama u ovoj plejlisti", "Pretraži biblioteku", "Dodaj pjesme", "Učitavanje tekstova…", "Tekst pjesme nije dostupan", "Sakrij tekst", "U redu", "Album nije pronađen", "Plejlista nije pronađena", "Najslušanije pjesme", "dostupnih izdanja", "Pusti album", "Nasumično pusti album", "Uredi oznake", "Sačuvaj izmjene plejliste", "Uredi plejlistu")
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "izvođaču"
     const val library_autoUpdatingLabel_1 = "Automatski se ažurira"
@@ -115,7 +115,7 @@ internal object BosnianTranslations {
         MiscPhrase.WhatsNew -> "Šta je novo?"
         MiscPhrase.NoSongsYet -> "Još nema pjesama"
         MiscPhrase.AddSongsViaEdit -> "Dodajte pjesme uređivanjem"
-        MiscPhrase.NothingInHere -> "Ovdje nema ničega"
+        MiscPhrase.NothingInHere -> "Još nema plejlisti"
         MiscPhrase.TapPlusToCreatePlaylist -> "Dodirnite plus da kreirate plejlistu"
         MiscPhrase.Selected -> "Odabrano"
         MiscPhrase.ChooseSongs -> "Odaberite pjesme"
@@ -155,17 +155,17 @@ internal object BosnianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Izmjena nije dala rezultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operacija korisničkih podataka nije uspjela"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Pohrana korisničkih podataka je zatvorena"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Pohrana korisničkih podataka nije uspjela"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Plejliste nisu dostupne"
     const val privacy_libraryFoldersCopy_variant_1 = "Mape biblioteke"
     const val privacy_libraryFoldersCopy_variant_10 = "Pristup mapi nije dostupan"
-    const val privacy_libraryFoldersCopy_variant_11 = "Uklanjanje mape isključuje je samo iz pretraživanja biblioteke Elovaire. Audio datoteke ostaju na uređaju."
+    const val privacy_libraryFoldersCopy_variant_11 = "Uklanjanje mape isključuje je samo iz pretraživanja biblioteke Elovaire. Audio datoteke ostaju na uređaju"
     const val privacy_libraryFoldersCopy_variant_2 = "Odaberite mape u kojima se traži muzika"
     const val privacy_libraryFoldersCopy_variant_3 = "Dodaj mapu"
     const val privacy_libraryFoldersCopy_variant_4 = "Uredi"
     const val privacy_libraryFoldersCopy_variant_5 = "Gotovo"
     const val privacy_libraryFoldersCopy_variant_6 = "Osvježi"
     const val privacy_libraryFoldersCopy_variant_7 = "Nema odabranih mapa biblioteke"
-    const val privacy_libraryFoldersCopy_variant_8 = "Dodajte mapu da bi se muzika pojavila u biblioteci."
+    const val privacy_libraryFoldersCopy_variant_8 = "Dodajte mapu da bi se muzika pojavila u biblioteci"
     const val privacy_libraryFoldersCopy_variant_9 = "Nedostupno"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Pregled", "Elovaire je lokalni muzički player koji se distribuira putem GitHuba. Ne zahtijeva račun, reklamni profil, analitiku ni muzičku biblioteku u oblaku."),
@@ -177,7 +177,7 @@ internal object BosnianTranslations {
             privacyPolicySection("Ažuriranja s GitHuba", "Program za ažuriranje provjerava samo izdanja na GitHubu i preuzima APK i kontrolnu sumu kada zatražite ažuriranje ili je vrijeme za automatsku provjeru u prvom planu. GitHub prima uobičajene podatke zahtjeva, kao što je IP adresa. Elovaire provjerava kontrolnu sumu, naziv paketa, verziju i certifikat potpisa prije nego što zatraži od Androida instalaciju."),
             privacyPolicySection("Dijeljenje, čuvanje i brisanje", "Elovaire ne prodaje niti dijeli vaše lokalne muzičke podatke. Lokalni podaci ostaju dok ih ne izbrišete putem aplikacije, ne obrišete podatke aplikacije ili je ne deinstalirate. Privremene datoteke ažuriranja brišu se kada više nisu potrebne. Izvorni kod i objavljeni APK-ovi dostupni su na github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Mrežni izvori", "Dostupno", "Provjera…", "Prijavi se", "Dozvoli lokalnu mrežu", "Dodaj izvor", "Zatvori odabir izvora", "Odaberite mapu na ovom uređaju", "NAS ili WebDAV", "Povežite se s mrežnim izvorom muzike", "Ukloniti mrežni izvor?", "Ovo uklanja izvor samo iz biblioteke. Mrežne datoteke neće biti izbrisane.", "Ukloni", "Mrežni izvor", "Sačuvaj mrežni izvor", "Naziv", "Server", "HTTPS server", "Dijeljenje / putanja", "Putanja", "Korisničko ime", "Domena / radna grupa (opcionalno)", "Lozinka", "Veza je dostupna", "Dozvolite pristup lokalnoj mreži u Android postavkama", "Potrebna je autentifikacija", "Server je nedostupan", "Provjerite server i putanju", "Mrežni izvor nije dostupan", "Provjera veze…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Mrežni izvori", "Dostupno", "Provjera…", "Prijavi se", "Dozvoli lokalnu mrežu", "Dodaj izvor", "Zatvori odabir izvora", "Odaberite mapu na ovom uređaju", "NAS ili WebDAV", "Povežite se s mrežnim izvorom muzike", "Ukloniti mrežni izvor?", "Ovo uklanja izvor samo iz biblioteke. Mrežne datoteke neće biti izbrisane", "Ukloni", "Mrežni izvor", "Sačuvaj mrežni izvor", "Naziv", "Server", "HTTPS server", "Dijeljenje / putanja", "Putanja", "Korisničko ime", "Domena / radna grupa (opcionalno)", "Lozinka", "Veza je dostupna", "Dozvolite pristup lokalnoj mreži u Android postavkama", "Potrebna je autentifikacija", "Server je nedostupan", "Provjerite server i putanju", "Mrežni izvor nije dostupan", "Provjera veze…")
     const val privacy_privacyPolicyCopy_1 = "Politika privatnosti"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil trake za reprodukciju", "Prilagodite prikaz reprodukcije", "Plutajuća", "Kompaktna")
     const val search_nowPlayingStyleDescription_variant_1 = "Player preko cijele širine, odmah iznad navigacije"

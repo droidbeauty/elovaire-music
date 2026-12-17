@@ -32,7 +32,6 @@ import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -109,7 +108,6 @@ internal class FakeRootSettingsReader : AppearanceSettingsStore, CollectionSetti
     override val upscalerSettings = MutableStateFlow(elovaire.music.droidbeauty.app.domain.model.UpscalerSettings())
     override val eqSettings = MutableStateFlow(EqSettings())
     override val themeMode = MutableStateFlow(ThemeMode.System)
-    override val textSizePreset = MutableStateFlow(TextSizePreset.Default)
     override val appLanguage = MutableStateFlow(AppLanguage.English)
     override val albumCollectionLayoutMode = MutableStateFlow("Grid")
     override val songCollectionGridEnabled = MutableStateFlow(true)

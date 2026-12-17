@@ -11,7 +11,6 @@ import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Playlist
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.stateIn
 
 internal data class RootAppearanceState(
     val themeMode: ThemeMode,
-    val textSizePreset: TextSizePreset,
     val appLanguage: AppLanguage,
     val nowPlayingBarStyle: NowPlayingBarStyle,
     val albumCollectionLayoutModeName: String,
@@ -66,11 +64,10 @@ internal class RootViewModel(
     val appearanceState = combine(
         combine(
             dependencies.appearanceSettings.themeMode,
-            dependencies.appearanceSettings.textSizePreset,
             dependencies.appearanceSettings.appLanguage,
             dependencies.appearanceSettings.nowPlayingBarStyle,
-        ) { theme, textSize, language, nowPlayingBarStyle ->
-            AppearanceCore(theme, textSize, language, nowPlayingBarStyle)
+        ) { theme, language, nowPlayingBarStyle ->
+            AppearanceCore(theme, language, nowPlayingBarStyle)
         },
         combine(
             dependencies.appearanceSettings.albumCollectionLayoutMode,
@@ -98,7 +95,6 @@ internal class RootViewModel(
     ) { core, layout, playback ->
         RootAppearanceState(
             themeMode = core.themeMode,
-            textSizePreset = core.textSizePreset,
             appLanguage = core.appLanguage,
             nowPlayingBarStyle = core.nowPlayingBarStyle,
             albumCollectionLayoutModeName = layout.albumCollectionLayoutModeName,
@@ -158,7 +154,6 @@ internal class RootViewModel(
             library = library,
             playback = playback,
             themeMode = appearance.themeMode,
-            textSizePreset = appearance.textSizePreset,
             appLanguage = appearance.appLanguage,
             nowPlayingBarStyle = appearance.nowPlayingBarStyle,
             playlists = collections.playlists,
@@ -185,7 +180,6 @@ internal class RootViewModel(
             library = libraryState.value,
             playback = dependencies.playbackState.value,
             themeMode = appearanceState.value.themeMode,
-            textSizePreset = appearanceState.value.textSizePreset,
             appLanguage = appearanceState.value.appLanguage,
             nowPlayingBarStyle = appearanceState.value.nowPlayingBarStyle,
             playlists = dependencies.userData.playlists.value,
@@ -211,7 +205,6 @@ internal class RootViewModel(
 
 private data class AppearanceCore(
     val themeMode: ThemeMode,
-    val textSizePreset: TextSizePreset,
     val appLanguage: AppLanguage,
     val nowPlayingBarStyle: NowPlayingBarStyle,
 )
@@ -234,7 +227,6 @@ private data class AppearancePlayback(
 private fun rootAppearanceStateOf(settings: AppearanceSettingsStore) =
     RootAppearanceState(
         themeMode = settings.themeMode.value,
-        textSizePreset = settings.textSizePreset.value,
         appLanguage = settings.appLanguage.value,
         nowPlayingBarStyle = settings.nowPlayingBarStyle.value,
         albumCollectionLayoutModeName = settings.albumCollectionLayoutMode.value,

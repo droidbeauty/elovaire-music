@@ -8,7 +8,7 @@ internal object KoreanTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "리소스"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("업데이트가 있습니다", "버전", "나중에", "다운로드", "변경 기록 닫기", "변경 기록에 아직 항목이 없습니다")
     const val aboutUpdate_bundledLicensesLabel_1 = "전체 라이선스 문서는 앱에 포함되어 있습니다"
-    const val aboutUpdate_droidBeautyDescription_1 = "Android 홈 화면을 아름답게 꾸며 주는 세심하게 디자인된 위젯과 테마. 지금 사용 중인 음악 플레이어도 제가 만들었습니다"
+    const val aboutUpdate_droidBeautyDescription_1 = "Elovaire 개발자가 만든 Android 위젯과 테마"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub 업데이트 확인에 실패했습니다"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide 아이콘"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist 글꼴"
@@ -104,7 +104,7 @@ internal object KoreanTranslations {
         firstLaunchPermissionButton = "저장소 접근 허용",
         appName = "Elovaire",
         allAlbumsTitle = "모든 앨범",
-        allAlbumsSubtitle = "앨범 아티스트 기준 가나다순, 그다음 앨범 제목순입니다.",
+        allAlbumsSubtitle = "앨범 아티스트 기준 가나다순, 그다음 앨범 제목순입니다",
         renamePlaylistTitle = "플레이리스트 이름 변경",
         save = "저장",
         newPlaylist = "새 플레이리스트",
@@ -117,11 +117,11 @@ internal object KoreanTranslations {
         searchLibrary = "라이브러리 검색",
         addSongsTitle = "곡 추가",
         loadingLyrics = "가사를 불러오는 중…",
-        noLyrics = "이 곡에는 가사가 없는 것 같습니다",
+        noLyrics = "가사가 없습니다",
         hideLyrics = "가사 숨기기",
         ok = "확인",
-        albumNotFound = "앨범을 찾을 수 없습니다.",
-        playlistNotFound = "플레이리스트를 찾을 수 없습니다.",
+        albumNotFound = "앨범을 찾을 수 없습니다",
+        playlistNotFound = "플레이리스트를 찾을 수 없습니다",
         mostPlayedSongs = "가장 많이 재생한 곡",
         availableReleasesSuffix = "개의 발매반",
         playAlbum = "앨범 재생",
@@ -145,7 +145,7 @@ internal object KoreanTranslations {
         MiscPhrase.WhatsNew -> "새로운 내용"
         MiscPhrase.NoSongsYet -> "아직 곡이 없습니다"
         MiscPhrase.AddSongsViaEdit -> "편집 버튼을 눌러 여기에 곡을 추가하세요"
-        MiscPhrase.NothingInHere -> "여기에는 아무것도 없습니다"
+        MiscPhrase.NothingInHere -> "아직 플레이리스트가 없습니다"
         MiscPhrase.TapPlusToCreatePlaylist -> "새 플레이리스트를 만들려면 \"+\" 버튼을 누르세요"
         MiscPhrase.Selected -> "선택됨"
         MiscPhrase.ChooseSongs -> "곡 선택"
@@ -186,19 +186,19 @@ internal object KoreanTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "변경 작업에서 결과가 반환되지 않았습니다"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "사용자 데이터 작업에 실패했습니다"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "사용자 데이터 저장소가 닫혔습니다"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "사용자 데이터 저장소에 오류가 발생했습니다"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "플레이리스트를 열 수 없습니다"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "시간"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "분"
     const val privacy_libraryFoldersCopy_variant_1 = "라이브러리 폴더"
     const val privacy_libraryFoldersCopy_variant_10 = "폴더 접근을 사용할 수 없습니다"
-    const val privacy_libraryFoldersCopy_variant_11 = "폴더를 제거해도 Elovaire의 라이브러리 스캔에서만 제외됩니다. 오디오 파일은 기기에 그대로 남습니다."
+    const val privacy_libraryFoldersCopy_variant_11 = "폴더를 제거해도 Elovaire의 라이브러리 스캔에서만 제외됩니다. 오디오 파일은 기기에 그대로 남습니다"
     const val privacy_libraryFoldersCopy_variant_2 = "음악을 스캔할 폴더 선택"
     const val privacy_libraryFoldersCopy_variant_3 = "폴더 추가"
     const val privacy_libraryFoldersCopy_variant_4 = "편집"
     const val privacy_libraryFoldersCopy_variant_5 = "완료"
     const val privacy_libraryFoldersCopy_variant_6 = "새로 고침"
     const val privacy_libraryFoldersCopy_variant_7 = "선택한 라이브러리 폴더가 없습니다"
-    const val privacy_libraryFoldersCopy_variant_8 = "음악이 라이브러리에 나타나도록 폴더를 추가하세요."
+    const val privacy_libraryFoldersCopy_variant_8 = "음악이 라이브러리에 나타나도록 폴더를 추가하세요"
     const val privacy_libraryFoldersCopy_variant_9 = "사용할 수 없음"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("개요", "Elovaire는 GitHub를 통해 배포되는 로컬 음악 플레이어입니다. 계정, 광고 프로필, 분석 기능 또는 클라우드 음악 라이브러리가 필요하지 않습니다."),
@@ -210,7 +210,7 @@ internal object KoreanTranslations {
             privacyPolicySection("GitHub 업데이트", "GitHub만 사용하는 업데이트 기능은 공개 릴리스를 확인하고, 업데이트를 확인하거나 자동 포그라운드 확인 시간이 되면 APK와 체크섬을 다운로드합니다. GitHub에는 IP 주소와 같은 일반적인 요청 정보가 전달됩니다. Elovaire는 Android에 설치를 요청하기 전에 체크섬, 패키지 이름, 버전 및 서명 인증서를 확인합니다."),
             privacyPolicySection("공유, 보관 및 삭제", "Elovaire는 로컬 음악 데이터를 판매하거나 공유하지 않습니다. 앱 데이터를 지우거나, 앱 기능으로 삭제하거나, 앱을 제거할 때까지 로컬 데이터가 유지됩니다. 임시 업데이트 파일은 더 이상 필요하지 않을 때 삭제됩니다. 소스 코드와 릴리스 APK는 github.com/droidbeauty/elovaire-music에 공개되어 있습니다."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("네트워크 소스", "사용 가능", "테스트 중…", "로그인", "로컬 네트워크 허용", "소스 추가", "소스 선택기 닫기", "이 기기에서 폴더를 선택하세요", "NAS 또는 WebDAV", "네트워크 음악 소스에 연결", "네트워크 소스를 삭제할까요?", "소스를 라이브러리에서만 삭제합니다. 네트워크의 파일은 삭제되지 않습니다.", "삭제", "네트워크 소스", "네트워크 소스 저장", "이름", "서버", "HTTPS 서버", "공유 / 경로", "경로", "사용자 이름", "도메인 / 작업 그룹(선택사항)", "비밀번호", "연결 가능", "Android 설정에서 로컬 네트워크 액세스를 허용하세요", "인증이 필요합니다", "호스트에 연결할 수 없습니다", "서버와 경로를 확인하세요", "네트워크 소스를 사용할 수 없습니다", "연결 테스트 중…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("네트워크 소스", "사용 가능", "테스트 중…", "로그인", "로컬 네트워크 허용", "소스 추가", "소스 선택기 닫기", "이 기기에서 폴더를 선택하세요", "NAS 또는 WebDAV", "네트워크 음악 소스에 연결", "네트워크 소스를 삭제할까요?", "소스를 라이브러리에서만 삭제합니다. 네트워크의 파일은 삭제되지 않습니다", "삭제", "네트워크 소스", "네트워크 소스 저장", "이름", "서버", "HTTPS 서버", "공유 / 경로", "경로", "사용자 이름", "도메인 / 작업 그룹(선택사항)", "비밀번호", "연결 가능", "Android 설정에서 로컬 네트워크 액세스를 허용하세요", "인증이 필요합니다", "호스트에 연결할 수 없습니다", "서버와 경로를 확인하세요", "네트워크 소스를 사용할 수 없습니다", "연결 테스트 중…")
     const val privacy_privacyPolicyCopy_1 = "개인정보 처리방침"
     const val search_localizedSearchCount_1 = "검색 결과"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("재생 바 스타일", "재생 모듈 맞춤설정", "플로팅", "컴팩트")

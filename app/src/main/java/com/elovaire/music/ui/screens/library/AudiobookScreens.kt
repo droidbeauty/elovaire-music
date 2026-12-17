@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -96,7 +95,6 @@ import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
-import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
 import elovaire.music.droidbeauty.app.ui.screens.common.MutedSectionHeader
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
@@ -119,32 +117,30 @@ internal fun AudiobookMiniGallery(
     if (books.isEmpty()) return
     val copy = audiobookCopy(LocalAppLanguage.current)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    ModuleCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            MutedSectionHeader(
-                title = copy.title,
-                iconResId = R.drawable.ic_lucide_book_audio,
-                onClick = onOpenCollection,
-            )
-            LazyRow(
-                state = listState,
-                overscrollEffect = null,
-                modifier = Modifier.ensureHorizontalRubberBand(listState),
-                contentPadding = PaddingValues(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(
-                    items = books,
-                    key = Audiobook::stableKey,
-                    contentType = { "audiobook_mini_card" },
-                ) { book ->
-                    AudiobookMiniCard(
-                        book = book,
-                        progress = progressForBook(book.stableKey),
-                        isCurrentlyPlaying = currentSongId != null && book.parts.any { it.song.id == currentSongId },
-                        onClick = { onBookSelected(book) },
-                    )
-                }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        MutedSectionHeader(
+            title = copy.title,
+            iconResId = R.drawable.ic_lucide_book_audio,
+            onClick = onOpenCollection,
+        )
+        LazyRow(
+            state = listState,
+            overscrollEffect = null,
+            modifier = Modifier.ensureHorizontalRubberBand(listState),
+            contentPadding = PaddingValues(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(
+                items = books,
+                key = Audiobook::stableKey,
+                contentType = { "audiobook_mini_card" },
+            ) { book ->
+                AudiobookMiniCard(
+                    book = book,
+                    progress = progressForBook(book.stableKey),
+                    isCurrentlyPlaying = currentSongId != null && book.parts.any { it.song.id == currentSongId },
+                    onClick = { onBookSelected(book) },
+                )
             }
         }
     }
@@ -188,13 +184,13 @@ private fun AudiobookMiniCard(
         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
             Text(
                 text = book.title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -451,9 +447,9 @@ internal fun AudiobookCollectionContent(
                 modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
                 overscrollEffect = null,
                 contentPadding = PaddingValues(
-                    start = 20.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
                     top = detailTopBarOccupiedHeight() + 8.dp + selectionTopInset,
-                    end = 20.dp,
+                    end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding,
                 ),
             ) {
@@ -650,7 +646,7 @@ private fun AudiobookSortControl(
                 )
                 Text(
                     text = audiobookSortLabel(language, selected),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -674,13 +670,13 @@ private fun AudiobookSortControl(
                                 interactionSource = remember { MutableInteractionSource() },
                                 onClick = { onSelect(mode) },
                             )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = audiobookSortLabel(language, mode),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleSmall,
                             color = if (mode == selected) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         )
@@ -801,7 +797,7 @@ private fun AudiobookCollectionRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${audiobookPartsCount(book.parts.size, LocalAppLanguage.current)}  •  ${formatDuration(book.durationMs)}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelLarge,
                         color = readableSecondaryTextColor(),
                         modifier = Modifier.weight(1f, fill = false),
                     )
@@ -976,7 +972,7 @@ internal fun AudiobookDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                        .padding(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding, bottom = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -997,19 +993,13 @@ internal fun AudiobookDetailScreen(
                     ) {
                         Text(
                             text = book.title,
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = elovaireScaledSp(ALBUM_HEADER_TITLE_TEXT_SIZE_SP),
-                                lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 0.8f,
-                            ),
+                            style = MaterialTheme.typography.headlineMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = elovaireScaledSp(ALBUM_HEADER_ARTIST_TEXT_SIZE_SP),
-                                fontWeight = FontWeight.Medium,
-                            ),
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -1021,7 +1011,7 @@ internal fun AudiobookDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
                         .padding(top = 0.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -1054,7 +1044,7 @@ internal fun AudiobookDetailScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, top = 20.dp, end = 20.dp)
+                        .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 20.dp, end = 20.dp)
                         .then(
                             if (!description.isNullOrBlank()) {
                                 Modifier.elovaireClickable { showDescriptionDialog = true }
@@ -1076,7 +1066,6 @@ internal fun AudiobookDetailScreen(
                                 descriptionCopy.unavailable
                             }
                         },
-                        fontFamily = FontFamily.Serif,
                         fontSize = elovaireScaledSp(14f),
                         lineHeight = elovaireScaledSp(20f),
                         color = readableSecondaryTextColor(),
@@ -1145,7 +1134,7 @@ internal fun AudiobookDetailScreen(
                         AudiobookSectionHeader(
                             title = copy.chapters,
                             iconResId = R.drawable.ic_lucide_book_open_text,
-                            modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 8.dp),
+                            modifier = Modifier.padding(start = ElovaireSpacing.screenHorizontalPadding, top = 4.dp, end = ElovaireSpacing.screenHorizontalPadding, bottom = 8.dp),
                         )
                     }
                     itemsIndexed(
@@ -1248,7 +1237,7 @@ private fun AudiobookSectionHeader(
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.titleLarge,
             )
         }
     }
@@ -1344,16 +1333,14 @@ private fun AudiobookDescriptionDialog(
                     .fillMaxHeight(0.72f)
                     .testTag("audiobook_description_card"),
             ) {
-                DynamicBackdropSurface(
+                FrostedSheet(
+                    onDismiss = onDismiss,
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(topStart = ElovaireRadii.card, topEnd = ElovaireRadii.card),
-                    overlayAlpha = 0.6f,
-                    borderColor = null,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(start = 20.dp, top = 18.dp, end = 16.dp, bottom = navigationBarInsetDp() + 20.dp),
+                            .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 18.dp, end = 16.dp, bottom = navigationBarInsetDp() + 20.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1362,7 +1349,7 @@ private fun AudiobookDescriptionDialog(
                         ) {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.titleLarge,
                             )
                             Box(
                                 modifier = Modifier
@@ -1395,7 +1382,6 @@ private fun AudiobookDescriptionDialog(
                                 .padding(top = 20.dp)
                                 .ensureSingleItemRubberBand(scrollState)
                                 .verticalScroll(scrollState, overscrollEffect = null),
-                            fontFamily = FontFamily.Serif,
                             fontSize = elovaireScaledSp(14f),
                             lineHeight = elovaireScaledSp(20f),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -1423,7 +1409,7 @@ private fun AudiobookPartRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.card))
             .elovaireClickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1440,7 +1426,7 @@ private fun AudiobookPartRow(
             )
             Text(
                 text = formatDuration(part.durationMs),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = readableSecondaryTextColor(),
             )
         }

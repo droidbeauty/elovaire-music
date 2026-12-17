@@ -142,9 +142,9 @@ internal fun ManagePlaylistsScreen(
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
-                    start = 18.dp,
-                    top = topBarOccupiedHeight() + 20.dp,
-                    end = 18.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
+                    top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                    end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding + navigationBarInsetDp() + 98.dp,
                 ),
             ) {
@@ -238,15 +238,15 @@ private fun ManagePlaylistsEmptyState(copy: PlaylistManagementCopy) {
             )
             Text(
                 text = copy.emptyTitle,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = copy.emptySubtitle,
-                style = secondaryBodyTextStyle().copy(fontWeight = FontWeight.Medium),
+                style = secondaryBodyTextStyle(),
                 color = readableSecondaryTextColor(),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(0.74f),
+                modifier = Modifier.fillMaxWidth(0.86f),
             )
         }
     }
@@ -297,7 +297,7 @@ private fun ManagePlaylistRow(
         ) {
             Text(
                 text = playlist.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -308,11 +308,11 @@ private fun ManagePlaylistRow(
                         append(localizedCountLabel(playlist.songIds.size, "track", appLanguage))
                     }
                     append("  •  ")
-                    withStyle(SpanStyle(color = readableSecondaryTextColor().copy(alpha = 0.7f))) {
+                    withStyle(SpanStyle(color = readableSecondaryTextColor())) {
                         append(formatDuration(preview.durationMs))
                     }
                 },
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -370,7 +370,7 @@ private fun PlaylistActionPill(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(ElovaireSpacing.actionPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

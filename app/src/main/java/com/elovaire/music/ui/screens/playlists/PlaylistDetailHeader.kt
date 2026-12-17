@@ -52,7 +52,6 @@ import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -126,7 +125,7 @@ internal fun PlaylistDetailHeader(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val coverSize = playlistCoverSize(maxWidth)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlaylistCover(covers, Modifier.size(coverSize))
@@ -136,25 +135,20 @@ internal fun PlaylistDetailHeader(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = elovaireScaledSp(NOW_PLAYING_TITLE_TEXT_SIZE_SP),
-                            lineHeight = elovaireScaledSp(28f),
-                        ),
+                        style = MaterialTheme.typography.headlineMedium,
                         color = colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = metadata,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = elovaireScaledSp(NOW_PLAYING_ARTIST_TEXT_SIZE_SP),
-                        ),
+                        style = MaterialTheme.typography.bodyLarge,
                         color = readableSecondaryTextColor(),
                     )
                 }
             }
         }
-        FlowRow(
+        if (songs.isNotEmpty()) FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,

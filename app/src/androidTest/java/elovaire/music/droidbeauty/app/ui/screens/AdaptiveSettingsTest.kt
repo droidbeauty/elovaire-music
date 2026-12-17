@@ -46,6 +46,25 @@ class AdaptiveSettingsTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
     @Test
+    fun narrowThemePickerStacksLargeLabelsAndKeepsSelection() {
+        val mode = mutableStateOf(ThemeMode.System)
+        rule.setContent {
+            val density = androidx.compose.ui.unit.Density(LocalDensity.current.density, fontScale = 2f)
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English, LocalDensity provides density) {
+                ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
+                    ThemeModeSegmentedPicker(mode.value, { mode.value = it }, Modifier.width(224.dp))
+                }
+            }
+        }
+        val system = rule.onNodeWithText("System").assertIsSelected().getUnclippedBoundsInRoot()
+        val light = rule.onNodeWithText("Light").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val dark = rule.onNodeWithText("Dark").assertIsDisplayed()
+        assertTrue(light.top >= system.bottom && dark.getUnclippedBoundsInRoot().top >= light.bottom)
+        dark.performClick()
+        dark.assertIsSelected()
+    }
+
+    @Test
     fun narrowActionKeepsBothLabelsVisibleAndRespectsDisabledState() {
         val enabled = mutableStateOf(false)
         var calls = 0

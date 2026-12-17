@@ -8,7 +8,7 @@ internal object ThaiTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "แหล่งข้อมูล"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("มีอัปเดตพร้อมใช้งาน", "เวอร์ชัน", "ภายหลัง", "ดาวน์โหลด", "ปิดบันทึกการเปลี่ยนแปลง", "ยังไม่มีรายการในบันทึกการเปลี่ยนแปลง")
     const val aboutUpdate_bundledLicensesLabel_1 = "มีข้อความใบอนุญาตฉบับเต็มรวมอยู่ในแอป"
-    const val aboutUpdate_droidBeautyDescription_1 = "วิดเจ็ตและธีมที่ออกแบบอย่างสวยงามเพื่อให้หน้าจอหลัก Android โดดเด่นยิ่งขึ้น ฉันยังเป็นผู้สร้างแอปเล่นเพลงที่คุณกำลังใช้อยู่"
+    const val aboutUpdate_droidBeautyDescription_1 = "วิดเจ็ตและธีม Android จากผู้สร้าง Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "การตรวจสอบการอัปเดตบน GitHub ล้มเหลว"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "ไอคอน Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "แบบอักษร Geist"
@@ -100,7 +100,7 @@ internal object ThaiTranslations {
     const val home_localizedCountLabel_plural_9 = "ศิลปิน"
     val home_localizedPlaylistCountLabel_1 get() = Triple("เพลย์ลิสต์", "เพลย์ลิสต์", "เพลย์ลิสต์")
     val home_repeatModeLabel_1 get() = Triple("ลำดับ", "เล่นซ้ำหนึ่งเพลง", "เล่นซ้ำทั้งหมด")
-    val home_rootUiCopy_1 get() = RootUiCopy("ต้องได้รับสิทธิ์เข้าถึงพื้นที่เก็บข้อมูล", "แอปค้นหาเพลงในโฟลเดอร์ Music", "อนุญาตการเข้าถึง", "Elovaire", "อัลบั้มทั้งหมด", "เรียงตามลำดับตัวอักษรของศิลปินและชื่ออัลบั้ม", "เปลี่ยนชื่อเพลย์ลิสต์", "บันทึก", "เพลย์ลิสต์ใหม่", "ภาพตัวแทนปกเพลย์ลิสต์", "สร้างเพลย์ลิสต์", "แตะเพื่อสร้างเพลย์ลิสต์", "ชื่อเพลย์ลิสต์", "ล้างชื่อ", "ยังไม่มีเพลงในเพลย์ลิสต์นี้", "ค้นหาในคลัง", "เพิ่มเพลง", "กำลังโหลดเนื้อเพลง…", "เพลงนี้ดูเหมือนจะไม่มีเนื้อเพลง", "ซ่อนเนื้อเพลง", "ตกลง", "ไม่พบอัลบั้ม", "ไม่พบเพลย์ลิสต์", "เพลงที่เล่นบ่อยที่สุด", "รายการเผยแพร่ที่มี", "เล่นอัลบั้ม", "สุ่มเล่นอัลบั้ม", "แก้ไขแท็ก", "บันทึกการเปลี่ยนแปลง", "แก้ไขเพลย์ลิสต์")
+    val home_rootUiCopy_1 get() = RootUiCopy("ต้องได้รับสิทธิ์เข้าถึงพื้นที่เก็บข้อมูล", "แอปค้นหาเพลงในโฟลเดอร์ Music", "อนุญาตการเข้าถึง", "Elovaire", "อัลบั้มทั้งหมด", "เรียงตามลำดับตัวอักษรของศิลปินและชื่ออัลบั้ม", "เปลี่ยนชื่อเพลย์ลิสต์", "บันทึก", "เพลย์ลิสต์ใหม่", "ภาพตัวแทนปกเพลย์ลิสต์", "สร้างเพลย์ลิสต์", "แตะเพื่อสร้างเพลย์ลิสต์", "ชื่อเพลย์ลิสต์", "ล้างชื่อ", "ยังไม่มีเพลงในเพลย์ลิสต์นี้", "ค้นหาในคลัง", "เพิ่มเพลง", "กำลังโหลดเนื้อเพลง…", "ไม่มีเนื้อเพลง", "ซ่อนเนื้อเพลง", "ตกลง", "ไม่พบอัลบั้ม", "ไม่พบเพลย์ลิสต์", "เพลงที่เล่นบ่อยที่สุด", "รายการเผยแพร่ที่มี", "เล่นอัลบั้ม", "สุ่มเล่นอัลบั้ม", "แก้ไขแท็ก", "บันทึกการเปลี่ยนแปลง", "แก้ไขเพลย์ลิสต์")
     const val library_albumName_1 = "อัลบั้ม"
     const val library_artistName_1 = "ศิลปิน"
     const val library_autoUpdatingLabel_1 = "อัปเดตอัตโนมัติ"
@@ -116,7 +116,7 @@ internal object ThaiTranslations {
         MiscPhrase.WhatsNew -> "มีอะไรใหม่?"
         MiscPhrase.NoSongsYet -> "ยังไม่มีเพลง"
         MiscPhrase.AddSongsViaEdit -> "เพิ่มเพลงที่นี่ด้วยการแตะปุ่มแก้ไข"
-        MiscPhrase.NothingInHere -> "ที่นี่ไม่มีอะไร"
+        MiscPhrase.NothingInHere -> "ยังไม่มีเพลย์ลิสต์"
         MiscPhrase.TapPlusToCreatePlaylist -> "แตะปุ่ม \"+\" เพื่อสร้างเพลย์ลิสต์ใหม่"
         MiscPhrase.Selected -> "ที่เลือก"
         MiscPhrase.ChooseSongs -> "เลือกเพลง"
@@ -157,7 +157,7 @@ internal object ThaiTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "การเปลี่ยนแปลงไม่ส่งคืนผลลัพธ์"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "การดำเนินการข้อมูลผู้ใช้ล้มเหลว"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "ระบบจัดเก็บข้อมูลผู้ใช้ปิดอยู่"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "ระบบจัดเก็บข้อมูลผู้ใช้ขัดข้อง"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "ไม่สามารถเข้าถึงเพลย์ลิสต์ได้"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "ชม"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "นาที"
     const val privacy_libraryFoldersCopy_variant_1 = "โฟลเดอร์คลังเพลง"

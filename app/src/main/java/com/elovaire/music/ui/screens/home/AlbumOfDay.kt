@@ -1,5 +1,9 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithCache
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,30 +13,12 @@ import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Icon
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.BoxWithConstraints
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkPaletteAccent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,14 +35,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.settings.albumOfDayId
 import elovaire.music.droidbeauty.app.data.settings.elovaireSettingsDataStore
 import elovaire.music.droidbeauty.app.domain.model.Album
@@ -69,12 +53,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.albumOfDayTitle
 import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
-import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
-import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
-import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
-import elovaire.music.droidbeauty.app.ui.screens.common.MutedSectionHeader
 import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
-import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import java.io.IOException
@@ -136,90 +115,93 @@ internal fun AlbumOfDayModule(
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val open = { onOpen(bounds.toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat())) }
     val albumArtworkUri = rememberAlbumArtworkUri(album)
-    val artwork = rememberArtworkBitmap(albumArtworkUri, size = 512).value
     val accent = rememberArtworkPaletteAccent(albumArtworkUri).value ?: MaterialTheme.colorScheme.primary
-    val controlTint = if (accent.luminance() > 0.45f) Color.Black else Color.White
     val metadata = remember(album.songs) {
         listOfNotNull(
             album.songs.firstNotNullOfOrNull { it.releaseYear }?.toString(),
             album.songs.firstOrNull { it.genre.isNotBlank() && it.genre != "Unknown Genre" }?.genre,
         ).joinToString("  •  ")
     }
-    ModuleCard(
+    Column(
         modifier = modifier
             .elovaireContentChangeMotion(album.id)
-            .onGloballyPositioned { bounds = it.boundsInWindow() },
-        contentPadding = PaddingValues(0.dp),
+            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .elovaireClickable(onClick = open),
+        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
     ) {
-        Box(modifier = Modifier.elovaireClickable(onClick = open)) {
-        if (artwork != null) {
-            Image(
-                bitmap = artwork,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.4f), 0.5f to Color.White.copy(alpha = 0.1f), 0.65f to Color.Transparent), blendMode = BlendMode.DstIn)
-                    }.blur(40.dp),
-            )
-        }
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            MutedSectionHeader(
-                title = albumOfDayTitle(language),
-                iconResId = R.drawable.ic_lucide_disc_3,
-                titleStyle = homeModuleTitleStyle(),
-                uppercaseTitle = true,
-            )
+        Text(albumOfDayTitle(language), style = homeModuleTitleStyle())
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val sleeve = (maxWidth * 0.255f).coerceAtMost(96.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ArtworkImage(
-                    uri = albumArtworkUri,
-                    title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                    modifier = Modifier.size(100.dp),
-                    cornerRadius = ElovaireRadii.artwork,
-                )
+                Box(
+                    Modifier.width(sleeve * 1.3f).height(sleeve),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    // A static record sleeve, with no animation or second decode of the artwork.
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(sleeve * 0.96f)
+                            .drawWithCache {
+                                val graphite = Color(0xFF171719)
+                                val reflection = Color(0xFF424245)
+                                val vinyl = Brush.sweepGradient(
+                                    listOf(graphite, reflection, graphite, graphite, reflection, graphite),
+                                )
+                                val groove = Stroke(width = 0.5.dp.toPx())
+                                val radius = size.minDimension / 2f
+                                onDrawBehind {
+                                    drawCircle(vinyl)
+                                    drawCircle(Color.White.copy(alpha = 0.22f), radius, style = groove)
+                                    repeat(12) {
+                                        drawCircle(Color.Black.copy(alpha = 0.38f), radius * (0.94f - it * 0.044f), style = groove)
+                                    }
+                                }
+                            },
+                    )
+                    ArtworkImage(
+                        uri = albumArtworkUri,
+                        title = localizedAlbumTitle(album.title, language),
+                        modifier = Modifier.size(sleeve),
+                        cornerRadius = ElovaireRadii.artworkSmall,
+                    )
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                 ) {
                     Text(
                         text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        color = readableSecondaryTextColor(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (metadata.isNotEmpty()) Text(
                         text = metadata,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                        color = readableSecondaryTextColor(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Surface(modifier = Modifier.width(46.dp).height(92.dp), shape = RoundedCornerShape(ElovaireRadii.pill), color = accent, contentColor = controlTint) {
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        val shuffleInteraction = rememberElovaireInteractionSource()
-                        val playInteraction = rememberElovaireInteractionSource()
-                        Box(Modifier.size(46.dp).elovaireActionBump(interactionSource = shuffleInteraction, label = "daily_album_shuffle").clickable(interactionSource = shuffleInteraction, indication = null, onClick = onShuffle), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_lucide_shuffle), contentDescription = rootUiCopy(language).shuffleAlbum, modifier = Modifier.size(20.dp))
-                        }
-                        Box(Modifier.size(46.dp).elovaireActionBump(interactionSource = playInteraction, label = "daily_album_play").clickable(interactionSource = playInteraction, indication = null, onClick = onPlay), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_lucide_play), contentDescription = rootUiCopy(language).playAlbum, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
+                HomePlaybackActions(
+                    accent = accent,
+                    playLabel = rootUiCopy(language).playAlbum,
+                    onPlay = onPlay,
+                    shuffleLabel = rootUiCopy(language).shuffleAlbum,
+                    onShuffle = onShuffle,
+                )
             }
-        }
         }
     }
 }

@@ -8,7 +8,7 @@ internal object HungarianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Erőforrások"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Frissítés érhető el", "Verzió", "Később", "Letöltés", "Változásnapló bezárása", "Még nincs bejegyzés a változásnaplóban")
     const val aboutUpdate_bundledLicensesLabel_1 = "A licencek teljes szövege megtalálható az alkalmazásban"
-    const val aboutUpdate_droidBeautyDescription_1 = "Gondosan tervezett widgetek és témák a szebb Android-kezdőképernyőért. A most használt zenelejátszót is én készítettem"
+    const val aboutUpdate_droidBeautyDescription_1 = "Android-modulok és témák az Elovaire készítőjétől"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "A GitHub-frissítések keresése sikertelen"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide-ikonok"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist-betűtípus"
@@ -100,7 +100,7 @@ internal object HungarianTranslations {
     const val home_localizedCountLabel_plural_9 = "előadó"
     val home_localizedPlaylistCountLabel_1 get() = Triple("lejátszási lista", "lejátszási lista", "lejátszási lista")
     val home_repeatModeLabel_1 get() = Triple("Sorrend", "Egy ismétlése", "Összes ismétlése")
-    val home_rootUiCopy_1 get() = RootUiCopy("Tárhelyhozzáférés szükséges", "Az alkalmazás a Music mappában keresi a zenéket", "Hozzáférés engedélyezése", "Elovaire", "Összes album", "Ábécérendben az album előadója és címe szerint", "Lejátszási lista átnevezése", "Mentés", "Új lejátszási lista", "A lejátszási lista borítójának helyőrző képe", "Lejátszási lista létrehozása", "Koppints egy lista létrehozásához", "A lista neve", "Név törlése", "Még nincsenek dalok a listán", "Keresés a könyvtárban", "Dalok hozzáadása", "Dalszöveg betöltése…", "Úgy tűnik, ehhez a dalhoz nincs dalszöveg", "Dalszöveg elrejtése", "OK", "Az album nem található", "A lista nem található", "Legtöbbet játszott dalok", "elérhető kiadvány", "Album lejátszása", "Album véletlenszerű lejátszása", "Címkék szerkesztése", "Módosítások mentése", "Lista szerkesztése")
+    val home_rootUiCopy_1 get() = RootUiCopy("Tárhelyhozzáférés szükséges", "Az alkalmazás a Music mappában keresi a zenéket", "Hozzáférés engedélyezése", "Elovaire", "Összes album", "Ábécérendben az album előadója és címe szerint", "Lejátszási lista átnevezése", "Mentés", "Új lejátszási lista", "A lejátszási lista borítójának helyőrző képe", "Lejátszási lista létrehozása", "Koppints egy lista létrehozásához", "A lista neve", "Név törlése", "Még nincsenek dalok a listán", "Keresés a könyvtárban", "Dalok hozzáadása", "Dalszöveg betöltése…", "A dalszöveg nem érhető el", "Dalszöveg elrejtése", "OK", "Az album nem található", "A lista nem található", "Legtöbbet játszott dalok", "elérhető kiadvány", "Album lejátszása", "Album véletlenszerű lejátszása", "Címkék szerkesztése", "Módosítások mentése", "Lista szerkesztése")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "előadó"
     const val library_autoUpdatingLabel_1 = "Automatikusan frissül"
@@ -116,7 +116,7 @@ internal object HungarianTranslations {
         MiscPhrase.WhatsNew -> "Mi az újdonság?"
         MiscPhrase.NoSongsYet -> "Még nincsenek dalok"
         MiscPhrase.AddSongsViaEdit -> "Adj hozzá dalokat itt a szerkesztés gomb megérintésével"
-        MiscPhrase.NothingInHere -> "Itt nincs semmi"
+        MiscPhrase.NothingInHere -> "Még nincsenek lejátszási listák"
         MiscPhrase.TapPlusToCreatePlaylist -> "Érintsd meg a \"+\" gombot új lejátszási lista létrehozásához"
         MiscPhrase.Selected -> "kiválasztva"
         MiscPhrase.ChooseSongs -> "Válassz dalokat"
@@ -156,17 +156,17 @@ internal object HungarianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "A módosítás nem adott eredményt"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "A felhasználói adatok művelete sikertelen"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "A felhasználói adattároló bezárult"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "A felhasználói adattároló meghibásodott"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "A lejátszási listák nem érhetők el"
     const val privacy_libraryFoldersCopy_variant_1 = "Könyvtármappák"
     const val privacy_libraryFoldersCopy_variant_10 = "A mappa-hozzáférés nem elérhető"
-    const val privacy_libraryFoldersCopy_variant_11 = "Egy mappa eltávolítása csak az Elovaire könyvtárbeolvasásából veszi ki. A hangfájlok az eszközön maradnak."
+    const val privacy_libraryFoldersCopy_variant_11 = "Egy mappa eltávolítása csak az Elovaire könyvtárbeolvasásából veszi ki. A hangfájlok az eszközön maradnak"
     const val privacy_libraryFoldersCopy_variant_2 = "Válaszd ki a zenéhez beolvasott mappákat"
     const val privacy_libraryFoldersCopy_variant_3 = "Mappa hozzáadása"
     const val privacy_libraryFoldersCopy_variant_4 = "Szerkesztés"
     const val privacy_libraryFoldersCopy_variant_5 = "Kész"
     const val privacy_libraryFoldersCopy_variant_6 = "Frissítés"
     const val privacy_libraryFoldersCopy_variant_7 = "Nincs kiválasztott könyvtármappa"
-    const val privacy_libraryFoldersCopy_variant_8 = "Adj hozzá egy mappát, hogy a zene megjelenjen a könyvtárban."
+    const val privacy_libraryFoldersCopy_variant_8 = "Adj hozzá egy mappát, hogy a zene megjelenjen a könyvtárban"
     const val privacy_libraryFoldersCopy_variant_9 = "Nem elérhető"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Áttekintés", "Az Elovaire egy GitHubon terjesztett helyi zenelejátszó. Nincs szükség fiókra, hirdetési profilra, elemzésre vagy felhőalapú zenekönyvtárra."),
@@ -178,7 +178,7 @@ internal object HungarianTranslations {
             privacyPolicySection("GitHub-frissítések", "A kizárólag GitHubot használó frissítő ellenőrzi a nyilvános kiadásokat, és APK-t valamint ellenőrző összeget tölt le, amikor frissítést keresel vagy esedékes az automatikus előtérben végzett ellenőrzés. A GitHub normál kérésadatokat, például az IP-címedet kapja meg. Az Elovaire ellenőrzi az összeget, a csomagnevet, a verziót és az aláíró tanúsítványt, mielőtt az Android telepítését kéri."),
             privacyPolicySection("Megosztás, megőrzés és törlés", "Az Elovaire nem értékesíti és nem osztja meg a helyi zenei adataidat. A helyi adatok addig maradnak meg, amíg nem törlöd az alkalmazás adatait, nem távolítod el őket az alkalmazás egyik funkciójával, vagy nem távolítod el az alkalmazást. Az ideiglenes frissítési fájlokat a szükség megszűnésekor töröljük. A forráskód és a kiadott APK-k a github.com/droidbeauty/elovaire-music oldalon érhetők el."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Hálózati források", "Elérhető", "Tesztelés…", "Bejelentkezés", "Helyi hálózat engedélyezése", "Forrás hozzáadása", "Forrásválasztó bezárása", "Válassz mappát ezen az eszközön", "NAS vagy WebDAV", "Kapcsolódj hálózati zenei forráshoz", "Eltávolítod a hálózati forrást?", "A forrás csak a könyvtárból lesz eltávolítva. A hálózaton lévő fájlok nem törlődnek.", "Eltávolítás", "Hálózati forrás", "Hálózati forrás mentése", "Név", "Szerver", "HTTPS-szerver", "Megosztás / elérési út", "Elérési út", "Felhasználónév", "Tartomány / munkacsoport (nem kötelező)", "Jelszó", "A kapcsolat elérhető", "Engedélyezd a helyi hálózati hozzáférést az Android beállításaiban", "Hitelesítés szükséges", "A gazdagép nem érhető el", "Ellenőrizd a szervert és az elérési utat", "A hálózati forrás nem érhető el", "Kapcsolat tesztelése…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Hálózati források", "Elérhető", "Tesztelés…", "Bejelentkezés", "Helyi hálózat engedélyezése", "Forrás hozzáadása", "Forrásválasztó bezárása", "Válassz mappát ezen az eszközön", "NAS vagy WebDAV", "Kapcsolódj hálózati zenei forráshoz", "Eltávolítod a hálózati forrást?", "A forrás csak a könyvtárból lesz eltávolítva. A hálózaton lévő fájlok nem törlődnek", "Eltávolítás", "Hálózati forrás", "Hálózati forrás mentése", "Név", "Szerver", "HTTPS-szerver", "Megosztás / elérési út", "Elérési út", "Felhasználónév", "Tartomány / munkacsoport (nem kötelező)", "Jelszó", "A kapcsolat elérhető", "Engedélyezd a helyi hálózati hozzáférést az Android beállításaiban", "Hitelesítés szükséges", "A gazdagép nem érhető el", "Ellenőrizd a szervert és az elérési utat", "A hálózati forrás nem érhető el", "Kapcsolat tesztelése…")
     const val privacy_privacyPolicyCopy_1 = "Adatvédelmi szabályzat"
     const val search_labeledMatchingCount_1 = "Találatok"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Lejátszósáv stílusa", "A lejátszási modul testreszabása", "Lebegő", "Kompakt")

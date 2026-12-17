@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -70,6 +71,35 @@ class HomeLayoutInteractionTest {
     }
 
     @Test
+    fun favoriteAlbumsFitInOneCompactCardAndOpenIndividually() {
+        val albums = (1L..6L).map { Album(it, "Album $it", "Artist $it", null, 0, 0L, emptyList()) }
+        var opened = 0L
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    Box(Modifier.width(344.dp).background(Color.Black)) {
+                        FavoriteAlbumsModule(albums, "Favorite albums", { album, _ -> opened = album.id })
+                    }
+                }
+            }
+        }
+        val card = rule.onNodeWithTag("album_shortcuts")
+        val bounds = card.getUnclippedBoundsInRoot()
+        if (bounds.right - bounds.left >= 328.dp && rule.activity.resources.configuration.fontScale <= 1f) {
+            assertTrue("A six-album card should fit in three compact rows", bounds.bottom - bounds.top <= 250.dp)
+        }
+        card.captureToImage().asAndroidBitmap().let { bitmap ->
+            rule.activity.cacheDir.resolve("album-shortcuts.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        albums.forEach { album ->
+            rule.onNodeWithText(album.title).assertIsDisplayed().performClick()
+            rule.runOnIdle { assertEquals(album.id, opened) }
+        }
+    }
+
+    @Test
     fun longPressDragPersistsAndLastPlayedRemainsFixed() {
         val store = rule.activity.applicationContext.elovaireSettingsDataStore()
         runBlocking {
@@ -134,6 +164,8 @@ class HomeLayoutInteractionTest {
         assertTrue(rewindIncrease.fetchSemanticsNode().size.width >= minimumTouchWidth)
         rewindIncrease.performClick()
         rule.runOnIdle { assertEquals(20, settings.rewindSeconds) }
+        rule.onNodeWithText("20s").assertIsDisplayed()
+        rule.onNodeWithText("15s").assertIsDisplayed()
         rule.onNodeWithContentDescription("Playback speed").performSemanticsAction(SemanticsActions.SetProgress) { it(1.25f) }
         rule.runOnIdle { assertEquals(1.25f, speed, 0.001f) }
         rule.onNodeWithContentDescription("Playback speed").performTouchInput { click(Offset(center.x * 1.9f, center.y)) }
@@ -162,6 +194,26 @@ class HomeLayoutInteractionTest {
         assertTrue("Track should be visible", track.red > 0.1f)
         assertTrue("Track and marks should have the same color", kotlin.math.abs(track.red - mark.red) < 0.04f)
         assertTrue("Track and marks should not darken at intersections", kotlin.math.abs(track.red - intersection.red) < 0.04f)
+    }
+
+    @Test
+    fun steppedSliderKeepsTheWholeThumbVisibleAtBothEnds() {
+        var index by mutableStateOf(0)
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                Box(Modifier.width(200.dp).background(Color.Black).testTag("thumb_capture")) {
+                    SteppedSlider(selectedIndex = index, stepCount = 5, onSelectedIndexChanged = { index = it })
+                }
+            }
+        }
+        val capture = rule.onNodeWithTag("thumb_capture")
+        for (position in listOf(0, 4)) {
+            rule.runOnIdle { index = position }
+            val pixels = capture.captureToImage().toPixelMap()
+            val middle = pixels.height / 2
+            val visibleWidth = (0 until pixels.width).count { pixels[it, middle].red > 0.9f }
+            assertTrue("Clipped slider thumb at $position", visibleWidth >= 14 * rule.density.density)
+        }
     }
 
     @Test
@@ -209,7 +261,7 @@ class HomeLayoutInteractionTest {
                 }
             }
             rule.runOnIdle { loading = false }
-            rule.onNodeWithText("ALBUM OF THE DAY").assertIsDisplayed()
+            rule.onNodeWithText("Album of the day").assertIsDisplayed()
         } finally {
             rule.runOnUiThread { lazyListPositionCache.removeIf { it == "home_screen" } }
         }
@@ -239,7 +291,7 @@ class HomeLayoutInteractionTest {
                     }
                 }
             }
-            rule.onNodeWithText("RECENTLY PLAYED").assertIsDisplayed()
+            rule.onNodeWithText("Recently played").assertIsDisplayed()
             rule.runOnIdle {
                 lastPlayedAlbum = album
                 recentlyAdded = listOf(album.copy(id = 3L, title = "Recently added album"))
@@ -249,7 +301,7 @@ class HomeLayoutInteractionTest {
             }
             rule.onNodeWithText("Late last played album").assertIsDisplayed()
             val lastPlayedTop = rule.onNodeWithText("Late last played album").getUnclippedBoundsInRoot().top
-            val recentHeaderTop = rule.onNodeWithText("RECENTLY PLAYED").getUnclippedBoundsInRoot().top
+            val recentHeaderTop = rule.onNodeWithText("Recently played").getUnclippedBoundsInRoot().top
             assertTrue("Late-loaded leading module should remain above later modules", lastPlayedTop < recentHeaderTop)
         } finally {
             rule.runOnUiThread { lazyListPositionCache.removeIf { it == "home_screen" } }
@@ -277,8 +329,8 @@ class HomeLayoutInteractionTest {
                 }
             }
         }
-        val daily = rule.onNodeWithText("ALBUM OF THE DAY").getUnclippedBoundsInRoot().top
-        val recentlyPlayed = rule.onNodeWithText("RECENTLY PLAYED").getUnclippedBoundsInRoot().top
+        val daily = rule.onNodeWithText("Album of the day").getUnclippedBoundsInRoot().top
+        val recentlyPlayed = rule.onNodeWithText("Recently played").getUnclippedBoundsInRoot().top
         assertTrue(daily < recentlyPlayed)
     }
 }

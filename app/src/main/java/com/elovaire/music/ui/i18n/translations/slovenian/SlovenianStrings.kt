@@ -10,7 +10,7 @@ internal object SlovenianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Viri"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Posodobitev je na voljo", "Različica", "Pozneje", "Prenesi", "Zapri seznam sprememb", "V dnevniku sprememb še ni vnosov")
     const val aboutUpdate_bundledLicensesLabel_1 = "Celotna besedila licenc so priložena aplikaciji"
-    const val aboutUpdate_droidBeautyDescription_1 = "Skrbno oblikovani pripomočki in teme za lepši domači zaslon Androida. Sem tudi ustvarjalec predvajalnika glasbe, ki ga pravkar uporabljate"
+    const val aboutUpdate_droidBeautyDescription_1 = "Pripomočki in teme za Android avtorja aplikacije Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Preverjanje posodobitev na GitHubu ni uspelo"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Ikone Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Pisava Geist"
@@ -109,7 +109,7 @@ internal object SlovenianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanr"
     val home_localizedPlaylistCountLabel_1 get() = Triple("seznam predvajanja", "seznama predvajanja", "seznamov predvajanja")
     val home_repeatModeLabel_1 get() = Triple("Vrstni red", "Ponovi skladbo", "Ponovi vse")
-    val home_rootUiCopy_1 get() = RootUiCopy("Potreben je dostop do shrambe", "Aplikacija išče glasbo v mapi Music", "Dovoli dostop", "Elovaire", "Vsi albumi", "Po abecedi glede na izvajalca albuma in nato naslov albuma", "Preimenuj seznam", "Shrani", "Nov seznam", "Nadomestna slika naslovnice seznama", "Ustvari seznam", "Tapni za ustvarjanje seznama", "Ime seznama", "Počisti ime", "Na seznamu še ni skladb", "Išči po knjižnici", "Dodaj skladbe", "Nalaganje besedila…", "Videti je, da ta skladba nima besedila", "Skrij besedilo", "V redu", "Albuma ni mogoče najti", "Seznama ni mogoče najti", "Največkrat predvajane skladbe", "izdaj na voljo", "Predvajaj album", "Premešaj album", "Uredi oznake", "Shrani spremembe", "Uredi seznam")
+    val home_rootUiCopy_1 get() = RootUiCopy("Potreben je dostop do shrambe", "Aplikacija išče glasbo v mapi Music", "Dovoli dostop", "Elovaire", "Vsi albumi", "Po abecedi glede na izvajalca albuma in nato naslov albuma", "Preimenuj seznam", "Shrani", "Nov seznam", "Nadomestna slika naslovnice seznama", "Ustvari seznam", "Tapni za ustvarjanje seznama", "Ime seznama", "Počisti ime", "Na seznamu še ni skladb", "Išči po knjižnici", "Dodaj skladbe", "Nalaganje besedila…", "Besedilo ni na voljo", "Skrij besedilo", "V redu", "Albuma ni mogoče najti", "Seznama ni mogoče najti", "Največkrat predvajane skladbe", "izdaj na voljo", "Predvajaj album", "Premešaj album", "Uredi oznake", "Shrani spremembe", "Uredi seznam")
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "izvajalcu"
     const val library_autoUpdatingLabel_1 = "Samodejno posodabljanje"
@@ -125,7 +125,7 @@ internal object SlovenianTranslations {
         MiscPhrase.WhatsNew -> "Kaj je novega?"
         MiscPhrase.NoSongsYet -> "Še ni skladb"
         MiscPhrase.AddSongsViaEdit -> "Dodajte skladbe z urejanjem"
-        MiscPhrase.NothingInHere -> "Tukaj ni ničesar"
+        MiscPhrase.NothingInHere -> "Ni še seznamov predvajanja"
         MiscPhrase.TapPlusToCreatePlaylist -> "Tapnite plus za nov seznam"
         MiscPhrase.Selected -> "Izbrano"
         MiscPhrase.ChooseSongs -> "Izberite skladbe"
@@ -165,7 +165,7 @@ internal object SlovenianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Sprememba ni vrnila rezultata"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Opravilo uporabniških podatkov ni uspelo"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Shramba uporabniških podatkov je zaprta"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Shramba uporabniških podatkov je odpovedala"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Seznami predvajanja niso na voljo"
     const val privacy_libraryFoldersCopy_variant_1 = "Mape knjižnice"
     const val privacy_libraryFoldersCopy_variant_10 = "Dostop do mape ni na voljo"
     const val privacy_libraryFoldersCopy_variant_11 = "Odstranitev mape jo izključi le iz pregleda knjižnice Elovaire. Zvočne datoteke ostanejo v napravi"

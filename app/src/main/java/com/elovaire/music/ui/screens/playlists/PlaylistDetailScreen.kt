@@ -150,9 +150,9 @@ internal fun PlaylistDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = 20.dp,
+                        start = ElovaireSpacing.screenHorizontalPadding,
                         top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
-                        end = 20.dp,
+                        end = ElovaireSpacing.screenHorizontalPadding,
                         bottom = bottomPadding,
                     ),
                 contentAlignment = Alignment.Center,
@@ -251,11 +251,16 @@ internal fun PlaylistDetailScreen(
         animationSpec = motionSpecs.contentSize(),
         label = "playlist_edit_menu_top_inset",
     )
+    fun beginEditing() {
+        editDraft = PlaylistEditDraft.fromPersisted(playlistState)
+        editMode = true
+        showEditModeMenu = true
+    }
     val topBarActions = remember(
+        playlistState,
         editMode,
         editDraft,
         isSaving,
-        playlistState.isSystem,
         rootCopy,
         onUpdateSongOrder,
     ) {
@@ -280,9 +285,7 @@ internal fun PlaylistDetailScreen(
                                 if (isSaving) return@TopBarActionSpec
                                 saveViewModel.save(editDraft.finalSongIds, onUpdateSongOrder)
                             } else {
-                                editDraft = PlaylistEditDraft.fromPersisted(playlistState)
-                                editMode = true
-                                showEditModeMenu = true
+                                beginEditing()
                             }
                         },
                     ),
@@ -343,9 +346,9 @@ internal fun PlaylistDetailScreen(
                     .navigationBarsPadding()
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
                     top = detailTopPadding + ElovaireSpacing.detailListTopGap + editMenuTopInset,
-                    end = 20.dp,
+                    end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -362,22 +365,27 @@ internal fun PlaylistDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 34.dp, bottom = 34.dp),
+                                .padding(vertical = ElovaireSpacing.sectionVerticalGap),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
                                 text = miscPhrase(LocalAppLanguage.current, MiscPhrase.NoSongsYet),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
-                            Text(
-                                text = miscPhrase(LocalAppLanguage.current, MiscPhrase.AddSongsViaEdit),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = readableSecondaryTextColor(),
-                                textAlign = TextAlign.Center,
-                            )
+                            if (!playlistState.isSystem) {
+                                SettingActionButton(
+                                    actionLabel = rootCopy.addSongsTitle,
+                                    actionIconResId = R.drawable.ic_lucide_plus,
+                                    enabled = !isSaving,
+                                    onAction = {
+                                        if (!editMode) beginEditing()
+                                        showAddSongsPicker = true
+                                    },
+                                )
+                            }
                         }
                     }
                 } else {
@@ -492,7 +500,7 @@ internal fun PlaylistDetailScreen(
                         Column(
                             modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
                                 .verticalScroll(summaryScrollState)
-                                .padding(start = 20.dp, end = 20.dp,
+                                .padding(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding,
                                     top = detailTopPadding + ElovaireSpacing.detailListTopGap + editMenuTopInset,
                                     bottom = bottomPadding),
                         ) { playlistHeader() }
@@ -563,6 +571,7 @@ internal fun PlaylistDetailScreen(
         AddSongsToPlaylistOverlay(
             availableSongs = librarySongs,
             existingSongIds = editDraft.songIds.toSet(),
+            bottomPadding = bottomPadding,
             onDismiss = { showAddSongsPicker = false },
             onAddSongs = { selectedSongIds ->
                 editDraft = editDraft.addSongs(selectedSongIds)
@@ -749,7 +758,7 @@ internal fun PlaylistSongRow(
             }
         }
         Box(
-            modifier = Modifier.size(50.dp),
+            modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork),
             contentAlignment = Alignment.Center,
         ) {
             ArtworkImage(
@@ -778,7 +787,7 @@ internal fun PlaylistSongRow(
             ExplicitTitleText(
                 title = song.title,
                 isExplicit = song.isExplicit,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = elovaireScaledSp(15f)),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -786,7 +795,7 @@ internal fun PlaylistSongRow(
             )
             Text(
                 text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -802,12 +811,12 @@ internal fun PlaylistSongRow(
                 label = "playlist_song_metadata_visibility",
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = formatDuration(song.durationMs),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = readableSecondaryTextColor(),
                         maxLines = 1,
                         textAlign = TextAlign.End,

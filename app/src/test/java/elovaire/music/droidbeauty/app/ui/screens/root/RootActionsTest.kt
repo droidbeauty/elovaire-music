@@ -18,7 +18,6 @@ import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Playlist
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CompletableDeferred
@@ -136,7 +135,6 @@ private class FakeAppearanceSettingsWriter : AppearanceSettingsWriter {
     var language: AppLanguage? = null
 
     override fun setThemeMode(themeMode: ThemeMode) = Unit
-    override fun setTextSizePreset(textSizePreset: TextSizePreset) = Unit
     override fun setNowPlayingBarStyle(style: NowPlayingBarStyle) = Unit
 
     override fun setAppLanguage(language: AppLanguage) {
@@ -149,7 +147,6 @@ private class FakeAppearanceSettingsStore : AppearanceSettingsStore {
     override val upscalerSettings = MutableStateFlow(elovaire.music.droidbeauty.app.domain.model.UpscalerSettings())
     override val eqSettings = MutableStateFlow(EqSettings())
     override val themeMode = MutableStateFlow(ThemeMode.System)
-    override val textSizePreset = MutableStateFlow(TextSizePreset.Default)
     override val appLanguage = MutableStateFlow(AppLanguage.English)
     override val albumCollectionLayoutMode = MutableStateFlow("List")
     override val songCollectionGridEnabled = MutableStateFlow(false)

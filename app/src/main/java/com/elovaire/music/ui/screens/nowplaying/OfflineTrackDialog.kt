@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import elovaire.music.droidbeauty.app.core.OfflineTrackActions
@@ -108,7 +107,6 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
             DynamicBackdropSurface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 shape = RoundedCornerShape(ElovaireRadii.card),
-                overlayAlpha = 0.95f,
                 borderColor = blurSurfaceBorderColor(),
             ) {
                 Column(
@@ -117,7 +115,7 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
                 ) {
                     Text(
                         text = if (confirmRemoval) copy.removeTitle else copy.title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(text = song.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)

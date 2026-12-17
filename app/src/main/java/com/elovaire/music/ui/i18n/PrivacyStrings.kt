@@ -68,7 +68,7 @@ internal fun privacyPolicyCopy(language: AppLanguage): PrivacySafetyCopy {
     )
 }
 
-internal fun privacyPolicySection(title: String, body: String) = PrivacySafetySectionCopy(title, body.trimEnd('.', '。', '।'))
+internal fun privacyPolicySection(title: String, body: String) = PrivacySafetySectionCopy(title, body.trimEnd('.', '。', '।', '۔'))
 
 private fun privacyPolicySections(language: AppLanguage): List<PrivacySafetySectionCopy> {
     val sections = when (language) {

@@ -1,5 +1,9 @@
 package elovaire.music.droidbeauty.app.quality
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
+import elovaire.music.droidbeauty.app.ui.screens.FrostedSheet
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -67,6 +71,28 @@ import org.junit.runner.RunWith
 class BackdropBlurRenderingTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun sheetGripReturnsAfterShortPullAndDismissesAfterLongPull() {
+        var dismissals = 0
+        composeRule.setContent {
+            FrostedSheet(onDismiss = { dismissals++ }, modifier = Modifier.fillMaxWidth().height(240.dp).testTag("sheet")) {
+                Text("Details", Modifier.align(Alignment.Center))
+            }
+        }
+        val sheet = composeRule.onNodeWithTag("sheet")
+        val initial = sheet.fetchSemanticsNode().boundsInRoot.top
+        fun pull(distance: Float) = sheet.performTouchInput {
+            val start = Offset(center.x, height * 0.05f)
+            swipe(start, start + Offset(0f, height * distance), durationMillis = 300)
+        }
+        pull(0.13f)
+        composeRule.waitForIdle()
+        assertEquals(0, dismissals)
+        assertEquals(initial, sheet.fetchSemanticsNode().boundsInRoot.top, 1f)
+        pull(0.55f)
+        composeRule.runOnIdle { assertEquals(1, dismissals) }
+    }
 
     @Test
     fun artworkShadowUsesPaletteTintBeyondArtworkBounds() {

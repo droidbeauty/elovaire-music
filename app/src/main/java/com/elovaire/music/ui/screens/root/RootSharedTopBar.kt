@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -230,7 +231,7 @@ internal fun PinnedBackTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp)
+                    .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
                     .then(if (compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
             ) {
                 HeaderIconButton(
@@ -245,8 +246,8 @@ internal fun PinnedBackTopBar(
                 )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
-                        lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = backTitleMaxLines(compactTitleLineHeight),
                     overflow = TextOverflow.Ellipsis,
@@ -266,7 +267,7 @@ internal fun PinnedBackTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp),
+                    .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -287,8 +288,8 @@ internal fun PinnedBackTopBar(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
-                            lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = backTitleMaxLines(compactTitleLineHeight),
                         overflow = TextOverflow.Ellipsis,
@@ -396,14 +397,14 @@ internal fun SharedTopBarOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(start = 20.dp, end = 16.dp, top = 3.dp, bottom = 13.dp),
+                            .padding(start = ElovaireSpacing.screenHorizontalPadding, end = 12.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(40.dp),
+                                .height(48.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             ElovaireAnimatedContent(
@@ -414,12 +415,17 @@ internal fun SharedTopBarOverlay(
                                 },
                                 label = "SharedTopBarUnifiedTitle",
                             ) { currentTitle ->
-                                Text(
-                                    text = currentTitle,
-                                    style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f)),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
+                                if (currentTitle == rootUiCopy(language).appName) {
+                                    ElovaireWordmark(compact = true)
+                                } else {
+                                    Text(
+                                        text = currentTitle,
+                                        style = MaterialTheme.typography.displaySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                         if (currentSpec.showSettings) {
@@ -459,7 +465,7 @@ internal fun SharedTopBarOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .statusBarsPadding()
-                                .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp)
+                                .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
                                 .then(if (currentSpec.compactTitleLineHeight) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)),
                         ) {
                             Box(
@@ -477,8 +483,8 @@ internal fun SharedTopBarOverlay(
                                 ) { currentTitle ->
                                     Text(
                                         text = currentTitle,
-                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
-                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = backTitleMaxLines(currentSpec.compactTitleLineHeight),
                                         overflow = TextOverflow.Ellipsis,
@@ -496,7 +502,7 @@ internal fun SharedTopBarOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .statusBarsPadding()
-                                .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp),
+                                .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -516,8 +522,8 @@ internal fun SharedTopBarOverlay(
                                 ) { currentTitle ->
                                     Text(
                                         text = currentTitle,
-                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(25f),
-                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.displayLarge.lineHeight),
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            lineHeight = if (currentSpec.compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = backTitleMaxLines(currentSpec.compactTitleLineHeight),
                                         overflow = TextOverflow.Ellipsis,
@@ -534,7 +540,7 @@ internal fun SharedTopBarOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(start = 10.dp, end = 14.dp, top = 3.dp, bottom = 13.dp),
+                            .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -562,7 +568,7 @@ internal fun SharedTopBarOverlay(
                             if (!currentSpec.subtitle.isNullOrBlank()) {
                                 Text(
                                     text = currentSpec.subtitle,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -581,7 +587,7 @@ internal fun SharedTopBarOverlay(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 10.dp, top = 3.dp)
+                .padding(start = 8.dp, top = 6.dp)
                 .offset(y = if (spec is SharedTopBarSpec.Back && spec.centeredTitle) (-4).dp else 0.dp),
             enter = fadeIn(animationSpec = motionSpecs.fadeIn()),
             exit = fadeOut(animationSpec = motionSpecs.fadeOut()),
@@ -629,7 +635,6 @@ internal fun HeaderIconButton(
             .size(48.dp)
             .elovairePressScale(
                 enabled = enabled,
-                pressedScale = 0.88f,
                 animationSpec = motionSpecs.chromeRelease(),
                 interactionSource = interactionSource,
                 label = "${contentDescription}_header_scale",

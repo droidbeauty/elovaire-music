@@ -8,7 +8,7 @@ internal object MalayTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Sumber"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Kemas kini tersedia", "Versi", "Kemudian", "Muat turun", "Tutup log perubahan", "Belum ada entri dalam log perubahan")
     const val aboutUpdate_bundledLicensesLabel_1 = "Teks penuh lesen disertakan dalam aplikasi"
-    const val aboutUpdate_droidBeautyDescription_1 = "Widget dan tema yang direka dengan indah untuk mencantikkan skrin utama Android. Saya juga pencipta pemain muzik yang sedang anda gunakan"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widget dan tema Android daripada pencipta Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Semakan kemas kini GitHub gagal"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Ikon Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Fon Geist"
@@ -106,7 +106,7 @@ internal object MalayTranslations {
         firstLaunchPermissionButton = "Benarkan akses storan",
         appName = "Elovaire",
         allAlbumsTitle = "Semua album",
-        allAlbumsSubtitle = "Disusun mengikut artis album, kemudian tajuk album.",
+        allAlbumsSubtitle = "Disusun mengikut artis album, kemudian tajuk album",
         renamePlaylistTitle = "Namakan semula senarai main",
         save = "Simpan",
         newPlaylist = "Senarai main baharu",
@@ -119,11 +119,11 @@ internal object MalayTranslations {
         searchLibrary = "Cari pustaka",
         addSongsTitle = "Tambah lagu",
         loadingLyrics = "Memuatkan lirik…",
-        noLyrics = "Lagu ini nampaknya tiada lirik",
+        noLyrics = "Lirik tidak tersedia",
         hideLyrics = "Sembunyikan lirik",
         ok = "OK",
-        albumNotFound = "Album tidak ditemui.",
-        playlistNotFound = "Senarai main tidak ditemui.",
+        albumNotFound = "Album tidak ditemui",
+        playlistNotFound = "Senarai main tidak ditemui",
         mostPlayedSongs = "Lagu paling kerap dimainkan",
         availableReleasesSuffix = "keluaran tersedia",
         playAlbum = "Mainkan album",
@@ -147,7 +147,7 @@ internal object MalayTranslations {
         MiscPhrase.WhatsNew -> "Apa yang baharu?"
         MiscPhrase.NoSongsYet -> "Belum ada lagu"
         MiscPhrase.AddSongsViaEdit -> "Tambah lagu di sini dengan mengetik butang edit"
-        MiscPhrase.NothingInHere -> "Tiada apa-apa di sini"
+        MiscPhrase.NothingInHere -> "Belum ada senarai main"
         MiscPhrase.TapPlusToCreatePlaylist -> "Ketik butang \"+\" untuk mencipta senarai main baharu"
         MiscPhrase.Selected -> "dipilih"
         MiscPhrase.ChooseSongs -> "Pilih lagu"
@@ -187,17 +187,17 @@ internal object MalayTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Perubahan tidak menghasilkan keputusan"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operasi data pengguna gagal"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Storan data pengguna telah ditutup"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Storan data pengguna gagal"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Senarai main tidak tersedia"
     const val privacy_libraryFoldersCopy_variant_1 = "Folder pustaka"
     const val privacy_libraryFoldersCopy_variant_10 = "Akses folder tidak tersedia"
-    const val privacy_libraryFoldersCopy_variant_11 = "Mengalih keluar folder hanya membuangnya daripada imbasan pustaka Elovaire. Fail audio anda kekal pada peranti."
+    const val privacy_libraryFoldersCopy_variant_11 = "Mengalih keluar folder hanya membuangnya daripada imbasan pustaka Elovaire. Fail audio anda kekal pada peranti"
     const val privacy_libraryFoldersCopy_variant_2 = "Pilih folder yang diimbas untuk muzik"
     const val privacy_libraryFoldersCopy_variant_3 = "Tambah folder"
     const val privacy_libraryFoldersCopy_variant_4 = "Edit"
     const val privacy_libraryFoldersCopy_variant_5 = "Selesai"
     const val privacy_libraryFoldersCopy_variant_6 = "Segar semula"
     const val privacy_libraryFoldersCopy_variant_7 = "Tiada folder pustaka dipilih"
-    const val privacy_libraryFoldersCopy_variant_8 = "Tambah folder supaya muzik muncul dalam pustaka anda."
+    const val privacy_libraryFoldersCopy_variant_8 = "Tambah folder supaya muzik muncul dalam pustaka anda"
     const val privacy_libraryFoldersCopy_variant_9 = "Tidak tersedia"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Gambaran keseluruhan", "Elovaire ialah pemain muzik tempatan yang diedarkan melalui GitHub. Akaun, profil pengiklanan, analitik atau pustaka muzik awan tidak diperlukan."),
@@ -209,7 +209,7 @@ internal object MalayTranslations {
             privacyPolicySection("Kemas kini GitHub", "Pengemas kini yang hanya menggunakan GitHub memeriksa keluaran awam dan memuat turun APK serta checksum apabila anda menyemak kemas kini atau pemeriksaan automatik latar hadapan perlu dijalankan. GitHub menerima maklumat permintaan biasa seperti alamat IP anda. Elovaire mengesahkan checksum, nama pakej, versi dan sijil tandatangan sebelum meminta Android memasang kemas kini."),
             privacyPolicySection("Perkongsian, penyimpanan dan pemadaman", "Elovaire tidak menjual atau berkongsi data muzik tempatan anda. Data tempatan kekal sehingga anda mengosongkan data aplikasi, membuangnya melalui fungsi aplikasi atau menyahpasang aplikasi. Fail kemas kini sementara dibersihkan apabila tidak lagi diperlukan. Kod sumber dan APK keluaran diterbitkan di github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sumber rangkaian", "Tersedia", "Sedang diuji…", "Log masuk", "Benarkan rangkaian tempatan", "Tambah sumber", "Tutup pemilih sumber", "Pilih folder pada peranti ini", "NAS atau WebDAV", "Sambung kepada sumber muzik rangkaian", "Alih keluar sumber rangkaian?", "Ini hanya mengalih keluar sumber daripada pustaka. Fail pada rangkaian tidak dipadamkan.", "Alih keluar", "Sumber rangkaian", "Simpan sumber rangkaian", "Nama", "Pelayan", "Pelayan HTTPS", "Kongsi / laluan", "Laluan", "Nama pengguna", "Domain / kumpulan kerja (pilihan)", "Kata laluan", "Sambungan tersedia", "Benarkan akses rangkaian tempatan dalam tetapan Android", "Pengesahan diperlukan", "Hos tidak dapat dicapai", "Semak pelayan dan laluan", "Sumber rangkaian tidak tersedia", "Sedang menguji sambungan…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sumber rangkaian", "Tersedia", "Sedang diuji…", "Log masuk", "Benarkan rangkaian tempatan", "Tambah sumber", "Tutup pemilih sumber", "Pilih folder pada peranti ini", "NAS atau WebDAV", "Sambung kepada sumber muzik rangkaian", "Alih keluar sumber rangkaian?", "Ini hanya mengalih keluar sumber daripada pustaka. Fail pada rangkaian tidak dipadamkan", "Alih keluar", "Sumber rangkaian", "Simpan sumber rangkaian", "Nama", "Pelayan", "Pelayan HTTPS", "Kongsi / laluan", "Laluan", "Nama pengguna", "Domain / kumpulan kerja (pilihan)", "Kata laluan", "Sambungan tersedia", "Benarkan akses rangkaian tempatan dalam tetapan Android", "Pengesahan diperlukan", "Hos tidak dapat dicapai", "Semak pelayan dan laluan", "Sumber rangkaian tidak tersedia", "Sedang menguji sambungan…")
     const val privacy_privacyPolicyCopy_1 = "Dasar privasi"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Gaya bar sedang dimainkan", "Sesuaikan modul sedang dimainkan", "Terapung", "Kompak")
     const val search_nowPlayingStyleDescription_variant_1 = "Pemain dari hujung ke hujung terus di atas bar navigasi"

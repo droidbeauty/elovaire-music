@@ -1,12 +1,12 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.R
@@ -17,7 +17,6 @@ import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
 import elovaire.music.droidbeauty.app.ui.i18n.commonUiCopy
-import elovaire.music.droidbeauty.app.ui.theme.InkText
 import kotlin.math.max
 import kotlin.math.min
 
@@ -162,10 +161,6 @@ internal val BottomNavigationRoutes = setOf(
     "$AUDIOBOOK_ROUTE/{bookKey}",
     "$AUDIOBOOK_TAG_EDITOR_ROUTE/{bookKey}",
 )
-internal const val NOW_PLAYING_TITLE_TEXT_SIZE_SP = 23f
-internal const val NOW_PLAYING_ARTIST_TEXT_SIZE_SP = 18f
-internal const val ALBUM_HEADER_TITLE_TEXT_SIZE_SP = 23f
-internal const val ALBUM_HEADER_ARTIST_TEXT_SIZE_SP = 18f
 internal val EQ_DB_SCALE_WIDTH = 30.dp
 internal val EQ_DB_SCALE_GAP = 10.dp
 internal val EQ_BAND_SPACING = 40.dp
@@ -606,74 +601,10 @@ internal enum class ProgressiveChromeEdge {
     Bottom,
 }
 
-internal data class PlayerAdaptivePalette(
-    val backdropBase: Color,
-    val tintColor: Color,
-    val contentColor: Color,
-    val secondaryContentColor: Color,
-)
-
 internal fun Color.contrastRatioAgainst(other: Color): Float {
     val lighter = max(luminance(), other.luminance()) + 0.05f
     val darker = min(luminance(), other.luminance()) + 0.05f
     return lighter / darker
-}
-
-internal fun pickReadablePlayerForeground(
-    background: Color,
-    preferred: Color,
-): Color {
-    val candidates = listOf(
-        preferred,
-        Color.White,
-        InkText,
-    ).distinct()
-    return candidates.maxByOrNull { it.contrastRatioAgainst(background) } ?: Color.White
-}
-
-internal fun artworkLedPlayerBase(primary: Color, secondary: Color): Color {
-    val averageLuminance = (primary.luminance() + secondary.luminance()) / 2f
-    val deepAnchor = if (averageLuminance > 0.52f) {
-        Color(0xFF0B1014)
-    } else {
-        Color(0xFF050608)
-    }
-    return primary.copy(alpha = 0.58f)
-        .compositeOver(secondary.copy(alpha = 0.4f))
-        .compositeOver(deepAnchor)
-}
-
-internal fun buildPlayerAdaptivePalette(
-    gradient: List<Color>,
-    appBackground: Color,
-    darkTheme: Boolean,
-): PlayerAdaptivePalette {
-    val primary = gradient.firstOrNull() ?: appBackground
-    val secondary = gradient.lastOrNull() ?: primary
-    val backdropBase = artworkLedPlayerBase(primary, secondary)
-    val preferredForeground = if (backdropBase.luminance() < 0.34f) {
-        secondary.copy(alpha = 1f).compositeOver(Color.White.copy(alpha = 0.88f))
-    } else {
-        primary.copy(alpha = 1f).compositeOver(InkText.copy(alpha = 0.74f))
-    }
-    val contentColor = pickReadablePlayerForeground(
-        background = backdropBase,
-        preferred = preferredForeground,
-    )
-    val accentForeground = pickReadablePlayerForeground(
-        background = backdropBase,
-        preferred = if (contentColor.luminance() > 0.5f) {
-            secondary.copy(alpha = 1f).compositeOver(Color.White.copy(alpha = 0.72f))
-        } else {
-            primary.copy(alpha = 1f).compositeOver(InkText.copy(alpha = 0.42f))
-        },
-    )
-    return PlayerAdaptivePalette(
-        backdropBase = backdropBase,
-        tintColor = primary.copy(alpha = 0.76f).compositeOver(secondary.copy(alpha = 0.24f)),
-        contentColor = contentColor,
-        secondaryContentColor = accentForeground.copy(alpha = 0.82f),
-    )
 }
 
 internal fun topBarTitle(route: String?, language: AppLanguage): String {
@@ -682,7 +613,7 @@ internal fun topBarTitle(route: String?, language: AppLanguage): String {
         ALBUMS_ROUTE -> common.library
         PLAYLISTS_ROUTE -> common.playlists
         SEARCH_ROUTE -> common.search
-        else -> common.welcome
+        else -> rootUiCopy(language).appName
     }
 }
 

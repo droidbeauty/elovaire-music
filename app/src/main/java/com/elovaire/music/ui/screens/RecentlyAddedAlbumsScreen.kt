@@ -1,10 +1,11 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,14 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Playlist
@@ -57,14 +49,11 @@ import elovaire.music.droidbeauty.app.ui.i18n.recentAdditionsEmptyMessage
 import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
-import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
-import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRevealRegistry
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -136,7 +125,7 @@ internal fun RecentlyAddedAlbumsScreen(
         animationSpec = motionSpecs.contentSize(),
         label = "recently_added_selection_top_inset",
     )
-    val searchBarAreaHeight = 96.dp
+    val searchBarAreaHeight = 76.dp
     val contentTopInset = detailTopBarOccupiedHeight() + selectionTopInset + searchBarAreaHeight
     val searchBarHazeState = rememberHazeState()
 
@@ -164,9 +153,9 @@ internal fun RecentlyAddedAlbumsScreen(
                         .fillMaxSize()
                         .ensureSingleItemRubberBand(listState),
                     contentPadding = PaddingValues(
-                        start = 20.dp,
+                        start = ElovaireSpacing.screenHorizontalPadding,
                         top = contentTopInset,
-                        end = 20.dp,
+                        end = ElovaireSpacing.screenHorizontalPadding,
                         bottom = bottomPadding + 12.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -255,14 +244,15 @@ internal fun RecentlyAddedAlbumsScreen(
             )
             Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(10.dp))
-                RecentlyAddedSearchControls(
-                    query = query,
-                    searchPlaceholder = searchCopy.placeholder,
-                    onQueryChange = { query = it },
-                    onClearQuery = { query = "" },
+                InlineInputField(
+                    value = query,
+                    placeholder = searchCopy.placeholder,
+                    onValueChange = { query = it },
+                    clearLabel = searchCopy.clearSearch,
+                    onClear = { query = "" },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -305,70 +295,6 @@ internal fun RecentlyAddedAlbumsScreen(
             result
         },
         onCreatePlaylist = onCreatePlaylist,
-    )
-}
-
-@Composable
-private fun RecentlyAddedSearchControls(
-    query: String,
-    searchPlaceholder: String,
-    onQueryChange: (String) -> Unit,
-    onClearQuery: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val searchBarContentColor = MaterialTheme.colorScheme.onSurface
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ElovaireRadii.input),
-        singleLine = true,
-        placeholder = { Text(searchPlaceholder) },
-        leadingIcon = {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_search),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        },
-        trailingIcon = {
-            if (query.isNotBlank()) {
-                val interactionSource = rememberElovaireInteractionSource()
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(searchBarContentColor.copy(alpha = 0.1f))
-                        .elovaireActionBump(
-                            interactionSource = interactionSource,
-                            label = "recently_added_clear_search_bump",
-                        )
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onClearQuery,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_lucide_x),
-                        contentDescription = searchCopy(LocalAppLanguage.current).clearSearch,
-                        tint = searchBarContentColor.copy(alpha = 0.86f),
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            cursorColor = searchBarContentColor,
-            focusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-            unfocusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-        ),
     )
 }
 

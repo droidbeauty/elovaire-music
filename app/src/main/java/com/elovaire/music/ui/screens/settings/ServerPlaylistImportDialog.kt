@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
 import elovaire.music.droidbeauty.app.core.ServerPlaylistActions
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySource
 import elovaire.music.droidbeauty.app.data.library.network.ServerPlaylistItem
@@ -208,11 +207,10 @@ private fun ServerPlaylistDialogCard(
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             shape = RoundedCornerShape(ElovaireRadii.card),
-            overlayAlpha = 0.95f,
             borderColor = blurSurfaceBorderColor(),
         ) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium)) {
+                androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge) {
                     title()
                 }
                 text()

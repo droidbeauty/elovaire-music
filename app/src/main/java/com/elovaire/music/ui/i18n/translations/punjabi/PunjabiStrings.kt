@@ -8,7 +8,7 @@ internal object PunjabiTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "ਸਰੋਤ"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("ਅੱਪਡੇਟ ਉਪਲਬਧ ਹੈ", "ਵਰਜਨ", "ਬਾਅਦ ਵਿੱਚ", "ਡਾਊਨਲੋਡ ਕਰੋ", "ਤਬਦੀਲੀਆਂ ਦੀ ਸੂਚੀ ਬੰਦ ਕਰੋ", "ਤਬਦੀਲੀਆਂ ਦੀ ਸੂਚੀ ਵਿੱਚ ਹਾਲੇ ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ")
     const val aboutUpdate_bundledLicensesLabel_1 = "ਲਾਇਸੈਂਸਾਂ ਦੇ ਪੂਰੇ ਪਾਠ ਐਪ ਵਿੱਚ ਸ਼ਾਮਲ ਹਨ"
-    const val aboutUpdate_droidBeautyDescription_1 = "Android ਦੀ ਹੋਮ ਸਕ੍ਰੀਨ ਨੂੰ ਖੂਬਸੂਰਤ ਬਣਾਉਣ ਲਈ ਸੁੰਦਰ ਵਿਜਟ ਅਤੇ ਥੀਮ। ਮੈਂ ਇਸ ਮਿਊਜ਼ਿਕ ਪਲੇਅਰ ਦਾ ਸਿਰਜਣਹਾਰ ਵੀ ਹਾਂ ਜੋ ਤੁਸੀਂ ਹੁਣ ਵਰਤ ਰਹੇ ਹੋ"
+    const val aboutUpdate_droidBeautyDescription_1 = "Elovaire ਦੇ ਨਿਰਮਾਤਾ ਵੱਲੋਂ Android ਵਿਜੇਟ ਅਤੇ ਥੀਮ"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub ਉੱਤੇ ਅੱਪਡੇਟਾਂ ਦੀ ਜਾਂਚ ਅਸਫਲ ਰਹੀ"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide ਆਈਕਨ"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist ਫੌਂਟ"
@@ -87,7 +87,7 @@ internal object PunjabiTranslations {
     const val home_localizedCountLabel_plural_9 = "ਸ਼ੈਲੀ"
     val home_localizedPlaylistCountLabel_1 get() = Triple("ਪਲੇਲਿਸਟ", "ਪਲੇਲਿਸਟਾਂ", "ਪਲੇਲਿਸਟਾਂ")
     val home_repeatModeLabel_1 get() = Triple("ਕ੍ਰਮ", "ਇੱਕ ਦੁਹਰਾਓ", "ਸਭ ਦੁਹਰਾਓ")
-    val home_rootUiCopy_1 get() = RootUiCopy("ਸਟੋਰੇਜ ਤੱਕ ਪਹੁੰਚ ਲੋੜੀਂਦੀ ਹੈ", "ਐਪ Music ਫੋਲਡਰ ਵਿੱਚ ਸੰਗੀਤ ਲੱਭਦੀ ਹੈ", "ਸਟੋਰੇਜ ਤੱਕ ਪਹੁੰਚ ਦਿਓ", "Elovaire", "ਸਾਰੀਆਂ ਐਲਬਮਾਂ", "ਅੱਖਰਕ੍ਰਮ ਵਿੱਚ ਪਹਿਲਾਂ ਐਲਬਮ ਕਲਾਕਾਰ ਅਤੇ ਫਿਰ ਐਲਬਮ ਸਿਰਲੇਖ ਅਨੁਸਾਰ", "ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ ਬਦਲੋ", "ਸੰਭਾਲੋ", "ਨਵੀਂ ਪਲੇਲਿਸਟ", "ਪਲੇਲਿਸਟ ਦੀ ਤਸਵੀਰ ਲਈ ਥਾਂਧਾਰਕ", "ਪਲੇਲਿਸਟ ਬਣਾਓ", "ਪਲੇਲਿਸਟ ਬਣਾਉਣ ਲਈ ਟੈਪ ਕਰੋ", "ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ", "ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ ਸਾਫ਼ ਕਰੋ", "ਇਸ ਪਲੇਲਿਸਟ ਵਿੱਚ ਹਾਲੇ ਕੋਈ ਗੀਤ ਨਹੀਂ", "ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਖੋਜੋ", "ਗੀਤ ਜੋੜੋ", "ਬੋਲ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…", "ਲੱਗਦਾ ਹੈ ਇਸ ਗੀਤ ਦੇ ਬੋਲ ਨਹੀਂ ਹਨ", "ਬੋਲ ਲੁਕਾਓ", "ਠੀਕ ਹੈ", "ਐਲਬਮ ਨਹੀਂ ਮਿਲੀ", "ਪਲੇਲਿਸਟ ਨਹੀਂ ਮਿਲੀ", "ਸਭ ਤੋਂ ਵੱਧ ਚੱਲੇ ਗੀਤ", "ਉਪਲਬਧ ਰਿਲੀਜ਼ਾਂ", "ਐਲਬਮ ਚਲਾਓ", "ਐਲਬਮ ਸ਼ਫ਼ਲ ਕਰੋ", "ਟੈਗ ਸੋਧੋ", "ਪਲੇਲਿਸਟ ਦੀਆਂ ਤਬਦੀਲੀਆਂ ਸੰਭਾਲੋ", "ਪਲੇਲਿਸਟ ਸੋਧੋ")
+    val home_rootUiCopy_1 get() = RootUiCopy("ਸਟੋਰੇਜ ਤੱਕ ਪਹੁੰਚ ਲੋੜੀਂਦੀ ਹੈ", "ਐਪ Music ਫੋਲਡਰ ਵਿੱਚ ਸੰਗੀਤ ਲੱਭਦੀ ਹੈ", "ਸਟੋਰੇਜ ਤੱਕ ਪਹੁੰਚ ਦਿਓ", "Elovaire", "ਸਾਰੀਆਂ ਐਲਬਮਾਂ", "ਅੱਖਰਕ੍ਰਮ ਵਿੱਚ ਪਹਿਲਾਂ ਐਲਬਮ ਕਲਾਕਾਰ ਅਤੇ ਫਿਰ ਐਲਬਮ ਸਿਰਲੇਖ ਅਨੁਸਾਰ", "ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ ਬਦਲੋ", "ਸੰਭਾਲੋ", "ਨਵੀਂ ਪਲੇਲਿਸਟ", "ਪਲੇਲਿਸਟ ਦੀ ਤਸਵੀਰ ਲਈ ਥਾਂਧਾਰਕ", "ਪਲੇਲਿਸਟ ਬਣਾਓ", "ਪਲੇਲਿਸਟ ਬਣਾਉਣ ਲਈ ਟੈਪ ਕਰੋ", "ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ", "ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ ਸਾਫ਼ ਕਰੋ", "ਇਸ ਪਲੇਲਿਸਟ ਵਿੱਚ ਹਾਲੇ ਕੋਈ ਗੀਤ ਨਹੀਂ", "ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਖੋਜੋ", "ਗੀਤ ਜੋੜੋ", "ਬੋਲ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…", "ਗੀਤ ਦੇ ਬੋਲ ਉਪਲਬਧ ਨਹੀਂ ਹਨ", "ਬੋਲ ਲੁਕਾਓ", "ਠੀਕ ਹੈ", "ਐਲਬਮ ਨਹੀਂ ਮਿਲੀ", "ਪਲੇਲਿਸਟ ਨਹੀਂ ਮਿਲੀ", "ਸਭ ਤੋਂ ਵੱਧ ਚੱਲੇ ਗੀਤ", "ਉਪਲਬਧ ਰਿਲੀਜ਼ਾਂ", "ਐਲਬਮ ਚਲਾਓ", "ਐਲਬਮ ਸ਼ਫ਼ਲ ਕਰੋ", "ਟੈਗ ਸੋਧੋ", "ਪਲੇਲਿਸਟ ਦੀਆਂ ਤਬਦੀਲੀਆਂ ਸੰਭਾਲੋ", "ਪਲੇਲਿਸਟ ਸੋਧੋ")
     const val library_albumName_1 = "ਐਲਬਮ"
     const val library_artistName_1 = "ਕਲਾਕਾਰ"
     const val library_autoUpdatingLabel_1 = "ਆਪਣੇ ਆਪ ਅੱਪਡੇਟ ਹੁੰਦਾ ਹੈ"
@@ -103,7 +103,7 @@ internal object PunjabiTranslations {
         MiscPhrase.WhatsNew -> "ਨਵਾਂ ਕੀ ਹੈ?"
         MiscPhrase.NoSongsYet -> "ਹਾਲੇ ਕੋਈ ਗੀਤ ਨਹੀਂ"
         MiscPhrase.AddSongsViaEdit -> "ਸੋਧ ਰਾਹੀਂ ਗੀਤ ਜੋੜੋ"
-        MiscPhrase.NothingInHere -> "ਇੱਥੇ ਕੁਝ ਵੀ ਨਹੀਂ ਹੈ"
+        MiscPhrase.NothingInHere -> "ਹਾਲੇ ਕੋਈ ਪਲੇਲਿਸਟ ਨਹੀਂ ਹੈ"
         MiscPhrase.TapPlusToCreatePlaylist -> "ਪਲੇਲਿਸਟ ਬਣਾਉਣ ਲਈ ਪਲੱਸ ਦਬਾਓ"
         MiscPhrase.Selected -> "ਚੁਣੇ ਗਏ"
         MiscPhrase.ChooseSongs -> "ਗੀਤ ਚੁਣੋ"
@@ -145,19 +145,19 @@ internal object PunjabiTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "ਬਦਲਾਅ ਦਾ ਕੋਈ ਨਤੀਜਾ ਨਹੀਂ ਮਿਲਿਆ"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "ਵਰਤੋਂਕਾਰ ਡਾਟਾ ਦੀ ਕਾਰਵਾਈ ਅਸਫਲ ਰਹੀ"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "ਵਰਤੋਂਕਾਰ ਡਾਟਾ ਸਟੋਰ ਬੰਦ ਹੈ"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "ਵਰਤੋਂਕਾਰ ਡਾਟਾ ਸਟੋਰ ਵਿੱਚ ਗੜਬੜ ਹੋ ਗਈ"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "ਪਲੇਲਿਸਟਾਂ ਉਪਲਬਧ ਨਹੀਂ ਹਨ"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "ਘੰ"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "ਮਿੰ"
     const val privacy_libraryFoldersCopy_variant_1 = "ਲਾਇਬ੍ਰੇਰੀ ਫੋਲਡਰ"
     const val privacy_libraryFoldersCopy_variant_10 = "ਫੋਲਡਰ ਤੱਕ ਪਹੁੰਚ ਉਪਲਬਧ ਨਹੀਂ"
-    const val privacy_libraryFoldersCopy_variant_11 = "ਫੋਲਡਰ ਹਟਾਉਣ ਨਾਲ ਉਹ ਸਿਰਫ਼ Elovaire ਦੀ ਲਾਇਬ੍ਰੇਰੀ ਸਕੈਨ ਤੋਂ ਹਟਦਾ ਹੈ। ਆਡੀਓ ਫਾਈਲਾਂ ਡਿਵਾਈਸ ਉੱਤੇ ਰਹਿੰਦੀਆਂ ਹਨ।"
+    const val privacy_libraryFoldersCopy_variant_11 = "ਫੋਲਡਰ ਹਟਾਉਣ ਨਾਲ ਉਹ ਸਿਰਫ਼ Elovaire ਦੀ ਲਾਇਬ੍ਰੇਰੀ ਸਕੈਨ ਤੋਂ ਹਟਦਾ ਹੈ। ਆਡੀਓ ਫਾਈਲਾਂ ਡਿਵਾਈਸ ਉੱਤੇ ਰਹਿੰਦੀਆਂ ਹਨ"
     const val privacy_libraryFoldersCopy_variant_2 = "ਸੰਗੀਤ ਲੱਭਣ ਲਈ ਫੋਲਡਰ ਚੁਣੋ"
     const val privacy_libraryFoldersCopy_variant_3 = "ਫੋਲਡਰ ਜੋੜੋ"
     const val privacy_libraryFoldersCopy_variant_4 = "ਸੋਧੋ"
     const val privacy_libraryFoldersCopy_variant_5 = "ਮੁਕੰਮਲ"
     const val privacy_libraryFoldersCopy_variant_6 = "ਤਾਜ਼ਾ ਕਰੋ"
     const val privacy_libraryFoldersCopy_variant_7 = "ਕੋਈ ਲਾਇਬ੍ਰੇਰੀ ਫੋਲਡਰ ਨਹੀਂ ਚੁਣਿਆ"
-    const val privacy_libraryFoldersCopy_variant_8 = "ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਸੰਗੀਤ ਦੇਖਣ ਲਈ ਫੋਲਡਰ ਜੋੜੋ।"
+    const val privacy_libraryFoldersCopy_variant_8 = "ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਸੰਗੀਤ ਦੇਖਣ ਲਈ ਫੋਲਡਰ ਜੋੜੋ"
     const val privacy_libraryFoldersCopy_variant_9 = "ਉਪਲਬਧ ਨਹੀਂ"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("ਸੰਖੇਪ ਜਾਣਕਾਰੀ", "Elovaire GitHub ਰਾਹੀਂ ਵੰਡਿਆ ਜਾਣ ਵਾਲਾ ਸਥਾਨਕ ਸੰਗੀਤ ਪਲੇਅਰ ਹੈ। ਇਸ ਲਈ ਖਾਤੇ, ਇਸ਼ਤਿਹਾਰੀ ਪ੍ਰੋਫਾਈਲ, ਵਿਸ਼ਲੇਸ਼ਣ ਜਾਂ ਕਲਾਊਡ ਸੰਗੀਤ ਲਾਇਬ੍ਰੇਰੀ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ।"),
@@ -169,7 +169,7 @@ internal object PunjabiTranslations {
             privacyPolicySection("GitHub ਅੱਪਡੇਟ", "ਅੱਪਡੇਟਰ ਸਿਰਫ਼ GitHub ਰਿਲੀਜ਼ਾਂ ਦੀ ਜਾਂਚ ਕਰਦਾ ਹੈ ਅਤੇ ਤੁਹਾਡੀ ਬੇਨਤੀ ਜਾਂ ਫੋਰਗ੍ਰਾਊਂਡ ਵਿੱਚ ਨਿਯਤ ਆਟੋਮੈਟਿਕ ਜਾਂਚ ਵੇਲੇ APK ਅਤੇ ਚੈੱਕਸਮ ਡਾਊਨਲੋਡ ਕਰਦਾ ਹੈ। GitHub ਨੂੰ ਤੁਹਾਡੇ IP ਪਤੇ ਵਰਗੀ ਆਮ ਬੇਨਤੀ ਜਾਣਕਾਰੀ ਮਿਲਦੀ ਹੈ। Android ਨੂੰ ਅੱਪਡੇਟ ਸਥਾਪਤ ਕਰਨ ਲਈ ਕਹਿਣ ਤੋਂ ਪਹਿਲਾਂ Elovaire ਚੈੱਕਸਮ, ਪੈਕੇਜ ਦਾ ਨਾਮ, ਵਰਜਨ ਅਤੇ ਦਸਤਖ਼ਤ ਸਰਟੀਫਿਕੇਟ ਦੀ ਜਾਂਚ ਕਰਦੀ ਹੈ।"),
             privacyPolicySection("ਸਾਂਝਾ ਕਰਨਾ, ਸੰਭਾਲਣਾ ਅਤੇ ਮਿਟਾਉਣਾ", "Elovaire ਤੁਹਾਡਾ ਸਥਾਨਕ ਸੰਗੀਤ ਡੇਟਾ ਵੇਚਦੀ ਜਾਂ ਸਾਂਝਾ ਨਹੀਂ ਕਰਦੀ। ਸਥਾਨਕ ਡੇਟਾ ਉਦੋਂ ਤੱਕ ਰਹਿੰਦਾ ਹੈ ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਐਪ ਡੇਟਾ ਸਾਫ਼ ਨਹੀਂ ਕਰਦੇ, ਐਪ ਰਾਹੀਂ ਨਹੀਂ ਹਟਾਉਂਦੇ ਜਾਂ ਐਪ ਅਣਇੰਸਟਾਲ ਨਹੀਂ ਕਰਦੇ। ਅਸਥਾਈ ਅੱਪਡੇਟ ਫਾਈਲਾਂ ਦੀ ਲੋੜ ਨਾ ਹੋਣ ਤੇ ਉਹ ਸਾਫ਼ ਕਰ ਦਿੱਤੀਆਂ ਜਾਂਦੀਆਂ ਹਨ। ਸਰੋਤ ਕੋਡ ਅਤੇ ਰਿਲੀਜ਼ APK github.com/droidbeauty/elovaire-music ਉੱਤੇ ਉਪਲਬਧ ਹਨ।"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("ਨੈੱਟਵਰਕ ਸਰੋਤ", "ਉਪਲਬਧ", "ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…", "ਸਾਈਨ ਇਨ ਕਰੋ", "ਸਥਾਨਕ ਨੈੱਟਵਰਕ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ", "ਸਰੋਤ ਜੋੜੋ", "ਸਰੋਤ ਚੋਣਕਾਰ ਬੰਦ ਕਰੋ", "ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਫੋਲਡਰ ਚੁਣੋ", "NAS ਜਾਂ WebDAV", "ਨੈੱਟਵਰਕ ਸੰਗੀਤ ਸਰੋਤ ਨਾਲ ਜੁੜੋ", "ਨੈੱਟਵਰਕ ਸਰੋਤ ਹਟਾਉਣਾ ਹੈ?", "ਇਸ ਨਾਲ ਸਰੋਤ ਸਿਰਫ਼ ਲਾਇਬ੍ਰੇਰੀ ਤੋਂ ਹਟਦਾ ਹੈ। ਨੈੱਟਵਰਕ ਦੀਆਂ ਫਾਈਲਾਂ ਨਹੀਂ ਮਿਟਣਗੀਆਂ।", "ਹਟਾਓ", "ਨੈੱਟਵਰਕ ਸਰੋਤ", "ਨੈੱਟਵਰਕ ਸਰੋਤ ਸੰਭਾਲੋ", "ਨਾਮ", "ਸਰਵਰ", "HTTPS ਸਰਵਰ", "ਸ਼ੇਅਰ / ਪਾਥ", "ਪਾਥ", "ਵਰਤੋਂਕਾਰ ਨਾਮ", "ਡੋਮੇਨ / ਵਰਕਗਰੁੱਪ (ਵਿਕਲਪਿਕ)", "ਪਾਸਵਰਡ", "ਕਨੈਕਸ਼ਨ ਉਪਲਬਧ ਹੈ", "Android ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਸਥਾਨਕ ਨੈੱਟਵਰਕ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ", "ਪ੍ਰਮਾਣਿਕਤਾ ਲੋੜੀਂਦੀ ਹੈ", "ਹੋਸਟ ਤੱਕ ਪਹੁੰਚ ਨਹੀਂ ਹੋ ਰਹੀ", "ਸਰਵਰ ਅਤੇ ਪਾਥ ਜਾਂਚੋ", "ਨੈੱਟਵਰਕ ਸਰੋਤ ਉਪਲਬਧ ਨਹੀਂ", "ਕਨੈਕਸ਼ਨ ਜਾਂਚਿਆ ਜਾ ਰਿਹਾ ਹੈ…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("ਨੈੱਟਵਰਕ ਸਰੋਤ", "ਉਪਲਬਧ", "ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…", "ਸਾਈਨ ਇਨ ਕਰੋ", "ਸਥਾਨਕ ਨੈੱਟਵਰਕ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ", "ਸਰੋਤ ਜੋੜੋ", "ਸਰੋਤ ਚੋਣਕਾਰ ਬੰਦ ਕਰੋ", "ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਫੋਲਡਰ ਚੁਣੋ", "NAS ਜਾਂ WebDAV", "ਨੈੱਟਵਰਕ ਸੰਗੀਤ ਸਰੋਤ ਨਾਲ ਜੁੜੋ", "ਨੈੱਟਵਰਕ ਸਰੋਤ ਹਟਾਉਣਾ ਹੈ?", "ਇਸ ਨਾਲ ਸਰੋਤ ਸਿਰਫ਼ ਲਾਇਬ੍ਰੇਰੀ ਤੋਂ ਹਟਦਾ ਹੈ। ਨੈੱਟਵਰਕ ਦੀਆਂ ਫਾਈਲਾਂ ਨਹੀਂ ਮਿਟਣਗੀਆਂ", "ਹਟਾਓ", "ਨੈੱਟਵਰਕ ਸਰੋਤ", "ਨੈੱਟਵਰਕ ਸਰੋਤ ਸੰਭਾਲੋ", "ਨਾਮ", "ਸਰਵਰ", "HTTPS ਸਰਵਰ", "ਸ਼ੇਅਰ / ਪਾਥ", "ਪਾਥ", "ਵਰਤੋਂਕਾਰ ਨਾਮ", "ਡੋਮੇਨ / ਵਰਕਗਰੁੱਪ (ਵਿਕਲਪਿਕ)", "ਪਾਸਵਰਡ", "ਕਨੈਕਸ਼ਨ ਉਪਲਬਧ ਹੈ", "Android ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਸਥਾਨਕ ਨੈੱਟਵਰਕ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ", "ਪ੍ਰਮਾਣਿਕਤਾ ਲੋੜੀਂਦੀ ਹੈ", "ਹੋਸਟ ਤੱਕ ਪਹੁੰਚ ਨਹੀਂ ਹੋ ਰਹੀ", "ਸਰਵਰ ਅਤੇ ਪਾਥ ਜਾਂਚੋ", "ਨੈੱਟਵਰਕ ਸਰੋਤ ਉਪਲਬਧ ਨਹੀਂ", "ਕਨੈਕਸ਼ਨ ਜਾਂਚਿਆ ਜਾ ਰਿਹਾ ਹੈ…")
     const val privacy_privacyPolicyCopy_1 = "ਪਰਦੇਦਾਰੀ ਨੀਤੀ"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("ਹੁਣ ਚੱਲ ਰਹੀ ਪੱਟੀ ਦੀ ਸ਼ੈਲੀ", "ਪਲੇਅਰ ਦਾ ਰੂਪ ਬਦਲੋ", "ਤੈਰਦੀ", "ਸੰਖੇਪ")
     const val search_nowPlayingStyleDescription_variant_1 = "ਨੈਵੀਗੇਸ਼ਨ ਪੱਟੀ ਦੇ ਉੱਪਰ ਪੂਰੀ ਚੌੜਾਈ ਵਾਲਾ ਪਲੇਅਰ"
@@ -269,7 +269,7 @@ internal object PunjabiTranslations {
     const val tagFeedback_unableToSaveTags_1 = "ਟੈਗ ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਕੀਤੇ ਜਾ ਸਕੇ"
     const val tagFeedback_unsupportedArtworkError_1 = "ਇਸ ਆਡੀਓ ਫਾਰਮੈਟ ਵਿੱਚ ਕਵਰ ਸੁਰੱਖਿਅਤ ਢੰਗ ਨਾਲ ਸ਼ਾਮਲ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ"
     const val tagFeedback_unsupportedTagUriError_1 = "ਫ਼ਾਈਲ ਦਾ ਪਤਾ ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("ਆਡੀਓ ਅੱਪਸਕੇਲਰ", "ਅੱਪਸੈਂਪਲਿੰਗ ਚਾਲੂ ਕਰੋ", "ਪਲੇਬੈਕ ਦੌਰਾਨ ਫਿਲਟਰ ਕੀਤੀ ਸੈਂਪਲ ਰੇਟ ਤਬਦੀਲੀ", "ਬੰਦ", "ਅੱਪਸੈਂਪਲਿੰਗ ਗੁਣਕ", "ਉੱਚ ਸਟੀਕਤਾ ਫਿਲਟਰ", "ਵਧੇਰੇ ਸਟੀਕ ਫਿਲਟਰ ਵੱਧ ਬੈਟਰੀ ਵਰਤਦਾ ਹੈ। ਬੰਦ ਹੋਣ ਤੇ ਸੰਤੁਲਿਤ ਫਿਲਟਰ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।", "ਹੈੱਡਰੂਮ", "ਇੰਟਰਪੋਲੇਸ਼ਨ ਨਾਲ ਬਣਨ ਵਾਲੀਆਂ ਸਿਖਰਾਂ ਲਈ ਆਉਟਪੁੱਟ ਪੱਧਰ ਘਟਾਓ।", "ਅੱਪਸੈਂਪਲਿੰਗ ਸੁਰ, ਮਿਆਦ ਅਤੇ ਆਡੀਓ ਚੈਨਲ ਬਰਕਰਾਰ ਰੱਖਦੀ ਹੈ। ਇਹ ਕੰਪਰੈਸ਼ਨ ਨਾਲ ਗੁਆਏ ਵੇਰਵੇ ਵਾਪਸ ਨਹੀਂ ਲਿਆ ਸਕਦੀ। ਵੱਧ ਤੋਂ ਵੱਧ ਸਮਰਥਿਤ ਗੁਣਕ 384 kHz ਤੱਕ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ; ਨਹੀਂ ਤਾਂ ਅਸਲ ਰੇਟ ਰੱਖਿਆ ਜਾਂਦਾ ਹੈ। Android ਆਉਟਪੁੱਟ ਲਈ ਦੁਬਾਰਾ ਸੈਂਪਲ ਕਰ ਸਕਦਾ ਹੈ। ਇਸ ਨੂੰ ਚਾਲੂ ਕਰਨ ਨਾਲ ਸਿੱਧੇ ਜਾਂ ਆਫਲੋਡ ਪਲੇਬੈਕ ਦੀ ਥਾਂ ਸਾਫਟਵੇਅਰ ਪ੍ਰੋਸੈਸਿੰਗ ਵਰਤੀ ਜਾਂਦੀ ਹੈ।")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("ਆਡੀਓ ਅੱਪਸਕੇਲਰ", "ਅੱਪਸੈਂਪਲਿੰਗ ਚਾਲੂ ਕਰੋ", "ਪਲੇਬੈਕ ਦੌਰਾਨ ਫਿਲਟਰ ਕੀਤੀ ਸੈਂਪਲ ਰੇਟ ਤਬਦੀਲੀ", "ਬੰਦ", "ਅੱਪਸੈਂਪਲਿੰਗ ਗੁਣਕ", "ਉੱਚ ਸਟੀਕਤਾ ਫਿਲਟਰ", "ਵਧੇਰੇ ਸਟੀਕ ਫਿਲਟਰ ਵੱਧ ਬੈਟਰੀ ਵਰਤਦਾ ਹੈ। ਬੰਦ ਹੋਣ ਤੇ ਸੰਤੁਲਿਤ ਫਿਲਟਰ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ", "ਹੈੱਡਰੂਮ", "ਇੰਟਰਪੋਲੇਸ਼ਨ ਨਾਲ ਬਣਨ ਵਾਲੀਆਂ ਸਿਖਰਾਂ ਲਈ ਆਉਟਪੁੱਟ ਪੱਧਰ ਘਟਾਓ", "ਅੱਪਸੈਂਪਲਿੰਗ ਸੁਰ, ਮਿਆਦ ਅਤੇ ਆਡੀਓ ਚੈਨਲ ਬਰਕਰਾਰ ਰੱਖਦੀ ਹੈ। ਇਹ ਕੰਪਰੈਸ਼ਨ ਨਾਲ ਗੁਆਏ ਵੇਰਵੇ ਵਾਪਸ ਨਹੀਂ ਲਿਆ ਸਕਦੀ। ਵੱਧ ਤੋਂ ਵੱਧ ਸਮਰਥਿਤ ਗੁਣਕ 384 kHz ਤੱਕ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ; ਨਹੀਂ ਤਾਂ ਅਸਲ ਰੇਟ ਰੱਖਿਆ ਜਾਂਦਾ ਹੈ। Android ਆਉਟਪੁੱਟ ਲਈ ਦੁਬਾਰਾ ਸੈਂਪਲ ਕਰ ਸਕਦਾ ਹੈ। ਇਸ ਨੂੰ ਚਾਲੂ ਕਰਨ ਨਾਲ ਸਿੱਧੇ ਜਾਂ ਆਫਲੋਡ ਪਲੇਬੈਕ ਦੀ ਥਾਂ ਸਾਫਟਵੇਅਰ ਪ੍ਰੋਸੈਸਿੰਗ ਵਰਤੀ ਜਾਂਦੀ ਹੈ")
     const val upscaler_upscalerSetToDefault_1 = "ਪੂਰਵ-ਨਿਰਧਾਰਤ ਸੈਟਿੰਗਾਂ ਮੁੜ ਲਾਗੂ ਕਰੋ"
     val widgetCopy_widgetCopy_1 get() = listOf("ਪਿਛਲਾ ਗੀਤ", "ਅਗਲਾ ਗੀਤ")
 }

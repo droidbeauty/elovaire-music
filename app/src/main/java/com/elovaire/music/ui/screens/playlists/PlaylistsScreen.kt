@@ -1,4 +1,9 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
+import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
@@ -56,10 +61,9 @@ import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistResult
 import kotlinx.coroutines.launch
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.MiscPhrase
-import elovaire.music.droidbeauty.app.ui.i18n.PlaylistMainCopy
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.builtInSmartPlaylistTitle
@@ -70,7 +74,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistSortLabel
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 
 @Composable
 internal fun PlaylistsScreen(
@@ -145,13 +148,13 @@ internal fun PlaylistsScreen(
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(gridState),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
-                    top = topPadding + selectionTopInset + if (playlistRows.isEmpty()) 0.dp else 12.dp,
-                    end = 20.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
+                    top = topPadding + selectionTopInset,
+                    end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = 16.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
             ) {
                 items(
                     items = playlistRows,
@@ -199,11 +202,11 @@ internal fun PlaylistsScreen(
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = "smart_mix_rows",
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            smartPlaylists.forEach { row ->
+                        Column(Modifier.fillMaxWidth().groupedSurface()) {
+                            smartPlaylists.forEachIndexed { index, row ->
+                                if (index != 0) DividerLine(Modifier.padding(horizontal = ElovaireSpacing.moduleInset))
                                 SmartPlaylistListRow(
                                     result = row,
-                                    copy = playlistMainCopy(LocalAppLanguage.current),
                                     onClick = { origin -> onOpenSmartPlaylist(row, origin) },
                                 )
                             }
@@ -293,11 +296,11 @@ private fun BoxScope.PlaylistEmptyContent(playlistsFailed: Boolean, playlistsRea
             text = elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(LocalAppLanguage.current),
             style = MaterialTheme.typography.bodyLarge,
             color = readableSecondaryTextColor(),
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
         )
         !playlistsReady -> androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
         else -> EmptyPlaylistState(
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
         )
     }
 }
@@ -317,7 +320,7 @@ private fun SmartMixSeparator() {
 private fun PlaylistSectionHeader(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
     )
@@ -326,7 +329,6 @@ private fun PlaylistSectionHeader(text: String) {
 @Composable
 private fun SmartPlaylistListRow(
     result: SmartPlaylistResult,
-    copy: PlaylistMainCopy,
     onClick: (ExpandOrigin) -> Unit,
 ) {
     val language = LocalAppLanguage.current
@@ -338,47 +340,53 @@ private fun SmartPlaylistListRow(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { bounds = it.boundsInWindow() }
-            .elovaireCombinedClickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                onClick = { onClick(bounds.toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat())) },
-                onLongClick = {},
-            )
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .elovaireClickable {
+                onClick(bounds.toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat()))
+            }
+            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtworkImage(
-            uri = songs.firstOrNull()?.artUri,
-            title = title,
-            modifier = Modifier.size(62.dp),
-            cornerRadius = ElovaireRadii.artworkSmall,
-            placeholderIconSize = 20.dp,
+        val playlistIcon = when (result.playlist.builtInType) {
+            BuiltInSmartPlaylistType.RecentlyAdded -> R.drawable.ic_lucide_gallery_vertical_end
+            BuiltInSmartPlaylistType.MostPlayed -> R.drawable.ic_lucide_audio_waveform
+            BuiltInSmartPlaylistType.Favorites -> R.drawable.ic_lucide_star
+            null -> R.drawable.ic_lucide_list_music
+        }
+        Icon(
+            painter = painterResource(playlistIcon),
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            tint = MaterialTheme.colorScheme.onSurface,
         )
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "${localizedCountLabel(songs.size, "song", language)} • ${copy.autoUpdating}",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = readableSecondaryTextColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = smartPlaylistSortLabel(language, result.playlist.sort.field),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = readableSecondaryTextColor().copy(alpha = 0.7f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (result.playlist.builtInType == null) {
+                Text(
+                    text = smartPlaylistSortLabel(language, result.playlist.sort.field),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = readableSecondaryTextColor(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        Text(
+            text = localizedCountLabel(songs.size, "song", language),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = readableSecondaryTextColor(),
+            modifier = Modifier.widthIn(max = 120.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -412,6 +420,7 @@ internal fun PlaylistGridTile(
             PlaylistArtworkPreview(
                 songs = previewSongs,
                 title = playlist.name,
+                cornerRadius = ElovaireRadii.artwork,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (selectionMode && !playlist.isSystem) {
@@ -423,17 +432,19 @@ internal fun PlaylistGridTile(
                 )
             }
         }
-        Text(
-            text = playlist.name,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = localizedCountLabel(playlist.songIds.size, "song", language),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
+            Text(
+                text = playlist.name,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = localizedCountLabel(playlist.songIds.size, "song", language),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -496,11 +507,13 @@ internal fun EmptyPlaylistState(
     ) {
         Text(
             text = miscPhrase(language, MiscPhrase.NothingInHere),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = miscPhrase(language, MiscPhrase.TapPlusToCreatePlaylist),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
             color = readableSecondaryTextColor(),
         )

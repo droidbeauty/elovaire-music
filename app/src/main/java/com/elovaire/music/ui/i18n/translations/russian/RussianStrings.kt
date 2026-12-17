@@ -8,7 +8,7 @@ internal object RussianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ресурсы"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Доступно обновление", "Версия", "Позже", "Скачать", "Закрыть список изменений", "В списке изменений пока нет записей")
     const val aboutUpdate_bundledLicensesLabel_1 = "Полные тексты лицензий включены в приложение"
-    const val aboutUpdate_droidBeautyDescription_1 = "Красиво оформленные виджеты и темы для эффектного домашнего экрана Android. Я также создатель музыкального проигрывателя, которым вы сейчас пользуетесь"
+    const val aboutUpdate_droidBeautyDescription_1 = "Виджеты и темы для Android от создателя Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Не удалось проверить обновления на GitHub"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Иконки Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Шрифт Geist"
@@ -121,7 +121,7 @@ internal object RussianTranslations {
     const val home_localizedCountLabel_plural_9 = "жанр"
     val home_localizedPlaylistCountLabel_1 get() = Triple("плейлист", "плейлиста", "плейлистов")
     val home_repeatModeLabel_1 get() = Triple("Порядок", "Повторить трек", "Повторить всё")
-    val home_rootUiCopy_1 get() = RootUiCopy("Необходим доступ к хранилищу", "Приложение ищет музыку в папке Music", "Разрешить доступ", "Elovaire", "Все альбомы", "По алфавиту: исполнитель и название альбома", "Переименовать плейлист", "Сохранить", "Новый плейлист", "Изображение-заполнитель обложки плейлиста", "Создать плейлист", "Нажмите, чтобы создать плейлист", "Название плейлиста", "Очистить название", "В плейлисте пока нет песен", "Поиск в библиотеке", "Добавить песни", "Загрузка текста…", "Похоже, у этой песни нет текста", "Скрыть текст", "ОК", "Альбом не найден", "Плейлист не найден", "Самые прослушиваемые песни", "доступных изданий", "Воспроизвести альбом", "Перемешать альбом", "Редактировать теги", "Сохранить изменения", "Редактировать плейлист")
+    val home_rootUiCopy_1 get() = RootUiCopy("Необходим доступ к хранилищу", "Приложение ищет музыку в папке Music", "Разрешить доступ", "Elovaire", "Все альбомы", "По алфавиту: исполнитель и название альбома", "Переименовать плейлист", "Сохранить", "Новый плейлист", "Изображение-заполнитель обложки плейлиста", "Создать плейлист", "Нажмите, чтобы создать плейлист", "Название плейлиста", "Очистить название", "В плейлисте пока нет песен", "Поиск в библиотеке", "Добавить песни", "Загрузка текста…", "Текст песни недоступен", "Скрыть текст", "ОК", "Альбом не найден", "Плейлист не найден", "Самые прослушиваемые песни", "доступных изданий", "Воспроизвести альбом", "Перемешать альбом", "Редактировать теги", "Сохранить изменения", "Редактировать плейлист")
     const val library_albumName_1 = "альбом"
     const val library_artistName_1 = "исполнитель"
     const val library_autoUpdatingLabel_1 = "Обновляется автоматически"
@@ -137,7 +137,7 @@ internal object RussianTranslations {
         MiscPhrase.WhatsNew -> "Что нового?"
         MiscPhrase.NoSongsYet -> "Песен пока нет"
         MiscPhrase.AddSongsViaEdit -> "Добавьте песни сюда, нажав кнопку редактирования"
-        MiscPhrase.NothingInHere -> "Здесь ничего нет"
+        MiscPhrase.NothingInHere -> "Плейлистов пока нет"
         MiscPhrase.TapPlusToCreatePlaylist -> "Нажмите кнопку \"+\", чтобы создать новый плейлист"
         MiscPhrase.Selected -> "выбрано"
         MiscPhrase.ChooseSongs -> "Выберите песни"
@@ -155,7 +155,7 @@ internal object RussianTranslations {
     const val phrase_displayLabel_4 = "Филармония"
     const val phrase_displayLabel_5 = "Пространство Хааса"
     const val phrase_displayLabel_6 = "Гармонический воздух"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "О приложении", UiPhrase.AddToPlaylist to "Добавить в плейлист", UiPhrase.AddToQueue to "Добавить в очередь", UiPhrase.GoToAlbum to "Перейти к альбому", UiPhrase.DeleteFromLibrary to "Удалить из библиотеки", UiPhrase.DeleteAlbum to "Удалить альбом", UiPhrase.Delete to "Удалить", UiPhrase.Rename to "Переименовать", UiPhrase.RemoveFromList to "Убрать из списка", UiPhrase.NewPlaylist to "Новый плейлист", UiPhrase.Cancel to "Отмена", UiPhrase.Create to "Создать", UiPhrase.Reset to "Сбросить", UiPhrase.Dry to "Сухой", UiPhrase.Wet to "Мокрый", UiPhrase.Off to "Выкл.", UiPhrase.Reverb to "Реверберация", UiPhrase.ToneShaping to "Формирование тона", UiPhrase.Bass to "Бас", UiPhrase.Midrange to "Середина", UiPhrase.Treble to "Верх", UiPhrase.EffectStrength to "Сила эффекта")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "О приложении", UiPhrase.AddToPlaylist to "Добавить в плейлист", UiPhrase.AddToQueue to "Добавить в очередь", UiPhrase.GoToAlbum to "Перейти к альбому", UiPhrase.DeleteFromLibrary to "Удалить из библиотеки", UiPhrase.DeleteAlbum to "Удалить альбом", UiPhrase.Delete to "Удалить", UiPhrase.Rename to "Переименовать", UiPhrase.RemoveFromList to "Убрать из списка", UiPhrase.NewPlaylist to "Новый плейлист", UiPhrase.Cancel to "Отмена", UiPhrase.Create to "Создать", UiPhrase.Reset to "Сбросить", UiPhrase.Dry to "Сухой", UiPhrase.Wet to "Мокрый", UiPhrase.Off to "Выкл", UiPhrase.Reverb to "Реверберация", UiPhrase.ToneShaping to "Формирование тона", UiPhrase.Bass to "Бас", UiPhrase.Midrange to "Середина", UiPhrase.Treble to "Верх", UiPhrase.EffectStrength to "Сила эффекта")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, slavicSingular: Boolean) = "$tracks, ${if (slavicSingular) "к которому" else "к которым"} вы возвращаетесь чаще всего"
     const val playback_builtInSmartPlaylistTitle_1 = "Самые прослушиваемые"
     const val playback_builtInSmartPlaylistTitle_2 = "Избранное"
@@ -172,23 +172,23 @@ internal object RussianTranslations {
     const val playback_playingFromPrefix_1 = "Воспроизведение из"
     const val playback_privacyPolicySettingsSubtitle_1 = "Как Elovaire обрабатывает файлы, разрешения, сетевые запросы и данные приложения"
     const val playback_queueTitle_1 = "Очередь"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Таймер сна", "Выкл.", "Конец песни", "Подтвердить", "Закрыть таймер сна", " мин")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Таймер сна", "Выкл", "Конец песни", "Подтвердить", "Закрыть таймер сна", " мин")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Очередь операций с данными пользователя заполнена"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Операция с базой данных завершилась ошибкой"
     const val playlistFeedback_playlistMutationNoResult_1 = "Изменение не вернуло результат"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Операция с данными пользователя завершилась ошибкой"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Хранилище данных пользователя закрыто"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Сбой хранилища данных пользователя"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Плейлисты недоступны"
     const val privacy_libraryFoldersCopy_variant_1 = "Папки библиотеки"
     const val privacy_libraryFoldersCopy_variant_10 = "Доступ к папке недоступен"
-    const val privacy_libraryFoldersCopy_variant_11 = "Удаление папки убирает её только из сканирования библиотеки Elovaire. Ваши аудиофайлы остаются на устройстве."
+    const val privacy_libraryFoldersCopy_variant_11 = "Удаление папки убирает её только из сканирования библиотеки Elovaire. Ваши аудиофайлы остаются на устройстве"
     const val privacy_libraryFoldersCopy_variant_2 = "Выберите папки для сканирования музыки"
     const val privacy_libraryFoldersCopy_variant_3 = "Добавить папку"
     const val privacy_libraryFoldersCopy_variant_4 = "Изменить"
     const val privacy_libraryFoldersCopy_variant_5 = "Готово"
     const val privacy_libraryFoldersCopy_variant_6 = "Обновить"
     const val privacy_libraryFoldersCopy_variant_7 = "Папки библиотеки не выбраны"
-    const val privacy_libraryFoldersCopy_variant_8 = "Добавьте папку, чтобы музыка появилась в библиотеке."
+    const val privacy_libraryFoldersCopy_variant_8 = "Добавьте папку, чтобы музыка появилась в библиотеке"
     const val privacy_libraryFoldersCopy_variant_9 = "Недоступно"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Общие сведения", "Elovaire — локальный музыкальный проигрыватель, распространяемый через GitHub. Учётная запись, рекламный профиль, аналитика и облачная музыкальная библиотека не требуются."),
@@ -200,7 +200,7 @@ internal object RussianTranslations {
             privacyPolicySection("Обновления GitHub", "Обновлятор, использующий только GitHub, проверяет публичные релизы и загружает APK с контрольной суммой, когда вы проверяете наличие обновления или наступает время автоматической проверки на переднем плане. GitHub получает обычные данные запроса, например ваш IP-адрес. Перед передачей обновления Android для установки Elovaire проверяет контрольную сумму, имя пакета, версию и сертификат подписи."),
             privacyPolicySection("Передача, хранение и удаление", "Elovaire не продаёт и не передаёт ваши локальные музыкальные данные. Локальные данные хранятся, пока вы не очистите данные приложения, не удалите их через функцию приложения или не удалите приложение. Временные файлы обновлений удаляются, когда больше не нужны. Исходный код и APK релизов опубликованы на github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Сетевые источники", "Доступно", "Проверка…", "Войти", "Разрешить локальную сеть", "Добавить источник", "Закрыть выбор источника", "Выберите папку на этом устройстве", "NAS или WebDAV", "Подключитесь к сетевому источнику музыки", "Удалить сетевой источник?", "Источник будет удалён только из библиотеки. Файлы в сети не будут удалены.", "Удалить", "Сетевой источник", "Сохранить сетевой источник", "Название", "Сервер", "HTTPS-сервер", "Общий ресурс / путь", "Путь", "Имя пользователя", "Домен / рабочая группа (необязательно)", "Пароль", "Соединение доступно", "Разрешите доступ к локальной сети в настройках Android", "Требуется аутентификация", "Хост недоступен", "Проверьте сервер и путь", "Сетевой источник недоступен", "Проверка соединения…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Сетевые источники", "Доступно", "Проверка…", "Войти", "Разрешить локальную сеть", "Добавить источник", "Закрыть выбор источника", "Выберите папку на этом устройстве", "NAS или WebDAV", "Подключитесь к сетевому источнику музыки", "Удалить сетевой источник?", "Источник будет удалён только из библиотеки. Файлы в сети не будут удалены", "Удалить", "Сетевой источник", "Сохранить сетевой источник", "Название", "Сервер", "HTTPS-сервер", "Общий ресурс / путь", "Путь", "Имя пользователя", "Домен / рабочая группа (необязательно)", "Пароль", "Соединение доступно", "Разрешите доступ к локальной сети в настройках Android", "Требуется аутентификация", "Хост недоступен", "Проверьте сервер и путь", "Сетевой источник недоступен", "Проверка соединения…")
     const val privacy_privacyPolicyCopy_1 = "Политика конфиденциальности"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Стиль панели воспроизведения", "Настройте модуль воспроизведения", "Плавающий", "Компактный")
     const val search_nowPlayingStyleDescription_variant_1 = "Проигрыватель на всю ширину прямо над панелью навигации"

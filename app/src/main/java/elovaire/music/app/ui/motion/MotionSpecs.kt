@@ -117,7 +117,7 @@ class MotionSpecs internal constructor(
     )
 
     fun <T> mediaRelease(): FiniteAnimationSpec<T> = spring(
-        dampingRatio = 0.86f,
+        dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = 480f,
     )
 }

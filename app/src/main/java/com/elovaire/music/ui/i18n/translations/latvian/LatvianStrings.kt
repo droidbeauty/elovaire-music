@@ -10,7 +10,7 @@ internal object LatvianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Resursi"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Pieejams atjauninājums", "Versija", "Vēlāk", "Lejupielādēt", "Aizvērt izmaiņu sarakstu", "Izmaiņu sarakstā vēl nav ierakstu")
     const val aboutUpdate_bundledLicensesLabel_1 = "Pilni licenču teksti ir iekļauti lietotnē"
-    const val aboutUpdate_droidBeautyDescription_1 = "Gaumīgi veidoti logrīki un motīvi skaistākam Android sākuma ekrānam. Esmu arī šī mūzikas atskaņotāja veidotājs, kuru pašlaik lietojat"
+    const val aboutUpdate_droidBeautyDescription_1 = "Android logrīki un motīvi no Elovaire izstrādātāja"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub atjauninājumu pārbaude neizdevās"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide ikonas"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist fonts"
@@ -123,7 +123,7 @@ internal object LatvianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanrs"
     val home_localizedPlaylistCountLabel_1 get() = Triple("atskaņošanas saraksts", "atskaņošanas saraksti", "atskaņošanas sarakstu")
     val home_repeatModeLabel_1 get() = Triple("Secība", "Atkārtot vienu", "Atkārtot visu")
-    val home_rootUiCopy_1 get() = RootUiCopy("Nepieciešama piekļuve krātuvei", "Lietotne meklē mūziku mapē Music", "Atļaut piekļuvi", "Elovaire", "Visi albumi", "Alfabētiski pēc albuma izpildītāja un nosaukuma", "Pārdēvēt sarakstu", "Saglabāt", "Jauns saraksts", "Saraksta vāciņa aizstājējattēls", "Izveidot sarakstu", "Pieskaries, lai izveidotu sarakstu", "Saraksta nosaukums", "Notīrīt nosaukumu", "Sarakstā vēl nav dziesmu", "Meklēt bibliotēkā", "Pievienot dziesmas", "Notiek dziesmas vārdu ielāde…", "Šai dziesmai, šķiet, nav vārdu", "Paslēpt dziesmas vārdus", "Labi", "Albums nav atrasts", "Saraksts nav atrasts", "Visvairāk atskaņotās dziesmas", "pieejamu izdevumu", "Atskaņot albumu", "Atskaņot albumu jauktā secībā", "Rediģēt tagus", "Saglabāt izmaiņas", "Rediģēt sarakstu")
+    val home_rootUiCopy_1 get() = RootUiCopy("Nepieciešama piekļuve krātuvei", "Lietotne meklē mūziku mapē Music", "Atļaut piekļuvi", "Elovaire", "Visi albumi", "Alfabētiski pēc albuma izpildītāja un nosaukuma", "Pārdēvēt sarakstu", "Saglabāt", "Jauns saraksts", "Saraksta vāciņa aizstājējattēls", "Izveidot sarakstu", "Pieskaries, lai izveidotu sarakstu", "Saraksta nosaukums", "Notīrīt nosaukumu", "Sarakstā vēl nav dziesmu", "Meklēt bibliotēkā", "Pievienot dziesmas", "Notiek dziesmas vārdu ielāde…", "Dziesmas vārdi nav pieejami", "Paslēpt dziesmas vārdus", "Labi", "Albums nav atrasts", "Saraksts nav atrasts", "Visvairāk atskaņotās dziesmas", "pieejamu izdevumu", "Atskaņot albumu", "Atskaņot albumu jauktā secībā", "Rediģēt tagus", "Saglabāt izmaiņas", "Rediģēt sarakstu")
     const val library_albumName_1 = "albuma"
     const val library_artistName_1 = "izpildītāja"
     const val library_autoUpdatingLabel_1 = "Atjauninās automātiski"
@@ -139,7 +139,7 @@ internal object LatvianTranslations {
         MiscPhrase.WhatsNew -> "Kas jauns?"
         MiscPhrase.NoSongsYet -> "Vēl nav dziesmu"
         MiscPhrase.AddSongsViaEdit -> "Pievieno dziesmas šeit, pieskaroties rediģēšanas pogai"
-        MiscPhrase.NothingInHere -> "Šeit nekā nav"
+        MiscPhrase.NothingInHere -> "Vēl nav atskaņošanas sarakstu"
         MiscPhrase.TapPlusToCreatePlaylist -> "Pieskarieties pogai \"+\", lai izveidotu jaunu atskaņošanas sarakstu"
         MiscPhrase.Selected -> "atlasīts"
         MiscPhrase.ChooseSongs -> "Izvēlies dziesmas"
@@ -179,17 +179,17 @@ internal object LatvianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Izmaiņa nedeva rezultātu"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Lietotāja datu darbība neizdevās"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Lietotāja datu krātuve ir slēgta"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Lietotāja datu krātuvē radās kļūda"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Atskaņošanas saraksti nav pieejami"
     const val privacy_libraryFoldersCopy_variant_1 = "Bibliotēkas mapes"
     const val privacy_libraryFoldersCopy_variant_10 = "Mapes piekļuve nav pieejama"
-    const val privacy_libraryFoldersCopy_variant_11 = "Mapes noņemšana to izņem tikai no Elovaire bibliotēkas skenēšanas. Audio faili paliek ierīcē."
+    const val privacy_libraryFoldersCopy_variant_11 = "Mapes noņemšana to izņem tikai no Elovaire bibliotēkas skenēšanas. Audio faili paliek ierīcē"
     const val privacy_libraryFoldersCopy_variant_2 = "Izvēlieties mapes, ko skenēt mūzikai"
     const val privacy_libraryFoldersCopy_variant_3 = "Pievienot mapi"
     const val privacy_libraryFoldersCopy_variant_4 = "Rediģēt"
     const val privacy_libraryFoldersCopy_variant_5 = "Gatavs"
     const val privacy_libraryFoldersCopy_variant_6 = "Atjaunot"
     const val privacy_libraryFoldersCopy_variant_7 = "Nav izvēlētas bibliotēkas mapes"
-    const val privacy_libraryFoldersCopy_variant_8 = "Pievienojiet mapi, lai mūzika parādītos bibliotēkā."
+    const val privacy_libraryFoldersCopy_variant_8 = "Pievienojiet mapi, lai mūzika parādītos bibliotēkā"
     const val privacy_libraryFoldersCopy_variant_9 = "Nav pieejams"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Pārskats", "Elovaire ir vietējais mūzikas atskaņotājs, ko izplata, izmantojot GitHub. Konts, reklāmu profils, analītika vai mākoņa mūzikas bibliotēka nav nepieciešama."),
@@ -201,7 +201,7 @@ internal object LatvianTranslations {
             privacyPolicySection("GitHub atjauninājumi", "Atjauninātājs, kas izmanto tikai GitHub, pārbauda publiskos laidienus un lejupielādē APK un kontrolsummu, kad meklē atjauninājumu vai pienāk automātiskās pārbaudes laiks priekšplānā. GitHub saņem parastu pieprasījuma informāciju, piemēram, tavu IP adresi. Pirms lūguma Android instalēt atjauninājumu Elovaire pārbauda kontrolsummu, pakotnes nosaukumu, versiju un paraksta sertifikātu."),
             privacyPolicySection("Kopīgošana, glabāšana un dzēšana", "Elovaire nepārdod un nekopīgo tavus vietējos mūzikas datus. Vietējie dati paliek, līdz notīri lietotnes datus, noņem tos, izmantojot lietotnes funkciju, vai atinstalē lietotni. Pagaidu atjauninājumu faili tiek iztīrīti, kad vairs nav vajadzīgi. Avota kods un laidienu APK ir publicēti vietnē github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tīkla avoti", "Pieejams", "Notiek pārbaude…", "Pierakstīties", "Atļaut lokālo tīklu", "Pievienot avotu", "Aizvērt avota izvēli", "Izvēlieties mapi šajā ierīcē", "NAS vai WebDAV", "Izveidojiet savienojumu ar tīkla mūzikas avotu", "Noņemt tīkla avotu?", "Avots tiks noņemts tikai no bibliotēkas. Tīklā esošie faili netiks dzēsti.", "Noņemt", "Tīkla avots", "Saglabāt tīkla avotu", "Nosaukums", "Serveris", "HTTPS serveris", "Koplietojums / ceļš", "Ceļš", "Lietotājvārds", "Domēns / darba grupa (neobligāti)", "Parole", "Savienojums ir pieejams", "Atļaujiet piekļuvi lokālajam tīklam Android iestatījumos", "Nepieciešama autentifikācija", "Resursdators nav sasniedzams", "Pārbaudiet serveri un ceļu", "Tīkla avots nav pieejams", "Notiek savienojuma pārbaude…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tīkla avoti", "Pieejams", "Notiek pārbaude…", "Pierakstīties", "Atļaut lokālo tīklu", "Pievienot avotu", "Aizvērt avota izvēli", "Izvēlieties mapi šajā ierīcē", "NAS vai WebDAV", "Izveidojiet savienojumu ar tīkla mūzikas avotu", "Noņemt tīkla avotu?", "Avots tiks noņemts tikai no bibliotēkas. Tīklā esošie faili netiks dzēsti", "Noņemt", "Tīkla avots", "Saglabāt tīkla avotu", "Nosaukums", "Serveris", "HTTPS serveris", "Koplietojums / ceļš", "Ceļš", "Lietotājvārds", "Domēns / darba grupa (neobligāti)", "Parole", "Savienojums ir pieejams", "Atļaujiet piekļuvi lokālajam tīklam Android iestatījumos", "Nepieciešama autentifikācija", "Resursdators nav sasniedzams", "Pārbaudiet serveri un ceļu", "Tīkla avots nav pieejams", "Notiek savienojuma pārbaude…")
     const val privacy_privacyPolicyCopy_1 = "Privātuma politika"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Atskaņošanas joslas stils", "Pielāgo atskaņošanas moduli", "Peldošs", "Kompakts")
     const val search_nowPlayingStyleDescription_variant_1 = "Visā ekrāna platumā tieši virs navigācijas joslas novietots atskaņotājs"

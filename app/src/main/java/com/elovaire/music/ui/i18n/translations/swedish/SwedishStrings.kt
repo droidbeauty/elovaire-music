@@ -8,7 +8,7 @@ internal object SwedishTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Resurser"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Uppdatering tillgänglig", "Version", "Senare", "Ladda ner", "Stäng ändringsloggen", "Inga poster i ändringsloggen än")
     const val aboutUpdate_bundledLicensesLabel_1 = "De fullständiga licenstexterna ingår i appen"
-    const val aboutUpdate_droidBeautyDescription_1 = "Vackert utformade widgetar och teman för en snyggare Android-startskärm. Jag har också skapat musikspelaren som du använder just nu"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widgetar och teman för Android från skaparen av Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Sökningen efter uppdateringar på GitHub misslyckades"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide-ikoner"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Typsnittet Geist"
@@ -103,7 +103,7 @@ internal object SwedishTranslations {
     const val home_localizedCountLabel_plural_9 = "artist"
     val home_localizedPlaylistCountLabel_1 get() = Triple("spellista", "spellistor", "spellistor")
     val home_repeatModeLabel_1 get() = Triple("Ordning", "Upprepa en", "Upprepa alla")
-    val home_rootUiCopy_1 get() = RootUiCopy("Lagringsåtkomst krävs", "Appen söker efter musik i mappen Music", "Tillåt åtkomst", "Elovaire", "Alla album", "Alfabetiskt efter albumartist och albumtitel", "Byt namn på spellistan", "Spara", "Ny spellista", "Platshållarbild för spellistans omslag", "Skapa spellista", "Tryck för att skapa en spellista", "Spellistans namn", "Rensa namn", "Det finns inga låtar i spellistan än", "Sök i biblioteket", "Lägg till låtar", "Läser in låttext…", "Den här låten verkar inte ha någon låttext", "Dölj låttext", "OK", "Albumet hittades inte", "Spellistan hittades inte", "Mest spelade låtar", "utgåvor tillgängliga", "Spela album", "Blanda album", "Redigera taggar", "Spara ändringar", "Redigera spellista")
+    val home_rootUiCopy_1 get() = RootUiCopy("Lagringsåtkomst krävs", "Appen söker efter musik i mappen Music", "Tillåt åtkomst", "Elovaire", "Alla album", "Alfabetiskt efter albumartist och albumtitel", "Byt namn på spellistan", "Spara", "Ny spellista", "Platshållarbild för spellistans omslag", "Skapa spellista", "Tryck för att skapa en spellista", "Spellistans namn", "Rensa namn", "Det finns inga låtar i spellistan än", "Sök i biblioteket", "Lägg till låtar", "Läser in låttext…", "Låttext saknas", "Dölj låttext", "OK", "Albumet hittades inte", "Spellistan hittades inte", "Mest spelade låtar", "utgåvor tillgängliga", "Spela album", "Blanda album", "Redigera taggar", "Spara ändringar", "Redigera spellista")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Uppdateras automatiskt"
@@ -119,7 +119,7 @@ internal object SwedishTranslations {
         MiscPhrase.WhatsNew -> "Vad är nytt?"
         MiscPhrase.NoSongsYet -> "Inga låtar ännu"
         MiscPhrase.AddSongsViaEdit -> "Lägg till låtar här genom att trycka på redigeringsknappen"
-        MiscPhrase.NothingInHere -> "Det finns inget här"
+        MiscPhrase.NothingInHere -> "Inga spellistor än"
         MiscPhrase.TapPlusToCreatePlaylist -> "Tryck på \"+\"-knappen för att skapa en ny spellista"
         MiscPhrase.Selected -> "valda"
         MiscPhrase.ChooseSongs -> "Välj låtar"
@@ -159,17 +159,17 @@ internal object SwedishTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Ändringen gav inget resultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Användardataåtgärden misslyckades"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Lagringen av användardata är stängd"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Lagringen av användardata misslyckades"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Spellistorna är inte tillgängliga"
     const val privacy_libraryFoldersCopy_variant_1 = "Biblioteksmappar"
     const val privacy_libraryFoldersCopy_variant_10 = "Mappåtkomst är otillgänglig"
-    const val privacy_libraryFoldersCopy_variant_11 = "Att ta bort en mapp tar bara bort den från Elovaires biblioteksskanning. Dina ljudfiler finns kvar på enheten."
+    const val privacy_libraryFoldersCopy_variant_11 = "Att ta bort en mapp tar bara bort den från Elovaires biblioteksskanning. Dina ljudfiler finns kvar på enheten"
     const val privacy_libraryFoldersCopy_variant_2 = "Välj mappar som skannas efter musik"
     const val privacy_libraryFoldersCopy_variant_3 = "Lägg till mapp"
     const val privacy_libraryFoldersCopy_variant_4 = "Redigera"
     const val privacy_libraryFoldersCopy_variant_5 = "Klar"
     const val privacy_libraryFoldersCopy_variant_6 = "Uppdatera"
     const val privacy_libraryFoldersCopy_variant_7 = "Inga biblioteksmappar valda"
-    const val privacy_libraryFoldersCopy_variant_8 = "Lägg till en mapp så visas musik i biblioteket."
+    const val privacy_libraryFoldersCopy_variant_8 = "Lägg till en mapp så visas musik i biblioteket"
     const val privacy_libraryFoldersCopy_variant_9 = "Otillgänglig"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Översikt", "Elovaire är en lokal musikspelare som distribueras via GitHub. Inget konto, ingen annonsprofil, analys eller musikbibliotek i molnet krävs."),
@@ -181,7 +181,7 @@ internal object SwedishTranslations {
             privacyPolicySection("GitHub-uppdateringar", "Uppdateraren använder endast GitHub för att kontrollera offentliga utgåvor och ladda ner en APK med kontrollsumma när du söker efter uppdateringar eller en automatisk kontroll i förgrunden ska göras. GitHub får normal förfrågningsinformation, till exempel din IP-adress. Elovaire kontrollerar kontrollsumma, paketnamn, version och signeringscertifikat innan Android ombeds installera uppdateringen."),
             privacyPolicySection("Delning, lagring och radering", "Elovaire säljer eller delar inte dina lokala musikdata. Lokala data finns kvar tills du rensar appdata, tar bort dem med en appfunktion eller avinstallerar appen. Tillfälliga uppdateringsfiler rensas när de inte längre behövs. Källkoden och utgivna APK-filer finns på github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Nätverkskällor", "Tillgänglig", "Testar…", "Logga in", "Tillåt lokalt nätverk", "Lägg till källa", "Stäng källväljaren", "Välj en mapp på den här enheten", "NAS eller WebDAV", "Anslut till en nätverkskälla för musik", "Ta bort nätverkskälla?", "Källan tas bara bort från biblioteket. Filer på nätverket raderas inte.", "Ta bort", "Nätverkskälla", "Spara nätverkskälla", "Namn", "Server", "HTTPS-server", "Delning / sökväg", "Sökväg", "Användarnamn", "Domän / arbetsgrupp (valfritt)", "Lösenord", "Anslutningen är tillgänglig", "Tillåt åtkomst till lokalt nätverk i Android-inställningarna", "Autentisering krävs", "Värden kan inte nås", "Kontrollera server och sökväg", "Nätverkskällan är inte tillgänglig", "Testar anslutningen…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Nätverkskällor", "Tillgänglig", "Testar…", "Logga in", "Tillåt lokalt nätverk", "Lägg till källa", "Stäng källväljaren", "Välj en mapp på den här enheten", "NAS eller WebDAV", "Anslut till en nätverkskälla för musik", "Ta bort nätverkskälla?", "Källan tas bara bort från biblioteket. Filer på nätverket raderas inte", "Ta bort", "Nätverkskälla", "Spara nätverkskälla", "Namn", "Server", "HTTPS-server", "Delning / sökväg", "Sökväg", "Användarnamn", "Domän / arbetsgrupp (valfritt)", "Lösenord", "Anslutningen är tillgänglig", "Tillåt åtkomst till lokalt nätverk i Android-inställningarna", "Autentisering krävs", "Värden kan inte nås", "Kontrollera server och sökväg", "Nätverkskällan är inte tillgänglig", "Testar anslutningen…")
     const val privacy_privacyPolicyCopy_1 = "Integritetspolicy"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil på uppspelningsfältet", "Anpassa uppspelningsmodulen", "Flytande", "Kompakt")
     const val search_nowPlayingStyleDescription_variant_1 = "En kant-till-kant-spelare direkt ovanför navigeringsfältet"

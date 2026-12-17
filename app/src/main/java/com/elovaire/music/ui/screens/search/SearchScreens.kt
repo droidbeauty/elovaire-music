@@ -1,6 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
-import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
@@ -74,7 +74,6 @@ import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -93,7 +92,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -122,8 +121,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import elovaire.music.droidbeauty.app.BuildConfig
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -150,7 +147,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -177,6 +173,11 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.TransformOrigin
@@ -193,8 +194,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,7 +261,6 @@ import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
 import elovaire.music.droidbeauty.app.domain.search.searchAlbumsForPicker
@@ -333,7 +331,6 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.AboutCardButtonAccent
 import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
-import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireResolvedColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.rememberElovaireOverscrollFactory
@@ -510,10 +507,16 @@ private fun SearchScreen(
             priority = 10,
         )
     }
+    val keyboardVisible = isKeyboardVisible()
+    val resultTail = when {
+        keyboardVisible -> ElovaireSpacing.scrollTailPadding
+        isSearchUiActive -> bottomPadding + ElovaireSpacing.scrollTailPadding
+        else -> bottomPadding + ElovaireSpacing.itemGap
+    }
     BackHandler(
         enabled = state.showSearchSongSortOptions ||
             state.showAllSongResults ||
-            (!paired && trimmedQuery.isNotBlank() && !isKeyboardVisible()),
+            (!paired && trimmedQuery.isNotBlank() && !keyboardVisible),
     ) {
         when {
             state.showSearchSongSortOptions -> onShowSearchSongSortOptionsChange(false)
@@ -558,75 +561,22 @@ private fun SearchScreen(
         LaunchedEffect(onFocusRequest != null) {
             if (onFocusRequest != null && fieldFocus.requestFocus()) onFocusRequest()
         }
-        val searchBarContentColor = MaterialTheme.colorScheme.onSurface
-        OutlinedTextField(
+        InlineInputField(
             value = state.query,
-            onValueChange = {
-                onQueryChange(it)
-            },
+            onValueChange = onQueryChange,
+            placeholder = copy.placeholder,
+            clearLabel = copy.clearSearch,
+            onClear = onClearQuery,
             modifier = Modifier
                 .semantics { testTagsAsResourceId = true }
                 .testTag("search_query_input")
                 .focusRequester(fieldFocus)
-                .fillMaxWidth()
-                .onFocusChanged { focusState ->
-                    isFieldFocused = focusState.isFocused
-                },
-            shape = RoundedCornerShape(ElovaireRadii.input),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                .onFocusChanged { isFieldFocused = it.isFocused },
             keyboardActions = KeyboardActions(onSearch = { dismissSearchInput() }),
-            placeholder = { Text(copy.placeholder) },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_search),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            },
-            trailingIcon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .elovaireClickable(
-                            enabled = state.query.isNotEmpty(),
-                            interactionSource = remember { MutableInteractionSource() },
-                            onClick = onClearQuery,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (state.query.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(searchBarContentColor.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_x),
-                                contentDescription = copy.clearSearch,
-                                tint = searchBarContentColor.copy(alpha = 0.86f),
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                cursorColor = MaterialTheme.colorScheme.onSurface,
-                focusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-                unfocusedPlaceholderColor = searchBarContentColor.copy(alpha = 0.5f),
-            ),
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         if (paired) {
             DetailListTopBar(
                 title = commonUiCopy(language).search,
@@ -688,11 +638,11 @@ private fun SearchScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(
-                                start = 20.dp,
+                                start = ElovaireSpacing.screenHorizontalPadding,
                                 top = topPadding + 8.dp,
-                                end = 20.dp,
+                                end = ElovaireSpacing.screenHorizontalPadding,
                             ),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                     ) {
                 SearchSongsResultsHeader(
                     resultCount = state.totalSongMatchCount,
@@ -757,12 +707,12 @@ private fun SearchScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = topPadding + 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
                         ) {
                             searchBar()
                         }
@@ -778,14 +728,14 @@ private fun SearchScreen(
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
-                    bottom = bottomPadding + if (isSearchUiActive) 20.dp else 12.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
+                    end = ElovaireSpacing.screenHorizontalPadding,
+                    bottom = resultTail,
                 ),
                 verticalArrangement = if (browsingContentMode == SearchContentMode.Results) {
                     Arrangement.Top
                 } else {
-                    Arrangement.spacedBy(18.dp)
+                    Arrangement.spacedBy(ElovaireSpacing.moduleInset)
                 },
             ) {
                 when (browsingContentMode) {
@@ -797,12 +747,12 @@ private fun SearchScreen(
                                 key = "search_recent",
                                 contentType = "search_history",
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     SearchHistorySectionHeader(
                                         showClearAction = true,
                                         onClearHistory = onClearSearchHistory,
                                     )
-                                    SearchHistoryListCard(
+                                    SearchHistoryList(
                                         entries = state.recentSearches.take(6),
                                         onAlbumSelected = { albumId ->
                                             libraryState.albums.firstOrNull { it.id == albumId }?.let { album ->
@@ -813,7 +763,7 @@ private fun SearchScreen(
                                     )
                                 }
                             }
-                        } else {
+                        } else if (state.suggestedAlbums.isEmpty()) {
                             item(
                                 key = "search_nothing_searched",
                                 contentType = "search_empty_state",
@@ -830,7 +780,7 @@ private fun SearchScreen(
                                     ) {
                                         Text(
                                             text = searchCopy(language).nothingSearchedTitle,
-                                            style = MaterialTheme.typography.titleLarge,
+                                            style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
@@ -852,8 +802,7 @@ private fun SearchScreen(
                                 FavoriteAlbumsModule(
                                     albums = state.suggestedAlbums,
                                     title = searchCopy(language).suggestedAlbumsTitle,
-                                    subtitle = searchCopy(language).suggestedAlbumsSubtitle,
-                                    iconResId = R.drawable.ic_lucide_gem,
+                                    iconResId = R.drawable.ic_lucide_search,
                                     onAlbumSelected = { album, origin ->
                                         selectAlbum(album, origin, false)
                                     },
@@ -872,13 +821,14 @@ private fun SearchScreen(
                                 key = "search_artists",
                                 contentType = "search_history",
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
                                     SearchResultsCategoryHeader(
                                         title = commonUiCopy(language).artists,
+                                        count = matchingArtists.size,
                                         subtitle = searchCopy(language).matchingArtists(matchingArtists.size, language),
                                         iconResId = R.drawable.ic_lucide_mic_vocal,
                                     )
-                                    SearchHistoryListCard(
+                                    SearchHistoryList(
                                         entries = matchingArtists,
                                         onAlbumSelected = { albumId ->
                                             libraryState.albums.firstOrNull { it.id == albumId }?.let { album ->
@@ -896,23 +846,20 @@ private fun SearchScreen(
                                 key = "search_albums",
                                 contentType = "search_album_module",
                             ) {
-                                if (hasArtists) Spacer(Modifier.size(18.dp))
-                                ModuleCard(
-                                    contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 2.dp),
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        SearchResultsCategoryHeader(
-                                            title = commonUiCopy(language).albums,
-                                            subtitle = copy.matchingAlbums(state.matchingAlbums.size, language),
-                                            iconResId = R.drawable.ic_lucide_disc_album,
-                                        )
-                                        ArtistAlbumGallery(
-                                            albums = state.matchingAlbums,
-                                            onAlbumSelected = { album, origin ->
-                                                selectAlbum(album, origin, true)
-                                            },
-                                        )
-                                    }
+                                if (hasArtists) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
+                                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
+                                    SearchResultsCategoryHeader(
+                                        title = commonUiCopy(language).albums,
+                                        count = state.matchingAlbums.size,
+                                        subtitle = copy.matchingAlbums(state.matchingAlbums.size, language),
+                                        iconResId = R.drawable.ic_lucide_disc_album,
+                                    )
+                                    ArtistAlbumGallery(
+                                        albums = state.matchingAlbums,
+                                        onAlbumSelected = { album, origin ->
+                                            selectAlbum(album, origin, true)
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -920,7 +867,7 @@ private fun SearchScreen(
                         if (hasSongs) {
                             val previewCount = minOf(state.matchingSongs.size, 10)
                             item(key = "search_songs", contentType = "search_song_header") {
-                                if (hasArtists || hasAlbums) Spacer(Modifier.size(18.dp))
+                                if (hasArtists || hasAlbums) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
                                 SearchSongsPreviewHeader(
                                     resultCount = state.totalSongMatchCount,
                                     showSeeAll = state.totalSongMatchCount > 10,
@@ -929,7 +876,7 @@ private fun SearchScreen(
                                         onShowAllSongResultsChange(true)
                                     },
                                 )
-                                Spacer(Modifier.size(14.dp))
+                                Spacer(Modifier.size(4.dp))
                             }
                             items(
                                 count = previewCount,
@@ -960,7 +907,7 @@ private fun SearchScreen(
                                 key = "search_audiobooks",
                                 contentType = "search_audiobook_results",
                             ) {
-                                if (hasArtists || hasAlbums || hasSongs) Spacer(Modifier.size(18.dp))
+                                if (hasArtists || hasAlbums || hasSongs) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
                                 SearchAudiobooksResults(
                                     books = state.matchingAudiobooks,
                                     onBookSelected = selectAudiobook,
@@ -973,10 +920,11 @@ private fun SearchScreen(
                                 key = "search_playlists",
                                 contentType = "search_playlist_results",
                             ) {
-                                if (hasArtists || hasAlbums || hasSongs || hasBooks) Spacer(Modifier.size(18.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                if (hasArtists || hasAlbums || hasSongs || hasBooks) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
+                                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
                                     SearchResultsCategoryHeader(
                                         title = commonUiCopy(language).playlists,
+                                        count = matchingPlaylists.size,
                                         subtitle = localizedCountLabel(
                                             matchingPlaylists.size,
                                             "playlist",
@@ -984,7 +932,7 @@ private fun SearchScreen(
                                         ),
                                         iconResId = R.drawable.ic_lucide_list_music,
                                     )
-                                    SearchPlaylistListCard(
+                                    SearchPlaylistList(
                                         playlists = matchingPlaylists,
                                         songs = libraryState.songs,
                                         onPlaylistSelected = selectPlaylist,
@@ -1007,7 +955,7 @@ private fun SearchScreen(
                                 ) {
                                     Text(
                                         text = searchCopy(language).noResultsTitle,
-                                        style = MaterialTheme.typography.titleLarge,
+                                        style = MaterialTheme.typography.titleMedium,
                                         textAlign = TextAlign.Center,
                                     )
                                     Text(
@@ -1026,7 +974,7 @@ private fun SearchScreen(
                     FastScrollbar(
                         state = listState,
                         topInset = 0.dp,
-                        bottomInset = bottomPadding + if (isSearchUiActive) 20.dp else 12.dp,
+                        bottomInset = resultTail,
                         trackGesturesEnabled = false,
                     )
                 }
@@ -1053,7 +1001,7 @@ private fun SearchHistorySectionHeader(
     ) {
         Text(
             text = copy.recentlySearched,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         InlineActionMotionHost(
@@ -1068,13 +1016,13 @@ private fun SearchHistorySectionHeader(
                 onClick = onClearHistory,
                 interactionSource = interactionSource,
                 shape = RoundedCornerShape(ElovaireRadii.pill),
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                color = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_lucide_trash_2),
@@ -1105,54 +1053,51 @@ internal fun SearchAudiobooksResults(
         val index = books.indexOfFirst { Routes.audiobook(it.stableKey) == selection }
         if (index >= 0) listState.scrollToItem(index)
     }
-    ModuleCard(
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 18.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SearchResultsCategoryHeader(
-                title = copy.title,
-                iconResId = R.drawable.ic_lucide_book_audio,
-            )
-            LazyRow(
-                state = listState,
-                overscrollEffect = null,
-                modifier = Modifier.ensureHorizontalRubberBand(listState),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(books, key = Audiobook::stableKey, contentType = { "search_audiobook_card" }) { book ->
-                    Column(
+    Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
+        SearchResultsCategoryHeader(
+            title = copy.title,
+            count = books.size,
+            iconResId = R.drawable.ic_lucide_book_audio,
+        )
+        LazyRow(
+            state = listState,
+            overscrollEffect = null,
+            modifier = Modifier.ensureHorizontalRubberBand(listState),
+            horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
+        ) {
+            items(books, key = Audiobook::stableKey, contentType = { "search_audiobook_card" }) { book ->
+                Column(
+                    modifier = Modifier
+                        .width(124.dp)
+                        .openedCollectionRow(selection != null && selection == Routes.audiobook(book.stableKey))
+                        .elovaireClickable { onBookSelected(book) },
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    ArtworkImage(
+                        uri = rememberAudiobookArtworkUri(book),
+                        title = book.title,
+                        placeholderIconResId = R.drawable.ic_lucide_book_headphones,
                         modifier = Modifier
-                            .width(124.dp)
-                            .openedCollectionRow(selection != null && selection == Routes.audiobook(book.stableKey))
-                            .elovaireClickable { onBookSelected(book) },
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        ArtworkImage(
-                            uri = rememberAudiobookArtworkUri(book),
-                            title = book.title,
-                            placeholderIconResId = R.drawable.ic_lucide_book_headphones,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(0.75f),
-                            cornerRadius = ElovaireRadii.artwork,
-                            requestedSizePx = 320,
-                            showArtworkGlow = true,
+                            .fillMaxWidth()
+                            .aspectRatio(0.75f),
+                        cornerRadius = ElovaireRadii.artwork,
+                        requestedSizePx = 320,
+                        showArtworkGlow = true,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
+                        Text(
+                            text = book.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-                            Text(
-                                text = book.title,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                color = readableSecondaryTextColor(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Text(
+                            text = localizedAudiobookAuthor(book.author, LocalAppLanguage.current),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = readableSecondaryTextColor(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -1163,35 +1108,31 @@ internal fun SearchAudiobooksResults(
 @Composable
 private fun SearchResultsCategoryHeader(
     title: String,
-    subtitle: String? = null,
+    count: Int,
     @DrawableRes iconResId: Int,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
+    val number = remember(count, locale) { java.text.NumberFormat.getIntegerInstance(locale).format(count) }
     Row(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            painter = painterResource(id = iconResId),
-            contentDescription = null,
-            tint = readableMutedIconColor(),
-            modifier = Modifier.size(15.dp),
+        Icon(painterResource(iconResId), null, Modifier.size(17.dp), tint = readableMutedIconColor())
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            subtitle?.takeIf(String::isNotBlank)?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor(),
-                )
-            }
-        }
+        Text(
+            text = number,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = subtitle ?: number },
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            color = readableSecondaryTextColor(),
+        )
     }
 }
 
@@ -1210,8 +1151,10 @@ private fun SearchSongsPreviewHeader(
     ) {
         SearchResultsCategoryHeader(
             title = commonUiCopy(language).songs,
+            count = resultCount,
             subtitle = copy.matchingSongs(resultCount, language),
             iconResId = R.drawable.ic_lucide_music,
+            modifier = Modifier.weight(1f),
         )
         InlineActionMotionHost(
             visible = showSeeAll,
@@ -1236,7 +1179,7 @@ private fun SearchSongsPreviewHeader(
                             .size(34.dp)
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                             .padding(9.dp)
-                            .rotate(180f),
+                            .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
                     )
                 }
             }
@@ -1263,6 +1206,7 @@ private fun SearchSongsResultsHeader(
         ) {
             SearchResultsCategoryHeader(
                 title = commonUiCopy(language).songs,
+                count = resultCount,
                 subtitle = copy.matchingSongs(resultCount, language),
                 iconResId = R.drawable.ic_lucide_music,
                 modifier = Modifier.weight(1f),
@@ -1292,7 +1236,7 @@ private fun SearchSongsResultsHeader(
                         )
                         Text(
                             text = searchSortModeLabel(selected, language),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -1314,11 +1258,11 @@ private fun SearchSongsResultsHeader(
                                             interactionSource = remember { MutableInteractionSource() },
                                             onClick = { onSelect(mode) },
                                         )
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        .padding(vertical = ElovaireSpacing.mediaRowInset),
                                 ) {
                                     Text(
                                         text = searchSortModeLabel(mode, language),
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.titleSmall,
                                         color = if (mode == selected) {
                                             MaterialTheme.colorScheme.onSurface
                                         } else {
@@ -1327,7 +1271,7 @@ private fun SearchSongsResultsHeader(
                                     )
                                 }
                                 if (index != SearchSongSortMode.entries.lastIndex) {
-                                    DividerLine()
+                                    DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
                                 }
                             }
                         }
@@ -1339,26 +1283,21 @@ private fun SearchSongsResultsHeader(
 }
 
 @Composable
-private fun SearchPlaylistListCard(
+private fun SearchPlaylistList(
     playlists: List<Playlist>,
     songs: List<Song>,
     onPlaylistSelected: (Playlist) -> Unit,
 ) {
     val songsById = remember(songs) { songs.associateBy(Song::id) }
-    Surface(
-        shape = RoundedCornerShape(ElovaireRadii.card),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column {
-            playlists.forEachIndexed { index, playlist ->
-                SearchPlaylistListRow(
-                    playlist = playlist,
-                    songsById = songsById,
-                    onClick = { onPlaylistSelected(playlist) },
-                )
-                if (index != playlists.lastIndex) {
-                    DividerLine()
-                }
+    Column {
+        playlists.forEachIndexed { index, playlist ->
+            SearchPlaylistListRow(
+                playlist = playlist,
+                songsById = songsById,
+                onClick = { onPlaylistSelected(playlist) },
+            )
+            if (index != playlists.lastIndex) {
+                DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
             }
         }
     }
@@ -1380,14 +1319,14 @@ private fun SearchPlaylistListRow(
             .fillMaxWidth()
             .openedCollectionRow(selection != null && selection == Routes.playlist(playlist.id))
             .elovaireClickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(vertical = ElovaireSpacing.mediaRowInset),
+        horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaylistArtworkPreview(
             songs = previewSongs,
             title = playlist.name,
-            modifier = Modifier.size(50.dp),
+            modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork),
             placeholderIconSize = SmallArtworkPlaceholderIconSize,
             cornerRadius = ElovaireRadii.artworkSmall,
         )
@@ -1397,13 +1336,13 @@ private fun SearchPlaylistListRow(
         ) {
             Text(
                 text = playlist.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = localizedCountLabel(playlist.songIds.size, "track", language),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1415,35 +1354,30 @@ private fun SearchPlaylistListRow(
             tint = readableMutedIconColor().copy(alpha = 0.5f),
             modifier = Modifier
                 .size(18.dp)
-                .rotate(180f),
+                .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
         )
     }
 }
 
 @Composable
-private fun SearchHistoryListCard(
+private fun SearchHistoryList(
     entries: List<SearchHistoryEntry>,
     onAlbumSelected: (Long) -> Unit,
     onArtistSelected: (String) -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(ElovaireRadii.card),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column {
-            entries.forEachIndexed { index, entry ->
-                SearchHistoryListRow(
-                    entry = entry,
-                    onClick = {
-                        when (entry.kind) {
-                            SearchHistoryKind.Album -> entry.albumId?.let(onAlbumSelected)
-                            SearchHistoryKind.Artist -> onArtistSelected(entry.query ?: entry.title)
-                        }
-                    },
-                )
-                if (index != entries.lastIndex) {
-                    DividerLine()
-                }
+    Column {
+        entries.forEachIndexed { index, entry ->
+            SearchHistoryListRow(
+                entry = entry,
+                onClick = {
+                    when (entry.kind) {
+                        SearchHistoryKind.Album -> entry.albumId?.let(onAlbumSelected)
+                        SearchHistoryKind.Artist -> onArtistSelected(entry.query ?: entry.title)
+                    }
+                },
+            )
+            if (index != entries.lastIndex) {
+                DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
             }
         }
     }
@@ -1473,22 +1407,18 @@ private fun SearchHistoryListRow(
             .fillMaxWidth()
             .openedCollectionRow(active)
             .elovaireClickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(
-            if (entry.kind == SearchHistoryKind.Artist) 14.dp else 12.dp,
-        ),
+            .padding(vertical = ElovaireSpacing.mediaRowInset),
+        horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtworkImage(
             uri = entry.artUri,
             title = title,
-            modifier = Modifier.size(
-                if (entry.kind == SearchHistoryKind.Artist) 50.dp else 46.dp,
-            ),
+            modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork),
             cornerRadius = if (entry.kind == SearchHistoryKind.Artist) ElovaireRadii.pill else ElovaireRadii.artworkSmall,
             placeholderIconSize = SmallArtworkPlaceholderIconSize,
             placeholderIconResId = if (entry.kind == SearchHistoryKind.Artist) R.drawable.ic_lucide_mic_vocal else R.drawable.ic_lucide_music,
-            showArtworkGlow = entry.kind == SearchHistoryKind.Album,
+            showArtworkGlow = false,
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -1496,13 +1426,13 @@ private fun SearchHistoryListRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1515,7 +1445,7 @@ private fun SearchHistoryListRow(
                 tint = readableMutedIconColor().copy(alpha = 0.5f),
                 modifier = Modifier
                     .size(18.dp)
-                    .rotate(180f),
+                    .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
             )
         }
     }

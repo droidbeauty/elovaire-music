@@ -574,6 +574,7 @@ class AdaptiveAlbumGridTest {
                 }
             }
         }
+        rule.onNodeWithText("--").assertDoesNotExist()
         val wideArt = rule.onNodeWithTag("album_detail_artwork").getUnclippedBoundsInRoot()
         assertTrue("Wide artwork should be bounded to 400dp", wideArt.right.value - wideArt.left.value <= 401f)
         val titlePixels = rule.onNodeWithText("Album").captureToImage().toPixelMap()

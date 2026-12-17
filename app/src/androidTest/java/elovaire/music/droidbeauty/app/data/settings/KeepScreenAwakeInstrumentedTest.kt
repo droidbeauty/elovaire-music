@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import elovaire.music.droidbeauty.app.ui.screens.SettingToggleRow
-import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
@@ -57,9 +56,7 @@ class KeepScreenAwakeInstrumentedTest {
         var enabled by mutableStateOf(false)
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
-                ModuleCard {
-                    SettingToggleRow("Keep screen on", "While music is playing", enabled, { enabled = it }, Modifier.fillMaxWidth())
-                }
+                SettingToggleRow("Keep screen on", "While music is playing", enabled, { enabled = it }, Modifier.fillMaxWidth())
             }
         }
         rule.onNodeWithText("While music is playing").assertIsDisplayed()

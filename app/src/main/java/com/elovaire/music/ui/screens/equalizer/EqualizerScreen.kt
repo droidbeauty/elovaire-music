@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
-import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
+import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
-import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
@@ -53,7 +52,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -196,7 +194,7 @@ internal fun EqualizerScreen(
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + 20.dp,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = navigationBarInsetDp() + 20.dp,
             ),
@@ -214,7 +212,7 @@ internal fun EqualizerScreen(
                             Text(
                                 text = equalizerGainLabel(language) + ": " + formatPreampDb(settings.preampDb).replace(" dB", "dB"),
                                 modifier = Modifier.weight(1f),
-                                style = homeModuleTitleStyle(),
+                                style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -302,13 +300,13 @@ internal fun EqualizerScreen(
                         )
                         Text(
                             text = preampLabel(language),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
                             text = formatPreampDb(settings.preampDb),
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = elovaireScaledSp(18f)),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
                         )
                     }
@@ -325,7 +323,7 @@ internal fun EqualizerScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         listOf("−6", "0", "+6").forEach { label ->
-                            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            Text(label, style = MaterialTheme.typography.labelLarge,
                                 color = readableSecondaryTextColor())
                         }
                     }
@@ -334,7 +332,7 @@ internal fun EqualizerScreen(
             item(key = "tone", contentType = "effects") {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 ) {
                     SettingsCategoryText(
                         title = uiPhrase(language, UiPhrase.ToneShaping),
@@ -370,115 +368,109 @@ internal fun EqualizerScreen(
                 }
             }
             item(key = "harmonic", contentType = "effects") {
-                ModuleCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        SettingToggleRow(
-                            title = harmonicEnhancerLabel(language),
-                            subtitle = if (settings.harmonicEnabled) {
-                                "${(settings.harmonicAmount * 100f).roundToInt()}%"
-                            } else {
-                                uiPhrase(language, UiPhrase.Off)
-                            },
-                            enabled = settings.harmonicEnabled,
-                            onEnabledChanged = onHarmonicEnabledChanged,
-                            modifier = Modifier.fillMaxWidth().testTag("eq_harmonic_toggle"),
-                        )
-                        EqMacroSliderRow(
-                            title = uiPhrase(language, UiPhrase.EffectStrength),
-                            value = settings.harmonicAmount.coerceIn(0f, 1f),
-                            valueText = "${(settings.harmonicAmount.coerceIn(0f, 1f) * 100f).roundToInt()}%",
-                            onValueChange = onHarmonicAmountChanged,
-                            valueRange = 0f..1f,
-                            enabled = settings.harmonicEnabled,
-                            fullOpacityKnob = true,
-                            accessibilityLabel = "${harmonicEnhancerLabel(language)}, ${uiPhrase(language, UiPhrase.EffectStrength)}",
-                            modifier = Modifier.testTag("eq_harmonic_amount"),
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
+                    SettingToggleRow(
+                        title = harmonicEnhancerLabel(language),
+                        subtitle = if (settings.harmonicEnabled) {
+                            "${(settings.harmonicAmount * 100f).roundToInt()}%"
+                        } else {
+                            uiPhrase(language, UiPhrase.Off)
+                        },
+                        enabled = settings.harmonicEnabled,
+                        onEnabledChanged = onHarmonicEnabledChanged,
+                        modifier = Modifier.fillMaxWidth().testTag("eq_harmonic_toggle"),
+                    )
+                    EqMacroSliderRow(
+                        title = uiPhrase(language, UiPhrase.EffectStrength),
+                        value = settings.harmonicAmount.coerceIn(0f, 1f),
+                        valueText = "${(settings.harmonicAmount.coerceIn(0f, 1f) * 100f).roundToInt()}%",
+                        onValueChange = onHarmonicAmountChanged,
+                        valueRange = 0f..1f,
+                        enabled = settings.harmonicEnabled,
+                        fullOpacityKnob = true,
+                        accessibilityLabel = "${harmonicEnhancerLabel(language)}, ${uiPhrase(language, UiPhrase.EffectStrength)}",
+                        modifier = Modifier.testTag("eq_harmonic_amount"),
+                    )
                 }
             }
             item(key = "spaciousness", contentType = "effects") {
-                ModuleCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        SettingsCategoryText(
-                            title = copy.spaciousness,
-                            iconResId = R.drawable.ic_lucide_wind,
-                        )
-                        SpaciousnessModeMenu(
-                            currentMode = settings.spaciousnessMode,
-                            spaciousnessAmount = settings.spaciousness,
-                            onModeSelected = onSpaciousnessModeChanged,
-                            onReset = { onSpaciousnessModeChanged(SpaciousnessMode.Off) },
-                        )
-                        EqMacroSliderRow(
-                            title = uiPhrase(language, UiPhrase.EffectStrength),
-                            value = settings.spaciousness.coerceIn(0f, 1f),
-                            valueText = "${(settings.spaciousness.coerceIn(0f, 1f) * 100f).roundToInt()}%",
-                            onValueChange = onSpaciousnessChanged,
-                            valueRange = 0f..1f,
-                            enabled = settings.spaciousnessMode != SpaciousnessMode.Off,
-                            fullOpacityKnob = true,
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
+                    SettingsCategoryText(
+                        title = copy.spaciousness,
+                        iconResId = R.drawable.ic_lucide_wind,
+                    )
+                    SpaciousnessModeMenu(
+                        currentMode = settings.spaciousnessMode,
+                        spaciousnessAmount = settings.spaciousness,
+                        onModeSelected = onSpaciousnessModeChanged,
+                        onReset = { onSpaciousnessModeChanged(SpaciousnessMode.Off) },
+                    )
+                    EqMacroSliderRow(
+                        title = uiPhrase(language, UiPhrase.EffectStrength),
+                        value = settings.spaciousness.coerceIn(0f, 1f),
+                        valueText = "${(settings.spaciousness.coerceIn(0f, 1f) * 100f).roundToInt()}%",
+                        onValueChange = onSpaciousnessChanged,
+                        valueRange = 0f..1f,
+                        enabled = settings.spaciousnessMode != SpaciousnessMode.Off,
+                        fullOpacityKnob = true,
+                    )
                 }
             }
             item(key = "reverb", contentType = "effects") {
-                ModuleCard {
-                    Column(
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = uiPhrase(language, UiPhrase.Reverb),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = if (settings.reverbDurationMs <= 0) uiPhrase(language, UiPhrase.Off) else "${settings.reverbDurationMs} ms",
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = elovaireScaledSp(18f)),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalGestureSafe()
-                                .ensureHorizontalRubberBand(reverbScrollState)
-                                .horizontalScroll(reverbScrollState, overscrollEffect = null),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            EqPresetPill(
-                                label = uiPhrase(language, UiPhrase.Reset),
-                                selected = false,
-                                emphasized = true,
-                                emphasisAlpha = if (settings.reverbDurationMs != 0 || settings.reverbProfile != ReverbProfile.Dry) 1f else 0.4f,
-                                useSubtleIdleBackground = true,
-                                onClick = onResetReverb,
-                            )
-                            ReverbProfile.entries.forEach { profile ->
-                                EqPresetPill(
-                                    label = when (profile) {
-                                        ReverbProfile.Dry -> uiPhrase(language, UiPhrase.Dry)
-                                        ReverbProfile.Wet -> uiPhrase(language, UiPhrase.Wet)
-                                    },
-                                    selected = settings.reverbDurationMs > 0 && settings.reverbProfile == profile,
-                                    useSubtleIdleBackground = true,
-                                    onClick = { onReverbProfileChanged(profile) },
-                                )
-                            }
-                        }
-                        ReverbStepSlider(
-                            valueMs = settings.reverbDurationMs,
-                            onValueChange = onReverbDurationChanged,
-                            modifier = Modifier.fillMaxWidth(),
+                        Text(
+                            text = uiPhrase(language, UiPhrase.Reverb),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (settings.reverbDurationMs <= 0) uiPhrase(language, UiPhrase.Off) else "${settings.reverbDurationMs} ms",
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
                         )
                     }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalGestureSafe()
+                            .ensureHorizontalRubberBand(reverbScrollState)
+                            .horizontalScroll(reverbScrollState, overscrollEffect = null),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EqPresetPill(
+                            label = uiPhrase(language, UiPhrase.Reset),
+                            selected = false,
+                            emphasized = true,
+                            emphasisAlpha = if (settings.reverbDurationMs != 0 || settings.reverbProfile != ReverbProfile.Dry) 1f else 0.4f,
+                            useSubtleIdleBackground = true,
+                            onClick = onResetReverb,
+                        )
+                        ReverbProfile.entries.forEach { profile ->
+                            EqPresetPill(
+                                label = when (profile) {
+                                    ReverbProfile.Dry -> uiPhrase(language, UiPhrase.Dry)
+                                    ReverbProfile.Wet -> uiPhrase(language, UiPhrase.Wet)
+                                },
+                                selected = settings.reverbDurationMs > 0 && settings.reverbProfile == profile,
+                                useSubtleIdleBackground = true,
+                                onClick = { onReverbProfileChanged(profile) },
+                            )
+                        }
+                    }
+                    ReverbStepSlider(
+                        valueMs = settings.reverbDurationMs,
+                        onValueChange = onReverbDurationChanged,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -569,14 +561,13 @@ private fun EqMacroSliderRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = elovaireScaledSp(16f),
-                ),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = elovaireScaledSp(18f)),
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
             )
         }
@@ -784,7 +775,7 @@ private fun EqPresetSelector(
                                 Text(
                                     text = copy.customPresets + " · " + customPresets.size + "/" + EqCustomPreset.MAX_COUNT,
                                     modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 4.dp),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = readableSecondaryTextColor(),
                                 )
                             }
@@ -832,7 +823,7 @@ private fun EqPresetPopupHeader(title: String, saveLabel: String, onSave: () -> 
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         EqPresetPill(
@@ -907,7 +898,7 @@ private fun EqPresetSelectorButton(expanded: Boolean, activeLabel: String, onCli
             )
             Text(
                 text = activeLabel,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -958,7 +949,7 @@ private fun EqPresetMenuItem(
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall,
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
         )
         EqMiniResponseGraph(
@@ -1058,23 +1049,23 @@ private fun SaveEqPresetDialog(
                 close()
             }
         }
-        OutlinedTextField(
+        EditorTextField(
             value = name,
             onValueChange = { name = it.take(EqCustomPreset.MAX_NAME_LENGTH) },
             modifier = Modifier.fillMaxWidth().testTag("eq_preset_name"),
-            label = { Text(copy.presetName) },
-            shape = RoundedCornerShape(ElovaireRadii.input),
+            label = copy.presetName,
             singleLine = true,
             enabled = !submitted,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
-            supportingText = {
-                when {
-                    replacing -> Text(copy.replaceWarning)
-                    !hasSpace -> Text("${copy.customPresets}: ${customPresets.size}/${EqCustomPreset.MAX_COUNT}")
-                }
-            },
         )
+        when {
+            replacing -> Text(copy.replaceWarning, style = MaterialTheme.typography.bodySmall)
+            !hasSpace -> Text(
+                "${copy.customPresets}: ${customPresets.size}/${EqCustomPreset.MAX_COUNT}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             EqPresetPill(
                 label = if (replacing) copy.replace else rootUiCopy(language).save,
@@ -1219,7 +1210,7 @@ private fun EqPresetPill(
                 )
                 .then(if (selected) Modifier.semantics { this.selected = true } else Modifier)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.labelLarge,
             color = contentColor,
         )
     }

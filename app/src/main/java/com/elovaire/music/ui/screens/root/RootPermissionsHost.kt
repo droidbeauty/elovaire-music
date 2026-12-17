@@ -1,5 +1,10 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,7 +59,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -69,7 +73,6 @@ import elovaire.music.droidbeauty.app.ui.motion.LocalMotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -238,11 +241,12 @@ internal fun FirstLaunchPermissionLoadingScreen(
         ) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = 480.dp)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 28.dp)
-                    .padding(bottom = 100.dp)
-                    .widthIn(max = 460.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = (maxHeight * 0.075f).coerceIn(24.dp, 72.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AnimatedContent(
@@ -257,7 +261,8 @@ internal fun FirstLaunchPermissionLoadingScreen(
                     label = "FirstLaunchConfigurationStepContent",
                 ) { targetStep ->
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = if (targetStep == InitialConfigurationStep.EnjoyMusic) Alignment.CenterHorizontally else Alignment.Start,
                     ) {
                         val title = when (targetStep) {
                             InitialConfigurationStep.StorageAccess -> permissionCopy.firstLaunchPermissionTitle
@@ -267,29 +272,31 @@ internal fun FirstLaunchPermissionLoadingScreen(
                         val message = when (targetStep) {
                             InitialConfigurationStep.StorageAccess -> permissionCopy.firstLaunchPermissionMessage
                             InitialConfigurationStep.OnlineServices -> configurationCopy.onlineServicesSummary
-                            InitialConfigurationStep.EnjoyMusic -> configurationCopy.enjoyMusicMessage
+                            InitialConfigurationStep.EnjoyMusic -> null
                         }
                         ConfigurationEntry(entryDelayMillis = 0L) {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.displayMedium,
                                 color = MaterialTheme.colorScheme.onBackground,
-                                textAlign = TextAlign.Center,
+                                textAlign = if (targetStep == InitialConfigurationStep.EnjoyMusic) TextAlign.Center else TextAlign.Start,
                             )
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        ConfigurationEntry(entryDelayMillis = CONFIGURATION_ENTRY_STAGGER_MS) {
-                            Text(
-                                text = message,
-                                modifier = Modifier.widthIn(max = 360.dp),
-                                style = secondaryBodyTextStyle(),
-                                color = readableSecondaryTextColor(),
-                                textAlign = TextAlign.Center,
-                            )
+                        if (message != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            ConfigurationEntry(entryDelayMillis = CONFIGURATION_ENTRY_STAGGER_MS) {
+                                Text(
+                                    text = message,
+                                    modifier = Modifier.widthIn(max = 360.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = readableSecondaryTextColor(),
+                                    textAlign = TextAlign.Start,
+                                )
+                            }
                         }
                         Spacer(
                             modifier = Modifier.height(
-                                if (targetStep == InitialConfigurationStep.EnjoyMusic) 22.dp else 32.dp,
+                                if (targetStep == InitialConfigurationStep.EnjoyMusic) 20.dp else 24.dp,
                             ),
                         )
                         ConfigurationEntry(entryDelayMillis = CONFIGURATION_ENTRY_STAGGER_MS * 2) {
@@ -297,13 +304,13 @@ internal fun FirstLaunchPermissionLoadingScreen(
                                 InitialConfigurationStep.StorageAccess -> ConfigurationButton(
                                     label = permissionCopy.firstLaunchPermissionButton,
                                     onClick = onRequestPermission,
-                                    horizontalContentPadding = 19.dp,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalContentPadding = 14.dp,
                                 )
                                 InitialConfigurationStep.OnlineServices -> Row(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                        .fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     ConfigurationButton(
                                         label = configurationCopy.notNow,
@@ -361,8 +368,8 @@ internal fun FirstLaunchPermissionLoadingScreen(
 
 private const val VIDEO_FIRST_FRAME_TIMEOUT_MS = 900L
 private const val CONFIGURATION_STACK_VIDEO_LEAD_MS = 300L
-private const val VIDEO_INTRO_DURATION_MS = 600L
-private const val CONFIGURATION_ENTRY_STAGGER_MS = 100L
+private const val VIDEO_INTRO_DURATION_MS = 420L
+private const val CONFIGURATION_ENTRY_STAGGER_MS = 55L
 
 @Composable
 private fun ConfigurationEntry(
@@ -429,15 +436,17 @@ private fun ConfigurationButton(
     horizontalContentPadding: androidx.compose.ui.unit.Dp = 10.dp,
 ) {
     Button(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 44.dp),
+        shape = RoundedCornerShape(ElovaireRadii.pill),
         onClick = onClick,
         colors = colors,
-        contentPadding = PaddingValues(horizontal = horizontalContentPadding, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = horizontalContentPadding, vertical = 8.dp),
     ) {
         Text(
             text = label,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

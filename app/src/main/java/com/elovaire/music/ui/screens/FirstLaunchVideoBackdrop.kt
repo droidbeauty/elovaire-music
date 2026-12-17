@@ -4,7 +4,10 @@ import android.net.Uri
 import android.view.LayoutInflater
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,11 +23,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import elovaire.music.droidbeauty.app.R
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun FirstLaunchVideoBackdrop(
     backgroundColor: Color,
@@ -33,8 +41,12 @@ internal fun FirstLaunchVideoBackdrop(
 ) {
     val applicationContext = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val exoPlayer = remember(applicationContext) {
-        ExoPlayer.Builder(applicationContext).build().apply {
+    var retryWithSoftware by remember { mutableStateOf(false) }
+    val exoPlayer = remember(applicationContext, retryWithSoftware) {
+        val renderers = DefaultRenderersFactory(applicationContext).apply {
+            if (retryWithSoftware) setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE)
+        }
+        ExoPlayer.Builder(applicationContext, renderers).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 0f
             setMediaItem(MediaItem.fromUri(Uri.parse("asset:///first_launch_montage.mp4")))
@@ -45,6 +57,15 @@ internal fun FirstLaunchVideoBackdrop(
 
     DisposableEffect(exoPlayer, lifecycle) {
         val playerListener = object : Player.Listener {
+            // A codec can advertise support and still fail when decoding the first frame.
+            override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                ) {
+                    retryWithSoftware = true
+                }
+            }
+
             override fun onRenderedFirstFrame() {
                 currentOnFirstFrameRendered.value()
             }

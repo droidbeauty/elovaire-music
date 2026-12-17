@@ -8,7 +8,7 @@ internal object BulgarianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ресурси"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Налична е актуализация", "Версия", "По-късно", "Изтегли", "Затвори списъка с промени", "Все още няма записи в списъка с промени")
     const val aboutUpdate_bundledLicensesLabel_1 = "Пълните текстове на лицензите са включени в приложението"
-    const val aboutUpdate_droidBeautyDescription_1 = "Красиво създадени джаджи и теми за впечатляващ начален екран на Android. Аз съм и създателят на музикалния плейър, който използвате сега"
+    const val aboutUpdate_droidBeautyDescription_1 = "Приспособления и теми за Android от създателя на Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Проверката за актуализации в GitHub е неуспешна"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Икони Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Шрифт Geist"
@@ -88,7 +88,7 @@ internal object BulgarianTranslations {
     const val home_localizedCountLabel_plural_9 = "жанр"
     val home_localizedPlaylistCountLabel_1 get() = Triple("плейлист", "плейлиста", "плейлиста")
     val home_repeatModeLabel_1 get() = Triple("Ред", "Повтори песента", "Повтори всички")
-    val home_rootUiCopy_1 get() = RootUiCopy("Необходим е достъп до хранилището", "Приложението търси музика в папката Music", "Разреши достъп", "Elovaire", "Всички албуми", "По азбучен ред според изпълнителя на албума, а след това заглавието", "Преименувай плейлиста", "Запази", "Нов плейлист", "Заместващо изображение за обложката на плейлиста", "Създай плейлист", "Докосни, за да създадеш плейлист", "Име на плейлиста", "Изчисти името", "Все още няма песни в плейлиста", "Търси в библиотеката", "Добави песни", "Зареждане на текстове…", "Изглежда тази песен няма текст", "Скрий текста", "Добре", "Албумът не е намерен", "Плейлистът не е намерен", "Най-слушани песни", "налични издания", "Пусни албума", "Разбъркай албума", "Редактирай етикетите", "Запази промените", "Редактирай плейлиста")
+    val home_rootUiCopy_1 get() = RootUiCopy("Необходим е достъп до хранилището", "Приложението търси музика в папката Music", "Разреши достъп", "Elovaire", "Всички албуми", "По азбучен ред според изпълнителя на албума, а след това заглавието", "Преименувай плейлиста", "Запази", "Нов плейлист", "Заместващо изображение за обложката на плейлиста", "Създай плейлист", "Докосни, за да създадеш плейлист", "Име на плейлиста", "Изчисти името", "Все още няма песни в плейлиста", "Търси в библиотеката", "Добави песни", "Зареждане на текстове…", "Няма наличен текст", "Скрий текста", "Добре", "Албумът не е намерен", "Плейлистът не е намерен", "Най-слушани песни", "налични издания", "Пусни албума", "Разбъркай албума", "Редактирай етикетите", "Запази промените", "Редактирай плейлиста")
     const val library_albumName_1 = "албум"
     const val library_artistName_1 = "изпълнител"
     const val library_autoUpdatingLabel_1 = "Обновява се автоматично"
@@ -104,7 +104,7 @@ internal object BulgarianTranslations {
         MiscPhrase.WhatsNew -> "Какво ново?"
         MiscPhrase.NoSongsYet -> "Все още няма песни"
         MiscPhrase.AddSongsViaEdit -> "Добавете песни чрез редактиране"
-        MiscPhrase.NothingInHere -> "Тук няма нищо"
+        MiscPhrase.NothingInHere -> "Все още няма плейлисти"
         MiscPhrase.TapPlusToCreatePlaylist -> "Докоснете плюс, за да създадете плейлист"
         MiscPhrase.Selected -> "Избрани"
         MiscPhrase.ChooseSongs -> "Изберете песни"
@@ -145,7 +145,7 @@ internal object BulgarianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Промяната не върна резултат"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Операцията с потребителски данни е неуспешна"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Хранилището за потребителски данни е затворено"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Хранилището за потребителски данни отказа"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Плейлистите не са достъпни"
     const val privacy_libraryFoldersCopy_variant_1 = "Папки в библиотеката"
     const val privacy_libraryFoldersCopy_variant_10 = "Няма достъп до папката"
     const val privacy_libraryFoldersCopy_variant_11 = "Премахването изключва папката само от сканирането на Elovaire. Аудиофайловете остават на устройството"

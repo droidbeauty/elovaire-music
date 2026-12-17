@@ -95,6 +95,8 @@ android {
 
     buildTypes {
         debug {
+            // Use the same PNG processing as release for artwork and widget previews.
+            isCrunchPngs = true
             applicationIdSuffix = ".qualification"
             buildConfigField("String", "INTEGRITY_CERT_SHA256", "\"$qualificationSigningCertificateSha256\"")
             buildConfigField("String", "INTEGRITY_TOOL_PACKAGE", "\"$qualificationToolPackage\"")

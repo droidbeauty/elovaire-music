@@ -95,7 +95,6 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.screens.DetailListTopBar
 import elovaire.music.droidbeauty.app.ui.screens.FastScrollbar
-import elovaire.music.droidbeauty.app.ui.screens.common.ModuleCard
 import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
 import elovaire.music.droidbeauty.app.ui.screens.ensureSingleItemRubberBand
 import elovaire.music.droidbeauty.app.ui.screens.formatDuration
@@ -127,7 +126,7 @@ internal fun AlbumTagEditorScreen(
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val contentTop = sharedTopBarOccupiedHeight() + ElovaireSpacing.sectionVerticalGap
+    val contentTop = sharedTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap
     var expandedTrackId by rememberSaveable(state.albumId) { mutableStateOf<Long?>(null) }
 
     Box(
@@ -191,7 +190,7 @@ internal fun AlbumTagEditorScreen(
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
+                                    horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     EditableArtworkCard(
@@ -208,21 +207,21 @@ internal fun AlbumTagEditorScreen(
                                     ) {
                                         Text(
                                             text = localizedAlbumTitle(state.albumTitle.ifBlank { album.title }, appLanguage),
-                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = localizedArtistName(state.albumArtist.ifBlank { album.artist }, appLanguage),
-                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = "${localizedCountLabel(state.tracks.size, "song", appLanguage)} · ${formatDuration(album.durationMs)}",
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                            style = MaterialTheme.typography.labelLarge,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                         )
                                     }
@@ -230,56 +229,52 @@ internal fun AlbumTagEditorScreen(
                             }
                             if (state.saveFailures.isNotEmpty()) {
                                 item(key = "feedback", contentType = "feedback") {
-                                    ModuleCard {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            state.saveFailures.forEach { failure ->
-                                                Text(
-                                                    text = "${failure.fileName}: ${localizedTagSaveFailure(failure, appLanguage)}",
-                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                                )
-                                            }
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        state.saveFailures.forEach { failure ->
+                                            Text(
+                                                text = "${failure.fileName}: ${localizedTagSaveFailure(failure, appLanguage)}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                            )
                                         }
                                     }
                                 }
                             }
                             item(key = "album_fields", contentType = "album_fields") {
-                                ModuleCard {
-                                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        TagEditorSectionTitle(copy.albumSection, R.drawable.ic_lucide_disc_album)
+                                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap)) {
+                                    TagEditorSectionTitle(copy.albumSection, R.drawable.ic_lucide_disc_album)
+                                    TagEditorTextField(
+                                        value = state.albumTitle,
+                                        onValueChange = onAlbumTitleChange,
+                                        label = copy.albumTitle,
+                                        enabled = !state.isSaving,
+                                        isError = state.albumTitle.isBlank(),
+                                    )
+                                    TagEditorTextField(
+                                        value = state.albumArtist,
+                                        onValueChange = onAlbumArtistChange,
+                                        label = copy.albumArtist,
+                                        enabled = !state.isSaving,
+                                        isError = state.albumArtist.isBlank(),
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         TagEditorTextField(
-                                            value = state.albumTitle,
-                                            onValueChange = onAlbumTitleChange,
-                                            label = copy.albumTitle,
+                                            value = state.releaseYear,
+                                            onValueChange = onReleaseYearChange,
+                                            label = copy.releaseYear,
+                                            modifier = Modifier.weight(1f),
                                             enabled = !state.isSaving,
-                                            isError = state.albumTitle.isBlank(),
+                                            keyboardType = KeyboardType.Number,
+                                            isError = state.releaseYear.isNotBlank() && state.releaseYear.toIntOrNull() !in 1..9999,
                                         )
                                         TagEditorTextField(
-                                            value = state.albumArtist,
-                                            onValueChange = onAlbumArtistChange,
-                                            label = copy.albumArtist,
+                                            value = state.genre,
+                                            onValueChange = onGenreChange,
+                                            label = copy.genre,
+                                            modifier = Modifier.weight(1f),
                                             enabled = !state.isSaving,
-                                            isError = state.albumArtist.isBlank(),
+                                            imeAction = ImeAction.Done,
                                         )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            TagEditorTextField(
-                                                value = state.releaseYear,
-                                                onValueChange = onReleaseYearChange,
-                                                label = copy.releaseYear,
-                                                modifier = Modifier.weight(1f),
-                                                enabled = !state.isSaving,
-                                                keyboardType = KeyboardType.Number,
-                                                isError = state.releaseYear.isNotBlank() && state.releaseYear.toIntOrNull() !in 1..9999,
-                                            )
-                                            TagEditorTextField(
-                                                value = state.genre,
-                                                onValueChange = onGenreChange,
-                                                label = copy.genre,
-                                                modifier = Modifier.weight(1f),
-                                                enabled = !state.isSaving,
-                                                imeAction = ImeAction.Done,
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -292,7 +287,7 @@ internal fun AlbumTagEditorScreen(
                                     TagEditorSectionTitle(copy.songSection, R.drawable.ic_lucide_list_music)
                                     Text(
                                         text = state.tracks.size.toString(),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                     )
                                 }
@@ -397,128 +392,126 @@ private fun EditableTrackCard(
     val hasError = track.title.isBlank() || track.artist.isBlank() ||
         track.trackNumber.toIntOrNull() !in 1..9999 || track.discNumber.toIntOrNull() !in 1..9999
 
-    ModuleCard(contentPadding = PaddingValues(0.dp)) {
-        Column {
-            Row(
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("album_tag_editor_track_${track.songId}")
+                .elovaireClickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    onClickLabel = "${copy.editorTitle}: ${copy.track} ${index + 1}",
+                    onClick = onToggle,
+                )
+                .padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("album_tag_editor_track_${track.songId}")
-                    .elovaireClickable(
-                        enabled = enabled,
-                        interactionSource = interactionSource,
-                        onClickLabel = "${copy.editorTitle}: ${copy.track} ${index + 1}",
-                        onClick = onToggle,
-                    )
-                    .padding(18.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (hasError) MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (hasError) MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = track.trackNumber.ifBlank { (index + 1).toString() },
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (hasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-                ) {
-                    Text(
-                        text = track.title.ifBlank { track.originalTitle },
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = localizedArtistName(track.artist.ifBlank { track.originalArtist }, appLanguage),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(
-                    painter = painterResource(R.drawable.ic_lucide_chevron_down),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp).rotate(chevronRotation),
+                Text(
+                    text = track.trackNumber.ifBlank { (index + 1).toString() },
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (hasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(
-                    expandFrom = Alignment.Top,
-                    animationSpec = motionSpecs.tween(MotionDuration.Standard),
-                ) +
-                    fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
-                exit = shrinkVertically(
-                    shrinkTowards = Alignment.Top,
-                    animationSpec = motionSpecs.tween(MotionDuration.Standard),
-                ) +
-                    fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                    Text(
-                        text = track.fileName,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                Text(
+                    text = track.title.ifBlank { track.originalTitle },
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = localizedArtistName(track.artist.ifBlank { track.originalArtist }, appLanguage),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_lucide_chevron_down),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp).rotate(chevronRotation),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(
+                expandFrom = Alignment.Top,
+                animationSpec = motionSpecs.tween(MotionDuration.Standard),
+            ) +
+                fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
+            exit = shrinkVertically(
+                shrinkTowards = Alignment.Top,
+                animationSpec = motionSpecs.tween(MotionDuration.Standard),
+            ) +
+                fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                Text(
+                    text = track.fileName,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                TagEditorTextField(
+                    value = track.title,
+                    onValueChange = onTitleChange,
+                    label = copy.songTitle,
+                    enabled = enabled,
+                    isError = track.title.isBlank(),
+                )
+                TagEditorTextField(
+                    value = track.artist,
+                    onValueChange = onArtistChange,
+                    label = copy.songArtist,
+                    enabled = enabled,
+                    isError = track.artist.isBlank(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TagEditorTextField(
+                        value = track.trackNumber,
+                        onValueChange = onTrackNumberChange,
+                        label = copy.trackNumber,
+                        modifier = Modifier.weight(1f),
+                        enabled = enabled,
+                        keyboardType = KeyboardType.Number,
+                        isError = track.trackNumber.toIntOrNull() !in 1..9999,
                     )
                     TagEditorTextField(
-                        value = track.title,
-                        onValueChange = onTitleChange,
-                        label = copy.songTitle,
+                        value = track.discNumber,
+                        onValueChange = onDiscNumberChange,
+                        label = copy.discNumber,
+                        modifier = Modifier.weight(1f),
                         enabled = enabled,
-                        isError = track.title.isBlank(),
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                        isError = track.discNumber.toIntOrNull() !in 1..9999,
                     )
-                    TagEditorTextField(
-                        value = track.artist,
-                        onValueChange = onArtistChange,
-                        label = copy.songArtist,
-                        enabled = enabled,
-                        isError = track.artist.isBlank(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TagEditorTextField(
-                            value = track.trackNumber,
-                            onValueChange = onTrackNumberChange,
-                            label = copy.trackNumber,
-                            modifier = Modifier.weight(1f),
-                            enabled = enabled,
-                            keyboardType = KeyboardType.Number,
-                            isError = track.trackNumber.toIntOrNull() !in 1..9999,
-                        )
-                        TagEditorTextField(
-                            value = track.discNumber,
-                            onValueChange = onDiscNumberChange,
-                            label = copy.discNumber,
-                            modifier = Modifier.weight(1f),
-                            enabled = enabled,
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Done,
-                            isError = track.discNumber.toIntOrNull() !in 1..9999,
-                        )
-                    }
                 }
             }
         }
@@ -569,7 +562,7 @@ private fun AlbumTagEditorSaveAction(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
-                .padding(vertical = 18.dp),
+                .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             (state.validationErrors.firstOrNull()?.let { localizedTagValidationError(it, language) }
@@ -579,7 +572,7 @@ private fun AlbumTagEditorSaveAction(
                 })?.let { error ->
                 Text(
                     text = error,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -589,22 +582,22 @@ private fun AlbumTagEditorSaveAction(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("album_tag_editor_save")
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 44.dp)
                     .elovaireActionBump(
                         enabled = enabled,
                         interactionSource = interactionSource,
                         label = "album_tag_editor_save",
                     ),
-                shape = RoundedCornerShape(ElovaireRadii.pill),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = if (emphasized) 1f else 0.12f),
+                shape = RoundedCornerShape(ElovaireRadii.button),
+                color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = if (emphasized) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                else MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = onSave,
                 enabled = enabled,
                 interactionSource = interactionSource,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                    modifier = Modifier.padding(ElovaireSpacing.actionPadding),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -624,7 +617,7 @@ private fun AlbumTagEditorSaveAction(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = elovaireScaledSp(15f),
+                            fontSize = elovaireScaledSp(14f),
                             fontWeight = FontWeight.SemiBold,
                         ),
                     )
@@ -647,7 +640,7 @@ private fun EditableArtworkCard(
     val interactionSource = rememberElovaireInteractionSource()
     Box(
         modifier = Modifier
-            .size(104.dp)
+            .size(84.dp)
             .elovaireActionBump(
                 enabled = enabled,
                 interactionSource = interactionSource,

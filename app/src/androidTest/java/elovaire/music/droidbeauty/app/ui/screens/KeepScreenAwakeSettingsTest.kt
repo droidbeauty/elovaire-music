@@ -37,14 +37,14 @@ class KeepScreenAwakeSettingsTest {
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 SettingsScreen(
-                    themeMode = ThemeMode.Dark, textSizePreset = TextSizePreset.Default,
+                    themeMode = ThemeMode.Dark,
                     appLanguage = AppLanguage.English, eqSettings = EqSettings(),
                     libraryScanIsLoading = false, libraryScanProgress = 0f, libraryScanError = null,
                     libraryScanPermissionGranted = true, libraryContentRevision = "", keepScreenAwake = enabled,
                     volumeNormalizationEnabled = false, onlineLyricsEnabled = false,
                     crossfadeDurationMs = 0, crossfadeSilenceThresholdDb = -60f,
                     upscalerSettings = UpscalerSettings(), bottomPadding = 0.dp, onBack = {},
-                    onThemeModeSelected = {}, onTextSizePresetSelected = {}, onAppLanguageSelected = {},
+                    onThemeModeSelected = {}, onAppLanguageSelected = {},
                     onKeepScreenAwakeChanged = { enabled = it }, onVolumeNormalizationChanged = {}, onOnlineLyricsChanged = {},
                     onOpenEqualizer = {}, onOpenCrossfade = {}, onOpenUpscaler = {}, onOpenAudiobookSettings = {},
                     onOpenLibraryFolders = {}, onOpenServerSettings = {}, onOpenManagePlaylists = {},
@@ -53,6 +53,7 @@ class KeepScreenAwakeSettingsTest {
                 )
             }
         }
+        rule.onNodeWithText(settingsCopy(AppLanguage.English).textSize).assertDoesNotExist()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Always on"))
         val lyrics = rule.onNodeWithText(settingsCopy(AppLanguage.English).onlineLyricsTitle)
         val keepScreenOn = rule.onNodeWithText("Always on")

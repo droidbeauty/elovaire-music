@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.i18n.*
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
@@ -99,7 +100,6 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -125,33 +125,33 @@ internal fun ChangelogScreen(
                 .fillMaxSize()
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                top = topBarOccupiedHeight() + 20.dp,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                 bottom = navigationBarInsetDp() + 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
         ) {
             item {
                 Row(
                     modifier = Modifier
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
                         .fillMaxWidth(0.9f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = miscPhrase(LocalAppLanguage.current, MiscPhrase.WhatsNew),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Surface(
-                        shape = RoundedCornerShape(ElovaireRadii.pill),
+                        shape = RoundedCornerShape(ElovaireRadii.button),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         Text(
                             text = BuildConfig.VERSION_NAME,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -160,7 +160,7 @@ internal fun ChangelogScreen(
             item {
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
@@ -223,11 +223,9 @@ internal fun ChangelogBottomSheetOverlay(
                 .testTag("changelog_popup_card"),
             visible = visible,
         ) {
-            DynamicBackdropSurface(
+            FrostedSheet(
+                onDismiss = onDismiss,
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                overlayAlpha = 0.6f,
-                borderColor = null,
             ) {
                 Column(
                     modifier = Modifier
@@ -237,7 +235,7 @@ internal fun ChangelogBottomSheetOverlay(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 16.dp, bottom = 14.dp),
+                            .padding(start = ElovaireSpacing.screenHorizontalPadding, end = 16.dp, bottom = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -247,18 +245,18 @@ internal fun ChangelogBottomSheetOverlay(
                         ) {
                             Text(
                                 text = miscPhrase(LocalAppLanguage.current, MiscPhrase.WhatsNew),
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Surface(
-                                shape = RoundedCornerShape(ElovaireRadii.pill),
+                                shape = RoundedCornerShape(ElovaireRadii.button),
                                 color = MaterialTheme.colorScheme.background,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ) {
                                 Text(
                                     text = BuildConfig.VERSION_NAME,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.labelLarge,
                                 )
                             }
                         }
@@ -281,7 +279,7 @@ internal fun ChangelogBottomSheetOverlay(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
+                            .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
                             .height(1.dp)
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
                     )
@@ -402,15 +400,15 @@ internal fun AboutScreen(
                 .fillMaxSize()
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = topBarOccupiedHeight() + 20.dp,
+                start = ElovaireSpacing.screenHorizontalPadding,
+                end = ElovaireSpacing.screenHorizontalPadding,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                 bottom = bottomPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
         ) {
             itemsIndexed(aboutModel.sections, key = { index, section -> "${section.title}_$index" }) { index, section ->
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
                     AboutSectionBlock(
                         section = section,
                         showEntryLogo = index == 0,
@@ -477,23 +475,18 @@ internal fun UpdateAvailableDialog(
                 .then(popupPlacement.cardModifier)
                 .fillMaxHeight(if (popupPlacement.verticallyPartitioned) 0.9f else 0.5f),
         ) {
-            DynamicBackdropSurface(
+            FrostedSheet(
+                onDismiss = controller::dismissAvailableUpdate,
                 modifier = Modifier
                     .fillMaxSize(),
-                shape = RoundedCornerShape(
-                    topStart = ElovaireRadii.card,
-                    topEnd = ElovaireRadii.card,
-                ),
-                overlayAlpha = 0.6f,
-                borderColor = null,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            start = 20.dp,
+                            start = ElovaireSpacing.screenHorizontalPadding,
                             top = 18.dp,
-                            end = 20.dp,
+                            end = ElovaireSpacing.screenHorizontalPadding,
                             bottom = navigationBarInsetDp() + 20.dp,
                         ),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -512,7 +505,7 @@ internal fun UpdateAvailableDialog(
                         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
                             Text(
                                 text = copy.updateAvailable,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
@@ -635,7 +628,7 @@ private fun UpdateDialogButton(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -712,7 +705,7 @@ private fun AboutSectionBlock(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
         horizontalAlignment = Alignment.Start,
     ) {
         if (isResourceSection) {
@@ -854,7 +847,7 @@ private fun AboutEntryTextStack(
     ) {
         Text(
             text = localizedAboutTitle(entry.title, language),
-            style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(22f)),
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         entry.description?.takeIf { it.isNotBlank() }?.let { description ->
@@ -990,7 +983,7 @@ private fun AboutResourceEntry(
         ) {
             Text(
                 text = localizedAboutTitle(entry.title, LocalAppLanguage.current),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1050,8 +1043,8 @@ private fun AboutPlayStoreCard(
     link: AboutLink,
     onClick: () -> Unit,
 ) {
-    val cardColor = AboutCardButtonAccent.copy(alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.28f else 0.18f)
-    val contentColor = if (cardColor.luminance() > 0.42f) InkText else Color.White
+    val cardColor = MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity)
+    val contentColor = MaterialTheme.colorScheme.onSurface
     Surface(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
@@ -1079,7 +1072,7 @@ private fun AboutPlayStoreCard(
                 )
                 Text(
                     text = "Droid Beauty",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     color = contentColor.copy(alpha = 0.76f),
                 )
             }
@@ -1151,7 +1144,7 @@ private fun AboutLinkPill(
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

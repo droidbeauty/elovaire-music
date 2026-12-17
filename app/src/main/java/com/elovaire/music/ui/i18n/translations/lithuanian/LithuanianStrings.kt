@@ -10,7 +10,7 @@ internal object LithuanianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ištekliai"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Yra naujinys", "Versija", "Vėliau", "Atsisiųsti", "Uždaryti pakeitimų sąrašą", "Pakeitimų sąraše dar nėra įrašų")
     const val aboutUpdate_bundledLicensesLabel_1 = "Visi licencijų tekstai pateikti programėlėje"
-    const val aboutUpdate_droidBeautyDescription_1 = "Kruopščiai sukurti valdikliai ir temos gražesniam „Android“ pradžios ekranui. Taip pat sukūriau šį dabar naudojamą muzikos grotuvą"
+    const val aboutUpdate_droidBeautyDescription_1 = "„Elovaire“ kūrėjo „Android“ valdikliai ir temos"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Nepavyko patikrinti naujinimų „GitHub“"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide piktogramos"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist šriftas"
@@ -123,7 +123,7 @@ internal object LithuanianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanras"
     val home_localizedPlaylistCountLabel_1 get() = Triple("grojaraštis", "grojaraščiai", "grojaraščių")
     val home_repeatModeLabel_1 get() = Triple("Tvarka", "Kartoti vieną", "Kartoti viską")
-    val home_rootUiCopy_1 get() = RootUiCopy("Reikia prieigos prie saugyklos", "Programėlė ieško muzikos Music aplanke", "Leisti prieigą", "Elovaire", "Visi albumai", "Abėcėlės tvarka pagal atlikėją ir albumo pavadinimą", "Pervadinti grojaraštį", "Išsaugoti", "Naujas grojaraštis", "Grojaraščio viršelio pakaitinis paveikslėlis", "Sukurti grojaraštį", "Palieskite, kad sukurtumėte grojaraštį", "Grojaraščio pavadinimas", "Išvalyti pavadinimą", "Grojaraštyje dar nėra dainų", "Ieškoti bibliotekoje", "Pridėti dainų", "Įkeliami dainos žodžiai…", "Panašu, kad ši daina neturi žodžių", "Slėpti žodžius", "Gerai", "Albumas nerastas", "Grojaraštis nerastas", "Dažniausiai klausomos dainos", "galimų leidinių", "Leisti albumą", "Leisti albumą atsitiktine tvarka", "Redaguoti žymas", "Išsaugoti pakeitimus", "Redaguoti grojaraštį")
+    val home_rootUiCopy_1 get() = RootUiCopy("Reikia prieigos prie saugyklos", "Programėlė ieško muzikos Music aplanke", "Leisti prieigą", "Elovaire", "Visi albumai", "Abėcėlės tvarka pagal atlikėją ir albumo pavadinimą", "Pervadinti grojaraštį", "Išsaugoti", "Naujas grojaraštis", "Grojaraščio viršelio pakaitinis paveikslėlis", "Sukurti grojaraštį", "Palieskite, kad sukurtumėte grojaraštį", "Grojaraščio pavadinimas", "Išvalyti pavadinimą", "Grojaraštyje dar nėra dainų", "Ieškoti bibliotekoje", "Pridėti dainų", "Įkeliami dainos žodžiai…", "Dainos žodžiai nepasiekiami", "Slėpti žodžius", "Gerai", "Albumas nerastas", "Grojaraštis nerastas", "Dažniausiai klausomos dainos", "galimų leidinių", "Leisti albumą", "Leisti albumą atsitiktine tvarka", "Redaguoti žymas", "Išsaugoti pakeitimus", "Redaguoti grojaraštį")
     const val library_albumName_1 = "albumą"
     const val library_artistName_1 = "atlikėją"
     const val library_autoUpdatingLabel_1 = "Atnaujinama automatiškai"
@@ -139,7 +139,7 @@ internal object LithuanianTranslations {
         MiscPhrase.WhatsNew -> "Kas naujo?"
         MiscPhrase.NoSongsYet -> "Dar nėra dainų"
         MiscPhrase.AddSongsViaEdit -> "Pridėkite dainas čia paliesdami redagavimo mygtuką"
-        MiscPhrase.NothingInHere -> "Čia nieko nėra"
+        MiscPhrase.NothingInHere -> "Grojaraščių dar nėra"
         MiscPhrase.TapPlusToCreatePlaylist -> "Palieskite mygtuką \"+\", kad sukurtumėte naują grojaraštį"
         MiscPhrase.Selected -> "pasirinkta"
         MiscPhrase.ChooseSongs -> "Pasirinkite dainas"
@@ -179,19 +179,19 @@ internal object LithuanianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Pakeitimas nepateikė rezultato"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Naudotojo duomenų operacija nepavyko"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Naudotojo duomenų saugykla uždaryta"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Naudotojo duomenų saugykla sugedo"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Grojaraščiai nepasiekiami"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "val"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "min"
     const val privacy_libraryFoldersCopy_variant_1 = "Bibliotekos aplankai"
     const val privacy_libraryFoldersCopy_variant_10 = "Aplanko prieiga nepasiekiama"
-    const val privacy_libraryFoldersCopy_variant_11 = "Aplanko pašalinimas jį pašalina tik iš Elovaire bibliotekos skenavimo. Jūsų garso failai lieka įrenginyje."
+    const val privacy_libraryFoldersCopy_variant_11 = "Aplanko pašalinimas jį pašalina tik iš Elovaire bibliotekos skenavimo. Jūsų garso failai lieka įrenginyje"
     const val privacy_libraryFoldersCopy_variant_2 = "Pasirinkite muzikai skenuojamus aplankus"
     const val privacy_libraryFoldersCopy_variant_3 = "Pridėti aplanką"
     const val privacy_libraryFoldersCopy_variant_4 = "Redaguoti"
     const val privacy_libraryFoldersCopy_variant_5 = "Atlikta"
     const val privacy_libraryFoldersCopy_variant_6 = "Atnaujinti"
     const val privacy_libraryFoldersCopy_variant_7 = "Nepasirinkta bibliotekos aplankų"
-    const val privacy_libraryFoldersCopy_variant_8 = "Pridėkite aplanką, kad muzika pasirodytų bibliotekoje."
+    const val privacy_libraryFoldersCopy_variant_8 = "Pridėkite aplanką, kad muzika pasirodytų bibliotekoje"
     const val privacy_libraryFoldersCopy_variant_9 = "Nepasiekiama"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Apžvalga", "Elovaire yra vietinis muzikos grotuvas, platinamas per GitHub. Paskyra, reklamos profilis, analitika ir debesijos muzikos biblioteka nereikalingi."),
@@ -203,7 +203,7 @@ internal object LithuanianTranslations {
             privacyPolicySection("GitHub naujinimai", "Tik GitHub naudojanti naujinimo programa tikrina viešus leidimus ir atsisiunčia APK bei kontrolinę sumą, kai tikrinate naujinimus arba ateina automatinio patikrinimo pirmame plane laikas. GitHub gauna įprastą užklausos informaciją, pavyzdžiui, jūsų IP adresą. Prieš paprašydama Android įdiegti naujinimą, Elovaire patikrina kontrolinę sumą, paketo pavadinimą, versiją ir pasirašymo sertifikatą."),
             privacyPolicySection("Bendrinimas, saugojimas ir trynimas", "Elovaire neparduoda ir nebendrina jūsų vietinių muzikos duomenų. Vietiniai duomenys išlieka, kol išvalote programėlės duomenis, pašalinate juos programėlės funkcija arba pašalinate programėlę. Laikini naujinimų failai išvalomi, kai jų nebereikia. Šaltinio kodas ir leidimų APK skelbiami github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tinklo šaltiniai", "Pasiekiama", "Tikrinama…", "Prisijungti", "Leisti vietinį tinklą", "Pridėti šaltinį", "Uždaryti šaltinių pasirinkimą", "Pasirinkite aplanką šiame įrenginyje", "NAS arba WebDAV", "Prisijunkite prie tinklo muzikos šaltinio", "Pašalinti tinklo šaltinį?", "Šaltinis bus pašalintas tik iš bibliotekos. Tinkle esantys failai nebus ištrinti.", "Pašalinti", "Tinklo šaltinis", "Išsaugoti tinklo šaltinį", "Pavadinimas", "Serveris", "HTTPS serveris", "Bendrinimas / kelias", "Kelias", "Naudotojo vardas", "Domenas / darbo grupė (nebūtina)", "Slaptažodis", "Ryšys pasiekiamas", "Leiskite prieigą prie vietinio tinklo „Android“ nustatymuose", "Reikia autentifikavimo", "Pagrindinis kompiuteris nepasiekiamas", "Patikrinkite serverį ir kelią", "Tinklo šaltinis nepasiekiamas", "Tikrinamas ryšys…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tinklo šaltiniai", "Pasiekiama", "Tikrinama…", "Prisijungti", "Leisti vietinį tinklą", "Pridėti šaltinį", "Uždaryti šaltinių pasirinkimą", "Pasirinkite aplanką šiame įrenginyje", "NAS arba WebDAV", "Prisijunkite prie tinklo muzikos šaltinio", "Pašalinti tinklo šaltinį?", "Šaltinis bus pašalintas tik iš bibliotekos. Tinkle esantys failai nebus ištrinti", "Pašalinti", "Tinklo šaltinis", "Išsaugoti tinklo šaltinį", "Pavadinimas", "Serveris", "HTTPS serveris", "Bendrinimas / kelias", "Kelias", "Naudotojo vardas", "Domenas / darbo grupė (nebūtina)", "Slaptažodis", "Ryšys pasiekiamas", "Leiskite prieigą prie vietinio tinklo „Android“ nustatymuose", "Reikia autentifikavimo", "Pagrindinis kompiuteris nepasiekiamas", "Patikrinkite serverį ir kelią", "Tinklo šaltinis nepasiekiamas", "Tikrinamas ryšys…")
     const val privacy_privacyPolicyCopy_1 = "Privatumo politika"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Atkūrimo juostos stilius", "Pritaikykite atkūrimo modulį", "Slankusis", "Kompaktiškas")
     const val search_nowPlayingStyleDescription_variant_1 = "Per visą plotį iškart virš naršymo juostos"

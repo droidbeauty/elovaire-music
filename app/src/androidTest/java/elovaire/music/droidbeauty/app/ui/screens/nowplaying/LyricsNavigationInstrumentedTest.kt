@@ -48,7 +48,7 @@ class LyricsNavigationInstrumentedTest {
     fun firstEntryShowsLoadingUntilLyricsArrive() {
         val fixture = Fixture()
         fixture.open().use {
-            assertTrue(device.wait(Until.findObject(By.text("Loading lyrics...")), 4_000L) != null)
+            assertTrue(device.wait(Until.findObject(By.text("Loading lyrics…")), 4_000L) != null)
             assertTrue(device.findObject(By.desc("Add lyrics")) == null)
             fixture.answer(1, "Lyrics loaded on first entry")
             text("Lyrics loaded on first entry")

@@ -8,7 +8,7 @@ internal object UkrainianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ресурси"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Доступне оновлення", "Версія", "Пізніше", "Завантажити", "Закрити список змін", "У списку змін поки немає записів")
     const val aboutUpdate_bundledLicensesLabel_1 = "Повні тексти ліцензій включено до застосунку"
-    const val aboutUpdate_droidBeautyDescription_1 = "Ретельно оформлені віджети й теми для красивішого головного екрана Android. Я також створив музичний програвач, яким ви зараз користуєтеся"
+    const val aboutUpdate_droidBeautyDescription_1 = "Віджети й теми для Android від розробника Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Не вдалося перевірити оновлення на GitHub"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Іконки Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Шрифт Geist"
@@ -123,7 +123,7 @@ internal object UkrainianTranslations {
     const val home_localizedCountLabel_plural_9 = "виконавець"
     val home_localizedPlaylistCountLabel_1 get() = Triple("плейлист", "плейлисти", "плейлистів")
     val home_repeatModeLabel_1 get() = Triple("Порядок", "Повторити трек", "Повторити все")
-    val home_rootUiCopy_1 get() = RootUiCopy("Потрібен доступ до сховища", "Застосунок шукає музику в папці Music", "Дозволити доступ", "Elovaire", "Усі альбоми", "За абеткою виконавця та назви альбому", "Перейменувати плейлист", "Зберегти", "Новий плейлист", "Зображення-заповнювач обкладинки плейлиста", "Створити плейлист", "Натисніть, щоб створити плейлист", "Назва плейлиста", "Очистити назву", "У плейлисті ще немає пісень", "Пошук у бібліотеці", "Додати пісні", "Завантаження тексту…", "Здається, ця пісня не має тексту", "Приховати текст", "Гаразд", "Альбом не знайдено", "Плейлист не знайдено", "Найчастіше прослуховувані пісні", "доступних видань", "Відтворити альбом", "Перемішати альбом", "Редагувати теги", "Зберегти зміни", "Редагувати плейлист")
+    val home_rootUiCopy_1 get() = RootUiCopy("Потрібен доступ до сховища", "Застосунок шукає музику в папці Music", "Дозволити доступ", "Elovaire", "Усі альбоми", "За абеткою виконавця та назви альбому", "Перейменувати плейлист", "Зберегти", "Новий плейлист", "Зображення-заповнювач обкладинки плейлиста", "Створити плейлист", "Натисніть, щоб створити плейлист", "Назва плейлиста", "Очистити назву", "У плейлисті ще немає пісень", "Пошук у бібліотеці", "Додати пісні", "Завантаження тексту…", "Текст пісні недоступний", "Приховати текст", "Гаразд", "Альбом не знайдено", "Плейлист не знайдено", "Найчастіше прослуховувані пісні", "доступних видань", "Відтворити альбом", "Перемішати альбом", "Редагувати теги", "Зберегти зміни", "Редагувати плейлист")
     const val library_albumName_1 = "альбом"
     const val library_artistName_1 = "виконавець"
     const val library_autoUpdatingLabel_1 = "Оновлюється автоматично"
@@ -139,7 +139,7 @@ internal object UkrainianTranslations {
         MiscPhrase.WhatsNew -> "Що нового?"
         MiscPhrase.NoSongsYet -> "Пісень ще немає"
         MiscPhrase.AddSongsViaEdit -> "Додайте сюди пісні, натиснувши кнопку редагування"
-        MiscPhrase.NothingInHere -> "Тут нічого немає"
+        MiscPhrase.NothingInHere -> "Плейлистів поки немає"
         MiscPhrase.TapPlusToCreatePlaylist -> "Натисніть кнопку \"+\", щоб створити новий плейлист"
         MiscPhrase.Selected -> "вибрано"
         MiscPhrase.ChooseSongs -> "Оберіть пісні"
@@ -180,19 +180,19 @@ internal object UkrainianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Зміна не повернула результату"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Операція з даними користувача завершилася помилкою"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Сховище даних користувача закрите"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Збій сховища даних користувача"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Плейлисти недоступні"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "год"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "хв"
     const val privacy_libraryFoldersCopy_variant_1 = "Папки бібліотеки"
     const val privacy_libraryFoldersCopy_variant_10 = "Доступ до папки недоступний"
-    const val privacy_libraryFoldersCopy_variant_11 = "Видалення папки прибирає її лише зі сканування бібліотеки Elovaire. Ваші аудіофайли залишаються на пристрої."
+    const val privacy_libraryFoldersCopy_variant_11 = "Видалення папки прибирає її лише зі сканування бібліотеки Elovaire. Ваші аудіофайли залишаються на пристрої"
     const val privacy_libraryFoldersCopy_variant_2 = "Виберіть папки для сканування музики"
     const val privacy_libraryFoldersCopy_variant_3 = "Додати папку"
     const val privacy_libraryFoldersCopy_variant_4 = "Редагувати"
     const val privacy_libraryFoldersCopy_variant_5 = "Готово"
     const val privacy_libraryFoldersCopy_variant_6 = "Оновити"
     const val privacy_libraryFoldersCopy_variant_7 = "Папки бібліотеки не вибрано"
-    const val privacy_libraryFoldersCopy_variant_8 = "Додайте папку, щоб музика з’явилася в бібліотеці."
+    const val privacy_libraryFoldersCopy_variant_8 = "Додайте папку, щоб музика з’явилася в бібліотеці"
     const val privacy_libraryFoldersCopy_variant_9 = "Недоступно"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Огляд", "Elovaire — локальний музичний програвач, що поширюється через GitHub. Обліковий запис, рекламний профіль, аналітика та хмарна музична бібліотека не потрібні."),
@@ -204,7 +204,7 @@ internal object UkrainianTranslations {
             privacyPolicySection("Оновлення GitHub", "Оновлювач, що використовує лише GitHub, перевіряє публічні випуски та завантажує APK і контрольну суму, коли ви перевіряєте оновлення або настає час автоматичної перевірки на передньому плані. GitHub отримує звичайні дані запиту, наприклад вашу IP-адресу. Elovaire перевіряє контрольну суму, назву пакета, версію та сертифікат підпису, перш ніж попросити Android встановити оновлення."),
             privacyPolicySection("Поширення, зберігання та видалення", "Elovaire не продає й не поширює ваші локальні музичні дані. Локальні дані залишаються, доки ви не очистите дані застосунку, не видалите їх функцією застосунку або не видалите застосунок. Тимчасові файли оновлень очищуються, коли більше не потрібні. Вихідний код і APK випусків опубліковані на github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мережеві джерела", "Доступно", "Перевірка…", "Увійти", "Дозволити локальну мережу", "Додати джерело", "Закрити вибір джерела", "Виберіть папку на цьому пристрої", "NAS або WebDAV", "Підключіться до мережевого музичного джерела", "Видалити мережеве джерело?", "Джерело буде видалено лише з бібліотеки. Файли в мережі не буде видалено.", "Видалити", "Мережеве джерело", "Зберегти мережеве джерело", "Назва", "Сервер", "HTTPS-сервер", "Спільний ресурс / шлях", "Шлях", "Ім’я користувача", "Домен / робоча група (необов’язково)", "Пароль", "З’єднання доступне", "Дозвольте доступ до локальної мережі в налаштуваннях Android", "Потрібна автентифікація", "Вузол недоступний", "Перевірте сервер і шлях", "Мережеве джерело недоступне", "Перевірка з’єднання…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мережеві джерела", "Доступно", "Перевірка…", "Увійти", "Дозволити локальну мережу", "Додати джерело", "Закрити вибір джерела", "Виберіть папку на цьому пристрої", "NAS або WebDAV", "Підключіться до мережевого музичного джерела", "Видалити мережеве джерело?", "Джерело буде видалено лише з бібліотеки. Файли в мережі не буде видалено", "Видалити", "Мережеве джерело", "Зберегти мережеве джерело", "Назва", "Сервер", "HTTPS-сервер", "Спільний ресурс / шлях", "Шлях", "Ім’я користувача", "Домен / робоча група (необов’язково)", "Пароль", "З’єднання доступне", "Дозвольте доступ до локальної мережі в налаштуваннях Android", "Потрібна автентифікація", "Вузол недоступний", "Перевірте сервер і шлях", "Мережеве джерело недоступне", "Перевірка з’єднання…")
     const val privacy_privacyPolicyCopy_1 = "Політика конфіденційності"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Стиль панелі відтворення", "Налаштуйте модуль відтворення", "Плаваючий", "Компактний")
     const val search_nowPlayingStyleDescription_variant_1 = "Програвач на всю ширину безпосередньо над панеллю навігації"

@@ -1,27 +1,72 @@
-# macOS
+# OS metadata and editor scratch files
 .DS_Store
-**/.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*~
+*.swp
+*.swo
+*.bak
+*.orig
+*.rej
+*.tmp
+*.temp
 
 # Gradle / Android build output
 .gradle/
+.gradle-local/
+.gradle-user-home/
+.kotlin/
 build/
-app/build/
-macrobenchmark/build/
-app/debug/
-app/release/
+out/
+/outputs/
+/app/debug/
+/app/release/
+/app/benchmark/
+/app/profile/
+/app/releaseQualification/
+/app/securityQualification/
 /app/github/
 /app/play/
-captures/
 externalNativeBuild/
+.externalNativeBuild/
 .cxx/
 *.apk
+*.apk.idsig
+*.apks
 *.aab
+*.class
+
+# Local test results, profiler captures and crash dumps
+captures/
+/test-results/
+/reports/
+/screenshots/
+*.hprof
+*.jfr
+*.perfetto-trace
+*.pftrace
+*.trace
+hs_err_pid*
+replay_pid*
+
+# Local work directories and tool caches
+/.android/
+/.cache/
+/.codex/
+/tmp/
+/temp/
+__pycache__/
+.pytest_cache/
+.venv/
 
 # Local machine config
 local.properties
 /prompts/
 .idea/
 *.iml
+*.iws
+*.ipr
 *.log
 
 # Signing keys / certificates / private material
@@ -46,7 +91,3 @@ youtube-music-api-key.*
 ytmusic_api_key.properties
 youtube_music_api_key.properties
 youtube-api-key.properties
-
-# Kotlin / IntelliJ caches
-.kotlin/
-out/

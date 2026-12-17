@@ -65,7 +65,7 @@ class OfflineTrackDialogInstrumentedTest {
         rule.onNodeWithText("Pause").performClick()
         rule.onNodeWithText("Download paused").assertIsDisplayed()
         rule.onNodeWithText("Retry").performClick()
-        rule.onNodeWithText("Downloading...").assertIsDisplayed()
+        rule.onNodeWithText("Downloading…").assertIsDisplayed()
         rule.onNodeWithText("Remove").performClick()
         rule.onNodeWithText("Remove offline download?").assertIsDisplayed()
         rule.onNodeWithText("Remove").performClick()
@@ -104,7 +104,7 @@ class OfflineTrackDialogInstrumentedTest {
         rule.onNodeWithText("Pause").performClick()
         rule.onNodeWithText("Download paused").assertIsDisplayed()
         rule.onNodeWithText("Retry").performClick()
-        rule.onNodeWithText("Downloading...").assertIsDisplayed()
+        rule.onNodeWithText("Downloading…").assertIsDisplayed()
         assertEquals(listOf("download", "pause", "retry"), actions.calls)
     }
 
@@ -152,7 +152,7 @@ class OfflineTrackDialogInstrumentedTest {
         }
         rule.onNodeWithText("Offline copy is missing or damaged").assertIsDisplayed()
         rule.onNodeWithText("Retry").performClick()
-        rule.onNodeWithText("Downloading...").assertIsDisplayed()
+        rule.onNodeWithText("Downloading…").assertIsDisplayed()
         rule.runOnIdle { check("retry" in actions.calls) }
         rule.runOnIdle {
             actions.state.value = checkNotNull(actions.state.value).copy(

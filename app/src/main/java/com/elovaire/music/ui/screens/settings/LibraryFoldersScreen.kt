@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
@@ -23,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -72,10 +71,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -226,9 +223,9 @@ internal fun LibraryFoldersScreen(
                     .fillMaxSize()
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
-                    start = 18.dp,
+                    start = ElovaireSpacing.screenHorizontalPadding,
                     top = topBarOccupiedHeight() + 60.dp,
-                    end = 18.dp,
+                    end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding + buttonNavigationScrollBoost() + 104.dp,
                 ),
             ) {
@@ -350,18 +347,18 @@ internal fun LibraryFoldersScreen(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .padding(
-                        start = 18.dp,
-                        top = topBarOccupiedHeight() + 20.dp,
-                        end = 18.dp,
+                        start = ElovaireSpacing.screenHorizontalPadding,
+                        top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                        end = ElovaireSpacing.screenHorizontalPadding,
                     )
                     .height(60.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Text(
                     text = copy.removalSafety.trimEnd('.'),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -497,7 +494,7 @@ internal fun SettingsActionPill(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(ElovaireSpacing.actionPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -547,12 +544,11 @@ private fun NetworkSourceRemovalDialog(
                 surfaceId = "folders.remove_confirmation",
                 visible = source != null,
                 onExitFinished = { if (source == null) mounted = false },
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
             ) {
                 DynamicBackdropSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(ElovaireRadii.card),
-                    overlayAlpha = 0.95f,
                     borderColor = blurSurfaceBorderColor(),
                 ) {
                     Column(
@@ -561,7 +557,7 @@ private fun NetworkSourceRemovalDialog(
                     ) {
                         Text(
                             text = copy.removeTitle,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
@@ -645,7 +641,8 @@ private fun LibrarySourceChooserSheet(
                     onClick = {},
                 ),
         ) {
-            DynamicBackdropSurface(
+            FrostedSheet(
+                onDismiss = onDismiss,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -654,19 +651,13 @@ private fun LibrarySourceChooserSheet(
                         indication = null,
                         onClick = {},
                     ),
-                shape = RoundedCornerShape(
-                    topStart = ElovaireRadii.dialog,
-                    topEnd = ElovaireRadii.dialog,
-                ),
-                overlayAlpha = 0.6f,
-                borderColor = null,
                 hazeState = hazeState,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 24.dp),
+                        .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 18.dp, end = ElovaireSpacing.screenHorizontalPadding, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
@@ -686,7 +677,7 @@ private fun LibrarySourceChooserSheet(
                             )
                             Text(
                                 text = copy.addSource,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -763,12 +754,12 @@ private fun LibrarySourceChoice(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
             )
         }
@@ -831,7 +822,6 @@ private fun NetworkSourceEditorScreen(
     var attemptedSave by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var passwordStep by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var showDiscovery by rememberSaveable(editorSourceId) { mutableStateOf(false) }
-    var subtitleHeight by remember { mutableStateOf(20.dp) }
     val scope = rememberCoroutineScope()
     val jellyfinSelection = remember(scope) { JellyfinLibrarySelectionState(scope) }
     val apiKeyResolution = remember(scope) { OpenSubsonicAccountResolutionState(scope) }
@@ -852,7 +842,6 @@ private fun NetworkSourceEditorScreen(
     val discoveryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         showDiscovery = true
     }
-    val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val sourceId = rememberSaveable(editorSourceId) { mutableStateOf(source?.id ?: UUID.randomUUID().toString()) }.value
     val credentialKey = source?.credentialKey ?: "network-credential-$sourceId"
@@ -869,7 +858,6 @@ private fun NetworkSourceEditorScreen(
     )
     val continueLabel = playbackNavigationAccessibilityCopy(appLanguage).next
     val confirmLabel = sleepTimerCopy(appLanguage).confirm
-    val subtitle = if (passwordStep) copy.signIn else copy.nasSubtitle
     val listState = rememberElovaireLazyListState("network_source_editor", sourceId, passwordStep)
 
     fun leaveCurrentStep() {
@@ -945,139 +933,126 @@ private fun NetworkSourceEditorScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
-        ElovaireAnimatedContent(
-            targetState = passwordStep,
-            modifier = Modifier.fillMaxSize(),
-            label = "network_source_editor_step",
-        ) { isPasswordStep ->
-            val activeListState = if (isPasswordStep == passwordStep) {
-                listState
-            } else {
-                rememberElovaireLazyListState("network_source_editor", sourceId, isPasswordStep)
-            }
-            LazyColumn(
-                state = activeListState,
-                overscrollEffect = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("network_source_editor_list")
-                    .ensureSingleItemRubberBand(activeListState),
-                contentPadding = PaddingValues(
-                    start = 18.dp,
-                    top = topBarOccupiedHeight() + 20.dp + subtitleHeight + 20.dp,
-                    end = 18.dp,
-                    bottom = bottomPadding + navigationBarInsetDp() + 104.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                networkSourceEditorItems(
-                    passwordStep = isPasswordStep,
-                    protocol = protocol,
-                    copy = copy,
-                    readOnlyLabel = serverReadOnlyLabel(appLanguage),
-                    previousLabel = playbackNavigationAccessibilityCopy(appLanguage).previous,
-                    nextLabel = playbackNavigationAccessibilityCopy(appLanguage).next,
-                    name = name,
-                    onNameChange = {
-                        name = it
-                        attemptedSave = false
-                    },
-                    server = server,
-                    onServerChange = {
-                        server = it
-                        attemptedSave = false
-                    },
-                    path = path,
-                    onPathChange = {
-                        path = it
-                        attemptedSave = false
-                    },
-                    username = username,
-                    onUsernameChange = {
-                        username = it
-                        attemptedSave = false
-                    },
-                    domain = domain,
-                    onDomainChange = {
-                        domain = it
-                        attemptedSave = false
-                    },
-                    password = password,
-                    onPasswordChange = {
-                        password = it
-                        attemptedSave = false
-                        jellyfinSelection.failure = null
-                        apiKeyResolution.failure = null
-                        hostInspection.failure = null
-                        sftpKey.clearFailure()
-                    },
-                    nameModifier = Modifier.testTag("network_source_name"),
-                    serverModifier = Modifier.testTag("network_source_server"),
-                    pathModifier = Modifier.testTag("network_source_path"),
-                    passwordModifier = Modifier.testTag("network_source_password"),
-                    passwordEnabled = canEditNetworkCredentials(
-                        saveRequested, isChecking, requesting, sftpKey.loading,
-                    ),
-                    apiKeyEditor = apiKeyEditorFor(protocol, apiKeyAvailable, appLanguage, apiKeyMode) { selected ->
-                        onValueChanged(apiKeyMode, selected) { apiKeyMode = selected; password = ""; attemptedSave = false }
-                    },
-                    sftpKeyEditor = sftpKeyEditorFor(protocol, sftpCopy, appLanguage, copy, sftpKey,
-                        onChoose = { sftpKeyPicker.launch(arrayOf("*/*")) },
-                        onRemove = { sftpKey.clear(); password = "" }),
-                    probeResult = editorProbeResult(hostInspection, apiKeyResolution, jellyfinSelection,
-                        probeResult, isPasswordStep, attemptedSave, observedCheckingAfterSubmit, saveRequested),
-                    onProtocolSelected = {
-                        onValueChanged(protocol, it) { password = ""; apiKeyMode = null; sftpKey.clear() }
-                        protocolName = it.name
-                        attemptedSave = false
-                    },
-                    discoveryLabel = commonUiCopy(appLanguage).search,
-                    onDiscover = {
-                        requestDiscovery(context, onAllowed = { showDiscovery = true },
-                            onRequest = { discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION) })
-                    },
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                ElovaireAnimatedContent(
+                    targetState = passwordStep,
+                    modifier = Modifier.fillMaxSize(),
+                    label = "network_source_editor_step",
+                ) { isPasswordStep ->
+                    val activeListState = if (isPasswordStep == passwordStep) {
+                        listState
+                    } else {
+                        rememberElovaireLazyListState("network_source_editor", sourceId, isPasswordStep)
+                    }
+                    LazyColumn(
+                        state = activeListState,
+                        overscrollEffect = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("network_source_editor_list")
+                            .ensureSingleItemRubberBand(activeListState),
+                        contentPadding = PaddingValues(
+                            start = ElovaireSpacing.screenHorizontalPadding,
+                            top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                            end = ElovaireSpacing.screenHorizontalPadding,
+                            bottom = ElovaireSpacing.detailListTopGap,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
+                    ) {
+                        item(key = "step_title") {
+                            Text(
+                                text = if (isPasswordStep) copy.signIn else copy.nasSubtitle,
+                                style = if (isPasswordStep) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+                                color = if (isPasswordStep) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        networkSourceEditorItems(
+                            passwordStep = isPasswordStep,
+                            protocol = protocol,
+                            copy = copy,
+                            readOnlyLabel = serverReadOnlyLabel(appLanguage),
+                            previousLabel = playbackNavigationAccessibilityCopy(appLanguage).previous,
+                            nextLabel = playbackNavigationAccessibilityCopy(appLanguage).next,
+                            name = name,
+                            onNameChange = {
+                                name = it
+                                attemptedSave = false
+                            },
+                            server = server,
+                            onServerChange = {
+                                server = it
+                                attemptedSave = false
+                            },
+                            path = path,
+                            onPathChange = {
+                                path = it
+                                attemptedSave = false
+                            },
+                            username = username,
+                            onUsernameChange = {
+                                username = it
+                                attemptedSave = false
+                            },
+                            domain = domain,
+                            onDomainChange = {
+                                domain = it
+                                attemptedSave = false
+                            },
+                            password = password,
+                            onPasswordChange = {
+                                password = it
+                                attemptedSave = false
+                                jellyfinSelection.failure = null
+                                apiKeyResolution.failure = null
+                                hostInspection.failure = null
+                                sftpKey.clearFailure()
+                            },
+                            nameModifier = Modifier.testTag("network_source_name"),
+                            serverModifier = Modifier.testTag("network_source_server"),
+                            pathModifier = Modifier.testTag("network_source_path"),
+                            passwordModifier = Modifier.testTag("network_source_password"),
+                            passwordEnabled = canEditNetworkCredentials(
+                                saveRequested, isChecking, requesting, sftpKey.loading,
+                            ),
+                            apiKeyEditor = apiKeyEditorFor(protocol, apiKeyAvailable, appLanguage, apiKeyMode) { selected ->
+                                onValueChanged(apiKeyMode, selected) { apiKeyMode = selected; password = ""; attemptedSave = false }
+                            },
+                            sftpKeyEditor = sftpKeyEditorFor(protocol, sftpCopy, appLanguage, copy, sftpKey,
+                                onChoose = { sftpKeyPicker.launch(arrayOf("*/*")) },
+                                onRemove = { sftpKey.clear(); password = "" }),
+                            probeResult = editorProbeResult(hostInspection, apiKeyResolution, jellyfinSelection,
+                                probeResult, isPasswordStep, attemptedSave, observedCheckingAfterSubmit, saveRequested),
+                            onProtocolSelected = {
+                                onValueChanged(protocol, it) { password = ""; apiKeyMode = null; sftpKey.clear() }
+                                protocolName = it.name
+                                attemptedSave = false
+                            },
+                            discoveryLabel = commonUiCopy(appLanguage).search,
+                            onDiscover = {
+                                requestDiscovery(context, onAllowed = { showDiscovery = true },
+                                    onRequest = { discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION) })
+                            },
+                        )
+                    }
+                }
+                PinnedBackTopBar(
+                    title = copy.editorTitle,
+                    onBack = ::leaveCurrentStep,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                FastScrollbar(
+                    state = listState,
+                    topInset = topBarOccupiedHeight() + ElovaireSpacing.itemGap,
+                    bottomInset = ElovaireSpacing.itemGap,
                 )
             }
+            NetworkEditorAction(
+                saveRequested || requesting,
+                passwordStep, copy.testingConnection, confirmLabel, continueLabel,
+                canConfirm, canContinue, submit, advanceToPassword, bottomPadding,
+            )
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(start = 18.dp, top = topBarOccupiedHeight() + 20.dp, end = 18.dp),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            ElovaireAnimatedContent(
-                targetState = subtitle,
-                label = "network_source_editor_subtitle",
-            ) { currentSubtitle ->
-                Text(
-                    text = currentSubtitle.trimEnd('.'),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { size ->
-                            subtitleHeight = with(density) { size.height.toDp() }
-                        },
-                )
-            }
-        }
-        PinnedBackTopBar(
-            title = copy.editorTitle,
-            onBack = ::leaveCurrentStep,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        NetworkEditorAction(
-            saveRequested || requesting,
-            passwordStep, copy.testingConnection, confirmLabel, continueLabel,
-            canConfirm, canContinue, submit, advanceToPassword, bottomPadding,
-        )
-        FastScrollbar(
-            state = listState,
-            topInset = topBarOccupiedHeight() + 20.dp + subtitleHeight + 20.dp,
-            bottomInset = bottomPadding,
-        )
         NetworkSourceEditorDialogs(
             appLanguage = appLanguage,
             protocol = protocol,
@@ -1483,14 +1458,13 @@ private fun SftpHostTrustDialog(
 ) {
     FoldSafeDialog(onDismissRequest = onDismiss) {
         DynamicBackdropSurface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
             shape = RoundedCornerShape(ElovaireRadii.card),
-            overlayAlpha = 0.95f,
             borderColor = blurSurfaceBorderColor(),
         ) {
             Column(modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                Text(title, style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface)
                 Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -1621,13 +1595,12 @@ private fun JellyfinLibrarySelectionDialog(
 ) {
     FoldSafeDialog(onDismissRequest = onDismiss) {
         DynamicBackdropSurface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
             shape = RoundedCornerShape(ElovaireRadii.card),
-            overlayAlpha = 0.95f,
             borderColor = blurSurfaceBorderColor(),
         ) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                Text(title, style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface)
                 if (libraries.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
                 else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
@@ -1667,11 +1640,10 @@ private fun NetworkDiscoveryDialog(
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(ElovaireRadii.card),
-            overlayAlpha = 0.95f,
             borderColor = blurSurfaceBorderColor(),
         ) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                Text(title, style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface)
                 if (searching) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1706,7 +1678,7 @@ private fun NetworkDiscoveryDialog(
 }
 
 @Composable
-private fun BoxScope.NetworkEditorAction(
+private fun NetworkEditorAction(
     saveRequested: Boolean,
     passwordStep: Boolean,
     testingLabel: String,
@@ -1725,8 +1697,8 @@ private fun BoxScope.NetworkEditorAction(
         enabled = if (passwordStep) canConfirm else canContinue,
         onClick = if (passwordStep) onConfirm else onContinue,
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = bottomPadding + navigationBarInsetDp() + 20.dp)
+            .navigationBarsPadding()
+            .padding(top = 8.dp, bottom = bottomPadding + 12.dp)
             .testTag(if (passwordStep) "network_source_confirm" else "network_source_continue"),
     )
 }
@@ -1850,22 +1822,36 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
             )
         }
         item {
-            EditorTextField(
-                value = server,
-                onValueChange = onServerChange,
-                label = if (protocol == NetworkLibraryProtocol.Smb || protocol == NetworkLibraryProtocol.Sftp) copy.server else copy.httpsServer,
-                leadingIconResId = R.drawable.ic_about_globe,
-                placeholder = if (protocol == NetworkLibraryProtocol.Smb || protocol == NetworkLibraryProtocol.Sftp) "192.168.1.20" else "https://nas.example.com/music",
-                modifier = serverModifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-            )
-        }
-        item(key = "discover") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDiscover, modifier = Modifier.testTag("network_source_discover")
-                    .semantics { contentDescription = "${copy.server} · $discoveryLabel" }) {
-                    Text(discoveryLabel)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EditorTextField(
+                    value = server,
+                    onValueChange = onServerChange,
+                    label = if (protocol == NetworkLibraryProtocol.Smb || protocol == NetworkLibraryProtocol.Sftp) copy.server else copy.httpsServer,
+                    leadingIconResId = R.drawable.ic_about_globe,
+                    placeholder = if (protocol == NetworkLibraryProtocol.Smb || protocol == NetworkLibraryProtocol.Sftp) "192.168.1.20" else "https://nas.example.com/music",
+                    modifier = serverModifier.weight(1f),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("network_source_discover")
+                        .clip(RoundedCornerShape(ElovaireRadii.input))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = FrostOpacity))
+                        .elovaireClickable(role = Role.Button, onClick = onDiscover),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_search),
+                        contentDescription = "${copy.server} · $discoveryLabel",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -1885,7 +1871,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
         item(key = "sign_in") {
             Column(
                 modifier = Modifier.padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
             ) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                 Text(
@@ -1968,7 +1954,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
 @Composable
 private fun ApiKeyEditor(editor: ApiKeyEditorUi, passwordLabel: String, enabled: Boolean) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(ElovaireRadii.pill))
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(ElovaireRadii.button))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
             .padding(4.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1983,7 +1969,7 @@ private fun ApiKeyEditor(editor: ApiKeyEditorUi, passwordLabel: String, enabled:
                 contentAlignment = Alignment.Center,
             ) {
                 Box(modifier = Modifier.fillMaxWidth().height(40.dp)
-                    .clip(RoundedCornerShape(ElovaireRadii.pill))
+                    .clip(RoundedCornerShape(ElovaireRadii.button))
                     .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
                     contentAlignment = Alignment.Center) {
                     Text(label, modifier = Modifier.padding(horizontal = 8.dp),
@@ -2054,11 +2040,7 @@ private fun NetworkProtocolSelector(
                 .testTag("network_protocol_selector"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            choices.forEachIndexed { index, (protocol, label) ->
-                if (index > 0) {
-                    Box(modifier = Modifier.width(1.dp).height(14.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)))
-                }
+            choices.forEach { (protocol, label) ->
                 NetworkProtocolChoice(protocol, label, selected == protocol, onClick = { onSelected(protocol) })
             }
         }
@@ -2104,13 +2086,19 @@ private fun NetworkProtocolChoice(
             .elovaireActionBump(interactionSource = interactionSource, label = "network_protocol_${protocol.name}_bump")
             .selectable(selected = selected, role = Role.RadioButton, interactionSource = interactionSource,
                 indication = null, onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 12.dp),
+            .defaultMinSize(minHeight = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text = label, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.5f),
+            modifier = Modifier
+                .background(
+                    if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                    RoundedCornerShape(ElovaireRadii.button),
+                )
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
@@ -2171,7 +2159,7 @@ private fun LibraryFolderListRow(
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -2179,7 +2167,7 @@ private fun LibraryFolderListRow(
             songCountLabel?.let { label ->
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -2244,7 +2232,7 @@ internal fun SettingNavigationRow(
     val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = 52.dp)
             .elovaireClickable(
                 interactionSource = interactionSource,
                 role = Role.Button,
@@ -2260,13 +2248,13 @@ internal fun SettingNavigationRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingLabels(title, subtitle, Modifier.weight(1f))
+        SettingLabels(title, subtitle, Modifier.weight(1f).padding(vertical = 10.dp))
         Icon(
             painter = painterResource(id = R.drawable.ic_lucide_chevron_left),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
             modifier = Modifier
-                .size(18.dp)
+                .size(16.dp)
                 .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
         )
     }

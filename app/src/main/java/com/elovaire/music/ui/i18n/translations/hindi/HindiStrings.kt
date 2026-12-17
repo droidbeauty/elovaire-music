@@ -8,7 +8,7 @@ internal object HindiTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "संसाधन"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("अपडेट उपलब्ध है", "संस्करण", "बाद में", "डाउनलोड करें", "बदलाव सूची बंद करें", "बदलाव सूची में अभी कोई प्रविष्टि नहीं है")
     const val aboutUpdate_bundledLicensesLabel_1 = "लाइसेंस के पूरे पाठ ऐप में शामिल हैं"
-    const val aboutUpdate_droidBeautyDescription_1 = "Android की होम स्क्रीन को खूबसूरत बनाने के लिए आकर्षक विजेट और थीम। आप अभी जिस म्यूज़िक प्लेयर का उपयोग कर रहे हैं, उसे भी मैंने बनाया है"
+    const val aboutUpdate_droidBeautyDescription_1 = "Elovaire के निर्माता के Android विजेट और थीम"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub पर अपडेट की जाँच विफल हुई"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide आइकन"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist फ़ॉन्ट"
@@ -100,7 +100,7 @@ internal object HindiTranslations {
     const val home_localizedCountLabel_plural_9 = "कलाकार"
     val home_localizedPlaylistCountLabel_1 get() = Triple("प्लेलिस्ट", "प्लेलिस्ट", "प्लेलिस्ट")
     val home_repeatModeLabel_1 get() = Triple("क्रम", "एक दोहराएँ", "सभी दोहराएँ")
-    val home_rootUiCopy_1 get() = RootUiCopy("स्टोरेज की अनुमति ज़रूरी है", "ऐप Music फ़ोल्डर में संगीत ढूँढ़ता है", "पहुँच की अनुमति दें", "Elovaire", "सभी एल्बम", "एल्बम कलाकार और फिर शीर्षक के वर्णक्रम में", "प्लेलिस्ट का नाम बदलें", "सहेजें", "नई प्लेलिस्ट", "प्लेलिस्ट कवर के लिए स्थानापन्न चित्र", "प्लेलिस्ट बनाएँ", "प्लेलिस्ट बनाने के लिए टैप करें", "प्लेलिस्ट का नाम", "नाम साफ़ करें", "इस प्लेलिस्ट में अभी कोई गाना नहीं है", "लाइब्रेरी में खोजें", "गाने जोड़ें", "गीत लोड हो रहे हैं…", "लगता है इस गाने के बोल उपलब्ध नहीं हैं", "गीत छिपाएँ", "ठीक है", "एल्बम नहीं मिला", "प्लेलिस्ट नहीं मिली", "सबसे अधिक सुने गए गाने", "उपलब्ध रिलीज़", "एल्बम चलाएँ", "एल्बम शफ़ल करें", "टैग संपादित करें", "बदलाव सहेजें", "प्लेलिस्ट संपादित करें")
+    val home_rootUiCopy_1 get() = RootUiCopy("स्टोरेज की अनुमति ज़रूरी है", "ऐप Music फ़ोल्डर में संगीत ढूँढ़ता है", "पहुँच की अनुमति दें", "Elovaire", "सभी एल्बम", "एल्बम कलाकार और फिर शीर्षक के वर्णक्रम में", "प्लेलिस्ट का नाम बदलें", "सहेजें", "नई प्लेलिस्ट", "प्लेलिस्ट कवर के लिए स्थानापन्न चित्र", "प्लेलिस्ट बनाएँ", "प्लेलिस्ट बनाने के लिए टैप करें", "प्लेलिस्ट का नाम", "नाम साफ़ करें", "इस प्लेलिस्ट में अभी कोई गाना नहीं है", "लाइब्रेरी में खोजें", "गाने जोड़ें", "गीत लोड हो रहे हैं…", "गाने के बोल उपलब्ध नहीं हैं", "गीत छिपाएँ", "ठीक है", "एल्बम नहीं मिला", "प्लेलिस्ट नहीं मिली", "सबसे अधिक सुने गए गाने", "उपलब्ध रिलीज़", "एल्बम चलाएँ", "एल्बम शफ़ल करें", "टैग संपादित करें", "बदलाव सहेजें", "प्लेलिस्ट संपादित करें")
     const val library_albumName_1 = "एल्बम"
     const val library_artistName_1 = "कलाकार"
     const val library_autoUpdatingLabel_1 = "अपने आप अपडेट होता है"
@@ -116,7 +116,7 @@ internal object HindiTranslations {
         MiscPhrase.WhatsNew -> "नया क्या है?"
         MiscPhrase.NoSongsYet -> "अभी तक कोई गाने नहीं"
         MiscPhrase.AddSongsViaEdit -> "एडिट बटन दबाकर यहाँ गाने जोड़ें"
-        MiscPhrase.NothingInHere -> "यहाँ कुछ नहीं है"
+        MiscPhrase.NothingInHere -> "अभी कोई प्लेलिस्ट नहीं है"
         MiscPhrase.TapPlusToCreatePlaylist -> "नई प्लेलिस्ट बनाने के लिए \"+\" बटन दबाएँ"
         MiscPhrase.Selected -> "चुने गए"
         MiscPhrase.ChooseSongs -> "गाने चुनें"
@@ -159,19 +159,19 @@ internal object HindiTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "बदलाव से कोई परिणाम नहीं मिला"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "उपयोगकर्ता डेटा की कार्रवाई विफल हुई"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "उपयोगकर्ता डेटा स्टोर बंद है"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "उपयोगकर्ता डेटा स्टोर विफल हुआ"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "प्लेलिस्ट उपलब्ध नहीं हैं"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "घं"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "मि"
     const val privacy_libraryFoldersCopy_variant_1 = "लाइब्रेरी फ़ोल्डर"
     const val privacy_libraryFoldersCopy_variant_10 = "फ़ोल्डर एक्सेस उपलब्ध नहीं है"
-    const val privacy_libraryFoldersCopy_variant_11 = "फ़ोल्डर हटाने से वह केवल Elovaire की लाइब्रेरी स्कैन से हटता है। आपकी ऑडियो फ़ाइलें डिवाइस पर रहती हैं।"
+    const val privacy_libraryFoldersCopy_variant_11 = "फ़ोल्डर हटाने से वह केवल Elovaire की लाइब्रेरी स्कैन से हटता है। आपकी ऑडियो फ़ाइलें डिवाइस पर रहती हैं"
     const val privacy_libraryFoldersCopy_variant_2 = "संगीत स्कैन के लिए फ़ोल्डर चुनें"
     const val privacy_libraryFoldersCopy_variant_3 = "फ़ोल्डर जोड़ें"
     const val privacy_libraryFoldersCopy_variant_4 = "संपादित करें"
     const val privacy_libraryFoldersCopy_variant_5 = "हो गया"
     const val privacy_libraryFoldersCopy_variant_6 = "रीफ़्रेश"
     const val privacy_libraryFoldersCopy_variant_7 = "कोई लाइब्रेरी फ़ोल्डर चयनित नहीं"
-    const val privacy_libraryFoldersCopy_variant_8 = "संगीत को लाइब्रेरी में दिखाने के लिए फ़ोल्डर जोड़ें।"
+    const val privacy_libraryFoldersCopy_variant_8 = "संगीत को लाइब्रेरी में दिखाने के लिए फ़ोल्डर जोड़ें"
     const val privacy_libraryFoldersCopy_variant_9 = "अनुपलब्ध"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("सारांश", "Elovaire GitHub के माध्यम से वितरित स्थानीय संगीत प्लेयर है। इसके लिए खाता, विज्ञापन प्रोफ़ाइल, एनालिटिक्स या क्लाउड संगीत लाइब्रेरी की आवश्यकता नहीं है।"),
@@ -183,7 +183,7 @@ internal object HindiTranslations {
             privacyPolicySection("GitHub अपडेट", "केवल GitHub वाला अपडेटर सार्वजनिक रिलीज़ की जाँच करता है और आपके अपडेट जाँचने पर या स्वचालित foreground जाँच होने पर APK और checksum डाउनलोड करता है। GitHub को आपके IP पते जैसी सामान्य अनुरोध जानकारी मिलती है। Android से इंस्टॉल करने का अनुरोध करने से पहले Elovaire checksum, पैकेज नाम, संस्करण और हस्ताक्षर प्रमाणपत्र की जाँच करता है।"),
             privacyPolicySection("साझा करना, रखना और हटाना", "Elovaire आपके स्थानीय संगीत डेटा को बेचता या साझा नहीं करता। स्थानीय डेटा तब तक रहता है जब तक आप ऐप डेटा साफ़ न करें, ऐप की सुविधा से उसे न हटाएँ या ऐप अनइंस्टॉल न करें। अस्थायी अपडेट फ़ाइलें आवश्यक न रहने पर साफ़ कर दी जाती हैं। स्रोत कोड और रिलीज़ APK github.com/droidbeauty/elovaire-music पर प्रकाशित हैं।"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("नेटवर्क स्रोत", "उपलब्ध", "जाँच हो रही है…", "साइन इन करें", "स्थानीय नेटवर्क की अनुमति दें", "स्रोत जोड़ें", "स्रोत चयनकर्ता बंद करें", "इस डिवाइस पर कोई फ़ोल्डर चुनें", "NAS या WebDAV", "नेटवर्क संगीत स्रोत से कनेक्ट करें", "नेटवर्क स्रोत हटाएँ?", "यह स्रोत को केवल लाइब्रेरी से हटाता है। नेटवर्क की फ़ाइलें हटाई नहीं जाएँगी।", "हटाएँ", "नेटवर्क स्रोत", "नेटवर्क स्रोत सहेजें", "नाम", "सर्वर", "HTTPS सर्वर", "शेयर / पथ", "पथ", "उपयोगकर्ता नाम", "डोमेन / वर्कग्रुप (वैकल्पिक)", "पासवर्ड", "कनेक्शन उपलब्ध है", "Android सेटिंग्स में स्थानीय नेटवर्क एक्सेस की अनुमति दें", "प्रमाणीकरण आवश्यक है", "होस्ट तक पहुँचा नहीं जा सकता", "सर्वर और पथ जाँचें", "नेटवर्क स्रोत उपलब्ध नहीं है", "कनेक्शन की जाँच हो रही है…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("नेटवर्क स्रोत", "उपलब्ध", "जाँच हो रही है…", "साइन इन करें", "स्थानीय नेटवर्क की अनुमति दें", "स्रोत जोड़ें", "स्रोत चयनकर्ता बंद करें", "इस डिवाइस पर कोई फ़ोल्डर चुनें", "NAS या WebDAV", "नेटवर्क संगीत स्रोत से कनेक्ट करें", "नेटवर्क स्रोत हटाएँ?", "यह स्रोत को केवल लाइब्रेरी से हटाता है। नेटवर्क की फ़ाइलें हटाई नहीं जाएँगी", "हटाएँ", "नेटवर्क स्रोत", "नेटवर्क स्रोत सहेजें", "नाम", "सर्वर", "HTTPS सर्वर", "शेयर / पथ", "पथ", "उपयोगकर्ता नाम", "डोमेन / वर्कग्रुप (वैकल्पिक)", "पासवर्ड", "कनेक्शन उपलब्ध है", "Android सेटिंग्स में स्थानीय नेटवर्क एक्सेस की अनुमति दें", "प्रमाणीकरण आवश्यक है", "होस्ट तक पहुँचा नहीं जा सकता", "सर्वर और पथ जाँचें", "नेटवर्क स्रोत उपलब्ध नहीं है", "कनेक्शन की जाँच हो रही है…")
     const val privacy_privacyPolicyCopy_1 = "गोपनीयता नीति"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("नाउ प्लेइंग बार शैली", "नाउ प्लेइंग मॉड्यूल को कस्टमाइज़ करें", "फ्लोटिंग", "कॉम्पैक्ट")
     const val search_nowPlayingStyleDescription_variant_1 = "नेविगेशन बार के ठीक ऊपर किनारे से किनारे तक प्लेयर"

@@ -50,7 +50,6 @@ internal fun SteppedSlider(
     stepCount: Int,
     onSelectedIndexChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    mirrorTouchInRtl: Boolean = false,
     enabled: Boolean = true,
 ) {
     val motionSpecs = rememberMotionSpecs()
@@ -58,9 +57,9 @@ internal fun SteppedSlider(
     val currentSelectedIndex = rememberUpdatedState(selectedIndex)
     val safeStepCount = stepCount.coerceAtLeast(2)
     val maxIndex = safeStepCount - 1
-    val reverseTouch = mirrorTouchInRtl && LocalLayoutDirection.current == LayoutDirection.Rtl
+    val reverseTouch = LocalLayoutDirection.current == LayoutDirection.Rtl
     val safeSelectedIndex = selectedIndex.coerceIn(0, maxIndex)
-    val knobSize = 20.dp
+    val knobSize = 16.dp
     val lineColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
         InkText.copy(alpha = 0.18f)
     } else {
@@ -82,7 +81,7 @@ internal fun SteppedSlider(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(44.dp)
             .horizontalGestureSafe(),
     ) {
         val density = LocalDensity.current
@@ -101,13 +100,16 @@ internal fun SteppedSlider(
         }
         val knobOffset by animateDpAsState(
             targetValue = with(density) {
-                ((if (isDragging) dragCenterPx else selectedCenterPx) - knobSizePx / 2f).toDp()
+                val center = if (isDragging) dragCenterPx else selectedCenterPx
+                // Keep the entire thumb inside clipped cards, even when pressed at an endpoint.
+                val margin = (knobSizePx * 0.56f).coerceAtMost(maxWidthPx / 2f)
+                (center.coerceIn(margin, maxWidthPx - margin) - knobSizePx / 2f).toDp()
             },
             animationSpec = if (isDragging) {
                 snap()
             } else {
                 motionSpecs.spring(
-                    dampingRatio = 0.82f,
+                    dampingRatio = 1f,
                     stiffness = 480f,
                 )
             },
@@ -157,7 +159,7 @@ internal fun SteppedSlider(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val centerY = size.height / 2f
                 val lineHeight = 2.dp.toPx()
-                val width = 2.dp.toPx()
+                val width = lineHeight
                 val height = 8.dp.toPx()
                 val shape = Path().apply {
                     addRoundRect(RoundRect(0f, centerY - lineHeight / 2f, size.width,

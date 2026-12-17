@@ -309,7 +309,7 @@ class ElovaireStringsTest {
             assertEquals("jaudiotagger", localizedAboutTitle("jaudiotagger", language))
             if (language != AppLanguage.English) assertFalse(localizedAboutTitle("Resources", language) == "Resources")
         }
-        assertEquals("Dopracowane widżety i motywy, które upiększą ekran główny Androida. Jestem również twórcą odtwarzacza muzyki, z którego teraz korzystasz", localizedAboutDescription("Droid Beauty", fallback, AppLanguage.Polish))
+        assertEquals("Widżety i motywy na Androida od twórcy Elovaire", localizedAboutDescription("Droid Beauty", fallback, AppLanguage.Polish))
     }
 
     @Test
@@ -1283,7 +1283,7 @@ class ElovaireStringsTest {
             assertFalse(translated.isBlank())
             if (language != AppLanguage.English) assertFalse(translated == localizedPlaylistCreateError(store, AppLanguage.English))
         }
-        assertEquals("Magazyn danych użytkownika uległ awarii", localizedPlaylistCreateError(store, AppLanguage.Polish))
+        assertEquals("Playlisty są niedostępne", localizedPlaylistCreateError(store, AppLanguage.Polish))
         val closed = "User-data store is released."
         AppLanguage.entries.forEach { language ->
             val translated = localizedPlaylistCreateError(closed, language)
@@ -2270,7 +2270,7 @@ class ElovaireStringsTest {
         AppLanguage.entries.forEach { language ->
             privacyPolicyCopy(language).sections.forEach { section ->
                 assertFalse(section.body.isBlank())
-                assertFalse(section.body.last() in listOf('.', '。', '।'))
+                assertFalse(section.body.last() in listOf('.', '。', '।', '۔'))
             }
         }
     }
@@ -2674,6 +2674,26 @@ class ElovaireStringsTest {
             }
         }
         assertTrue("English phrases: ${untranslated.joinToString("; ")}", untranslated.isEmpty())
+    }
+
+    @Test
+    fun localizedSentencesKeepPunctuationBetweenSentencesOnly() {
+        AppLanguage.entries.forEach { language ->
+            val folders = libraryFoldersCopy(language)
+            val root = rootUiCopy(language)
+            val home = homeCopy(language)
+            val messages = listOf(
+                root.firstLaunchPermissionMessage, root.albumNotFound, root.playlistNotFound,
+                home.indexingMessage, home.emptyLibraryMessage, home.noRecentAdditionsMessage,
+                home.noFavoriteAlbumsMessage, home.recentlyPlayedSongsEmpty,
+                folders.noFoldersMessage, folders.removalSafety, networkSourcesCopy(language).removeMessage,
+                searchCopy(language).nothingSearchedMessage,
+            )
+            messages.forEach { message ->
+                assertFalse("Final stop in $language: $message", message.trimEnd().lastOrNull() in setOf('.', '。', '۔', '।'))
+            }
+        }
+        assertTrue(libraryFoldersCopy(AppLanguage.Polish).removalSafety.contains(". "))
     }
 
     @Test

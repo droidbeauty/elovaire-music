@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
@@ -32,9 +33,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
@@ -64,9 +67,9 @@ internal fun NowPlayingBarStyleScreen(
                 .fillMaxSize()
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                start = 18.dp,
-                top = topBarOccupiedHeight() + 20.dp,
-                end = 18.dp,
+                start = ElovaireSpacing.screenHorizontalPadding,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + 20.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -123,10 +126,11 @@ private fun StyleOptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
             .border(1.dp, borderColor, shape)
-            .elovaireClickable(onClick = onClick)
-            .padding(18.dp),
+            .semantics { this.selected = selected }
+            .elovaireClickable(role = Role.RadioButton, onClick = onClick)
+            .padding(ElovaireSpacing.moduleInset),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -140,18 +144,18 @@ private fun StyleOptionCard(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .border(
                             width = 2.dp,
@@ -163,7 +167,7 @@ private fun StyleOptionCard(
                     InlineActionMotionHost(visible = selected, surfaceId = "bar_style_selection") {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary),
                         )
@@ -178,13 +182,13 @@ private fun StyleOptionCard(
 @Composable
 private fun NowPlayingStylePreview(style: NowPlayingBarStyle) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val previewBackground = if (darkTheme) Color(0xFF080B0B) else Color(0xFFE9ECEC)
-    val previewSurface = if (darkTheme) Color(0xFF202424) else Color.White
+    val previewBackground = MaterialTheme.colorScheme.background
+    val previewSurface = MaterialTheme.colorScheme.surfaceVariant
     val previewText = if (darkTheme) Color.White else InkText
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(92.dp)
+            .height(80.dp)
             .clip(RoundedCornerShape(ElovaireRadii.tile))
             .background(previewBackground),
     ) {
@@ -216,7 +220,7 @@ private fun PreviewBar(
     textColor: Color,
     rounded: Boolean,
 ) {
-    val shape = if (rounded) RoundedCornerShape(12.dp) else RoundedCornerShape(0.dp)
+    val shape = if (rounded) RoundedCornerShape(ElovaireRadii.card) else RoundedCornerShape(0.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -239,7 +243,7 @@ private fun PreviewBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
             )

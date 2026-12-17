@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 
@@ -88,12 +89,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -162,6 +163,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -172,7 +174,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
@@ -207,6 +208,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.composed
@@ -296,7 +298,6 @@ import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
 import elovaire.music.droidbeauty.app.domain.search.searchAlbumsForPicker
@@ -319,6 +320,7 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovairePressScale
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedContent
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
+import elovaire.music.droidbeauty.app.ui.motion.ElovaireCrossfade
 import elovaire.music.droidbeauty.app.ui.motion.LocalMotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
@@ -326,7 +328,6 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.MotionVisibilityHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
-import elovaire.music.droidbeauty.app.ui.motion.MotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
@@ -363,6 +364,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.playLabel
 import elovaire.music.droidbeauty.app.ui.i18n.pauseLabel
 import elovaire.music.droidbeauty.app.ui.i18n.playingFromText
 import elovaire.music.droidbeauty.app.ui.i18n.queueTitle
+import elovaire.music.droidbeauty.app.ui.i18n.randomOrderLabel
 import elovaire.music.droidbeauty.app.ui.i18n.repeatModeLabel
 import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
@@ -376,9 +378,9 @@ import elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorViewModel
 import elovaire.music.droidbeauty.app.ui.screens.LocalPlayerHazeState
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.theme.AboutCardButtonAccent
 import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
-import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireResolvedColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.LocalTextScale
@@ -476,7 +478,7 @@ internal fun NowPlayingScreen(
     val playerBackdropHazeState = rememberHazeState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val queueGapPx = with(density) { 30.dp.toPx() }
+    val queueGapPx = with(density) { ElovaireSpacing.itemGap.toPx() }
     var playerDismissTriggered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(liveCurrentSong?.id) {
         if (liveCurrentSong == null) {
@@ -489,8 +491,7 @@ internal fun NowPlayingScreen(
             playerDismissTriggered = false
         }
     }
-    val appBackground = MaterialTheme.colorScheme.background
-    val gradient = rememberArtworkGradient(liveCurrentSong?.artUri).value
+    val baseSurface = MaterialTheme.colorScheme.background
     // Match the cover request so the backdrop and moving artwork share its decode.
     val playerArtworkSizePx = 1024
     val artwork = key(liveCurrentSong?.artUri) {
@@ -540,35 +541,22 @@ internal fun NowPlayingScreen(
     )
     fun presentationProgress() = interactiveTransitionProgress ?: transitionProgress.value
     val transitionInFlight = transitionState != PlayerOverlayTransitionState.Expanded || dismissAnimationRunning
-    val adaptivePalette = remember(gradient, appBackground) {
-        buildPlayerAdaptivePalette(
-            gradient = gradient,
-            appBackground = appBackground,
-            darkTheme = false,
+    val contentColor = MaterialTheme.colorScheme.onBackground
+    val secondaryContentColor = contentColor.copy(alpha = 0.84f)
+    if (isPlayerVisible) {
+        RootSystemBarEffect(
+            darkTheme = baseSurface.luminance() < 0.5f,
+            showPlayerOverlay = true,
+            playerBackdropColor = baseSurface,
         )
     }
-    if (isPlayerVisible) {
-        RootSystemBarEffect(darkTheme = true, showPlayerOverlay = true, playerBackdropColor = adaptivePalette.backdropBase)
-    }
+    val supportsArtworkBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // Older Android versions cannot blur a Compose layer. Use the sampled palette
+    // there, and avoid a second artwork request on devices with RenderEffect.
     val tintColor by animateColorAsState(
-        targetValue = adaptivePalette.tintColor,
-        animationSpec = motionSpecs.tween(320, easing = LinearOutSlowInEasing),
+        targetValue = if (supportsArtworkBlur) baseSurface else rememberArtworkGradient(liveCurrentSong?.artUri).value.first(),
+        animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.RefinedDecelerate),
         label = "player_tint_color",
-    )
-    val baseSurface by animateColorAsState(
-        targetValue = adaptivePalette.backdropBase,
-        animationSpec = motionSpecs.tween(320, easing = LinearOutSlowInEasing),
-        label = "player_backdrop_base",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = adaptivePalette.contentColor,
-        animationSpec = motionSpecs.tween(260, easing = LinearOutSlowInEasing),
-        label = "player_content_color",
-    )
-    val secondaryContentColor by animateColorAsState(
-        targetValue = adaptivePalette.secondaryContentColor,
-        animationSpec = motionSpecs.tween(260, easing = LinearOutSlowInEasing),
-        label = "player_secondary_content_color",
     )
     val currentSong = liveCurrentSong
     val displaySong = liveDisplaySong
@@ -651,7 +639,7 @@ internal fun NowPlayingScreen(
     var queueGeometryReady by remember(currentSong?.id) { mutableStateOf(false) }
     var showAddToPlaylistDialog by remember(currentSong?.id) { mutableStateOf(false) }
     var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
-    var queueStatusText by remember(currentSong?.id) { mutableStateOf<String?>(null) }
+    var queueNotice by remember(showQueueSheet, currentSong?.id) { mutableStateOf<QueueNotice?>(null) }
     var queueStatusVersion by remember(currentSong?.id) { mutableLongStateOf(0L) }
     LaunchedEffect(showLyricsSheet, isPlayerVisible) {
         onLyricsVisibilityChanged(showLyricsSheet && isPlayerVisible)
@@ -660,9 +648,9 @@ internal fun NowPlayingScreen(
         onDispose { onLyricsVisibilityChanged(false) }
     }
     LaunchedEffect(queueStatusVersion) {
-        if (queueStatusText != null) {
+        if (queueNotice != null) {
             delay(2000L)
-            queueStatusText = null
+            queueNotice = null
         }
     }
     DisposableEffect(currentSong?.id) {
@@ -806,7 +794,7 @@ internal fun NowPlayingScreen(
         val shortPlayer = singlePane && maxHeight < 420.dp
         val compactLandscape = shortPlayer || (singlePane && maxHeight < 500.dp && maxWidth > maxHeight * 1.2f)
         BackHandler(enabled = isPlayerVisible && !showLyricsSheet) {
-            if (showQueueSheet && (bookPaneWidths != null || compactLandscape)) {
+            if (showQueueSheet) {
                 showQueueSheet = false
             } else {
                 dismissNowPlaying()
@@ -820,6 +808,8 @@ internal fun NowPlayingScreen(
             mutableStateOf(false)
         }
         val wideControls = maxWidth >= 640.dp
+        // In a short, single-column window, leave the first transport row above the fold.
+        val shortColumn = shortPlayer && !wideControls
         val fitPlayerToHeight = shortPlayer || bookPaneWidths != null || fitControlsToHeight
         val fullSurfaceBounds = remember(screenWidthPx, screenHeightPx) {
             androidx.compose.ui.geometry.Rect(
@@ -846,8 +836,6 @@ internal fun NowPlayingScreen(
         fun sectionReveal(start: Float): Float = FastOutSlowInEasing.transform(
             ((presentationProgress() - start) / 0.25f).coerceIn(0f, 1f),
         )
-        val backdropWidth = maxWidth
-        val backdropHeight = maxHeight
         // The queue, lyrics and chapter popup sample these layers. Keep them through
         // overlay exits, but avoid recording two full-screen sources during a plain transition.
         var backdropUsed by remember { mutableStateOf(false) }
@@ -855,6 +843,8 @@ internal fun NowPlayingScreen(
         if (needsBackdrop && !backdropUsed) SideEffect { backdropUsed = true }
         val captureBackdrop = !transitionInFlight || needsBackdrop || backdropUsed
         val backgroundArtworkBitmap = artwork.value
+        val backdropWidth = maxWidth
+        val backdropHeight = maxHeight
         val useSharedArtworkOverlay =
             activeTransitionSnapshot != null &&
                 activeTabletopHinge == null && bookPaneWidths == null &&
@@ -882,94 +872,55 @@ internal fun NowPlayingScreen(
                         }
                     }
                     .testTag("player_transition_surface")
-                    .then(
-                        if (backgroundArtworkBitmap == null) {
-                            Modifier.drawBehind {
-                                val radius = ElovaireRadii.card.toPx() * (1f - presentationProgress())
-                                drawRoundRect(baseSurface, cornerRadius = CornerRadius(radius))
-                            }
-                        } else {
-                            Modifier.graphicsLayer {
-                                clip = true
-                                shape = RoundedCornerShape(ElovaireRadii.card * (1f - presentationProgress()))
-                            }.drawBehind { drawRect(baseSurface) }
-                        },
-                    ),
+                    .graphicsLayer {
+                        clip = true
+                        shape = RoundedCornerShape(ElovaireRadii.card * (1f - presentationProgress()))
+                    }
+                    .background(baseSurface)
+                    .drawWithCache {
+                        // Keep the title and transport legible even on a white cover.
+                        val veil = Brush.verticalGradient(
+                            0f to baseSurface.copy(alpha = FrostOpacity),
+                            0.12f to baseSurface.copy(alpha = 0.60f),
+                            0.28f to baseSurface.copy(alpha = 0.40f),
+                            0.48f to baseSurface.copy(alpha = 0.65f),
+                            0.68f to baseSurface.copy(alpha = FrostOpacity),
+                            1f to baseSurface.copy(alpha = 0.83f),
+                        )
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(veil)
+                        }
+                    },
             ) {
-                if (backgroundArtworkBitmap != null) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        if (transitionInFlight) {
-                            val blurScale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 2f else 1f
+                if (supportsArtworkBlur) {
+                    // Crossfade the small blurred layer. Never decode a second background.
+                    val scale = 4f
+                    ElovaireCrossfade(
+                        targetState = backgroundArtworkBitmap,
+                        modifier = Modifier.align(Alignment.Center)
+                            .requiredSize(backdropWidth / scale, backdropHeight / scale)
+                            .graphicsLayer {
+                                scaleX = 1.08f * scale
+                                scaleY = 1.08f * scale
+                            }
+                            .blur(64.dp / scale),
+                        animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.SoftOut),
+                        label = "player_ambient_artwork",
+                    ) { bitmap ->
+                        if (bitmap != null) {
                             Image(
-                                bitmap = backgroundArtworkBitmap,
+                                bitmap = bitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                // Only the blurred backdrop needs an offscreen target. Scale its
-                                // radius with the target to preserve the on-screen blur and crop.
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .requiredSize(backdropWidth / blurScale, backdropHeight / blurScale)
-                                    .graphicsLayer {
-                                        scaleX = 1.04f * blurScale
-                                        scaleY = 1.04f * blurScale
-                                    }
-                                    .blur(56.dp / blurScale),
-                                alpha = 0.92f,
-                            )
-                        } else {
-                            Image(
-                                bitmap = backgroundArtworkBitmap,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        scaleX = 1.08f
-                                        scaleY = 1.08f
-                                    }
-                                    .blur(116.dp),
-                                alpha = 0.98f,
-                            )
-                            Image(
-                                bitmap = backgroundArtworkBitmap,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        scaleX = 1.03f
-                                        scaleY = 1.03f
-                                        alpha = 0.34f
-                                    }
-                                    .blur(48.dp),
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
+                } else {
+                    Box(Modifier.fillMaxSize().background(tintColor))
                 }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val shade = Brush.verticalGradient(
-                            colors = listOf(
-                                tintColor.copy(alpha = 0.38f),
-                                baseSurface.copy(alpha = 0.44f),
-                                baseSurface.copy(alpha = 0.7f),
-                                baseSurface.copy(alpha = 0.9f),
-                            ),
-                        )
-                        val glow = Brush.radialGradient(
-                            colors = listOf(gradient.first().copy(alpha = 0.18f), Color.Transparent),
-                            radius = 1200f,
-                        )
-                        onDrawBehind {
-                            val opacity = presentationProgress()
-                            drawRect(shade, alpha = opacity)
-                            drawRect(glow, alpha = opacity)
-                        }
-                    },
-            )
         }
         // The dock takes over on the next placement. Keep just the surface and
         // artwork for that handoff, without rebuilding the hidden controls.
@@ -1008,7 +959,7 @@ internal fun NowPlayingScreen(
                     .then(if (captureBackdrop) Modifier.hazeSource(playerBackdropHazeState, zIndex = 0f) else Modifier)
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 20.dp)
+                    .padding(horizontal = ElovaireSpacing.screenHorizontalPadding, vertical = if (shortColumn) 0.dp else 14.dp)
                     .graphicsLayer { alpha = if (hidePlayerContent) 0f else contentReveal() },
                 verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 6.dp else 14.dp),
             ) {
@@ -1018,7 +969,7 @@ internal fun NowPlayingScreen(
 
             val controlsScroll = if (shortPlayer) rememberScrollState() else null
             PlayerControlLayout(controlsScroll, wideControls, hidePlayerContent) {
-            val centeredInfoWidth = 0.95f
+            val centeredInfoWidth = 0.97f
             val nowPlayingTitleTopGap = ElovaireSpacing.nowPlayingTitleTopGap
             val nowPlayingTitleBottomGap = ElovaireSpacing.nowPlayingTitleBottomGap
             val transportShowsPause = remember(currentSong.id, playerUiState.transportShowsPause) {
@@ -1031,12 +982,12 @@ internal fun NowPlayingScreen(
             )
             val queueProgressTransition by animateFloatAsState(
                 targetValue = if (compactQueueLayout) 1f else 0f,
-                animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
+                animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.SoftOut),
                 label = "queue_progress_transition",
             )
             val animatedArtworkCornerRadius by animateDpAsState(
-                targetValue = if (compactQueueLayout) 8.dp else ElovaireRadii.module,
-                animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
+                targetValue = if (compactQueueLayout) ElovaireRadii.artwork else ElovaireRadii.card,
+                animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.SoftOut),
                 label = "queue_artwork_corner_radius",
             )
             fun Modifier.nowPlayingDismissGesture(): Modifier = pointerInput(transitionProgress, presentationGeneration, motionSpecs) {
@@ -1141,11 +1092,11 @@ internal fun NowPlayingScreen(
                     .fillMaxWidth()
                     .then(if (fitPlayerToHeight && !shortPlayer) Modifier.weight(1f, fill = false) else Modifier),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 6.dp else 18.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 4.dp else 12.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(34.dp),
+                            .height(if (compactLandscape) 34.dp else 44.dp),
                     ) {
                         HeaderIconButton(
                             iconResId = R.drawable.ic_lucide_chevron_down,
@@ -1158,7 +1109,7 @@ internal fun NowPlayingScreen(
                         Row(
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(horizontal = 64.dp),
+                                .padding(horizontal = 48.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1171,7 +1122,7 @@ internal fun NowPlayingScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = playingFromText,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.labelLarge,
                                 color = secondaryContentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1217,11 +1168,7 @@ internal fun NowPlayingScreen(
                                 with(density) { (playerBoundsInWindow?.height ?: playerContainerBoundsInWindow?.height ?: 0f).toDp() } * 0.42f,
                             )
                         } else heightBoundedArtworkWidth
-                        val defaultCompactArtworkWidth = if (landscape) {
-                            (expandedArtworkWidth + 10.dp) * 0.38f
-                        } else {
-                            (maxWidth * 0.38f) - 10.dp
-                        }
+                        val defaultCompactArtworkWidth = (maxWidth * 0.28f).coerceIn(72.dp, 104.dp)
                         val compactArtworkWidth = minOf(
                             availableArtworkHeight?.let { minOf(defaultCompactArtworkWidth, it) }
                                 ?: defaultCompactArtworkWidth,
@@ -1229,19 +1176,20 @@ internal fun NowPlayingScreen(
                         )
                         val animatedArtworkWidth by animateDpAsState(
                             targetValue = when {
+                                shortColumn -> (48.dp * density.fontScale.coerceAtLeast(1f)).coerceAtMost(90.dp)
                                 compactLandscape -> if (compactQueueLayout) 70.dp else 90.dp
                                 compactQueueLayout -> compactArtworkWidth
                                 else -> expandedArtworkWidth
                             },
-                            animationSpec = if (activeTabletopHinge != null) snap() else motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
+                            animationSpec = if (activeTabletopHinge != null) snap() else motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.SoftOut),
                             label = "queue_artwork_width",
                         )
                         val pausedArtworkInset by animateDpAsState(
-                            targetValue = if (playerUiState.isPlaying) 0.dp else 10.dp,
-                            animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
+                            targetValue = if (playerUiState.isPlaying || compactArtworkLayout) 0.dp else 10.dp,
+                            animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.RefinedDecelerate),
                             label = "paused_artwork_inset",
                         )
-                        val compactContentStart = (if (compactLandscape) animatedArtworkWidth else compactArtworkWidth) + 18.dp
+                        val compactContentStart = (if (compactLandscape) animatedArtworkWidth else compactArtworkWidth) + ElovaireSpacing.moduleInset
                         Column {
                             Box(
                                 modifier = Modifier
@@ -1308,7 +1256,12 @@ internal fun NowPlayingScreen(
                                                 scaleX = scale
                                                 scaleY = scale
                                                 transformOrigin = TransformOrigin(0.5f, 0.5f)
-                                            },
+                                            }
+                                        .shadow(
+                                            elevation = if (compactArtworkLayout) 4.dp else 12.dp,
+                                            shape = RoundedCornerShape(animatedArtworkCornerRadius),
+                                            clip = false,
+                                        ),
                                         cornerRadius = animatedArtworkCornerRadius,
                                         requestedSizePx = playerArtworkSizePx,
                                     )
@@ -1317,6 +1270,11 @@ internal fun NowPlayingScreen(
                                     visible = compactArtworkLayout,
                                     modifier = Modifier
                                         .align(Alignment.CenterStart)
+                                        .graphicsLayer {
+                                            // Reveal metadata only when the cover clears its leading edge.
+                                            alpha = if (compactLandscape) 1f else
+                                                ((queueProgressTransition - 0.84f) / 0.16f).coerceIn(0f, 1f)
+                                        }
                                         .padding(start = compactContentStart, end = if (compactLandscape && !compactQueueLayout) 58.dp else 2.dp)
                                         .then(if (compactLandscape && !compactQueueLayout) {
                                             Modifier.elovaireClickable {
@@ -1337,7 +1295,7 @@ internal fun NowPlayingScreen(
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1347,7 +1305,7 @@ internal fun NowPlayingScreen(
                                             ExplicitTitleText(
                                                 title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(currentSong.title, currentSong.id, language),
                                                 isExplicit = currentSong.isExplicit,
-                                                style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(NOW_PLAYING_TITLE_TEXT_SIZE_SP)),
+                                                style = if (shortColumn) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                                                 color = contentColor,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Clip,
@@ -1364,7 +1322,7 @@ internal fun NowPlayingScreen(
                                         }
                                         Text(
                                             text = localizedArtistName(currentSong.artist, LocalAppLanguage.current),
-                                            style = MaterialTheme.typography.titleLarge.copy(fontSize = elovaireScaledSp(NOW_PLAYING_ARTIST_TEXT_SIZE_SP)),
+                                            style = if (shortColumn) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                                             color = secondaryContentColor,
                                             maxLines = 1,
                                             overflow = TextOverflow.Clip,
@@ -1392,35 +1350,15 @@ internal fun NowPlayingScreen(
                             }
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = compactQueueLayout,
-                                enter = fadeIn(animationSpec = motionSpecs.fadeIn()) +
+                                enter = fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Fast, delayMillis = 80)) +
                                     expandVertically(
                                         expandFrom = Alignment.Top,
-                                        animationSpec = motionSpecs.tween(
-                                            durationMillis = MotionDuration.Standard,
-                                            easing = MotionEasing.SoftOut,
-                                        ),
-                                    ) +
-                                    slideInVertically(
-                                        animationSpec = motionSpecs.tween(
-                                            durationMillis = MotionDuration.Standard,
-                                            easing = MotionEasing.SoftOut,
-                                        ),
-                                        initialOffsetY = { it },
+                                        animationSpec = motionSpecs.tween(MotionDuration.Medium),
                                     ),
                                 exit = fadeOut(animationSpec = motionSpecs.fadeOut()) +
                                     shrinkVertically(
                                         shrinkTowards = Alignment.Top,
-                                        animationSpec = motionSpecs.tween(
-                                            durationMillis = MotionDuration.Standard,
-                                            easing = MotionEasing.SoftOut,
-                                        ),
-                                    ) +
-                                    slideOutVertically(
-                                        animationSpec = motionSpecs.tween(
-                                            durationMillis = MotionDuration.Standard,
-                                            easing = MotionEasing.SoftOut,
-                                        ),
-                                        targetOffsetY = { it },
+                                        animationSpec = motionSpecs.tween(MotionDuration.Medium),
                                     ),
                             ) {
                                 NowPlayingProgressSummary(
@@ -1483,7 +1421,7 @@ internal fun NowPlayingScreen(
                         .align(Alignment.Center)
                         .then(playerSwipePushModifier)
                         .graphicsLayer {
-                            alpha = if (compactQueueLayout) 0f else sectionReveal(if (useSharedArtworkOverlay) 0.75f else 0.30f)
+                            alpha = queueControlsAlpha * sectionReveal(if (useSharedArtworkOverlay) 0.75f else 0.30f)
                         },
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1519,7 +1457,7 @@ internal fun NowPlayingScreen(
                             val animatedSong = playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1529,7 +1467,7 @@ internal fun NowPlayingScreen(
                                     ExplicitTitleText(
                                         title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(animatedSong.title, animatedSong.id, language),
                                         isExplicit = animatedSong.isExplicit,
-                                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(NOW_PLAYING_TITLE_TEXT_SIZE_SP)),
+                                        style = MaterialTheme.typography.headlineMedium,
                                         color = contentColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Clip,
@@ -1546,7 +1484,7 @@ internal fun NowPlayingScreen(
                                 }
                                 Text(
                                     text = localizedArtistName(animatedSong.artist, LocalAppLanguage.current),
-                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = elovaireScaledSp(NOW_PLAYING_ARTIST_TEXT_SIZE_SP)),
+                                    style = MaterialTheme.typography.bodyLarge,
                                     color = secondaryContentColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1644,6 +1582,7 @@ internal fun NowPlayingScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
 
+                            if (fitPlayerToHeight) Spacer(Modifier.height(if (compactLandscape) 8.dp else 16.dp))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1652,7 +1591,7 @@ internal fun NowPlayingScreen(
                                         // Keep the normal spacing until the measured transport area cannot fit its buttons.
                                         if (!fitPlayerToHeight && !compactLandscape && !compactQueueLayout &&
                                             activeTabletopHinge == null &&
-                                            coordinates.size.height < with(density) { PlayerTransportSize.roundToPx() }
+                                            coordinates.size.height < with(density) { (PlayerTransportSize + 20.dp).roundToPx() }
                                         ) {
                                             fitControlsToHeight = true
                                         }
@@ -1686,18 +1625,19 @@ internal fun NowPlayingScreen(
                                             )
                                         } else {
                                             PlayerTransportButton(
-                                                iconResId = R.drawable.ic_elovaire_backward_filled,
+                                                iconResId = R.drawable.ic_lucide_skip_back,
                                                 contentDescription = playbackNavigation.previous,
                                                 tint = contentColor,
-                                                iconSize = 42.dp,
+                                                iconSize = 26.dp,
                                                 onClick = onSkipPrevious,
                                             )
                                         }
                                         PlayerTransportButton(
-                                            iconResId = if (transportShowsPause) R.drawable.ic_elovaire_pause_filled else R.drawable.ic_lucide_play,
+                                            iconResId = if (transportShowsPause) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play,
                                             contentDescription = if (transportShowsPause) pauseLabel(language) else playLabel(language),
                                             tint = contentColor,
-                                            iconSize = 46.dp,
+                                            iconSize = 26.dp,
+                                            primary = true,
                                             onClick = onTogglePlayback,
                                         )
                                         if (currentSong.mediaKind == AudioMediaKind.Audiobook) {
@@ -1715,10 +1655,10 @@ internal fun NowPlayingScreen(
                                             )
                                         } else {
                                             PlayerTransportButton(
-                                                iconResId = R.drawable.ic_elovaire_forward_filled,
+                                                iconResId = R.drawable.ic_lucide_skip_forward,
                                                 contentDescription = playbackNavigation.next,
                                                 tint = contentColor,
-                                                iconSize = 42.dp,
+                                                iconSize = 26.dp,
                                                 onClick = onSkipNext,
                                             )
                                         }
@@ -1734,9 +1674,9 @@ internal fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                alpha = if (compactQueueLayout) 0f else sectionReveal(0.57f)
+                                alpha = queueControlsAlpha * sectionReveal(0.57f)
                             },
-                        horizontalArrangement = Arrangement.Center,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (deferPlayerControl(
@@ -1745,37 +1685,30 @@ internal fun NowPlayingScreen(
                                 threshold = contentStart,
                             )
                         ) {
-                            // Match the icon plus both padding edges, including pixel rounding.
-                            Spacer(Modifier.padding(vertical = 10.dp).height(20.dp))
+                            // Keep the action row stable while the player opens.
+                            Spacer(Modifier.height(48.dp))
                             return@Row
                         }
                         PlayerSecondaryActionButton(
                             iconResId = R.drawable.ic_lucide_align_left,
-                            label = "",
                             contentDescription = lyricsAccessibilityCopy(language).lyrics,
-                            iconSize = 20.dp,
                             tint = contentColor,
-                            showBackground = false,
                             onClick = {
                                 showQueueSheet = false
                                 showAddToPlaylistDialog = false
                                 showLyricsSheet = true
                             },
                         )
-                        Spacer(modifier = Modifier.width(20.dp))
                         PlayerSecondaryActionButton(
                             iconResId = repeatModeIconRes(playerUiState.repeatMode),
-                            label = "",
-                            iconSize = 20.dp,
+                            contentDescription = repeatModeLabel(playerUiState.repeatMode, language),
                             tint = contentColor,
                             showBackground = playerUiState.repeatMode != PlaybackRepeatMode.Off,
                             onClick = onCycleRepeatMode,
                         )
-                        Spacer(modifier = Modifier.width(20.dp))
                         PlayerSecondaryActionButton(
                             iconResId = R.drawable.ic_lucide_plus,
-                            label = "",
-                            iconSize = 20.dp,
+                            contentDescription = uiPhrase(language, UiPhrase.AddToPlaylist),
                             tint = contentColor,
                             showBackground = showAddToPlaylistDialog,
                             onClick = {
@@ -1784,12 +1717,9 @@ internal fun NowPlayingScreen(
                                 showAddToPlaylistDialog = true
                             },
                         )
-                        Spacer(modifier = Modifier.width(20.dp))
                         PlayerSecondaryActionButton(
                             iconResId = R.drawable.ic_lucide_list_music,
-                            label = "",
                             contentDescription = queueTitle(language),
-                            iconSize = 20.dp,
                             tint = contentColor,
                             showBackground = showQueueSheet,
                             onClick = {
@@ -1837,7 +1767,7 @@ internal fun NowPlayingScreen(
             }
             }
         }
-        if (useSharedArtworkOverlay && sourceArtworkBounds != null) {
+        if (useSharedArtworkOverlay) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -1853,7 +1783,7 @@ internal fun NowPlayingScreen(
                         scaleX = bounds.width / size.width
                         scaleY = bounds.height / size.height
                         clip = true
-                        val targetCorner = if (compactQueueLayout) 8.dp else ElovaireRadii.module
+                        val targetCorner = if (compactQueueLayout) ElovaireRadii.artwork else ElovaireRadii.card
                         val corner = lerpFloat(ElovaireRadii.artworkSmall.toPx(), targetCorner.toPx(), progress)
                         shape = RoundedCornerShape(corner / scaleX)
                     }
@@ -1908,7 +1838,7 @@ internal fun NowPlayingScreen(
                     } else {
                         Modifier
                             .then(if (activeTabletopHinge != null) Modifier.widthIn(max = 600.dp) else Modifier)
-                            .fillMaxWidth().padding(horizontal = 20.dp).fillMaxWidth(0.95f)
+                            .fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
                             .align(Alignment.TopCenter)
                             .offset { IntOffset(0, (queueStartInRootPx - queueSurfaceTopInRootPx).roundToInt()) }
                     })
@@ -1943,7 +1873,7 @@ internal fun NowPlayingScreen(
                         },
                         label = "queue_vertical_scale",
                     ) { state ->
-                        if (state == EnterExitState.Visible) 1f else 0.97f
+                        if (state == EnterExitState.Visible) 1f else 0.99f
                     }
                     QueueSheet(
                         visible = showQueueSheet,
@@ -1983,21 +1913,13 @@ internal fun NowPlayingScreen(
                         onQueueItemRemoved = onQueueItemRemoved,
                         shuffleEnabled = playerUiState.shuffleEnabled,
                         onToggleShuffle = {
-                            queueStatusText = if (playerUiState.shuffleEnabled) {
-                                "Shuffle | Disabled"
-                            } else {
-                                "Shuffle | Enabled"
-                            }
+                            queueNotice = QueueNotice.Shuffle
                             queueStatusVersion += 1L
                             onToggleShuffle()
                         },
                         crossfadeEnabled = playerUiState.crossfadeEnabled,
                         onToggleCrossfade = {
-                            queueStatusText = if (playerUiState.crossfadeEnabled) {
-                                "Crossfade | Disabled"
-                            } else {
-                                "Crossfade | Enabled"
-                            }
+                            queueNotice = QueueNotice.Crossfade
                             queueStatusVersion += 1L
                             onToggleCrossfade()
                         },
@@ -2009,7 +1931,7 @@ internal fun NowPlayingScreen(
                         },
                         onAddSongToPlaylist = onAddCurrentSongToPlaylist,
                         onCreatePlaylist = onCreatePlaylist,
-                        statusText = queueStatusText,
+                        notice = queueNotice,
                         onDismiss = { showQueueSheet = false },
                         isPlaying = playerUiState.isPlaying,
                     )
@@ -2023,26 +1945,11 @@ internal fun NowPlayingScreen(
                 Modifier.fillMaxSize()
             },
             visible = showLyricsSheet,
-            enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = LinearOutSlowInEasing)) +
-                slideInVertically(
-                    animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
-                    initialOffsetY = { it / 12 },
-                ) +
-                scaleIn(
-                    animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = FastOutSlowInEasing),
-                    initialScale = 0.985f,
-                    transformOrigin = TransformOrigin(0.5f, 1f),
-                ),
-            exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick, easing = FastOutLinearInEasing)) +
-                slideOutVertically(
-                    animationSpec = motionSpecs.tween(MotionDuration.Quick, easing = FastOutSlowInEasing),
-                    targetOffsetY = { it / 18 },
-                ) +
-                scaleOut(
-                    animationSpec = motionSpecs.tween(MotionDuration.Quick, easing = FastOutLinearInEasing),
-                    targetScale = 0.992f,
-                    transformOrigin = TransformOrigin(0.5f, 1f),
-                ),
+            enter = fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Standard)) +
+                slideInVertically(animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = MotionEasing.RefinedDecelerate)) {
+                    with(density) { 10.dp.roundToPx() }
+                },
+            exit = fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Fast)),
         ) {
             lyricsStateHolder.SaveableStateProvider("lyrics_overlay") {
                 LyricsOverlay(
@@ -2155,7 +2062,7 @@ private fun NowPlayingProgressSummary(
     }
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         PlaybackProgressBar(
             progress = progress,
@@ -2192,23 +2099,31 @@ private fun NowPlayingProgressSummary(
             ) {
                 Text(
                     text = formatPlaybackPosition(playbackProgress.displayPositionMs),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = contentColor,
                 )
             }
-            SongFileInfoPill(
-                format = format,
-                quality = quality,
-                tint = contentColor,
-            )
+            Box(
+                Modifier.fillMaxWidth(0.52f)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                SongFileInfoPill(
+                    format = format,
+                    quality = quality,
+                    tint = contentColor,
+                    modifier = Modifier.background(contentColor.copy(alpha = 0.10f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Text(
                     text = formatDuration(playbackProgress.durationMs),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = secondaryContentColor.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = secondaryContentColor,
                 )
             }
         }
@@ -2216,47 +2131,42 @@ private fun NowPlayingProgressSummary(
 }
 
 @Composable
-private fun SongFileInfoPill(
+internal fun SongFileInfoPill(
     format: String,
     quality: String?,
     tint: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(ElovaireRadii.pill),
-        color = tint.copy(alpha = 0.2f),
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_audio_waveform),
-                contentDescription = null,
-                tint = tint.copy(alpha = 0.82f),
-                modifier = Modifier.size(12.dp),
-            )
+        Icon(
+            painterResource(R.drawable.ic_lucide_audio_waveform),
+            contentDescription = null,
+            tint = tint.copy(alpha = 0.64f),
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = localizedAudioFormat(format, LocalAppLanguage.current),
+            style = MaterialTheme.typography.labelSmall,
+            color = tint.copy(alpha = 0.86f),
+            maxLines = 1,
+        )
+        if (!quality.isNullOrBlank()) {
             Text(
-                text = localizedAudioFormat(format, LocalAppLanguage.current),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = elovaireScaledSp(11f),
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = tint.copy(alpha = 0.92f),
-                maxLines = 1,
-            )
-            Text(
-                text = quality ?: "--",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = elovaireScaledSp(11f),
-                    fontWeight = FontWeight.Medium,
-                ),
+                text = quality,
+                style = MaterialTheme.typography.labelSmall,
                 color = tint.copy(alpha = 0.72f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
+
+private enum class QueueNotice { Shuffle, Crossfade }
 
 @Composable
 @OptIn(ExperimentalHazeApi::class)
@@ -2285,7 +2195,7 @@ private fun QueueSheet(
     onOpenSleepTimer: () -> Unit,
     onAddSongToPlaylist: (Long, Song) -> PlaylistMutationRequest,
     onCreatePlaylist: PlaylistCreateAction,
-    statusText: String?,
+    notice: QueueNotice?,
     onDismiss: () -> Unit,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
@@ -2296,7 +2206,6 @@ private fun QueueSheet(
     val playbackDurationMs = playbackProgress.durationMs
     val listState = rememberElovaireLazyListState("now_playing_queue")
     val queueEdgeHazeState = rememberHazeState()
-    val motionSpecs = rememberMotionSpecs()
     val audiobookChapters = remember(audiobookMode, chapters, currentSong, playbackDurationMs) {
         if (!audiobookMode) {
             emptyList()
@@ -2313,12 +2222,13 @@ private fun QueueSheet(
         audiobookChapterIndexAt(audiobookChapters, progressPositionMs).coerceAtLeast(0)
     }
     var playlistTargetSong by remember(currentSong?.id, queue) { mutableStateOf<Song?>(null) }
-    val footerExpanded = statusText != null
-    val footerHeight by animateDpAsState(
-        targetValue = if (footerExpanded) 76.dp else 46.dp,
-        animationSpec = motionSpecs.contentSize(),
-        label = "queue_footer_height",
-    )
+    val status = when (notice) {
+        QueueNotice.Shuffle -> QueueStatus(randomOrderLabel(language), shuffleEnabled)
+        QueueNotice.Crossfade -> QueueStatus(settingsCopy(language).crossfadeTitle, crossfadeEnabled)
+        null -> QueueStatus(
+            if (audiobookMode) audiobookChapters.size.toString() else localizedCountLabel(queue.size, "track", language),
+        )
+    }
     var lastAutomaticScroll by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(currentIndex, queue.size, audiobookMode, activeChapterIndex) {
         val scrollKey = "$currentIndex:${queue.size}:$audiobookMode:$activeChapterIndex"
@@ -2338,11 +2248,7 @@ private fun QueueSheet(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             QueueSheetHeader(
-                countText = if (audiobookMode) {
-                    audiobookChapters.size.toString()
-                } else {
-                    localizedCountLabel(queue.size, "track", language)
-                },
+                status = status,
                 title = if (audiobookMode) audiobookCopy(language).chapters else queueTitle(language),
                 tint = tint,
                 secondaryTint = secondaryTint,
@@ -2385,9 +2291,8 @@ private fun QueueSheet(
                 visible = visible,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(footerHeight)
+                    .height(56.dp)
                     .hazeSource(backdropHazeState, zIndex = 1f),
-                statusText = statusText,
                 tint = tint,
                 language = language,
                 audiobookMode = audiobookMode,
@@ -2416,55 +2321,57 @@ private fun QueueSheet(
     )
 }
 
+private data class QueueStatus(val label: String, val enabled: Boolean? = null)
+
 @Composable
 private fun QueueSheetHeader(
-    countText: String,
+    status: QueueStatus,
     title: String,
     tint: Color,
     secondaryTint: Color,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        contentAlignment = Alignment.Center,
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Icon(painterResource(R.drawable.ic_lucide_list_music), null, Modifier.size(18.dp), tint = tint)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        ElovaireCrossfade(
+            targetState = status,
+            modifier = Modifier.weight(1.5f),
+            label = "queue_status_text",
+        ) { value ->
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_list_music),
-                    contentDescription = null,
-                    tint = tint.copy(alpha = 0.92f),
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = elovaireScaledSp(18f),
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = tint,
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = countText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = secondaryTint.copy(alpha = 0.7f),
+                    text = value.label,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = secondaryTint,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (value.enabled != null) {
+                    Icon(
+                        painterResource(if (value.enabled) R.drawable.ic_lucide_check else R.drawable.ic_lucide_x),
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = tint,
+                    )
+                }
             }
         }
     }
@@ -2474,7 +2381,6 @@ private fun QueueSheetHeader(
 private fun QueueSheetFooter(
     visible: Boolean,
     modifier: Modifier,
-    statusText: String?,
     tint: Color,
     language: AppLanguage,
     audiobookMode: Boolean,
@@ -2488,120 +2394,57 @@ private fun QueueSheetFooter(
     onToggleShuffle: () -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    Box(modifier = modifier) {
-        QueueStatus(statusText, tint, motionSpecs)
+    Box(modifier, contentAlignment = Alignment.Center) {
         androidx.compose.animation.AnimatedVisibility(
             visible = visible,
-            modifier = Modifier
-                .align(Alignment.BottomCenter),
-            enter = fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                slideInVertically(animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = MotionEasing.SoftOut)) { it / 4 },
-            exit = fadeOut(animationSpec = motionSpecs.fadeOut()) +
-                slideOutVertically(animationSpec = motionSpecs.tween(MotionDuration.Quick, easing = MotionEasing.RefinedAccelerate)) { it / 4 },
+            enter = fadeIn(animationSpec = motionSpecs.fadeIn()),
+            exit = fadeOut(animationSpec = motionSpecs.fadeOut()),
         ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!audiobookMode) {
-                PlayerSecondaryActionButton(
-                    iconResId = R.drawable.ic_lucide_send_to_back,
-                    label = "",
-                    contentDescription = crossfadeToggleAccessibilityLabel(crossfadeEnabled, LocalAppLanguage.current),
-                    iconSize = 20.dp,
-                    tint = tint,
-                    showBackground = crossfadeEnabled,
-                    onClick = onToggleCrossfade,
-                )
-                Spacer(modifier = Modifier.width(18.dp))
-            }
-            PlayerSecondaryActionButton(
-                iconResId = R.drawable.ic_lucide_sliders_vertical,
-                label = "",
-                iconSize = 20.dp,
-                tint = tint,
-                showBackground = false,
-                onClick = {
-                    onDismiss()
-                    onOpenEqualizer()
-                },
-            )
-            Spacer(modifier = Modifier.width(18.dp))
-            PlayerSecondaryActionButton(
-                iconResId = R.drawable.ic_lucide_timer,
-                label = "",
-                contentDescription = sleepTimerCopy(language).title,
-                iconSize = 20.dp,
-                tint = tint,
-                showBackground = sleepTimerActive,
-                onClick = onOpenSleepTimer,
-            )
-            if (!audiobookMode) {
-                Spacer(modifier = Modifier.width(18.dp))
-                PlayerSecondaryActionButton(
-                    iconResId = R.drawable.ic_lucide_shuffle,
-                    label = "",
-                    iconSize = 20.dp,
-                    tint = tint,
-                    showBackground = shuffleEnabled,
-                    onClick = onToggleShuffle,
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            val closeQueueInteractionSource = rememberElovaireInteractionSource()
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .elovaireActionBump(interactionSource = closeQueueInteractionSource, label = "close_queue_bump")
-                    .clip(CircleShape)
-                    .background(tint.copy(alpha = 0.2f))
-                    .clickable(interactionSource = closeQueueInteractionSource, indication = null, onClick = onDismiss),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.widthIn(max = if (audiobookMode) 216.dp else 360.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_lucide_x),
-                    contentDescription = closeQueueAccessibilityLabel(language),
-                    tint = tint.copy(alpha = 0.92f),
-                    modifier = Modifier.size(16.dp),
+                if (!audiobookMode) {
+                    PlayerSecondaryActionButton(
+                        iconResId = R.drawable.ic_lucide_send_to_back,
+                        contentDescription = crossfadeToggleAccessibilityLabel(crossfadeEnabled, language),
+                        tint = tint,
+                        showBackground = crossfadeEnabled,
+                        onClick = onToggleCrossfade,
+                    )
+                }
+                PlayerSecondaryActionButton(
+                    iconResId = R.drawable.ic_lucide_sliders_vertical,
+                    contentDescription = settingsCopy(language).equalizer,
+                    tint = tint,
+                    onClick = {
+                        onDismiss()
+                        onOpenEqualizer()
+                    },
                 )
-            }
-        }
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.QueueStatus(statusText: String?, tint: Color, motionSpecs: MotionSpecs) {
-    AnimatedContent(
-        targetState = statusText,
-        transitionSpec = {
-            fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                slideInVertically(
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.Standard,
-                        easing = MotionEasing.SoftOut,
-                    ),
-                    initialOffsetY = { it / 5 },
-                ) togetherWith
-                fadeOut(animationSpec = motionSpecs.fadeOut())
-        },
-        label = "queue_status_text",
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .padding(top = 10.dp),
-    ) { queueStatus ->
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (queueStatus != null) {
-                Text(
-                    text = queueStatus,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tint.copy(alpha = 0.92f),
-                    textAlign = TextAlign.Center,
+                PlayerSecondaryActionButton(
+                    iconResId = R.drawable.ic_lucide_timer,
+                    contentDescription = sleepTimerCopy(language).title,
+                    tint = tint,
+                    showBackground = sleepTimerActive,
+                    onClick = onOpenSleepTimer,
+                )
+                if (!audiobookMode) {
+                    PlayerSecondaryActionButton(
+                        iconResId = R.drawable.ic_lucide_shuffle,
+                        contentDescription = randomOrderLabel(language),
+                        tint = tint,
+                        showBackground = shuffleEnabled,
+                        onClick = onToggleShuffle,
+                    )
+                }
+                PlayerSecondaryActionButton(
+                    iconResId = R.drawable.ic_lucide_x,
+                    contentDescription = closeQueueAccessibilityLabel(language),
+                    tint = tint,
+                    close = true,
+                    onClick = onDismiss,
                 )
             }
         }
@@ -2662,8 +2505,7 @@ private fun AudiobookChapterList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) tint.copy(alpha = 0.1f) else Color.Transparent)
+                        .queueHighlight(active, tint)
                         .elovaireClickable(onClick = { onChapterSelected(chapter.startMs) })
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -2677,7 +2519,7 @@ private fun AudiobookChapterList(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (active && isPlaying) {
-                            PlaybackActiveArtworkOverlay(modifier = Modifier.fillMaxSize())
+                            AnimatedAudioLinesIcon(tint = tint, modifier = Modifier.size(18.dp))
                         } else {
                             Text(
                                 text = (index + 1).toString(),
@@ -2692,7 +2534,7 @@ private fun AudiobookChapterList(
                     ) {
                         Text(
                             text = chapter.title.ifBlank { (index + 1).toString() },
-                            style = MaterialTheme.typography.bodyLarge.copy(
+                            style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = if (active) tint else tint.copy(alpha = 0.84f),
@@ -2701,18 +2543,18 @@ private fun AudiobookChapterList(
                         )
                         Text(
                             text = formatPlaybackPosition(chapter.startMs),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             color = secondaryTint.copy(alpha = 0.78f),
                             maxLines = 1,
                         )
                     }
                     Text(
                         text = formatDuration((chapter.endMs - chapter.startMs).coerceAtLeast(0L)),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = secondaryTint.copy(alpha = 0.78f),
                         maxLines = 1,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.width(40.dp),
+                        modifier = Modifier.widthIn(min = 40.dp),
                     )
                 }
             }
@@ -2812,7 +2654,6 @@ private fun QueueSongList(
                         active = index == currentIndex,
                         tint = tint,
                         secondaryTint = secondaryTint,
-                        showDivider = false,
                         onClick = { onSongSelected(index) },
                         isPlaying = isPlaying,
                         onAddToPlaylist = { onAddToPlaylist(song) },
@@ -2911,15 +2752,15 @@ private fun rememberSoftEdgeBlurMask(
 }
 
 @Composable
-private fun QueueSeparator(
-    tint: Color,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .height(1.dp)
-            .background(tint.copy(alpha = 0.3f)),
+private fun Modifier.queueHighlight(active: Boolean, tint: Color): Modifier {
+    val emphasis = animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = rememberMotionSpecs().tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
+        label = "queue_selection",
     )
+    return clip(RoundedCornerShape(ElovaireRadii.card))
+        .drawBehind { drawRect(tint.copy(alpha = 0.12f * emphasis.value)) }
+        .semantics { selected = active }
 }
 
 @Composable
@@ -2967,21 +2808,17 @@ internal fun SleepTimerDialog(
                 .fillMaxWidth(),
             visible = visible,
         ) {
-            DynamicBackdropSurface(
+            FrostedSheet(
+                onDismiss = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(
-                    topStart = ElovaireRadii.dialog,
-                    topEnd = ElovaireRadii.dialog,
-                ),
-                overlayAlpha = 0.6f,
-                borderColor = null,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3000,7 +2837,7 @@ internal fun SleepTimerDialog(
                             )
                             Text(
                                 text = copy.title,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -3020,132 +2857,107 @@ internal fun SleepTimerDialog(
                             )
                         }
                     }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AnimatedContent(
-                        targetState = selectedMinutes.roundToInt(),
-                        transitionSpec = {
-                            val direction = if (targetState >= initialState) 1 else -1
-                            (
-                                fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                                    slideInVertically(
-                                        animationSpec = motionSpecs.tween(
-                                            durationMillis = MotionDuration.Standard,
-                                            easing = MotionEasing.SoftOut,
-                                        ),
-                                        initialOffsetY = { direction * it },
-                                    ) +
-                                    scaleIn(
-                                        animationSpec = motionSpecs.tween(
-                                            durationMillis = MotionDuration.Standard,
-                                            easing = MotionEasing.SoftOut,
-                                        ),
-                                        initialScale = 0.88f,
-                                    )
-                                ) togetherWith (
-                                    fadeOut(animationSpec = motionSpecs.fadeOut()) +
-                                        slideOutVertically(
-                                            animationSpec = motionSpecs.tween(
-                                                durationMillis = MotionDuration.Standard,
-                                                easing = MotionEasing.SoftOut,
-                                            ),
-                                            targetOffsetY = { -direction * it },
-                                        ) +
-                                        scaleOut(
-                                            animationSpec = motionSpecs.fadeOut(),
-                                            targetScale = 1.08f,
-                                        )
-                                    )
-                        },
-                        label = "sleep_timer_minutes_flip",
-                    ) { minutes ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedContent(
+                            targetState = selectedMinutes.roundToInt(),
+                            modifier = Modifier.alignByBaseline(),
+                            transitionSpec = {
+                                val direction = if (targetState >= initialState) 1 else -1
+                                (fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Fast)) +
+                                    slideInVertically(animationSpec = motionSpecs.tween(MotionDuration.Fast)) {
+                                        direction * it / 6
+                                    }) togetherWith fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick))
+                            },
+                            label = "sleep_timer_minutes",
+                        ) { minutes ->
+                            Text(
+                                text = minutes.toString(),
+                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         Text(
-                            text = minutes.toString(),
-                            style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(34f)),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = copy.minuteSuffix.trim(),
+                            modifier = Modifier.alignByBaseline().padding(start = 6.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = readableSecondaryTextColor(),
                         )
                     }
-                    Text(
-                        text = copy.minuteSuffix,
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = elovaireScaledSp(34f)),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SleepTimerSlider(
-                        value = selectedMinutes,
-                        onValueChange = {
-                            selectedMinutes = it
-                            pendingEndOfSong = false
-                        },
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SleepTimerSlider(
+                            value = selectedMinutes,
+                            onValueChange = {
+                                selectedMinutes = it
+                                pendingEndOfSong = false
+                            },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "10",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = readableSecondaryTextColor(),
+                            )
+                            Text(
+                                text = "30",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = readableSecondaryTextColor(),
+                            )
+                            Text(
+                                text = "60",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = readableSecondaryTextColor(),
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "10",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = readableSecondaryTextColor(),
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                                .elovaireClickable { onOptionSelected(SleepTimerOption.Off) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_lucide_timer_reset),
+                                contentDescription = playerControlAccessibilityCopy(LocalAppLanguage.current).resetTimer,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        SleepTimerAction(
+                            text = copy.endOfSong,
+                            selected = pendingEndOfSong,
+                            modifier = Modifier.weight(1f),
+                            onClick = { pendingEndOfSong = true },
                         )
-                        Text(
-                            text = "30",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = readableSecondaryTextColor(),
-                        )
-                        Text(
-                            text = "60",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = readableSecondaryTextColor(),
+                        SleepTimerAction(
+                            text = copy.confirm,
+                            selected = !pendingEndOfSong &&
+                                selectedOption.durationMs == selectedMinutes.roundToInt() * 60_000L,
+                            modifier = Modifier.weight(1f),
+                            emphasized = true,
+                            onClick = {
+                                if (pendingEndOfSong) {
+                                    onOptionSelected(SleepTimerOption.EndOfSong)
+                                } else {
+                                    SleepTimerOption.forMinutes(selectedMinutes.roundToInt())?.let(onOptionSelected)
+                                }
+                            },
                         )
                     }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                            .elovaireClickable { onOptionSelected(SleepTimerOption.Off) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_lucide_timer_reset),
-                            contentDescription = playerControlAccessibilityCopy(LocalAppLanguage.current).resetTimer,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    SleepTimerAction(
-                        text = copy.endOfSong,
-                        selected = pendingEndOfSong,
-                        modifier = Modifier.weight(1f),
-                        onClick = { pendingEndOfSong = true },
-                    )
-                    SleepTimerAction(
-                        text = copy.confirm,
-                        selected = !pendingEndOfSong &&
-                            selectedOption.durationMs == selectedMinutes.roundToInt() * 60_000L,
-                        modifier = Modifier.weight(1f),
-                        emphasized = true,
-                        onClick = {
-                            if (pendingEndOfSong) {
-                                onOptionSelected(SleepTimerOption.EndOfSong)
-                            } else {
-                                SleepTimerOption.forMinutes(selectedMinutes.roundToInt())?.let(onOptionSelected)
-                            }
-                        },
-                    )
                 }
             }
         }
     }
-}
-
 }
 
 @Composable
@@ -3187,13 +2999,13 @@ private fun SleepTimerSlider(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(44.dp)
             .testTag("sleep_timer_slider")
             .onFocusChanged { isFocused = it.isFocused }
-            .then(if (isFocused) Modifier.border(2.dp, lineColor, RoundedCornerShape(8.dp)) else Modifier)
+            .then(if (isFocused) Modifier.border(1.dp, lineColor, RoundedCornerShape(ElovaireRadii.artworkSmall)) else Modifier)
             .semantics {
                 contentDescription = copy.title
-                stateDescription = "${value.roundToInt()} ${copy.minuteSuffix}"
+                stateDescription = "${value.roundToInt()}${copy.minuteSuffix}"
                 progressBarRangeInfo = ProgressBarRangeInfo(value, 10f..60f, steps = 9)
                 setProgress { requested ->
                     if (!requested.isFinite()) return@setProgress false
@@ -3249,7 +3061,7 @@ private fun SleepTimerSlider(
                 barCount = barCount,
                 lineColor = lineColor,
                 animatedBarPosition = animatedBarPosition,
-                modifier = Modifier.fillMaxSize().align(Alignment.BottomCenter),
+                modifier = Modifier.fillMaxWidth().height(22.dp).align(Alignment.Center),
             )
         }
     }
@@ -3269,10 +3081,10 @@ private fun SleepTimerBars(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
-        val barWidth = 3.dp.toPx()
+        val barWidth = 2.dp.toPx()
         val availableWidth = (size.width - barWidth).coerceAtLeast(0f)
         val inactiveHeight = 13.dp.toPx()
-        val activeHeight = 22.dp.toPx()
+        val activeHeight = 21.dp.toPx()
         val barPosition = animatedBarPosition.value
         repeat(barCount) { index ->
             val distance = barPosition - index
@@ -3337,7 +3149,8 @@ private fun SleepTimerAction(
     }
     Box(
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = 44.dp)
+            .semantics { if (!emphasized) this.selected = selected }
             .clip(RoundedCornerShape(ElovaireRadii.pill))
             .background(backgroundColor)
             .elovaireActionBump(
@@ -3355,7 +3168,9 @@ private fun SleepTimerAction(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = if (emphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -3368,99 +3183,85 @@ private fun QueueSongRow(
     isPlaying: Boolean,
     tint: Color,
     secondaryTint: Color,
-    showDivider: Boolean,
     onClick: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onRemoveFromQueue: () -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .queueHighlight(active, tint)
+            .elovaireClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onClick,
+            )
+            .padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    if (active) tint.copy(alpha = 0.1f) else Color.Transparent,
-                )
-                .elovaireClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = onClick,
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            modifier = Modifier.size(42.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.size(44.dp),
-                contentAlignment = Alignment.Center,
+            ArtworkImage(
+                uri = song.artUri,
+                title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
+                modifier = Modifier.matchParentSize(),
+                cornerRadius = ElovaireRadii.artworkSmall,
+                placeholderIconSize = SmallArtworkPlaceholderIconSize,
+            )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = active && isPlaying,
+                modifier = Modifier.matchParentSize(),
+                enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
+                exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
             ) {
-                ArtworkImage(
-                    uri = song.artUri,
-                    title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
-                    modifier = Modifier.matchParentSize(),
-                    cornerRadius = ElovaireRadii.artworkSmall,
-                    placeholderIconSize = SmallArtworkPlaceholderIconSize,
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = active && isPlaying,
-                    enter = fadeIn(animationSpec = motionSpecs.tween(60)),
-                    exit = fadeOut(animationSpec = motionSpecs.tween(60)),
-                ) {
-                    PlaybackActiveArtworkOverlay(
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-            ) {
-                ExplicitTitleText(
-                    title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
-                    isExplicit = song.isExplicit,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (active) tint else tint.copy(alpha = 0.84f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = secondaryTint.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = secondaryTint.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.width(40.dp),
-                )
-                QueueSongOverflowMenuButton(
-                    tint = tint,
-                    onAddToPlaylist = onAddToPlaylist,
-                    onRemoveFromQueue = onRemoveFromQueue,
+                PlaybackActiveArtworkOverlay(
+                    modifier = Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(ElovaireRadii.artworkSmall)),
                 )
             }
         }
-        if (showDivider) {
-            QueueSeparator(
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            ExplicitTitleText(
+                title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current),
+                isExplicit = song.isExplicit,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = if (active) tint else tint.copy(alpha = 0.84f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = localizedArtistName(song.artist, LocalAppLanguage.current),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = secondaryTint.copy(alpha = 0.80f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatDuration(song.durationMs),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = secondaryTint.copy(alpha = 0.80f),
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(min = 40.dp),
+            )
+            QueueSongOverflowMenuButton(
                 tint = tint,
-                modifier = Modifier
-                    .fillMaxWidth(),
+                onAddToPlaylist = onAddToPlaylist,
+                onRemoveFromQueue = onRemoveFromQueue,
             )
         }
     }
@@ -3486,9 +3287,8 @@ private fun QueueSongOverflowMenuButton(
     Box {
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(48.dp)
                 .elovairePressScale(
-                    pressedScale = 0.88f,
                     animationSpec = motionSpecs.tween(
                         durationMillis = MotionDuration.Standard,
                         easing = MotionEasing.RefinedDecelerate,
@@ -3507,7 +3307,7 @@ private fun QueueSongOverflowMenuButton(
                 painter = painterResource(id = R.drawable.ic_lucide_ellipsis_vertical),
                 contentDescription = mediaOptionsAccessibilityCopy(LocalAppLanguage.current).queueSong,
                 tint = tint.copy(alpha = 0.82f),
-                modifier = Modifier.size(OverflowMenuIconSize),
+                modifier = Modifier.size(18.dp),
             )
         }
 
@@ -3519,7 +3319,7 @@ private fun QueueSongOverflowMenuButton(
                 onExitFinished = { shouldRenderMenu = false },
             ) {
                 QueueContextMenuSurface(
-                    modifier = Modifier.width(210.dp),
+                    modifier = Modifier.width(232.dp),
                 ) {
                     SongContextMenuItem(
                         iconResId = R.drawable.ic_lucide_list_plus,
@@ -3554,7 +3354,6 @@ private fun QueueContextMenuSurface(
     DynamicBackdropSurface(
         modifier = modifier,
         shape = RoundedCornerShape(ElovaireRadii.card),
-        overlayAlpha = 0.1f,
         borderColor = blurSurfaceBorderColor(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -3588,7 +3387,7 @@ private fun ColumnScope.PlayerControlLayout(
     val scroll = Modifier.fillMaxSize().verticalScroll(scrollState)
         .focusProperties { if (hidden) canFocus = false }
     if (!wide) {
-        Column(scroll, verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        Column(scroll, verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
         return
     }
     androidx.compose.ui.layout.Layout(content = { content() }, modifier = scroll) { children, constraints ->
@@ -3609,7 +3408,7 @@ private fun ColumnScope.PlayerControlLayout(
     }
 }
 
-private val PlayerTransportSize = 72.dp
+private val PlayerTransportSize = 62.dp
 
 @Composable
 private fun AudiobookTransportButton(
@@ -3624,7 +3423,7 @@ private fun AudiobookTransportButton(
             iconResId = iconResId,
             contentDescription = contentDescription,
             tint = tint,
-            iconSize = 42.dp,
+            iconSize = 26.dp,
             onClick = onClick,
         )
         Text(
@@ -3641,6 +3440,7 @@ private fun AudiobookTransportButton(
 @Composable
 private fun PlayerTransportButton(
     iconResId: Int,
+    primary: Boolean = false,
     contentDescription: String,
     tint: Color,
     iconSize: Dp,
@@ -3652,7 +3452,6 @@ private fun PlayerTransportButton(
         modifier = Modifier
             .size(PlayerTransportSize)
             .elovairePressScale(
-                pressedScale = 0.9f,
                 animationSpec = motionSpecs.tween(
                     durationMillis = MotionDuration.Standard,
                     easing = MotionEasing.RefinedDecelerate,
@@ -3661,6 +3460,7 @@ private fun PlayerTransportButton(
                 label = "${contentDescription}_transport_scale",
             )
             .clip(CircleShape)
+            .background(if (primary) tint else Color.Transparent)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -3671,33 +3471,15 @@ private fun PlayerTransportButton(
         AnimatedContent(
             targetState = iconResId,
             transitionSpec = {
-                (
-                        fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                            scaleIn(
-                                initialScale = 0.9f,
-                            animationSpec = motionSpecs.spring(
-                                dampingRatio = 0.8f,
-                                stiffness = 520f,
-                            ),
-                        )
-                    ) togetherWith
-                    (
-                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                            scaleOut(
-                                targetScale = 1.04f,
-                                animationSpec = motionSpecs.tween(
-                                    durationMillis = MotionDuration.Quick,
-                                    easing = MotionEasing.RefinedAccelerate,
-                                ),
-                            )
-                        )
+                fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Fast)) togetherWith
+                    fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick))
             },
             label = "${contentDescription}_transport_icon",
         ) { currentIcon ->
             Icon(
                 painter = painterResource(id = currentIcon),
                 contentDescription = contentDescription,
-                tint = tint,
+                tint = if (primary) MaterialTheme.colorScheme.background else tint,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -3709,9 +3491,6 @@ internal fun FavoriteButton(
     isFavorite: Boolean,
     tint: Color,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = tint.copy(alpha = 0.2f),
-    borderColor: Color = Color.Transparent,
-    frosted: Boolean = false,
     albumTitle: String? = null,
     onClick: () -> Unit,
 ) {
@@ -3723,7 +3502,7 @@ internal fun FavoriteButton(
     }
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .elovairePillActionMotion(
                 interactionSource = interactionSource,
                 label = "favorite_button_bump",
@@ -3741,33 +3520,14 @@ internal fun FavoriteButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (frosted) {
+        if (albumTitle == null) {
             Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .blur(18.dp)
-                    .background(backgroundColor.copy(alpha = 0.86f)),
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(backgroundColor),
-            )
-            if (borderColor.alpha > 0f) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .border(1.dp, borderColor, CircleShape),
-                )
-            }
+                Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { FavoriteIcon(isFavorite, tint, inline = false) }
         } else {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(backgroundColor),
-            )
+            FavoriteIcon(isFavorite, tint, inline = false)
         }
-        FavoriteIcon(isFavorite, tint, inline = false)
     }
 }
 
@@ -3784,7 +3544,7 @@ internal fun AlbumHeaderActionButton(
 
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(40.dp)
             .elovaireActionBump(
                 interactionSource = interactionSource,
                 label = "${contentDescription}_album_header_bump",
@@ -3827,22 +3587,19 @@ internal fun AlbumHeaderPlayButton(
         interactionSource = interactionSource,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(ElovaireSpacing.actionPadding),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_circle_play),
+                painter = painterResource(id = R.drawable.ic_lucide_play),
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(15.dp),
             )
             Text(
                 text = playLabel(language),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = elovaireScaledSp(16f),
-                    fontWeight = FontWeight.SemiBold,
-                ),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = tint,
             )
         }
@@ -3851,14 +3608,7 @@ internal fun AlbumHeaderPlayButton(
 
 @Composable
 internal fun inlineMediaActionSize(): Dp =
-    if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) 24.dp else 48.dp
-
-@Composable
-internal fun mediaRowTrailingWidth(compactWidth: Dp, showOverflow: Boolean = true): Dp {
-    if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) return compactWidth
-    // Reserve room for the duration, then an 8dp gap per action.
-    return 48.dp + (8.dp + inlineMediaActionSize()) * (if (showOverflow) 2 else 1)
-}
+    if (LocalRootWindowSizeClass.current.width == RootWindowWidthClass.Compact) 40.dp else 48.dp
 
 @Composable
 internal fun InlineFavoriteSongButton(
@@ -3914,7 +3664,7 @@ private fun FavoriteIcon(isFavorite: Boolean, tint: Color, inline: Boolean) {
     }
 }
 
-private val OverflowMenuIconSize = 21.6.dp
+private val OverflowMenuIconSize = 18.dp
 
 
 @Composable
@@ -4191,7 +3941,6 @@ private fun FrostedContextMenuSurface(
     DynamicBackdropSurface(
         modifier = modifier,
         shape = shape,
-        overlayAlpha = 0.7f,
         borderColor = blurSurfaceBorderColor(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -4298,8 +4047,8 @@ private fun SongContextMenuItem(
     tint: Color,
     containerColor: Color = Color.Transparent,
     cornerRadius: Dp = ElovaireRadii.card * 0.72f,
-    topPadding: Dp = 6.dp,
-    bottomPadding: Dp = 6.dp,
+    topPadding: Dp = 4.dp,
+    bottomPadding: Dp = 4.dp,
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
@@ -4324,7 +4073,7 @@ private fun SongContextMenuItem(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -4338,7 +4087,7 @@ private fun SongContextMenuItem(
             )
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 color = tint,
             )
         }
@@ -4386,7 +4135,6 @@ internal fun LyricsOverlay(
     } else {
         lyricsUiState
     }
-    var overlayEntered by remember { mutableStateOf(false) }
     val hideButtonArea = 112.dp
     val lyricsBottomBlurArea = 92.dp
     val lyricsTopSoftEdgeHeight = 20.dp
@@ -4413,41 +4161,6 @@ internal fun LyricsOverlay(
     var isEditingLyrics by lyricsEditState.first
     var lyricsDraft by lyricsEditState.second
     var observedSaveRevision by lyricsEditState.third
-    val backgroundReveal by animateFloatAsState(
-        targetValue = if (overlayEntered) 1f else 0f,
-        animationSpec = motionSpecs.tween(
-            durationMillis = MotionDuration.ScreenExpand,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "lyrics_background_reveal",
-    )
-    val headerReveal by animateFloatAsState(
-        targetValue = if (overlayEntered) 1f else 0f,
-        animationSpec = motionSpecs.tween(
-            durationMillis = MotionDuration.Standard,
-            delayMillis = 30,
-            easing = LinearOutSlowInEasing,
-        ),
-        label = "lyrics_header_reveal",
-    )
-    val dividerReveal by animateFloatAsState(
-        targetValue = if (overlayEntered) 1f else 0f,
-        animationSpec = motionSpecs.tween(
-            durationMillis = MotionDuration.Standard,
-            delayMillis = 65,
-            easing = LinearOutSlowInEasing,
-        ),
-        label = "lyrics_divider_reveal",
-    )
-    val contentReveal by animateFloatAsState(
-        targetValue = if (overlayEntered) 1f else 0f,
-        animationSpec = motionSpecs.tween(
-            durationMillis = MotionDuration.Screen,
-            delayMillis = 95,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "lyrics_content_reveal",
-    )
     val canSubmitLyricsEdit = !lyricsEditorUiState.isSaving &&
         (lyricsDraft.isNotBlank() || currentLyricsState is LyricsUiState.Ready)
     val density = LocalDensity.current
@@ -4461,21 +4174,12 @@ internal fun LyricsOverlay(
         } else null
     }
 
-    LaunchedEffect(Unit) {
-        overlayEntered = false
-        withFrameNanos { }
-        overlayEntered = true
-    }
-    val dismissLyrics: () -> Unit = {
-        overlayEntered = false
-        onHideLyrics()
-    }
     BackHandler(enabled = isActive) {
         if (isEditingLyrics) {
             isEditingLyrics = false
             onClearLyricsEditorError()
         } else {
-            dismissLyrics()
+            onHideLyrics()
         }
     }
 
@@ -4541,15 +4245,16 @@ internal fun LyricsOverlay(
                 .fillMaxSize()
                 .hazeSource(lyricsHazeState, zIndex = 2f)
                 .then(if (backdropHazeState == null) Modifier.background(surface) else Modifier)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            tintColor.copy(alpha = 0.42f + (0.48f * backgroundReveal)),
-                            tintColor.copy(alpha = 0.36f + (0.48f * backgroundReveal)),
-                            tintColor.copy(alpha = 0.48f + (0.44f * backgroundReveal)),
+                .drawWithCache {
+                    val veil = Brush.verticalGradient(
+                        listOf(
+                            tintColor.copy(alpha = 0.38f),
+                            tintColor.copy(alpha = 0.20f),
+                            tintColor.copy(alpha = 0.44f),
                         ),
-                    ),
-                ),
+                    )
+                    onDrawBehind { drawRect(veil) }
+                },
         ) {
             // Constrain the editor and Cancel to the same usable rectangle. Apply IME
             // insets before the tabletop cap so a keyboard below the hinge isn't counted twice.
@@ -4564,12 +4269,7 @@ internal fun LyricsOverlay(
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = headerReveal
-                        translationY = (1f - headerReveal) * (-18.dp.toPx())
-                    },
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -4591,32 +4291,26 @@ internal fun LyricsOverlay(
                                 (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard)) +
                                     slideInVertically(
                                         animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.RefinedDecelerate),
-                                        initialOffsetY = { -it / 3 },
+                                        initialOffsetY = { it / 8 },
                                     )) togetherWith fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick))
                             },
                             label = "lyrics_track_header",
                         ) { metadata ->
                             if (metadata != null) Column(
-                                modifier = Modifier.fillMaxWidth(0.75f),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                                 horizontalAlignment = Alignment.Start,
                             ) {
                                 Text(
                                     text = metadata.first,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = elovaireScaledSp(17f),
-                                        fontWeight = FontWeight.Medium,
-                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = contentColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = localizedArtistName(metadata.second, language),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = elovaireScaledSp(15f),
-                                        fontWeight = FontWeight.Medium,
-                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = secondaryContentColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -4639,7 +4333,6 @@ internal fun LyricsOverlay(
                             contentDescription = if (isEditingLyrics) copy.save else editLyricsAccessibilityLabel(language),
                             tint = contentColor,
                             enabled = !isEditingLyrics || canSubmitLyricsEdit,
-                            backgroundAlpha = 0f,
                             onClick = {
                                 if (isEditingLyrics) {
                                     onSaveLyrics(lyricsDraft)
@@ -4656,24 +4349,12 @@ internal fun LyricsOverlay(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
                 Box(
-                    modifier = Modifier
+                    Modifier.padding(top = 14.dp, bottom = lyricsDividerBottomGap)
                         .fillMaxWidth()
-                        .padding(bottom = lyricsDividerBottomGap)
-                        .graphicsLayer {
-                            alpha = dividerReveal
-                            translationY = (1f - dividerReveal) * (-12.dp.toPx())
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .height(1.dp)
-                            .background(contentColor.copy(alpha = 0.2f)),
-                    )
-                }
+                        .height(with(density) { 1.toDp() })
+                        .background(contentColor.copy(alpha = 0.18f)),
+                )
 
                 Box(
                     modifier = Modifier
@@ -4682,21 +4363,13 @@ internal fun LyricsOverlay(
                         .testTag("lyrics_content_viewport")
                         .onGloballyPositioned { coordinates ->
                             lyricsViewportTopPx = coordinates.boundsInRoot().top
-                        }
-                        .graphicsLayer {
-                            alpha = contentReveal
-                            translationY = (1f - contentReveal) * (-10.dp.toPx())
                         },
                 ) {
                     AnimatedContent(
                         targetState = LyricsContentState(songKey, currentLyricsState, isEditingLyrics),
                         transitionSpec = {
-                            fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard, easing = LinearOutSlowInEasing)) +
-                                slideInVertically(
-                                    animationSpec = motionSpecs.tween(MotionDuration.ScreenExpand, easing = FastOutSlowInEasing),
-                                    initialOffsetY = { -it / 16 },
-                                ) togetherWith
-                                fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick, easing = FastOutLinearInEasing))
+                            fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Standard)) togetherWith
+                                fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick))
                         },
                         contentKey = { it },
                         modifier = Modifier.fillMaxSize().clipToBounds(),
@@ -4731,7 +4404,7 @@ internal fun LyricsOverlay(
                                 ) {
                                     Text(
                                         text = copy.loadingLyrics,
-                                        style = MaterialTheme.typography.titleLarge,
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = contentColor,
                                     )
                                 }
@@ -4783,7 +4456,7 @@ internal fun LyricsOverlay(
             with(density) { lyricsDividerBottomGap.toPx() }
         val lyricsTopEdgeOffset = with(density) { lyricsTopEdgeOffsetPx.toDp() }
         ElovaireAnimatedVisibility(
-            visible = overlayEntered && !isEditingLyrics && lyricsTopEdgeOffsetPx > 0f,
+            visible = isActive && !isEditingLyrics && lyricsTopEdgeOffsetPx > 0f,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = lyricsTopEdgeOffset)
@@ -4922,49 +4595,16 @@ internal fun LyricsOverlay(
                 .zIndex(4f),
         ) {
             ElovaireAnimatedVisibility(
-                visible = overlayEntered && !isEditingLyrics,
+                visible = isActive && !isEditingLyrics,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(lyricsButtonArea)
                     .offset(y = (-42).dp)
                     .padding(horizontal = 20.dp),
-                enter = fadeIn(
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.Standard,
-                        easing = MotionEasing.FadeIn,
-                    ),
-                ) + slideInVertically(
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.ScreenExpand,
-                        easing = MotionEasing.RefinedDecelerate,
-                    ),
-                    initialOffsetY = { it / 3 },
-                ) + expandVertically(
-                    expandFrom = Alignment.Bottom,
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.ScreenExpand,
-                        easing = MotionEasing.RefinedDecelerate,
-                    ),
-                ),
-                exit = fadeOut(
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.Fast,
-                        easing = MotionEasing.FadeOut,
-                    ),
-                ) + slideOutVertically(
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.Standard,
-                        easing = MotionEasing.RefinedAccelerate,
-                    ),
-                    targetOffsetY = { it / 4 },
-                ) + shrinkVertically(
-                    shrinkTowards = Alignment.Bottom,
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.Standard,
-                        easing = MotionEasing.RefinedAccelerate,
-                    ),
-                ),
+                enter = fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Standard)) +
+                    slideInVertically(animationSpec = motionSpecs.tween(MotionDuration.Standard)) { it / 8 },
+                exit = fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Fast)),
                 label = "lyrics_transport_controls_visibility",
             ) {
                 Row(
@@ -4985,22 +4625,8 @@ internal fun LyricsOverlay(
                             AnimatedContent(
                                 targetState = isPlaying,
                                 transitionSpec = {
-                                    (
-                                        fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                                            scaleIn(
-                                                initialScale = 0.9f,
-                                                animationSpec = motionSpecs.spring(
-                                                    dampingRatio = 0.82f,
-                                                    stiffness = 560f,
-                                                ),
-                                            )
-                                        ) togetherWith (
-                                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                                            scaleOut(
-                                                targetScale = 1.04f,
-                                                animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
-                                            )
-                                        )
+                                    fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Fast)) togetherWith
+                                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick))
                                 },
                                 contentAlignment = Alignment.Center,
                                 label = "lyrics_play_pause_icon",
@@ -5027,7 +4653,7 @@ internal fun LyricsOverlay(
                             shape = CircleShape,
                             lyricsHazeState = lyricsHazeState,
                             contentColor = contentColor,
-                            onClick = dismissLyrics,
+                            onClick = onHideLyrics,
                             label = "lyrics_hide",
                         ) {
                             Icon(
@@ -5110,7 +4736,7 @@ internal fun LyricsOverlay(
                                 Text(
                                     text = uiPhrase(language, UiPhrase.Cancel),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(ElovaireSpacing.actionPadding),
                                 )
                             }
                         }
@@ -5131,32 +4757,37 @@ private fun LyricsUnavailableContent(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
+        val action = lyricsAccessibilityCopy(LocalAppLanguage.current).addLyrics
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_info),
-                contentDescription = null,
-                tint = contentColor.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = noLyricsText,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = contentColor,
                 modifier = Modifier.fillMaxWidth(0.8f),
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(30.dp))
-            LyricsEditorActionButton(
-                iconResId = R.drawable.ic_lucide_plus,
-                contentDescription = lyricsAccessibilityCopy(LocalAppLanguage.current).addLyrics,
-                tint = contentColor,
-                backgroundAlpha = 0.2f,
-                onClick = onAddLyrics,
-            )
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(contentColor.copy(alpha = 0.12f))
+                    .elovaireClickable(role = Role.Button, onClick = onAddLyrics)
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_lucide_plus), null, Modifier.size(16.dp), tint = contentColor)
+                Text(
+                    text = action,
+                    color = contentColor,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = action },
+                )
+            }
         }
     }
 }
@@ -5174,19 +4805,18 @@ internal fun LyricsSkipControl(
     val navigationCopy = remember(language) { playbackNavigationAccessibilityCopy(language) }
     Box(
         modifier = Modifier
-            .width(160.dp)
+            .width(144.dp)
             .height(44.dp),
     ) {
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxSize(),
             shape = shape,
-            overlayAlpha = 0f,
             hazeState = lyricsHazeState,
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 shape = shape,
-                color = contentColor.copy(alpha = 0.18f),
+                color = contentColor.copy(alpha = 0.08f),
                 contentColor = contentColor,
             ) {
                 Row(
@@ -5197,7 +4827,7 @@ internal fun LyricsSkipControl(
                     Surface(
                         onClick = onSkipPrevious,
                         modifier = Modifier
-                            .width(80.dp)
+                            .weight(1f)
                             .fillMaxHeight()
                             .elovaireActionBump(
                                 interactionSource = previousInteractionSource,
@@ -5213,7 +4843,7 @@ internal fun LyricsSkipControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_elovaire_backward_filled),
+                                painter = painterResource(id = R.drawable.ic_lucide_skip_back),
                                 contentDescription = navigationCopy.previous,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -5223,7 +4853,7 @@ internal fun LyricsSkipControl(
                     Surface(
                         onClick = onSkipNext,
                         modifier = Modifier
-                            .width(80.dp)
+                            .weight(1f)
                             .fillMaxHeight()
                             .elovaireActionBump(
                                 interactionSource = nextInteractionSource,
@@ -5239,7 +4869,7 @@ internal fun LyricsSkipControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_elovaire_forward_filled),
+                                painter = painterResource(id = R.drawable.ic_lucide_skip_forward),
                                 contentDescription = navigationCopy.next,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -5249,7 +4879,7 @@ internal fun LyricsSkipControl(
             }
             Box(
                 modifier = Modifier.align(Alignment.Center)
-                    .width(2.dp).height(20.dp)
+                    .width(1.dp).height(16.dp)
                     .background(contentColor.copy(alpha = 0.3f)),
             )
         }
@@ -5274,7 +4904,6 @@ internal fun LyricsControlButton(
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxSize(),
             shape = shape,
-            overlayAlpha = 0f,
             hazeState = lyricsHazeState,
         ) {
             Surface(
@@ -5287,7 +4916,7 @@ internal fun LyricsControlButton(
                         label = label,
                     ),
                 shape = shape,
-                color = contentColor.copy(alpha = 0.18f),
+                color = contentColor.copy(alpha = 0.08f),
                 contentColor = contentColor,
             ) {
                 Box(
@@ -5348,7 +4977,6 @@ private fun LyricsEditorActionButton(
     contentDescription: String,
     tint: Color,
     enabled: Boolean = true,
-    backgroundAlpha: Float = 0f,
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
@@ -5361,13 +4989,6 @@ private fun LyricsEditorActionButton(
                 label = "lyrics_editor_action_bump",
             )
             .clip(CircleShape)
-            .background(
-                if (backgroundAlpha > 0f) {
-                    tint.copy(alpha = if (enabled) backgroundAlpha else backgroundAlpha * 0.4f)
-                } else {
-                    Color.Transparent
-                },
-            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -5401,29 +5022,31 @@ private fun LyricsTextEditor(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            textStyle = MaterialTheme.typography.titleLarge.copy(
+            textStyle = MaterialTheme.typography.titleMedium.copy(
                 color = contentColor,
                 fontWeight = FontWeight.Medium,
-                lineHeight = elovaireScaledSp(30f),
+                lineHeight = elovaireScaledSp(26f),
             ),
             cursorBrush = SolidColor(contentColor),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .focusRequester(focusRequester)
+                .background(contentColor.copy(alpha = 0.07f), RoundedCornerShape(ElovaireRadii.input))
+                .padding(horizontal = 14.dp, vertical = 12.dp)
                 .ensureSingleItemRubberBand(scrollState)
                 .verticalScroll(scrollState, overscrollEffect = null),
         )
         if (!errorMessage.isNullOrBlank()) {
             Text(
                 text = errorMessage,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = contentColor.copy(alpha = 0.7f),
             )
         }
@@ -5528,17 +5151,17 @@ private fun LyricsReadyContent(
         ) { index, line ->
             val isActive = payload.isSynced && index == activeLyricLineIndex
             val lineAlpha = animateFloatAsState(
-                targetValue = if (isActive) 1f else 0.7f,
+                targetValue = when {
+                    !payload.isSynced -> 0.92f
+                    isActive -> 1f
+                    else -> 0.60f
+                },
                 animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.RefinedDecelerate),
                 label = "lyrics_line_alpha_$index",
             )
             Text(
                 text = line.text,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = elovaireScaledSp(if (isActive) 26f else 22f),
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = elovaireScaledSp(if (isActive) 34f else 29f),
-                ),
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium),
                 color = contentColor,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                 softWrap = true,
@@ -5588,78 +5211,42 @@ private fun deferPlayerControl(
 @Composable
 private fun PlayerSecondaryActionButton(
     iconResId: Int,
-    label: String,
-    contentDescription: String = label,
-    iconSize: Dp = 18.dp,
+    contentDescription: String,
     tint: Color,
-    showBackground: Boolean,
+    showBackground: Boolean? = null,
+    close: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val interactionSource = rememberElovaireInteractionSource()
-    var transientHighlight by remember { mutableStateOf(false) }
-    val motionRuntime = LocalMotionRuntime.current
-    val motionSpecs = rememberMotionSpecs()
-    val backgroundAlpha by animateFloatAsState(
-        targetValue = if (showBackground || transientHighlight) 0.2f else 0f,
-        animationSpec = motionSpecs.tween(MotionDuration.Standard),
-        label = "${label}_button_alpha",
-    )
-    val buttonScale by animateFloatAsState(
-        targetValue = when {
-            showBackground -> 1f
-            else -> 0.96f
-        },
-        animationSpec = motionSpecs.spring(
-            dampingRatio = 0.72f,
-            stiffness = 340f,
-        ),
-        label = "${label}_button_scale",
+    val interaction = rememberElovaireInteractionSource()
+    val motion = rememberMotionSpecs()
+    val highlight = animateFloatAsState(
+        targetValue = if (showBackground == true) 1f else 0f,
+        animationSpec = motion.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
+        label = "player_action_highlight",
     )
     Box(
-        modifier = Modifier
-            .scale(buttonScale)
-            .elovaireActionBump(
-                interactionSource = interactionSource,
-                label = "${label}_player_secondary_bump",
-            )
-            .clip(RoundedCornerShape(ElovaireRadii.pill))
-            .background(tint.copy(alpha = backgroundAlpha))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    if (!showBackground) {
-                        transientHighlight = true
-                    }
-                    onClick()
-                },
-            ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (label.isBlank()) 0.dp else 10.dp),
-        ) {
-            Icon(
-                painter = painterResource(id = iconResId),
-                contentDescription = contentDescription.ifBlank { null },
-                tint = tint.copy(alpha = 0.92f),
-                modifier = Modifier.size(iconSize),
-            )
-            if (label.isNotBlank()) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = tint.copy(alpha = 0.88f),
+        modifier = Modifier.size(48.dp)
+            .elovairePressScale(interactionSource = interaction, label = "player_action_press",
+                animationSpec = motion.pressDown())
+            .drawBehind {
+                drawCircle(
+                    color = tint.copy(alpha = if (close) 0.13f else 0.16f * highlight.value),
+                    radius = 18.dp.toPx(),
                 )
+                if (highlight.value > 0f) {
+                    drawCircle(tint, 1.5.dp.toPx() * highlight.value, Offset(center.x, center.y + 21.dp.toPx()))
+                }
             }
-        }
-    }
-    LaunchedEffect(transientHighlight) {
-        if (transientHighlight) {
-            delay(motionRuntime.duration(220L))
-            transientHighlight = false
-        }
+            .semantics { if (showBackground != null) selected = showBackground }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(iconResId),
+            contentDescription = contentDescription,
+            tint = tint.copy(alpha = 0.94f),
+            modifier = Modifier.size(if (close) 17.dp else 20.dp),
+        )
     }
 }
 
@@ -5684,6 +5271,12 @@ internal fun PlaybackProgressBar(
     val latestOnScrubFinished by rememberUpdatedState(onScrubFinished)
     val sliderWidth = remember { mutableIntStateOf(0) }
     var isFocused by remember { mutableStateOf(false) }
+    val motion = rememberMotionSpecs()
+    val scrubEmphasis = animateFloatAsState(
+        targetValue = if (isInteracting || isFocused) 1f else 0f,
+        animationSpec = if (isInteracting) motion.pressDown() else motion.chromeRelease(),
+        label = "playback_track_emphasis",
+    )
     val clampedProgress = progress.coerceIn(0f, 1f)
     fun seekToFraction(requested: Float): Boolean {
         if (durationMs <= 0L || !requested.isFinite()) return false
@@ -5705,7 +5298,7 @@ internal fun PlaybackProgressBar(
                 .onSizeChanged { sliderWidth.intValue = it.width }
                 .testTag("playback_progress_slider")
                 .onFocusChanged { isFocused = it.isFocused }
-                .then(if (isFocused) Modifier.border(2.dp, contentColor, RoundedCornerShape(8.dp)) else Modifier)
+                .then(if (isFocused) Modifier.border(1.dp, contentColor, RoundedCornerShape(ElovaireRadii.artwork)) else Modifier)
                 .semantics {
                     contentDescription = songTitle
                     progressBarRangeInfo = ProgressBarRangeInfo(clampedProgress, 0f..1f)
@@ -5733,7 +5326,7 @@ internal fun PlaybackProgressBar(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(32.dp)
+                    .height(38.dp)
                     .align(Alignment.CenterStart)
                     .pointerInput(sliderWidth.intValue) {
                         awaitEachGesture {
@@ -5767,7 +5360,7 @@ internal fun PlaybackProgressBar(
                         }
                     },
             ) {
-                drawPlaybackProgress(durationMs, chapters, contentColor, clampedProgress, segmentGapPx)
+                drawPlaybackProgress(durationMs, chapters, contentColor, clampedProgress, segmentGapPx, scrubEmphasis.value)
             }
             ChapterScrubPopup(progress, isInteracting, chapterPopupNumber, contentColor) { sliderWidth.intValue }
         }
@@ -5801,14 +5394,14 @@ private fun BoxScope.ChapterScrubPopup(
             },
         enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
             scaleIn(
-                animationSpec = motionSpecs.spring(dampingRatio = 0.72f, stiffness = 480f),
-                initialScale = 0.62f,
+                animationSpec = motionSpecs.spring(dampingRatio = 1f, stiffness = 480f),
+                initialScale = 0.96f,
                 transformOrigin = TransformOrigin(0.5f, 1f),
             ),
         exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
             scaleOut(
                 animationSpec = motionSpecs.tween(MotionDuration.Quick),
-                targetScale = 0.86f,
+                targetScale = 0.98f,
                 transformOrigin = TransformOrigin(0.5f, 1f),
             ),
     ) {
@@ -5820,14 +5413,14 @@ private fun BoxScope.ChapterScrubPopup(
                         chapterPillWidthPx = coordinates.size.width
                     }
                 },
-            shape = RoundedCornerShape(ElovaireRadii.pill),
-            overlayAlpha = 0f,
+            shape = RoundedCornerShape(ElovaireRadii.button),
+            borderColor = blurSurfaceBorderColor(),
             hazeState = LocalPlayerHazeState.current,
         ) {
             Surface(
                 modifier = Modifier,
-                shape = RoundedCornerShape(ElovaireRadii.pill),
-                color = contentColor.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(ElovaireRadii.button),
+                color = Color.Transparent,
                 contentColor = contentColor,
             ) {
                 Row(
@@ -5851,12 +5444,12 @@ private fun BoxScope.ChapterScrubPopup(
                             (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
                                 slideInVertically(
                                     animationSpec = motionSpecs.tween(MotionDuration.Quick),
-                                    initialOffsetY = { direction * it / 2 },
+                                    initialOffsetY = { direction * it / 6 },
                                 )) togetherWith (
                                 fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick)) +
                                     slideOutVertically(
                                         animationSpec = motionSpecs.tween(MotionDuration.Quick),
-                                        targetOffsetY = { -direction * it / 2 },
+                                        targetOffsetY = { -direction * it / 6 },
                                     )
                                 )
                         },
@@ -5884,8 +5477,9 @@ private fun DrawScope.drawPlaybackProgress(
     contentColor: Color,
     progress: Float,
     segmentGapPx: Float,
+    emphasis: Float,
 ) {
-    val barHeight = 6.dp.toPx()
+    val barHeight = (if (chapters.isEmpty()) 5.dp else 6.dp).toPx() + 4.dp.toPx() * emphasis
     val top = (size.height - barHeight) / 2f
     val cornerRadius = CornerRadius(barHeight / 2f)
     if (durationMs > 0L && chapters.isNotEmpty()) {
@@ -5905,7 +5499,7 @@ private fun DrawScope.drawPlaybackProgress(
             val segmentWidth = segmentRight - segmentLeft
             if (segmentWidth <= 0f) return@forEachIndexed
             drawRoundRect(
-                color = contentColor.copy(alpha = 0.1f),
+                color = contentColor.copy(alpha = 0.22f),
                 topLeft = Offset(segmentLeft, top),
                 size = Size(segmentWidth, barHeight),
                 cornerRadius = cornerRadius,
@@ -5923,17 +5517,25 @@ private fun DrawScope.drawPlaybackProgress(
         }
     } else {
         drawRoundRect(
-            color = contentColor.copy(alpha = 0.1f),
+            color = contentColor.copy(alpha = 0.22f),
             topLeft = Offset(0f, top),
             size = Size(size.width, barHeight),
             cornerRadius = cornerRadius,
         )
+        val position = size.width * progress
         drawRoundRect(
             color = contentColor,
             topLeft = Offset(0f, top),
-            size = Size(size.width * progress, barHeight),
+            size = Size(position, barHeight),
             cornerRadius = cornerRadius,
         )
+        if (durationMs > 0L && emphasis > 0f) {
+            drawCircle(
+                color = contentColor,
+                radius = (barHeight / 2f) + 2.dp.toPx() * emphasis,
+                center = Offset(position, center.y),
+            )
+        }
     }
 }
 
@@ -5949,8 +5551,8 @@ internal fun VolumeControlBar(
     val animatedVolume by animateFloatAsState(
         targetValue = volume.coerceIn(0f, 1f),
         animationSpec = motionSpecs.spring(
-            dampingRatio = 0.8f,
-            stiffness = 360f,
+            dampingRatio = 1f,
+            stiffness = 480f,
         ),
         label = "player_volume_slider",
     )
@@ -5974,7 +5576,7 @@ internal fun VolumeControlBar(
         Icon(
             painter = painterResource(id = R.drawable.ic_lucide_volume_x),
             contentDescription = null,
-            tint = contentColor.copy(alpha = 0.5f),
+            tint = contentColor.copy(alpha = 0.72f),
             modifier = Modifier.size(14.dp),
         )
         Box(
@@ -5983,7 +5585,7 @@ internal fun VolumeControlBar(
                 .height(32.dp)
                 .testTag("player_volume_control")
                 .onFocusChanged { isFocused = it.isFocused }
-                .then(if (isFocused) Modifier.border(2.dp, contentColor, RoundedCornerShape(8.dp)) else Modifier)
+                .then(if (isFocused) Modifier.border(1.dp, contentColor, RoundedCornerShape(ElovaireRadii.artwork)) else Modifier)
                 .semantics {
                     contentDescription = "${accessibilityCopy.mutedVolume} – ${accessibilityCopy.maximumVolume}"
                     progressBarRangeInfo = ProgressBarRangeInfo(volume.coerceIn(0f, 1f), 0f..1f)
@@ -6032,7 +5634,7 @@ internal fun VolumeControlBar(
         Icon(
             painter = painterResource(id = R.drawable.ic_lucide_volume_2),
             contentDescription = null,
-            tint = contentColor.copy(alpha = 0.5f),
+            tint = contentColor.copy(alpha = 0.72f),
             modifier = Modifier.size(14.dp),
         )
     }
@@ -6043,16 +5645,16 @@ private fun BoxScope.VolumeTrack(displayedVolume: Float, contentColor: Color) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(5.dp)
             .clip(RoundedCornerShape(ElovaireRadii.pill))
-            .background(contentColor.copy(alpha = 0.1f))
+            .background(contentColor.copy(alpha = 0.22f))
             .align(Alignment.CenterStart),
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth(displayedVolume)
-            .height(6.dp)
+            .height(5.dp)
             .clip(RoundedCornerShape(ElovaireRadii.pill))
             .background(contentColor)
             .align(Alignment.CenterStart),
@@ -6074,7 +5676,7 @@ private fun volumeFraction(x: Float, width: Float, isRtl: Boolean): Float {
 
 private fun repeatModeIconRes(repeatMode: PlaybackRepeatMode): Int {
     return when (repeatMode) {
-        PlaybackRepeatMode.Off -> R.drawable.ic_lucide_arrow_line_down
+        PlaybackRepeatMode.Off -> R.drawable.ic_lucide_repeat
         PlaybackRepeatMode.One -> R.drawable.ic_lucide_repeat_1
         PlaybackRepeatMode.All -> R.drawable.ic_lucide_repeat
     }

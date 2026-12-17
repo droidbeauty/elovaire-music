@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -42,6 +43,7 @@ import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -448,6 +450,9 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
         rule.onNodeWithTag("network_source_server").performTextInput("192.168.1.20")
         rule.onNodeWithTag("network_source_continue").assertIsNotEnabled()
+        val list = rule.onNodeWithTag("network_source_editor_list").getUnclippedBoundsInRoot()
+        val action = rule.onNodeWithTag("network_source_continue").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("The continue action must not cover the scrolling fields", list.bottom <= action.top)
         rule.onNodeWithTag("network_source_editor_list").performScrollToNode(hasTestTag("network_source_path"))
         rule.onNodeWithTag("network_source_path").performTextInput("Music")
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()

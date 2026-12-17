@@ -54,8 +54,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class WidgetDesign { Compact, Classic, Cover, Studio, Controls }
 
-private val Panel = Color(0xFF181818)
-private val Muted = Color(0xFFB4B4BB)
+private val Panel = Color(0xFF19191B)
+private val Muted = Color(0xFFB5B6BE)
 private val White = Color.White
 
 internal object WidgetRenderUpdates {
@@ -133,7 +133,7 @@ internal fun WidgetContent(design: WidgetDesign, state: WidgetPlaybackSnapshot?,
     val playing = state?.transportShowsPause == true
     val inset = if (design == WidgetDesign.Compact || design == WidgetDesign.Controls) 8.dp else 12.dp
     val background = if (design == WidgetDesign.Controls) R.drawable.widget_panel_background else R.drawable.widget_loading_background
-    val root = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ImageProvider(background)).padding(inset)
+    val root = GlanceModifier.fillMaxSize().cornerRadius(10.dp).background(ImageProvider(background)).padding(inset)
     when (design) {
         WidgetDesign.Compact -> Row(root, verticalAlignment = Alignment.CenterVertically) {
             Artwork(artwork, 48, GlanceModifier.clickable(open).semantics { contentDescription = title })
@@ -214,9 +214,9 @@ private fun Artwork(bitmap: Bitmap?, size: Int, modifier: GlanceModifier) {
 
 @Composable
 private fun ArtworkFill(bitmap: Bitmap?) {
-    Box(GlanceModifier.fillMaxSize().cornerRadius(14.dp).background(Panel), contentAlignment = Alignment.Center) {
+    Box(GlanceModifier.fillMaxSize().cornerRadius(6.dp).background(Panel), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
-            Image(ImageProvider(bitmap), null, GlanceModifier.fillMaxSize().cornerRadius(14.dp), contentScale = androidx.glance.layout.ContentScale.Crop)
+            Image(ImageProvider(bitmap), null, GlanceModifier.fillMaxSize().cornerRadius(6.dp), contentScale = androidx.glance.layout.ContentScale.Crop)
         } else {
             Image(ImageProvider(R.drawable.ic_lucide_disc_3), null, GlanceModifier.size(30.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(Muted)))
         }
@@ -228,7 +228,7 @@ private fun TransportButton(playing: Boolean, copy: WidgetCopy, prominent: Boole
     val label = if (playing) copy.pause else copy.play
     Box(GlanceModifier.size(size.dp).cornerRadius((size / 2).dp).background(ImageProvider(if (prominent) R.drawable.widget_play_background else R.drawable.widget_panel_background))
         .clickable(widgetPlaybackAction(WidgetPlaybackAction.TogglePlayback)).semantics { contentDescription = label; testTag = "widget-playback" }, contentAlignment = Alignment.Center) {
-        Image(ImageProvider(if (playing) R.drawable.ic_elovaire_pause_filled else R.drawable.ic_lucide_play), null, GlanceModifier.size(22.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(White)))
+        Image(ImageProvider(if (playing) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play), null, GlanceModifier.size(22.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(White)))
     }
 }
 
@@ -237,6 +237,6 @@ private fun SkipButton(next: Boolean, copy: WidgetCopy, size: Int) {
     val action = if (next) WidgetPlaybackAction.SkipNext else WidgetPlaybackAction.SkipPrevious
     val label = if (next) copy.next else copy.previous
     Box(GlanceModifier.size(size.dp).clickable(widgetPlaybackAction(action)).semantics { contentDescription = label; testTag = if (next) "widget-next" else "widget-previous" }, contentAlignment = Alignment.Center) {
-        Image(ImageProvider(if (next) R.drawable.ic_elovaire_forward_filled else R.drawable.ic_elovaire_backward_filled), null, GlanceModifier.size(20.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(White)))
+        Image(ImageProvider(if (next) R.drawable.ic_lucide_skip_forward else R.drawable.ic_lucide_skip_back), null, GlanceModifier.size(20.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(White)))
     }
 }

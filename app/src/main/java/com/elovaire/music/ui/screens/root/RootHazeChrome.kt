@@ -1,5 +1,19 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
+import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.material3.MaterialTheme
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +53,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.InkText
@@ -98,11 +111,8 @@ internal fun bottomNavigationOccupiedHeight(): Dp =
     navigationBarInsetDp() + ElovaireSpacing.bottomNavigationBodyHeight
 
 @Composable
-private fun blurSurfaceOverlayColor(): Color = androidx.compose.material3.MaterialTheme.colorScheme.surface
-
-@Composable
 internal fun blurSurfaceBorderColor(): Color {
-    return if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+    return if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
         Color.White.copy(alpha = 0.12f)
     } else {
         InkText.copy(alpha = 0.08f)
@@ -159,12 +169,58 @@ private fun TrackScrollPosition(
     }
 }
 
+@Composable
+internal fun FrostedSheet(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
+    var displacement by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val settled = animateFloatAsState(
+        targetValue = if (dragging) displacement else 0f,
+        animationSpec = if (dragging) androidx.compose.animation.core.snap() else rememberMotionSpecs().chromeRelease(),
+        label = "sheet_return",
+    )
+    DynamicBackdropSurface(
+        modifier = modifier.graphicsLayer { translationY = settled.value },
+        shape = RoundedCornerShape(topStart = ElovaireRadii.dialog, topEnd = ElovaireRadii.dialog),
+        hazeState = hazeState,
+    ) {
+        content()
+        // Only the grip owns this gesture. Lists and text selection keep their own drags.
+        Box(
+            modifier = Modifier.align(Alignment.TopCenter)
+                .size(width = 112.dp, height = 24.dp)
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { delta ->
+                        displacement = (displacement + delta).coerceIn(0f, threshold * 2f)
+                    },
+                    onDragStarted = { displacement = settled.value; dragging = true },
+                    onDragStopped = {
+                        if (displacement >= threshold) onDismiss()
+                        dragging = false
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(34.dp, 3.dp).background(
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f),
+                RoundedCornerShape(ElovaireRadii.pill),
+            ))
+        }
+    }
+}
+
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun DynamicBackdropSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(0.dp),
-    overlayAlpha: Float = 0.7f,
+    overlayAlpha: Float = FrostOpacity,
     flatOverlay: Boolean = false,
     borderColor: Color? = null,
     showTopEdgeLine: Boolean = false,
@@ -173,7 +229,8 @@ internal fun DynamicBackdropSurface(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val effectiveHazeState = hazeState ?: LocalPlayerHazeState.current ?: LocalChromeHazeState.current
-    val overlayColor = blurSurfaceOverlayColor()
+    val baseColor = MaterialTheme.colorScheme.background
+    val overlayColor = if (showTopEdgeLine || showBottomEdgeLine) baseColor else MaterialTheme.colorScheme.surface
 
     Box(
         modifier = modifier.clip(shape),
@@ -190,14 +247,16 @@ internal fun DynamicBackdropSurface(
                     .hazeBlur(
                         input = HazeInput.Sources(effectiveHazeState),
                         style = HazeBlurStyle {
-                            blurRadius(30.dp)
-                            backgroundColor(overlayColor.copy(alpha = overlayAlpha))
-                            colorEffects(listOf(HazeColorEffect.tint(overlayColor.copy(alpha = overlayAlpha))))
-                            noiseFactor(0.015f)
+                            blurRadius(22.dp)
+                            backgroundColor(baseColor)
+                            noiseFactor(0f)
                         },
-                        performanceMode = HazePerformanceMode.Quality,
+                        performanceMode = HazePerformanceMode.Balanced,
                     ),
             )
+        } else if (overlayAlpha > 0f) {
+            // Without a source, never expose sharp scrolling text behind the foreground.
+            Box(Modifier.matchParentSize().background(baseColor))
         }
         Box(
             modifier = Modifier
@@ -208,7 +267,7 @@ internal fun DynamicBackdropSurface(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .border(1.dp, borderColor, shape),
+                    .border(Dp.Hairline, borderColor, shape),
             )
         }
         if (showTopEdgeLine) {
@@ -216,7 +275,7 @@ internal fun DynamicBackdropSurface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(with(LocalDensity.current) { 1.toDp() })
                     .background(blurSurfaceBorderColor()),
             )
         }
@@ -225,7 +284,7 @@ internal fun DynamicBackdropSurface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(with(LocalDensity.current) { 1.toDp() })
                     .background(blurSurfaceBorderColor()),
             )
         }
@@ -246,7 +305,7 @@ internal fun ProgressiveChromeBackdrop(
     DynamicBackdropSurface(
         modifier = modifier,
         flatOverlay = flatOverlay,
-        overlayAlpha = overlayAlpha ?: 0.7f,
+        overlayAlpha = overlayAlpha ?: FrostOpacity,
         showTopEdgeLine = edge == ProgressiveChromeEdge.Bottom && showEdgeLine,
         showBottomEdgeLine = edge == ProgressiveChromeEdge.Top && showEdgeLine,
         hazeState = hazeState,

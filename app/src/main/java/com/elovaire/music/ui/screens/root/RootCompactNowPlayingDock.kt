@@ -1,4 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import androidx.compose.ui.unit.Dp
+import elovaire.music.droidbeauty.app.ui.components.FrostedArtwork
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.pauseLabel
 import elovaire.music.droidbeauty.app.ui.i18n.playLabel
@@ -6,7 +8,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -51,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -59,7 +59,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -67,7 +66,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -81,8 +79,6 @@ import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
-import elovaire.music.droidbeauty.app.ui.components.ArtworkPaletteShadow
 import elovaire.music.droidbeauty.app.ui.interaction.CompactBarGestureActions
 import elovaire.music.droidbeauty.app.ui.interaction.compactBarGestures
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePressScale
@@ -94,7 +90,6 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -185,62 +180,32 @@ private fun StandaloneNowPlayingDock(
     }
     val motionTransitions = rememberMotionTransitions()
     val artwork = rememberArtworkBitmap(song.artUri, size = 256)
-    val gradient = rememberArtworkGradient(song.artUri).value
-    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val baseTint = if (darkTheme) Color(0xFF141414).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
-    val albumTint = gradient.first().copy(alpha = 0.5f)
-    val fallbackSurface = albumTint.compositeOver(baseTint).compositeOver(MaterialTheme.colorScheme.background)
-    ForceDarkColorScheme {
-        ElovaireAnimatedVisibility(
-            visible = visible,
-            modifier = modifier,
-            enter = motionTransitions.compactBarEnter(suppressEnterAnimation),
-            exit = motionTransitions.compactBarExit(),
-            label = "CompactNowPlayingDockVisibility",
+    ElovaireAnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = motionTransitions.compactBarEnter(suppressEnterAnimation),
+        exit = motionTransitions.compactBarExit(),
+        label = "CompactNowPlayingDockVisibility",
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(ElovaireRadii.card))
+                .border(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(ElovaireRadii.card)),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(ElovaireRadii.card))
-                    .background(baseTint)
-                    .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.05f else 0.04f),
-                        shape = RoundedCornerShape(ElovaireRadii.card),
-                    ),
-            ) {
-                val artworkBitmap = artwork.value
-                if (artworkBitmap != null) {
-                    Image(
-                        bitmap = artworkBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
-                            .blur(48.dp),
-                        alpha = 1f,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .background(albumTint),
-                )
-                NowPlayingBar(
-                    song = song,
-                    artwork = artworkBitmap,
-                    fallbackSurface = fallbackSurface.takeIf { artworkBitmap == null },
-                    isPlaying = isPlaying,
-                    progressState = rememberDockProgress(viewModel, song.id),
-                    visible = visible,
-                    onOpenPlayer = onOpenPlayer,
-                    onTogglePlayback = onTogglePlayback,
-                    onSkipPrevious = onSkipPrevious,
-                    onSkipNext = onSkipNext,
-                )
-            }
+            val artworkBitmap = artwork.value
+            FrostedArtwork(artworkBitmap)
+            NowPlayingBar(
+                song = song,
+                artwork = artworkBitmap,
+                isPlaying = isPlaying,
+                progressState = rememberDockProgress(viewModel, song.id),
+                visible = visible,
+                onOpenPlayer = onOpenPlayer,
+                onTogglePlayback = onTogglePlayback,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+            )
         }
     }
 }
@@ -263,253 +228,211 @@ private fun CompactNowPlayingBar(
     val motionSpecs = rememberMotionSpecs()
     val songTitle = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current)
     val artwork = rememberArtworkBitmap(song.artUri, size = 192)
-    val barGradient = rememberArtworkGradient(song.artUri).value
-    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val baseTint = if (darkTheme) Color(0xFF141414).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
-    val albumTint = barGradient.first().copy(alpha = 0.5f)
-    val controlBaseTint = if (darkTheme) {
-        barGradient.last().copy(alpha = 0.28f).compositeOver(Color.Black.copy(alpha = 0.16f))
-    } else {
-        barGradient.last().copy(alpha = 0.22f).compositeOver(Color.White.copy(alpha = 0.16f))
-    }
-    val controlIconTint by animateColorAsState(
-        targetValue = if (artwork.value == null) {
-            dockFallbackContentColor(albumTint.compositeOver(baseTint).compositeOver(MaterialTheme.colorScheme.background))
-        } else if (controlBaseTint.luminance() > 0.42f) InkText else Color.White,
-        animationSpec = motionSpecs.tween(durationMillis = MotionDuration.Fast),
-        label = "MiniPlayerButtonIconTint",
-    )
+    val controlIconTint = MaterialTheme.colorScheme.onSurface
     val contentColor = controlIconTint
-    val secondaryContentColor = controlIconTint.copy(alpha = 0.72f)
+    val secondaryContentColor = controlIconTint.copy(alpha = 0.84f)
     val interactionSource = rememberElovaireInteractionSource()
 
-    ForceDarkColorScheme {
-        ElovaireAnimatedVisibility(
-            visible = visible,
-            modifier = modifier,
-            enter = motionTransitions.compactBarEnter(suppressEnterAnimation),
-            exit = motionTransitions.compactBarExit(),
-            label = "CompactNowPlayingDockVisibility",
+    ElovaireAnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = motionTransitions.compactBarEnter(suppressEnterAnimation),
+        exit = motionTransitions.compactBarExit(),
+        label = "CompactNowPlayingDockVisibility",
+    ) {
+        val dockPressed = remember { mutableStateOf(false) }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp),
         ) {
-            val dockPressed = remember { mutableStateOf(false) }
+            FrostedArtwork(artwork.value)
+            DockPressFeedback(dockPressed, controlIconTint, Modifier.matchParentSize())
+            val progress = rememberDockProgress(viewModel, song.id)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .drawBehind {
+                        drawRect(controlIconTint.copy(alpha = 0.18f))
+                        val width = size.width * progress.floatValue
+                        val start = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                        drawRect(controlIconTint, Offset(start, 0f), Size(width, size.height))
+                    },
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .background(baseTint),
+                    .padding(start = 12.dp, end = 14.dp),
             ) {
-                val artworkBitmap = artwork.value
-                if (artworkBitmap != null) {
-                    Image(
-                        bitmap = artworkBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp)
-                            .blur(48.dp),
-                        alpha = 1f,
-                    )
-                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp)
-                        .background(albumTint),
+                        .padding(end = 54.dp)
+                        .semantics { if (visible) contentDescription = songTitle }
+                        .compactBarGestures(
+                            enabled = visible,
+                            actions = CompactBarGestureActions(
+                                onTap = { onOpenPlayer(null) },
+                                onPressChanged = { dockPressed.value = it },
+                                onSwipePrevious = onSkipPrevious,
+                                onSwipeNext = onSkipNext,
+                            ),
+                        ),
                 )
-                DockPressFeedback(dockPressed, controlIconTint, Modifier.matchParentSize())
-                val progress = rememberDockProgress(viewModel, song.id)
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp)
-                        .drawBehind {
-                            drawRect(controlIconTint.copy(alpha = 0.18f))
-                            val width = size.width * progress.floatValue
-                            val start = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
-                            drawRect(controlIconTint, Offset(start, 0f), Size(width, size.height))
-                        },
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(60.dp)
-                        .padding(start = 12.dp, end = 14.dp),
+                        .height(60.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp)
-                            .padding(end = 54.dp)
-                            .semantics { if (visible) contentDescription = songTitle }
-                            .compactBarGestures(
-                                enabled = visible,
-                                actions = CompactBarGestureActions(
-                                    onTap = { onOpenPlayer(null) },
-                                    onPressChanged = { dockPressed.value = it },
-                                    onSwipePrevious = onSkipPrevious,
-                                    onSwipeNext = onSkipNext,
-                                ),
+                            .size(40.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant,
+                                RoundedCornerShape(ElovaireRadii.artworkSmall),
                             ),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    RoundedCornerShape(ElovaireRadii.artworkSmall),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AnimatedContent(
-                                targetState = PlayerArtworkFrame(song.id, artwork.value),
-                                contentKey = { it.songId },
-                                transitionSpec = {
+                        AnimatedContent(
+                            targetState = PlayerArtworkFrame(song.id, artwork.value),
+                            contentKey = { it.songId },
+                            transitionSpec = {
+                                (
                                     (
-                                        (
-                                            fadeIn(
+                                        fadeIn(
+                                            animationSpec = motionSpecs.tween(
+                                                durationMillis = 300,
+                                                delayMillis = 25,
+                                                easing = FastOutSlowInEasing,
+                                            ),
+                                        ) +
+                                            scaleIn(
+                                                initialScale = 0.96f,
                                                 animationSpec = motionSpecs.tween(
                                                     durationMillis = 300,
-                                                    delayMillis = 25,
                                                     easing = FastOutSlowInEasing,
                                                 ),
-                                            ) +
-                                                scaleIn(
-                                                    initialScale = 0.96f,
-                                                    animationSpec = motionSpecs.tween(
-                                                        durationMillis = 300,
-                                                        easing = FastOutSlowInEasing,
-                                                    ),
-                                                )
-                                        ) togetherWith (
-                                            fadeOut(
+                                            )
+                                    ) togetherWith (
+                                        fadeOut(
+                                            animationSpec = motionSpecs.tween(
+                                                durationMillis = 170,
+                                                easing = FastOutSlowInEasing,
+                                            ),
+                                        ) +
+                                            scaleOut(
+                                                targetScale = 1.015f,
                                                 animationSpec = motionSpecs.tween(
-                                                    durationMillis = 170,
+                                                    durationMillis = 220,
                                                     easing = FastOutSlowInEasing,
                                                 ),
-                                            ) +
-                                                scaleOut(
-                                                    targetScale = 1.04f,
-                                                    animationSpec = motionSpecs.tween(
-                                                        durationMillis = 220,
-                                                        easing = FastOutSlowInEasing,
-                                                    ),
-                                                )
-                                        )
-                                    ).using(SizeTransform(clip = false))
-                                },
-                                label = "compact_player_artwork_transition",
-                            ) { frame ->
-                                val artworkBitmap = frame.bitmap
-                                if (artworkBitmap != null) {
-                                    Box(Modifier.fillMaxSize()) {
-                                        ArtworkPaletteShadow(
-                                            cornerRadius = ElovaireRadii.artworkSmall,
-                                            tint = barGradient.first(),
-                                            blurRadius = 10.dp,
-                                            verticalOffset = 3.dp,
-                                        )
-                                        Image(
-                                            bitmap = artworkBitmap,
-                                            contentDescription = songTitle,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .align(Alignment.Center)
-                                                .clip(RoundedCornerShape(ElovaireRadii.artworkSmall)),
-                                        )
-                                    }
-                                } else {
-                                    Icon(
-                                        painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
+                                            )
+                                    )
+                                ).using(SizeTransform(clip = false))
+                            },
+                            label = "compact_player_artwork_transition",
+                        ) { frame ->
+                            val artworkBitmap = frame.bitmap
+                            if (artworkBitmap != null) {
+                                Box(Modifier.fillMaxSize()) {
+                                    Image(
+                                        bitmap = artworkBitmap,
                                         contentDescription = songTitle,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                        modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .align(Alignment.Center)
+                                            .clip(RoundedCornerShape(ElovaireRadii.artworkSmall)),
                                     )
                                 }
-                            }
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-                        ) {
-                            Text(
-                                text = songTitle,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                color = contentColor,
-                                overflow = TextOverflow.Clip,
-                                modifier = Modifier.basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                    repeatDelayMillis = 2500,
-                                    initialDelayMillis = 2500,
-                                    velocity = 24.dp,
-                                ),
-                            )
-                            Text(
-                                text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                color = secondaryContentColor,
-                                maxLines = 1,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .elovairePressScale(
-                                    enabled = visible,
-                                    pressedScale = 0.88f,
-                                    animationSpec = motionSpecs.chromeRelease(),
-                                    interactionSource = interactionSource,
-                                    label = "CompactMiniPlayerButtonScale",
-                                )
-                                .clickable(
-                                    enabled = visible,
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                    onClick = onTogglePlayback,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AnimatedContent(
-                                targetState = isPlaying,
-                                transitionSpec = {
-                                    (
-                                        fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                                            scaleIn(
-                                                initialScale = 0.9f,
-                                                animationSpec = motionSpecs.spring(
-                                                    dampingRatio = 0.82f,
-                                                    stiffness = 560f,
-                                                ),
-                                            )
-                                        ) togetherWith (
-                                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                                            scaleOut(
-                                                targetScale = 1.04f,
-                                                animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
-                                            )
-                                        )
-                                },
-                                label = "compact_mini_player_play_pause_icon",
-                            ) { playing ->
+                            } else {
                                 Icon(
-                                    painter = painterResource(
-                                        id = if (playing) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play,
-                                    ),
-                                    contentDescription = if (playing) pauseLabel(LocalAppLanguage.current) else playLabel(LocalAppLanguage.current),
-                                    tint = contentColor,
-                                    modifier = Modifier.size(22.dp),
+                                    painter = painterResource(id = if (song.mediaKind == AudioMediaKind.Audiobook) R.drawable.ic_lucide_book_headphones else R.drawable.ic_lucide_music),
+                                    contentDescription = songTitle,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                    modifier = Modifier.size(SmallArtworkPlaceholderIconSize),
                                 )
                             }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
+                    ) {
+                        Text(
+                            text = songTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            color = contentColor,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                animationMode = MarqueeAnimationMode.Immediately,
+                                repeatDelayMillis = 2500,
+                                initialDelayMillis = 2500,
+                                velocity = 24.dp,
+                            ),
+                        )
+                        Text(
+                            text = localizedArtistName(song.artist, LocalAppLanguage.current),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = secondaryContentColor,
+                            maxLines = 1,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .elovairePressScale(
+                                enabled = visible,
+
+                                animationSpec = motionSpecs.chromeRelease(),
+                                interactionSource = interactionSource,
+                                label = "CompactMiniPlayerButtonScale",
+                            )
+                            .clickable(
+                                enabled = visible,
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = onTogglePlayback,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AnimatedContent(
+                            targetState = isPlaying,
+                            transitionSpec = {
+                                (
+                                    fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
+                                        scaleIn(
+                                            initialScale = 0.98f,
+                                            animationSpec = motionSpecs.spring(
+                                                dampingRatio = 0.82f,
+                                                stiffness = 560f,
+                                            ),
+                                        )
+                                    ) togetherWith (
+                                    fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
+                                        scaleOut(
+                                            targetScale = 1.015f,
+                                            animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
+                                        )
+                                    )
+                            },
+                            label = "compact_mini_player_play_pause_icon",
+                        ) { playing ->
+                            Icon(
+                                painter = painterResource(
+                                    id = if (playing) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play,
+                                ),
+                                contentDescription = if (playing) pauseLabel(LocalAppLanguage.current) else playLabel(LocalAppLanguage.current),
+                                tint = contentColor,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
                 }
@@ -536,7 +459,6 @@ private fun DockPressFeedback(pressed: State<Boolean>, tint: Color, modifier: Mo
 private fun NowPlayingBar(
     song: Song,
     artwork: ImageBitmap?,
-    fallbackSurface: Color?,
     isPlaying: Boolean,
     progressState: FloatState,
     visible: Boolean,
@@ -547,18 +469,10 @@ private fun NowPlayingBar(
 ) {
     val motionSpecs = rememberMotionSpecs()
     val songTitle = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current)
-    val barGradient = rememberArtworkGradient(song.artUri).value
-    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val controlBaseTint = if (darkTheme) {
-        barGradient.last().copy(alpha = 0.28f).compositeOver(Color.Black.copy(alpha = 0.16f))
-    } else {
-        barGradient.last().copy(alpha = 0.22f).compositeOver(Color.White.copy(alpha = 0.16f))
-    }
-    val controlIconTint = fallbackSurface?.let(::dockFallbackContentColor)
-        ?: if (controlBaseTint.luminance() > 0.42f) InkText else Color.White
+    val controlIconTint = MaterialTheme.colorScheme.onSurface
     val resolvedPrimaryTextColor = controlIconTint
-    val resolvedSecondaryTextColor = controlIconTint.copy(alpha = 0.72f)
-    val compactControlBackground = controlIconTint.copy(alpha = 0.2f)
+    val resolvedSecondaryTextColor = controlIconTint.copy(alpha = 0.84f)
+    val compactControlBackground = controlIconTint.copy(alpha = 0.04f)
     val interactionSource = rememberElovaireInteractionSource()
     val dragLimit = with(LocalDensity.current) { 12.dp.toPx() }
     var dragOffsetX by remember(song.id) { mutableFloatStateOf(0f) }
@@ -576,12 +490,7 @@ private fun NowPlayingBar(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.card))
-            .onGloballyPositioned { barBounds = it.boundsInRoot() }
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.08f else 0.05f),
-                shape = RoundedCornerShape(ElovaireRadii.card),
-            ),
+            .onGloballyPositioned { barBounds = it.boundsInRoot() },
     ) {
         DockPressFeedback(dockPressed, controlIconTint, Modifier.matchParentSize())
         Box(
@@ -689,7 +598,7 @@ private fun NowPlayingBar(
                                         ),
                                     ) +
                                         scaleOut(
-                                            targetScale = 1.04f,
+                                            targetScale = 1.015f,
                                             animationSpec = motionSpecs.tween(
                                                 durationMillis = 220,
                                                 easing = FastOutSlowInEasing,
@@ -703,12 +612,6 @@ private fun NowPlayingBar(
                         val artworkBitmap = frame.bitmap
                         if (artworkBitmap != null) {
                             Box(Modifier.fillMaxSize()) {
-                                ArtworkPaletteShadow(
-                                    cornerRadius = ElovaireRadii.artworkSmall,
-                                    tint = barGradient.first(),
-                                    blurRadius = 12.dp,
-                                    verticalOffset = 4.dp,
-                                )
                                 Image(
                                     bitmap = artworkBitmap,
                                     contentDescription = songTitle,
@@ -736,7 +639,7 @@ private fun NowPlayingBar(
                 ) {
                     Text(
                         text = songTitle,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         color = resolvedPrimaryTextColor,
                         overflow = TextOverflow.Clip,
@@ -750,7 +653,7 @@ private fun NowPlayingBar(
                     )
                     Text(
                         text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelLarge,
                         color = resolvedSecondaryTextColor,
                         maxLines = 1,
                     )
@@ -758,10 +661,10 @@ private fun NowPlayingBar(
             }
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(48.dp)
                     .elovairePressScale(
                         enabled = visible,
-                        pressedScale = 0.9f,
+
                         animationSpec = motionSpecs.chromeRelease(),
                         interactionSource = interactionSource,
                         label = "MiniPlayerPlayButtonScale",
@@ -779,8 +682,8 @@ private fun NowPlayingBar(
                 Canvas(
                     modifier = Modifier.matchParentSize(),
                 ) {
-                    val strokeWidth = size.minDimension * 0.1f
-                    val arcInset = strokeWidth / 2f + 2.2f
+                    val strokeWidth = 1.5.dp.toPx()
+                    val arcInset = strokeWidth / 2f + 3.dp.toPx()
                     val arcStart = -90f
                     val arcSweep = 360f
                     drawArc(
@@ -808,7 +711,7 @@ private fun NowPlayingBar(
                         (
                             fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
                                 scaleIn(
-                                    initialScale = 0.9f,
+                                    initialScale = 0.98f,
                                     animationSpec = motionSpecs.spring(
                                         dampingRatio = 0.82f,
                                         stiffness = 560f,
@@ -818,7 +721,7 @@ private fun NowPlayingBar(
                             (
                                 fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
                                     scaleOut(
-                                        targetScale = 1.04f,
+                                        targetScale = 1.015f,
                                         animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
                                     )
                                 )

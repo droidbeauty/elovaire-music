@@ -155,7 +155,7 @@ class MotionTransitions internal constructor(
         fadeIn(
             animationSpec = specs.fadeIn(MotionDuration.Fast),
         ) + scaleIn(
-            initialScale = 0.96f,
+            initialScale = 0.98f,
             animationSpec = specs.tween(
                 durationMillis = MotionDuration.Fast,
                 easing = MotionEasing.RefinedDecelerate,
@@ -198,7 +198,7 @@ class MotionTransitions internal constructor(
             fadeDuration = MotionDuration.Standard,
             slideDuration = MotionDuration.Standard,
             initialAlpha = 0.82f,
-            initialOffsetY = { it / 2 },
+            initialOffsetY = { it / 5 },
         )
     }
 
@@ -207,7 +207,7 @@ class MotionTransitions internal constructor(
             fadeDuration = MotionDuration.Fast,
             slideDuration = MotionDuration.Quick,
             targetAlpha = 0.94f,
-            targetOffsetY = { it / 2 },
+            targetOffsetY = { it / 5 },
         )
     }
 
@@ -255,7 +255,7 @@ class MotionTransitions internal constructor(
         ),
         initialAlpha = 0.72f,
     ) + scaleIn(
-        initialScale = 0.96f,
+        initialScale = 0.98f,
         transformOrigin = origin,
         animationSpec = specs.tween(
             durationMillis = MotionDuration.Standard,
@@ -289,7 +289,7 @@ class MotionTransitions internal constructor(
         fadeDuration = MotionDuration.ScreenFade,
         slideDuration = MotionDuration.ScreenSlide,
         initialAlpha = 0f,
-        initialOffsetY = { it / 8 },
+        initialOffsetY = { it / 18 },
         slideEasing = MotionEasing.SoftOut,
     ) }
 
@@ -352,7 +352,7 @@ class MotionTransitions internal constructor(
             (fadeIn(animationSpec = specs.fadeIn(MotionDuration.ScreenFade)) +
                 slideInVertically(
                     animationSpec = specs.tween(MotionDuration.ScreenFade, easing = MotionEasing.SoftOut),
-                    initialOffsetY = { -it / 5 },
+                    initialOffsetY = { -it / 12 },
                 )) togetherWith fadeOut(animationSpec = specs.fadeOut(MotionDuration.Quick))
         }
 
@@ -365,7 +365,7 @@ class MotionTransitions internal constructor(
             (fadeIn(animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.FadeIn)) +
                 scaleIn(
                     animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
-                    initialScale = 0.96f,
+                    initialScale = 0.98f,
                     transformOrigin = TransformOrigin.Center,
                 )) togetherWith
                 (fadeOut(animationSpec = specs.tween(MotionDuration.Quick, easing = MotionEasing.FadeOut)) +
@@ -420,7 +420,7 @@ class MotionTransitions internal constructor(
         initialAlpha = 0.08f,
     ) + slideInHorizontally(
         animationSpec = specs.tween(MotionDuration.FullScreenEnter, easing = MotionEasing.RefinedDecelerate),
-        initialOffsetX = { it / 5 },
+        initialOffsetX = { it / 12 },
     ) }
 
     fun fullScreenForwardExit(): ExitTransition = cached(StaticMotionTransition.FullScreenForwardExit) { fadeOut(
@@ -444,7 +444,7 @@ class MotionTransitions internal constructor(
         targetAlpha = 0f,
     ) + slideOutHorizontally(
         animationSpec = specs.tween(MotionDuration.FullScreenExit, easing = MotionEasing.RefinedAccelerate),
-        targetOffsetX = { it / 5 },
+        targetOffsetX = { it / 12 },
     ) }
 
     // One fade-through: neither destination paints over the other at the handoff.
@@ -466,7 +466,7 @@ class MotionTransitions internal constructor(
         initialAlpha = 0.08f,
     ) + slideInHorizontally(
         animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.RefinedDecelerate),
-        initialOffsetX = { it / 5 },
+        initialOffsetX = { it / 12 },
     ) }
 
     fun detailForwardExit(): ExitTransition = cached(StaticMotionTransition.DetailForwardExit) { fadeOut(
@@ -490,7 +490,7 @@ class MotionTransitions internal constructor(
         targetAlpha = 0f,
     ) + slideOutHorizontally(
         animationSpec = specs.tween(MotionDuration.DetailExit, easing = MotionEasing.RefinedAccelerate),
-        targetOffsetX = { it / 5 },
+        targetOffsetX = { it / 12 },
     ) }
 
     fun albumDetailForwardEnter(
@@ -504,7 +504,7 @@ class MotionTransitions internal constructor(
             stiffness = Spring.StiffnessLow,
         ),
         initialOffsetX = { fullWidth ->
-            ((transformOrigin.pivotFractionX - 0.5f) * fullWidth * 0.12f).roundToInt()
+            ((transformOrigin.pivotFractionX - 0.5f) * fullWidth * 0.08f).roundToInt()
         },
     ) + slideInVertically(
         animationSpec = specs.spring(
@@ -512,7 +512,7 @@ class MotionTransitions internal constructor(
             stiffness = Spring.StiffnessLow,
         ),
         initialOffsetY = { fullHeight ->
-            ((transformOrigin.pivotFractionY - 0.5f) * fullHeight * 0.12f).roundToInt()
+            ((transformOrigin.pivotFractionY - 0.5f) * fullHeight * 0.08f).roundToInt()
         },
     )
 
@@ -541,7 +541,7 @@ class MotionTransitions internal constructor(
             stiffness = Spring.StiffnessLow,
         ),
         targetOffsetX = { fullWidth ->
-            ((transformOrigin.pivotFractionX - 0.5f) * fullWidth * 0.12f).roundToInt()
+            ((transformOrigin.pivotFractionX - 0.5f) * fullWidth * 0.08f).roundToInt()
         },
     ) + slideOutVertically(
         animationSpec = specs.spring(
@@ -549,7 +549,7 @@ class MotionTransitions internal constructor(
             stiffness = Spring.StiffnessLow,
         ),
         targetOffsetY = { fullHeight ->
-            ((transformOrigin.pivotFractionY - 0.5f) * fullHeight * 0.12f).roundToInt()
+            ((transformOrigin.pivotFractionY - 0.5f) * fullHeight * 0.08f).roundToInt()
         },
     )
 

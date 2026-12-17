@@ -9,16 +9,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,10 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.annotation.DrawableRes
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -53,9 +49,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.audiobookPlaybackCategory
 import elovaire.music.droidbeauty.app.ui.i18n.builtInSmartPlaylistTitle
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistDescription
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistSettingsCopy
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 
 internal fun formatAudiobookSpeed(value: Float, language: AppLanguage, showDecimalForWhole: Boolean = true): String =
     java.text.NumberFormat.getNumberInstance(language.appLocale()).apply {
@@ -89,22 +83,19 @@ internal fun AudiobookSettingsScreen(
             state = listState,
             modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                start = 18.dp,
-                top = topBarOccupiedHeight() + 20.dp,
-                end = 18.dp,
+                start = ElovaireSpacing.screenHorizontalPadding,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + 20.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    SettingsFeatureHeader(title = audiobookPlaybackCategory(LocalAppLanguage.current), iconResId = R.drawable.ic_lucide_book_audio)
+                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
+                    SettingsSectionHeader(first = true, title = audiobookPlaybackCategory(LocalAppLanguage.current), iconResId = R.drawable.ic_lucide_book_audio)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-                                Text(extraCopy.speed, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-                                Text(extraCopy.speedSubtitle, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                            }
+                            SettingLabels(extraCopy.speed, extraCopy.speedSubtitle, Modifier.weight(1f))
                             Text(formatAudiobookSpeed((playbackSpeed.coerceIn(0.5f, 2f) * 4).roundToInt() / 4f, language), style = MaterialTheme.typography.titleMedium)
                         }
                         SteppedSlider(
@@ -118,39 +109,42 @@ internal fun AudiobookSettingsScreen(
                             },
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${formatAudiobookSpeed(0.5f, language)}×", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${formatAudiobookSpeed(2f, language, showDecimalForWhole = false)}×", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${formatAudiobookSpeed(0.5f, language)}×", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${formatAudiobookSpeed(2f, language, showDecimalForWhole = false)}×", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    AudiobookSeekSettingRow(
+                    SettingsStepper(
                         title = copy.rewindAmount,
-                        subtitle = "${settings.rewindSeconds}${copy.seconds}",
+                        unit = copy.seconds,
+                        range = 5..30 step 5,
                         value = settings.rewindSeconds,
                         onValueChanged = onRewindChanged,
                     )
-                    AudiobookSeekSettingRow(
+                    SettingsStepper(
                         title = copy.forwardAmount,
-                        subtitle = "${settings.forwardSeconds}${copy.seconds}",
+                        unit = copy.seconds,
+                        range = 5..30 step 5,
                         value = settings.forwardSeconds,
                         onValueChanged = onForwardChanged,
                     )
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                SettingsGroup(rowGap = 0.dp) {
                     SettingToggleRow(
                         title = copy.resumePlayback,
                         subtitle = copy.resumePlaybackSubtitle,
                         enabled = settings.resumePlayback,
                         onEnabledChanged = onResumePlaybackChanged,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    DividerLine()
                     SettingToggleRow(
                         title = extraCopy.rewind,
                         subtitle = extraCopy.rewindSubtitle,
                         enabled = settings.rewindOnResume,
                         onEnabledChanged = onRewindOnResumeChanged,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -162,96 +156,64 @@ internal fun AudiobookSettingsScreen(
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + 20.dp,
+            topInset = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
     }
 }
 
 @Composable
-private fun AudiobookSeekSettingRow(
+private fun SettingsStepper(
     title: String,
-    subtitle: String,
     value: Int,
+    range: IntProgression,
     onValueChanged: (Int) -> Unit,
+    subtitle: String = "",
+    unit: String = "",
 ) {
-    Row(
+    val labelSize = MaterialTheme.typography.bodyLarge.fontSize
+    val minLabelWidth = with(LocalDensity.current) { labelSize.toDp() * 9 }
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-        }
-        Spacer(modifier = Modifier.size(12.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AudiobookStepButton(
-                label = "−",
-                touchTargetSize = 48.dp,
-                actionLabel = "$title −",
-                enabled = value > 5,
-                onClick = { onValueChanged((value - 5).coerceAtLeast(5)) },
-            )
-            Box(
-                modifier = Modifier.size(width = 38.dp, height = 36.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = value.toString(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = elovaireScaledSp(17f)),
-                )
+        SettingLabels(title, subtitle, Modifier.weight(1f).widthIn(min = minLabelWidth))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton("−", title, value > range.first) {
+                onValueChanged((value - range.step).coerceAtLeast(range.first))
             }
-            AudiobookStepButton(
-                label = "+",
-                touchTargetSize = 48.dp,
-                actionLabel = "$title +",
-                enabled = value < 30,
-                onClick = { onValueChanged((value + 5).coerceAtMost(30)) },
+            Text(
+                text = "$value$unit",
+                modifier = Modifier.widthIn(min = 44.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium,
             )
+            StepButton("+", title, value < range.last) {
+                onValueChanged((value + range.step).coerceAtMost(range.last))
+            }
         }
     }
 }
 
 @Composable
-private fun AudiobookStepButton(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    touchTargetSize: Dp = 36.dp,
-    actionLabel: String? = null,
-) {
+private fun StepButton(label: String, title: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(touchTargetSize)
-            .elovaireClickable(enabled = enabled, onClickLabel = actionLabel, onClick = onClick),
+            .size(48.dp)
+            .elovaireClickable(role = Role.Button, enabled = enabled, onClickLabel = "$title $label", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.9f else 0.35f)),
+                .size(34.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.9f else 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f),
             )
         }
@@ -280,17 +242,18 @@ internal fun SmartPlaylistSettingsScreen(
             modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + 20.dp,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + 20.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    SettingsFeatureHeader(title = copy.availableMixes, iconResId = R.drawable.ic_lucide_list_music)
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        BuiltInSmartPlaylistType.entries.forEach { type ->
+                Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
+                    SettingsSectionHeader(first = true, title = copy.availableMixes, iconResId = R.drawable.ic_lucide_list_music)
+                    SettingsGroup(rowGap = 0.dp) {
+                        BuiltInSmartPlaylistType.entries.forEachIndexed { index, type ->
+                            if (index > 0) DividerLine()
                             SettingToggleRow(
                                 title = builtInSmartPlaylistTitle(type, language),
                                 subtitle = smartPlaylistDescription(type, language),
@@ -298,59 +261,19 @@ internal fun SmartPlaylistSettingsScreen(
                                 onEnabledChanged = { enabled -> onTypeEnabledChanged(type, enabled) },
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                    }
                         }
+                    }
                 }
             }
             item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-                            Text(
-                                text = copy.maximumSongs,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                            Text(
-                                text = copy.maximumSongsSubtitle,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AudiobookStepButton(
-                                label = "−",
-                                enabled = maxSongs > SmartPlaylistSettingsPolicy.MIN_SONG_LIMIT,
-                                onClick = {
-                                    onMaxSongsChanged(
-                                        (maxSongs - SmartPlaylistSettingsPolicy.SONG_LIMIT_STEP)
-                                            .coerceAtLeast(SmartPlaylistSettingsPolicy.MIN_SONG_LIMIT),
-                                    )
-                                },
-                            )
-                            Box(
-                                modifier = Modifier.size(width = 64.dp, height = 36.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = maxSongs.toString(),
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = elovaireScaledSp(18f)),
-                                )
-                            }
-                            AudiobookStepButton(
-                                label = "+",
-                                enabled = maxSongs < SmartPlaylistSettingsPolicy.MAX_SONG_LIMIT,
-                                onClick = {
-                                    onMaxSongsChanged(
-                                        (maxSongs + SmartPlaylistSettingsPolicy.SONG_LIMIT_STEP)
-                                            .coerceAtMost(SmartPlaylistSettingsPolicy.MAX_SONG_LIMIT),
-                                    )
-                                },
-                            )
-                        }
-                    }
+                SettingsStepper(
+                    title = copy.maximumSongs,
+                    subtitle = copy.maximumSongsSubtitle,
+                    value = maxSongs,
+                    range = SmartPlaylistSettingsPolicy.MIN_SONG_LIMIT..SmartPlaylistSettingsPolicy.MAX_SONG_LIMIT step
+                        SmartPlaylistSettingsPolicy.SONG_LIMIT_STEP,
+                    onValueChanged = onMaxSongsChanged,
+                )
             }
         }
         PinnedBackTopBar(
@@ -363,18 +286,5 @@ internal fun SmartPlaylistSettingsScreen(
             topInset = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
-    }
-}
-
-@Composable
-private fun SettingsFeatureHeader(title: String, @DrawableRes iconResId: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(
-            painter = painterResource(iconResId),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-            modifier = Modifier.size(16.dp),
-        )
-        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
     }
 }

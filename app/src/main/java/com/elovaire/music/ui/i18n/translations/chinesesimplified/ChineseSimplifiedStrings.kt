@@ -8,7 +8,7 @@ internal object ChineseSimplifiedTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "资源"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("有可用更新", "版本", "稍后", "下载", "关闭更新日志", "更新日志中暂无条目")
     const val aboutUpdate_bundledLicensesLabel_1 = "应用内附有完整的许可证文本"
-    const val aboutUpdate_droidBeautyDescription_1 = "精心设计的 Android 小组件和主题，让你的主屏幕更加出色。我也是你正在使用的这款音乐播放器的开发者"
+    const val aboutUpdate_droidBeautyDescription_1 = "由 Elovaire 开发者制作的 Android 小组件和主题"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub 更新检查失败"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide 图标"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist 字体"
@@ -98,7 +98,7 @@ internal object ChineseSimplifiedTranslations {
     const val home_localizedCountLabel_plural_9 = "种曲风"
     val home_localizedPlaylistCountLabel_1 get() = Triple("个播放列表", "个播放列表", "个播放列表")
     val home_repeatModeLabel_1 get() = Triple("顺序播放", "单曲循环", "全部循环")
-    val home_rootUiCopy_1 get() = RootUiCopy("需要存储访问权限", "应用会在 Music 文件夹中查找音乐", "允许访问", "Elovaire", "所有专辑", "按专辑艺人和专辑名称的字母顺序排列", "重命名播放列表", "保存", "新建播放列表", "播放列表封面占位图", "创建播放列表", "点击创建播放列表", "播放列表名称", "清除名称", "播放列表中还没有歌曲", "搜索音乐库", "添加歌曲", "正在加载歌词…", "这首歌似乎没有歌词", "隐藏歌词", "确定", "找不到专辑", "找不到播放列表", "播放最多的歌曲", "张可用专辑", "播放专辑", "随机播放专辑", "编辑标签", "保存更改", "编辑播放列表")
+    val home_rootUiCopy_1 get() = RootUiCopy("需要存储访问权限", "应用会在 Music 文件夹中查找音乐", "允许访问", "Elovaire", "所有专辑", "按专辑艺人和专辑名称的字母顺序排列", "重命名播放列表", "保存", "新建播放列表", "播放列表封面占位图", "创建播放列表", "点击创建播放列表", "播放列表名称", "清除名称", "播放列表中还没有歌曲", "搜索音乐库", "添加歌曲", "正在加载歌词…", "暂无歌词", "隐藏歌词", "确定", "找不到专辑", "找不到播放列表", "播放最多的歌曲", "张可用专辑", "播放专辑", "随机播放专辑", "编辑标签", "保存更改", "编辑播放列表")
     const val library_albumName_1 = "专辑"
     const val library_artistName_1 = "艺人"
     const val library_autoUpdatingLabel_1 = "自动更新"
@@ -114,7 +114,7 @@ internal object ChineseSimplifiedTranslations {
         MiscPhrase.WhatsNew -> "有什么新内容？"
         MiscPhrase.NoSongsYet -> "还没有歌曲"
         MiscPhrase.AddSongsViaEdit -> "点击编辑按钮在此添加歌曲"
-        MiscPhrase.NothingInHere -> "这里什么都没有"
+        MiscPhrase.NothingInHere -> "暂无播放列表"
         MiscPhrase.TapPlusToCreatePlaylist -> "点按“+”按钮以创建新播放列表"
         MiscPhrase.Selected -> "已选择"
         MiscPhrase.ChooseSongs -> "选择歌曲"
@@ -155,19 +155,19 @@ internal object ChineseSimplifiedTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "更改操作未返回结果"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "用户数据操作失败"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "用户数据存储已关闭"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "用户数据存储发生故障"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "无法访问播放列表"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "小时"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "分钟"
     const val privacy_libraryFoldersCopy_variant_1 = "音乐库文件夹"
     const val privacy_libraryFoldersCopy_variant_10 = "文件夹访问不可用"
-    const val privacy_libraryFoldersCopy_variant_11 = "移除文件夹只会将其从 Elovaire 的音乐库扫描中移除。你的音频文件仍保留在设备上。"
+    const val privacy_libraryFoldersCopy_variant_11 = "移除文件夹只会将其从 Elovaire 的音乐库扫描中移除。你的音频文件仍保留在设备上"
     const val privacy_libraryFoldersCopy_variant_2 = "选择要扫描音乐的文件夹"
     const val privacy_libraryFoldersCopy_variant_3 = "添加文件夹"
     const val privacy_libraryFoldersCopy_variant_4 = "编辑"
     const val privacy_libraryFoldersCopy_variant_5 = "完成"
     const val privacy_libraryFoldersCopy_variant_6 = "刷新"
     const val privacy_libraryFoldersCopy_variant_7 = "未选择音乐库文件夹"
-    const val privacy_libraryFoldersCopy_variant_8 = "添加文件夹后音乐会显示在音乐库中。"
+    const val privacy_libraryFoldersCopy_variant_8 = "添加文件夹后音乐会显示在音乐库中"
     const val privacy_libraryFoldersCopy_variant_9 = "不可用"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("概览", "Elovaire 是一款通过 GitHub 发布的本地音乐播放器。不需要账号、广告画像、分析服务或云端音乐库。"),
@@ -179,7 +179,7 @@ internal object ChineseSimplifiedTranslations {
             privacyPolicySection("GitHub 更新", "仅使用 GitHub 的更新器会检查公开发布内容，并在您检查更新或前台自动检查到期时下载 APK 和校验和。GitHub 会收到 IP 地址等正常请求信息。将更新交给 Android 安装前，Elovaire 会验证校验和、包名、版本和签名证书。"),
             privacyPolicySection("共享、保留和删除", "Elovaire 不会出售或共享您的本地音乐数据。除非您清除应用数据、通过应用功能删除数据或卸载应用，本地数据会一直保留。不再需要时会清理临时更新文件。源代码和发布的 APK 位于 github.com/droidbeauty/elovaire-music。"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("网络来源", "可用", "正在测试…", "登录", "允许访问本地网络", "添加来源", "关闭来源选择器", "选择此设备上的文件夹", "NAS 或 WebDAV", "连接到网络音乐来源", "要移除网络来源吗？", "这只会将来源从媒体库中移除，不会删除网络上的文件。", "移除", "网络来源", "保存网络来源", "名称", "服务器", "HTTPS 服务器", "共享 / 路径", "路径", "用户名", "域 / 工作组（可选）", "密码", "连接可用", "在 Android 设置中允许访问本地网络", "需要身份验证", "无法访问主机", "检查服务器和路径", "网络来源不可用", "正在测试连接…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("网络来源", "可用", "正在测试…", "登录", "允许访问本地网络", "添加来源", "关闭来源选择器", "选择此设备上的文件夹", "NAS 或 WebDAV", "连接到网络音乐来源", "要移除网络来源吗？", "这只会将来源从媒体库中移除，不会删除网络上的文件", "移除", "网络来源", "保存网络来源", "名称", "服务器", "HTTPS 服务器", "共享 / 路径", "路径", "用户名", "域 / 工作组（可选）", "密码", "连接可用", "在 Android 设置中允许访问本地网络", "需要身份验证", "无法访问主机", "检查服务器和路径", "网络来源不可用", "正在测试连接…")
     const val privacy_privacyPolicyCopy_1 = "隐私政策"
     const val search_localizedSearchCount_1 = "搜索结果"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("正在播放栏样式", "自定义正在播放模块", "浮动", "紧凑")

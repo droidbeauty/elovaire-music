@@ -24,12 +24,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -84,23 +85,28 @@ class RoomUserDataStoreTest {
     private val databaseName = "playlist_reliability_test.db"
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val preferences = context.getSharedPreferences(PreferenceStorage.PREFERENCE_FILE_NAME, 0)
-    private var originalPreferences: SharedPreferencesSnapshot? = null
     private lateinit var database: ElovaireDatabase
 
-    @Before
-    fun setUp() {
-        originalPreferences = SharedPreferencesSnapshot.capture(preferences)
-        assertTrue(preferences.edit().clear().commit())
-        context.deleteDatabase(databaseName)
-        database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
-    }
-
-    @After
-    fun tearDown() {
-        database.close()
-        context.deleteDatabase(databaseName)
-        originalPreferences?.restore(preferences)
-        originalPreferences = null
+    @get:Rule
+    val storage = TestRule { test, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val originalPreferences = SharedPreferencesSnapshot.capture(preferences)
+                try {
+                    assertTrue(preferences.edit().clear().commit())
+                    context.deleteDatabase(databaseName)
+                    database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
+                    try {
+                        test.evaluate()
+                    } finally {
+                        database.close()
+                        context.deleteDatabase(databaseName)
+                    }
+                } finally {
+                    originalPreferences.restore(preferences)
+                }
+            }
+        }
     }
 
     @Test

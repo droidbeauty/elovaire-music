@@ -8,7 +8,7 @@ internal object SerbianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ресурси"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Доступно је ажурирање", "Верзија", "Касније", "Преузми", "Затвори списак промена", "Још нема записа у списку промена")
     const val aboutUpdate_bundledLicensesLabel_1 = "Пуни текстови лиценци укључени су у апликацију"
-    const val aboutUpdate_droidBeautyDescription_1 = "Пажљиво дизајнирани виџети и теме за лепши почетни екран Android-а. Такође сам аутор музичког плејера који управо користите"
+    const val aboutUpdate_droidBeautyDescription_1 = "Виџети и теме за Android аутора апликације Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Провера ажурирања на GitHub-у није успела"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Иконе Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Фонт Geist"
@@ -132,7 +132,7 @@ internal object SerbianTranslations {
         tapToCreateNewPlaylist = "Додирни да направиш плејлисту", playlistNamePlaceholder = "Назив плејлисте",
         clearPlaylistName = "Обриши назив плејлисте", noSongsInPlaylistYet = "Још нема песама у овој плејлисти",
         searchLibrary = "Претражи библиотеку", addSongsTitle = "Додај песме", loadingLyrics = "Учитавање текстова…",
-        noLyrics = "Изгледа да ова песма нема текст", hideLyrics = "Сакриј текст", ok = "У реду",
+        noLyrics = "Текст песме није доступан", hideLyrics = "Сакриј текст", ok = "У реду",
         albumNotFound = "Албум није пронађен", playlistNotFound = "Плејлиста није пронађена",
         mostPlayedSongs = "Најслушаније песме", availableReleasesSuffix = "доступних издања",
         playAlbum = "Пусти албум", shuffleAlbum = "Насумично пусти албум", editTags = "Уреди ознаке",
@@ -153,7 +153,7 @@ internal object SerbianTranslations {
         MiscPhrase.WhatsNew -> "Шта је ново?"
         MiscPhrase.NoSongsYet -> "Још нема песама"
         MiscPhrase.AddSongsViaEdit -> "Додај песме овде додиром на дугме за уређивање"
-        MiscPhrase.NothingInHere -> "Овде нема ничега"
+        MiscPhrase.NothingInHere -> "Још нема листа песама"
         MiscPhrase.TapPlusToCreatePlaylist -> "Додирни дугме \"+\" да направиш нову листу песама"
         MiscPhrase.Selected -> "изабрано"
         MiscPhrase.ChooseSongs -> "Изабери песме"
@@ -194,17 +194,17 @@ internal object SerbianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Измена није дала резултат"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Операција корисничких података није успела"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Складиште корисничких података је затворено"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Складиште корисничких података није успело"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Листе песама нису доступне"
     const val privacy_libraryFoldersCopy_variant_1 = "Фасцикле библиотеке"
     const val privacy_libraryFoldersCopy_variant_10 = "Приступ фасцикли није доступан"
-    const val privacy_libraryFoldersCopy_variant_11 = "Уклањање фасцикле је уклања само из скенирања библиотеке Elovaire. Аудио фајлови остају на уређају."
+    const val privacy_libraryFoldersCopy_variant_11 = "Уклањање фасцикле је уклања само из скенирања библиотеке Elovaire. Аудио фајлови остају на уређају"
     const val privacy_libraryFoldersCopy_variant_2 = "Изаберите фасцикле које се скенирају за музику"
     const val privacy_libraryFoldersCopy_variant_3 = "Додај фасциклу"
     const val privacy_libraryFoldersCopy_variant_4 = "Уреди"
     const val privacy_libraryFoldersCopy_variant_5 = "Готово"
     const val privacy_libraryFoldersCopy_variant_6 = "Освежи"
     const val privacy_libraryFoldersCopy_variant_7 = "Нема изабраних фасцикли библиотеке"
-    const val privacy_libraryFoldersCopy_variant_8 = "Додајте фасциклу да би се музика појавила у библиотеци."
+    const val privacy_libraryFoldersCopy_variant_8 = "Додајте фасциклу да би се музика појавила у библиотеци"
     const val privacy_libraryFoldersCopy_variant_9 = "Недоступно"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Преглед", "Elovaire је локални музички плејер који се дистрибуира преко GitHub-а. Нису потребни налог, рекламни профил, аналитика ни музичка библиотека у облаку."),
@@ -216,7 +216,7 @@ internal object SerbianTranslations {
             privacyPolicySection("GitHub ажурирања", "Ажурирач који користи само GitHub проверава јавна издања и преузима APK и контролну суму када проверите ажурирања или доспе аутоматска провера у првом плану. GitHub добија уобичајене податке захтева, као што је ваша IP адреса. Elovaire проверава контролну суму, назив пакета, верзију и сертификат потписа пре него што затражи од Android-а да инсталира ажурирање."),
             privacyPolicySection("Дељење, чување и брисање", "Elovaire не продаје нити дели ваше локалне музичке податке. Локални подаци остају док не обришете податке апликације, не уклоните их функцијом у апликацији или не деинсталирате апликацију. Привремени фајлови ажурирања се чисте када више нису потребни. Изворни код и APK издања објављени су на github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мрежни извори", "Доступно", "Тестирање…", "Пријави се", "Дозволи локалну мрежу", "Додај извор", "Затвори бирач извора", "Изаберите фасциклу на овом уређају", "NAS или WebDAV", "Повежите се са мрежним извором музике", "Уклонити мрежни извор?", "Ово уклања извор само из библиотеке. Датотеке на мрежи неће бити обрисане.", "Уклони", "Мрежни извор", "Сачувај мрежни извор", "Назив", "Сервер", "HTTPS сервер", "Дељење / путања", "Путања", "Корисничко име", "Домен / радна група (опционо)", "Лозинка", "Веза је доступна", "Дозволите приступ локалној мрежи у Android подешавањима", "Потребна је аутентификација", "Хост није доступан", "Проверите сервер и путању", "Мрежни извор није доступан", "Тестирање везе…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мрежни извори", "Доступно", "Тестирање…", "Пријави се", "Дозволи локалну мрежу", "Додај извор", "Затвори бирач извора", "Изаберите фасциклу на овом уређају", "NAS или WebDAV", "Повежите се са мрежним извором музике", "Уклонити мрежни извор?", "Ово уклања извор само из библиотеке. Датотеке на мрежи неће бити обрисане", "Уклони", "Мрежни извор", "Сачувај мрежни извор", "Назив", "Сервер", "HTTPS сервер", "Дељење / путања", "Путања", "Корисничко име", "Домен / радна група (опционо)", "Лозинка", "Веза је доступна", "Дозволите приступ локалној мрежи у Android подешавањима", "Потребна је аутентификација", "Хост није доступан", "Проверите сервер и путању", "Мрежни извор није доступан", "Тестирање везе…")
     const val privacy_privacyPolicyCopy_1 = "Политика приватности"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Стил траке за репродукцију", "Прилагодите модул за репродукцију", "Плутајући", "Компактан")
     const val search_nowPlayingStyleDescription_variant_1 = "Плејер од ивице до ивице директно изнад траке за навигацију"

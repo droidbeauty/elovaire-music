@@ -115,7 +115,7 @@ class AlbumTagEditorComposeTest {
             node(By.text("Save")).click()
             assertEquals(0, saveRequests.get())
             assertTrue(device.findObject(By.text("Change cover")) == null)
-            node(By.desc("Tap to choose new album artwork")).click()
+            node(By.desc("Change album cover")).click()
             assertEquals(1, coverRequests.get())
             capture("album-editor-overview.png")
 

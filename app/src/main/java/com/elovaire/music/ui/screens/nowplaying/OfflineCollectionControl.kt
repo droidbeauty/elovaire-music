@@ -90,7 +90,7 @@ internal fun OfflineCollectionControl(kind: String, id: Long, title: String, son
     FoldSafeDialog(onDismissRequest = { if (!busy) { showDialog = false; confirming = false } }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             DynamicBackdropSurface(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(ElovaireRadii.card), overlayAlpha = 0.95f, borderColor = blurSurfaceBorderColor()) {
+                shape = RoundedCornerShape(ElovaireRadii.card), borderColor = blurSurfaceBorderColor()) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(if (confirming) copy.removeTitle else copy.title, style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface)

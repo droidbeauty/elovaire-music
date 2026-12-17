@@ -8,7 +8,7 @@ internal object CroatianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Resursi"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Dostupno je ažuriranje", "Verzija", "Kasnije", "Preuzmi", "Zatvori popis promjena", "Još nema zapisa u popisu promjena")
     const val aboutUpdate_bundledLicensesLabel_1 = "Puni tekstovi licenci uključeni su u aplikaciju"
-    const val aboutUpdate_droidBeautyDescription_1 = "Pažljivo dizajnirani widgeti i teme za ljepši početni zaslon Androida. Također sam autor ovog glazbenog reproduktora koji upravo koristite"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widgeti i teme za Android autora aplikacije Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Provjera ažuriranja na GitHubu nije uspjela"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide ikone"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Pismo Geist"
@@ -112,7 +112,7 @@ internal object CroatianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanr"
     val home_localizedPlaylistCountLabel_1 get() = Triple("playlista", "playliste", "playlista")
     val home_repeatModeLabel_1 get() = Triple("Redoslijed", "Ponovi pjesmu", "Ponovi sve")
-    val home_rootUiCopy_1 get() = RootUiCopy("Potreban je pristup pohrani", "Aplikacija traži glazbu u mapi Music", "Dopusti pristup", "Elovaire", "Svi albumi", "Abecedno prema izvođaču i naslovu albuma", "Preimenuj playlistu", "Spremi", "Nova playlista", "Zamjenska slika omota playliste", "Izradi playlistu", "Dodirnite za izradu playliste", "Naziv playliste", "Očisti naziv", "Na playlisti još nema pjesama", "Pretraži biblioteku", "Dodaj pjesme", "Učitavanje teksta…", "Čini se da ova pjesma nema tekst", "Sakrij tekst", "U redu", "Album nije pronađen", "Playlista nije pronađena", "Najslušanije pjesme", "dostupnih izdanja", "Reproduciraj album", "Nasumično reproduciraj album", "Uredi oznake", "Spremi promjene", "Uredi playlistu")
+    val home_rootUiCopy_1 get() = RootUiCopy("Potreban je pristup pohrani", "Aplikacija traži glazbu u mapi Music", "Dopusti pristup", "Elovaire", "Svi albumi", "Abecedno prema izvođaču i naslovu albuma", "Preimenuj playlistu", "Spremi", "Nova playlista", "Zamjenska slika omota playliste", "Izradi playlistu", "Dodirnite za izradu playliste", "Naziv playliste", "Očisti naziv", "Na playlisti još nema pjesama", "Pretraži biblioteku", "Dodaj pjesme", "Učitavanje teksta…", "Tekst pjesme nije dostupan", "Sakrij tekst", "U redu", "Album nije pronađen", "Playlista nije pronađena", "Najslušanije pjesme", "dostupnih izdanja", "Reproduciraj album", "Nasumično reproduciraj album", "Uredi oznake", "Spremi promjene", "Uredi playlistu")
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "izvođaču"
     const val library_autoUpdatingLabel_1 = "Automatski se ažurira"
@@ -128,7 +128,7 @@ internal object CroatianTranslations {
         MiscPhrase.WhatsNew -> "Što je novo?"
         MiscPhrase.NoSongsYet -> "Još nema pjesama"
         MiscPhrase.AddSongsViaEdit -> "Dodajte pjesme ovdje dodirom na gumb za uređivanje"
-        MiscPhrase.NothingInHere -> "Ovdje nema ničega"
+        MiscPhrase.NothingInHere -> "Još nema playlista"
         MiscPhrase.TapPlusToCreatePlaylist -> "Dodirnite gumb \"+\" za izradu nove playliste"
         MiscPhrase.Selected -> "odabrano"
         MiscPhrase.ChooseSongs -> "Odaberi pjesme"
@@ -168,17 +168,17 @@ internal object CroatianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Izmjena nije dala rezultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operacija korisničkih podataka nije uspjela"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Pohrana korisničkih podataka je zatvorena"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Pohrana korisničkih podataka nije uspjela"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Playliste nisu dostupne"
     const val privacy_libraryFoldersCopy_variant_1 = "Mape biblioteke"
     const val privacy_libraryFoldersCopy_variant_10 = "Pristup mapi nije dostupan"
-    const val privacy_libraryFoldersCopy_variant_11 = "Uklanjanje mape uklanja je samo iz skeniranja biblioteke Elovaire. Vaše audio datoteke ostaju na uređaju."
+    const val privacy_libraryFoldersCopy_variant_11 = "Uklanjanje mape uklanja je samo iz skeniranja biblioteke Elovaire. Vaše audio datoteke ostaju na uređaju"
     const val privacy_libraryFoldersCopy_variant_2 = "Odaberite mape koje se skeniraju za glazbu"
     const val privacy_libraryFoldersCopy_variant_3 = "Dodaj mapu"
     const val privacy_libraryFoldersCopy_variant_4 = "Uredi"
     const val privacy_libraryFoldersCopy_variant_5 = "Gotovo"
     const val privacy_libraryFoldersCopy_variant_6 = "Osvježi"
     const val privacy_libraryFoldersCopy_variant_7 = "Nema odabranih mapa biblioteke"
-    const val privacy_libraryFoldersCopy_variant_8 = "Dodajte mapu kako bi se glazba pojavila u biblioteci."
+    const val privacy_libraryFoldersCopy_variant_8 = "Dodajte mapu kako bi se glazba pojavila u biblioteci"
     const val privacy_libraryFoldersCopy_variant_9 = "Nedostupno"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Pregled", "Elovaire je lokalni glazbeni player koji se distribuira putem GitHuba. Nisu potrebni račun, profil za oglašavanje, analitika ni glazbena biblioteka u oblaku."),
@@ -190,7 +190,7 @@ internal object CroatianTranslations {
             privacyPolicySection("GitHub ažuriranja", "Ažurirač koji koristi samo GitHub provjerava javna izdanja i preuzima APK i kontrolni zbroj kad provjerite ima li ažuriranja ili dospije automatska provjera u prvom planu. GitHub prima uobičajene podatke zahtjeva, poput vaše IP adrese. Elovaire prije predaje ažuriranja Androidu provjerava kontrolni zbroj, naziv paketa, verziju i certifikat potpisa."),
             privacyPolicySection("Dijeljenje, čuvanje i brisanje", "Elovaire ne prodaje niti dijeli vaše lokalne glazbene podatke. Lokalni podaci ostaju dok ne izbrišete podatke aplikacije, ne uklonite ih značajkom u aplikaciji ili ne deinstalirate aplikaciju. Privremene datoteke ažuriranja brišu se kad više nisu potrebne. Izvorni kod i APK-ovi izdanja objavljeni su na github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Mrežni izvori", "Dostupno", "Testiranje…", "Prijava", "Dopusti lokalnu mrežu", "Dodaj izvor", "Zatvori birač izvora", "Odaberite mapu na ovom uređaju", "NAS ili WebDAV", "Povežite se s mrežnim izvorom glazbe", "Ukloniti mrežni izvor?", "Ovo uklanja izvor samo iz biblioteke. Datoteke na mreži neće biti izbrisane.", "Ukloni", "Mrežni izvor", "Spremi mrežni izvor", "Naziv", "Poslužitelj", "HTTPS poslužitelj", "Dijeljenje / putanja", "Putanja", "Korisničko ime", "Domena / radna grupa (neobavezno)", "Lozinka", "Veza je dostupna", "Dopustite lokalni mrežni pristup u postavkama Androida", "Potrebna je provjera autentičnosti", "Domaćin nije dostupan", "Provjerite poslužitelj i putanju", "Mrežni izvor nije dostupan", "Testiranje veze…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Mrežni izvori", "Dostupno", "Testiranje…", "Prijava", "Dopusti lokalnu mrežu", "Dodaj izvor", "Zatvori birač izvora", "Odaberite mapu na ovom uređaju", "NAS ili WebDAV", "Povežite se s mrežnim izvorom glazbe", "Ukloniti mrežni izvor?", "Ovo uklanja izvor samo iz biblioteke. Datoteke na mreži neće biti izbrisane", "Ukloni", "Mrežni izvor", "Spremi mrežni izvor", "Naziv", "Poslužitelj", "HTTPS poslužitelj", "Dijeljenje / putanja", "Putanja", "Korisničko ime", "Domena / radna grupa (neobavezno)", "Lozinka", "Veza je dostupna", "Dopustite lokalni mrežni pristup u postavkama Androida", "Potrebna je provjera autentičnosti", "Domaćin nije dostupan", "Provjerite poslužitelj i putanju", "Mrežni izvor nije dostupan", "Testiranje veze…")
     const val privacy_privacyPolicyCopy_1 = "Pravila privatnosti"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil trake reprodukcije", "Prilagodite modul reprodukcije", "Plutajući", "Kompaktni")
     const val search_nowPlayingStyleDescription_variant_1 = "Player od ruba do ruba izravno iznad navigacijske trake"

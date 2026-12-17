@@ -10,7 +10,7 @@ internal object EstonianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ressursid"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Värskendus on saadaval", "Versioon", "Hiljem", "Laadi alla", "Sulge muudatuste loend", "Muudatuste loendis pole veel kirjeid")
     const val aboutUpdate_bundledLicensesLabel_1 = "Litsentside täistekstid on rakendusega kaasas"
-    const val aboutUpdate_droidBeautyDescription_1 = "Kaunilt kujundatud vidinad ja teemad Androidi avakuva ilmestamiseks. Olen ka selle muusikapleieri looja, mida praegu kasutad"
+    const val aboutUpdate_droidBeautyDescription_1 = "Androidi vidinad ja teemad Elovaire’i loojalt"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Värskenduste kontrollimine GitHubis nurjus"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide ikoonid"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geisti kirjatüüp"
@@ -104,7 +104,7 @@ internal object EstonianTranslations {
     const val home_localizedCountLabel_plural_9 = "artist"
     val home_localizedPlaylistCountLabel_1 get() = Triple("esitusloend", "esitusloendit", "esitusloendit")
     val home_repeatModeLabel_1 get() = Triple("Järjekord", "Korda üht", "Korda kõiki")
-    val home_rootUiCopy_1 get() = RootUiCopy("Vajalik on juurdepääs salvestusruumile", "Rakendus otsib muusikat Music-kaustast", "Luba juurdepääs", "Elovaire", "Kõik albumid", "Tähestiku järgi albumi esitaja ja pealkirja põhjal", "Nimeta esitusloend ümber", "Salvesta", "Uus esitusloend", "Esitusloendi kaanepildi asenduskujutis", "Loo esitusloend", "Esitusloendi loomiseks puuduta", "Esitusloendi nimi", "Tühjenda nimi", "Esitusloendis pole veel lugusid", "Otsi teegist", "Lisa lugusid", "Laulusõnade laadimine…", "Sellel lool ei näi olevat sõnu", "Peida laulusõnad", "OK", "Albumit ei leitud", "Esitusloendit ei leitud", "Enim esitatud lood", "väljaannet saadaval", "Esita album", "Esita album juhuslikult", "Muuda silte", "Salvesta muudatused", "Muuda esitusloendit")
+    val home_rootUiCopy_1 get() = RootUiCopy("Vajalik on juurdepääs salvestusruumile", "Rakendus otsib muusikat Music-kaustast", "Luba juurdepääs", "Elovaire", "Kõik albumid", "Tähestiku järgi albumi esitaja ja pealkirja põhjal", "Nimeta esitusloend ümber", "Salvesta", "Uus esitusloend", "Esitusloendi kaanepildi asenduskujutis", "Loo esitusloend", "Esitusloendi loomiseks puuduta", "Esitusloendi nimi", "Tühjenda nimi", "Esitusloendis pole veel lugusid", "Otsi teegist", "Lisa lugusid", "Laulusõnade laadimine…", "Laulusõnad pole saadaval", "Peida laulusõnad", "OK", "Albumit ei leitud", "Esitusloendit ei leitud", "Enim esitatud lood", "väljaannet saadaval", "Esita album", "Esita album juhuslikult", "Muuda silte", "Salvesta muudatused", "Muuda esitusloendit")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "esitaja"
     const val library_autoUpdatingLabel_1 = "Uueneb automaatselt"
@@ -120,7 +120,7 @@ internal object EstonianTranslations {
         MiscPhrase.WhatsNew -> "Mis on uut?"
         MiscPhrase.NoSongsYet -> "Laule pole veel"
         MiscPhrase.AddSongsViaEdit -> "Lisa siia lugusid, puudutades muutmisnuppu"
-        MiscPhrase.NothingInHere -> "Siin pole midagi"
+        MiscPhrase.NothingInHere -> "Esitusloendeid veel pole"
         MiscPhrase.TapPlusToCreatePlaylist -> "Puuduta nuppu \"+\", et luua uus esitusloend"
         MiscPhrase.Selected -> "valitud"
         MiscPhrase.ChooseSongs -> "Vali lood"
@@ -160,17 +160,17 @@ internal object EstonianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Muudatus ei andnud tulemust"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Kasutajaandmete toiming nurjus"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Kasutajaandmete hoidla on suletud"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Kasutajaandmete hoidla tõrkus"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Esitusloendid pole saadaval"
     const val privacy_libraryFoldersCopy_variant_1 = "Teegi kaustad"
     const val privacy_libraryFoldersCopy_variant_10 = "Kaustale juurdepääs pole saadaval"
-    const val privacy_libraryFoldersCopy_variant_11 = "Kausta eemaldamine eemaldab selle ainult Elovaire'i teegi skannimisest. Sinu helifailid jäävad seadmesse."
+    const val privacy_libraryFoldersCopy_variant_11 = "Kausta eemaldamine eemaldab selle ainult Elovaire'i teegi skannimisest. Sinu helifailid jäävad seadmesse"
     const val privacy_libraryFoldersCopy_variant_2 = "Vali muusika skannimiseks kaustad"
     const val privacy_libraryFoldersCopy_variant_3 = "Lisa kaust"
     const val privacy_libraryFoldersCopy_variant_4 = "Muuda"
     const val privacy_libraryFoldersCopy_variant_5 = "Valmis"
     const val privacy_libraryFoldersCopy_variant_6 = "Värskenda"
     const val privacy_libraryFoldersCopy_variant_7 = "Ühtegi teegi kausta pole valitud"
-    const val privacy_libraryFoldersCopy_variant_8 = "Lisa kaust, et muusika ilmuks sinu teeki."
+    const val privacy_libraryFoldersCopy_variant_8 = "Lisa kaust, et muusika ilmuks sinu teeki"
     const val privacy_libraryFoldersCopy_variant_9 = "Pole saadaval"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Ülevaade", "Elovaire on GitHubi kaudu levitatav kohalik muusikamängija. Konto, reklaamiprofiili, analüütika ega pilvemuusika kogu pole vajalik."),
@@ -182,7 +182,7 @@ internal object EstonianTranslations {
             privacyPolicySection("GitHubi uuendused", "Ainult GitHubi kasutav uuendaja kontrollib avalikke väljalaskeid ning laadib APK ja kontrollsumma alla, kui kontrollid uuendusi või saabub automaatse esiplaanil kontrollimise aeg. GitHub saab tavalist päringuinfot, näiteks sinu IP-aadressi. Enne Androidile paigaldamistaotluse esitamist kontrollib Elovaire kontrollsummat, paketi nime, versiooni ja allkirjasertifikaati."),
             privacyPolicySection("Jagamine, säilitamine ja kustutamine", "Elovaire ei müü ega jaga sinu kohalikke muusikaandmeid. Kohalikud andmed säilivad, kuni kustutad rakenduse andmed, eemaldad need rakenduse funktsiooniga või desinstallid rakenduse. Ajutised uuendusfailid puhastatakse, kui neid enam vaja pole. Lähtekood ja väljalaske APK-d on aadressil github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Võrguallikad", "Saadaval", "Testimine…", "Logi sisse", "Luba kohalik võrk", "Lisa allikas", "Sulge allikavalija", "Vali selles seadmes kaust", "NAS või WebDAV", "Ühenda võrgu muusikaallikaga", "Kas eemaldada võrguallikas?", "See eemaldab allika ainult teegist. Võrgus olevaid faile ei kustutata.", "Eemalda", "Võrguallikas", "Salvesta võrguallikas", "Nimi", "Server", "HTTPS-server", "Jaga / tee", "Tee", "Kasutajanimi", "Domeen / töörühm (valikuline)", "Parool", "Ühendus on saadaval", "Luba Androidi seadetes juurdepääs kohalikule võrgule", "Nõutav on autentimine", "Hosti ei saa kätte", "Kontrolli serverit ja teed", "Võrguallikas pole saadaval", "Ühenduse testimine…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Võrguallikad", "Saadaval", "Testimine…", "Logi sisse", "Luba kohalik võrk", "Lisa allikas", "Sulge allikavalija", "Vali selles seadmes kaust", "NAS või WebDAV", "Ühenda võrgu muusikaallikaga", "Kas eemaldada võrguallikas?", "See eemaldab allika ainult teegist. Võrgus olevaid faile ei kustutata", "Eemalda", "Võrguallikas", "Salvesta võrguallikas", "Nimi", "Server", "HTTPS-server", "Jaga / tee", "Tee", "Kasutajanimi", "Domeen / töörühm (valikuline)", "Parool", "Ühendus on saadaval", "Luba Androidi seadetes juurdepääs kohalikule võrgule", "Nõutav on autentimine", "Hosti ei saa kätte", "Kontrolli serverit ja teed", "Võrguallikas pole saadaval", "Ühenduse testimine…")
     const val privacy_privacyPolicyCopy_1 = "Privaatsuspoliitika"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Esitusriba stiil", "Kohanda esituse moodulit", "Hõljuv", "Kompaktne")
     const val search_nowPlayingStyleDescription_variant_1 = "Servast servani mängija otse navigeerimisriba kohal"

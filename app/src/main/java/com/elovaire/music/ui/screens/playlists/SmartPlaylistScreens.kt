@@ -1,4 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 
@@ -28,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +51,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -152,9 +151,9 @@ internal fun SmartPlaylistDetailScreen(
             overscrollEffect = null,
             modifier = Modifier.fillMaxSize().testTag("smart_playlist_songs").ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                start = 20.dp,
+                start = ElovaireSpacing.screenHorizontalPadding,
                 top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
-                end = 20.dp,
+                end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -200,7 +199,7 @@ internal fun SmartPlaylistDetailScreen(
                 Column(
                     modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
                         .verticalScroll(summaryScrollState)
-                        .padding(start = 20.dp, end = 20.dp,
+                        .padding(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding,
                             top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                             bottom = bottomPadding),
                 ) { summary() }
@@ -437,9 +436,9 @@ private fun SmartPlaylistEditorContent(
         modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
         overscrollEffect = null,
         contentPadding = PaddingValues(
-            start = 20.dp,
+            start = ElovaireSpacing.screenHorizontalPadding,
             top = detailTopBarOccupiedHeight() + 20.dp,
-            end = 20.dp,
+            end = ElovaireSpacing.screenHorizontalPadding,
             bottom = bottomPadding + 20.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -489,7 +488,7 @@ private fun SmartPlaylistEditorContent(
         item {
             Text(
                 text = previewCount?.let { smartPlaylistPreviewLabel(language, it) }.orEmpty(),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -539,12 +538,12 @@ private fun SmartRuleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text = label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+            Text(text = label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Icon(
                 painter = painterResource(id = R.drawable.ic_lucide_x),
                 contentDescription = smartPlaylistRemoveRuleLabel(LocalAppLanguage.current),
@@ -597,17 +596,7 @@ private fun SmartEditorTextField(
     onValueChange: (String) -> Unit,
     label: String,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-        ),
-    )
+    EditorTextField(value, onValueChange, label, Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -621,7 +610,7 @@ private fun SmartEditorChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
             .elovaireClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -634,10 +623,10 @@ private fun SmartEditorChoiceRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
         ) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+            Text(text = title, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge,
                 color = readableSecondaryTextColor(),
             )
         }
@@ -677,12 +666,13 @@ private fun SimpleConfirmDialog(
                 surfaceId = "playlists.delete_confirmation",
                 visible = visible && (!useFoldPlacement || placement.ready),
                 onExitFinished = { if (!visible) mounted = false },
-                modifier = (if (useFoldPlacement) placement.cardModifier else Modifier).padding(horizontal = 20.dp),
+                modifier = (if (useFoldPlacement) placement.cardModifier else Modifier).padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().testTag("smart_playlist_delete_dialog"),
                     shape = RoundedCornerShape(ElovaireRadii.card),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
                     Column(
                         modifier = Modifier.then(if (useFoldPlacement) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -691,7 +681,7 @@ private fun SimpleConfirmDialog(
                     ) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.titleLarge,
                         )
                         Text(
                             text = body,

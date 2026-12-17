@@ -201,7 +201,7 @@ fun Modifier.elovairePillActionMotion(
         ElovaireInteractionRole.CompactAction,
     ),
     confirmation: Boolean = false,
-    confirmationScale: Float = 1.035f,
+    confirmationScale: Float = 1.012f,
     interactionSource: MutableInteractionSource? = null,
     label: String = "elovairePillActionMotion",
 ): Modifier = composed {

@@ -10,7 +10,7 @@ internal object CzechTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Zdroje"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Je k dispozici aktualizace", "Verze", "Později", "Stáhnout", "Zavřít přehled změn", "V přehledu změn zatím nejsou žádné záznamy")
     const val aboutUpdate_bundledLicensesLabel_1 = "Úplná znění licencí jsou součástí aplikace"
-    const val aboutUpdate_droidBeautyDescription_1 = "Pečlivě navržené widgety a motivy pro krásnější domovskou obrazovku Androidu. Jsem také tvůrcem hudebního přehrávače, který právě používáte"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widgety a motivy pro Android od tvůrce aplikace Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Kontrola aktualizací na GitHubu se nezdařila"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Ikony Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Písmo Geist"
@@ -120,7 +120,7 @@ internal object CzechTranslations {
     const val home_localizedCountLabel_plural_9 = "žánr"
     val home_localizedPlaylistCountLabel_1 get() = Triple("playlist", "playlisty", "playlistů")
     val home_repeatModeLabel_1 get() = Triple("Pořadí", "Opakovat skladbu", "Opakovat vše")
-    val home_rootUiCopy_1 get() = RootUiCopy("Je nutný přístup k úložišti", "Aplikace hledá hudbu ve složce Music", "Povolit přístup", "Elovaire", "Všechna alba", "Abecedně podle interpreta a názvu alba", "Přejmenovat playlist", "Uložit", "Nový playlist", "Zástupný obrázek obalu playlistu", "Vytvořit playlist", "Klepnutím vytvoříte playlist", "Název playlistu", "Vymazat název", "V playlistu zatím nejsou žádné skladby", "Hledat v knihovně", "Přidat skladby", "Načítání textu…", "Tato skladba zřejmě nemá text", "Skrýt text", "OK", "Album nebylo nalezeno", "Playlist nebyl nalezen", "Nejhranější skladby", "dostupných vydání", "Přehrát album", "Náhodně přehrát album", "Upravit značky", "Uložit změny", "Upravit playlist")
+    val home_rootUiCopy_1 get() = RootUiCopy("Je nutný přístup k úložišti", "Aplikace hledá hudbu ve složce Music", "Povolit přístup", "Elovaire", "Všechna alba", "Abecedně podle interpreta a názvu alba", "Přejmenovat playlist", "Uložit", "Nový playlist", "Zástupný obrázek obalu playlistu", "Vytvořit playlist", "Klepnutím vytvoříte playlist", "Název playlistu", "Vymazat název", "V playlistu zatím nejsou žádné skladby", "Hledat v knihovně", "Přidat skladby", "Načítání textu…", "Text skladby není k dispozici", "Skrýt text", "OK", "Album nebylo nalezeno", "Playlist nebyl nalezen", "Nejhranější skladby", "dostupných vydání", "Přehrát album", "Náhodně přehrát album", "Upravit značky", "Uložit změny", "Upravit playlist")
     const val library_albumName_1 = "alba"
     const val library_artistName_1 = "interpreta"
     const val library_autoUpdatingLabel_1 = "Automaticky se aktualizuje"
@@ -136,7 +136,7 @@ internal object CzechTranslations {
         MiscPhrase.WhatsNew -> "Co je nového?"
         MiscPhrase.NoSongsYet -> "Zatím žádné skladby"
         MiscPhrase.AddSongsViaEdit -> "Přidejte sem skladby klepnutím na tlačítko úprav"
-        MiscPhrase.NothingInHere -> "Nic tu není"
+        MiscPhrase.NothingInHere -> "Zatím žádné playlisty"
         MiscPhrase.TapPlusToCreatePlaylist -> "Klepnutím na tlačítko \"+\" vytvoříte nový playlist"
         MiscPhrase.Selected -> "vybráno"
         MiscPhrase.ChooseSongs -> "Vyberte skladby"
@@ -176,17 +176,17 @@ internal object CzechTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Změna nevrátila žádný výsledek"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operace s uživatelskými daty se nezdařila"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Úložiště uživatelských dat je uzavřeno"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Úložiště uživatelských dat selhalo"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Playlisty nejsou dostupné"
     const val privacy_libraryFoldersCopy_variant_1 = "Složky knihovny"
     const val privacy_libraryFoldersCopy_variant_10 = "Přístup ke složce není dostupný"
-    const val privacy_libraryFoldersCopy_variant_11 = "Odebrání složky ji odstraní pouze ze skenování knihovny Elovaire. Vaše zvukové soubory zůstanou v zařízení."
+    const val privacy_libraryFoldersCopy_variant_11 = "Odebrání složky ji odstraní pouze ze skenování knihovny Elovaire. Vaše zvukové soubory zůstanou v zařízení"
     const val privacy_libraryFoldersCopy_variant_2 = "Vyberte složky skenované pro hudbu"
     const val privacy_libraryFoldersCopy_variant_3 = "Přidat složku"
     const val privacy_libraryFoldersCopy_variant_4 = "Upravit"
     const val privacy_libraryFoldersCopy_variant_5 = "Hotovo"
     const val privacy_libraryFoldersCopy_variant_6 = "Obnovit"
     const val privacy_libraryFoldersCopy_variant_7 = "Nejsou vybrány žádné složky knihovny"
-    const val privacy_libraryFoldersCopy_variant_8 = "Přidejte složku, aby se hudba zobrazila v knihovně."
+    const val privacy_libraryFoldersCopy_variant_8 = "Přidejte složku, aby se hudba zobrazila v knihovně"
     const val privacy_libraryFoldersCopy_variant_9 = "Nedostupné"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Přehled", "Elovaire je místní hudební přehrávač distribuovaný přes GitHub. Nevyžaduje účet, reklamní profil, analytiku ani cloudovou hudební knihovnu."),
@@ -198,7 +198,7 @@ internal object CzechTranslations {
             privacyPolicySection("Aktualizace z GitHubu", "Aktualizátor používaný pouze pro GitHub kontroluje veřejná vydání a stáhne APK a kontrolní součet, když vyhledáte aktualizaci nebo nastane automatická kontrola v popředí. GitHub obdrží běžné informace o požadavku, například vaši IP adresu. Elovaire před předáním aktualizace Androidu ověří kontrolní součet, název balíčku, verzi a podpisový certifikát."),
             privacyPolicySection("Sdílení, uchování a mazání", "Elovaire vaše místní hudební data neprodává ani nesdílí. Místní data zůstanou, dokud nevymažete data aplikace, neodstraníte je pomocí funkce v aplikaci nebo aplikaci neodinstalujete. Dočasné aktualizační soubory se po skončení potřeby odstraní. Zdrojový kód a vydané APK jsou zveřejněny na github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Síťové zdroje", "Dostupné", "Probíhá test…", "Přihlásit se", "Povolit místní síť", "Přidat zdroj", "Zavřít výběr zdroje", "Vyberte složku v tomto zařízení", "NAS nebo WebDAV", "Připojte se k síťovému zdroji hudby", "Odebrat síťový zdroj?", "Tím se zdroj odebere pouze z knihovny. Soubory v síti nebudou smazány.", "Odebrat", "Síťový zdroj", "Uložit síťový zdroj", "Název", "Server", "Server HTTPS", "Sdílení / cesta", "Cesta", "Uživatelské jméno", "Doména / pracovní skupina (volitelné)", "Heslo", "Připojení je dostupné", "Povolte přístup k místní síti v nastavení Androidu", "Je vyžadováno ověření", "Hostitel není dostupný", "Zkontrolujte server a cestu", "Síťový zdroj není dostupný", "Testování připojení…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Síťové zdroje", "Dostupné", "Probíhá test…", "Přihlásit se", "Povolit místní síť", "Přidat zdroj", "Zavřít výběr zdroje", "Vyberte složku v tomto zařízení", "NAS nebo WebDAV", "Připojte se k síťovému zdroji hudby", "Odebrat síťový zdroj?", "Tím se zdroj odebere pouze z knihovny. Soubory v síti nebudou smazány", "Odebrat", "Síťový zdroj", "Uložit síťový zdroj", "Název", "Server", "Server HTTPS", "Sdílení / cesta", "Cesta", "Uživatelské jméno", "Doména / pracovní skupina (volitelné)", "Heslo", "Připojení je dostupné", "Povolte přístup k místní síti v nastavení Androidu", "Je vyžadováno ověření", "Hostitel není dostupný", "Zkontrolujte server a cestu", "Síťový zdroj není dostupný", "Testování připojení…")
     const val privacy_privacyPolicyCopy_1 = "Zásady ochrany osobních údajů"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Styl lišty přehrávání", "Přizpůsobte modul přehrávání", "Plovoucí", "Kompaktní")
     const val search_nowPlayingStyleDescription_variant_1 = "Přehrávač přes celou šířku přímo nad navigační lištou"

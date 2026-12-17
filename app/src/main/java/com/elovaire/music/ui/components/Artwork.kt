@@ -1,5 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.components
 
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
+import android.os.Build
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.artworkPlaceholderLabel
 
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -157,7 +160,7 @@ internal fun ArtworkImageContent(
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     // A placeholder has no palette. Let the image request populate the cache first.
-    val shadowTint = if (artworkBitmap != null) rememberArtworkPaletteAccent(uri, requestedSizePx).value else null
+    val shadowTint = if (showArtworkGlow && artworkBitmap != null) rememberArtworkPaletteAccent(uri, requestedSizePx).value else null
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
     Box(
@@ -166,7 +169,7 @@ internal fun ArtworkImageContent(
         ArtworkPaletteShadow(
             cornerRadius = cornerRadius,
             tint = shadowTint,
-            blurRadius = if (showArtworkGlow) 22.dp else 18.dp,
+            blurRadius = 12.dp,
         )
         val surface = MaterialTheme.colorScheme.surfaceVariant
         val background = if (artworkBitmap == null && surface.alpha == 1f) {
@@ -197,6 +200,27 @@ internal fun ArtworkImageContent(
     }
 }
 
+// Reuse the already loaded cover. The card clips the blur, never the text or controls.
+@Composable
+internal fun BoxScope.FrostedArtwork(bitmap: ImageBitmap?, muted: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val backing = if (muted) colors.surface else colors.background
+    Box(Modifier.matchParentSize().background(backing)) {
+        if (bitmap != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                // Dark artwork should tint light chrome without turning it charcoal.
+                alpha = (if (colors.background.luminance() > 0.5f) 0.36f else 1f) *
+                    (if (muted) 0.52f else 1f),
+                modifier = Modifier.matchParentSize().blur(24.dp),
+            )
+        }
+        Box(Modifier.matchParentSize().background(colors.surface.copy(alpha = FrostOpacity)))
+    }
+}
+
 @Composable
 internal fun BoxScope.ArtworkPaletteShadow(
     cornerRadius: Dp,
@@ -215,8 +239,8 @@ internal fun BoxScope.ArtworkPaletteShadow(
                     val radius = maxOf(size.width, size.height) * 0.52f +
                         blurRadius.toPx() + cornerRadius.toPx() * 0.1f
                     val shadow = Brush.radialGradient(
-                        0f to tint.copy(alpha = 0.28f),
-                        0.5f to tint.copy(alpha = 0.13f),
+                        0f to tint.copy(alpha = 0.12f),
+                        0.5f to tint.copy(alpha = 0.05f),
                         1f to Color.Transparent,
                         center = center,
                         radius = radius,

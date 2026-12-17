@@ -42,7 +42,7 @@ class SmartPlaylistEditorRestorationTest {
                 ) { error("Editor must not open when its playlist is unavailable") }
             }
         }
-        rule.onNodeWithText("User-data store failed").assertIsDisplayed()
+        rule.onNodeWithText("Playlists are unavailable").assertIsDisplayed()
     }
 
     @Test

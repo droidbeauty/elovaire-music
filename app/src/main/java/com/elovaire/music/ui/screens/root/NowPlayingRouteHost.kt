@@ -33,7 +33,6 @@ import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceScreenState
 import elovaire.music.droidbeauty.app.ui.performance.PerformanceState
-import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 
 @Composable
 internal fun PlaybackProgressEffect(
@@ -160,45 +159,43 @@ internal fun NowPlayingRouteHost(
             viewModel.setLyricsVisible(false)
         }
     }
-    ForceDarkColorScheme {
-        NowPlayingScreen(
-            playbackManager = playbackManager,
-            audiobookChapterReader = audiobookChapterReader,
-            isPlayerVisible = isPlayerVisible,
-            presentationGeneration = presentationGeneration,
-            playerUiState = playerUiState,
-            enrichedSongsById = enrichedSongsById,
-            audiobookSettings = audiobookSettings,
-            isFavorite = isFavorite,
-            playlists = playlists,
-            lyricsUiState = lyricsUiState,
-            lyricsEditorUiState = lyricsEditorUiState,
-            activeLyricsLineIndex = activeLyricsLineIndex,
-            onLyricsVisibilityChanged = viewModel::setLyricsVisible,
-            onSaveLyrics = viewModel::requestSaveLyrics,
-            onClearLyricsEditorError = viewModel::clearLyricsEditorError,
-            onBack = onBack,
-            onOpenCurrentAlbum = onOpenCurrentAlbum,
-            onTogglePlayback = viewModel::togglePlayback,
-            onSkipPrevious = viewModel::skipPrevious,
-            onSkipNext = viewModel::skipNext,
-            onCycleRepeatMode = viewModel::cycleRepeatMode,
-            onToggleShuffle = viewModel::toggleShuffle,
-            onToggleFavorite = onToggleFavorite,
-            onAddCurrentSongToPlaylist = onAddCurrentSongToPlaylist,
-            onCreatePlaylist = onCreatePlaylist,
-            onQueueItemSelected = viewModel::playQueueIndex,
-            onQueueItemRemoved = viewModel::removeQueueIndex,
-            onOpenEqualizer = onOpenEqualizer,
-            onToggleCrossfade = viewModel::toggleCrossfade,
-            onSleepTimerSelected = viewModel::setSleepTimer,
-            onVolumeChanged = viewModel::setVolume,
-            transitionSnapshot = transitionSnapshot,
-            tabletopHinge = tabletopHinge,
-            bookHinge = bookHinge,
-            bookHingeSeparating = bookHingeSeparating,
-            windowLayoutReady = windowLayoutReady,
-            modifier = modifier,
-        )
-    }
+    NowPlayingScreen(
+        playbackManager = playbackManager,
+        audiobookChapterReader = audiobookChapterReader,
+        isPlayerVisible = isPlayerVisible,
+        presentationGeneration = presentationGeneration,
+        playerUiState = playerUiState,
+        enrichedSongsById = enrichedSongsById,
+        audiobookSettings = audiobookSettings,
+        isFavorite = isFavorite,
+        playlists = playlists,
+        lyricsUiState = lyricsUiState,
+        lyricsEditorUiState = lyricsEditorUiState,
+        activeLyricsLineIndex = activeLyricsLineIndex,
+        onLyricsVisibilityChanged = viewModel::setLyricsVisible,
+        onSaveLyrics = viewModel::requestSaveLyrics,
+        onClearLyricsEditorError = viewModel::clearLyricsEditorError,
+        onBack = onBack,
+        onOpenCurrentAlbum = onOpenCurrentAlbum,
+        onTogglePlayback = viewModel::togglePlayback,
+        onSkipPrevious = viewModel::skipPrevious,
+        onSkipNext = viewModel::skipNext,
+        onCycleRepeatMode = viewModel::cycleRepeatMode,
+        onToggleShuffle = viewModel::toggleShuffle,
+        onToggleFavorite = onToggleFavorite,
+        onAddCurrentSongToPlaylist = onAddCurrentSongToPlaylist,
+        onCreatePlaylist = onCreatePlaylist,
+        onQueueItemSelected = viewModel::playQueueIndex,
+        onQueueItemRemoved = viewModel::removeQueueIndex,
+        onOpenEqualizer = onOpenEqualizer,
+        onToggleCrossfade = viewModel::toggleCrossfade,
+        onSleepTimerSelected = viewModel::setSleepTimer,
+        onVolumeChanged = viewModel::setVolume,
+        transitionSnapshot = transitionSnapshot,
+        tabletopHinge = tabletopHinge,
+        bookHinge = bookHinge,
+        bookHingeSeparating = bookHingeSeparating,
+        windowLayoutReady = windowLayoutReady,
+        modifier = modifier,
+    )
 }

@@ -481,7 +481,6 @@ internal fun SettingsRouteHost(
 ) {
     val settings = routeActions.settings.appearanceSettings
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
-    val textSizePreset by settings.textSizePreset.collectAsStateWithLifecycle()
     val appLanguage by settings.appLanguage.collectAsStateWithLifecycle()
     val eqSettings by settings.eqSettings.collectAsStateWithLifecycle()
     val keepScreenAwake by settings.keepScreenAwake.collectAsStateWithLifecycle()
@@ -495,7 +494,6 @@ internal fun SettingsRouteHost(
     val crossfadeSilenceThresholdDb by settings.crossfadeSilenceThresholdDb.collectAsStateWithLifecycle()
     SettingsScreen(
         themeMode = themeMode,
-        textSizePreset = textSizePreset,
         appLanguage = appLanguage,
         eqSettings = eqSettings,
         libraryScanIsLoading = routeState.appState.library.isLoading,
@@ -511,7 +509,6 @@ internal fun SettingsRouteHost(
         bottomPadding = padding.detailBottom,
         onBack = routeActions::navigateUp,
         onThemeModeSelected = routeActions.settings::setThemeMode,
-        onTextSizePresetSelected = routeActions.settings::setTextSizePreset,
         onAppLanguageSelected = routeActions.settings::setAppLanguage,
         onKeepScreenAwakeChanged = routeActions.settings::setKeepScreenAwake,
         onVolumeNormalizationChanged = routeActions.settings::setVolumeNormalizationEnabled,

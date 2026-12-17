@@ -8,7 +8,7 @@ internal object JapaneseTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "リソース"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("アップデートがあります", "バージョン", "後で", "ダウンロード", "更新履歴を閉じる", "更新履歴にはまだ項目がありません")
     const val aboutUpdate_bundledLicensesLabel_1 = "ライセンスの全文はアプリに含まれています"
-    const val aboutUpdate_droidBeautyDescription_1 = "Android のホーム画面を美しく彩る、丁寧にデザインされたウィジェットとテーマ。今お使いの音楽プレーヤーも私が制作しました"
+    const val aboutUpdate_droidBeautyDescription_1 = "Elovaire の開発者が手がける Android ウィジェットとテーマ"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "GitHub のアップデート確認に失敗しました"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide アイコン"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist フォント"
@@ -98,7 +98,7 @@ internal object JapaneseTranslations {
     const val home_localizedCountLabel_plural_9 = "種類のジャンル"
     val home_localizedPlaylistCountLabel_1 get() = Triple("件のプレイリスト", "件のプレイリスト", "件のプレイリスト")
     val home_repeatModeLabel_1 get() = Triple("順番", "1曲リピート", "全曲リピート")
-    val home_rootUiCopy_1 get() = RootUiCopy("ストレージへのアクセスが必要です", "アプリはMusicフォルダから音楽を探します", "アクセスを許可", "Elovaire", "すべてのアルバム", "アルバムアーティスト、タイトルのアルファベット順", "プレイリスト名を変更", "保存", "新しいプレイリスト", "プレイリストの画像のプレースホルダー", "プレイリストを作成", "タップしてプレイリストを作成", "プレイリスト名", "名前をクリア", "このプレイリストに曲はまだありません", "ライブラリを検索", "曲を追加", "歌詞を読み込み中…", "この曲には歌詞がないようです", "歌詞を非表示", "OK", "アルバムが見つかりません", "プレイリストが見つかりません", "よく聴く曲", "件のリリース", "アルバムを再生", "アルバムをシャッフル", "タグを編集", "変更を保存", "プレイリストを編集")
+    val home_rootUiCopy_1 get() = RootUiCopy("ストレージへのアクセスが必要です", "アプリはMusicフォルダから音楽を探します", "アクセスを許可", "Elovaire", "すべてのアルバム", "アルバムアーティスト、タイトルのアルファベット順", "プレイリスト名を変更", "保存", "新しいプレイリスト", "プレイリストの画像のプレースホルダー", "プレイリストを作成", "タップしてプレイリストを作成", "プレイリスト名", "名前をクリア", "このプレイリストに曲はまだありません", "ライブラリを検索", "曲を追加", "歌詞を読み込み中…", "歌詞はありません", "歌詞を非表示", "OK", "アルバムが見つかりません", "プレイリストが見つかりません", "よく聴く曲", "件のリリース", "アルバムを再生", "アルバムをシャッフル", "タグを編集", "変更を保存", "プレイリストを編集")
     const val library_albumName_1 = "アルバム"
     const val library_artistName_1 = "アーティスト"
     const val library_autoUpdatingLabel_1 = "自動更新"
@@ -114,7 +114,7 @@ internal object JapaneseTranslations {
         MiscPhrase.WhatsNew -> "新着情報"
         MiscPhrase.NoSongsYet -> "まだ曲がありません"
         MiscPhrase.AddSongsViaEdit -> "編集ボタンをタップしてここに曲を追加します"
-        MiscPhrase.NothingInHere -> "ここには何もありません"
+        MiscPhrase.NothingInHere -> "プレイリストはまだありません"
         MiscPhrase.TapPlusToCreatePlaylist -> "新しいプレイリストを作成するには「+」ボタンをタップします"
         MiscPhrase.Selected -> "選択済み"
         MiscPhrase.ChooseSongs -> "曲を選択"
@@ -155,19 +155,19 @@ internal object JapaneseTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "変更操作から結果が返されませんでした"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "ユーザーデータの操作に失敗しました"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "ユーザーデータストアは閉じられています"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "ユーザーデータストアでエラーが発生しました"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "プレイリストにアクセスできません"
     const val playlistUiModels_formatPlaylistDuration_variant_1 = "時間"
     const val playlistUiModels_formatPlaylistDuration_variant_2 = "分"
     const val privacy_libraryFoldersCopy_variant_1 = "ライブラリフォルダ"
     const val privacy_libraryFoldersCopy_variant_10 = "フォルダへのアクセスが利用できません"
-    const val privacy_libraryFoldersCopy_variant_11 = "フォルダを削除しても Elovaire のライブラリスキャンから外れるだけです。音声ファイルは端末に残ります。"
+    const val privacy_libraryFoldersCopy_variant_11 = "フォルダを削除しても Elovaire のライブラリスキャンから外れるだけです。音声ファイルは端末に残ります"
     const val privacy_libraryFoldersCopy_variant_2 = "音楽をスキャンするフォルダを選択"
     const val privacy_libraryFoldersCopy_variant_3 = "フォルダを追加"
     const val privacy_libraryFoldersCopy_variant_4 = "編集"
     const val privacy_libraryFoldersCopy_variant_5 = "完了"
     const val privacy_libraryFoldersCopy_variant_6 = "更新"
     const val privacy_libraryFoldersCopy_variant_7 = "ライブラリフォルダが選択されていません"
-    const val privacy_libraryFoldersCopy_variant_8 = "音楽をライブラリに表示するにはフォルダを追加してください。"
+    const val privacy_libraryFoldersCopy_variant_8 = "音楽をライブラリに表示するにはフォルダを追加してください"
     const val privacy_libraryFoldersCopy_variant_9 = "利用不可"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("概要", "Elovaire は GitHub で配布されるローカル音楽プレーヤーです。アカウント、広告プロフィール、分析機能、クラウド音楽ライブラリは必要ありません。"),
@@ -179,7 +179,7 @@ internal object JapaneseTranslations {
             privacyPolicySection("GitHub アップデート", "GitHub のみを使用するアップデーターは公開リリースを確認し、ユーザーが更新を確認したとき、または自動のフォアグラウンド確認の時期になると APK とチェックサムをダウンロードします。GitHub には IP アドレスなど通常のリクエスト情報が届きます。Elovaire は Android にインストールを依頼する前に、チェックサム、パッケージ名、バージョン、署名証明書を確認します。"),
             privacyPolicySection("共有・保持・削除", "Elovaire はローカルの音楽データを販売または共有しません。ローカルデータは、アプリデータを消去する、アプリ内機能で削除する、またはアプリをアンインストールするまで保持されます。一時的なアップデートファイルは不要になると削除されます。ソースコードとリリース APK は github.com/droidbeauty/elovaire-music で公開されています。"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("ネットワークソース", "利用可能", "テスト中…", "サインイン", "ローカルネットワークを許可", "ソースを追加", "ソース選択を閉じる", "この端末のフォルダを選択", "NAS または WebDAV", "ネットワーク上の音楽ソースに接続", "ネットワークソースを削除しますか？", "ソースをライブラリからのみ削除します。ネットワーク上のファイルは削除されません。", "削除", "ネットワークソース", "ネットワークソースを保存", "名前", "サーバー", "HTTPS サーバー", "共有 / パス", "パス", "ユーザー名", "ドメイン / ワークグループ（任意）", "パスワード", "接続可能", "Android の設定でローカルネットワークへのアクセスを許可", "認証が必要です", "ホストに接続できません", "サーバーとパスを確認", "ネットワークソースを利用できません", "接続をテスト中…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("ネットワークソース", "利用可能", "テスト中…", "サインイン", "ローカルネットワークを許可", "ソースを追加", "ソース選択を閉じる", "この端末のフォルダを選択", "NAS または WebDAV", "ネットワーク上の音楽ソースに接続", "ネットワークソースを削除しますか？", "ソースをライブラリからのみ削除します。ネットワーク上のファイルは削除されません", "削除", "ネットワークソース", "ネットワークソースを保存", "名前", "サーバー", "HTTPS サーバー", "共有 / パス", "パス", "ユーザー名", "ドメイン / ワークグループ（任意）", "パスワード", "接続可能", "Android の設定でローカルネットワークへのアクセスを許可", "認証が必要です", "ホストに接続できません", "サーバーとパスを確認", "ネットワークソースを利用できません", "接続をテスト中…")
     const val privacy_privacyPolicyCopy_1 = "プライバシーポリシー"
     const val search_localizedSearchCount_1 = "検索結果"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("再生バーのスタイル", "再生モジュールをカスタマイズ", "フローティング", "コンパクト")

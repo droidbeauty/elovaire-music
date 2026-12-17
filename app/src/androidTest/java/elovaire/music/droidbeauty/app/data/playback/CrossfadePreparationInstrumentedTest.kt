@@ -132,12 +132,8 @@ class CrossfadePreparationInstrumentedTest {
             val preparationStartedAt = SystemClock.elapsedRealtime()
             proceed.countDown()
             assertTrue(finished.await(10, TimeUnit.SECONDS))
-            if (cancel) {
-                instrumentation.waitForIdleSync()
-                assertEquals(1L, created.count)
-                assertEquals(CrossfadeState.Idle, controller.state)
-            } else if (failLanguage) {
-                assertTrue(failed.await(10, TimeUnit.SECONDS))
+            if (cancel || failLanguage) {
+                if (cancel) instrumentation.waitForIdleSync() else assertTrue(failed.await(10, TimeUnit.SECONDS))
                 assertEquals(1L, created.count)
                 assertEquals(CrossfadeState.Idle, controller.state)
             } else {

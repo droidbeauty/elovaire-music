@@ -39,10 +39,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import androidx.compose.ui.zIndex
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -261,18 +261,18 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = topBarOccupiedHeight() + 20.dp, bottom = bottomPadding + 20.dp),
+            contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding, top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap, bottom = bottomPadding + 20.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "hint") {
-                Text(copy.hint, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = readableSecondaryTextColor(), textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp))
+                Text(copy.hint, style = MaterialTheme.typography.bodySmall,
+                    color = readableSecondaryTextColor(), textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = ElovaireSpacing.itemGap))
             }
             items(order, key = { it.name }) { module ->
                 val movable = module != HomeModule.LastPlayed
                 val active = dragged == module
-                val scale by animateFloatAsState(if (active) 1.12f else 1f, specs.spring(), label = "home_layout_handle_scale")
+                val scale by animateFloatAsState(if (active) 1.04f else 1f, specs.chromeRelease(), label = "home_layout_handle_scale")
                 val alpha by animateFloatAsState(if (active) 1f else 0.5f, specs.tween(), label = "home_layout_handle_alpha")
                 val title = when (module) {
                     HomeModule.LastPlayed -> copy.lastPlayed
@@ -319,13 +319,13 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
                     },
                 )) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 18.dp).graphicsLayer { if (!movable) this.alpha = 0.5f }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 18.dp).graphicsLayer { if (!movable) this.alpha = 0.78f }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text(title, style = MaterialTheme.typography.titleSmall)
                             if (!movable) Text(copy.fixed, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
                         }
-                        if (movable) Icon(painterResource(R.drawable.ic_home_layout_reorder), contentDescription = "${copy.reorder} $title",
-                            modifier = Modifier.size(24.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
+                        if (movable) Icon(painterResource(R.drawable.ic_lucide_grip_vertical), contentDescription = "${copy.reorder} $title",
+                            modifier = Modifier.size(20.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
                     }
                     if (module != order.last()) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

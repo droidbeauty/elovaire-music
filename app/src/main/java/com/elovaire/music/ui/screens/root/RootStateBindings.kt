@@ -15,7 +15,6 @@ import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 
 internal enum class PlayerLayerState {
@@ -33,7 +32,6 @@ internal data class RootAppState(
     val library: LibraryUiState,
     val playback: PlaybackUiState,
     val themeMode: ThemeMode,
-    val textSizePreset: TextSizePreset,
     val appLanguage: AppLanguage,
     val nowPlayingBarStyle: NowPlayingBarStyle,
     val playlists: List<Playlist>,

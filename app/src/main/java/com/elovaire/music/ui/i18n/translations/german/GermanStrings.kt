@@ -10,7 +10,7 @@ internal object GermanTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ressourcen"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Update verfügbar", "Version", "Später", "Herunterladen", "Änderungsprotokoll schließen", "Noch keine Einträge im Änderungsprotokoll")
     const val aboutUpdate_bundledLicensesLabel_1 = "Die vollständigen Lizenztexte sind in der App enthalten"
-    const val aboutUpdate_droidBeautyDescription_1 = "Schön gestaltete Widgets und Designs für einen beeindruckenden Android-Startbildschirm. Ich habe auch den Musikplayer entwickelt, den du gerade verwendest"
+    const val aboutUpdate_droidBeautyDescription_1 = "Android-Widgets und Designs vom Entwickler von Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Die Suche nach Updates auf GitHub ist fehlgeschlagen"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide-Symbole"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist-Schriftart"
@@ -105,7 +105,7 @@ internal object GermanTranslations {
     const val home_localizedCountLabel_plural_9 = "Künstler"
     val home_localizedPlaylistCountLabel_1 get() = Triple("Playlist", "Playlists", "Playlists")
     val home_repeatModeLabel_1 get() = Triple("Reihenfolge", "Einen Titel wiederholen", "Alle wiederholen")
-    val home_rootUiCopy_1 get() = RootUiCopy("Speicherzugriff erforderlich", "Die App sucht im Music-Ordner nach Musik", "Zugriff erlauben", "Elovaire", "Alle Alben", "Alphabetisch nach Albuminterpret und Albumtitel", "Playlist umbenennen", "Speichern", "Neue Playlist", "Platzhalter für das Playlist-Cover", "Playlist erstellen", "Zum Erstellen einer Playlist tippen", "Playlistname", "Namen löschen", "Noch keine Titel in dieser Playlist", "Bibliothek durchsuchen", "Titel hinzufügen", "Liedtexte werden geladen…", "Für diesen Titel scheint es keinen Liedtext zu geben", "Liedtext ausblenden", "OK", "Album nicht gefunden", "Playlist nicht gefunden", "Meistgespielte Titel", "Veröffentlichungen verfügbar", "Album abspielen", "Album zufällig abspielen", "Tags bearbeiten", "Änderungen speichern", "Playlist bearbeiten")
+    val home_rootUiCopy_1 get() = RootUiCopy("Speicherzugriff erforderlich", "Die App sucht im Music-Ordner nach Musik", "Zugriff erlauben", "Elovaire", "Alle Alben", "Alphabetisch nach Albuminterpret und Albumtitel", "Playlist umbenennen", "Speichern", "Neue Playlist", "Platzhalter für das Playlist-Cover", "Playlist erstellen", "Zum Erstellen einer Playlist tippen", "Playlistname", "Namen löschen", "Noch keine Titel in dieser Playlist", "Bibliothek durchsuchen", "Titel hinzufügen", "Liedtexte werden geladen…", "Kein Liedtext verfügbar", "Liedtext ausblenden", "OK", "Album nicht gefunden", "Playlist nicht gefunden", "Meistgespielte Titel", "Veröffentlichungen verfügbar", "Album abspielen", "Album zufällig abspielen", "Tags bearbeiten", "Änderungen speichern", "Playlist bearbeiten")
     const val library_albumName_1 = "Album"
     const val library_artistName_1 = "Interpret"
     const val library_autoUpdatingLabel_1 = "Aktualisiert sich automatisch"
@@ -121,7 +121,7 @@ internal object GermanTranslations {
         MiscPhrase.WhatsNew -> "Was ist neu?"
         MiscPhrase.NoSongsYet -> "Noch keine Titel"
         MiscPhrase.AddSongsViaEdit -> "Füge hier Titel hinzu, indem du auf die Bearbeiten-Schaltfläche tippst"
-        MiscPhrase.NothingInHere -> "Hier ist nichts"
+        MiscPhrase.NothingInHere -> "Noch keine Playlists"
         MiscPhrase.TapPlusToCreatePlaylist -> "Tippe auf die Schaltfläche \"+\", um eine neue Playlist zu erstellen"
         MiscPhrase.Selected -> "ausgewählt"
         MiscPhrase.ChooseSongs -> "Titel auswählen"
@@ -161,17 +161,17 @@ internal object GermanTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Die Änderung lieferte kein Ergebnis"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Der Benutzerdatenvorgang ist fehlgeschlagen"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Der Benutzerdatenspeicher ist geschlossen"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Der Benutzerdatenspeicher ist ausgefallen"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Playlists sind nicht verfügbar"
     const val privacy_libraryFoldersCopy_variant_1 = "Bibliotheksordner"
     const val privacy_libraryFoldersCopy_variant_10 = "Ordnerzugriff ist nicht verfügbar"
-    const val privacy_libraryFoldersCopy_variant_11 = "Das Entfernen eines Ordners entfernt ihn nur aus Elovaires Bibliotheksscan. Deine Audiodateien bleiben auf dem Gerät."
+    const val privacy_libraryFoldersCopy_variant_11 = "Das Entfernen eines Ordners entfernt ihn nur aus Elovaires Bibliotheksscan. Deine Audiodateien bleiben auf dem Gerät"
     const val privacy_libraryFoldersCopy_variant_2 = "Ordner wählen, die nach Musik gescannt werden"
     const val privacy_libraryFoldersCopy_variant_3 = "Ordner hinzufügen"
     const val privacy_libraryFoldersCopy_variant_4 = "Bearbeiten"
     const val privacy_libraryFoldersCopy_variant_5 = "Fertig"
     const val privacy_libraryFoldersCopy_variant_6 = "Aktualisieren"
     const val privacy_libraryFoldersCopy_variant_7 = "Keine Bibliotheksordner ausgewählt"
-    const val privacy_libraryFoldersCopy_variant_8 = "Füge einen Ordner hinzu, damit Musik in deiner Bibliothek erscheint."
+    const val privacy_libraryFoldersCopy_variant_8 = "Füge einen Ordner hinzu, damit Musik in deiner Bibliothek erscheint"
     const val privacy_libraryFoldersCopy_variant_9 = "Nicht verfügbar"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Übersicht", "Elovaire ist ein lokaler Musikplayer, der über GitHub verteilt wird. Es sind kein Konto, kein Werbeprofil, keine Analyse und keine Cloud-Musikbibliothek erforderlich."),
@@ -183,7 +183,7 @@ internal object GermanTranslations {
             privacyPolicySection("GitHub-Updates", "Der ausschließlich GitHub nutzende Updater prüft öffentliche Veröffentlichungen und lädt eine APK mit Prüfsumme herunter, wenn du nach Updates suchst oder eine automatische Prüfung im Vordergrund fällig ist. GitHub erhält normale Anfrageinformationen wie deine IP-Adresse. Elovaire prüft Prüfsumme, Paketname, Version und Signaturzertifikat, bevor Android zur Installation aufgefordert wird."),
             privacyPolicySection("Teilen, Aufbewahrung und Löschen", "Elovaire verkauft oder teilt deine lokalen Musikdaten nicht. Lokale Daten bleiben erhalten, bis du Appdaten löschst, sie über eine Appfunktion entfernst oder die App deinstallierst. Temporäre Update-Dateien werden entfernt, sobald sie nicht mehr benötigt werden. Quellcode und veröffentlichte APKs stehen auf github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Netzwerkquellen", "Verfügbar", "Wird getestet…", "Anmelden", "Lokales Netzwerk erlauben", "Quelle hinzufügen", "Quellenauswahl schließen", "Wähle einen Ordner auf diesem Gerät", "NAS oder WebDAV", "Mit einer Netzwerk-Musikquelle verbinden", "Netzwerkquelle entfernen?", "Dadurch wird die Quelle nur aus der Bibliothek entfernt. Dateien im Netzwerk werden nicht gelöscht.", "Entfernen", "Netzwerkquelle", "Netzwerkquelle speichern", "Name", "Server", "HTTPS-Server", "Freigabe / Pfad", "Pfad", "Benutzername", "Domäne / Arbeitsgruppe (optional)", "Passwort", "Verbindung verfügbar", "Erlaube den Zugriff auf das lokale Netzwerk in den Android-Einstellungen", "Authentifizierung erforderlich", "Host nicht erreichbar", "Server und Pfad prüfen", "Netzwerkquelle nicht verfügbar", "Verbindung wird getestet…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Netzwerkquellen", "Verfügbar", "Wird getestet…", "Anmelden", "Lokales Netzwerk erlauben", "Quelle hinzufügen", "Quellenauswahl schließen", "Wähle einen Ordner auf diesem Gerät", "NAS oder WebDAV", "Mit einer Netzwerk-Musikquelle verbinden", "Netzwerkquelle entfernen?", "Dadurch wird die Quelle nur aus der Bibliothek entfernt. Dateien im Netzwerk werden nicht gelöscht", "Entfernen", "Netzwerkquelle", "Netzwerkquelle speichern", "Name", "Server", "HTTPS-Server", "Freigabe / Pfad", "Pfad", "Benutzername", "Domäne / Arbeitsgruppe (optional)", "Passwort", "Verbindung verfügbar", "Erlaube den Zugriff auf das lokale Netzwerk in den Android-Einstellungen", "Authentifizierung erforderlich", "Host nicht erreichbar", "Server und Pfad prüfen", "Netzwerkquelle nicht verfügbar", "Verbindung wird getestet…")
     const val privacy_privacyPolicyCopy_1 = "Datenschutzerklärung"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil der Wiedergabeleiste", "Passe das Wiedergabemodul an", "Schwebend", "Kompakt")
     const val search_nowPlayingStyleDescription_variant_1 = "Ein Player über die gesamte Breite direkt über der Navigationsleiste"

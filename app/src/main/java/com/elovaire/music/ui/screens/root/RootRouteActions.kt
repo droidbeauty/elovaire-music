@@ -283,10 +283,6 @@ internal class SettingsRouteActions(
         settingsDependencies.appearanceSettings.setThemeMode(mode)
     }
 
-    fun setTextSizePreset(preset: elovaire.music.droidbeauty.app.domain.model.TextSizePreset) {
-        settingsDependencies.appearanceSettings.setTextSizePreset(preset)
-    }
-
     fun setAppLanguage(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) {
         settingsDependencies.appearanceSettings.setAppLanguage(language)
     }

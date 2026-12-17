@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -445,6 +447,7 @@ class PlayerBackdropInstrumentedTest {
         val chapters = object : AudiobookChapterReader {
             override suspend fun chapters(song: Song): List<AudiobookChapter> = emptyList()
         }
+        val shuffleEnabled = mutableStateOf(false)
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
@@ -452,7 +455,10 @@ class PlayerBackdropInstrumentedTest {
                     Box(Modifier.fillMaxSize().testTag("full_player_fixture")) {
                         NowPlayingScreen(
                             playbackManager = playback, audiobookChapterReader = chapters, isPlayerVisible = true,
-                            playerUiState = PlayerUiState(currentSong = songs.first(), queue = songs, currentIndex = 0),
+                            playerUiState = PlayerUiState(
+                                currentSong = songs.first(), queue = songs, currentIndex = 0,
+                                shuffleEnabled = shuffleEnabled.value,
+                            ),
                             enrichedSongsById = songs.associateBy(Song::id), audiobookSettings = AudiobookSettings(),
                             isFavorite = false, playlists = emptyList(),
                             lyricsUiState = LyricsUiState.Ready(
@@ -462,7 +468,8 @@ class PlayerBackdropInstrumentedTest {
                             lyricsEditorUiState = LyricsEditorUiState(), activeLyricsLineIndex = remember { mutableIntStateOf(-1) },
                             onLyricsVisibilityChanged = {}, onSaveLyrics = {}, onClearLyricsEditorError = {},
                             onBack = {}, onOpenCurrentAlbum = {}, onTogglePlayback = {}, onSkipPrevious = {}, onSkipNext = {},
-                            onCycleRepeatMode = {}, onToggleShuffle = {}, onToggleFavorite = {},
+                            onCycleRepeatMode = {}, onToggleShuffle = { shuffleEnabled.value = !shuffleEnabled.value },
+                            onToggleFavorite = {},
                             onAddCurrentSongToPlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.InvalidInput) },
                             onCreatePlaylist = { CompletableDeferred(PlaylistMutationResult.InvalidInput) },
                             onQueueItemSelected = {}, onQueueItemRemoved = {}, onOpenEqualizer = {},
@@ -477,6 +484,15 @@ class PlayerBackdropInstrumentedTest {
         }
         composeRule.waitForIdle()
         capture("player-queue-blur.png")
+        val queue = composeRule.onNodeWithTag("now_playing_queue_list")
+        val bounds = queue.getUnclippedBoundsInRoot()
+        val shuffle = composeRule.onNodeWithContentDescription("Random order")
+        shuffle.assertIsNotSelected().performClick()
+        shuffle.assertIsSelected()
+        assertEquals(bounds, queue.getUnclippedBoundsInRoot())
+        shuffle.performClick()
+        shuffle.assertIsNotSelected()
+        assertEquals(bounds, queue.getUnclippedBoundsInRoot())
         composeRule.onNodeWithContentDescription("Sleep timer").performClick()
         composeRule.onNodeWithText("min", substring = true).assertIsDisplayed()
         val timerSliderBounds = composeRule.onNodeWithTag("sleep_timer_slider").getUnclippedBoundsInRoot()

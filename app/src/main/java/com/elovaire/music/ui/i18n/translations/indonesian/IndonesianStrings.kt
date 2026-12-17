@@ -8,7 +8,7 @@ internal object IndonesianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Sumber daya"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Pembaruan tersedia", "Versi", "Nanti", "Unduh", "Tutup riwayat perubahan", "Belum ada entri riwayat perubahan")
     const val aboutUpdate_bundledLicensesLabel_1 = "Teks lengkap lisensi disertakan dalam aplikasi"
-    const val aboutUpdate_droidBeautyDescription_1 = "Widget dan tema yang dirancang dengan indah untuk mempercantik layar utama Android. Saya juga pembuat pemutar musik yang sedang Anda gunakan"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widget dan tema Android dari pembuat Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Pemeriksaan pembaruan GitHub gagal"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Ikon Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Font Geist"
@@ -85,7 +85,7 @@ internal object IndonesianTranslations {
     const val home_localizedCountLabel_plural_9 = "genre"
     val home_localizedPlaylistCountLabel_1 get() = Triple("daftar putar", "daftar putar", "daftar putar")
     val home_repeatModeLabel_1 get() = Triple("Urutan", "Ulangi satu", "Ulangi semua")
-    val home_rootUiCopy_1 get() = RootUiCopy("Akses penyimpanan diperlukan", "Aplikasi mencari musik di folder Music", "Izinkan akses penyimpanan", "Elovaire", "Semua album", "Secara alfabetis menurut artis album, lalu judul album", "Ganti nama daftar putar", "Simpan", "Daftar putar baru", "Gambar pengganti sampul daftar putar", "Buat daftar putar", "Ketuk untuk membuat daftar putar", "Nama daftar putar", "Hapus nama daftar putar", "Belum ada lagu dalam daftar putar ini", "Cari di pustaka", "Tambahkan lagu", "Memuat lirik…", "Lagu ini tampaknya tidak memiliki lirik", "Sembunyikan lirik", "OK", "Album tidak ditemukan", "Daftar putar tidak ditemukan", "Lagu paling sering diputar", "rilisan tersedia", "Putar album", "Acak album", "Edit tag", "Simpan perubahan daftar putar", "Edit daftar putar")
+    val home_rootUiCopy_1 get() = RootUiCopy("Akses penyimpanan diperlukan", "Aplikasi mencari musik di folder Music", "Izinkan akses penyimpanan", "Elovaire", "Semua album", "Secara alfabetis menurut artis album, lalu judul album", "Ganti nama daftar putar", "Simpan", "Daftar putar baru", "Gambar pengganti sampul daftar putar", "Buat daftar putar", "Ketuk untuk membuat daftar putar", "Nama daftar putar", "Hapus nama daftar putar", "Belum ada lagu dalam daftar putar ini", "Cari di pustaka", "Tambahkan lagu", "Memuat lirik…", "Lirik tidak tersedia", "Sembunyikan lirik", "OK", "Album tidak ditemukan", "Daftar putar tidak ditemukan", "Lagu paling sering diputar", "rilisan tersedia", "Putar album", "Acak album", "Edit tag", "Simpan perubahan daftar putar", "Edit daftar putar")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artis"
     const val library_autoUpdatingLabel_1 = "Diperbarui otomatis"
@@ -101,7 +101,7 @@ internal object IndonesianTranslations {
         MiscPhrase.WhatsNew -> "Apa yang baru?"
         MiscPhrase.NoSongsYet -> "Belum ada lagu"
         MiscPhrase.AddSongsViaEdit -> "Tambahkan lagu melalui menu edit"
-        MiscPhrase.NothingInHere -> "Belum ada apa pun di sini"
+        MiscPhrase.NothingInHere -> "Belum ada daftar putar"
         MiscPhrase.TapPlusToCreatePlaylist -> "Ketuk plus untuk membuat daftar putar"
         MiscPhrase.Selected -> "Dipilih"
         MiscPhrase.ChooseSongs -> "Pilih lagu"
@@ -141,17 +141,17 @@ internal object IndonesianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Perubahan tidak memberikan hasil"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operasi data pengguna gagal"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Penyimpanan data pengguna telah ditutup"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Penyimpanan data pengguna gagal"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Daftar putar tidak tersedia"
     const val privacy_libraryFoldersCopy_variant_1 = "Folder pustaka"
     const val privacy_libraryFoldersCopy_variant_10 = "Akses folder tidak tersedia"
-    const val privacy_libraryFoldersCopy_variant_11 = "Menghapus folder hanya mengecualikannya dari pemindaian pustaka Elovaire. Berkas audio tetap berada di perangkat."
+    const val privacy_libraryFoldersCopy_variant_11 = "Menghapus folder hanya mengecualikannya dari pemindaian pustaka Elovaire. Berkas audio tetap berada di perangkat"
     const val privacy_libraryFoldersCopy_variant_2 = "Pilih folder untuk memindai musik"
     const val privacy_libraryFoldersCopy_variant_3 = "Tambah folder"
     const val privacy_libraryFoldersCopy_variant_4 = "Edit"
     const val privacy_libraryFoldersCopy_variant_5 = "Selesai"
     const val privacy_libraryFoldersCopy_variant_6 = "Segarkan"
     const val privacy_libraryFoldersCopy_variant_7 = "Belum ada folder pustaka yang dipilih"
-    const val privacy_libraryFoldersCopy_variant_8 = "Tambahkan folder agar musik muncul di pustaka."
+    const val privacy_libraryFoldersCopy_variant_8 = "Tambahkan folder agar musik muncul di pustaka"
     const val privacy_libraryFoldersCopy_variant_9 = "Tidak tersedia"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Ringkasan", "Elovaire adalah pemutar musik lokal yang didistribusikan melalui GitHub. Aplikasi ini tidak memerlukan akun, profil iklan, analitik, atau pustaka musik cloud."),
@@ -163,7 +163,7 @@ internal object IndonesianTranslations {
             privacyPolicySection("Pembaruan GitHub", "Pembaruan hanya memeriksa rilis GitHub dan mengunduh APK serta checksum saat Anda memeriksa pembaruan atau saat pemeriksaan otomatis di latar depan jatuh tempo. GitHub menerima informasi permintaan biasa, seperti alamat IP Anda. Elovaire memverifikasi checksum, nama paket, versi, dan sertifikat tanda tangan sebelum meminta Android memasang pembaruan."),
             privacyPolicySection("Berbagi, penyimpanan, dan penghapusan", "Elovaire tidak menjual atau membagikan data musik lokal Anda. Data lokal tetap ada sampai Anda menghapus data aplikasi, menghapusnya melalui fitur aplikasi, atau mencopot aplikasi. Berkas pembaruan sementara dibersihkan ketika tidak lagi diperlukan. Kode sumber dan APK rilis tersedia di github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sumber jaringan", "Tersedia", "Memeriksa…", "Masuk", "Izinkan jaringan lokal", "Tambah sumber", "Tutup pemilih sumber", "Pilih folder di perangkat ini", "NAS atau WebDAV", "Hubungkan ke sumber musik jaringan", "Hapus sumber jaringan?", "Ini hanya menghapus sumber dari pustaka. Berkas di jaringan tidak akan dihapus.", "Hapus", "Sumber jaringan", "Simpan sumber jaringan", "Nama", "Server", "Server HTTPS", "Berbagi / jalur", "Jalur", "Nama pengguna", "Domain / grup kerja (opsional)", "Kata sandi", "Koneksi tersedia", "Izinkan akses jaringan lokal di pengaturan Android", "Autentikasi diperlukan", "Host tidak dapat dijangkau", "Periksa server dan jalur", "Sumber jaringan tidak tersedia", "Menguji koneksi…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sumber jaringan", "Tersedia", "Memeriksa…", "Masuk", "Izinkan jaringan lokal", "Tambah sumber", "Tutup pemilih sumber", "Pilih folder di perangkat ini", "NAS atau WebDAV", "Hubungkan ke sumber musik jaringan", "Hapus sumber jaringan?", "Ini hanya menghapus sumber dari pustaka. Berkas di jaringan tidak akan dihapus", "Hapus", "Sumber jaringan", "Simpan sumber jaringan", "Nama", "Server", "Server HTTPS", "Berbagi / jalur", "Jalur", "Nama pengguna", "Domain / grup kerja (opsional)", "Kata sandi", "Koneksi tersedia", "Izinkan akses jaringan lokal di pengaturan Android", "Autentikasi diperlukan", "Host tidak dapat dijangkau", "Periksa server dan jalur", "Sumber jaringan tidak tersedia", "Menguji koneksi…")
     const val privacy_privacyPolicyCopy_1 = "Kebijakan privasi"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Gaya bilah pemutar", "Sesuaikan tampilan pemutar", "Mengambang", "Ringkas")
     const val search_nowPlayingStyleDescription_variant_1 = "Pemutar selebar layar tepat di atas bilah navigasi"

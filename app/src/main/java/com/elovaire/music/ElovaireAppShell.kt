@@ -63,7 +63,6 @@ internal fun ElovaireAppShell(
         val motionSpecs = rememberMotionSpecs()
         val rootSettings = container.rootSettingsReader
         val themeMode = rootSettings.themeMode.collectAsStateWithLifecycle()
-        val textSizePreset = rootSettings.textSizePreset.collectAsStateWithLifecycle()
         val initialConfigurationPending by container.settingsActionDependencies
             .initialConfigurationSettings
             .initialConfigurationPending
@@ -145,7 +144,6 @@ internal fun ElovaireAppShell(
 
         ElovaireTheme(
             themeMode = themeMode.value,
-            textSizePreset = textSizePreset.value,
         ) {
             PerformanceState("animation", if (showSplash) "cold_start_reveal" else null)
             Box(modifier = Modifier.fillMaxSize()) {

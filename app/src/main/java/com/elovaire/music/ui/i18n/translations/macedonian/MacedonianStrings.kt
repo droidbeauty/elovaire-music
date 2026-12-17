@@ -8,7 +8,7 @@ internal object MacedonianTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ресурси"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Достапно е ажурирање", "Верзија", "Подоцна", "Преземи", "Затвори го списокот со промени", "Сè уште нема записи во списокот со промени")
     const val aboutUpdate_bundledLicensesLabel_1 = "Целосните текстови на лиценците се вклучени во апликацијата"
-    const val aboutUpdate_droidBeautyDescription_1 = "Внимателно дизајнирани виџети и теми за поубав почетен екран на Android. Јас сум и креаторот на музичкиот плеер што го користите сега"
+    const val aboutUpdate_droidBeautyDescription_1 = "Виџети и теми за Android од авторот на Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Проверката за ажурирања на GitHub не успеа"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Икони Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Фонт Geist"
@@ -103,7 +103,7 @@ internal object MacedonianTranslations {
     const val home_localizedCountLabel_plural_9 = "артист"
     val home_localizedPlaylistCountLabel_1 get() = Triple("плејлиста", "плејлисти", "плејлисти")
     val home_repeatModeLabel_1 get() = Triple("Редослед", "Повтори ја песната", "Повтори сè")
-    val home_rootUiCopy_1 get() = RootUiCopy("Потребен е пристап до складиштето", "Апликацијата бара музика во папката Music", "Дозволи пристап", "Elovaire", "Сите албуми", "По азбучен ред на изведувач и наслов", "Преименувај плејлиста", "Зачувај", "Нова плејлиста", "Замена за сликата на плејлистата", "Создај плејлиста", "Допрете за да создадете плејлиста", "Име на плејлистата", "Исчисти име", "Сè уште нема песни во плејлистата", "Пребарај библиотека", "Додај песни", "Вчитување текст…", "Изгледа дека песната нема текст", "Скриј текст", "Во ред", "Албумот не е пронајден", "Плејлистата не е пронајдена", "Најслушани песни", "достапни изданија", "Пушти албум", "Мешај албум", "Уреди ознаки", "Зачувај промени", "Уреди плејлиста")
+    val home_rootUiCopy_1 get() = RootUiCopy("Потребен е пристап до складиштето", "Апликацијата бара музика во папката Music", "Дозволи пристап", "Elovaire", "Сите албуми", "По азбучен ред на изведувач и наслов", "Преименувај плејлиста", "Зачувај", "Нова плејлиста", "Замена за сликата на плејлистата", "Создај плејлиста", "Допрете за да создадете плејлиста", "Име на плејлистата", "Исчисти име", "Сè уште нема песни во плејлистата", "Пребарај библиотека", "Додај песни", "Вчитување текст…", "Текстот не е достапен", "Скриј текст", "Во ред", "Албумот не е пронајден", "Плејлистата не е пронајдена", "Најслушани песни", "достапни изданија", "Пушти албум", "Мешај албум", "Уреди ознаки", "Зачувај промени", "Уреди плејлиста")
     const val library_albumName_1 = "албум"
     const val library_artistName_1 = "изведувач"
     const val library_autoUpdatingLabel_1 = "Се ажурира автоматски"
@@ -119,7 +119,7 @@ internal object MacedonianTranslations {
         MiscPhrase.WhatsNew -> "Што има ново?"
         MiscPhrase.NoSongsYet -> "Сè уште нема песни"
         MiscPhrase.AddSongsViaEdit -> "Додај песни тука со допирање на копчето за уредување"
-        MiscPhrase.NothingInHere -> "Нема ништо тука"
+        MiscPhrase.NothingInHere -> "Сè уште нема плејлисти"
         MiscPhrase.TapPlusToCreatePlaylist -> "Допрете го копчето \"+\" за да создадете нова плејлиста"
         MiscPhrase.Selected -> "избрано"
         MiscPhrase.ChooseSongs -> "Избери песни"
@@ -160,17 +160,17 @@ internal object MacedonianTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Промената не даде резултат"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Операцијата со кориснички податоци не успеа"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Складиштето за кориснички податоци е затворено"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Складиштето за кориснички податоци откажа"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Плејлистите не се достапни"
     const val privacy_libraryFoldersCopy_variant_1 = "Папки на библиотеката"
     const val privacy_libraryFoldersCopy_variant_10 = "Пристапот до папката е недостапен"
-    const val privacy_libraryFoldersCopy_variant_11 = "Отстранувањето папка ја трга само од скенирањето на библиотеката на Elovaire. Аудио датотеките остануваат на уредот."
+    const val privacy_libraryFoldersCopy_variant_11 = "Отстранувањето папка ја трга само од скенирањето на библиотеката на Elovaire. Аудио датотеките остануваат на уредот"
     const val privacy_libraryFoldersCopy_variant_2 = "Изберете папки за скенирање музика"
     const val privacy_libraryFoldersCopy_variant_3 = "Додај папка"
     const val privacy_libraryFoldersCopy_variant_4 = "Уреди"
     const val privacy_libraryFoldersCopy_variant_5 = "Готово"
     const val privacy_libraryFoldersCopy_variant_6 = "Освежи"
     const val privacy_libraryFoldersCopy_variant_7 = "Нема избрани папки на библиотеката"
-    const val privacy_libraryFoldersCopy_variant_8 = "Додајте папка за музиката да се појави во библиотеката."
+    const val privacy_libraryFoldersCopy_variant_8 = "Додајте папка за музиката да се појави во библиотеката"
     const val privacy_libraryFoldersCopy_variant_9 = "Недостапно"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Преглед", "Elovaire е локален музички плеер што се дистрибуира преку GitHub. Не се потребни сметка, рекламeн профил, аналитика или музичка библиотека во облак."),
@@ -182,7 +182,7 @@ internal object MacedonianTranslations {
             privacyPolicySection("Ажурирања од GitHub", "Ажурирачот што користи само GitHub ги проверува јавните изданија и презема APK и контролна сума кога проверувате за ажурирање или кога е време за автоматска проверка во преден план. GitHub добива нормални информации за барањето, како вашата IP-адреса. Elovaire ја проверува контролната сума, името на пакетот, верзијата и сертификатот за потпис пред да побара од Android да го инсталира ажурирањето."),
             privacyPolicySection("Споделување, задржување и бришење", "Elovaire не ги продава и не ги споделува вашите локални музички податоци. Локалните податоци остануваат додека не ги избришете податоците на апликацијата, не ги отстраните преку функција во апликацијата или не ја деинсталирате. Привремените датотеки за ажурирање се чистат кога повеќе не се потребни. Изворниот код и APK-датотеките се објавени на github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мрежни извори", "Достапно", "Се тестира…", "Најави се", "Дозволи локална мрежа", "Додај извор", "Затвори го избирачот на извори", "Изберете папка на овој уред", "NAS или WebDAV", "Поврзете се со мрежен извор на музика", "Да се отстрани мрежниот извор?", "Изворот ќе се отстрани само од библиотеката. Датотеките на мрежата нема да се избришат.", "Отстрани", "Мрежен извор", "Зачувај мрежен извор", "Име", "Сервер", "HTTPS-сервер", "Споделување / патека", "Патека", "Корисничко име", "Домен / работна група (изборно)", "Лозинка", "Врската е достапна", "Дозволете пристап до локалната мрежа во поставките на Android", "Потребна е автентикација", "Хостот не е достапен", "Проверете ги серверот и патеката", "Мрежниот извор не е достапен", "Се тестира врската…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мрежни извори", "Достапно", "Се тестира…", "Најави се", "Дозволи локална мрежа", "Додај извор", "Затвори го избирачот на извори", "Изберете папка на овој уред", "NAS или WebDAV", "Поврзете се со мрежен извор на музика", "Да се отстрани мрежниот извор?", "Изворот ќе се отстрани само од библиотеката. Датотеките на мрежата нема да се избришат", "Отстрани", "Мрежен извор", "Зачувај мрежен извор", "Име", "Сервер", "HTTPS-сервер", "Споделување / патека", "Патека", "Корисничко име", "Домен / работна група (изборно)", "Лозинка", "Врската е достапна", "Дозволете пристап до локалната мрежа во поставките на Android", "Потребна е автентикација", "Хостот не е достапен", "Проверете ги серверот и патеката", "Мрежниот извор не е достапен", "Се тестира врската…")
     const val privacy_privacyPolicyCopy_1 = "Политика за приватност"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Стил на лентата за репродукција", "Приспособете го модулот за репродукција", "Пловечки", "Компактен")
     const val search_nowPlayingStyleDescription_variant_1 = "Плеер од раб до раб директно над лентата за навигација"

@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
@@ -73,18 +72,17 @@ internal fun UpscalerScreen(
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
                 end = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + 20.dp,
+                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
                 bottom = bottomPadding + navigationBarInsetDp() + 104.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
         ) {
             item(key = "upscaler", contentType = "settings") {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                SettingsGroup {
                     UpscalerToggleRow(
                         title = copy.enabled,
                         subtitle = copy.subtitle,
                         checked = value.enabled,
-                        contentAlpha = if (value.enabled) 1f else 0.45f,
                         onChanged = { onSettingsChanged(value.copy(enabled = it)) },
                     )
                     if (value.enabled && unavailableAfterSinkError) {
@@ -96,13 +94,13 @@ internal fun UpscalerScreen(
                     } else if (value.enabled && appliedFactor != null) {
                         Text(
                             text = "${upscalerAppliedFactorCopy(LocalAppLanguage.current)} · ${appliedFactor}×",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                    Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(copy.multiplier, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.58f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(copy.multiplier, style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface)
                         UpscalerSlider(
                             selected = factors.indexOf(value.multiplier),
@@ -120,8 +118,7 @@ internal fun UpscalerScreen(
                 }
             }
             item(key = "precision", contentType = "settings") {
-                Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                SettingsGroup(modifier = Modifier.alpha(if (value.enabled) 1f else 0.58f)) {
                     UpscalerToggleRow(
                         title = copy.precision,
                         subtitle = copy.precisionSubtitle,
@@ -132,12 +129,10 @@ internal fun UpscalerScreen(
                 }
             }
             item(key = "headroom", contentType = "settings") {
-                Column(modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("${copy.headroom} · ${value.headroomDb} dB", style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(copy.headroomSubtitle, style = MaterialTheme.typography.labelLarge,
+                SettingsGroup(modifier = Modifier.alpha(if (value.enabled) 1f else 0.58f)) {
+                    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("${copy.headroom} · ${value.headroomDb} dB", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(copy.headroomSubtitle, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         UpscalerSlider(
                             selected = value.headroomDb,
@@ -151,7 +146,7 @@ internal fun UpscalerScreen(
                 }
             }
             item {
-                Text(copy.explanation, modifier = Modifier.alpha(if (value.enabled) 1f else 0.45f), style = MaterialTheme.typography.labelLarge,
+                Text(copy.explanation, modifier = Modifier.alpha(if (value.enabled) 1f else 0.58f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -188,7 +183,6 @@ private fun UpscalerToggleRow(
     checked: Boolean,
     onChanged: (Boolean) -> Unit,
     enabled: Boolean = true,
-    contentAlpha: Float = 1f,
 ) {
     SettingToggleRow(
         title, subtitle, checked, onChanged,
@@ -199,7 +193,6 @@ private fun UpscalerToggleRow(
             if (enabled) onClick { onChanged(!checked); true } else disabled()
         },
         interactionEnabled = enabled,
-        contentAlpha = contentAlpha,
     )
 }
 

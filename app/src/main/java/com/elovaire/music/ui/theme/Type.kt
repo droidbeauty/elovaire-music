@@ -18,40 +18,37 @@ private val GeistFamily = FontFamily(
     Font(R.font.geist_semibold, FontWeight.SemiBold),
 )
 
-// Base typography tokens before the user text-size multiplier is applied.
+private fun geist(size: Int, line: Int, tracking: Double, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(
+        fontFamily = GeistFamily,
+        fontWeight = weight,
+        fontSize = size.sp,
+        lineHeight = line.sp,
+        letterSpacing = tracking.sp,
+    )
+
 private val BaseTypography = Typography(
-    displayLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 36.sp,
-        lineHeight = 42.sp,
-        letterSpacing = (-0.7).sp,
-    ),
-    headlineMedium = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 25.sp,
-        lineHeight = 32.sp,
-    ),
-    titleLarge = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 24.sp,
-    ),
-    labelLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        letterSpacing = 0.4.sp,
-    ),
+    displayLarge = geist(30, 36, -0.88, FontWeight.SemiBold),
+    displayMedium = geist(26, 32, -0.72, FontWeight.SemiBold),
+    displaySmall = geist(24, 30, -0.60, FontWeight.SemiBold),
+    headlineLarge = geist(23, 29, -0.54, FontWeight.SemiBold),
+    headlineMedium = geist(22, 28, -0.50, FontWeight.SemiBold),
+    headlineSmall = geist(21, 27, -0.48, FontWeight.SemiBold),
+    titleLarge = geist(20, 26, -0.46, FontWeight.SemiBold),
+    titleMedium = geist(17, 23, -0.28, FontWeight.SemiBold),
+    titleSmall = geist(15, 20, -0.18, FontWeight.Medium),
+    bodyLarge = geist(15, 21, -0.12),
+    bodyMedium = geist(14, 20, -0.08),
+    bodySmall = geist(13, 18, 0.0),
+    labelLarge = geist(13, 18, 0.04, FontWeight.Medium),
+    labelMedium = geist(12, 16, 0.08, FontWeight.Medium),
+    labelSmall = geist(11, 15, 0.16, FontWeight.Medium),
 )
 
-// App-wide multiplier used by the text-size slider in settings.
 val LocalTextScale = staticCompositionLocalOf { 1f }
 
 fun elovaireTypography(scaleFactor: Float): Typography {
-    // Keep the five custom definitions and the other Material roles' existing metrics.
+    if (scaleFactor == 1f) return BaseTypography
     return BaseTypography.copy(
         displayLarge = BaseTypography.displayLarge.scaled(scaleFactor),
         displayMedium = BaseTypography.displayMedium.scaled(scaleFactor),
@@ -73,7 +70,7 @@ fun elovaireTypography(scaleFactor: Float): Typography {
 
 @Composable
 fun elovaireScaledSp(baseSize: Float): TextUnit {
-    // Helper for one-off font sizes that should still follow the text-size setting.
+    // Helper for one-off font sizes.
     return (baseSize * LocalTextScale.current).sp
 }
 

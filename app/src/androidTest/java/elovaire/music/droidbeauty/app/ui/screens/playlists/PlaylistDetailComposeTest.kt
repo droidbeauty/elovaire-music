@@ -179,6 +179,37 @@ class PlaylistDetailComposeTest {
     }
 
     @Test
+    fun emptyPlaylistOffersSongPickerAndOnlySavesOnConfirmation() {
+        val song = testSong(1L)
+        var submitted: List<Long>? = null
+        composeRule.setContent {
+            MaterialTheme {
+                PlaylistDetailScreen(
+                    playlist = Playlist(42L, "Evening", emptyList()), lookupComplete = true,
+                    librarySongs = listOf(song), songsById = mapOf(song.id to song), favoriteSongIds = emptySet(),
+                    currentSongId = null, isCurrentSongPlaying = false, bottomPadding = 0.dp,
+                    onBack = {}, onPlayPlaylist = { _, _ -> }, onShufflePlaylist = { _, _ -> },
+                    onSongSelected = { _, _, _ -> },
+                    onUpdateSongOrder = { ids ->
+                        submitted = ids
+                        CompletableDeferred(PlaylistMutationResult.Success(42L))
+                    },
+                    onRenamePlaylist = { _, _ -> CompletableDeferred(PlaylistMutationResult.Success(42L)) },
+                    onToggleFavorite = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Play").assertDoesNotExist()
+        composeRule.onNodeWithText("Add songs").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Song 1").performClick()
+        composeRule.onNodeWithContentDescription("Confirm added songs").performClick()
+        composeRule.runOnIdle { assertEquals(null, submitted) }
+        composeRule.onNodeWithContentDescription("Save playlist changes").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) { submitted != null }
+        assertEquals(listOf(1L), submitted)
+    }
+
+    @Test
     fun unavailableStoreShowsErrorInsteadOfEndlessLoading() {
         composeRule.setContent {
             MaterialTheme {
@@ -194,7 +225,7 @@ class PlaylistDetailComposeTest {
                 )
             }
         }
-        composeRule.onNodeWithText("User-data store failed").assertIsDisplayed()
+        composeRule.onNodeWithText("Playlists are unavailable").assertIsDisplayed()
     }
 
     @Test

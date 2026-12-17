@@ -22,7 +22,6 @@ import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.data.playback.CrossfadeDurationPolicy
@@ -134,8 +133,6 @@ class PreferenceStore internal constructor(
     private val _themeMode = MutableStateFlow(preferences.loadThemeMode())
     override val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _textSizePreset = MutableStateFlow(preferences.loadTextSizePreset())
-    override val textSizePreset: StateFlow<TextSizePreset> = _textSizePreset.asStateFlow()
 
     private val _appLanguage = MutableStateFlow(loadAppLanguage())
     override val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
@@ -270,10 +267,6 @@ class PreferenceStore internal constructor(
 
     override fun setThemeMode(themeMode: ThemeMode) {
         updateStateAndPreference(_themeMode, themeMode, KEY_THEME_MODE to themeMode.name)
-    }
-
-    override fun setTextSizePreset(textSizePreset: TextSizePreset) {
-        updateStateAndPreference(_textSizePreset, textSizePreset, KEY_TEXT_SIZE_PRESET to textSizePreset.name)
     }
 
     override fun setAppLanguage(language: AppLanguage) {
@@ -437,7 +430,6 @@ class PreferenceStore internal constructor(
             ).coerceAtLeast(0L)
         settingsPublication.publish(settingsRevision) { lastUpdateCheckAtMs.set(lastCheck) }
         publishState(_themeMode, nextSettings.loadThemeMode(), settingsRevision)
-        publishState(_textSizePreset, nextSettings.loadTextSizePreset(), settingsRevision)
         publishState(_appLanguage, resolveSavedAppLanguage(nextSettings.getString(KEY_APP_LANGUAGE, null), ::resolveDeviceLanguage), settingsRevision)
         if (EQ_SETTING_KEYS.any(::changed)) {
             publishState(_eqSettings, nextSettings.loadEqSettings(), settingsRevision)
@@ -520,7 +512,6 @@ class PreferenceStore internal constructor(
                 ?: remove(KEY_DISMISSED_UPDATE_VERSION)
             this[KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS] = lastUpdateCheckAtMs.get()
             this[KEY_THEME_MODE] = _themeMode.value.name
-            this[KEY_TEXT_SIZE_PRESET] = _textSizePreset.value.name
             this[KEY_APP_LANGUAGE] = _appLanguage.value.name
             this[KEY_BANDS] = _eqSettings.value.bands.joinToString(",")
             this[KEY_PREAMP] = _eqSettings.value.preampDb
@@ -1302,12 +1293,6 @@ private fun SettingsSnapshot.loadEqSettings(): EqSettings {
 private fun SettingsSnapshot.loadEqCustomPresets(): List<EqCustomPreset> =
     EqPresetCodec.decode(this.getString(KEY_EQ_CUSTOM_PRESETS, null), BAND_COUNT)
 
-private fun SettingsSnapshot.loadTextSizePreset(): TextSizePreset {
-    return this.getString(KEY_TEXT_SIZE_PRESET, TextSizePreset.Default.name)
-        ?.let { saved -> TextSizePreset.entries.firstOrNull { it.name == saved } }
-        ?: TextSizePreset.Default
-}
-
 private fun SettingsSnapshot.loadPlaybackVolume(): Float {
     return this.getFloat(KEY_PLAYBACK_VOLUME, 1f).coerceIn(0f, 1f)
 }
@@ -1395,7 +1380,6 @@ private fun SettingsSnapshot.loadSongCollectionSortMode(): String {
 
 private const val BAND_COUNT = 18
 private const val KEY_THEME_MODE = "theme_mode"
-private const val KEY_TEXT_SIZE_PRESET = "text_size_preset"
 internal const val KEY_APP_LANGUAGE = "app_language"
 private const val KEY_PLAYBACK_VOLUME = "playback_volume"
 private const val KEY_AUDIOBOOK_PLAYBACK_SPEED = "audiobook_playback_speed"

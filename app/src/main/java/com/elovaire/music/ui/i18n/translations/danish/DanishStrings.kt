@@ -8,7 +8,7 @@ internal object DanishTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Ressourcer"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Opdatering tilgængelig", "Version", "Senere", "Download", "Luk ændringsloggen", "Ingen poster i ændringsloggen endnu")
     const val aboutUpdate_bundledLicensesLabel_1 = "De fulde licenstekster følger med appen"
-    const val aboutUpdate_droidBeautyDescription_1 = "Smukt designede widgets og temaer til en flottere Android-startskærm. Jeg har også skabt den musikafspiller, du bruger lige nu"
+    const val aboutUpdate_droidBeautyDescription_1 = "Widgets og temaer til Android fra skaberen af Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Søgning efter opdateringer på GitHub mislykkedes"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Lucide-ikoner"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Geist-skrifttype"
@@ -103,7 +103,7 @@ internal object DanishTranslations {
     const val home_localizedCountLabel_plural_9 = "kunstner"
     val home_localizedPlaylistCountLabel_1 get() = Triple("afspilningsliste", "afspilningslister", "afspilningslister")
     val home_repeatModeLabel_1 get() = Triple("Rækkefølge", "Gentag én", "Gentag alle")
-    val home_rootUiCopy_1 get() = RootUiCopy("Adgang til lager er nødvendig", "Appen søger efter musik i mappen Music", "Tillad adgang", "Elovaire", "Alle album", "Alfabetisk efter albumkunstner og albumtitel", "Omdøb afspilningsliste", "Gem", "Ny afspilningsliste", "Pladsholderbillede for afspilningslistens cover", "Opret afspilningsliste", "Tryk for at oprette en afspilningsliste", "Afspilningslistens navn", "Ryd navn", "Der er endnu ingen sange på listen", "Søg i biblioteket", "Tilføj sange", "Indlæser sangtekst…", "Denne sang ser ikke ud til at have en sangtekst", "Skjul sangtekst", "OK", "Album blev ikke fundet", "Afspilningslisten blev ikke fundet", "Mest afspillede sange", "tilgængelige udgivelser", "Afspil album", "Bland album", "Rediger tags", "Gem ændringer", "Rediger afspilningsliste")
+    val home_rootUiCopy_1 get() = RootUiCopy("Adgang til lager er nødvendig", "Appen søger efter musik i mappen Music", "Tillad adgang", "Elovaire", "Alle album", "Alfabetisk efter albumkunstner og albumtitel", "Omdøb afspilningsliste", "Gem", "Ny afspilningsliste", "Pladsholderbillede for afspilningslistens cover", "Opret afspilningsliste", "Tryk for at oprette en afspilningsliste", "Afspilningslistens navn", "Ryd navn", "Der er endnu ingen sange på listen", "Søg i biblioteket", "Tilføj sange", "Indlæser sangtekst…", "Sangtekst ikke tilgængelig", "Skjul sangtekst", "OK", "Album blev ikke fundet", "Afspilningslisten blev ikke fundet", "Mest afspillede sange", "tilgængelige udgivelser", "Afspil album", "Bland album", "Rediger tags", "Gem ændringer", "Rediger afspilningsliste")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "kunstner"
     const val library_autoUpdatingLabel_1 = "Opdateres automatisk"
@@ -119,7 +119,7 @@ internal object DanishTranslations {
         MiscPhrase.WhatsNew -> "Hvad er nyt?"
         MiscPhrase.NoSongsYet -> "Ingen sange endnu"
         MiscPhrase.AddSongsViaEdit -> "Tilføj sange her ved at trykke på redigeringsknappen"
-        MiscPhrase.NothingInHere -> "Her er ingenting"
+        MiscPhrase.NothingInHere -> "Ingen playlister endnu"
         MiscPhrase.TapPlusToCreatePlaylist -> "Tryk på \"+\"-knappen for at oprette en ny playliste"
         MiscPhrase.Selected -> "valgt"
         MiscPhrase.ChooseSongs -> "Vælg sange"
@@ -159,17 +159,17 @@ internal object DanishTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Ændringen gav intet resultat"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Handlingen med brugerdata mislykkedes"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Lageret for brugerdata er lukket"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Lageret for brugerdata fejlede"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Playlister er ikke tilgængelige"
     const val privacy_libraryFoldersCopy_variant_1 = "Biblioteksmapper"
     const val privacy_libraryFoldersCopy_variant_10 = "Mappeadgang er utilgængelig"
-    const val privacy_libraryFoldersCopy_variant_11 = "Når du fjerner en mappe, fjernes den kun fra Elovaires biblioteksscanning. Dine lydfiler bliver på enheden."
+    const val privacy_libraryFoldersCopy_variant_11 = "Når du fjerner en mappe, fjernes den kun fra Elovaires biblioteksscanning. Dine lydfiler bliver på enheden"
     const val privacy_libraryFoldersCopy_variant_2 = "Vælg mapper der scannes for musik"
     const val privacy_libraryFoldersCopy_variant_3 = "Tilføj mappe"
     const val privacy_libraryFoldersCopy_variant_4 = "Rediger"
     const val privacy_libraryFoldersCopy_variant_5 = "Færdig"
     const val privacy_libraryFoldersCopy_variant_6 = "Opdater"
     const val privacy_libraryFoldersCopy_variant_7 = "Ingen biblioteksmapper valgt"
-    const val privacy_libraryFoldersCopy_variant_8 = "Tilføj en mappe for at få musik vist i biblioteket."
+    const val privacy_libraryFoldersCopy_variant_8 = "Tilføj en mappe for at få musik vist i biblioteket"
     const val privacy_libraryFoldersCopy_variant_9 = "Utilgængelig"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Oversigt", "Elovaire er en lokal musikafspiller, der distribueres via GitHub. Der kræves ingen konto, reklameprofil, analyse eller musikbibliotek i skyen."),
@@ -181,7 +181,7 @@ internal object DanishTranslations {
             privacyPolicySection("GitHub-opdateringer", "Opdateringsfunktionen bruger kun GitHub til at kontrollere offentlige udgivelser og hente en APK og kontrolsum, når du søger efter en opdatering, eller når en automatisk kontrol i forgrunden er klar. GitHub modtager normale forespørgselsoplysninger som din IP-adresse. Elovaire kontrollerer kontrolsum, pakkenavn, version og signaturcertifikat, før Android bliver bedt om at installere opdateringen."),
             privacyPolicySection("Deling, opbevaring og sletning", "Elovaire sælger eller deler ikke dine lokale musikdata. Lokale data bliver, indtil du rydder appdata, fjerner dem via en funktion i appen eller afinstallerer appen. Midlertidige opdateringsfiler ryddes, når de ikke længere er nødvendige. Kildekoden og udgivne APK'er findes på github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Netværkskilder", "Tilgængelig", "Tester…", "Log ind", "Tillad lokalt netværk", "Tilføj kilde", "Luk kildevælger", "Vælg en mappe på denne enhed", "NAS eller WebDAV", "Opret forbindelse til en netværksmusikkilde", "Fjern netværkskilde?", "Dette fjerner kun kilden fra biblioteket. Filer på netværket slettes ikke.", "Fjern", "Netværkskilde", "Gem netværkskilde", "Navn", "Server", "HTTPS-server", "Deling / sti", "Sti", "Brugernavn", "Domæne / arbejdsgruppe (valgfrit)", "Adgangskode", "Forbindelsen er tilgængelig", "Tillad adgang til lokalt netværk i Android-indstillinger", "Godkendelse påkrævet", "Værten kan ikke nås", "Kontrollér server og sti", "Netværkskilden er ikke tilgængelig", "Tester forbindelsen…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Netværkskilder", "Tilgængelig", "Tester…", "Log ind", "Tillad lokalt netværk", "Tilføj kilde", "Luk kildevælger", "Vælg en mappe på denne enhed", "NAS eller WebDAV", "Opret forbindelse til en netværksmusikkilde", "Fjern netværkskilde?", "Dette fjerner kun kilden fra biblioteket. Filer på netværket slettes ikke", "Fjern", "Netværkskilde", "Gem netværkskilde", "Navn", "Server", "HTTPS-server", "Deling / sti", "Sti", "Brugernavn", "Domæne / arbejdsgruppe (valgfrit)", "Adgangskode", "Forbindelsen er tilgængelig", "Tillad adgang til lokalt netværk i Android-indstillinger", "Godkendelse påkrævet", "Værten kan ikke nås", "Kontrollér server og sti", "Netværkskilden er ikke tilgængelig", "Tester forbindelsen…")
     const val privacy_privacyPolicyCopy_1 = "Privatlivspolitik"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil for afspilningslinjen", "Tilpas afspilningsmodulet", "Flydende", "Kompakt")
     const val search_nowPlayingStyleDescription_variant_1 = "Kant-til-kant-afspiller lige over navigationslinjen"

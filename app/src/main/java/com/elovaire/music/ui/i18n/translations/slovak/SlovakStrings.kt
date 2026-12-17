@@ -10,7 +10,7 @@ internal object SlovakTranslations {
     const val aboutScreens_localizedAboutTitle_1 = "Zdroje"
     val aboutUpdate_aboutUpdateCopy_1 get() = AboutUpdateCopy("Aktualizácia je dostupná", "Verzia", "Neskôr", "Stiahnuť", "Zavrieť prehľad zmien", "V prehľade zmien zatiaľ nie sú žiadne záznamy")
     const val aboutUpdate_bundledLicensesLabel_1 = "Úplné znenia licencií sú súčasťou aplikácie"
-    const val aboutUpdate_droidBeautyDescription_1 = "Starostlivo navrhnuté widgety a motívy pre krajšiu domovskú obrazovku Androidu. Som aj tvorcom hudobného prehrávača, ktorý práve používate"
+    const val aboutUpdate_droidBeautyDescription_1 = "Miniaplikácie a motívy pre Android od tvorcu aplikácie Elovaire"
     const val aboutUpdate_githubUpdateCheckFailed_1 = "Kontrola aktualizácií na GitHube zlyhala"
     const val aboutUpdate_localizedResourceTitle_variant_1 = "Ikony Lucide"
     const val aboutUpdate_localizedResourceTitle_variant_2 = "Písmo Geist"
@@ -126,7 +126,7 @@ internal object SlovakTranslations {
         firstLaunchPermissionButton = "Povoliť prístup k úložisku",
         appName = "Elovaire",
         allAlbumsTitle = "Všetky albumy",
-        allAlbumsSubtitle = "Abecedne podľa interpreta albumu, potom podľa názvu albumu.",
+        allAlbumsSubtitle = "Abecedne podľa interpreta albumu, potom podľa názvu albumu",
         renamePlaylistTitle = "Premenovať playlist",
         save = "Uložiť",
         newPlaylist = "Nový playlist",
@@ -139,11 +139,11 @@ internal object SlovakTranslations {
         searchLibrary = "Hľadať v knižnici",
         addSongsTitle = "Pridať skladby",
         loadingLyrics = "Načítavajú sa texty…",
-        noLyrics = "Zdá sa, že táto skladba nemá text",
+        noLyrics = "Text skladby nie je k dispozícii",
         hideLyrics = "Skryť text",
         ok = "OK",
-        albumNotFound = "Album sa nenašiel.",
-        playlistNotFound = "Playlist sa nenašiel.",
+        albumNotFound = "Album sa nenašiel",
+        playlistNotFound = "Playlist sa nenašiel",
         mostPlayedSongs = "Najčastejšie prehrávané skladby",
         availableReleasesSuffix = "dostupné vydania",
         playAlbum = "Prehrať album",
@@ -167,7 +167,7 @@ internal object SlovakTranslations {
         MiscPhrase.WhatsNew -> "Čo je nové?"
         MiscPhrase.NoSongsYet -> "Zatiaľ žiadne skladby"
         MiscPhrase.AddSongsViaEdit -> "Pridajte sem skladby klepnutím na tlačidlo úprav"
-        MiscPhrase.NothingInHere -> "Nie je tu nič"
+        MiscPhrase.NothingInHere -> "Zatiaľ žiadne playlisty"
         MiscPhrase.TapPlusToCreatePlaylist -> "Klepnutím na tlačidlo \"+\" vytvoríte nový playlist"
         MiscPhrase.Selected -> "vybrané"
         MiscPhrase.ChooseSongs -> "Vyberte skladby"
@@ -207,17 +207,17 @@ internal object SlovakTranslations {
     const val playlistFeedback_playlistMutationNoResult_1 = "Zmena nevrátila žiadny výsledok"
     const val playlistFeedback_playlistUserDataOperationFailure_1 = "Operácia s používateľskými údajmi zlyhala"
     const val playlistFeedback_playlistUserDataStoreClosed_1 = "Úložisko používateľských údajov je zatvorené"
-    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Úložisko používateľských údajov zlyhalo"
+    const val playlistFeedback_playlistUserDataStoreFailure_1 = "Playlisty nie sú dostupné"
     const val privacy_libraryFoldersCopy_variant_1 = "Priečinky knižnice"
     const val privacy_libraryFoldersCopy_variant_10 = "Prístup k priečinku nie je dostupný"
-    const val privacy_libraryFoldersCopy_variant_11 = "Odstránenie priečinka ho odstráni iba zo skenovania knižnice Elovaire. Vaše zvukové súbory zostanú v zariadení."
+    const val privacy_libraryFoldersCopy_variant_11 = "Odstránenie priečinka ho odstráni iba zo skenovania knižnice Elovaire. Vaše zvukové súbory zostanú v zariadení"
     const val privacy_libraryFoldersCopy_variant_2 = "Vyberte priečinky skenované pre hudbu"
     const val privacy_libraryFoldersCopy_variant_3 = "Pridať priečinok"
     const val privacy_libraryFoldersCopy_variant_4 = "Upraviť"
     const val privacy_libraryFoldersCopy_variant_5 = "Hotovo"
     const val privacy_libraryFoldersCopy_variant_6 = "Obnoviť"
     const val privacy_libraryFoldersCopy_variant_7 = "Nie sú vybraté žiadne priečinky knižnice"
-    const val privacy_libraryFoldersCopy_variant_8 = "Pridajte priečinok, aby sa hudba zobrazila v knižnici."
+    const val privacy_libraryFoldersCopy_variant_8 = "Pridajte priečinok, aby sa hudba zobrazila v knižnici"
     const val privacy_libraryFoldersCopy_variant_9 = "Nedostupné"
     val privacy_listOf_multiline_1 get() = listOf(
             privacyPolicySection("Prehľad", "Elovaire je lokálny hudobný prehrávač distribuovaný cez GitHub. Nevyžaduje účet, reklamný profil, analytiku ani cloudovú hudobnú knižnicu."),
@@ -229,7 +229,7 @@ internal object SlovakTranslations {
             privacyPolicySection("Aktualizácie z GitHubu", "Aktualizátor využívajúci iba GitHub kontroluje verejné vydania a stiahne APK s kontrolným súčtom, keď kontrolujete aktualizácie alebo nastane automatická kontrola v popredí. GitHub dostane bežné informácie o požiadavke, napríklad vašu IP adresu. Elovaire pred požiadaním Androidu o inštaláciu overí kontrolný súčet, názov balíka, verziu a podpisový certifikát."),
             privacyPolicySection("Zdieľanie, uchovávanie a mazanie", "Elovaire nepredáva ani nezdieľa vaše lokálne hudobné údaje. Lokálne údaje zostanú, kým nevymažete údaje aplikácie, neodstránite ich funkciou v aplikácii alebo aplikáciu neodinštalujete. Dočasné súbory aktualizácií sa vyčistia, keď už nie sú potrebné. Zdrojový kód a vydané APK sú zverejnené na github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sieťové zdroje", "Dostupné", "Testuje sa…", "Prihlásiť sa", "Povoliť lokálnu sieť", "Pridať zdroj", "Zavrieť výber zdroja", "Vyberte priečinok v tomto zariadení", "NAS alebo WebDAV", "Pripojte sa k sieťovému zdroju hudby", "Odstrániť sieťový zdroj?", "Zdroj sa odstráni iba z knižnice. Súbory v sieti sa neodstránia.", "Odstrániť", "Sieťový zdroj", "Uložiť sieťový zdroj", "Názov", "Server", "HTTPS server", "Zdieľanie / cesta", "Cesta", "Používateľské meno", "Doména / pracovná skupina (voliteľné)", "Heslo", "Pripojenie je dostupné", "Povoľte prístup k lokálnej sieti v nastaveniach Androidu", "Vyžaduje sa overenie", "Hostiteľ je nedostupný", "Skontrolujte server a cestu", "Sieťový zdroj nie je dostupný", "Testuje sa pripojenie…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sieťové zdroje", "Dostupné", "Testuje sa…", "Prihlásiť sa", "Povoliť lokálnu sieť", "Pridať zdroj", "Zavrieť výber zdroja", "Vyberte priečinok v tomto zariadení", "NAS alebo WebDAV", "Pripojte sa k sieťovému zdroju hudby", "Odstrániť sieťový zdroj?", "Zdroj sa odstráni iba z knižnice. Súbory v sieti sa neodstránia", "Odstrániť", "Sieťový zdroj", "Uložiť sieťový zdroj", "Názov", "Server", "HTTPS server", "Zdieľanie / cesta", "Cesta", "Používateľské meno", "Doména / pracovná skupina (voliteľné)", "Heslo", "Pripojenie je dostupné", "Povoľte prístup k lokálnej sieti v nastaveniach Androidu", "Vyžaduje sa overenie", "Hostiteľ je nedostupný", "Skontrolujte server a cestu", "Sieťový zdroj nie je dostupný", "Testuje sa pripojenie…")
     const val privacy_privacyPolicyCopy_1 = "Zásady ochrany súkromia"
     val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Štýl lišty prehrávania", "Prispôsobte modul prehrávania", "Plávajúci", "Kompaktný")
     const val search_nowPlayingStyleDescription_variant_1 = "Prehrávač cez celú šírku priamo nad navigačnou lištou"

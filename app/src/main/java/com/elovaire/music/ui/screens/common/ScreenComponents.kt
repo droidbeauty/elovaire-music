@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens.common
 
+import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import android.Manifest
 import android.content.Context
@@ -43,7 +44,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -75,7 +75,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -90,7 +89,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -121,7 +119,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import elovaire.music.droidbeauty.app.BuildConfig
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -189,7 +186,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -254,7 +250,6 @@ import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
 import elovaire.music.droidbeauty.app.domain.search.searchAlbumsForPicker
@@ -320,9 +315,10 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.AboutCardButtonAccent
 import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
-import elovaire.music.droidbeauty.app.ui.theme.ForceDarkColorScheme
 import elovaire.music.droidbeauty.app.ui.theme.elovaireResolvedColorScheme
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.heading
 import elovaire.music.droidbeauty.app.ui.theme.rememberElovaireOverscrollFactory
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
@@ -379,7 +375,6 @@ internal fun SortOptionsPopup(
                     Modifier.width(positionProvider.widthPx.toDp()).heightIn(max = positionProvider.heightPx.toDp())
                 },
                 shape = RoundedCornerShape(ElovaireRadii.card),
-                overlayAlpha = 0.6f,
                 borderColor = blurSurfaceBorderColor(),
             ) {
                 Box(Modifier.verticalScroll(rememberScrollState())) { content() }
@@ -390,20 +385,11 @@ internal fun SortOptionsPopup(
 
 @Composable
 internal fun readableSecondaryTextColor(): Color {
-    return if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-        InkText.copy(alpha = 0.82f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.92f)
-    }
+    return MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
-internal fun secondaryBodyTextStyle(): TextStyle {
-    return MaterialTheme.typography.bodyLarge.copy(
-        fontWeight = FontWeight.Medium,
-        lineHeight = elovaireScaledSp(19.2f),
-    )
-}
+internal fun secondaryBodyTextStyle(): TextStyle = MaterialTheme.typography.bodyMedium
 
 @Composable
 internal fun readableMutedIconColor(): Color {
@@ -416,32 +402,7 @@ internal fun readableMutedIconColor(): Color {
 
 @Composable
 internal fun readableCardSurfaceColor(): Color {
-    return MaterialTheme.colorScheme.surface
-}
-
-@Composable
-private fun readableCardBorderColor(): Color {
-    return if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-        InkText.copy(alpha = 0.1f)
-    } else {
-        Color.White.copy(alpha = 0.07f)
-    }
-}
-
-@Composable
-internal fun ModuleCard(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ElovaireRadii.module),
-        color = readableCardSurfaceColor(),
-        border = BorderStroke(1.dp, readableCardBorderColor()),
-    ) {
-        Box(Modifier.padding(contentPadding)) { content() }
-    }
+    return MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity)
 }
 
 @Composable
@@ -459,10 +420,7 @@ internal fun SectionTitleRow(
             text = title,
             color = MaterialTheme.colorScheme.onSurface,
             style = if (compact) {
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = elovaireScaledSp(16f),
-                    fontWeight = FontWeight.SemiBold,
-                )
+                MaterialTheme.typography.titleSmall
             } else {
                 MaterialTheme.typography.headlineMedium
             },
@@ -482,10 +440,7 @@ internal fun SectionTitleRow(
 }
 
 @Composable
-internal fun homeModuleTitleStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
-    fontWeight = FontWeight.Medium,
-    letterSpacing = elovaireScaledSp(1f),
-)
+internal fun homeModuleTitleStyle(): TextStyle = MaterialTheme.typography.titleMedium
 
 @Composable
 internal fun MutedSectionHeader(
@@ -493,16 +448,17 @@ internal fun MutedSectionHeader(
     iconResId: Int,
     onClick: (() -> Unit)? = null,
     titleStyle: TextStyle? = null,
-    uppercaseTitle: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.elovaireClickable(onClick = onClick) else Modifier),
+            .semantics { heading() }
+            .then(if (onClick != null) Modifier.elovaireClickable(onClick = onClick).heightIn(min = 40.dp) else Modifier),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -513,8 +469,8 @@ internal fun MutedSectionHeader(
                 modifier = Modifier.size(15.dp),
             )
             Text(
-                text = if (uppercaseTitle) title.uppercase() else title,
-                style = titleStyle ?: MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                text = title,
+                style = titleStyle ?: homeModuleTitleStyle(),
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -525,7 +481,7 @@ internal fun MutedSectionHeader(
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
                 modifier = Modifier
                     .size(18.dp)
-                    .rotate(180f),
+                    .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
             )
         }
     }
