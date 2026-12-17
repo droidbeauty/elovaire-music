@@ -133,7 +133,7 @@ internal object EnglishTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Auto-updating"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Library", "Playlists", "Search", "Welcome", "Songs", "Albums", "Artists", "Genres", "Light", "Dark", "System", "in your library", "found", "Your music, refined into an elegant experience")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Library", "Playlists", "Search", "Songs", "Albums", "Artists", "Genres", "Light", "Dark", "System", "found", "Your music, refined into an elegant experience")
     const val library_dateAddedName_1 = "date added"
     const val library_durationName_1 = "duration"
     const val library_genreName_1 = "genre"
@@ -252,7 +252,7 @@ internal object EnglishTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Fade length", "Controls how long songs overlap during the transition", "Silence detection", "Sets how much silence is ignored when finding the end of a song")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Scanning", "Done")
     val settings_playlistManagementCopy_1 get() = listOf("Import", "Export all", "You have no playlists", "Create at least one playlist to be able to export it", "Export")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Settings", "Appearance", "Theme", "Text size", "Language", "Currently used: ${language.nativeName}", "Sound", "Bass boost", "Spaciousness", "Equalizer", "Other settings", "Scan library", "Find new music and audiobooks", "Scan", "Changelog")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Settings", "Appearance", "Theme", "Text size", "Language", "Sound", "Bass boost", "Spaciousness", "Equalizer", "Other settings", "Scan library", "Find new music and audiobooks", "Scan", "Changelog")
     const val settings_volumeNormalizationSubtitle_1 = "Match song volume when loudness tags are available"
     const val settings_volumeNormalizationTitle_1 = "Volume normalization"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Adjust the transition between songs", "Manage playlists", "Import and export your playlists", "Online lyrics", "Fetch lyrics from LRCLIB", "Check for updates", "Check whether a newer version is available")

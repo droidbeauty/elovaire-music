@@ -9,7 +9,6 @@ import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.OperationIdGenerator
 import elovaire.music.droidbeauty.app.core.UuidOperationIdGenerator
 import elovaire.music.droidbeauty.app.data.lyrics.EmbeddedLyricsWriteResult
-import elovaire.music.droidbeauty.app.data.lyrics.LyricsResult
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsReader
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsWriter
 import elovaire.music.droidbeauty.app.data.lyrics.canonicalEmbeddedLyricsText

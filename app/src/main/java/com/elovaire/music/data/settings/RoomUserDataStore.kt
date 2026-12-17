@@ -1249,11 +1249,6 @@ data class UserDataSnapshot(
     val searchHistory: List<SearchHistoryEntry> = emptyList(),
 )
 
-internal fun shouldPersistRecoverySnapshot(
-    previous: UserDataSnapshot?,
-    current: UserDataSnapshot,
-): Boolean = recoverySnapshotChange(previous, current) != RecoverySnapshotChange.None
-
 internal enum class RecoverySnapshotChange {
     None,
     Structural,

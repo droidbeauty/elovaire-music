@@ -18,7 +18,6 @@ import elovaire.music.droidbeauty.app.data.smartplaylists.serializeSmartPlaylist
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
-import java.io.File
 import java.io.FileNotFoundException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest

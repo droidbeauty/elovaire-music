@@ -170,7 +170,7 @@ internal object PolishTranslations {
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "wykonawcy"
     const val library_autoUpdatingLabel_1 = "Aktualizuje się automatycznie"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Główna", "Biblioteka", "Playlisty", "Szukaj", "Witamy", "Utwory", "Albumy", "Artyści", "Gatunki", "Jasny", "Ciemny", "System", "w Twojej bibliotece", "znaleziono", "Twoja muzyka w dopracowanej, eleganckiej odsłonie")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Główna", "Biblioteka", "Playlisty", "Szukaj", "Utwory", "Albumy", "Artyści", "Gatunki", "Jasny", "Ciemny", "System", "znaleziono", "Twoja muzyka w dopracowanej, eleganckiej odsłonie")
     const val library_dateAddedName_1 = "daty dodania"
     const val library_durationName_1 = "czasu trwania"
     const val library_genreName_1 = "gatunku"
@@ -266,7 +266,7 @@ internal object PolishTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Długość przenikania", "Określa, jak długo utwory nakładają się na siebie podczas przejścia", "Wykrywanie ciszy", "Określa, ile ciszy ignorować przy wyszukiwaniu końca utworu")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skanowanie", "Gotowe")
     val settings_playlistManagementCopy_1 get() = listOf("Importuj", "Eksportuj wszystko", "Nie masz żadnych playlist", "Utwórz co najmniej jedną playlistę, aby móc ją eksportować", "Eksportuj")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Ustawienia", "Wygląd", "Motyw", "Rozmiar tekstu", "Język", "Obecnie używany: ${language.nativeName}", "Dźwięk", "Podbicie basu", "Przestrzenność", "Korektor", "Inne ustawienia", "Skanuj bibliotekę", "Znajdź nową muzykę i audiobooki", "Skanuj", "Lista zmian")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Ustawienia", "Wygląd", "Motyw", "Rozmiar tekstu", "Język", "Dźwięk", "Podbicie basu", "Przestrzenność", "Korektor", "Inne ustawienia", "Skanuj bibliotekę", "Znajdź nową muzykę i audiobooki", "Skanuj", "Lista zmian")
     const val settings_volumeNormalizationSubtitle_1 = "Zmniejsza różnice głośności między utworami, jeśli pozwalają na to metadane pliku"
     const val settings_volumeNormalizationTitle_1 = "Normalizacja głośności"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Przenikanie", "Dostosuj przejście między utworami", "Zarządzaj playlistami", "Importuj i eksportuj playlisty", "Teksty utworów online", "Pobieraj teksty utworów z LRCLIB", "Sprawdź aktualizacje", "Sprawdź, czy jest dostępna nowsza wersja")

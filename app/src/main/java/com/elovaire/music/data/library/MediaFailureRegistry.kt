@@ -8,8 +8,6 @@ internal enum class MediaFailureDomain {
     EmbeddedTags,
     Artwork,
     FormatProbe,
-    LyricsRead,
-    PlaybackProbe,
 }
 
 internal enum class MediaFailureCategory {

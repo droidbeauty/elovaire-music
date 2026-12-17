@@ -20,10 +20,8 @@ import elovaire.music.droidbeauty.app.domain.model.normalizeEqPresetName
 import elovaire.music.droidbeauty.app.domain.model.stableEqPresetId
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
-import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
-import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.data.playback.CrossfadeDurationPolicy
 import elovaire.music.droidbeauty.app.data.playback.CrossfadeSilencePolicy
 import elovaire.music.droidbeauty.app.data.playback.EqValuePolicy

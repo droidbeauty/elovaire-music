@@ -1,55 +1,49 @@
 package elovaire.music.droidbeauty.app.ui.i18n
 
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
-import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
-import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
-import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistSortField
-import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
-import elovaire.music.droidbeauty.app.data.playback.PlaybackRepeatMode
-import elovaire.music.droidbeauty.app.ui.screens.SearchSongSortMode
 
 
 internal fun settingsCopy(language: AppLanguage): SettingsLanguageCopy = when (language) {
-    AppLanguage.Bulgarian -> BulgarianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Catalan -> CatalanTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Finnish -> FinnishTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Romanian -> RomanianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Slovenian -> SlovenianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Bosnian -> BosnianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Indonesian -> IndonesianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Punjabi -> PunjabiTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Polish -> PolishTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Czech -> CzechTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Lithuanian -> LithuanianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Danish -> DanishTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.French -> FrenchTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.German -> GermanTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Dutch -> DutchTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Norwegian -> NorwegianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Swedish -> SwedishTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Spanish -> SpanishTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Portuguese -> PortugueseTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Estonian -> EstonianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Greek -> GreekTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Croatian -> CroatianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Russian -> RussianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Ukrainian -> UkrainianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Latvian -> LatvianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Italian -> ItalianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Japanese -> JapaneseTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Albanian -> AlbanianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Hindi -> HindiTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Hungarian -> HungarianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Macedonian -> MacedonianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Serbian -> SerbianTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Thai -> ThaiTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Slovak -> SlovakTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Korean -> KoreanTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Malay -> MalayTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Bengali -> BengaliTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.Urdu -> UrduTranslations.settings_settingsCopy_dynamic_1(language)
-    AppLanguage.English -> EnglishTranslations.settings_settingsCopy_dynamic_1(language)
+    AppLanguage.Bulgarian -> BulgarianTranslations.settings_settingsCopy_1
+    AppLanguage.Catalan -> CatalanTranslations.settings_settingsCopy_1
+    AppLanguage.Finnish -> FinnishTranslations.settings_settingsCopy_1
+    AppLanguage.Romanian -> RomanianTranslations.settings_settingsCopy_1
+    AppLanguage.Slovenian -> SlovenianTranslations.settings_settingsCopy_1
+    AppLanguage.Bosnian -> BosnianTranslations.settings_settingsCopy_1
+    AppLanguage.Indonesian -> IndonesianTranslations.settings_settingsCopy_1
+    AppLanguage.Punjabi -> PunjabiTranslations.settings_settingsCopy_1
+    AppLanguage.Polish -> PolishTranslations.settings_settingsCopy_1
+    AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.settings_settingsCopy_1
+    AppLanguage.Czech -> CzechTranslations.settings_settingsCopy_1
+    AppLanguage.Lithuanian -> LithuanianTranslations.settings_settingsCopy_1
+    AppLanguage.Danish -> DanishTranslations.settings_settingsCopy_1
+    AppLanguage.French -> FrenchTranslations.settings_settingsCopy_1
+    AppLanguage.German -> GermanTranslations.settings_settingsCopy_1
+    AppLanguage.Dutch -> DutchTranslations.settings_settingsCopy_1
+    AppLanguage.Norwegian -> NorwegianTranslations.settings_settingsCopy_1
+    AppLanguage.Swedish -> SwedishTranslations.settings_settingsCopy_1
+    AppLanguage.Spanish -> SpanishTranslations.settings_settingsCopy_1
+    AppLanguage.Portuguese -> PortugueseTranslations.settings_settingsCopy_1
+    AppLanguage.Estonian -> EstonianTranslations.settings_settingsCopy_1
+    AppLanguage.Greek -> GreekTranslations.settings_settingsCopy_1
+    AppLanguage.Croatian -> CroatianTranslations.settings_settingsCopy_1
+    AppLanguage.Russian -> RussianTranslations.settings_settingsCopy_1
+    AppLanguage.Ukrainian -> UkrainianTranslations.settings_settingsCopy_1
+    AppLanguage.Latvian -> LatvianTranslations.settings_settingsCopy_1
+    AppLanguage.Italian -> ItalianTranslations.settings_settingsCopy_1
+    AppLanguage.Japanese -> JapaneseTranslations.settings_settingsCopy_1
+    AppLanguage.Albanian -> AlbanianTranslations.settings_settingsCopy_1
+    AppLanguage.Hindi -> HindiTranslations.settings_settingsCopy_1
+    AppLanguage.Hungarian -> HungarianTranslations.settings_settingsCopy_1
+    AppLanguage.Macedonian -> MacedonianTranslations.settings_settingsCopy_1
+    AppLanguage.Serbian -> SerbianTranslations.settings_settingsCopy_1
+    AppLanguage.Thai -> ThaiTranslations.settings_settingsCopy_1
+    AppLanguage.Slovak -> SlovakTranslations.settings_settingsCopy_1
+    AppLanguage.Korean -> KoreanTranslations.settings_settingsCopy_1
+    AppLanguage.Malay -> MalayTranslations.settings_settingsCopy_1
+    AppLanguage.Bengali -> BengaliTranslations.settings_settingsCopy_1
+    AppLanguage.Urdu -> UrduTranslations.settings_settingsCopy_1
+    AppLanguage.English -> EnglishTranslations.settings_settingsCopy_1
 }.withLocalizedVolumeNormalization(language).withLocalizedSettingsEntries(language)
 
 internal data class LibraryScanStatusCopy(

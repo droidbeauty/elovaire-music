@@ -3,7 +3,6 @@ package elovaire.music.droidbeauty.app.ui.motion
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,12 +46,6 @@ fun Modifier.elovairePressScaleMotion(
         scaleX = scale.value
         scaleY = scale.value
     }
-}
-
-@Composable
-fun Modifier.elovaireAnimateContentSize(): Modifier {
-    val specs = rememberMotionSpecs()
-    return animateContentSize(animationSpec = specs.contentSize())
 }
 
 @Composable

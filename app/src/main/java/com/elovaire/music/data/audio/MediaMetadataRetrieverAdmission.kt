@@ -16,13 +16,4 @@ internal class MediaMetadataRetrieverAdmission(
             permits.release()
         }
     }
-
-    fun <T> tryWithPermit(block: () -> T): T? {
-        if (!permits.tryAcquire()) return null
-        return try {
-            block()
-        } finally {
-            permits.release()
-        }
-    }
 }

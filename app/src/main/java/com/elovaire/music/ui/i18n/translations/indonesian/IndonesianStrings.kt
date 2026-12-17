@@ -89,7 +89,7 @@ internal object IndonesianTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artis"
     const val library_autoUpdatingLabel_1 = "Diperbarui otomatis"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Beranda", "Pustaka", "Daftar putar", "Cari", "Selamat datang", "Lagu", "Album", "Artis", "Genre", "Terang", "Gelap", "Sistem", "di pustaka Anda", "ditemukan", "Musik Anda dalam pengalaman yang elegan")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Beranda", "Pustaka", "Daftar putar", "Cari", "Lagu", "Album", "Artis", "Genre", "Terang", "Gelap", "Sistem", "ditemukan", "Musik Anda dalam pengalaman yang elegan")
     const val library_dateAddedName_1 = "tanggal ditambahkan"
     const val library_durationName_1 = "durasi"
     const val library_genreName_1 = "genre"
@@ -183,7 +183,7 @@ internal object IndonesianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Durasi transisi", "Mengatur lama lagu saling tumpang tindih saat transisi", "Deteksi keheningan", "Mengatur keheningan yang diabaikan saat mencari akhir lagu")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Memindai", "Selesai")
     val settings_playlistManagementCopy_1 get() = listOf("Impor", "Ekspor semua", "Anda belum memiliki daftar putar", "Buat setidaknya satu daftar putar untuk mengekspornya", "Ekspor")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Pengaturan", "Tampilan", "Tema", "Ukuran teks", "Bahasa", "Sedang digunakan: ${language.nativeName}", "Suara", "Penguat bas", "Efek ruang", "Ekualiser", "Pengaturan lainnya", "Pindai pustaka", "Perbarui indeks untuk menemukan media baru", "Pindai", "Riwayat perubahan")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Pengaturan", "Tampilan", "Tema", "Ukuran teks", "Bahasa", "Suara", "Penguat bas", "Efek ruang", "Ekualiser", "Pengaturan lainnya", "Pindai pustaka", "Perbarui indeks untuk menemukan media baru", "Pindai", "Riwayat perubahan")
     const val settings_volumeNormalizationSubtitle_1 = "Mengurangi perbedaan volume lagu jika didukung metadata berkas"
     const val settings_volumeNormalizationTitle_1 = "Normalisasi volume"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Atur transisi antar lagu", "Kelola daftar putar", "Impor dan ekspor daftar putar", "Lirik online", "Ambil lirik dari LRCLIB", "Periksa pembaruan", "Periksa apakah versi baru tersedia")

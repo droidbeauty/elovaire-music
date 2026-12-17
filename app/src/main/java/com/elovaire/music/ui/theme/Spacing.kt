@@ -34,9 +34,6 @@ object ElovaireSpacing {
     // Tighter top gap for compact control rows and chips under detail headers.
     val detailCompactTopGap: Dp = 12.dp
 
-    // Larger top gap before full grouped sections/modules on detail screens.
-    val detailSectionTopGap: Dp = 24.dp
-
     // Standard left/right screen padding used across most screens.
     val screenHorizontalPadding: Dp = 20.dp
 

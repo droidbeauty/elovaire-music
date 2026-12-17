@@ -10,7 +10,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit

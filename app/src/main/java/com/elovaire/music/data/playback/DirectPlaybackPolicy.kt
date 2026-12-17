@@ -21,8 +21,6 @@ internal enum class BitPerfectConfidence {
     Unsupported,
     NotEligible,
     DirectCapable,
-    DirectConfigured,
-    RouteConfirmed,
     ExternallyUnverified,
 }
 

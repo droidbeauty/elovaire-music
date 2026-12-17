@@ -17,7 +17,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -175,24 +174,6 @@ class MotionTransitions internal constructor(
         )
     }
 
-    fun bannerEnter(): EnterTransition = cached(StaticMotionTransition.BannerEnter) {
-        fadeSlideVerticalEnter(
-            fadeDuration = MotionDuration.Standard,
-            slideDuration = MotionDuration.Screen,
-            initialAlpha = 0.82f,
-            initialOffsetY = { -(it / 2) },
-        )
-    }
-
-    fun bannerExit(): ExitTransition = cached(StaticMotionTransition.BannerExit) {
-        fadeSlideVerticalExit(
-            fadeDuration = MotionDuration.Fast,
-            slideDuration = MotionDuration.Standard,
-            targetAlpha = 0.94f,
-            targetOffsetY = { -(it / 3) },
-        )
-    }
-
     fun bottomBarEnter(): EnterTransition = cached(StaticMotionTransition.BottomBarEnter) {
         fadeSlideVerticalEnter(
             fadeDuration = MotionDuration.Standard,
@@ -347,34 +328,9 @@ class MotionTransitions internal constructor(
                 fadeOut(animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.FadeOut))
         }
 
-    fun sharedTopBarTransform(): ContentTransform =
-        cached(StaticMotionTransition.SharedTopBarTransform) {
-            (fadeIn(animationSpec = specs.fadeIn(MotionDuration.ScreenFade)) +
-                slideInVertically(
-                    animationSpec = specs.tween(MotionDuration.ScreenFade, easing = MotionEasing.SoftOut),
-                    initialOffsetY = { -it / 12 },
-                )) togetherWith fadeOut(animationSpec = specs.fadeOut(MotionDuration.Quick))
-        }
-
     fun sharedTopBarForwardTransform(): ContentTransform = titleSwapTransform()
 
     fun sharedTopBarBackTransform(): ContentTransform = titleSwapTransform()
-
-    fun topBarNavigationTransform(): ContentTransform =
-        cached(StaticMotionTransition.TopBarNavigationTransform) {
-            (fadeIn(animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.FadeIn)) +
-                scaleIn(
-                    animationSpec = specs.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
-                    initialScale = 0.98f,
-                    transformOrigin = TransformOrigin.Center,
-                )) togetherWith
-                (fadeOut(animationSpec = specs.tween(MotionDuration.Quick, easing = MotionEasing.FadeOut)) +
-                    scaleOut(
-                        animationSpec = specs.tween(MotionDuration.Quick, easing = MotionEasing.RefinedAccelerate),
-                        targetScale = 0.98f,
-                        transformOrigin = TransformOrigin.Center,
-                    ))
-        }
 
     fun topBarTextForwardTransform(): ContentTransform =
         cached(StaticMotionTransition.TopBarTextForwardTransform) {
@@ -563,8 +519,6 @@ class MotionTransitions internal constructor(
 internal enum class StaticMotionTransition {
     OverlayFadeEnter,
     OverlayFadeExit,
-    BannerEnter,
-    BannerExit,
     BottomBarEnter,
     BottomBarExit,
     VerticalRevealEnter,
@@ -575,7 +529,6 @@ internal enum class StaticMotionTransition {
     StandardExit,
     PlayerOverlayEnter,
     PlayerOverlayExit,
-    CompactBarReturnEnter,
     CompactBarEnter,
     CompactBarExit,
     SoftContentTransform,
@@ -598,8 +551,6 @@ internal enum class StaticMotionTransition {
     AlbumDetailForwardExit,
     AlbumDetailBackEnter,
     TitleSwapTransform,
-    SharedTopBarTransform,
-    TopBarNavigationTransform,
     TopBarTextForwardTransform,
     TopBarActionSwapTransform,
 }

@@ -94,7 +94,7 @@ internal object CatalanTranslations {
     const val library_albumName_1 = "àlbum"
     const val library_artistName_1 = "artista"
     const val library_autoUpdatingLabel_1 = "S’actualitza automàticament"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Inici", "Biblioteca", "Llistes", "Cerca", "Benvingut", "Cançons", "Àlbums", "Artistes", "Gèneres", "Clar", "Fosc", "Sistema", "a la biblioteca", "trobats", "La teva música en una experiència elegant")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Inici", "Biblioteca", "Llistes", "Cerca", "Cançons", "Àlbums", "Artistes", "Gèneres", "Clar", "Fosc", "Sistema", "trobats", "La teva música en una experiència elegant")
     const val library_dateAddedName_1 = "data d’addició"
     const val library_durationName_1 = "durada"
     const val library_genreName_1 = "gènere"
@@ -188,7 +188,7 @@ internal object CatalanTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Durada de la transició", "Controla quant de temps se superposen les cançons", "Detecció de silenci", "Determina el silenci que s’ignora en cercar el final d’una cançó")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("S’està escanejant", "Fet")
     val settings_playlistManagementCopy_1 get() = listOf("Importa", "Exporta-ho tot", "No tens cap llista", "Crea almenys una llista per poder-la exportar", "Exporta")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Configuració", "Aparença", "Tema", "Mida del text", "Idioma", "Idioma actual: ${language.nativeName}", "So", "Reforç de greus", "Espacialitat", "Equalitzador", "Altres opcions", "Escaneja la biblioteca", "Actualitza l’índex per trobar contingut nou", "Escaneja", "Novetats")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Configuració", "Aparença", "Tema", "Mida del text", "Idioma", "So", "Reforç de greus", "Espacialitat", "Equalitzador", "Altres opcions", "Escaneja la biblioteca", "Actualitza l’índex per trobar contingut nou", "Escaneja", "Novetats")
     const val settings_volumeNormalizationSubtitle_1 = "Redueix les diferències de volum entre cançons quan les metadades del fitxer ho permeten"
     const val settings_volumeNormalizationTitle_1 = "Normalització del volum"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Transició entre cançons", "Ajusta la transició entre cançons", "Gestiona les llistes", "Importa i exporta les llistes", "Lletres en línia", "Obtén lletres de LRCLIB", "Comprova les actualitzacions", "Comprova si hi ha una versió més recent")

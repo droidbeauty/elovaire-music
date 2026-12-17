@@ -155,7 +155,7 @@ internal object SlovakTranslations {
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "interpreta"
     const val library_autoUpdatingLabel_1 = "Aktualizuje sa automaticky"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Domov", "Knižnica", "Playlisty", "Hľadať", "Vitajte", "Skladby", "Albumy", "Interpreti", "Žánre", "Svetlý", "Tmavý", "Systém", "vo vašej knižnici", "nájdené", "Vaša hudba, premenená na elegantný zážitok")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Domov", "Knižnica", "Playlisty", "Hľadať", "Skladby", "Albumy", "Interpreti", "Žánre", "Svetlý", "Tmavý", "Systém", "nájdené", "Vaša hudba, premenená na elegantný zážitok")
     const val library_dateAddedName_1 = "dátumu pridania"
     const val library_durationName_1 = "dĺžky"
     const val library_genreName_1 = "žánru"
@@ -249,7 +249,7 @@ internal object SlovakTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Dĺžka prelínania", "Určuje, ako dlho sa skladby pri prechode prekrývajú", "Detekcia ticha", "Určuje, koľko ticha sa ignoruje pri hľadaní konca skladby")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenovanie", "Hotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Importovať", "Exportovať všetko", "Nemáte žiadne playlisty", "Vytvorte aspoň jeden playlist, aby ste ho mohli exportovať", "Exportovať")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Nastavenia", "Vzhľad", "Téma", "Veľkosť textu", "Jazyk", "Momentálne používaný: ${language.nativeName}", "Zvuk", "Zosilnenie basov", "Priestorovosť", "Ekvalizér", "Ďalšie nastavenia", "Skenovať knižnicu", "Obnov index a vyhľadaj nové médiá", "Skenovať", "Zmeny")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nastavenia", "Vzhľad", "Téma", "Veľkosť textu", "Jazyk", "Zvuk", "Zosilnenie basov", "Priestorovosť", "Ekvalizér", "Ďalšie nastavenia", "Skenovať knižnicu", "Obnov index a vyhľadaj nové médiá", "Skenovať", "Zmeny")
     const val settings_volumeNormalizationSubtitle_1 = "Znižuje rozdiely hlasitosti medzi skladbami, keď to podporujú metadáta súboru"
     const val settings_volumeNormalizationTitle_1 = "Normalizácia hlasitosti"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Prelínanie", "Nastavte prechod medzi skladbami", "Spravovať playlisty", "Importujte a exportujte svoje playlisty", "Texty piesní online", "Načítajte texty piesní z LRCLIB", "Skontrolovať aktualizácie", "Skontrolujte, či je k dispozícii novšia verzia")

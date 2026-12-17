@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.data.playback.library
 
 import android.os.Looper
-import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCommand

@@ -76,12 +76,3 @@ internal inline fun <T> allowStrictModeDiskReads(block: () -> T): T {
         StrictMode.setThreadPolicy(previousPolicy)
     }
 }
-
-internal inline fun <T> allowStrictModeDiskWrites(block: () -> T): T {
-    val previousPolicy = StrictMode.allowThreadDiskWrites()
-    return try {
-        block()
-    } finally {
-        StrictMode.setThreadPolicy(previousPolicy)
-    }
-}

@@ -1,8 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import android.Manifest
 import android.app.Activity
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable

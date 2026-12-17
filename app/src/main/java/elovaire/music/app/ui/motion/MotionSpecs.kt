@@ -91,12 +91,6 @@ class MotionSpecs internal constructor(
         easing = MotionEasing.RefinedDecelerate,
     )
 
-    fun <T> listReveal(delayMillis: Int = 0): FiniteAnimationSpec<T> = tween(
-        durationMillis = MotionDuration.ListReveal,
-        delayMillis = delayMillis,
-        easing = MotionEasing.RefinedDecelerate,
-    )
-
     fun <T> listPlacement(): FiniteAnimationSpec<T> = tween(
         durationMillis = MotionDuration.ListPlacement,
         easing = MotionEasing.RefinedDecelerate,

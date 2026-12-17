@@ -1,12 +1,8 @@
 package elovaire.music.droidbeauty.app.ui.i18n
 
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
-import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
 import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
-import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistSortField
-import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
 import elovaire.music.droidbeauty.app.data.playback.PlaybackRepeatMode
-import elovaire.music.droidbeauty.app.ui.screens.SearchSongSortMode
 
 
 internal data class RootUiCopy(

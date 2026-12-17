@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @Composable
 internal fun SteppedSlider(

@@ -43,7 +43,6 @@ internal enum class MediaMutationType {
 }
 
 internal enum class MediaMutationDelivery {
-    AtMostOnce,
     RetryableIdempotent,
     LastWriteWins,
 }

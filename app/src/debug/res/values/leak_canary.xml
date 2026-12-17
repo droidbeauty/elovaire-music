@@ -1,3 +1,4 @@
 <resources>
     <bool name="leak_canary_add_launcher_icon">false</bool>
+    <bool name="leak_canary_add_dynamic_shortcut">false</bool>
 </resources>

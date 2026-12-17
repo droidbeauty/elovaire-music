@@ -2,7 +2,6 @@ package elovaire.music.droidbeauty.app.data.playback
 
 import android.app.NotificationManager
 import android.content.ComponentName
-import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
 import android.os.ParcelFileDescriptor

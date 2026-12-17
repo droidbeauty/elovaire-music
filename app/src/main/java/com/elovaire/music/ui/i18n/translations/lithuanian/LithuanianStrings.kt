@@ -127,7 +127,7 @@ internal object LithuanianTranslations {
     const val library_albumName_1 = "albumą"
     const val library_artistName_1 = "atlikėją"
     const val library_autoUpdatingLabel_1 = "Atnaujinama automatiškai"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Pradžia", "Biblioteka", "Grojaraščiai", "Paieška", "Sveiki", "Dainos", "Albumai", "Atlikėjai", "Žanrai", "Šviesi", "Tamsi", "Sistema", "jūsų bibliotekoje", "rasta", "Tavo muzika, ištobulinta į elegantišką patirtį")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Pradžia", "Biblioteka", "Grojaraščiai", "Paieška", "Dainos", "Albumai", "Atlikėjai", "Žanrai", "Šviesi", "Tamsi", "Sistema", "rasta", "Tavo muzika, ištobulinta į elegantišką patirtį")
     const val library_dateAddedName_1 = "pridėjimo datą"
     const val library_durationName_1 = "trukmę"
     const val library_genreName_1 = "žanrą"
@@ -223,7 +223,7 @@ internal object LithuanianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Suliejimo trukmė", "Nustato, kiek laiko dainos persidengia pereinant", "Tylos aptikimas", "Nustato, kiek tylos ignoruoti ieškant dainos pabaigos")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Nuskaitoma", "Baigta")
     val settings_playlistManagementCopy_1 get() = listOf("Importuoti", "Eksportuoti viską", "Neturite grojaraščių", "Sukurkite bent vieną grojaraštį, kad galėtumėte jį eksportuoti", "Eksportuoti")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Nustatymai", "Išvaizda", "Tema", "Teksto dydis", "Kalba", "Šiuo metu naudojama: ${language.nativeName}", "Garsas", "Bosų stiprinimas", "Erdviškumas", "Ekvalaizeris", "Kiti nustatymai", "Skenuoti biblioteką", "Atnaujina indeksą ieškant naujos medijos", "Skenuoti", "Pakeitimai")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nustatymai", "Išvaizda", "Tema", "Teksto dydis", "Kalba", "Garsas", "Bosų stiprinimas", "Erdviškumas", "Ekvalaizeris", "Kiti nustatymai", "Skenuoti biblioteką", "Atnaujina indeksą ieškant naujos medijos", "Skenuoti", "Pakeitimai")
     const val settings_volumeNormalizationSubtitle_1 = "Sumažina garsumo skirtumus tarp dainų, kai tai palaiko failo metaduomenys"
     const val settings_volumeNormalizationTitle_1 = "Garsumo normalizavimas"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Garso takelių suliejimas", "Koreguok perėjimą tarp dainų", "Tvarkyti grojaraščius", "Importuok ir eksportuok savo grojaraščius", "Dainų žodžiai internete", "Gauk dainų žodžius iš LRCLIB", "Tikrinti, ar yra naujinių", "Patikrink, ar yra naujesnė versija")

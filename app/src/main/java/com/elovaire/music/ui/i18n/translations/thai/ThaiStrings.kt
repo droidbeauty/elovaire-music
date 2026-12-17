@@ -104,7 +104,7 @@ internal object ThaiTranslations {
     const val library_albumName_1 = "อัลบั้ม"
     const val library_artistName_1 = "ศิลปิน"
     const val library_autoUpdatingLabel_1 = "อัปเดตอัตโนมัติ"
-    val library_commonUiCopy_1 get() = CommonUiCopy("หน้าแรก", "คลังเพลง", "เพลย์ลิสต์", "ค้นหา", "ยินดีต้อนรับ", "เพลง", "อัลบั้ม", "ศิลปิน", "แนวเพลง", "สว่าง", "มืด", "ระบบ", "ในคลังของคุณ", "พบ", "เพลงของคุณ ถูกขัดเกลาให้เป็นประสบการณ์อันสง่างาม")
+    val library_commonUiCopy_1 get() = CommonUiCopy("หน้าแรก", "คลังเพลง", "เพลย์ลิสต์", "ค้นหา", "เพลง", "อัลบั้ม", "ศิลปิน", "แนวเพลง", "สว่าง", "มืด", "ระบบ", "พบ", "เพลงของคุณ ถูกขัดเกลาให้เป็นประสบการณ์อันสง่างาม")
     const val library_dateAddedName_1 = "วันที่เพิ่ม"
     const val library_durationName_1 = "ระยะเวลา"
     const val library_genreName_1 = "แนวเพลง"
@@ -201,7 +201,7 @@ internal object ThaiTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("ความยาวครอสเฟด", "กำหนดระยะเวลาที่เพลงซ้อนกันระหว่างการเปลี่ยนเพลง", "ตรวจจับความเงียบ", "กำหนดปริมาณความเงียบที่ละเว้นเมื่อค้นหาจุดจบของเพลง")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("กำลังสแกน", "เสร็จแล้ว")
     val settings_playlistManagementCopy_1 get() = listOf("นำเข้า", "ส่งออกทั้งหมด", "คุณยังไม่มีเพลย์ลิสต์", "สร้างเพลย์ลิสต์อย่างน้อยหนึ่งรายการเพื่อส่งออก", "ส่งออก")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("การตั้งค่า", "รูปลักษณ์", "ธีม", "ขนาดข้อความ", "ภาษา", "ใช้อยู่: ${language.nativeName}", "เสียง", "เพิ่มเสียงเบส", "มิติเสียง", "อีควอไลเซอร์", "การตั้งค่าอื่น", "สแกนคลังเพลง", "รีเฟรชดัชนีเพื่อค้นหาสื่อใหม่", "สแกน", "บันทึกการเปลี่ยนแปลง")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("การตั้งค่า", "รูปลักษณ์", "ธีม", "ขนาดข้อความ", "ภาษา", "เสียง", "เพิ่มเสียงเบส", "มิติเสียง", "อีควอไลเซอร์", "การตั้งค่าอื่น", "สแกนคลังเพลง", "รีเฟรชดัชนีเพื่อค้นหาสื่อใหม่", "สแกน", "บันทึกการเปลี่ยนแปลง")
     const val settings_volumeNormalizationSubtitle_1 = "ลดความต่างของความดังระหว่างเพลงเมื่อเมตาดาตาของไฟล์รองรับ"
     const val settings_volumeNormalizationTitle_1 = "ปรับระดับเสียงให้สม่ำเสมอ"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("ครอสเฟด", "ปรับช่วงเปลี่ยนระหว่างเพลง", "จัดการเพลย์ลิสต์", "นำเข้าและส่งออกเพลย์ลิสต์ของคุณ", "เนื้อเพลงออนไลน์", "ดึงเนื้อเพลงจาก LRCLIB", "ตรวจหาการอัปเดต", "ตรวจสอบว่ามีเวอร์ชันใหม่กว่าหรือไม่")

@@ -14,7 +14,6 @@ internal enum class BackendSubsystem {
     Lyrics,
     Artwork,
     Update,
-    BackgroundWork,
     Playback,
 }
 

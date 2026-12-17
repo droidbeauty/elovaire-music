@@ -102,7 +102,7 @@ internal object ChineseSimplifiedTranslations {
     const val library_albumName_1 = "专辑"
     const val library_artistName_1 = "艺人"
     const val library_autoUpdatingLabel_1 = "自动更新"
-    val library_commonUiCopy_1 get() = CommonUiCopy("主页", "媒体库", "播放列表", "搜索", "欢迎", "歌曲", "专辑", "艺人", "流派", "浅色", "深色", "跟随系统", "在你的媒体库中", "已找到", "你的音乐，被雕琢成优雅的体验")
+    val library_commonUiCopy_1 get() = CommonUiCopy("主页", "媒体库", "播放列表", "搜索", "歌曲", "专辑", "艺人", "流派", "浅色", "深色", "跟随系统", "已找到", "你的音乐，被雕琢成优雅的体验")
     const val library_dateAddedName_1 = "添加日期"
     const val library_durationName_1 = "时长"
     const val library_genreName_1 = "流派"
@@ -200,7 +200,7 @@ internal object ChineseSimplifiedTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("淡化时长", "控制歌曲过渡时重叠播放的时间", "静音检测", "设置查找歌曲结尾时忽略的静音长度")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("正在扫描", "完成")
     val settings_playlistManagementCopy_1 get() = listOf("导入", "全部导出", "你还没有播放列表", "请至少创建一个播放列表后再导出", "导出")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("设置", "外观", "主题", "文字大小", "语言", "当前使用：${language.nativeName}", "声音", "低音增强", "空间感", "均衡器", "其他设置", "扫描媒体库", "刷新索引以查找新媒体", "扫描", "更新日志")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("设置", "外观", "主题", "文字大小", "语言", "声音", "低音增强", "空间感", "均衡器", "其他设置", "扫描媒体库", "刷新索引以查找新媒体", "扫描", "更新日志")
     const val settings_volumeNormalizationSubtitle_1 = "在文件元数据支持时减少歌曲之间的响度差异"
     const val settings_volumeNormalizationTitle_1 = "音量标准化"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("交叉淡化", "调整歌曲之间的过渡", "管理播放列表", "导入和导出播放列表", "在线歌词", "从 LRCLIB 获取歌词", "检查更新", "检查是否有新版本")

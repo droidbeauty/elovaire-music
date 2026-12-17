@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.os.RemoteException
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
@@ -16,19 +15,16 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
-import java.io.IOException
 import java.io.InputStream
 import java.nio.channels.FileChannel
 
 internal enum class ContentIoFailureKind {
     PermissionRequired,
     SourceUnavailable,
-    ProviderUnavailable,
     UnsupportedWriteCapability,
     MalformedProviderContract,
     VerificationFailed,
     LocalIo,
-    InvariantViolation,
 }
 
 internal open class ContentIoException(
@@ -232,24 +228,6 @@ internal class ProviderRejectedWriteModeException(uri: Uri) :
         ContentIoFailureKind.UnsupportedWriteCapability,
         "The content provider rejected all supported write modes for ${uri.authority.orEmpty()}.",
     )
-
-internal fun contentIoFailureKind(failure: Throwable): ContentIoFailureKind {
-    var current: Throwable? = failure
-    var depth = 0
-    val visited = HashSet<Throwable>()
-    while (current != null && depth++ < 8 && visited.add(current)) {
-        when (current) {
-            is ContentIoException -> return current.kind
-            is SecurityException -> return ContentIoFailureKind.PermissionRequired
-            is FileNotFoundException -> return ContentIoFailureKind.SourceUnavailable
-            is RemoteException -> return ContentIoFailureKind.ProviderUnavailable
-            is IOException -> return ContentIoFailureKind.LocalIo
-            is IllegalArgumentException -> return ContentIoFailureKind.MalformedProviderContract
-        }
-        current = current.cause
-    }
-    return ContentIoFailureKind.InvariantViolation
-}
 
 internal fun InputStream.readBytesBounded(maxBytes: Int): ByteArray {
     val output = ByteArrayOutputStream(minOf(maxBytes, DEFAULT_BUFFER_SIZE))

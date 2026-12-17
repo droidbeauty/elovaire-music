@@ -104,7 +104,7 @@ internal object HindiTranslations {
     const val library_albumName_1 = "एल्बम"
     const val library_artistName_1 = "कलाकार"
     const val library_autoUpdatingLabel_1 = "अपने आप अपडेट होता है"
-    val library_commonUiCopy_1 get() = CommonUiCopy("होम", "लाइब्रेरी", "प्लेलिस्ट", "खोजें", "स्वागत है", "गाने", "एल्बम", "कलाकार", "शैलियाँ", "लाइट", "डार्क", "सिस्टम", "आपकी लाइब्रेरी में", "मिले", "आपका संगीत, एक सुरुचिपूर्ण अनुभव में निखरा हुआ")
+    val library_commonUiCopy_1 get() = CommonUiCopy("होम", "लाइब्रेरी", "प्लेलिस्ट", "खोजें", "गाने", "एल्बम", "कलाकार", "शैलियाँ", "लाइट", "डार्क", "सिस्टम", "मिले", "आपका संगीत, एक सुरुचिपूर्ण अनुभव में निखरा हुआ")
     const val library_dateAddedName_1 = "जोड़े जाने की तारीख"
     const val library_durationName_1 = "अवधि"
     const val library_genreName_1 = "शैली"
@@ -204,7 +204,7 @@ internal object HindiTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("क्रॉसफ़ेड अवधि", "ट्रांज़िशन के दौरान गाने कितनी देर तक एक साथ बजेंगे यह नियंत्रित करता है", "मौन पहचान", "गाने का अंत खोजते समय कितने मौन को अनदेखा करना है यह तय करता है")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("स्कैन हो रहा है", "पूरा हुआ")
     val settings_playlistManagementCopy_1 get() = listOf("आयात", "सभी निर्यात करें", "आपके पास कोई प्लेलिस्ट नहीं है", "निर्यात करने के लिए कम से कम एक प्लेलिस्ट बनाएं", "निर्यात")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("सेटिंग्स", "दिखावट", "थीम", "टेक्स्ट आकार", "भाषा", "वर्तमान में उपयोग: ${language.nativeName}", "ध्वनि", "बास बूस्ट", "स्पेशियसनेस", "इक्वलाइज़र", "अन्य सेटिंग्स", "लाइब्रेरी स्कैन करें", "नई मीडिया के लिए इंडेक्स ताज़ा करें", "स्कैन", "बदलाव")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("सेटिंग्स", "दिखावट", "थीम", "टेक्स्ट आकार", "भाषा", "ध्वनि", "बास बूस्ट", "स्पेशियसनेस", "इक्वलाइज़र", "अन्य सेटिंग्स", "लाइब्रेरी स्कैन करें", "नई मीडिया के लिए इंडेक्स ताज़ा करें", "स्कैन", "बदलाव")
     const val settings_volumeNormalizationSubtitle_1 = "फ़ाइल मेटाडेटा समर्थित होने पर गानों के बीच लाउडनेस अंतर कम करता है"
     const val settings_volumeNormalizationTitle_1 = "वॉल्यूम नॉर्मलाइज़ेशन"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("क्रॉसफ़ेड", "गानों के बीच ट्रांज़िशन समायोजित करें", "प्लेलिस्ट प्रबंधित करें", "अपनी प्लेलिस्ट आयात और निर्यात करें", "ऑनलाइन गीत", "LRCLIB से गीत प्राप्त करें", "अपडेट की जाँच करें", "देखें कि नया संस्करण उपलब्ध है या नहीं")

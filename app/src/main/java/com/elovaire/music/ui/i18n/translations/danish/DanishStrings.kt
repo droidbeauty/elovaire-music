@@ -107,7 +107,7 @@ internal object DanishTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "kunstner"
     const val library_autoUpdatingLabel_1 = "Opdateres automatisk"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Hjem", "Bibliotek", "Playlister", "Søg", "Velkommen", "Sange", "Albummer", "Kunstnere", "Genrer", "Lys", "Mørk", "System", "i dit bibliotek", "fundet", "Din musik, raffineret til en elegant oplevelse")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Hjem", "Bibliotek", "Playlister", "Søg", "Sange", "Albummer", "Kunstnere", "Genrer", "Lys", "Mørk", "System", "fundet", "Din musik, raffineret til en elegant oplevelse")
     const val library_dateAddedName_1 = "tilføjelsesdato"
     const val library_durationName_1 = "varighed"
     const val library_genreName_1 = "genre"
@@ -201,7 +201,7 @@ internal object DanishTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Crossfade-længde", "Bestemmer hvor længe sange overlapper under overgangen", "Stilhedsregistrering", "Bestemmer hvor meget stilhed der ignoreres ved søgning efter sangens slutning")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Scanner", "Færdig")
     val settings_playlistManagementCopy_1 get() = listOf("Importér", "Eksportér alle", "Du har ingen afspilningslister", "Opret mindst én afspilningsliste for at kunne eksportere den", "Eksportér")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Indstillinger", "Udseende", "Tema", "Tekststørrelse", "Sprog", "Aktuelt brugt: ${language.nativeName}", "Lyd", "Basboost", "Rumlighed", "Equalizer", "Andre indstillinger", "Scan bibliotek", "Opdater indekset for at finde nye medier", "Scan", "Ændringslog")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Indstillinger", "Udseende", "Tema", "Tekststørrelse", "Sprog", "Lyd", "Basboost", "Rumlighed", "Equalizer", "Andre indstillinger", "Scan bibliotek", "Opdater indekset for at finde nye medier", "Scan", "Ændringslog")
     const val settings_volumeNormalizationSubtitle_1 = "Reducerer lydstyrkeforskelle mellem sange, når filmetadata understøtter det"
     const val settings_volumeNormalizationTitle_1 = "Volumennormalisering"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Juster overgangen mellem sange", "Administrer afspilningslister", "Importér og eksportér dine afspilningslister", "Sangtekster online", "Hent sangtekster fra LRCLIB", "Søg efter opdateringer", "Se, om der findes en nyere version")

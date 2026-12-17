@@ -122,7 +122,7 @@ internal object AlbanianTranslations {
     const val library_albumName_1 = "albumit"
     const val library_artistName_1 = "artistit"
     const val library_autoUpdatingLabel_1 = "Përditësohet automatikisht"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Kreu", "Biblioteka", "Listat", "Kërko", "Mirë se vini", "Këngë", "Albume", "Artistë", "Zhanre", "E çelët", "E errët", "Sistemi", "në bibliotekën tënde", "u gjetën", "Muzika jote, e rafinuar në një përvojë elegante")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Kreu", "Biblioteka", "Listat", "Kërko", "Këngë", "Albume", "Artistë", "Zhanre", "E çelët", "E errët", "Sistemi", "u gjetën", "Muzika jote, e rafinuar në një përvojë elegante")
     const val library_dateAddedName_1 = "datës së shtimit"
     const val library_durationName_1 = "kohëzgjatjes"
     const val library_genreName_1 = "zhanrit"
@@ -217,7 +217,7 @@ internal object AlbanianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kohëzgjatja e kalimit", "Përcakton sa gjatë mbivendosen këngët gjatë kalimit", "Zbulimi i heshtjes", "Përcakton sa heshtje shpërfillet gjatë gjetjes së fundit të këngës")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Po skanohet", "U krye")
     val settings_playlistManagementCopy_1 get() = listOf("Importo", "Eksporto të gjitha", "Nuk ke lista dëgjimi", "Krijo të paktën një listë dëgjimi që të mund ta eksportosh", "Eksporto")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Cilësimet", "Pamja", "Tema", "Madhësia e tekstit", "Gjuha", "Aktualisht në përdorim: ${language.nativeName}", "Tingulli", "Përforcim basi", "Hapësirë", "Ekualizuesi", "Cilësime të tjera", "Skano bibliotekën", "Rifreskon indeksimin për media të reja", "Skano", "Ndryshimet")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Cilësimet", "Pamja", "Tema", "Madhësia e tekstit", "Gjuha", "Tingulli", "Përforcim basi", "Hapësirë", "Ekualizuesi", "Cilësime të tjera", "Skano bibliotekën", "Rifreskon indeksimin për media të reja", "Skano", "Ndryshimet")
     const val settings_volumeNormalizationSubtitle_1 = "Zvogëlon dallimet e volumit mes këngëve kur metadatat e skedarit e mbështesin"
     const val settings_volumeNormalizationTitle_1 = "Normalizimi i volumit"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Kalimi gradual", "Rregullo kalimin midis këngëve", "Menaxho listat e dëgjimit", "Importo dhe eksporto listat e tua të dëgjimit", "Tekste këngësh online", "Merr tekstet e këngëve nga LRCLIB", "Kontrollo për përditësime", "Kontrollo nëse disponohet një version më i ri")

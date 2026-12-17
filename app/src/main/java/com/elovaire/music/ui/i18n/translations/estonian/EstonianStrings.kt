@@ -108,7 +108,7 @@ internal object EstonianTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "esitaja"
     const val library_autoUpdatingLabel_1 = "Uueneb automaatselt"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Avaleht", "Teek", "Esitusloendid", "Otsi", "Tere tulemast", "Lood", "Albumid", "Artistid", "Žanrid", "Hele", "Tume", "Süsteem", "sinu teegis", "leitud", "Sinu muusika, viimistletud elegantseks elamuseks")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Avaleht", "Teek", "Esitusloendid", "Otsi", "Lood", "Albumid", "Artistid", "Žanrid", "Hele", "Tume", "Süsteem", "leitud", "Sinu muusika, viimistletud elegantseks elamuseks")
     const val library_dateAddedName_1 = "lisamiskuupäev"
     const val library_durationName_1 = "kestus"
     const val library_genreName_1 = "žanr"
@@ -202,7 +202,7 @@ internal object EstonianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Ülemineku pikkus", "Määrab, kui kaua lood ülemineku ajal kattuvad", "Vaikuse tuvastamine", "Määrab, kui palju vaikust loo lõpu leidmisel eiratakse")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skannimine", "Valmis")
     val settings_playlistManagementCopy_1 get() = listOf("Impordi", "Ekspordi kõik", "Sul pole esitusloendeid", "Ekspordi võimaldamiseks loo vähemalt üks esitusloend", "Ekspordi")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Seaded", "Välimus", "Teema", "Teksti suurus", "Keel", "Praegu kasutusel: ${language.nativeName}", "Heli", "Bassi võimendus", "Ruumilisus", "Ekvalaiser", "Muud seaded", "Skanni teeki", "Värskendab indeksit uue meedia leidmiseks", "Skanni", "Muudatused")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Seaded", "Välimus", "Teema", "Teksti suurus", "Keel", "Heli", "Bassi võimendus", "Ruumilisus", "Ekvalaiser", "Muud seaded", "Skanni teeki", "Värskendab indeksit uue meedia leidmiseks", "Skanni", "Muudatused")
     const val settings_volumeNormalizationSubtitle_1 = "Vähendab lugude helitugevuse erinevusi, kui faili metaandmed seda toetavad"
     const val settings_volumeNormalizationTitle_1 = "Helitugevuse normaliseerimine"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Lugude sujuv üleminek", "Reguleeri lugude vahelist üleminekut", "Esitusloendite haldamine", "Impordi ja ekspordi esitusloendeid", "Veebipõhised laulusõnad", "Hangi laulusõnad LRCLIB-st", "Kontrolli värskendusi", "Kontrolli, kas saadaval on uuem versioon")

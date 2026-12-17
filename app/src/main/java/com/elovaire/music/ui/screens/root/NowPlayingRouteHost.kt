@@ -81,12 +81,6 @@ internal fun rememberWindowHinges(): RootWindowHinges {
 }
 
 @Composable
-internal fun rememberTabletopHinge(): androidx.compose.ui.geometry.Rect? = rememberWindowHinges().tabletop
-
-@Composable
-internal fun rememberBookHinge(): androidx.compose.ui.geometry.Rect? = rememberWindowHinges().book
-
-@Composable
 internal fun NowPlayingRouteHost(
     viewModel: NowPlayingViewModel,
     playbackManager: NowPlayingPlayback,

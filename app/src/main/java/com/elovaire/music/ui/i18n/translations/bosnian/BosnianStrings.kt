@@ -103,7 +103,7 @@ internal object BosnianTranslations {
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "izvođaču"
     const val library_autoUpdatingLabel_1 = "Automatski se ažurira"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Početna", "Biblioteka", "Plejliste", "Pretraži", "Dobro došli", "Pjesme", "Albumi", "Izvođači", "Žanrovi", "Svijetlo", "Tamno", "Sistem", "u tvojoj biblioteci", "pronađeno", "Tvoja muzika, u elegantnom iskustvu")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Početna", "Biblioteka", "Plejliste", "Pretraži", "Pjesme", "Albumi", "Izvođači", "Žanrovi", "Svijetlo", "Tamno", "Sistem", "pronađeno", "Tvoja muzika, u elegantnom iskustvu")
     const val library_dateAddedName_1 = "datumu dodavanja"
     const val library_durationName_1 = "trajanju"
     const val library_genreName_1 = "žanru"
@@ -197,7 +197,7 @@ internal object BosnianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Trajanje prijelaza", "Određuje koliko dugo se pjesme preklapaju pri prijelazu", "Otkrivanje tišine", "Određuje koliko se tišine zanemaruje pri traženju kraja pjesme")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skeniranje", "Gotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Uvezi", "Izvezi sve", "Nemate plejlista", "Kreirajte barem jednu plejlistu da biste je mogli izvesti", "Izvezi")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Postavke", "Izgled", "Tema", "Veličina teksta", "Jezik", "Trenutno se koristi: ${language.nativeName}", "Zvuk", "Pojačanje basa", "Prostornost", "Ekvilajzer", "Ostale postavke", "Skeniraj biblioteku", "Osvježi indeks za nove medije", "Skeniraj", "Promjene")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Postavke", "Izgled", "Tema", "Veličina teksta", "Jezik", "Zvuk", "Pojačanje basa", "Prostornost", "Ekvilajzer", "Ostale postavke", "Skeniraj biblioteku", "Osvježi indeks za nove medije", "Skeniraj", "Promjene")
     const val settings_volumeNormalizationSubtitle_1 = "Smanjuje razlike u glasnoći pjesama kada to podržavaju metapodaci datoteke"
     const val settings_volumeNormalizationTitle_1 = "Ujednačavanje glasnoće"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Prelaz između pjesama", "Podesite prelaz između pjesama", "Upravljaj plejlistama", "Uvezite i izvezite svoje plejliste", "Tekstovi pjesama na mreži", "Preuzmite tekstove s LRCLIB-a", "Provjeri ažuriranja", "Provjerite je li dostupna novija verzija")

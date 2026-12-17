@@ -22,7 +22,6 @@ import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadEntity
 import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadState
 import java.io.File
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull

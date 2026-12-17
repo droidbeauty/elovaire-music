@@ -94,7 +94,7 @@ internal object FinnishTranslations {
     const val library_albumName_1 = "albumi"
     const val library_artistName_1 = "esittäjä"
     const val library_autoUpdatingLabel_1 = "Päivittyy automaattisesti"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Koti", "Kirjasto", "Soittolistat", "Haku", "Tervetuloa", "Kappaleet", "Albumit", "Esittäjät", "Tyylilajit", "Vaalea", "Tumma", "Järjestelmä", "kirjastossasi", "löytyi", "Musiikkisi tyylikkäänä elämyksenä")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Koti", "Kirjasto", "Soittolistat", "Haku", "Kappaleet", "Albumit", "Esittäjät", "Tyylilajit", "Vaalea", "Tumma", "Järjestelmä", "löytyi", "Musiikkisi tyylikkäänä elämyksenä")
     const val library_dateAddedName_1 = "lisäyspäivä"
     const val library_durationName_1 = "kesto"
     const val library_genreName_1 = "tyylilaji"
@@ -190,7 +190,7 @@ internal object FinnishTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Häivytyksen pituus", "Määrittää kuinka kauan kappaleet soivat päällekkäin", "Hiljaisuuden tunnistus", "Määrittää kuinka paljon hiljaisuutta ohitetaan kappaleen loppua etsittäessä")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skannataan", "Valmis")
     val settings_playlistManagementCopy_1 get() = listOf("Tuo", "Vie kaikki", "Sinulla ei ole soittolistoja", "Luo vähintään yksi soittolista, jotta voit viedä sen", "Vie")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Asetukset", "Ulkoasu", "Teema", "Tekstin koko", "Kieli", "Käytössä: ${language.nativeName}", "Ääni", "Basson korostus", "Tilavaikutelma", "Taajuuskorjain", "Muut asetukset", "Skannaa kirjasto", "Päivitä indeksi uuden median löytämiseksi", "Skannaa", "Muutosloki")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Asetukset", "Ulkoasu", "Teema", "Tekstin koko", "Kieli", "Ääni", "Basson korostus", "Tilavaikutelma", "Taajuuskorjain", "Muut asetukset", "Skannaa kirjasto", "Päivitä indeksi uuden median löytämiseksi", "Skannaa", "Muutosloki")
     const val settings_volumeNormalizationSubtitle_1 = "Tasaa kappaleiden äänenvoimakkuutta tiedoston metatietojen salliessa"
     const val settings_volumeNormalizationTitle_1 = "Äänenvoimakkuuden tasaus"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Ristiinhäivytys", "Säädä kappaleiden välistä siirtymää", "Hallitse soittolistoja", "Tuo ja vie soittolistoja", "Sanoitukset verkosta", "Hae sanoitukset LRCLIB-palvelusta", "Tarkista päivitykset", "Tarkista onko uusi versio saatavilla")

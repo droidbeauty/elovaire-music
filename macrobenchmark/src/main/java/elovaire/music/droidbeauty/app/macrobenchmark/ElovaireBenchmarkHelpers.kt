@@ -80,14 +80,6 @@ internal fun MacrobenchmarkScope.clickDescription(description: String) {
     clickIfAvailable(By.desc(description))
 }
 
-internal fun MacrobenchmarkScope.clickText(text: String) {
-    clickIfAvailable(By.text(text))
-}
-
-internal fun MacrobenchmarkScope.requireClickText(text: String) {
-    requireClick(By.text(text), "text=$text")
-}
-
 internal fun MacrobenchmarkScope.requireClickDescription(description: String) {
     requireClick(By.desc(description), "contentDescription=$description")
 }

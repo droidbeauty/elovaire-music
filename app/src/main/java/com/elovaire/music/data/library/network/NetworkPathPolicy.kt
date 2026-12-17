@@ -4,7 +4,6 @@ import java.net.URI
 import java.net.URL
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.util.Locale
 
 internal object NetworkPathPolicy {
     fun normalizeRelativePath(path: String): String {

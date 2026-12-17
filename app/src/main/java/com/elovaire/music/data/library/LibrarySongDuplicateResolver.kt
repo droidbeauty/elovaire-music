@@ -4,18 +4,6 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 
 /** Resolves duplicate scan results while preserving MediaStore as the preferred source. */
 internal object LibrarySongDuplicateResolver {
-    internal enum class DuplicateConfidence {
-        SameSource,
-        ProvenSameContent,
-        ProbableDuplicate,
-        Unrelated,
-    }
-
-    internal data class DuplicateEvidence(
-        val confidence: DuplicateConfidence,
-        val logicalTrackId: LogicalTrackId?,
-    )
-
     fun mergeMediaStoreAndSafSongs(
         mediaStoreSongs: List<Song>,
         safSongs: List<Song>,
@@ -51,31 +39,6 @@ internal object LibrarySongDuplicateResolver {
         return accepted
     }
 
-    internal fun duplicateEvidence(left: Song, right: Song): DuplicateEvidence {
-        val leftSource = MediaIdentityResolver.resolve(left)
-        val rightSource = MediaIdentityResolver.resolve(right)
-        val sameSource = leftSource?.stableKey != null && leftSource.stableKey == rightSource?.stableKey
-        val sameUri = left.uri.canonicalOpaqueIdentity().let { leftUri ->
-            leftUri.isNotBlank() && leftUri == right.uri.canonicalOpaqueIdentity()
-        }
-        if (sameSource || sameUri) {
-            return DuplicateEvidence(DuplicateConfidence.SameSource, MediaIdentityResolver.logicalTrackId(left))
-        }
-        val leftPath = normalizedRealPath(left.libraryPath)
-        val rightPath = normalizedRealPath(right.libraryPath)
-        if (leftPath != null && leftPath == rightPath) {
-            return DuplicateEvidence(DuplicateConfidence.ProvenSameContent, MediaIdentityResolver.logicalTrackId(left))
-        }
-        val probable = left.durationMs > 0L &&
-            left.durationMs == right.durationMs &&
-            left.audioFormat.equals(right.audioFormat, ignoreCase = true) &&
-            left.fileName.equals(right.fileName, ignoreCase = true)
-        return DuplicateEvidence(
-            confidence = if (probable) DuplicateConfidence.ProbableDuplicate else DuplicateConfidence.Unrelated,
-            logicalTrackId = null,
-        )
-    }
-
     fun dedupeLoadedSnapshotSongs(songs: List<Song>): List<Song> {
         fun isMediaStoreSong(song: Song): Boolean {
             val source = MediaIdentityResolver.resolve(song)
@@ -107,13 +70,6 @@ internal object LibrarySongDuplicateResolver {
             return null
         }
         return value
-    }
-
-    internal fun documentIdentity(
-        authority: String?,
-        documentId: String?,
-    ): String? {
-        return MediaIdentityResolver.safDocument(authority, documentId)?.stableKey
     }
 
     private fun dedupeByStrongIdentity(songs: List<Song>): List<Song> {

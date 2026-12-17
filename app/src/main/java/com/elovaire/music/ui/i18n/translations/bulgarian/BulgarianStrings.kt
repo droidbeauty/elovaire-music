@@ -92,7 +92,7 @@ internal object BulgarianTranslations {
     const val library_albumName_1 = "албум"
     const val library_artistName_1 = "изпълнител"
     const val library_autoUpdatingLabel_1 = "Обновява се автоматично"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Начало", "Библиотека", "Плейлисти", "Търсене", "Добре дошли", "Песни", "Албуми", "Изпълнители", "Жанрове", "Светла", "Тъмна", "Системна", "в библиотеката", "намерени", "Вашата музика в елегантно изживяване")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Начало", "Библиотека", "Плейлисти", "Търсене", "Песни", "Албуми", "Изпълнители", "Жанрове", "Светла", "Тъмна", "Системна", "намерени", "Вашата музика в елегантно изживяване")
     const val library_dateAddedName_1 = "дата на добавяне"
     const val library_durationName_1 = "продължителност"
     const val library_genreName_1 = "жанр"
@@ -187,7 +187,7 @@ internal object BulgarianTranslations {
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Продължителност на прехода", "Определя колко дълго песните се застъпват при прехода", "Откриване на тишина", "Определя колко тишина да се игнорира при намиране на края на песента")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Сканиране", "Готово")
     val settings_playlistManagementCopy_1 get() = listOf("Импортирай", "Експортирай всички", "Нямате плейлисти", "Създайте поне един плейлист, за да го експортирате", "Експортирай")
-    fun settings_settingsCopy_dynamic_1(language: elovaire.music.droidbeauty.app.domain.model.AppLanguage) = SettingsLanguageCopy("Настройки", "Изглед", "Тема", "Размер на текста", "Език", "Текущ език: ${language.nativeName}", "Звук", "Усилване на басите", "Пространствен звук", "Еквалайзер", "Други настройки", "Сканирай библиотеката", "Обновяване на индекса за нови файлове", "Сканирай", "Списък с промени")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Настройки", "Изглед", "Тема", "Размер на текста", "Език", "Звук", "Усилване на басите", "Пространствен звук", "Еквалайзер", "Други настройки", "Сканирай библиотеката", "Обновяване на индекса за нови файлове", "Сканирай", "Списък с промени")
     const val settings_volumeNormalizationSubtitle_1 = "Намалява разликите в силата на песните, когато метаданните на файла го поддържат"
     const val settings_volumeNormalizationTitle_1 = "Изравняване на силата на звука"
     val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Преливане", "Настройте прехода между песните", "Управление на плейлисти", "Импортирайте и експортирайте плейлисти", "Онлайн текстове", "Изтегляйте текстове от LRCLIB", "Проверка за обновления", "Проверете за по-нова версия")

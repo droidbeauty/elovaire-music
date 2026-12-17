@@ -19,8 +19,6 @@ object MotionDuration {
     const val Player = 440
     const val PlayerFade = 220
     const val Component = 220
-    const val TopBarActionExit = 120
-    const val TopBarActionEnter = 180
     const val ChromeResize = 220
     const val Emphasized = 360
     const val TopLevelExit = Micro

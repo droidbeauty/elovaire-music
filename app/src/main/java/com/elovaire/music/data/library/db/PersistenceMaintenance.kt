@@ -64,7 +64,6 @@ internal interface PersistenceMaintenanceDao {
 
 internal enum class PersistenceHealthStatus {
     Healthy,
-    RebuildableDerivedState,
     RepairableUserState,
     AmbiguousUserState,
     FatalStorageFailure,

@@ -4,9 +4,7 @@ import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sqrt
 
 internal data class SpaciousnessConfig(
     val enabled: Boolean = true,
