@@ -37,6 +37,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
@@ -181,6 +186,33 @@ internal fun RegisterSharedTopBar(
     }
 }
 
+// Use identical metrics for the reserved inset, local headers and shared chrome.
+@Composable
+private fun backTitleStyle(compact: Boolean) = if (compact) {
+    MaterialTheme.typography.titleLarge.copy(lineHeight = elovaireScaledSp(25f), lineBreak = LineBreak.Simple)
+} else {
+    MaterialTheme.typography.headlineMedium
+}
+
+@Composable
+internal fun backTopBarInset(width: Dp, title: String, actionCount: Int = 0): Dp {
+    val baseTopInset = topBarOccupiedHeight()
+    val titleStyle = backTitleStyle(compact = true)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Back button, horizontal padding, two row gaps and the trailing action slots.
+    val chromeWidth = 88.dp + (56.dp * actionCount - 8.dp).coerceAtLeast(0.dp)
+    val titleWidth = with(density) { (width - chromeWidth).coerceAtLeast(0.dp).roundToPx() }
+    val titleLayout = textMeasurer.measure(
+        text = title,
+        style = titleStyle,
+        maxLines = Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+        constraints = Constraints(maxWidth = titleWidth),
+    )
+    return baseTopInset + with(density) { (titleLayout.size.height.toDp() - 40.dp).coerceAtLeast(0.dp) }
+}
+
 @Composable
 internal fun PinnedBackTopBar(
     title: String,
@@ -244,8 +276,7 @@ internal fun PinnedBackTopBar(
                 )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
+                    style = backTitleStyle(compactTitleLineHeight),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = backTitleMaxLines(compactTitleLineHeight),
                     overflow = TextOverflow.Ellipsis,
@@ -286,8 +317,7 @@ internal fun PinnedBackTopBar(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            lineHeight = if (compactTitleLineHeight) elovaireScaledSp(25f) else MaterialTheme.typography.headlineMedium.lineHeight),
+                        style = backTitleStyle(compactTitleLineHeight),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = backTitleMaxLines(compactTitleLineHeight),
                         overflow = TextOverflow.Ellipsis,
@@ -460,8 +490,7 @@ internal fun SharedTopBarOverlay(
                 is SharedTopBarSpec.Back -> {
                     val compact = currentSpec.compactTitleLineHeight
                     val titleHeight = if (compact) Modifier.heightIn(min = 40.dp) else Modifier.height(40.dp)
-                    val headline = MaterialTheme.typography.headlineMedium
-                    val titleStyle = if (compact) headline.copy(lineHeight = elovaireScaledSp(25f)) else headline
+                    val titleStyle = backTitleStyle(compact)
                     if (currentSpec.centeredTitle) {
                         Box(
                             modifier = Modifier

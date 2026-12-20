@@ -50,8 +50,8 @@ internal object BengaliTranslations {
     val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("ভাষা নির্বাচন বন্ধ করুন", "ছোট লেখা", "বড় লেখা")
     const val accessibility_showAllSongResultsLabel_1 = "গানের সব ফল দেখুন"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("প্লেলিস্ট শাফল করুন", "শিল্পীর গান শাফল করুন")
-    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "গানটি পছন্দ করুন"
-    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "গানটির পছন্দ সরান"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "গানটি পছন্দের তালিকায় যোগ করুন"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "গানটি পছন্দের তালিকা থেকে সরান"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("তালিকা", "সংক্ষিপ্ত তালিকা", "গ্রিড", "ঘন গ্রিড")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ট্যাগ সম্পাদনা", "অ্যালবাম পাওয়া যায়নি", "অ্যালবাম ট্যাগ", "অ্যালবামের শিরোনাম", "অ্যালবাম শিল্পী", "প্রকাশের বছর", "ধরন", "নতুন অ্যালবাম আর্ট বেছে নিতে ট্যাপ করুন", "গান", "ট্র্যাক", "গানের শিরোনাম", "গানের শিল্পী", "ট্র্যাক নম্বর", "ডিস্ক নম্বর")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("শিল্পীর তথ্য", "ডিসকোগ্রাফি", "ডিসকোগ্রাফি লোড হচ্ছে…", "ডিসকোগ্রাফি পাওয়া যায়নি", "প্রকাশের তারিখ")
@@ -82,11 +82,11 @@ internal object BengaliTranslations {
         noRecentAdditionsTitle = "এখনও সাম্প্রতিক কিছু যোগ হয়নি",
         noRecentAdditionsMessage = "ডিভাইসের Music ফোল্ডারে অ্যালবাম যোগ করুন, নতুনগুলো এখানে স্বয়ংক্রিয়ভাবে দেখাবে",
         recentlyPlayedSongsTitle = "সম্প্রতি শোনা",
-        recentlyPlayedSongsEmpty = "গানগুলো শিগগিরই এখানে দেখা যাবে",
+        recentlyPlayedSongsEmpty = "শোনার ইতিহাস শুরু করতে একটি গান চালান",
         favoriteAlbumsTitle = "আপনার প্রিয় অ্যালবাম",
         favoriteAlbumsSubtitle = "যে সঙ্গীতে আপনি বারবার ফিরে আসেন",
         noFavoriteAlbumsTitle = "এখনও কোনো অ্যালবাম খোলা হয়নি",
-        noFavoriteAlbumsMessage = "যেকোনো অ্যালবাম খুলুন বা চালান, সেটি এখানে কভারের সাথে দেখাবে",
+        noFavoriteAlbumsMessage = "এখানে প্রচ্ছদ দেখতে একটি অ্যালবাম খুলুন",
     )
     const val home_localizedCountLabel_plural_1 = "গান"
     const val home_localizedCountLabel_plural_10 = "শিল্পী"
@@ -167,7 +167,7 @@ internal object BengaliTranslations {
     const val phrase_displayLabel_4 = "ফিলহারমনি"
     const val phrase_displayLabel_5 = "হাস স্পেস"
     const val phrase_displayLabel_6 = "হারমনিক এয়ার"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "অ্যাপ সম্পর্কে", UiPhrase.AddToPlaylist to "প্লেলিস্টে যোগ করুন", UiPhrase.AddToQueue to "কিউতে যোগ করুন", UiPhrase.GoToAlbum to "অ্যালবামে যান", UiPhrase.DeleteFromLibrary to "লাইব্রেরি থেকে মুছুন", UiPhrase.DeleteAlbum to "অ্যালবাম মুছুন", UiPhrase.Delete to "মুছুন", UiPhrase.Rename to "নাম বদলান", UiPhrase.RemoveFromList to "তালিকা থেকে সরান", UiPhrase.NewPlaylist to "নতুন প্লেলিস্ট", UiPhrase.Cancel to "বাতিল", UiPhrase.Create to "তৈরি করুন", UiPhrase.Reset to "রিসেট", UiPhrase.Dry to "ড্রাই", UiPhrase.Wet to "ওয়েট", UiPhrase.Off to "বন্ধ", UiPhrase.Reverb to "রিভার্ব", UiPhrase.ToneShaping to "টোনাল ব্যালান্স", UiPhrase.Bass to "বেস", UiPhrase.Midrange to "মিডরেঞ্জ", UiPhrase.Treble to "ট্রেবল", UiPhrase.EffectStrength to "ইফেক্টের শক্তি")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "অ্যাপ সম্পর্কে", UiPhrase.AddToPlaylist to "প্লেলিস্টে যোগ করুন", UiPhrase.AddToQueue to "কিউতে যোগ করুন", UiPhrase.GoToAlbum to "অ্যালবামে যান", UiPhrase.DeleteFromLibrary to "লাইব্রেরি থেকে মুছুন", UiPhrase.DeleteAlbum to "অ্যালবাম মুছুন", UiPhrase.Delete to "মুছুন", UiPhrase.Rename to "নাম বদলান", UiPhrase.RemoveFromList to "তালিকা থেকে সরান", UiPhrase.NewPlaylist to "নতুন প্লেলিস্ট", UiPhrase.Cancel to "বাতিল", UiPhrase.Create to "তৈরি করুন", UiPhrase.Reset to "রিসেট", UiPhrase.Dry to "কম রিভার্ব", UiPhrase.Wet to "বেশি রিভার্ব", UiPhrase.Off to "বন্ধ", UiPhrase.Reverb to "রিভার্ব", UiPhrase.ToneShaping to "টোনের ভারসাম্য", UiPhrase.Bass to "বেস", UiPhrase.Midrange to "মিডরেঞ্জ", UiPhrase.Treble to "ট্রেবল", UiPhrase.EffectStrength to "ইফেক্টের শক্তি")
     const val playback_artistTopTracksSubtitle_variant_1 = "যেটি আপনি সবচেয়ে বেশি শোনেন"
     const val playback_artistTopTracksSubtitle_variant_2 = "যেগুলো আপনি সবচেয়ে বেশি শোনেন"
     const val playback_builtInSmartPlaylistTitle_1 = "সবচেয়ে বেশি শোনা"
@@ -210,10 +210,10 @@ internal object BengaliTranslations {
             privacyPolicySection("সংক্ষিপ্ত বিবরণ", "Elovaire GitHub-এর মাধ্যমে বিতরণ করা একটি স্থানীয় মিউজিক প্লেয়ার। এতে অ্যাকাউন্ট, বিজ্ঞাপন প্রোফাইল, বিশ্লেষণ বা ক্লাউড মিউজিক লাইব্রেরি প্রয়োজন হয় না।"),
             privacyPolicySection("মিউজিক ও মিডিয়া ফাইল", "আপনি যে ফোল্ডার বা নথির অনুমতি দেন, Elovaire শুধু সেখানকার অডিও ফাইল, ট্যাগ, প্রচ্ছদ ও গানের কথা পড়ে। আপনি অনুরোধ করার পর এবং Android লেখার অনুমতি দিলে তবেই ট্যাগ বা গানের কথা সম্পাদনা হয়। সম্পূর্ণ অডিও ফাইল আপলোড করা হয় না।"),
             privacyPolicySection("ঐচ্ছিক অনলাইন পরিষেবা", "কোনও অনলাইন সুবিধা চালু থাকলে বা অনুরোধ করা সুবিধার জন্য প্রয়োজন হলে, Elovaire গানের কথা, শিল্পীর ছবি বা অডিওবুকের বিবরণ আনতে LRCLIB, YouTube Music বা Google Books-এ সীমিত গান, শিল্পী বা বইয়ের মেটাডেটা পাঠাতে পারে। এই পরিষেবাগুলি আপনার অডিও ফাইল পায় না; তাদের নিজস্ব গোপনীয়তা নীতি প্রযোজ্য। এই অনুরোধ বন্ধ করতে অনলাইন সুবিধা নিষ্ক্রিয় করুন।"),
-            privacyPolicySection("অ্যাপের স্থানীয় ডেটা", "প্লেলিস্ট, স্মার্ট মিক্স, পছন্দের গান, প্লেব্যাকের ইতিহাস ও সংখ্যা, সার্চের ইতিহাস, সেটিংস, লাইব্রেরি ইনডেক্স, প্রচ্ছদ ও মেটাডেটা ক্যাশ এবং আপডেটের পছন্দ ডিভাইসেই থাকে। Android ব্যাকআপে বহনযোগ্য সেটিংস থাকতে পারে; মিউজিক ফাইল, অনুমতি, ক্যাশ ও কাজের লগ বাদ থাকে।"),
-            privacyPolicySection("নেটওয়ার্ক ফোল্ডার ও অনুমতি", "Elovaire অডিও-মিডিয়া, প্লেব্যাকের বিজ্ঞপ্তি, আপনার বেছে নেওয়া ফোল্ডারের নথি, SMB/WebDAV উৎসের স্থানীয় নেটওয়ার্ক, সামঞ্জস্যপূর্ণ অডিও ডিভাইসের USB এবং GitHub আপডেট ইনস্টলের অনুমতি চাইতে পারে। প্রতিটি অনুমতি শুধু সংশ্লিষ্ট সুবিধার জন্য ব্যবহৃত হয়।"),
-            privacyPolicySection("নেটওয়ার্ক", "ঐচ্ছিক অনলাইন সুবিধা ও GitHub আপডেট ছাড়া অ্যাপটির নেটওয়ার্ক সংযোগের প্রয়োজন নেই। Elovaire আপনার মিউজিক, প্লেলিস্ট বা সার্চের ইতিহাস নিজের সার্ভারে পাঠায় না।"),
-            privacyPolicySection("GitHub আপডেট", "আপডেটারটি শুধু GitHub-এর প্রকাশনা পরীক্ষা করে এবং আপনি আপডেট খুঁজলে বা স্বয়ংক্রিয় foreground পরীক্ষা হলে একটি APK ও checksum ডাউনলোড করে। GitHub আপনার IP ঠিকানার মতো স্বাভাবিক অনুরোধের তথ্য পায়। Android-কে ইনস্টলের অনুরোধ করার আগে Elovaire checksum, প্যাকেজের নাম, সংস্করণ ও স্বাক্ষর শংসাপত্র যাচাই করে।"),
+            privacyPolicySection("অ্যাপের স্থানীয় ডেটা", "প্লেলিস্ট, স্মার্ট মিক্স, পছন্দের গান, প্লেব্যাকের ইতিহাস ও সংখ্যা, সার্চের ইতিহাস, সেটিংস, লাইব্রেরি ইনডেক্স, প্রচ্ছদ ও মেটাডেটা ক্যাশ এবং আপডেটের পছন্দ ডিভাইসেই থাকে। Android সেটিংস, প্লেলিস্ট ও পছন্দের তালিকার ব্যাকআপ রাখতে পারে, তবে অডিও ফাইল, সার্চের ইতিহাস, অনুমতি, সার্ভারে লগইনের তথ্য, ক্যাশ বা লগের নয়"),
+            privacyPolicySection("নেটওয়ার্ক ফোল্ডার ও অনুমতি", "Elovaire অডিও-মিডিয়া, প্লেব্যাকের বিজ্ঞপ্তি, আপনার বেছে নেওয়া ফোল্ডারের নথি, SMB, WebDAV, SFTP, OpenSubsonic ও Jellyfin উৎসের স্থানীয় নেটওয়ার্ক, সামঞ্জস্যপূর্ণ অডিও ডিভাইসের USB এবং GitHub আপডেট ইনস্টলের অনুমতি চাইতে পারে। প্রতিটি অনুমতি শুধু সংশ্লিষ্ট সুবিধার জন্য ব্যবহৃত হয়"),
+            privacyPolicySection("নেটওয়ার্ক", "শুধু আপনার বেছে নেওয়া সার্ভারেই ফাইলের অনুরোধ ও লগইনের তথ্য পাঠানো হয়। Elovaire সংরক্ষিত পাসওয়ার্ড Android Keystore-এর কী দিয়ে AES-GCM পদ্ধতিতে এনক্রিপ্ট করে এবং মেটাডেটা পরিষেবা বা নিজস্ব সার্ভারে অডিও, প্লেলিস্ট, সার্চের ইতিহাস বা সার্ভারের ঠিকানা পাঠায় না"),
+            privacyPolicySection("GitHub আপডেট", "আপনি আপডেট খুঁজলে বা অ্যাপ খোলা থাকাকালীন স্বয়ংক্রিয়ভাবে আপডেট খোঁজা হলে Elovaire GitHub-এ প্রকাশিত সংস্করণ দেখে APK ও চেকসাম ডাউনলোড করে। GitHub আপনার IP ঠিকানা, অনুরোধের সময় ও অ্যাপের সংস্করণ জানতে পারে। Elovaire চেকসাম, প্যাকেজের নাম, সংস্করণ ও স্বাক্ষরের শংসাপত্র যাচাই করে। ইনস্টল করতে আপনার সম্মতি ও Android-এর অনুমতি লাগে"),
             privacyPolicySection("শেয়ার, সংরক্ষণ ও মুছে ফেলা", "Elovaire আপনার স্থানীয় মিউজিক ডেটা বিক্রি বা শেয়ার করে না। অ্যাপের ডেটা মুছে ফেলা, অ্যাপের কোনও সুবিধা দিয়ে অপসারণ বা অ্যাপ আনইনস্টল না করা পর্যন্ত স্থানীয় ডেটা থাকে। অস্থায়ী আপডেট ফাইল আর প্রয়োজন না হলে মুছে ফেলা হয়। সোর্স কোড ও প্রকাশিত APK github.com/droidbeauty/elovaire-music-এ প্রকাশিত হয়।"),
         )
     val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("নেটওয়ার্ক সোর্স", "উপলভ্য", "পরীক্ষা চলছে…", "সাইন ইন", "স্থানীয় নেটওয়ার্কের অনুমতি দিন", "সোর্স যোগ করুন", "সোর্স বাছাই বন্ধ করুন", "এই ডিভাইসে একটি ফোল্ডার বেছে নিন", "NAS বা WebDAV", "একটি নেটওয়ার্ক মিউজিক সোর্সে সংযোগ করুন", "নেটওয়ার্ক সোর্স সরাবেন?", "এটি শুধু লাইব্রেরি থেকে সোর্সটি সরাবে। নেটওয়ার্কের ফাইল মুছে যাবে না", "সরান", "নেটওয়ার্ক সোর্স", "নেটওয়ার্ক সোর্স সংরক্ষণ করুন", "নাম", "সার্ভার", "HTTPS সার্ভার", "শেয়ার / পাথ", "পাথ", "ব্যবহারকারীর নাম", "ডোমেইন / ওয়ার্কগ্রুপ (ঐচ্ছিক)", "পাসওয়ার্ড", "সংযোগ উপলভ্য", "Android সেটিংসে স্থানীয় নেটওয়ার্ক অ্যাক্সেসের অনুমতি দিন", "প্রমাণীকরণ প্রয়োজন", "হোস্টে পৌঁছানো যাচ্ছে না", "সার্ভার ও পাথ পরীক্ষা করুন", "নেটওয়ার্ক সোর্স উপলভ্য নয়", "সংযোগ পরীক্ষা চলছে…")
@@ -230,10 +230,10 @@ internal object BengaliTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "যে গানগুলো তুমি সবচেয়ে বেশি শোনো"
     const val settingsFeature_smartPlaylistDescription_3 = "তোমার পছন্দের হিসেবে চিহ্নিত গানগুলো"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("স্মার্ট প্লেলিস্ট", "স্মার্ট প্লেলিস্টের আচরণ বদলান", "উপলব্ধ মিক্স", "প্লেলিস্টের দৈর্ঘ্য", "প্রতিটি স্মার্ট মিক্সে কত গান দেখাবে তা বেছে নিন")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration সেকেন্ড ক্রসফেড · নীরবতা $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "ক্রসফেড $formattedDuration সেকেন্ড · নীরবতার সীমা $silence dB"
     const val settingsScreen_languageFlag_1 = "🇧🇩"
     const val settingsScreen_updateActionLabel_1 = "পরীক্ষা করুন"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("ক্রসফেডের দৈর্ঘ্য", "ট্রানজিশনের সময় গানগুলো কতক্ষণ একসঙ্গে বাজবে তা নিয়ন্ত্রণ করে", "নীরবতা শনাক্তকরণ", "গানের শেষ খোঁজার সময় কতটা নীরবতা উপেক্ষা করা হবে তা নির্ধারণ করে")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("ক্রসফেডের দৈর্ঘ্য", "ট্রানজিশনের সময় গানগুলো কতক্ষণ একসঙ্গে বাজবে তা নিয়ন্ত্রণ করে", "নীরবতার সীমা", "গানের শুরু ও শেষে এই মাত্রার নিচের শব্দকে নীরবতা হিসেবে ধরা হয়")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("স্ক্যান চলছে", "সম্পন্ন")
     val settings_playlistManagementCopy_1 get() = listOf("ইমপোর্ট", "সব এক্সপোর্ট করুন", "আপনার কোনো প্লেলিস্ট নেই", "এক্সপোর্ট করতে অন্তত একটি প্লেলিস্ট তৈরি করুন", "এক্সপোর্ট")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("সেটিংস", "চেহারা", "থিম", "টেক্সটের আকার", "ভাষা", "শব্দ", "বেস বুস্ট", "স্পেসিয়াসনেস", "ইকুয়ালাইজার", "অন্যান্য সেটিংস", "লাইব্রেরি স্ক্যান করুন", "নতুন মিডিয়ার জন্য ইনডেক্স রিফ্রেশ করে", "স্ক্যান", "পরিবর্তনপঞ্জি")

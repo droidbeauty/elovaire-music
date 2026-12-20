@@ -1,6 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
+import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -500,22 +499,10 @@ internal fun EmptyPlaylistState(
     modifier: Modifier = Modifier,
 ) {
     val language = LocalAppLanguage.current
-    Column(
-        modifier = modifier.fillMaxWidth(0.74f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = miscPhrase(language, MiscPhrase.NothingInHere),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = miscPhrase(language, MiscPhrase.TapPlusToCreatePlaylist),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge,
-            color = readableSecondaryTextColor(),
-        )
-    }
+    MediaEmptyState(
+        icon = R.drawable.ic_lucide_list_music,
+        title = miscPhrase(language, MiscPhrase.NothingInHere),
+        message = miscPhrase(language, MiscPhrase.TapPlusToCreatePlaylist),
+        modifier = modifier,
+    )
 }

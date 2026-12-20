@@ -234,9 +234,9 @@ class MotionTransitions internal constructor(
             durationMillis = MotionDuration.Component,
             easing = MotionEasing.FadeIn,
         ),
-        initialAlpha = 0.72f,
+        initialAlpha = 0f,
     ) + scaleIn(
-        initialScale = 0.98f,
+        initialScale = 0.955f,
         transformOrigin = origin,
         animationSpec = specs.tween(
             durationMillis = MotionDuration.Standard,
@@ -256,9 +256,9 @@ class MotionTransitions internal constructor(
             durationMillis = MotionDuration.Fast,
             easing = MotionEasing.FadeOut,
         ),
-        targetAlpha = 0.92f,
+        targetAlpha = 0f,
     ) + scaleOut(
-        targetScale = 0.985f,
+        targetScale = 0.97f,
         transformOrigin = origin,
         animationSpec = specs.tween(
             durationMillis = MotionDuration.Fast,
@@ -334,7 +334,7 @@ class MotionTransitions internal constructor(
 
     fun topBarTextForwardTransform(): ContentTransform =
         cached(StaticMotionTransition.TopBarTextForwardTransform) {
-            (fadeIn(animationSpec = specs.fadeIn(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit)) +
+            (fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast, MotionDuration.TopLevelExit)) +
                 slideInHorizontally(
                     animationSpec = specs.refinedEnter(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit),
                     initialOffsetX = { if (isRtl) -it / 18 else it / 18 },
@@ -406,10 +406,13 @@ class MotionTransitions internal constructor(
     // One fade-through: neither destination paints over the other at the handoff.
     fun topLevelEnter(forward: Boolean = true): EnterTransition =
         cached(if (forward) StaticMotionTransition.TopLevelEnter else StaticMotionTransition.TopLevelBackEnter) {
-            fadeIn(animationSpec = specs.fadeIn(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit)) +
+            fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast, MotionDuration.TopLevelExit)) +
                 slideInHorizontally(
                     animationSpec = specs.refinedEnter(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit),
-                    initialOffsetX = { width -> if (forward != isRtl) width / 32 else -width / 32 },
+                    initialOffsetX = { width ->
+                        val travel = (width / 26).coerceAtMost(56)
+                        if (forward != isRtl) travel else -travel
+                    },
                 )
         }
 

@@ -179,12 +179,13 @@ internal fun EqualizerScreen(
     val hasEqSettingsChanges = sanitizedSettings != defaultSettings
     val graphContentWidth = EQ_GRAPH_EDGE_PADDING * 2 +
         EQ_BAND_SPACING * (EqualizerDspModel.BAND_COUNT - 1).coerceAtLeast(0).toFloat()
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .semantics { testTagsAsResourceId = true },
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.equalizer, actionCount = if (hasEqSettingsChanges) 1 else 0)
         LazyColumn(
             state = listState,
             overscrollEffect = null,
@@ -194,7 +195,7 @@ internal fun EqualizerScreen(
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = navigationBarInsetDp() + 20.dp,
             ),
@@ -214,8 +215,6 @@ internal fun EqualizerScreen(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                             EqPresetSelector(
                                 expanded = presetExpanded,
@@ -300,10 +299,10 @@ internal fun EqualizerScreen(
                         )
                         Text(
                             text = preampLabel(language),
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                         )
-                        Spacer(modifier = Modifier.weight(1f))
                         Text(
                             text = formatPreampDb(settings.preampDb),
                             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
@@ -348,21 +347,21 @@ internal fun EqualizerScreen(
                             value = settings.bass.coerceIn(0f, 1f),
                             valueRange = 0f..1f,
                             onValueChange = onBassChanged,
-                            modifier = Modifier.testTag("eq_bass"),
+                            modifier = Modifier.weight(1f).testTag("eq_bass"),
                         )
                         EqMacroKnob(
                             title = uiPhrase(language, UiPhrase.Midrange),
                             value = settings.midrange.coerceIn(-1f, 1f),
                             valueRange = -1f..1f,
                             onValueChange = onMidrangeChanged,
-                            modifier = Modifier.testTag("eq_midrange"),
+                            modifier = Modifier.weight(1f).testTag("eq_midrange"),
                         )
                         EqMacroKnob(
                             title = uiPhrase(language, UiPhrase.Treble),
                             value = settings.treble.coerceIn(-1f, 1f),
                             valueRange = -1f..1f,
                             onValueChange = onTrebleChanged,
-                            modifier = Modifier.testTag("eq_treble"),
+                            modifier = Modifier.weight(1f).testTag("eq_treble"),
                         )
                     }
                 }
@@ -476,10 +475,11 @@ internal fun EqualizerScreen(
         }
         FastScrollbar(
             state = listState,
-            topInset = sharedTopBarOccupiedHeight() + 20.dp,
+            topInset = topInset + 20.dp,
             bottomInset = navigationBarInsetDp() + 20.dp,
         )
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.equalizer,
             onBack = onBack,
             actions = if (hasEqSettingsChanges) {
@@ -600,7 +600,7 @@ private fun EqMacroKnob(
     val valueText = formatTonePercent(safeValue, signed = valueRange.start < 0f)
 
     Column(
-        modifier = modifier.width(84.dp),
+        modifier = modifier.widthIn(max = 112.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
@@ -661,9 +661,7 @@ private fun EqMacroKnob(
             text = title.uppercase(),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = elovaireScaledSp(0.5f)),
             color = readableSecondaryTextColor(),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -898,8 +896,9 @@ private fun EqPresetSelectorButton(expanded: Boolean, activeLabel: String, onCli
             )
             Text(
                 text = activeLabel,
+                modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Icon(

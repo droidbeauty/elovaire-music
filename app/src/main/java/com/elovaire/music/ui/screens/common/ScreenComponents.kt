@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -194,5 +196,31 @@ internal fun MutedSectionHeader(
                     .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
             )
         }
+    }
+}
+
+@Composable
+internal fun MediaEmptyState(
+    icon: Int,
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.size(52.dp).background(colors.surfaceContainer, RoundedCornerShape(ElovaireRadii.module)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
+        }
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() })
+        Text(message, style = secondaryBodyTextStyle(), color = readableSecondaryTextColor(),
+            textAlign = TextAlign.Center)
     }
 }

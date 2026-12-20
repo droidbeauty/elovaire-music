@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -120,16 +121,17 @@ internal fun ManagePlaylistsScreen(
             }
         }
     }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.title, actionCount = if (availableServers.isNotEmpty() && serverPlaylistActions != null) 2 else 1)
         if (userPlaylists.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = topBarOccupiedHeight(), bottom = navigationBarInsetDp()),
+                    .padding(top = topInset, bottom = navigationBarInsetDp()),
                 contentAlignment = Alignment.Center,
             ) {
                 ManagePlaylistsEmptyState(copy)
@@ -143,7 +145,7 @@ internal fun ManagePlaylistsScreen(
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
-                    top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                    top = topInset + ElovaireSpacing.detailListTopGap,
                     end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding + navigationBarInsetDp() + 98.dp,
                 ),
@@ -192,6 +194,7 @@ internal fun ManagePlaylistsScreen(
         }
 
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),

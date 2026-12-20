@@ -213,11 +213,12 @@ internal fun SettingsScreen(
         }
         if (scanRequestId == activeRequestId) scanPopupVisible = false
     }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.settings)
         LazyColumn(
             state = listState,
             overscrollEffect = null,
@@ -226,7 +227,7 @@ internal fun SettingsScreen(
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + 20.dp,
             ),
@@ -455,13 +456,14 @@ internal fun SettingsScreen(
             doneLabel = scanStatusCopy.done,
         )
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.settings,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + 8.dp,
+            topInset = topInset + 8.dp,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
     }

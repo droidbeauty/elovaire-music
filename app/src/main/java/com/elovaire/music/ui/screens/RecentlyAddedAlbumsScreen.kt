@@ -1,5 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.R
+import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import androidx.activity.compose.BackHandler
@@ -16,10 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.domain.model.Album
@@ -303,23 +305,14 @@ private fun RecentlyAddedEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val language = LocalAppLanguage.current
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = if (language == AppLanguage.English) "No matches found" else searchCopy(language).noResultsTitle,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = recentAdditionsEmptyMessage(language),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        MediaEmptyState(
+            icon = R.drawable.ic_lucide_search,
+            title = if (language == AppLanguage.English) "No matches found" else searchCopy(language).noResultsTitle,
+            message = recentAdditionsEmptyMessage(language),
         )
     }
 }

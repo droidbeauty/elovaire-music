@@ -7,6 +7,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import elovaire.music.droidbeauty.app.R
@@ -25,22 +26,24 @@ private fun geist(size: Int, line: Int, tracking: Double, weight: FontWeight = F
         fontSize = size.sp,
         lineHeight = line.sp,
         letterSpacing = tracking.sp,
+        lineBreak = if (size >= 18) LineBreak.Heading else LineBreak.Simple,
+        fontFeatureSettings = if (weight == FontWeight.Normal) "pnum" else "tnum",
     )
 
 private val BaseTypography = Typography(
-    displayLarge = geist(30, 36, -0.88, FontWeight.SemiBold),
-    displayMedium = geist(26, 32, -0.72, FontWeight.SemiBold),
-    displaySmall = geist(24, 30, -0.60, FontWeight.SemiBold),
-    headlineLarge = geist(23, 29, -0.54, FontWeight.SemiBold),
-    headlineMedium = geist(22, 28, -0.50, FontWeight.SemiBold),
-    headlineSmall = geist(21, 27, -0.48, FontWeight.SemiBold),
+    displayLarge = geist(36, 42, -1.16, FontWeight.SemiBold),
+    displayMedium = geist(30, 36, -0.90, FontWeight.SemiBold),
+    displaySmall = geist(28, 34, -0.78, FontWeight.SemiBold),
+    headlineLarge = geist(26, 32, -0.65, FontWeight.SemiBold),
+    headlineMedium = geist(24, 30, -0.60, FontWeight.SemiBold),
+    headlineSmall = geist(22, 28, -0.48, FontWeight.SemiBold),
     titleLarge = geist(20, 26, -0.46, FontWeight.SemiBold),
-    titleMedium = geist(17, 23, -0.28, FontWeight.SemiBold),
-    titleSmall = geist(15, 20, -0.18, FontWeight.Medium),
-    bodyLarge = geist(15, 21, -0.12),
+    titleMedium = geist(18, 24, -0.22, FontWeight.SemiBold),
+    titleSmall = geist(16, 22, -0.14, FontWeight.Medium),
+    bodyLarge = geist(16, 23, -0.10),
     bodyMedium = geist(14, 20, -0.08),
     bodySmall = geist(13, 18, 0.0),
-    labelLarge = geist(13, 18, 0.04, FontWeight.Medium),
+    labelLarge = geist(14, 20, 0.0, FontWeight.Medium),
     labelMedium = geist(12, 16, 0.08, FontWeight.Medium),
     labelSmall = geist(11, 15, 0.16, FontWeight.Medium),
 )

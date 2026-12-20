@@ -113,7 +113,7 @@ internal fun bottomNavigationOccupiedHeight(): Dp =
 @Composable
 internal fun blurSurfaceBorderColor(): Color {
     return if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        Color.White.copy(alpha = 0.12f)
+        Color.White.copy(alpha = 0.085f)
     } else {
         InkText.copy(alpha = 0.08f)
     }
@@ -247,7 +247,7 @@ internal fun DynamicBackdropSurface(
                     .hazeBlur(
                         input = HazeInput.Sources(effectiveHazeState),
                         style = HazeBlurStyle {
-                            blurRadius(22.dp)
+                            blurRadius(26.dp)
                             backgroundColor(baseColor)
                             noiseFactor(0f)
                         },

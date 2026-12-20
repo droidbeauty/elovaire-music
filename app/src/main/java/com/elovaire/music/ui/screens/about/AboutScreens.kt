@@ -19,6 +19,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -111,11 +113,13 @@ internal fun ChangelogScreen(
     val release = remember(releases) {
         releases.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases.firstOrNull()
     }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val pageTitle = settingsCopy(LocalAppLanguage.current).changelog
+        val topInset = backTopBarInset(maxWidth, pageTitle)
         LazyColumn(
             state = listState,
             overscrollEffect = null,
@@ -123,7 +127,7 @@ internal fun ChangelogScreen(
                 .fillMaxSize()
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 bottom = navigationBarInsetDp() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
@@ -174,7 +178,8 @@ internal fun ChangelogScreen(
             }
         }
         PinnedBackTopBar(
-            title = settingsCopy(LocalAppLanguage.current).changelog,
+            title = pageTitle,
+            compactTitleLineHeight = true,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -386,11 +391,13 @@ internal fun AboutScreen(
     val language = LocalAppLanguage.current
     val aboutModel = remember(context) { context.loadAboutScreenModel() }
     val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val pageTitle = uiPhrase(language, UiPhrase.About)
+        val topInset = backTopBarInset(maxWidth, pageTitle)
         LazyColumn(
             state = listState,
             overscrollEffect = null,
@@ -400,7 +407,7 @@ internal fun AboutScreen(
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
                 end = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 bottom = bottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
@@ -419,7 +426,8 @@ internal fun AboutScreen(
             }
         }
         PinnedBackTopBar(
-            title = uiPhrase(language, UiPhrase.About),
+            title = pageTitle,
+            compactTitleLineHeight = true,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -963,41 +971,35 @@ private fun AboutResourceEntry(
 ) {
     val context = LocalContext.current
     val link = entry.links.firstOrNull() ?: return
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AboutEntryLogo(
-            logoUri = entry.logoUri,
-            title = entry.title,
-            size = 48.dp,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        val stackLink = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.2f
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = localizedAboutTitle(entry.title, LocalAppLanguage.current),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = entry.links.first().url.removePrefix("https://").removeSuffix("/"),
-                style = MaterialTheme.typography.labelLarge,
-                color = readableSecondaryTextColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            AboutEntryLogo(logoUri = entry.logoUri, title = entry.title, size = 48.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = localizedAboutTitle(entry.title, LocalAppLanguage.current),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = link.url.removePrefix("https://").removeSuffix("/"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = readableSecondaryTextColor(),
+                )
+                if (stackLink) {
+                    AboutResourceLinkButton(link) { context.openAboutLink(link.url) }
+                }
+            }
+            if (!stackLink) {
+                AboutResourceLinkButton(link) { context.openAboutLink(link.url) }
+            }
         }
-        AboutResourceLinkButton(
-            link = link,
-            onClick = { context.openAboutLink(link.url) },
-        )
     }
 }
 

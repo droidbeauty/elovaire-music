@@ -3,7 +3,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,11 +27,12 @@ internal fun PrivacyPolicyScreen(
 ) {
     val copy = remember(appLanguage) { privacyPolicyCopy(appLanguage) }
     val listState = rememberLazyListState()
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.title)
         LazyColumn(
             state = listState,
             overscrollEffect = null,
@@ -41,7 +42,7 @@ internal fun PrivacyPolicyScreen(
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
                 end = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 bottom = bottomPadding + 20.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
@@ -67,13 +68,14 @@ internal fun PrivacyPolicyScreen(
             }
         }
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.title,
             onBack = onBack,
             modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + 8.dp,
+            topInset = topInset + 8.dp,
             bottomInset = bottomPadding,
         )
     }

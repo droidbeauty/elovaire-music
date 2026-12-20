@@ -42,10 +42,10 @@ object MotionEasing {
 }
 
 object MotionScale {
-    const val ChromePressed = 0.965f
-    const val CompactPressed = 0.97f
+    const val ChromePressed = 0.93f
+    const val CompactPressed = 0.95f
     const val MediaPressed = 0.982f
-    const val PrimaryPressed = 0.965f
+    const val PrimaryPressed = 0.95f
     const val SelectionPressed = 0.988f
     const val TogglePressed = 0.965f
     const val DestructivePressed = 0.975f

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.crossfadeCopy
 import elovaire.music.droidbeauty.app.ui.i18n.upscalerCopy
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
@@ -66,6 +68,25 @@ class SettingsSliderLayoutTest {
         rule.runOnIdle {
             assertEquals(5_000L, duration)
             assertEquals(CrossfadeSilencePolicy.MIN_LEVEL_DB, threshold, 0.01f)
+        }
+    }
+
+    @Test
+    fun crossfadeThresholdAndSliderAreReachableInEveryLanguage() {
+        var language by mutableStateOf(AppLanguage.English)
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides language) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
+                    CrossfadeScreen(2_500L, -80f, 0.dp, {}, {}, {})
+                }
+            }
+        }
+        AppLanguage.entries.forEach { selected ->
+            rule.runOnIdle { language = selected }
+            val copy = crossfadeCopy(selected)
+            rule.onNodeWithText(copy.silenceDetection).performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText(copy.silenceDetectionExplanation).performScrollTo().assertIsDisplayed()
+            rule.onNodeWithTag("crossfade_silence_slider").performScrollTo().assertIsDisplayed()
         }
     }
 

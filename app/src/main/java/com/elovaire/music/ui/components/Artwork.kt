@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -162,10 +163,11 @@ internal fun ArtworkImageContent(
             blurRadius = 12.dp,
         )
         val surface = MaterialTheme.colorScheme.surfaceVariant
-        val background = if (artworkBitmap == null && surface.alpha == 1f) {
-            Modifier.background(surface)
-        } else {
-            Modifier.background(Brush.linearGradient(listOf(surface, MaterialTheme.colorScheme.surface)))
+        val background = when {
+            artworkBitmap != null -> Modifier.background(surface)
+            placeholderIconResId == R.drawable.ic_lucide_music ->
+                Modifier.recordSleeve(surface, MaterialTheme.colorScheme.onSurface)
+            else -> Modifier.background(surface)
         }
         Box(modifier = Modifier.fillMaxSize().clip(shape).then(background)) {
             if (artworkBitmap != null) {
@@ -187,6 +189,27 @@ internal fun ArtworkImageContent(
 
             overlay?.invoke(this)
         }
+    }
+}
+
+// A still pressing for missing album covers. At row size the existing glyph alone is clearer.
+private fun Modifier.recordSleeve(surface: Color, ink: Color) = drawWithCache {
+    val diameter = size.minDimension
+    if (diameter < 80.dp.toPx()) return@drawWithCache onDrawBehind { drawRect(surface) }
+    val glint = ink.copy(alpha = 0.13f)
+    val quiet = ink.copy(alpha = 0.018f)
+    val reflection = Brush.sweepGradient(listOf(quiet, glint, quiet, quiet, glint, quiet, quiet))
+    val edge = Stroke(1.dp.toPx().coerceAtMost(diameter / 220f))
+    val groove = ink.copy(alpha = 0.065f)
+    val bands = if (diameter > 180.dp.toPx()) 12 else 6
+    onDrawBehind {
+        drawRect(surface)
+        drawCircle(reflection, diameter * 0.43f)
+        repeat(bands) { i ->
+            drawCircle(groove, diameter * (0.43f - i * 0.22f / bands), style = edge)
+        }
+        drawCircle(surface, diameter * 0.20f)
+        drawCircle(glint, diameter * 0.20f, style = edge)
     }
 }
 

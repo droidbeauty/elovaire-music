@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
+import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -165,6 +166,7 @@ internal fun AlbumOfDayModule(
                     )
                     ArtworkImage(
                         uri = albumArtworkUri,
+                        placeholderIconResId = R.drawable.ic_lucide_audio_waveform,
                         title = localizedAlbumTitle(album.title, language),
                         modifier = Modifier.size(sleeve),
                         cornerRadius = ElovaireRadii.artworkSmall,

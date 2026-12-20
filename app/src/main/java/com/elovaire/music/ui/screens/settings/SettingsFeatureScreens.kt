@@ -6,6 +6,7 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -71,17 +72,18 @@ internal fun AudiobookSettingsScreen(
     val copy = audiobookSettingsCopy(language)
     val extraCopy = audiobookExtraCopy(language)
     val listState = rememberElovaireLazyListState("audiobook_settings")
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.title)
         androidx.compose.foundation.lazy.LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + 20.dp,
             ),
@@ -147,13 +149,14 @@ internal fun AudiobookSettingsScreen(
             }
         }
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+            topInset = topInset + ElovaireSpacing.detailListTopGap,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
     }
@@ -229,17 +232,18 @@ internal fun SmartPlaylistSettingsScreen(
     val language = LocalAppLanguage.current
     val copy = smartPlaylistSettingsCopy(language)
     val listState = rememberElovaireLazyListState("smart_playlist_settings")
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.title)
         androidx.compose.foundation.lazy.LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + 20.dp,
             ),
@@ -274,13 +278,14 @@ internal fun SmartPlaylistSettingsScreen(
             }
         }
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+            topInset = topInset + ElovaireSpacing.detailListTopGap,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
     }

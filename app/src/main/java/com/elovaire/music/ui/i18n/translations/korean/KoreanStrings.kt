@@ -80,11 +80,11 @@ internal object KoreanTranslations {
         noRecentAdditionsTitle = "최근 추가된 항목이 아직 없습니다",
         noRecentAdditionsMessage = "기기의 Music 폴더에 앨범을 추가하면 최신 항목이 여기에 자동으로 표시됩니다",
         recentlyPlayedSongsTitle = "최근 재생",
-        recentlyPlayedSongsEmpty = "곡이 곧 여기에 표시됩니다",
+        recentlyPlayedSongsEmpty = "곡을 재생하면 여기에 감상 기록이 표시됩니다",
         favoriteAlbumsTitle = "자주 듣는 앨범",
         favoriteAlbumsSubtitle = "자주 다시 찾게 되는 음악",
         noFavoriteAlbumsTitle = "아직 연 앨범이 없습니다",
-        noFavoriteAlbumsMessage = "아무 앨범이나 열거나 재생하면 커버와 함께 여기에 표시됩니다",
+        noFavoriteAlbumsMessage = "앨범을 열면 여기에 앨범 커버가 표시됩니다",
     )
     const val home_localizedCountLabel_plural_1 = "곡"
     const val home_localizedCountLabel_plural_10 = "개의 장르"
@@ -163,7 +163,7 @@ internal object KoreanTranslations {
     const val phrase_displayLabel_4 = "필하모니"
     const val phrase_displayLabel_5 = "하스 공간"
     const val phrase_displayLabel_6 = "하모닉 에어"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "정보", UiPhrase.AddToPlaylist to "플레이리스트에 추가", UiPhrase.AddToQueue to "대기열에 추가", UiPhrase.GoToAlbum to "앨범으로 이동", UiPhrase.DeleteFromLibrary to "라이브러리에서 삭제", UiPhrase.DeleteAlbum to "앨범 삭제", UiPhrase.Delete to "삭제", UiPhrase.Rename to "이름 변경", UiPhrase.RemoveFromList to "목록에서 제거", UiPhrase.NewPlaylist to "새 플레이리스트", UiPhrase.Cancel to "취소", UiPhrase.Create to "만들기", UiPhrase.Reset to "재설정", UiPhrase.Dry to "드라이", UiPhrase.Wet to "웻", UiPhrase.Off to "끔", UiPhrase.Reverb to "리버브", UiPhrase.ToneShaping to "톤 밸런스", UiPhrase.Bass to "저음", UiPhrase.Midrange to "중역", UiPhrase.Treble to "고역", UiPhrase.EffectStrength to "효과 강도")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "정보", UiPhrase.AddToPlaylist to "플레이리스트에 추가", UiPhrase.AddToQueue to "대기열에 추가", UiPhrase.GoToAlbum to "앨범으로 이동", UiPhrase.DeleteFromLibrary to "라이브러리에서 삭제", UiPhrase.DeleteAlbum to "앨범 삭제", UiPhrase.Delete to "삭제", UiPhrase.Rename to "이름 변경", UiPhrase.RemoveFromList to "목록에서 제거", UiPhrase.NewPlaylist to "새 플레이리스트", UiPhrase.Cancel to "취소", UiPhrase.Create to "만들기", UiPhrase.Reset to "재설정", UiPhrase.Dry to "약한 리버브", UiPhrase.Wet to "강한 리버브", UiPhrase.Off to "끔", UiPhrase.Reverb to "리버브", UiPhrase.ToneShaping to "톤 밸런스", UiPhrase.Bass to "저음", UiPhrase.Midrange to "중역", UiPhrase.Treble to "고역", UiPhrase.EffectStrength to "효과 강도")
     fun playback_artistTopTracksSubtitle_dynamic_1(tracks: String) = "가장 자주 다시 듣는 $tracks"
     const val playback_builtInSmartPlaylistTitle_1 = "가장 많이 재생한 곡"
     const val playback_builtInSmartPlaylistTitle_2 = "즐겨찾기"
@@ -204,9 +204,9 @@ internal object KoreanTranslations {
             privacyPolicySection("개요", "Elovaire는 GitHub를 통해 배포되는 로컬 음악 플레이어입니다. 계정, 광고 프로필, 분석 기능 또는 클라우드 음악 라이브러리가 필요하지 않습니다."),
             privacyPolicySection("음악 및 미디어 파일", "Elovaire는 사용자가 접근을 허용한 폴더나 문서 안의 오디오 파일, 태그, 앨범 아트와 가사만 읽습니다. 태그와 가사는 사용자가 요청하고 Android가 쓰기를 허용한 경우에만 수정됩니다. 전체 오디오 파일은 업로드되지 않습니다."),
             privacyPolicySection("선택적 온라인 서비스", "온라인 기능이 켜져 있거나 요청한 기능에 필요한 경우 Elovaire는 가사, 아티스트 이미지 또는 오디오북 설명을 가져오기 위해 곡, 아티스트 또는 책의 제한된 메타데이터를 LRCLIB, YouTube Music 또는 Google Books에 보낼 수 있습니다. 이 서비스에는 오디오 파일이 전달되지 않으며 각 서비스의 개인정보 보호정책이 적용됩니다. 이러한 요청을 막으려면 온라인 기능을 끄세요."),
-            privacyPolicySection("앱의 로컬 데이터", "재생목록, 스마트 믹스, 즐겨찾기, 재생 기록과 횟수, 검색 기록, 설정, 라이브러리 색인, 앨범 아트 및 메타데이터 캐시, 업데이트 설정은 기기에 저장됩니다. Android 백업에는 이동 가능한 설정이 포함될 수 있지만 음악 파일, 권한, 캐시 및 작업 로그는 제외됩니다."),
-            privacyPolicySection("네트워크 폴더 및 권한", "Elovaire는 오디오 미디어, 재생 알림, 선택한 폴더의 문서, SMB/WebDAV 소스의 로컬 네트워크, 호환 오디오 장치의 USB 및 GitHub 업데이트 설치 권한을 요청할 수 있습니다. 각 권한은 관련 기능에만 사용됩니다."),
-            privacyPolicySection("네트워크", "선택적 온라인 기능과 GitHub 업데이트를 제외하면 앱에 네트워크 연결이 필요하지 않습니다. Elovaire는 음악 콘텐츠, 재생목록 또는 검색 기록을 자체 서버로 보내지 않습니다."),
+            privacyPolicySection("앱의 로컬 데이터", "재생목록, 스마트 믹스, 즐겨찾기, 재생 기록과 횟수, 검색 기록, 설정, 라이브러리 색인, 앨범 아트 및 메타데이터 캐시, 업데이트 설정은 기기에 저장됩니다. Android는 설정, 재생목록, 즐겨찾기를 백업할 수 있지만 오디오 파일, 검색 기록, 권한, 서버 로그인 정보, 캐시, 로그는 백업하지 않습니다"),
+            privacyPolicySection("네트워크 폴더 및 권한", "Elovaire는 오디오 미디어, 재생 알림, 선택한 폴더의 문서, SMB, WebDAV, SFTP, OpenSubsonic 및 Jellyfin 소스의 로컬 네트워크, 호환 오디오 장치의 USB 및 GitHub 업데이트 설치 권한을 요청할 수 있습니다. 각 권한은 관련 기능에만 사용됩니다"),
+            privacyPolicySection("네트워크", "파일 요청과 로그인 정보는 선택한 서버로만 전송됩니다. Elovaire는 Android Keystore의 키로 저장된 비밀번호를 AES-GCM 방식으로 암호화하며 오디오, 재생목록, 검색 기록, 서버 주소를 메타데이터 서비스나 자체 서버에 보내지 않습니다"),
             privacyPolicySection("GitHub 업데이트", "GitHub만 사용하는 업데이트 기능은 공개 릴리스를 확인하고, 업데이트를 확인하거나 자동 포그라운드 확인 시간이 되면 APK와 체크섬을 다운로드합니다. GitHub에는 IP 주소와 같은 일반적인 요청 정보가 전달됩니다. Elovaire는 Android에 설치를 요청하기 전에 체크섬, 패키지 이름, 버전 및 서명 인증서를 확인합니다."),
             privacyPolicySection("공유, 보관 및 삭제", "Elovaire는 로컬 음악 데이터를 판매하거나 공유하지 않습니다. 앱 데이터를 지우거나, 앱 기능으로 삭제하거나, 앱을 제거할 때까지 로컬 데이터가 유지됩니다. 임시 업데이트 파일은 더 이상 필요하지 않을 때 삭제됩니다. 소스 코드와 릴리스 APK는 github.com/droidbeauty/elovaire-music에 공개되어 있습니다."),
         )
@@ -225,10 +225,10 @@ internal object KoreanTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "가장 자주 다시 듣는 노래"
     const val settingsFeature_smartPlaylistDescription_3 = "즐겨찾기로 표시한 노래"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("스마트 플레이리스트", "스마트 플레이리스트 동작 조정", "사용 가능한 믹스", "재생목록 길이", "각 스마트 믹스에 표시할 곡 수 선택")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "${formattedDuration}초 크로스페이드 · 무음 $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "크로스페이드 ${formattedDuration}초 · 무음 기준 $silence dB"
     const val settingsScreen_languageFlag_1 = "🇰🇷"
     const val settingsScreen_updateActionLabel_1 = "확인"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("크로스페이드 길이", "전환 중 곡이 얼마나 오래 겹칠지 조정합니다", "무음 감지", "곡의 끝을 찾을 때 무시할 무음의 양을 설정합니다")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("크로스페이드 길이", "전환 중 곡이 얼마나 오래 겹칠지 조정합니다", "무음 기준", "곡의 시작과 끝에서 이 수준보다 작은 소리는 무음으로 처리합니다")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("스캔 중", "완료")
     val settings_playlistManagementCopy_1 get() = listOf("가져오기", "모두 내보내기", "플레이리스트가 없습니다", "내보내려면 플레이리스트를 하나 이상 만드세요", "내보내기")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("설정", "모양", "테마", "텍스트 크기", "언어", "사운드", "저음 강화", "공간감", "이퀄라이저", "기타 설정", "라이브러리 스캔", "새 미디어를 찾기 위해 인덱스를 새로 고칩니다", "스캔", "변경 사항")

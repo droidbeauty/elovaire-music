@@ -84,11 +84,11 @@ internal object EstonianTranslations {
         noRecentAdditionsTitle = "Hiljutisi lisamisi veel pole",
         noRecentAdditionsMessage = "Lisage albumid seadme Music kausta ja uusimad ilmuvad siia automaatselt",
         recentlyPlayedSongsTitle = "Hiljuti esitatud",
-        recentlyPlayedSongsEmpty = "Lood ilmuvad siia varsti",
+        recentlyPlayedSongsEmpty = "Kuulamisajaloo alustamiseks esita mõni lugu",
         favoriteAlbumsTitle = "Sinu lemmikalbumid",
         favoriteAlbumsSubtitle = "Muusika, mille juurde tihti tagasi pöördud",
         noFavoriteAlbumsTitle = "Ühtegi albumit pole veel avatud",
-        noFavoriteAlbumsMessage = "Ava või esita mõni album ning see ilmub siia koos esikaanega",
+        noFavoriteAlbumsMessage = "Ava album, et näha siin selle kaanepilti",
     )
     const val home_localizedCountLabel_plural_1 = "lugu"
     const val home_localizedCountLabel_plural_10 = "artisti"
@@ -138,7 +138,7 @@ internal object EstonianTranslations {
     const val phrase_displayLabel_4 = "Filharmoonia"
     const val phrase_displayLabel_5 = "Haas ruum"
     const val phrase_displayLabel_6 = "Harmooniline õhk"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Teave", UiPhrase.AddToPlaylist to "Lisa esitusloendisse", UiPhrase.AddToQueue to "Lisa järjekorda", UiPhrase.GoToAlbum to "Ava album", UiPhrase.DeleteFromLibrary to "Kustuta teegist", UiPhrase.DeleteAlbum to "Kustuta album", UiPhrase.Delete to "Kustuta", UiPhrase.Rename to "Nimeta ümber", UiPhrase.RemoveFromList to "Eemalda loendist", UiPhrase.NewPlaylist to "Uus esitusloend", UiPhrase.Cancel to "Tühista", UiPhrase.Create to "Loo", UiPhrase.Reset to "Lähtesta", UiPhrase.Dry to "Kuiv", UiPhrase.Wet to "Märg", UiPhrase.Off to "Väljas", UiPhrase.Reverb to "Kaja", UiPhrase.ToneShaping to "Tooni kujundus", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Keskvahemik", UiPhrase.Treble to "Kõrged", UiPhrase.EffectStrength to "Efekti tugevus")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Teave", UiPhrase.AddToPlaylist to "Lisa esitusloendisse", UiPhrase.AddToQueue to "Lisa järjekorda", UiPhrase.GoToAlbum to "Ava album", UiPhrase.DeleteFromLibrary to "Kustuta teegist", UiPhrase.DeleteAlbum to "Kustuta album", UiPhrase.Delete to "Kustuta", UiPhrase.Rename to "Nimeta ümber", UiPhrase.RemoveFromList to "Eemalda loendist", UiPhrase.NewPlaylist to "Uus esitusloend", UiPhrase.Cancel to "Tühista", UiPhrase.Create to "Loo", UiPhrase.Reset to "Lähtesta", UiPhrase.Dry to "Vähem kaja", UiPhrase.Wet to "Rohkem kaja", UiPhrase.Off to "Väljas", UiPhrase.Reverb to "Kaja", UiPhrase.ToneShaping to "Kõlatasakaal", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Keskvahemik", UiPhrase.Treble to "Kõrged", UiPhrase.EffectStrength to "Efekti tugevus")
     const val playback_artistTopTracksSubtitle_1 = "mida kuulad kõige sagedamini"
     const val playback_builtInSmartPlaylistTitle_1 = "Enim esitatud"
     const val playback_builtInSmartPlaylistTitle_2 = "Lemmikud"
@@ -176,9 +176,9 @@ internal object EstonianTranslations {
             privacyPolicySection("Ülevaade", "Elovaire on GitHubi kaudu levitatav kohalik muusikamängija. Konto, reklaamiprofiili, analüütika ega pilvemuusika kogu pole vajalik."),
             privacyPolicySection("Muusika- ja meediafailid", "Elovaire loeb helifaile, silte, kaanepilte ja laulutekste ainult kaustadest või dokumentidest, millele annad talle juurdepääsu. Silte ja laulutekste muudetakse alles pärast sinu taotlust ja Androidi kirjutamisloa saamist. Terveid helifaile ei laadita üles."),
             privacyPolicySection("Valikulised võrguteenused", "Kui võrgufunktsioon on sisse lülitatud või vajalik sinu taotletud funktsiooni jaoks, võib Elovaire saata LRCLIB-le, YouTube Musicule või Google Booksile piiratud loo, esitaja või raamatu metaandmeid, et hankida laulutekste, esitaja pilte või audioraamatu kirjeldusi. Need teenused ei saa sinu helifaile; kehtivad nende enda privaatsuspõhimõtted. Nende päringute vältimiseks lülita võrgufunktsioonid välja."),
-            privacyPolicySection("Rakenduse kohalikud andmed", "Esitusloendid, nutikad miksid, lemmikud, esitamise ajalugu ja korrad, otsinguajalugu, seaded, teegi indeks, kaane- ja metaandmete vahemälud ning uuenduste eelistused jäävad seadmesse. Androidi varukoopia võib sisaldada teisaldatavaid seadeid; muusikafailid, load, vahemälud ja toimingulogid on välja jäetud."),
-            privacyPolicySection("Võrgukaustad ja load", "Elovaire võib küsida juurdepääsu helimeediale, taasesituse teavitustele, valitud kaustade dokumentidele, SMB/WebDAV-allikate kohalikule võrgule, ühilduvate heliseadmete USB-le ning GitHubi uuenduste paigaldamise luba. Iga luba kasutatakse ainult vastava funktsiooni jaoks."),
-            privacyPolicySection("Võrk", "Peale valikuliste võrgufunktsioonide ja GitHubi uuenduste ei vaja rakendus võrguühendust. Elovaire ei saada muusikat, esitusloendeid ega otsinguajalugu oma serveritesse."),
+            privacyPolicySection("Rakenduse kohalikud andmed", "Esitusloendid, nutikad miksid, lemmikud, esitamise ajalugu ja korrad, otsinguajalugu, seaded, teegi indeks, kaane- ja metaandmete vahemälud ning uuenduste eelistused jäävad seadmesse. Android võib varundada seaded, esitusloendid ja lemmikud, kuid mitte helifaile, otsinguajalugu, õigusi, serveri sisselogimisandmeid, vahemälu ega logisid"),
+            privacyPolicySection("Võrgukaustad ja load", "Elovaire võib küsida juurdepääsu helimeediale, taasesituse teavitustele, valitud kaustade dokumentidele, SMB-, WebDAV-, SFTP-, OpenSubsonic- ja Jellyfin-allikate kohalikule võrgule, ühilduvate heliseadmete USB-le ning GitHubi uuenduste paigaldamise luba. Iga luba kasutatakse ainult vastava funktsiooni jaoks"),
+            privacyPolicySection("Võrk", "Failipäringud ja sisselogimisandmed saadetakse ainult valitud serverile. Elovaire krüpteerib salvestatud paroolid AES-GCM-i ja Android Keystore’i võtmega ega saada metaandmeteenustele ega oma serveritesse heli, esitusloendeid, otsinguajalugu ega serverite aadresse"),
             privacyPolicySection("GitHubi uuendused", "Ainult GitHubi kasutav uuendaja kontrollib avalikke väljalaskeid ning laadib APK ja kontrollsumma alla, kui kontrollid uuendusi või saabub automaatse esiplaanil kontrollimise aeg. GitHub saab tavalist päringuinfot, näiteks sinu IP-aadressi. Enne Androidile paigaldamistaotluse esitamist kontrollib Elovaire kontrollsummat, paketi nime, versiooni ja allkirjasertifikaati."),
             privacyPolicySection("Jagamine, säilitamine ja kustutamine", "Elovaire ei müü ega jaga sinu kohalikke muusikaandmeid. Kohalikud andmed säilivad, kuni kustutad rakenduse andmed, eemaldad need rakenduse funktsiooniga või desinstallid rakenduse. Ajutised uuendusfailid puhastatakse, kui neid enam vaja pole. Lähtekood ja väljalaske APK-d on aadressil github.com/droidbeauty/elovaire-music."),
         )
@@ -196,10 +196,10 @@ internal object EstonianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Laulud, mida sa kõige sagedamini kuulad"
     const val settingsFeature_smartPlaylistDescription_3 = "Laulud, mille oled lemmikuteks märkinud"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Nutikad esitusloendid", "Kohanda nutikate esitusloendite käitumist", "Saadaolevad miksid", "Esitusloendi pikkus", "Vali, mitu lugu iga nutikas miks võib näidata")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s sujuvat üleminekut · vaikus $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s sujuvat üleminekut · Vaikuse lävi $silence dB"
     const val settingsScreen_languageFlag_1 = "🇪🇪"
     const val settingsScreen_updateActionLabel_1 = "Kontrolli"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Ülemineku pikkus", "Määrab, kui kaua lood ülemineku ajal kattuvad", "Vaikuse tuvastamine", "Määrab, kui palju vaikust loo lõpu leidmisel eiratakse")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Ülemineku pikkus", "Määrab, kui kaua lood ülemineku ajal kattuvad", "Vaikuse lävi", "Loo alguses ja lõpus loetakse sellest tasemest vaiksem heli vaikuseks")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skannimine", "Valmis")
     val settings_playlistManagementCopy_1 get() = listOf("Impordi", "Ekspordi kõik", "Sul pole esitusloendeid", "Ekspordi võimaldamiseks loo vähemalt üks esitusloend", "Ekspordi")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Seaded", "Välimus", "Teema", "Teksti suurus", "Keel", "Heli", "Bassi võimendus", "Ruumilisus", "Ekvalaiser", "Muud seaded", "Skanni teeki", "Värskendab indeksit uue meedia leidmiseks", "Skanni", "Muudatused")

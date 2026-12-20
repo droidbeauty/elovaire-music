@@ -85,11 +85,11 @@ internal object DutchTranslations {
         noRecentAdditionsTitle = "Nog geen recente toevoegingen",
         noRecentAdditionsMessage = "Voeg albums toe aan de Music-map van je apparaat en de nieuwste verschijnen hier automatisch",
         recentlyPlayedSongsTitle = "Recent afgespeeld",
-        recentlyPlayedSongsEmpty = "Nummers verschijnen hier binnenkort",
+        recentlyPlayedSongsEmpty = "Speel een nummer af om je luistergeschiedenis te starten",
         favoriteAlbumsTitle = "Je favoriete albums",
         favoriteAlbumsSubtitle = "Muziek waar je vaak naar terugkeert",
         noFavoriteAlbumsTitle = "Er zijn nog geen albums geopend",
-        noFavoriteAlbumsMessage = "Open of speel een album af en het verschijnt hier met de hoes prominent in beeld",
+        noFavoriteAlbumsMessage = "Open een album om de hoes hier te zien",
     )
     const val home_localizedCountLabel_plural_1 = "nummer"
     const val home_localizedCountLabel_plural_10 = "artiesten"
@@ -139,7 +139,7 @@ internal object DutchTranslations {
     const val phrase_displayLabel_4 = "Filharmonie"
     const val phrase_displayLabel_5 = "Haas-ruimte"
     const val phrase_displayLabel_6 = "Harmonische lucht"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Over", UiPhrase.AddToPlaylist to "Toevoegen aan afspeellijst", UiPhrase.AddToQueue to "Toevoegen aan wachtrij", UiPhrase.GoToAlbum to "Ga naar album", UiPhrase.DeleteFromLibrary to "Verwijderen uit bibliotheek", UiPhrase.DeleteAlbum to "Album verwijderen", UiPhrase.Delete to "Verwijderen", UiPhrase.Rename to "Naam wijzigen", UiPhrase.RemoveFromList to "Uit lijst verwijderen", UiPhrase.NewPlaylist to "Nieuwe afspeellijst", UiPhrase.Cancel to "Annuleren", UiPhrase.Create to "Maken", UiPhrase.Reset to "Resetten", UiPhrase.Dry to "Droog", UiPhrase.Wet to "Nat", UiPhrase.Off to "Uit", UiPhrase.Reverb to "Galm", UiPhrase.ToneShaping to "Toonvorming", UiPhrase.Bass to "Bas", UiPhrase.Midrange to "Midden", UiPhrase.Treble to "Hoge tonen", UiPhrase.EffectStrength to "Effectsterkte")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Over", UiPhrase.AddToPlaylist to "Toevoegen aan afspeellijst", UiPhrase.AddToQueue to "Toevoegen aan wachtrij", UiPhrase.GoToAlbum to "Ga naar album", UiPhrase.DeleteFromLibrary to "Verwijderen uit bibliotheek", UiPhrase.DeleteAlbum to "Album verwijderen", UiPhrase.Delete to "Verwijderen", UiPhrase.Rename to "Naam wijzigen", UiPhrase.RemoveFromList to "Uit lijst verwijderen", UiPhrase.NewPlaylist to "Nieuwe afspeellijst", UiPhrase.Cancel to "Annuleren", UiPhrase.Create to "Maken", UiPhrase.Reset to "Resetten", UiPhrase.Dry to "Minder galm", UiPhrase.Wet to "Meer galm", UiPhrase.Off to "Uit", UiPhrase.Reverb to "Galm", UiPhrase.ToneShaping to "Klankbalans", UiPhrase.Bass to "Bas", UiPhrase.Midrange to "Midden", UiPhrase.Treble to "Hoge tonen", UiPhrase.EffectStrength to "Effectsterkte")
     const val playback_artistTopTracksSubtitle_1 = "waar je het vaakst naar terugkeert"
     const val playback_builtInSmartPlaylistTitle_1 = "Meest afgespeeld"
     const val playback_builtInSmartPlaylistTitle_2 = "Favorieten"
@@ -177,9 +177,9 @@ internal object DutchTranslations {
             privacyPolicySection("Overzicht", "Elovaire is een lokale muziekspeler die via GitHub wordt verspreid. Je hebt geen account, advertentieprofiel, analyse of muziekbibliotheek in de cloud nodig."),
             privacyPolicySection("Muziek- en mediabestanden", "Elovaire leest audio, tags, albumhoezen en songteksten alleen in mappen of documenten waarvoor je toegang geeft. Tags en songteksten worden pas gewijzigd nadat je dat vraagt en Android schrijven toestaat. Volledige audiobestanden worden niet geüpload."),
             privacyPolicySection("Optionele online diensten", "Wanneer je een online functie inschakelt of wanneer die nodig is voor een aangevraagde functie, kan Elovaire beperkte metadata over een nummer, artiest of boek naar LRCLIB, YouTube Music of Google Books sturen voor songteksten, artiestafbeeldingen of beschrijvingen van luisterboeken. Deze diensten ontvangen je audiobestanden niet; hun eigen privacybeleid geldt. Schakel online functies uit om deze verzoeken te voorkomen."),
-            privacyPolicySection("Lokale appgegevens", "Afspeellijsten, slimme mixen, favorieten, afspeelgeschiedenis en afspeelaantallen, zoekgeschiedenis, instellingen, de bibliotheekindex, caches voor hoezen en metadata en updatevoorkeuren blijven op het apparaat. Android-back-up kan overdraagbare instellingen bevatten; muziekbestanden, machtigingen, caches en actielogboeken zijn uitgesloten."),
-            privacyPolicySection("Netwerkmappen en machtigingen", "Elovaire kan toegang vragen tot audiomedia, afspeelmeldingen, documenten voor gekozen mappen, het lokale netwerk voor SMB/WebDAV-bronnen, USB voor compatibele audioapparaten en toestemming om GitHub-updates te installeren. Elke machtiging wordt alleen voor de bijbehorende functie gebruikt."),
-            privacyPolicySection("Netwerk", "Behalve voor optionele online functies en GitHub-updates heeft de app geen netwerkverbinding nodig. Elovaire stuurt geen muziek, afspeellijsten of zoekgeschiedenis naar eigen servers."),
+            privacyPolicySection("Lokale appgegevens", "Afspeellijsten, slimme mixen, favorieten, afspeelgeschiedenis en afspeelaantallen, zoekgeschiedenis, instellingen, de bibliotheekindex, caches voor hoezen en metadata en updatevoorkeuren blijven op het apparaat. Android kan een back-up maken van instellingen, afspeellijsten en favorieten, maar niet van audiobestanden, zoekgeschiedenis, machtigingen, inloggegevens voor servers, cache of logboeken"),
+            privacyPolicySection("Netwerkmappen en machtigingen", "Elovaire kan toegang vragen tot audiomedia, afspeelmeldingen, documenten voor gekozen mappen, het lokale netwerk voor SMB-, WebDAV-, SFTP-, OpenSubsonic- en Jellyfin-bronnen, USB voor compatibele audioapparaten en toestemming om GitHub-updates te installeren. Elke machtiging wordt alleen voor de bijbehorende functie gebruikt"),
+            privacyPolicySection("Netwerk", "Alleen de gekozen server ontvangt bestandsverzoeken en inloggegevens. Elovaire versleutelt opgeslagen wachtwoorden met AES-GCM en een sleutel uit Android Keystore en stuurt geen audio, afspeellijsten, zoekgeschiedenis of serveradressen naar metadatadiensten of eigen servers"),
             privacyPolicySection("GitHub-updates", "De updater gebruikt alleen GitHub om openbare releases te controleren en een APK met controlesom te downloaden wanneer je naar updates zoekt of een automatische controle op de voorgrond moet worden uitgevoerd. GitHub ontvangt normale verzoekinformatie, zoals je IP-adres. Elovaire controleert de controlesom, pakketnaam, versie en handtekeningcertificaat voordat Android wordt gevraagd een update te installeren."),
             privacyPolicySection("Delen, bewaren en verwijderen", "Elovaire verkoopt of deelt je lokale muziekgegevens niet. Lokale gegevens blijven staan totdat je appgegevens wist, ze via een appfunctie verwijdert of de app verwijdert. Tijdelijke updatebestanden worden opgeruimd zodra ze niet meer nodig zijn. De broncode en release-APK's staan op github.com/droidbeauty/elovaire-music."),
         )
@@ -197,10 +197,10 @@ internal object DutchTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "De nummers waar je het vaakst naar luistert"
     const val settingsFeature_smartPlaylistDescription_3 = "Nummers die je als favoriet hebt gemarkeerd"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Slimme afspeellijsten", "Pas het gedrag van slimme afspeellijsten aan", "Beschikbare mixen", "Lengte van afspeellijst", "Kies hoeveel nummers elke slimme mix mag tonen")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · stilte $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · Stiltedrempel $silence dB"
     const val settingsScreen_languageFlag_1 = "🇳🇱"
     const val settingsScreen_updateActionLabel_1 = "Controleren"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Crossfade-duur", "Bepaalt hoelang nummers overlappen tijdens de overgang", "Stilte detecteren", "Bepaalt hoeveel stilte wordt genegeerd bij het vinden van het einde van een nummer")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Crossfade-duur", "Bepaalt hoelang nummers overlappen tijdens de overgang", "Stiltedrempel", "Geluid onder dit niveau aan het begin en einde van een nummer geldt als stilte")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Scannen", "Gereed")
     val settings_playlistManagementCopy_1 get() = listOf("Importeren", "Alles exporteren", "Je hebt geen afspeellijsten", "Maak minstens één afspeellijst om deze te kunnen exporteren", "Exporteren")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Instellingen", "Weergave", "Thema", "Tekstgrootte", "Taal", "Geluid", "Basversterking", "Ruimtelijkheid", "Equalizer", "Andere instellingen", "Bibliotheek scannen", "Vernieuw de index om nieuwe media te vinden", "Scannen", "Wijzigingen")

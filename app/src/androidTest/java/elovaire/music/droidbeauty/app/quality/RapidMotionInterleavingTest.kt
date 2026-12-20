@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.quality
 
 import android.os.SystemClock
 import androidx.activity.compose.setContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.performance.MotionDiagnosticRecorder
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntimeProvider
@@ -52,14 +54,17 @@ class RapidMotionInterleavingTest {
                         onExitFinished = { exitCallbacks.incrementAndGet() },
                     ) {
                         val visibilityTransition = transition
-                        LaunchedEffect(visible.value, reentering.value, visibilityTransition.isRunning) {
-                            if (!visibilityTransition.isRunning) {
+                        val settledVisible = !visibilityTransition.isRunning &&
+                            visibilityTransition.currentState == EnterExitState.Visible &&
+                            visibilityTransition.targetState == EnterExitState.Visible
+                        LaunchedEffect(visible.value, reentering.value, visibilityTransition.isRunning, settledVisible) {
+                            if (settledVisible) {
                                 if (reentering.value && visible.value) {
                                     reenteredVisible.countDown()
                                 } else if (visible.value) {
                                     initialVisible.countDown()
                                 }
-                            } else if (!visible.value) {
+                            } else if (!visible.value && visibilityTransition.isRunning) {
                                 exitStarted.countDown()
                             }
                         }
@@ -77,18 +82,21 @@ class RapidMotionInterleavingTest {
             }
             assertTrue("reversed enter did not settle", reenteredVisible.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
 
-            val deadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(TEST_TIMEOUT_SECONDS)
-            var settledAfterReversal = false
-            while (!settledAfterReversal && SystemClock.elapsedRealtime() < deadline) {
-                val motionEvents = MotionDiagnosticRecorder.eventsSince(motionMarker).second
-                val reversal = motionEvents.lastOrNull { it.surfaceId == "test.motion_reversal" && it.phase == "motion_reversed" }
-                settledAfterReversal = reversal != null && motionEvents.any {
-                    it.sequence > reversal.sequence && it.surfaceId == "test.motion_reversal" &&
-                        it.phase == "motion_settled" && it.visible == true
+            // MotionVisibilityHost only attaches its diagnostic observer in debug builds.
+            if (BuildConfig.DEBUG) {
+                val deadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(TEST_TIMEOUT_SECONDS)
+                var settledAfterReversal = false
+                while (!settledAfterReversal && SystemClock.elapsedRealtime() < deadline) {
+                    val motionEvents = MotionDiagnosticRecorder.eventsSince(motionMarker).second
+                    val reversal = motionEvents.lastOrNull { it.surfaceId == "test.motion_reversal" && it.phase == "motion_reversed" }
+                    settledAfterReversal = reversal != null && motionEvents.any {
+                        it.sequence > reversal.sequence && it.surfaceId == "test.motion_reversal" &&
+                            it.phase == "motion_settled" && it.visible == true
+                    }
+                    if (!settledAfterReversal) Thread.sleep(10L)
                 }
-                if (!settledAfterReversal) Thread.sleep(10L)
+                assertTrue("reversed motion did not settle", settledAfterReversal)
             }
-            assertTrue("reversed motion did not settle", settledAfterReversal)
             assertEquals(0, exitCallbacks.get())
         } finally {
             MotionDiagnosticRecorder.recordInteractionState(null)

@@ -27,10 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -57,7 +53,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import kotlin.math.roundToInt
 
 internal fun formatNetworkPlaybackCacheSize(sizeMiB: Int, language: AppLanguage): String {
@@ -84,7 +79,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val topInset = serverSettingsTopInset(maxWidth, copy.title)
+        val topInset = backTopBarInset(maxWidth, copy.title)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(top = topInset, bottom = navigationInset)
@@ -178,22 +173,4 @@ private fun CacheSizeSlider(label: String, sizeMiB: Int, onSizeChanged: (Int) ->
                 }
             })
     }
-}
-
-@Composable
-private fun serverSettingsTopInset(width: Dp, title: String): Dp {
-    val baseTopInset = topBarOccupiedHeight()
-    val titleStyle = MaterialTheme.typography.headlineMedium.copy(lineHeight = elovaireScaledSp(25f))
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    // The back button, row gaps, and horizontal padding occupy 92 dp.
-    val titleWidth = with(density) { (width - 92.dp).coerceAtLeast(0.dp).roundToPx() }
-    val titleLayout = textMeasurer.measure(
-        text = title,
-        style = titleStyle,
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Ellipsis,
-        constraints = Constraints(maxWidth = titleWidth),
-    )
-    return baseTopInset + with(density) { (titleLayout.size.height.toDp() - 40.dp).coerceAtLeast(0.dp) }
 }

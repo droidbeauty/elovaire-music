@@ -56,7 +56,7 @@ internal fun CrossfadeScreen(
         listState = listState,
         bottomPadding = bottomPadding,
         onBack = onBack,
-    ) {
+    ) { topInset ->
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -64,7 +64,7 @@ internal fun CrossfadeScreen(
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + 20.dp,
             ),
@@ -145,22 +145,25 @@ private fun BoxWithCrossfadeTopBar(
     listState: androidx.compose.foundation.lazy.LazyListState,
     bottomPadding: Dp,
     onBack: () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable (Dp) -> Unit,
 ) {
-    androidx.compose.foundation.layout.Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(androidx.compose.material3.MaterialTheme.colorScheme.background),
     ) {
-        content()
+        val title = settingsCopy(LocalAppLanguage.current).crossfadeTitle
+        val topInset = backTopBarInset(maxWidth, title)
+        content(topInset)
         PinnedBackTopBar(
-            title = settingsCopy(LocalAppLanguage.current).crossfadeTitle,
+            title = title,
+            compactTitleLineHeight = true,
             onBack = onBack,
             modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + 8.dp,
+            topInset = topInset + 8.dp,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
     }

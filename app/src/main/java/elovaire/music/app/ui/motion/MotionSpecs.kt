@@ -102,17 +102,17 @@ class MotionSpecs internal constructor(
 
     fun <T> pressDown(): FiniteAnimationSpec<T> = tween(
         durationMillis = MotionDuration.Micro,
-        easing = MotionEasing.SoftOut,
+        easing = MotionEasing.RefinedDecelerate,
     )
 
     fun <T> chromeRelease(): FiniteAnimationSpec<T> = spring(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 520f,
+        dampingRatio = 0.86f,
+        stiffness = 760f,
     )
 
     fun <T> mediaRelease(): FiniteAnimationSpec<T> = spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 480f,
+        stiffness = 620f,
     )
 }
 

@@ -87,11 +87,11 @@ internal object LithuanianTranslations {
         noRecentAdditionsTitle = "Neseniai pridėtų dar nėra",
         noRecentAdditionsMessage = "Pridėkite albumų į įrenginio Music aplanką, ir naujausi čia pasirodys automatiškai",
         recentlyPlayedSongsTitle = "Neseniai grota",
-        recentlyPlayedSongsEmpty = "Dainos netrukus pasirodys čia",
+        recentlyPlayedSongsEmpty = "Paleiskite dainą, kad pradėtumėte kaupti klausymosi istoriją",
         favoriteAlbumsTitle = "Jūsų mėgstami albumai",
         favoriteAlbumsSubtitle = "Muzika, prie kurios dažnai grįžtate",
         noFavoriteAlbumsTitle = "Dar neatidarytas nė vienas albumas",
-        noFavoriteAlbumsMessage = "Atidarykite arba paleiskite bet kurį albumą, ir jis čia pasirodys su viršeliu priekyje",
+        noFavoriteAlbumsMessage = "Atidarykite albumą, kad čia matytumėte jo viršelį",
     )
     const val home_localizedComplexCountLabel_plural_1 = "daina"
     const val home_localizedComplexCountLabel_plural_10 = "albumas"
@@ -157,7 +157,7 @@ internal object LithuanianTranslations {
     const val phrase_displayLabel_4 = "Filharmonija"
     const val phrase_displayLabel_5 = "Haas erdvė"
     const val phrase_displayLabel_6 = "Harmoningas oras"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Apie", UiPhrase.AddToPlaylist to "Pridėti į grojaraštį", UiPhrase.AddToQueue to "Pridėti į eilę", UiPhrase.GoToAlbum to "Eiti į albumą", UiPhrase.DeleteFromLibrary to "Ištrinti iš bibliotekos", UiPhrase.DeleteAlbum to "Ištrinti albumą", UiPhrase.Delete to "Ištrinti", UiPhrase.Rename to "Pervadinti", UiPhrase.RemoveFromList to "Pašalinti iš sąrašo", UiPhrase.NewPlaylist to "Naujas grojaraštis", UiPhrase.Cancel to "Atšaukti", UiPhrase.Create to "Sukurti", UiPhrase.Reset to "Atstatyti", UiPhrase.Dry to "Sausas", UiPhrase.Wet to "Šlapias", UiPhrase.Off to "Išjungta", UiPhrase.Reverb to "Aidas", UiPhrase.ToneShaping to "Tono formavimas", UiPhrase.Bass to "Bosai", UiPhrase.Midrange to "Viduriai", UiPhrase.Treble to "Aukšti", UiPhrase.EffectStrength to "Efekto stiprumas")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Apie", UiPhrase.AddToPlaylist to "Pridėti į grojaraštį", UiPhrase.AddToQueue to "Pridėti į eilę", UiPhrase.GoToAlbum to "Eiti į albumą", UiPhrase.DeleteFromLibrary to "Ištrinti iš bibliotekos", UiPhrase.DeleteAlbum to "Ištrinti albumą", UiPhrase.Delete to "Ištrinti", UiPhrase.Rename to "Pervadinti", UiPhrase.RemoveFromList to "Pašalinti iš sąrašo", UiPhrase.NewPlaylist to "Naujas grojaraštis", UiPhrase.Cancel to "Atšaukti", UiPhrase.Create to "Sukurti", UiPhrase.Reset to "Atstatyti", UiPhrase.Dry to "Mažiau aidėjimo", UiPhrase.Wet to "Daugiau aidėjimo", UiPhrase.Off to "Išjungta", UiPhrase.Reverb to "Aidas", UiPhrase.ToneShaping to "Tonų balansas", UiPhrase.Bass to "Bosai", UiPhrase.Midrange to "Viduriai", UiPhrase.Treble to "Aukšti", UiPhrase.EffectStrength to "Efekto stiprumas")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, count: Int) = "$tracks, ${if (count % 10 == 1 && count % 100 !in 11..19) "prie kurio" else "prie kurių"} grįžtate dažniausiai"
     const val playback_builtInSmartPlaylistTitle_1 = "Dažniausiai klausomos"
     const val playback_builtInSmartPlaylistTitle_2 = "Mėgstamiausi"
@@ -197,9 +197,9 @@ internal object LithuanianTranslations {
             privacyPolicySection("Apžvalga", "Elovaire yra vietinis muzikos grotuvas, platinamas per GitHub. Paskyra, reklamos profilis, analitika ir debesijos muzikos biblioteka nereikalingi."),
             privacyPolicySection("Muzikos ir medijos failai", "Elovaire skaito garso failus, žymas, viršelius ir dainų žodžius tik aplankuose ar dokumentuose, kuriems suteikiate prieigą. Žymos ir dainų žodžiai keičiami tik jums paprašius ir Android leidus rašyti. Visi garso failai neįkeliami."),
             privacyPolicySection("Pasirenkamos internetinės paslaugos", "Įjungus internetinę funkciją arba kai jos reikia pagal užklausą, Elovaire gali siųsti ribotus dainos, atlikėjo ar knygos metaduomenis į LRCLIB, YouTube Music ar Google Books, kad gautų dainų žodžius, atlikėjų vaizdus ar audioknygų aprašus. Šios paslaugos negauna jūsų garso failų; taikomos jų privatumo taisyklės. Norėdami sustabdyti šias užklausas, išjunkite internetines funkcijas."),
-            privacyPolicySection("Vietiniai programėlės duomenys", "Grojaraščiai, išmanieji miksai, parankiniai, atkūrimo istorija ir skaičiai, paieškos istorija, nustatymai, bibliotekos indeksas, viršelių ir metaduomenų podėliai bei naujinimų nuostatos lieka įrenginyje. Android atsarginėje kopijoje gali būti perkeliami nustatymai; muzikos failai, leidimai, podėliai ir veiksmų žurnalai neįtraukiami."),
-            privacyPolicySection("Tinklo aplankai ir leidimai", "Elovaire gali prašyti prieigos prie garso medijos, atkūrimo pranešimų, pasirinktų aplankų dokumentų, vietinio tinklo SMB/WebDAV šaltiniams, USB suderinamiems garso įrenginiams ir leidimo įdiegti GitHub naujinimus. Kiekvienas leidimas naudojamas tik susijusiai funkcijai."),
-            privacyPolicySection("Tinklas", "Išskyrus pasirenkamas internetines funkcijas ir GitHub naujinimus, programai tinklo ryšio nereikia. Elovaire nesiunčia muzikos turinio, grojaraščių ar paieškos istorijos į savo serverius."),
+            privacyPolicySection("Vietiniai programėlės duomenys", "Grojaraščiai, išmanieji miksai, parankiniai, atkūrimo istorija ir skaičiai, paieškos istorija, nustatymai, bibliotekos indeksas, viršelių ir metaduomenų podėliai bei naujinimų nuostatos lieka įrenginyje. Į „Android“ atsarginę kopiją gali būti įtraukti nustatymai, grojaraščiai ir mėgstami kūriniai, bet ne garso failai, paieškos istorija, leidimai, prisijungimo prie serverių duomenys, podėlis ar žurnalai"),
+            privacyPolicySection("Tinklo aplankai ir leidimai", "Elovaire gali prašyti prieigos prie garso medijos, atkūrimo pranešimų, pasirinktų aplankų dokumentų, vietinio tinklo SMB, WebDAV, SFTP, OpenSubsonic ir Jellyfin šaltiniams, USB suderinamiems garso įrenginiams ir leidimo įdiegti GitHub naujinimus. Kiekvienas leidimas naudojamas tik susijusiai funkcijai"),
+            privacyPolicySection("Tinklas", "Failų užklausas ir prisijungimo duomenis gauna tik pasirinktas serveris. „Elovaire“ šifruoja išsaugotus slaptažodžius naudodama AES-GCM ir „Android Keystore“ raktą ir nesiunčia garso failų, grojaraščių, paieškos istorijos ar serverių adresų metaduomenų paslaugų teikėjams ar į savo serverius"),
             privacyPolicySection("GitHub naujinimai", "Tik GitHub naudojanti naujinimo programa tikrina viešus leidimus ir atsisiunčia APK bei kontrolinę sumą, kai tikrinate naujinimus arba ateina automatinio patikrinimo pirmame plane laikas. GitHub gauna įprastą užklausos informaciją, pavyzdžiui, jūsų IP adresą. Prieš paprašydama Android įdiegti naujinimą, Elovaire patikrina kontrolinę sumą, paketo pavadinimą, versiją ir pasirašymo sertifikatą."),
             privacyPolicySection("Bendrinimas, saugojimas ir trynimas", "Elovaire neparduoda ir nebendrina jūsų vietinių muzikos duomenų. Vietiniai duomenys išlieka, kol išvalote programėlės duomenis, pašalinate juos programėlės funkcija arba pašalinate programėlę. Laikini naujinimų failai išvalomi, kai jų nebereikia. Šaltinio kodas ir leidimų APK skelbiami github.com/droidbeauty/elovaire-music."),
         )
@@ -217,10 +217,10 @@ internal object LithuanianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Dainos, kurių dažniausiai klausaisi"
     const val settingsFeature_smartPlaylistDescription_3 = "Dainos, kurias pažymėjai kaip mėgstamas"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Išmanieji grojaraščiai", "Pritaikyk išmaniųjų grojaraščių veikimą", "Galimi rinkiniai", "Grojaraščio ilgis", "Pasirink, kiek dainų gali rodyti kiekvienas išmanusis rinkinys")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s suliejimo · tyla $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s suliejimo · Tylos slenkstis $silence dB"
     const val settingsScreen_languageFlag_1 = "🇱🇹"
     const val settingsScreen_updateActionLabel_1 = "Tikrinti"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Suliejimo trukmė", "Nustato, kiek laiko dainos persidengia pereinant", "Tylos aptikimas", "Nustato, kiek tylos ignoruoti ieškant dainos pabaigos")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Suliejimo trukmė", "Nustato, kiek laiko dainos persidengia pereinant", "Tylos slenkstis", "Kūrinio pradžioje ir pabaigoje tylesnis nei šis lygis garsas laikomas tyla")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Nuskaitoma", "Baigta")
     val settings_playlistManagementCopy_1 get() = listOf("Importuoti", "Eksportuoti viską", "Neturite grojaraščių", "Sukurkite bent vieną grojaraštį, kad galėtumėte jį eksportuoti", "Eksportuoti")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nustatymai", "Išvaizda", "Tema", "Teksto dydis", "Kalba", "Garsas", "Bosų stiprinimas", "Erdviškumas", "Ekvalaizeris", "Kiti nustatymai", "Skenuoti biblioteką", "Atnaujina indeksą ieškant naujos medijos", "Skenuoti", "Pakeitimai")

@@ -83,11 +83,11 @@ internal object PortugueseTranslations {
         noRecentAdditionsTitle = "Ainda não há adições recentes",
         noRecentAdditionsMessage = "Adicione álbuns à pasta Music do dispositivo e os mais recentes aparecerão aqui automaticamente",
         recentlyPlayedSongsTitle = "Reproduzidas recentemente",
-        recentlyPlayedSongsEmpty = "As músicas aparecerão aqui em breve",
+        recentlyPlayedSongsEmpty = "Reproduza uma música para iniciar o histórico de reprodução",
         favoriteAlbumsTitle = "Os seus álbuns favoritos",
         favoriteAlbumsSubtitle = "Música à qual volta com frequência",
         noFavoriteAlbumsTitle = "Ainda não foi aberto nenhum álbum",
-        noFavoriteAlbumsMessage = "Abra ou reproduza qualquer álbum e ele aparecerá aqui com a capa em destaque",
+        noFavoriteAlbumsMessage = "Abra um álbum para ver a capa aqui",
     )
     const val home_localizedCountLabel_plural_1 = "música"
     const val home_localizedCountLabel_plural_10 = "artistas"
@@ -137,7 +137,7 @@ internal object PortugueseTranslations {
     const val phrase_displayLabel_4 = "Filarmônica"
     const val phrase_displayLabel_5 = "Espaço Haas"
     const val phrase_displayLabel_6 = "Ar harmônico"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Sobre", UiPhrase.AddToPlaylist to "Adicionar à playlist", UiPhrase.AddToQueue to "Adicionar à fila", UiPhrase.GoToAlbum to "Ir para o álbum", UiPhrase.DeleteFromLibrary to "Eliminar da biblioteca", UiPhrase.DeleteAlbum to "Eliminar álbum", UiPhrase.Delete to "Eliminar", UiPhrase.Rename to "Renomear", UiPhrase.RemoveFromList to "Remover da lista", UiPhrase.NewPlaylist to "Nova playlist", UiPhrase.Cancel to "Cancelar", UiPhrase.Create to "Criar", UiPhrase.Reset to "Repor", UiPhrase.Dry to "Seco", UiPhrase.Wet to "Molhado", UiPhrase.Off to "Desligado", UiPhrase.Reverb to "Reverberação", UiPhrase.ToneShaping to "Modelação de tom", UiPhrase.Bass to "Graves", UiPhrase.Midrange to "Médios", UiPhrase.Treble to "Agudos", UiPhrase.EffectStrength to "Força do efeito")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Sobre", UiPhrase.AddToPlaylist to "Adicionar à playlist", UiPhrase.AddToQueue to "Adicionar à fila", UiPhrase.GoToAlbum to "Ir para o álbum", UiPhrase.DeleteFromLibrary to "Eliminar da biblioteca", UiPhrase.DeleteAlbum to "Eliminar álbum", UiPhrase.Delete to "Eliminar", UiPhrase.Rename to "Renomear", UiPhrase.RemoveFromList to "Remover da lista", UiPhrase.NewPlaylist to "Nova playlist", UiPhrase.Cancel to "Cancelar", UiPhrase.Create to "Criar", UiPhrase.Reset to "Repor", UiPhrase.Dry to "Menos reverberação", UiPhrase.Wet to "Mais reverberação", UiPhrase.Off to "Desligado", UiPhrase.Reverb to "Reverberação", UiPhrase.ToneShaping to "Equilíbrio tonal", UiPhrase.Bass to "Graves", UiPhrase.Midrange to "Médios", UiPhrase.Treble to "Agudos", UiPhrase.EffectStrength to "Força do efeito")
     const val playback_artistTopTracksSubtitle_variant_1 = "à qual mais regressa"
     const val playback_artistTopTracksSubtitle_variant_2 = "às quais mais regressa"
     const val playback_builtInSmartPlaylistTitle_1 = "Mais reproduzidas"
@@ -176,9 +176,9 @@ internal object PortugueseTranslations {
             privacyPolicySection("Visão geral", "O Elovaire é um leitor de música local distribuído através do GitHub. Não exige conta, perfil publicitário, análise ou biblioteca de música na nuvem."),
             privacyPolicySection("Ficheiros de música e multimédia", "O Elovaire lê ficheiros de áudio, etiquetas, capas e letras apenas nas pastas ou documentos aos quais concede acesso. As etiquetas e letras só são alteradas depois do seu pedido e de o Android permitir a escrita. Os ficheiros de áudio completos não são carregados."),
             privacyPolicySection("Serviços online opcionais", "Quando uma função online está ativa ou é necessária para uma função pedida, o Elovaire pode enviar metadados limitados de uma música, artista ou livro para o LRCLIB, YouTube Music ou Google Books, para obter letras, imagens de artistas ou descrições de audiolivros. Estes serviços não recebem os seus ficheiros de áudio; aplicam-se as respetivas políticas de privacidade. Desative as funções online para impedir estes pedidos."),
-            privacyPolicySection("Dados locais da aplicação", "Listas de reprodução, misturas inteligentes, favoritos, histórico e contagens de reprodução, histórico de pesquisa, definições, índice da biblioteca, caches de capas e metadados e preferências de atualização ficam no dispositivo. A cópia de segurança do Android pode incluir definições portáteis; ficheiros de música, permissões, caches e registos de operações são excluídos."),
-            privacyPolicySection("Pastas de rede e permissões", "O Elovaire pode pedir acesso a multimédia de áudio, notificações de reprodução, documentos das pastas escolhidas, rede local para fontes SMB/WebDAV, USB para dispositivos de áudio compatíveis e autorização para instalar atualizações do GitHub. Cada permissão é usada apenas pela função relacionada."),
-            privacyPolicySection("Rede", "Além das funções online opcionais e das atualizações do GitHub, a aplicação não precisa de uma ligação de rede. O Elovaire não envia conteúdo musical, listas de reprodução ou histórico de pesquisa para os seus servidores."),
+            privacyPolicySection("Dados locais da aplicação", "Listas de reprodução, misturas inteligentes, favoritos, histórico e contagens de reprodução, histórico de pesquisa, definições, índice da biblioteca, caches de capas e metadados e preferências de atualização ficam no dispositivo. A cópia de segurança do Android pode incluir definições, listas de reprodução e favoritos, mas não inclui ficheiros de áudio, histórico de pesquisa, permissões, credenciais de acesso aos servidores, cache ou registos"),
+            privacyPolicySection("Pastas de rede e permissões", "O Elovaire pode pedir acesso a multimédia de áudio, notificações de reprodução, documentos das pastas escolhidas, rede local para fontes SMB, WebDAV, SFTP, OpenSubsonic e Jellyfin, USB para dispositivos de áudio compatíveis e autorização para instalar atualizações do GitHub. Cada permissão é usada apenas pela função relacionada"),
+            privacyPolicySection("Rede", "Apenas o servidor escolhido recebe os pedidos de ficheiros e as credenciais de acesso. O Elovaire cifra as palavras-passe guardadas com AES-GCM e uma chave do Android Keystore e não envia áudio, listas de reprodução, histórico de pesquisa nem endereços de servidores aos serviços de metadados nem aos seus próprios servidores"),
             privacyPolicySection("Atualizações do GitHub", "O atualizador que usa apenas o GitHub verifica versões públicas e transfere um APK e a respetiva soma de verificação quando procura atualizações ou quando é devida uma verificação automática em primeiro plano. O GitHub recebe informações normais do pedido, como o seu endereço IP. O Elovaire verifica a soma, o nome do pacote, a versão e o certificado de assinatura antes de pedir ao Android para instalar a atualização."),
             privacyPolicySection("Partilha, retenção e eliminação", "O Elovaire não vende nem partilha os seus dados musicais locais. Os dados locais permanecem até limpar os dados da aplicação, os remover através de uma função da aplicação ou desinstalar a aplicação. Os ficheiros temporários de atualização são limpos quando deixam de ser necessários. O código-fonte e os APK publicados estão em github.com/droidbeauty/elovaire-music."),
         )
@@ -198,10 +198,10 @@ internal object PortugueseTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "As músicas que você ouve com mais frequência"
     const val settingsFeature_smartPlaylistDescription_3 = "As músicas que você marcou como favoritas"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Playlists inteligentes", "Ajuste o comportamento das playlists inteligentes", "Mixes disponíveis", "Comprimento da playlist", "Escolha quantas músicas cada mix inteligente pode mostrar")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s de crossfade · silêncio $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s de crossfade · Limiar de silêncio $silence dB"
     const val settingsScreen_languageFlag_1 = "🇵🇹"
     const val settingsScreen_updateActionLabel_1 = "Procurar"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Duração do crossfade", "Define durante quanto tempo as músicas se sobrepõem na transição", "Deteção de silêncio", "Define quanto silêncio ignorar ao encontrar o fim da música")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Duração do crossfade", "Define durante quanto tempo as músicas se sobrepõem na transição", "Limiar de silêncio", "No início e no fim da faixa, o som abaixo deste nível é considerado silêncio")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("A analisar", "Concluído")
     val settings_playlistManagementCopy_1 get() = listOf("Importar", "Exportar tudo", "Não tem playlists", "Crie pelo menos uma playlist para a poder exportar", "Exportar")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Definições", "Aparência", "Tema", "Tamanho do texto", "Idioma", "Som", "Reforço de graves", "Espacialidade", "Equalizador", "Outras definições", "Analisar biblioteca", "Atualiza a indexação para novos ficheiros", "Analisar", "Novidades")

@@ -80,11 +80,11 @@ internal object HungarianTranslations {
         noRecentAdditionsTitle = "Még nincsenek friss hozzáadások",
         noRecentAdditionsMessage = "Adjon albumokat az eszköz Music mappájához, és a legújabbak automatikusan itt jelennek meg",
         recentlyPlayedSongsTitle = "Nemrég lejátszott",
-        recentlyPlayedSongsEmpty = "A dalok hamarosan itt jelennek meg",
+        recentlyPlayedSongsEmpty = "Játsszon le egy dalt a hallgatási előzmények rögzítéséhez",
         favoriteAlbumsTitle = "Kedvenc albumai",
         favoriteAlbumsSubtitle = "Zene, amelyhez gyakran visszatér",
         noFavoriteAlbumsTitle = "Még nem nyitott meg albumot",
-        noFavoriteAlbumsMessage = "Nyisson meg vagy játsszon le egy albumot, és az itt jelenik meg a borítójával középpontban",
+        noFavoriteAlbumsMessage = "Nyisson meg egy albumot, és itt megjelenik a borítója",
     )
     const val home_localizedCountLabel_plural_1 = "dal"
     const val home_localizedCountLabel_plural_10 = "előadó"
@@ -134,7 +134,7 @@ internal object HungarianTranslations {
     const val phrase_displayLabel_4 = "Filharmónia"
     const val phrase_displayLabel_5 = "Haas tér"
     const val phrase_displayLabel_6 = "Harmonikus levegő"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Névjegy", UiPhrase.AddToPlaylist to "Hozzáadás lejátszási listához", UiPhrase.AddToQueue to "Hozzáadás a sorhoz", UiPhrase.GoToAlbum to "Ugrás az albumhoz", UiPhrase.DeleteFromLibrary to "Törlés a könyvtárból", UiPhrase.DeleteAlbum to "Album törlése", UiPhrase.Delete to "Törlés", UiPhrase.Rename to "Átnevezés", UiPhrase.RemoveFromList to "Eltávolítás a listából", UiPhrase.NewPlaylist to "Új lejátszási lista", UiPhrase.Cancel to "Mégse", UiPhrase.Create to "Létrehozás", UiPhrase.Reset to "Visszaállítás", UiPhrase.Dry to "Száraz", UiPhrase.Wet to "Nedves", UiPhrase.Off to "Ki", UiPhrase.Reverb to "Visszhang", UiPhrase.ToneShaping to "Hangformálás", UiPhrase.Bass to "Basszus", UiPhrase.Midrange to "Közép", UiPhrase.Treble to "Magas", UiPhrase.EffectStrength to "Effekt erőssége")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Névjegy", UiPhrase.AddToPlaylist to "Hozzáadás lejátszási listához", UiPhrase.AddToQueue to "Hozzáadás a sorhoz", UiPhrase.GoToAlbum to "Ugrás az albumhoz", UiPhrase.DeleteFromLibrary to "Törlés a könyvtárból", UiPhrase.DeleteAlbum to "Album törlése", UiPhrase.Delete to "Törlés", UiPhrase.Rename to "Átnevezés", UiPhrase.RemoveFromList to "Eltávolítás a listából", UiPhrase.NewPlaylist to "Új lejátszási lista", UiPhrase.Cancel to "Mégse", UiPhrase.Create to "Létrehozás", UiPhrase.Reset to "Visszaállítás", UiPhrase.Dry to "Kevesebb zengetés", UiPhrase.Wet to "Több zengetés", UiPhrase.Off to "Ki", UiPhrase.Reverb to "Zengetés", UiPhrase.ToneShaping to "Hangszínegyensúly", UiPhrase.Bass to "Basszus", UiPhrase.Midrange to "Közép", UiPhrase.Treble to "Magas", UiPhrase.EffectStrength to "Effekt erőssége")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, count: Int) = "$tracks, ${if (count == 1) "amelyhez" else "amelyekhez"} a leggyakrabban tér vissza"
     const val playback_builtInSmartPlaylistTitle_1 = "Legtöbbször lejátszott"
     const val playback_builtInSmartPlaylistTitle_2 = "Kedvencek"
@@ -172,9 +172,9 @@ internal object HungarianTranslations {
             privacyPolicySection("Áttekintés", "Az Elovaire egy GitHubon terjesztett helyi zenelejátszó. Nincs szükség fiókra, hirdetési profilra, elemzésre vagy felhőalapú zenekönyvtárra."),
             privacyPolicySection("Zene- és médiafájlok", "Az Elovaire csak azokban a mappákban vagy dokumentumokban olvas hangfájlokat, címkéket, borítókat és dalszövegeket, amelyekhez hozzáférést adsz. A címkék és dalszövegek módosítása csak a kérésed után, az Android írási engedélyével történik. Teljes hangfájlokat nem töltünk fel."),
             privacyPolicySection("Választható online szolgáltatások", "Ha egy online funkciót bekapcsolsz, vagy az szükséges egy kért funkcióhoz, az Elovaire korlátozott dal-, előadó- vagy könyvmetaadatokat küldhet az LRCLIB, a YouTube Music vagy a Google Books részére dalszövegek, előadói képek vagy hangoskönyv-leírások lekéréséhez. Ezek a szolgáltatások nem kapják meg a hangfájljaidat; a saját adatvédelmi szabályzatuk érvényes. Az ilyen kérések letiltásához kapcsold ki az online funkciókat."),
-            privacyPolicySection("Az alkalmazás helyi adatai", "A lejátszási listák, intelligens mixek, kedvencek, lejátszási előzmények és számlálók, keresési előzmények, beállítások, könyvtárindex, borító- és metaadat-gyorsítótárak, valamint a frissítési beállítások az eszközön maradnak. Az Android-mentés hordozható beállításokat tartalmazhat; a zenei fájlok, engedélyek, gyorsítótárak és műveleti naplók kimaradnak."),
-            privacyPolicySection("Hálózati mappák és engedélyek", "Az Elovaire hozzáférést kérhet a hangmédiához, a lejátszási értesítésekhez, a kiválasztott mappák dokumentumaihoz, az SMB/WebDAV-források helyi hálózatához, a kompatibilis audioeszközök USB-jéhez, valamint a GitHub-frissítések telepítéséhez. Minden engedélyt csak a kapcsolódó funkció használ."),
-            privacyPolicySection("Hálózat", "Az opcionális online funkciókon és a GitHub-frissítéseken kívül az alkalmazásnak nincs szüksége hálózati kapcsolatra. Az Elovaire nem küld zenei tartalmat, lejátszási listát vagy keresési előzményt a saját szervereire."),
+            privacyPolicySection("Az alkalmazás helyi adatai", "A lejátszási listák, intelligens mixek, kedvencek, lejátszási előzmények és számlálók, keresési előzmények, beállítások, könyvtárindex, borító- és metaadat-gyorsítótárak, valamint a frissítési beállítások az eszközön maradnak. Az Android biztonsági mentést készíthet a beállításokról, a lejátszási listákról és a kedvencekről, de a hangfájlokról, keresési előzményekről, engedélyekről, szerverek bejelentkezési adatairól, a gyorsítótárról és a naplókról nem"),
+            privacyPolicySection("Hálózati mappák és engedélyek", "Az Elovaire hozzáférést kérhet a hangmédiához, a lejátszási értesítésekhez, a kiválasztott mappák dokumentumaihoz, az SMB-, WebDAV-, SFTP-, OpenSubsonic- és Jellyfin-források helyi hálózatához, a kompatibilis audioeszközök USB-jéhez, valamint a GitHub-frissítések telepítéséhez. Minden engedélyt csak a kapcsolódó funkció használ"),
+            privacyPolicySection("Hálózat", "Csak a kiválasztott szerver kapja meg a fájlkéréseket és a bejelentkezési adatokat. Az Elovaire a mentett jelszavakat AES-GCM eljárással, az Android Keystore kulcsával titkosítja, és nem küld hanganyagot, lejátszási listákat, keresési előzményeket vagy szervercímeket a metaadat-szolgáltatóknak vagy saját szervereire"),
             privacyPolicySection("GitHub-frissítések", "A kizárólag GitHubot használó frissítő ellenőrzi a nyilvános kiadásokat, és APK-t valamint ellenőrző összeget tölt le, amikor frissítést keresel vagy esedékes az automatikus előtérben végzett ellenőrzés. A GitHub normál kérésadatokat, például az IP-címedet kapja meg. Az Elovaire ellenőrzi az összeget, a csomagnevet, a verziót és az aláíró tanúsítványt, mielőtt az Android telepítését kéri."),
             privacyPolicySection("Megosztás, megőrzés és törlés", "Az Elovaire nem értékesíti és nem osztja meg a helyi zenei adataidat. A helyi adatok addig maradnak meg, amíg nem törlöd az alkalmazás adatait, nem távolítod el őket az alkalmazás egyik funkciójával, vagy nem távolítod el az alkalmazást. Az ideiglenes frissítési fájlokat a szükség megszűnésekor töröljük. A forráskód és a kiadott APK-k a github.com/droidbeauty/elovaire-music oldalon érhetők el."),
         )
@@ -193,10 +193,10 @@ internal object HungarianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "A leggyakrabban hallgatott dalaid"
     const val settingsFeature_smartPlaylistDescription_3 = "A kedvencként megjelölt dalaid"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Intelligens lejátszási listák", "Állítsd be az intelligens listák működését", "Elérhető mixek", "Lejátszási lista hossza", "Válaszd ki, hány dalt jeleníthet meg egy intelligens mix")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration mp átkeverés · csend $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration mp átkeverés · Csendküszöb $silence dB"
     const val settingsScreen_languageFlag_1 = "🇭🇺"
     const val settingsScreen_updateActionLabel_1 = "Ellenőrzés"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Átkeverés hossza", "Meghatározza, mennyi ideig fedik át egymást a dalok az átmenet során", "Csendérzékelés", "Meghatározza, mennyi csendet hagyjon figyelmen kívül a dal végének keresésekor")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Átkeverés hossza", "Meghatározza, mennyi ideig fedik át egymást a dalok az átmenet során", "Csendküszöb", "A szám elején és végén az ennél halkabb hangok csendnek számítanak")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Vizsgálat folyamatban", "Kész")
     val settings_playlistManagementCopy_1 get() = listOf("Importálás", "Összes exportálása", "Nincsenek lejátszási listáid", "Hozz létre legalább egy lejátszási listát, hogy exportálhasd", "Exportálás")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Beállítások", "Megjelenés", "Téma", "Szövegméret", "Nyelv", "Hang", "Basszuskiemelés", "Térhatás", "Hangszínszabályzó", "Egyéb beállítások", "Könyvtár beolvasása", "Frissítsd az indexet az új médiafájlok kereséséhez", "Beolvasás", "Változások")

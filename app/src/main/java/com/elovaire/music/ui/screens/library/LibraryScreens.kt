@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.ui.semantics.Role
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import elovaire.music.droidbeauty.app.ui.components.FrostedArtwork
@@ -11,7 +10,7 @@ import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionTitleRow
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
+import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
 import elovaire.music.droidbeauty.app.ui.i18n.albumAddedMonthLabel
@@ -70,8 +69,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -360,31 +357,11 @@ internal fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_folder_x),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(30.dp),
-                            )
-                            Text(
-                                text = homeCopy.emptyLibraryTitle,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
-                                text = homeCopy.emptyLibraryMessage,
-                                style = secondaryBodyTextStyle(),
-                                color = readableSecondaryTextColor(),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(0.74f),
-                            )
-                        }
+                        MediaEmptyState(
+                            icon = R.drawable.ic_lucide_folder_x,
+                            title = homeCopy.emptyLibraryTitle,
+                            message = homeCopy.emptyLibraryMessage,
+                        )
                     }
                 }
 
@@ -516,7 +493,7 @@ internal fun HomeScreen(
                         }
                     } else if (!isLibraryLoading) {
                         item(key = homeItemKey("home_favorite_albums_empty")) {
-                            EmptyStateCard(
+                            FavoriteAlbumsNotice(
                                 title = homeCopy.noFavoriteAlbumsTitle,
                                 message = homeCopy.noFavoriteAlbumsMessage,
                             )
@@ -715,7 +692,7 @@ private fun RecentAlbumShelf(
     Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
         Row(
             modifier = Modifier.fillMaxWidth().semantics { heading() }
-                .elovaireClickable(role = Role.Button, onClick = onOpenCollection).heightIn(min = 40.dp),
+                .elovaireClickable(role = Role.Button, onClick = onOpenCollection).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -732,11 +709,11 @@ private fun RecentAlbumShelf(
             )
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val count = columns.coerceAtLeast(3)
-            val tileWidth = if (visibleAlbums.size > count) {
-                (maxWidth - gap * (count - 1)) / (count - 0.42f)
+            // Preserve the two-cover phone layout and reveal the next sleeve when scrollable.
+            val tileWidth = if (visibleAlbums.size > columns) {
+                (maxWidth - gap * columns) / (columns + 0.24f)
             } else {
-                (maxWidth - gap * (count - 1)) / count
+                (maxWidth - gap * (columns - 1)) / columns
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 items(visibleAlbums, key = { it.id }) { album ->
@@ -3581,28 +3558,15 @@ internal fun CompactAlbumRow(
 }
 
 @Composable
-private fun EmptyStateCard(
+private fun FavoriteAlbumsNotice(
     title: String,
     message: String,
 ) {
-    Card(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ElovaireRadii.card),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
+        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap),
     ) {
-        Column(
-            modifier = Modifier.padding(ElovaireSpacing.moduleInset),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = readableSecondaryTextColor(),
-            )
-        }
+        Text(title, style = homeModuleTitleStyle(), modifier = Modifier.semantics { heading() })
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
     }
 }

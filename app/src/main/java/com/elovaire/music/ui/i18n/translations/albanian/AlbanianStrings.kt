@@ -48,8 +48,8 @@ internal object AlbanianTranslations {
     val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Mbyll zgjedhjen e gjuhës", "Tekst më i vogël", "Tekst më i madh")
     const val accessibility_showAllSongResultsLabel_1 = "Shfaq të gjitha rezultatet e këngëve"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Përziej listën", "Përziej këngët e artistit")
-    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Pëlqe këngën"
-    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Hiq pëlqimin e këngës"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Shtoje këngën te të preferuarat"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Hiqe këngën nga të preferuarat"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Listë", "Listë kompakte", "Rrjetë", "Rrjetë e dendur")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Redakto etiketat", "Albumi nuk u gjet", "Etiketat e albumit", "Titulli i albumit", "Artisti i albumit", "Viti i publikimit", "Zhanri", "Prek për të zgjedhur një kopertinë të re", "Këngët", "Pista", "Titulli i këngës", "Artisti i këngës", "Numri i pistës", "Numri i diskut")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informacion për artistin", "Diskografia", "Po ngarkohet diskografia…", "Diskografia nuk është e disponueshme", "Data e publikimit")
@@ -82,11 +82,11 @@ internal object AlbanianTranslations {
         noRecentAdditionsTitle = "Ende s’ka shtesa të fundit",
         noRecentAdditionsMessage = "Shtoni albume në dosjen Music të pajisjes dhe më të rejat do të shfaqen këtu automatikisht",
         recentlyPlayedSongsTitle = "Luajtur së fundi",
-        recentlyPlayedSongsEmpty = "Këngët do të shfaqen këtu së shpejti",
+        recentlyPlayedSongsEmpty = "Luani një këngë për të nisur historikun e dëgjimit",
         favoriteAlbumsTitle = "Albumet tuaja të preferuara",
         favoriteAlbumsSubtitle = "Muzikë tek e cila ktheheni shpesh",
         noFavoriteAlbumsTitle = "Ende nuk është hapur asnjë album",
-        noFavoriteAlbumsMessage = "Hapni ose luani cilindo album dhe ai do të shfaqet këtu me kopertinën në qendër",
+        noFavoriteAlbumsMessage = "Hapni një album për të parë këtu kopertinën e tij",
     )
     const val home_localizedCountLabel_plural_1 = "këngë"
     const val home_localizedCountLabel_plural_10 = "artistë"
@@ -142,7 +142,7 @@ internal object AlbanianTranslations {
     }
     const val library_playCountName_1 = "numrit të dëgjimeve"
     const val library_randomOrderLabel_1 = "Rend i rastësishëm"
-    const val library_smartMixesLabel_1 = "Përzierje smart"
+    const val library_smartMixesLabel_1 = "Përzierje inteligjente"
     fun library_sortedByLabel_dynamic_1(field: String) = "Renditur sipas: $field"
     const val library_titleName_1 = "titullit"
     const val library_unknownGenreLabel_1 = "Zhanër i panjohur"
@@ -152,7 +152,7 @@ internal object AlbanianTranslations {
     const val phrase_displayLabel_4 = "Filarmonia"
     const val phrase_displayLabel_5 = "Hapësira Haas"
     const val phrase_displayLabel_6 = "Ajër harmonik"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Rreth", UiPhrase.AddToPlaylist to "Shto në listë", UiPhrase.AddToQueue to "Shto në radhë", UiPhrase.GoToAlbum to "Shko te albumi", UiPhrase.DeleteFromLibrary to "Fshi nga biblioteka", UiPhrase.DeleteAlbum to "Fshi albumin", UiPhrase.Delete to "Fshi", UiPhrase.Rename to "Riemërto", UiPhrase.RemoveFromList to "Hiq nga lista", UiPhrase.NewPlaylist to "Listë e re", UiPhrase.Cancel to "Anulo", UiPhrase.Create to "Krijo", UiPhrase.Reset to "Rivendos", UiPhrase.Dry to "I thatë", UiPhrase.Wet to "I lagësht", UiPhrase.Off to "Fikur", UiPhrase.Reverb to "Reverberim", UiPhrase.ToneShaping to "Formësim toni", UiPhrase.Bass to "Bas", UiPhrase.Midrange to "Mesatare", UiPhrase.Treble to "Të larta", UiPhrase.EffectStrength to "Fuqia e efektit")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Rreth", UiPhrase.AddToPlaylist to "Shto në listë", UiPhrase.AddToQueue to "Shto në radhë", UiPhrase.GoToAlbum to "Shko te albumi", UiPhrase.DeleteFromLibrary to "Fshi nga biblioteka", UiPhrase.DeleteAlbum to "Fshi albumin", UiPhrase.Delete to "Fshi", UiPhrase.Rename to "Riemërto", UiPhrase.RemoveFromList to "Hiq nga lista", UiPhrase.NewPlaylist to "Listë e re", UiPhrase.Cancel to "Anulo", UiPhrase.Create to "Krijo", UiPhrase.Reset to "Rivendos", UiPhrase.Dry to "Më pak reverberim", UiPhrase.Wet to "Më shumë reverberim", UiPhrase.Off to "Fikur", UiPhrase.Reverb to "Reverberim", UiPhrase.ToneShaping to "Ekuilibri tonal", UiPhrase.Bass to "Bas", UiPhrase.Midrange to "Mesatare", UiPhrase.Treble to "Të larta", UiPhrase.EffectStrength to "Fuqia e efektit")
     const val playback_artistTopTracksSubtitle_1 = "që dëgjoni më shpesh"
     const val playback_builtInSmartPlaylistTitle_1 = "Më të luajturat"
     const val playback_builtInSmartPlaylistTitle_2 = "Të preferuarat"
@@ -190,9 +190,9 @@ internal object AlbanianTranslations {
             privacyPolicySection("Përmbledhje", "Elovaire është një luajtës lokal muzike i shpërndarë përmes GitHub. Nuk kërkon llogari, profil reklamash, analitikë ose bibliotekë muzikore në renë kompjuterike."),
             privacyPolicySection("Skedarët muzikorë dhe media", "Elovaire lexon skedarët audio, etiketat, kopertinat dhe tekstet e këngëve vetëm në dosjet ose dokumentet për të cilat i jepni leje. Ndryshimet e etiketave dhe teksteve bëhen vetëm pasi i kërkoni dhe Android lejon shkrimin. Skedarët audio të plotë nuk ngarkohen."),
             privacyPolicySection("Shërbimet opsionale online", "Kur aktivizohet ose nevojitet për një veçori të kërkuar, Elovaire mund t'u dërgojë LRCLIB, YouTube Music ose Google Books metadata të kufizuara për këngën, artistin ose librin audio, për të marrë tekste këngësh, imazhe artistësh ose përshkrime librash audio. Këto shërbime nuk marrin skedarët tuaj audio; zbatohen politikat e tyre të privatësisë. Çaktivizoni veçoritë online për t'i ndaluar këto kërkesa."),
-            privacyPolicySection("Të dhënat lokale të aplikacionit", "Listat e dëgjimit, përzierjet inteligjente, të preferuarat, historiku dhe numërimi i dëgjimit, historiku i kërkimit, cilësimet, indeksi i bibliotekës, memoriet e kopertinave dhe metadatave dhe preferencat e përditësimeve qëndrojnë në pajisje. Rezervimi i Android mund të përfshijë cilësime të transportueshme; skedarët muzikorë, lejet, memoriet dhe regjistrat e veprimeve përjashtohen."),
-            privacyPolicySection("Dosjet në rrjet dhe lejet", "Elovaire mund të kërkojë qasje te mediat audio, njoftime për riprodhimin, qasje te dokumentet për dosjet që zgjidhni, qasje në rrjetin lokal për burimet SMB/WebDAV, qasje USB për pajisjet audio të pajtueshme dhe leje për instalimin e përditësimeve nga GitHub. Çdo leje përdoret vetëm për veçorinë përkatëse."),
-            privacyPolicySection("Rrjeti", "Përveç veçorive opsionale online dhe përditësimeve nga GitHub, aplikacioni nuk ka nevojë për lidhje rrjeti. Elovaire nuk dërgon përmbajtje muzikore, lista dëgjimi ose historik kërkimi te serverët e tij."),
+            privacyPolicySection("Të dhënat lokale të aplikacionit", "Listat e dëgjimit, përzierjet inteligjente, të preferuarat, historiku dhe numërimi i dëgjimit, historiku i kërkimit, cilësimet, indeksi i bibliotekës, memoriet e kopertinave dhe metadatave dhe preferencat e përditësimeve qëndrojnë në pajisje. Android mund të kopjojë cilësimet, listat e dëgjimit dhe të preferuarat, por jo skedarët audio, historikun e kërkimit, lejet, të dhënat e hyrjes në server, memorien e përkohshme ose regjistrat"),
+            privacyPolicySection("Dosjet në rrjet dhe lejet", "Elovaire mund të kërkojë qasje te mediat audio, njoftime për riprodhimin, qasje te dokumentet për dosjet që zgjidhni, qasje në rrjetin lokal për burimet SMB, WebDAV, SFTP, OpenSubsonic dhe Jellyfin, qasje USB për pajisjet audio të pajtueshme dhe leje për instalimin e përditësimeve nga GitHub. Çdo leje përdoret vetëm për veçorinë përkatëse"),
+            privacyPolicySection("Rrjeti", "Vetëm serveri i zgjedhur merr kërkesat për skedarë dhe të dhënat e hyrjes. Elovaire i enkripton fjalëkalimet e ruajtura me AES-GCM dhe një çelës nga Android Keystore dhe nuk u dërgon shërbimeve të metadatave apo serverëve të vet audio, lista dëgjimi, historikun e kërkimit ose adresat e serverëve"),
             privacyPolicySection("Përditësimet nga GitHub", "Përditësuesi kontrollon vetëm publikimet në GitHub dhe shkarkon një APK dhe shumën e tij të kontrollit kur kërkoni një përditësim ose kur vjen koha për një kontroll automatik në plan të parë. GitHub merr informacionin e zakonshëm të kërkesës, si adresa juaj IP. Elovaire verifikon shumën e kontrollit, emrin e paketës, versionin dhe certifikatën e nënshkrimit përpara se t'i kërkojë Android-it të instalojë përditësimin."),
             privacyPolicySection("Ndarja, ruajtja dhe fshirja", "Elovaire nuk shet ose ndan të dhënat tuaja lokale muzikore. Të dhënat lokale qëndrojnë derisa të pastroni të dhënat e aplikacionit, t'i hiqni përmes një veçorie të aplikacionit ose ta çinstaloni atë. Skedarët e përkohshëm të përditësimit pastrohen kur nuk nevojiten më. Kodi burimor dhe APK-të e publikimit gjenden në github.com/droidbeauty/elovaire-music."),
         )
@@ -211,10 +211,10 @@ internal object AlbanianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Këngët që i dëgjon më shpesh"
     const val settingsFeature_smartPlaylistDescription_3 = "Këngët që i ke shënuar si të preferuara"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Lista inteligjente", "Përshtat sjelljen e listave inteligjente", "Përzierjet e disponueshme", "Gjatësia e listës së luajtjes", "Zgjidh sa këngë mund të shfaqë çdo përzierje inteligjente")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s kalim gradual · heshtje $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "Kalim gradual $formattedDuration s · Pragu i heshtjes $silence dB"
     const val settingsScreen_languageFlag_1 = "🇦🇱"
     const val settingsScreen_updateActionLabel_1 = "Kontrollo"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kohëzgjatja e kalimit", "Përcakton sa gjatë mbivendosen këngët gjatë kalimit", "Zbulimi i heshtjes", "Përcakton sa heshtje shpërfillet gjatë gjetjes së fundit të këngës")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kohëzgjatja e kalimit", "Përcakton sa gjatë mbivendosen këngët gjatë kalimit", "Pragu i heshtjes", "Tingujt nën këtë nivel trajtohen si heshtje në fillim dhe në fund të këngës")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Po skanohet", "U krye")
     val settings_playlistManagementCopy_1 get() = listOf("Importo", "Eksporto të gjitha", "Nuk ke lista dëgjimi", "Krijo të paktën një listë dëgjimi që të mund ta eksportosh", "Eksporto")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Cilësimet", "Pamja", "Tema", "Madhësia e tekstit", "Gjuha", "Tingulli", "Përforcim basi", "Hapësirë", "Ekualizuesi", "Cilësime të tjera", "Skano bibliotekën", "Rifreskon indeksimin për media të reja", "Skano", "Ndryshimet")

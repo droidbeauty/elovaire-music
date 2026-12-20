@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import elovaire.music.droidbeauty.app.data.playback.PlaybackProgressConsumer
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsLine
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsPayload
 import elovaire.music.droidbeauty.app.data.lyrics.toLyricsIdentity
@@ -350,18 +351,24 @@ class PlayerBackdropInstrumentedTest {
         val progress = MutableStateFlow(PlaybackProgressState(positionMs = 65_000, displayPositionMs = 65_000,
             durationMs = 180_000, currentMediaId = song.id))
         var seekPosition: Long? = null
-        val playback = Proxy.newProxyInstance(NowPlayingPlayback::class.java.classLoader,
+        val unexpectedPlayback = Proxy.newProxyInstance(NowPlayingPlayback::class.java.classLoader,
             arrayOf(NowPlayingPlayback::class.java)) { proxy, method, args ->
             when (method.name) {
                 "equals" -> proxy === args?.firstOrNull()
                 "hashCode" -> System.identityHashCode(proxy)
                 "toString" -> "Audiobook player fixture"
-                "getProgressState" -> progress
-                "setProgressConsumerActive", "cancelScrub" -> Unit
-                "seekTo" -> { seekPosition = args?.firstOrNull() as Long; Unit }
                 else -> error("Unexpected playback call: ${method.name}")
             }
         } as NowPlayingPlayback
+        // R8 can rename playback methods. Dispatch the expected calls through typed overrides.
+        val playback = object : NowPlayingPlayback by unexpectedPlayback {
+            override val progressState = progress
+            override fun setProgressConsumerActive(consumer: PlaybackProgressConsumer, active: Boolean) = Unit
+            override fun cancelScrub() = Unit
+            override fun seekTo(positionMs: Long) {
+                seekPosition = positionMs
+            }
+        }
         val chapters = object : AudiobookChapterReader {
             override suspend fun chapters(song: Song): List<AudiobookChapter> = listOf(
                 AudiobookChapter("First chapter", 0L, 60_000L),

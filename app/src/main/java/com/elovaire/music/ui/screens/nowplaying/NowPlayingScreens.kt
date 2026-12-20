@@ -1335,7 +1335,7 @@ internal fun NowPlayingScreen(
                                     ExplicitTitleText(
                                         title = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(animatedSong.title, animatedSong.id, language),
                                         isExplicit = animatedSong.isExplicit,
-                                        style = MaterialTheme.typography.headlineMedium,
+                                        style = MaterialTheme.typography.headlineLarge,
                                         color = contentColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Clip,
@@ -3516,7 +3516,10 @@ private fun FavoriteIcon(isFavorite: Boolean, tint: Color, inline: Boolean) {
         targetState = isFavorite,
         transitionSpec = {
             (fadeIn(motionSpecs.fadeIn(MotionDuration.Standard)) +
-                scaleIn(motionSpecs.refinedEnter(MotionDuration.Standard), initialScale = 0.94f)) togetherWith
+                scaleIn(
+                    animationSpec = if (targetState) motionSpecs.chromeRelease() else motionSpecs.refinedEnter(MotionDuration.Standard),
+                    initialScale = if (targetState) 0.78f else 0.94f,
+                )) togetherWith
                 fadeOut(motionSpecs.fadeOut(MotionDuration.Quick))
         },
         label = "favorite_button_icon",

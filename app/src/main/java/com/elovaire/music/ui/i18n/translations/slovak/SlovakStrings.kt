@@ -87,11 +87,11 @@ internal object SlovakTranslations {
         noRecentAdditionsTitle = "Zatiaľ nič nedávno pridané",
         noRecentAdditionsMessage = "Pridajte albumy do priečinka Music v zariadení a najnovšie sa tu zobrazia automaticky",
         recentlyPlayedSongsTitle = "Nedávno prehrávané",
-        recentlyPlayedSongsEmpty = "Skladby sa tu čoskoro zobrazia",
+        recentlyPlayedSongsEmpty = "Prehrajte skladbu a začnite si vytvárať históriu počúvania",
         favoriteAlbumsTitle = "Vaše obľúbené albumy",
         favoriteAlbumsSubtitle = "Hudba, ku ktorej sa často vraciate",
         noFavoriteAlbumsTitle = "Zatiaľ nebol otvorený žiadny album",
-        noFavoriteAlbumsMessage = "Otvorte alebo prehrajte ľubovoľný album a zobrazí sa tu s obalom v popredí",
+        noFavoriteAlbumsMessage = "Otvorte album a jeho obal sa zobrazí tu",
     )
     const val home_localizedComplexCountLabel_plural_1 = "skladba"
     const val home_localizedComplexCountLabel_plural_10 = "interpret"
@@ -175,7 +175,7 @@ internal object SlovakTranslations {
     }
     const val library_playCountName_1 = "počtu prehratí"
     const val library_randomOrderLabel_1 = "Náhodné poradie"
-    const val library_smartMixesLabel_1 = "Smart mixy"
+    const val library_smartMixesLabel_1 = "Inteligentné mixy"
     fun library_sortedByLabel_dynamic_1(field: String) = "Zoradené podľa: $field"
     const val library_titleName_1 = "názvu"
     const val library_unknownGenreLabel_1 = "Neznámy žáner"
@@ -185,7 +185,7 @@ internal object SlovakTranslations {
     const val phrase_displayLabel_4 = "Filharmónia"
     const val phrase_displayLabel_5 = "Haas priestor"
     const val phrase_displayLabel_6 = "Harmonický vzduch"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "O aplikácii", UiPhrase.AddToPlaylist to "Pridať do playlistu", UiPhrase.AddToQueue to "Pridať do frontu", UiPhrase.GoToAlbum to "Prejsť na album", UiPhrase.DeleteFromLibrary to "Odstrániť z knižnice", UiPhrase.DeleteAlbum to "Odstrániť album", UiPhrase.Delete to "Odstrániť", UiPhrase.Rename to "Premenovať", UiPhrase.RemoveFromList to "Odstrániť zo zoznamu", UiPhrase.NewPlaylist to "Nový playlist", UiPhrase.Cancel to "Zrušiť", UiPhrase.Create to "Vytvoriť", UiPhrase.Reset to "Resetovať", UiPhrase.Dry to "Suchý", UiPhrase.Wet to "Mokrý", UiPhrase.Off to "Vypnuté", UiPhrase.Reverb to "Dozvuk", UiPhrase.ToneShaping to "Tónové vyváženie", UiPhrase.Bass to "Basy", UiPhrase.Midrange to "Stredy", UiPhrase.Treble to "Výšky", UiPhrase.EffectStrength to "Sila efektu")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "O aplikácii", UiPhrase.AddToPlaylist to "Pridať do playlistu", UiPhrase.AddToQueue to "Pridať do radu prehrávania", UiPhrase.GoToAlbum to "Prejsť na album", UiPhrase.DeleteFromLibrary to "Odstrániť z knižnice", UiPhrase.DeleteAlbum to "Odstrániť album", UiPhrase.Delete to "Odstrániť", UiPhrase.Rename to "Premenovať", UiPhrase.RemoveFromList to "Odstrániť zo zoznamu", UiPhrase.NewPlaylist to "Nový playlist", UiPhrase.Cancel to "Zrušiť", UiPhrase.Create to "Vytvoriť", UiPhrase.Reset to "Resetovať", UiPhrase.Dry to "Menej dozvuku", UiPhrase.Wet to "Viac dozvuku", UiPhrase.Off to "Vypnuté", UiPhrase.Reverb to "Dozvuk", UiPhrase.ToneShaping to "Tónové vyváženie", UiPhrase.Bass to "Basy", UiPhrase.Midrange to "Stredy", UiPhrase.Treble to "Výšky", UiPhrase.EffectStrength to "Sila efektu")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, count: Int) = "$tracks, ${if (count == 1) "ku ktorej" else "ku ktorým"} sa najčastejšie vraciate"
     const val playback_builtInSmartPlaylistTitle_1 = "Najčastejšie prehrávané"
     const val playback_builtInSmartPlaylistTitle_2 = "Obľúbené"
@@ -200,7 +200,7 @@ internal object SlovakTranslations {
     const val playback_playLabel_1 = "Prehrať"
     const val playback_playingFromPrefix_1 = "Prehráva sa z"
     const val playback_privacyPolicySettingsSubtitle_1 = "Ako Elovaire spracúva súbory, povolenia, sieťové požiadavky a údaje aplikácie"
-    const val playback_queueTitle_1 = "Front"
+    const val playback_queueTitle_1 = "Rad prehrávania"
     val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Časovač spánku", "Vypnuté", "Koniec skladby", "Potvrdiť", "Zavrieť časovač")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Front operácií s používateľskými údajmi je plný"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Operácia s databázou zlyhala"
@@ -223,9 +223,9 @@ internal object SlovakTranslations {
             privacyPolicySection("Prehľad", "Elovaire je lokálny hudobný prehrávač distribuovaný cez GitHub. Nevyžaduje účet, reklamný profil, analytiku ani cloudovú hudobnú knižnicu."),
             privacyPolicySection("Hudobné a mediálne súbory", "Elovaire číta zvukové súbory, značky, obaly a texty piesní iba v priečinkoch alebo dokumentoch, ku ktorým mu povolíte prístup. Značky a texty mení až po vašej požiadavke a po povolení zápisu systémom Android. Celé zvukové súbory sa nenahrávajú."),
             privacyPolicySection("Voliteľné online služby", "Ak sú zapnuté alebo potrebné pre požadovanú funkciu, môže Elovaire poslať obmedzené metadáta skladby, interpreta alebo knihy službám LRCLIB, YouTube Music alebo Google Books, aby získal texty, obrázky interpretov alebo opisy audiokníh. Tieto služby nedostávajú vaše zvukové súbory; platia ich vlastné zásady ochrany súkromia. Vypnutím online funkcií zabránite týmto požiadavkám."),
-            privacyPolicySection("Lokálne údaje aplikácie", "Playlisty, inteligentné mixy, obľúbené položky, história a počty prehrávaní, história vyhľadávania, nastavenia, index knižnice, vyrovnávacie pamäte obalov a metadát a predvoľby aktualizácií zostávajú v zariadení. Záloha Androidu môže obsahovať prenosné nastavenia; hudobné súbory, povolenia, vyrovnávacie pamäte a denníky operácií sú vylúčené."),
-            privacyPolicySection("Sieťové priečinky a povolenia", "Elovaire môže požiadať o prístup k zvukovým médiám a dokumentom vo vybraných priečinkoch, k miestnej sieti pre zdroje SMB/WebDAV a k USB pre kompatibilné zvukové zariadenia, ako aj o povolenie zobrazovať upozornenia na prehrávanie a inštalovať aktualizácie z GitHubu. Každé povolenie sa používa iba pre súvisiacu funkciu."),
-            privacyPolicySection("Sieť", "Okrem voliteľných online funkcií a aktualizácií z GitHubu aplikácia nepotrebuje sieťové pripojenie. Elovaire neposiela hudobný obsah, playlisty ani históriu vyhľadávania na svoje servery."),
+            privacyPolicySection("Lokálne údaje aplikácie", "Playlisty, inteligentné mixy, obľúbené položky, história a počty prehrávaní, história vyhľadávania, nastavenia, index knižnice, vyrovnávacie pamäte obalov a metadát a predvoľby aktualizácií zostávajú v zariadení. Android môže zálohovať nastavenia, playlisty a obľúbené skladby, ale nie zvukové súbory, históriu vyhľadávania, povolenia, prihlasovacie údaje k serverom, vyrovnávaciu pamäť ani denníky"),
+            privacyPolicySection("Sieťové priečinky a povolenia", "Elovaire môže požiadať o prístup k zvukovým médiám a dokumentom vo vybraných priečinkoch, k miestnej sieti pre zdroje SMB, WebDAV, SFTP, OpenSubsonic a Jellyfin a k USB pre kompatibilné zvukové zariadenia, ako aj o povolenie zobrazovať upozornenia na prehrávanie a inštalovať aktualizácie z GitHubu. Každé povolenie sa používa iba pre súvisiacu funkciu"),
+            privacyPolicySection("Sieť", "Požiadavky na súbory a prihlasovacie údaje dostáva iba vybraný server. Elovaire šifruje uložené heslá pomocou AES-GCM a kľúča z Android Keystore a službám na získavanie metadát ani na vlastné servery neposiela zvukové súbory, playlisty, históriu vyhľadávania ani adresy serverov"),
             privacyPolicySection("Aktualizácie z GitHubu", "Aktualizátor využívajúci iba GitHub kontroluje verejné vydania a stiahne APK s kontrolným súčtom, keď kontrolujete aktualizácie alebo nastane automatická kontrola v popredí. GitHub dostane bežné informácie o požiadavke, napríklad vašu IP adresu. Elovaire pred požiadaním Androidu o inštaláciu overí kontrolný súčet, názov balíka, verziu a podpisový certifikát."),
             privacyPolicySection("Zdieľanie, uchovávanie a mazanie", "Elovaire nepredáva ani nezdieľa vaše lokálne hudobné údaje. Lokálne údaje zostanú, kým nevymažete údaje aplikácie, neodstránite ich funkciou v aplikácii alebo aplikáciu neodinštalujete. Dočasné súbory aktualizácií sa vyčistia, keď už nie sú potrebné. Zdrojový kód a vydané APK sú zverejnené na github.com/droidbeauty/elovaire-music."),
         )
@@ -243,10 +243,10 @@ internal object SlovakTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Skladby, ktoré počúvaš najčastejšie"
     const val settingsFeature_smartPlaylistDescription_3 = "Skladby, ktoré si označil ako obľúbené"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Inteligentné playlisty", "Upravte správanie inteligentných playlistov", "Dostupné mixy", "Dĺžka playlistu", "Vyberte, koľko skladieb môže každý inteligentný mix zobraziť")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s prelínania · ticho $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s prelínania · Prah ticha $silence dB"
     const val settingsScreen_languageFlag_1 = "🇸🇰"
     const val settingsScreen_updateActionLabel_1 = "Skontrolovať"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Dĺžka prelínania", "Určuje, ako dlho sa skladby pri prechode prekrývajú", "Detekcia ticha", "Určuje, koľko ticha sa ignoruje pri hľadaní konca skladby")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Dĺžka prelínania", "Určuje, ako dlho sa skladby pri prechode prekrývajú", "Prah ticha", "Zvuk pod touto úrovňou sa na začiatku a konci skladby považuje za ticho")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenovanie", "Hotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Importovať", "Exportovať všetko", "Nemáte žiadne playlisty", "Vytvorte aspoň jeden playlist, aby ste ho mohli exportovať", "Exportovať")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nastavenia", "Vzhľad", "Téma", "Veľkosť textu", "Jazyk", "Zvuk", "Zosilnenie basov", "Priestorovosť", "Ekvalizér", "Ďalšie nastavenia", "Skenovať knižnicu", "Obnov index a vyhľadaj nové médiá", "Skenovať", "Zmeny")

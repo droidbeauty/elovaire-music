@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,9 +7,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Text
-import androidx.compose.animation.animateColor
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,12 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
@@ -72,7 +69,7 @@ internal fun BottomNavigationBar(
             .height(ElovaireSpacing.bottomNavigationBodyHeight + navigationInset),
     ) {
         val measurer = rememberTextMeasurer()
-        val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+        val labelStyle = MaterialTheme.typography.labelMedium
         val available = with(LocalDensity.current) { (maxWidth - 16.dp).toPx() / destinations.size.coerceAtLeast(1) - 8.dp.toPx() }
         val labelsFit = LocalDensity.current.fontScale <= 1.25f && remember(measurer, labelStyle, copy, available) {
             listOf(copy.home, copy.library, copy.playlists, copy.search).all {
@@ -154,30 +151,15 @@ internal fun BottomNavigationItemButton(
 ) {
     val motionSpecs = rememberMotionSpecs()
     val interactionSource = rememberElovaireInteractionSource()
-    val selectionTransition = updateTransition(
-        targetState = selected,
-        label = "BottomNavItemSelection",
-    )
-    val iconTint by selectionTransition.animateColor(
-        transitionSpec = { motionSpecs.tween(durationMillis = MotionDuration.Fast) },
-        label = "BottomNavItemIconTint",
-    ) { isSelected ->
-        if (isSelected) {
-            baseTint
+    val selectionProgress = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = if (suppressEnterAnimation) {
+            motionSpecs.tween(durationMillis = 0)
         } else {
-            baseTint.copy(alpha = 0.62f)
-        }
-    }
-    val selectionProgress = selectionTransition.animateFloat(
-        transitionSpec = {
-            if (suppressEnterAnimation) {
-                motionSpecs.tween(durationMillis = 0)
-            } else {
-                motionSpecs.refinedEnter<Float>(MotionDuration.Medium)
-            }
+            motionSpecs.refinedEnter(MotionDuration.Standard)
         },
         label = "BottomNavItemSelectionProgress",
-    ) { isSelected -> if (isSelected) 1f else 0f }
+    )
 
     Box(
         modifier = modifier
@@ -198,28 +180,35 @@ internal fun BottomNavigationItemButton(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.clearAndSetSemantics {
-                this.contentDescription = contentDescription
-                this.testTag = testTag
-                testTagsAsResourceId = true
-            },
+            modifier = Modifier
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                    alpha = 0.68f + 0.32f * selectionProgress.value
+                }
+                .clearAndSetSemantics {
+                    this.contentDescription = contentDescription
+                    this.testTag = testTag
+                    testTagsAsResourceId = true
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Icon(
                 painter = painterResource(id = iconResId),
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp).graphicsLayer {
-                    translationY = -selectionProgress.value * 1.dp.toPx()
+                tint = baseTint,
+                modifier = Modifier.size(22.dp).graphicsLayer {
+                    val progress = selectionProgress.value
+                    scaleX = 0.92f + 0.08f * progress
+                    scaleY = scaleX
+                    translationY = -progress * 1.5.dp.toPx()
                 },
             )
             if (showLabel) {
                 Text(
                     text = contentDescription,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = iconTint,
+                    color = baseTint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -23,7 +23,7 @@ object ElovaireSpacing {
     val miniPlayerReservedHeight: Dp = 86.dp
 
     // Visible height of the bottom navigation dock itself.
-    val bottomNavigationBodyHeight: Dp = 56.dp
+    val bottomNavigationBodyHeight: Dp = 60.dp
 
     // Shared extra scroll room below the last list item.
     val scrollTailPadding: Dp = 20.dp
@@ -45,7 +45,7 @@ object ElovaireSpacing {
     val mediaRowArtwork: Dp = 44.dp
 
     // Standard gap between major stacked sections/modules.
-    val sectionVerticalGap: Dp = 24.dp
+    val sectionVerticalGap: Dp = 28.dp
 
     // Shared gap between a media title and its secondary text.
     val mediaTextStackGap: Dp = 4.dp

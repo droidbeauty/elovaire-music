@@ -6,7 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 
 @Composable
 internal fun ElovaireWordmark(modifier: Modifier = Modifier, compact: Boolean = false) {
@@ -14,10 +14,9 @@ internal fun ElovaireWordmark(modifier: Modifier = Modifier, compact: Boolean = 
         text = "ELOVAIRE",
         modifier = modifier,
         maxLines = 1,
-        style = MaterialTheme.typography.titleLarge.copy(
+        style = (if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = if (compact) 3.2.sp else 6.sp,
-            lineHeight = 28.sp,
+            letterSpacing = if (compact) 0.21.em else 0.30.em,
         ),
         color = MaterialTheme.colorScheme.onBackground,
         textAlign = if (compact) TextAlign.Start else TextAlign.Center,

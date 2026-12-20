@@ -11,6 +11,7 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,11 +57,12 @@ internal fun NowPlayingBarStyleScreen(
 ) {
     val listState = rememberLazyListState()
     val copy = nowPlayingBarStyleCopy(LocalAppLanguage.current)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val topInset = backTopBarInset(maxWidth, copy.title)
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -68,7 +70,7 @@ internal fun NowPlayingBarStyleScreen(
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(
                 start = ElovaireSpacing.screenHorizontalPadding,
-                top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                top = topInset + ElovaireSpacing.detailListTopGap,
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + 20.dp,
             ),
@@ -94,13 +96,14 @@ internal fun NowPlayingBarStyleScreen(
             }
         }
         PinnedBackTopBar(
+            compactTitleLineHeight = true,
             title = copy.title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FastScrollbar(
             state = listState,
-            topInset = topBarOccupiedHeight() + 8.dp,
+            topInset = topInset + 8.dp,
             bottomInset = bottomPadding + buttonNavigationScrollBoost(),
         )
     }

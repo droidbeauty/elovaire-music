@@ -87,11 +87,11 @@ internal object LatvianTranslations {
         noRecentAdditionsTitle = "Vēl nav nesenu papildinājumu",
         noRecentAdditionsMessage = "Pievienojiet albumus ierīces Music mapei, un jaunākie šeit parādīsies automātiski",
         recentlyPlayedSongsTitle = "Nesen atskaņots",
-        recentlyPlayedSongsEmpty = "Dziesmas drīz parādīsies šeit",
+        recentlyPlayedSongsEmpty = "Atskaņojiet dziesmu, lai sāktu veidot klausīšanās vēsturi",
         favoriteAlbumsTitle = "Jūsu iecienītie albumi",
         favoriteAlbumsSubtitle = "Mūzika, pie kuras bieži atgriežaties",
         noFavoriteAlbumsTitle = "Vēl nav atvērts neviens albums",
-        noFavoriteAlbumsMessage = "Atveriet vai atskaņojiet jebkuru albumu, un tas šeit parādīsies ar vāciņu priekšplānā",
+        noFavoriteAlbumsMessage = "Atveriet albumu, lai šeit redzētu tā vāku",
     )
     const val home_localizedComplexCountLabel_plural_1 = "dziesma"
     const val home_localizedComplexCountLabel_plural_10 = "albums"
@@ -157,7 +157,7 @@ internal object LatvianTranslations {
     const val phrase_displayLabel_4 = "Filharmonija"
     const val phrase_displayLabel_5 = "Haas telpa"
     const val phrase_displayLabel_6 = "Harmonisks gaiss"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Par", UiPhrase.AddToPlaylist to "Pievienot atskaņošanas sarakstam", UiPhrase.AddToQueue to "Pievienot rindai", UiPhrase.GoToAlbum to "Atvērt albumu", UiPhrase.DeleteFromLibrary to "Dzēst no bibliotēkas", UiPhrase.DeleteAlbum to "Dzēst albumu", UiPhrase.Delete to "Dzēst", UiPhrase.Rename to "Pārdēvēt", UiPhrase.RemoveFromList to "Noņemt no saraksta", UiPhrase.NewPlaylist to "Jauns saraksts", UiPhrase.Cancel to "Atcelt", UiPhrase.Create to "Izveidot", UiPhrase.Reset to "Atiestatīt", UiPhrase.Dry to "Sauss", UiPhrase.Wet to "Mitrs", UiPhrase.Off to "Izslēgts", UiPhrase.Reverb to "Atbalss", UiPhrase.ToneShaping to "Toņa veidošana", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Vidējās", UiPhrase.Treble to "Augšas", UiPhrase.EffectStrength to "Efekta stiprums")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Par", UiPhrase.AddToPlaylist to "Pievienot atskaņošanas sarakstam", UiPhrase.AddToQueue to "Pievienot rindai", UiPhrase.GoToAlbum to "Atvērt albumu", UiPhrase.DeleteFromLibrary to "Dzēst no bibliotēkas", UiPhrase.DeleteAlbum to "Dzēst albumu", UiPhrase.Delete to "Dzēst", UiPhrase.Rename to "Pārdēvēt", UiPhrase.RemoveFromList to "Noņemt no saraksta", UiPhrase.NewPlaylist to "Jauns saraksts", UiPhrase.Cancel to "Atcelt", UiPhrase.Create to "Izveidot", UiPhrase.Reset to "Atiestatīt", UiPhrase.Dry to "Mazāk atbalss", UiPhrase.Wet to "Vairāk atbalss", UiPhrase.Off to "Izslēgts", UiPhrase.Reverb to "Atbalss", UiPhrase.ToneShaping to "Toņu līdzsvars", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Vidējās", UiPhrase.Treble to "Augšas", UiPhrase.EffectStrength to "Efekta stiprums")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, slavicSingular: Boolean) = "$tracks, ${if (slavicSingular) "pie kura" else "pie kuriem"} atgriežaties visbiežāk"
     const val playback_builtInSmartPlaylistTitle_1 = "Visbiežāk atskaņotās"
     const val playback_builtInSmartPlaylistTitle_2 = "Izlase"
@@ -195,9 +195,9 @@ internal object LatvianTranslations {
             privacyPolicySection("Pārskats", "Elovaire ir vietējais mūzikas atskaņotājs, ko izplata, izmantojot GitHub. Konts, reklāmu profils, analītika vai mākoņa mūzikas bibliotēka nav nepieciešama."),
             privacyPolicySection("Mūzikas un multivides faili", "Elovaire lasa audio failus, tagus, vākus un dziesmu tekstus tikai mapēs vai dokumentos, kuriem tu piešķir piekļuvi. Tagus un dziesmu tekstus maina tikai pēc tava pieprasījuma un tad, ja Android atļauj rakstīšanu. Pilni audio faili netiek augšupielādēti."),
             privacyPolicySection("Neobligātie tiešsaistes pakalpojumi", "Kad tiešsaistes funkcija ir ieslēgta vai vajadzīga pieprasītai funkcijai, Elovaire var nosūtīt ierobežotus dziesmas, izpildītāja vai grāmatas metadatus LRCLIB, YouTube Music vai Google Books, lai iegūtu dziesmu tekstus, izpildītāju attēlus vai audiogrāmatu aprakstus. Šie pakalpojumi nesaņem tavus audio failus; tiek piemērotas to privātuma politikas. Lai nepieļautu šos pieprasījumus, izslēdz tiešsaistes funkcijas."),
-            privacyPolicySection("Lietotnes vietējie dati", "Atskaņošanas saraksti, viedie miksi, izlase, atskaņošanas vēsture un skaitītāji, meklēšanas vēsture, iestatījumi, bibliotēkas indekss, vāku un metadatu kešatmiņas un atjauninājumu preferences paliek ierīcē. Android dublējumā var būt pārnēsājami iestatījumi; mūzikas faili, atļaujas, kešatmiņas un darbību žurnāli ir izslēgti."),
-            privacyPolicySection("Tīkla mapes un atļaujas", "Elovaire var pieprasīt piekļuvi audio multividei, atskaņošanas paziņojumiem, izvēlēto mapju dokumentiem, vietējam tīklam SMB/WebDAV avotiem, USB saderīgām audio ierīcēm un atļauju instalēt GitHub atjauninājumus. Katra atļauja tiek izmantota tikai saistītajai funkcijai."),
-            privacyPolicySection("Tīkls", "Izņemot neobligātās tiešsaistes funkcijas un GitHub atjauninājumus, lietotnei nav vajadzīgs tīkla savienojums. Elovaire nesūta mūzikas saturu, atskaņošanas sarakstus vai meklēšanas vēsturi saviem serveriem."),
+            privacyPolicySection("Lietotnes vietējie dati", "Atskaņošanas saraksti, viedie miksi, izlase, atskaņošanas vēsture un skaitītāji, meklēšanas vēsture, iestatījumi, bibliotēkas indekss, vāku un metadatu kešatmiņas un atjauninājumu iestatījumi paliek ierīcē. Android var dublēt iestatījumus, atskaņošanas sarakstus un izlasi, bet ne audiofailus, meklēšanas vēsturi, atļaujas, serveru piekļuves datus, kešatmiņu vai žurnālus"),
+            privacyPolicySection("Tīkla mapes un atļaujas", "Elovaire var pieprasīt piekļuvi audio multividei, atskaņošanas paziņojumiem, izvēlēto mapju dokumentiem, vietējam tīklam SMB, WebDAV, SFTP, OpenSubsonic un Jellyfin avotiem, USB saderīgām audio ierīcēm un atļauju instalēt GitHub atjauninājumus. Katra atļauja tiek izmantota tikai saistītajai funkcijai"),
+            privacyPolicySection("Tīkls", "Failu pieprasījumus un piekļuves datus saņem tikai izvēlētais serveris. Elovaire šifrē saglabātās paroles ar AES-GCM un Android Keystore atslēgu un nesūta metadatu pakalpojumiem vai saviem serveriem audiofailus, atskaņošanas sarakstus, meklēšanas vēsturi vai serveru adreses"),
             privacyPolicySection("GitHub atjauninājumi", "Atjauninātājs, kas izmanto tikai GitHub, pārbauda publiskos laidienus un lejupielādē APK un kontrolsummu, kad meklē atjauninājumu vai pienāk automātiskās pārbaudes laiks priekšplānā. GitHub saņem parastu pieprasījuma informāciju, piemēram, tavu IP adresi. Pirms lūguma Android instalēt atjauninājumu Elovaire pārbauda kontrolsummu, pakotnes nosaukumu, versiju un paraksta sertifikātu."),
             privacyPolicySection("Kopīgošana, glabāšana un dzēšana", "Elovaire nepārdod un nekopīgo tavus vietējos mūzikas datus. Vietējie dati paliek, līdz notīri lietotnes datus, noņem tos, izmantojot lietotnes funkciju, vai atinstalē lietotni. Pagaidu atjauninājumu faili tiek iztīrīti, kad vairs nav vajadzīgi. Avota kods un laidienu APK ir publicēti vietnē github.com/droidbeauty/elovaire-music."),
         )
@@ -215,10 +215,10 @@ internal object LatvianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Dziesmas, kuras tu klausies visbiežāk"
     const val settingsFeature_smartPlaylistDescription_3 = "Dziesmas, kuras atzīmēji kā iecienītās"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Viedie atskaņošanas saraksti", "Pielāgo viedo sarakstu darbību", "Pieejamie miksi", "Atskaņošanas saraksta garums", "Izvēlies, cik dziesmu katrs viedais mikss var rādīt")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s sapludināšanas · klusums $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "Sapludināšana $formattedDuration s · Klusuma slieksnis $silence dB"
     const val settingsScreen_languageFlag_1 = "🇱🇻"
     const val settingsScreen_updateActionLabel_1 = "Pārbaudīt"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Sapludināšanas ilgums", "Nosaka, cik ilgi dziesmas pārklājas pārejas laikā", "Klusuma noteikšana", "Nosaka, cik daudz klusuma ignorēt, meklējot dziesmas beigas")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Sapludināšanas ilgums", "Nosaka, cik ilgi dziesmas pārklājas pārejas laikā", "Klusuma slieksnis", "Dziesmas sākumā un beigās skaņu zem šī līmeņa uzskata par klusumu")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenēšana", "Pabeigts")
     val settings_playlistManagementCopy_1 get() = listOf("Importēt", "Eksportēt visu", "Jums nav atskaņošanas sarakstu", "Izveidojiet vismaz vienu atskaņošanas sarakstu, lai to varētu eksportēt", "Eksportēt")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Iestatījumi", "Izskats", "Tēma", "Teksta izmērs", "Valoda", "Skaņa", "Basa pastiprinājums", "Telpiskums", "Ekvalaizers", "Citi iestatījumi", "Skenēt bibliotēku", "Atjauno indeksu jauniem multivides failiem", "Skenēt", "Izmaiņas")

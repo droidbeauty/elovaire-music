@@ -7,6 +7,16 @@ import org.junit.Test
 
 class PrivacyPolicyCopyTest {
     @Test
+    fun serverDisclosuresCoverSupportedSourcesAndPasswordStorageInEveryLanguage() {
+        AppLanguage.entries.forEach { language ->
+            val sections = privacyPolicyCopy(language).sections
+            val network = sections[4].body + " " + sections[5].body
+            listOf("SMB", "WebDAV", "SFTP", "OpenSubsonic", "Jellyfin", "Android Keystore", "AES-GCM")
+                .forEach { term -> assertTrue("$language is missing $term", term in network) }
+        }
+    }
+
+    @Test
     fun installationVerificationDisclosureIsLocalizedForEveryLanguage() {
         val english = integrityPrivacySection(AppLanguage.English)
         AppLanguage.entries.forEach { language ->

@@ -2,7 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
+import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
 
@@ -70,7 +70,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
@@ -529,28 +528,14 @@ private fun SearchScreen(
                                 contentType = "search_empty_state",
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 14.dp, bottom = 10.dp),
+                                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = searchCopy(language).nothingSearchedTitle,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Text(
-                                            text = searchCopy(language).nothingSearchedMessage,
-                                            style = secondaryBodyTextStyle(),
-                                            color = readableSecondaryTextColor(),
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(0.74f),
-                                        )
-                                    }
+                                    MediaEmptyState(
+                                        icon = R.drawable.ic_lucide_search,
+                                        title = searchCopy(language).nothingSearchedTitle,
+                                        message = searchCopy(language).nothingSearchedMessage,
+                                    )
                                 }
                             }
                         }
@@ -706,24 +691,14 @@ private fun SearchScreen(
                                 key = "search_no_results",
                                 contentType = "search_empty_state",
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 48.dp, bottom = 32.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                Box(
+                                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(
-                                        text = searchCopy(language).noResultsTitle,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Text(
-                                        text = searchCopy(language).noResultsMessage(trimmedQuery),
-                                        style = secondaryBodyTextStyle(),
-                                        color = readableSecondaryTextColor(),
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth(0.74f),
+                                    MediaEmptyState(
+                                        icon = R.drawable.ic_lucide_search,
+                                        title = searchCopy(language).noResultsTitle,
+                                        message = searchCopy(language).noResultsMessage(trimmedQuery),
                                     )
                                 }
                             }

@@ -48,9 +48,9 @@ internal object MalayTranslations {
     val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Tutup pilihan bahasa", "Teks lebih kecil", "Teks lebih besar")
     const val accessibility_showAllSongResultsLabel_1 = "Tunjukkan semua hasil lagu"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Rombak senarai main", "Rombak lagu artis")
-    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Sukai lagu"
-    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Batalkan suka lagu"
-    val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Senarai", "Senarai padat", "Grid", "Grid rapat")
+    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Tambah lagu ke kegemaran"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Alih keluar lagu daripada kegemaran"
+    val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Senarai", "Senarai padat", "Paparan grid", "Grid rapat")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edit tag", "Album tidak ditemui", "Tag album", "Tajuk album", "Artis album", "Tahun keluaran", "Genre", "Ketik untuk memilih karya seni album baharu", "Lagu", "Runut", "Tajuk lagu", "Artis lagu", "Nombor runut", "Nombor cakera")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Maklumat artis", "Diskografi", "Memuatkan diskografi…", "Diskografi tidak tersedia", "Tarikh keluaran")
     const val artistInfo_closeArtistInfoLabel_1 = "Tutup maklumat artis"
@@ -80,11 +80,11 @@ internal object MalayTranslations {
         noRecentAdditionsTitle = "Belum ada penambahan terkini",
         noRecentAdditionsMessage = "Tambah album ke folder Music pada peranti dan yang terbaharu akan muncul di sini secara automatik",
         recentlyPlayedSongsTitle = "Baru dimainkan",
-        recentlyPlayedSongsEmpty = "Lagu akan muncul di sini tidak lama lagi",
+        recentlyPlayedSongsEmpty = "Mainkan lagu untuk melihatnya dalam sejarah main balik",
         favoriteAlbumsTitle = "Album kegemaran anda",
         favoriteAlbumsSubtitle = "Muzik yang anda kerap kembali dengar",
         noFavoriteAlbumsTitle = "Belum ada album yang dibuka",
-        noFavoriteAlbumsMessage = "Buka atau mainkan mana-mana album dan ia akan muncul di sini dengan kulit hadapan di depan",
+        noFavoriteAlbumsMessage = "Buka album untuk melihat kulit albumnya di sini",
     )
     const val home_localizedCountLabel_plural_1 = "lagu"
     const val home_localizedCountLabel_plural_10 = "artis"
@@ -165,7 +165,7 @@ internal object MalayTranslations {
     const val phrase_displayLabel_4 = "Filharmoni"
     const val phrase_displayLabel_5 = "Ruang Haas"
     const val phrase_displayLabel_6 = "Udara harmonik"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Perihal", UiPhrase.AddToPlaylist to "Tambah ke senarai main", UiPhrase.AddToQueue to "Tambah ke barisan", UiPhrase.GoToAlbum to "Pergi ke album", UiPhrase.DeleteFromLibrary to "Padam daripada pustaka", UiPhrase.DeleteAlbum to "Padam album", UiPhrase.Delete to "Padam", UiPhrase.Rename to "Namakan semula", UiPhrase.RemoveFromList to "Buang daripada senarai", UiPhrase.NewPlaylist to "Senarai main baharu", UiPhrase.Cancel to "Batal", UiPhrase.Create to "Cipta", UiPhrase.Reset to "Tetapkan semula", UiPhrase.Dry to "Kering", UiPhrase.Wet to "Basah", UiPhrase.Off to "Mati", UiPhrase.Reverb to "Reverberasi", UiPhrase.ToneShaping to "Imbangan tonal", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Pertengahan", UiPhrase.Treble to "Trebel", UiPhrase.EffectStrength to "Kekuatan kesan")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Perihal", UiPhrase.AddToPlaylist to "Tambah ke senarai main", UiPhrase.AddToQueue to "Tambah ke barisan", UiPhrase.GoToAlbum to "Pergi ke album", UiPhrase.DeleteFromLibrary to "Padam daripada pustaka", UiPhrase.DeleteAlbum to "Padam album", UiPhrase.Delete to "Padam", UiPhrase.Rename to "Namakan semula", UiPhrase.RemoveFromList to "Buang daripada senarai", UiPhrase.NewPlaylist to "Senarai main baharu", UiPhrase.Cancel to "Batal", UiPhrase.Create to "Cipta", UiPhrase.Reset to "Tetapkan semula", UiPhrase.Dry to "Reverberasi rendah", UiPhrase.Wet to "Reverberasi tinggi", UiPhrase.Off to "Mati", UiPhrase.Reverb to "Reverberasi", UiPhrase.ToneShaping to "Imbangan ton", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Pertengahan", UiPhrase.Treble to "Trebel", UiPhrase.EffectStrength to "Kekuatan kesan")
     const val playback_artistTopTracksSubtitle_1 = "yang paling kerap anda kembali dengar"
     const val playback_builtInSmartPlaylistTitle_1 = "Paling kerap dimainkan"
     const val playback_builtInSmartPlaylistTitle_2 = "Kegemaran"
@@ -193,7 +193,7 @@ internal object MalayTranslations {
     const val privacy_libraryFoldersCopy_variant_11 = "Mengalih keluar folder hanya membuangnya daripada imbasan pustaka Elovaire. Fail audio anda kekal pada peranti"
     const val privacy_libraryFoldersCopy_variant_2 = "Pilih folder yang diimbas untuk muzik"
     const val privacy_libraryFoldersCopy_variant_3 = "Tambah folder"
-    const val privacy_libraryFoldersCopy_variant_4 = "Edit"
+    const val privacy_libraryFoldersCopy_variant_4 = "Sunting"
     const val privacy_libraryFoldersCopy_variant_5 = "Selesai"
     const val privacy_libraryFoldersCopy_variant_6 = "Segar semula"
     const val privacy_libraryFoldersCopy_variant_7 = "Tiada folder pustaka dipilih"
@@ -203,9 +203,9 @@ internal object MalayTranslations {
             privacyPolicySection("Gambaran keseluruhan", "Elovaire ialah pemain muzik tempatan yang diedarkan melalui GitHub. Akaun, profil pengiklanan, analitik atau pustaka muzik awan tidak diperlukan."),
             privacyPolicySection("Fail muzik dan media", "Elovaire hanya membaca fail audio, tag, karya seni dan lirik dalam folder atau dokumen yang anda berikan akses. Tag dan lirik hanya diubah selepas anda memintanya dan Android membenarkan penulisan. Fail audio lengkap tidak dimuat naik."),
             privacyPolicySection("Perkhidmatan dalam talian pilihan", "Apabila fungsi dalam talian dihidupkan atau diperlukan untuk fungsi yang diminta, Elovaire mungkin menghantar metadata lagu, artis atau buku yang terhad kepada LRCLIB, YouTube Music atau Google Books untuk mendapatkan lirik, imej artis atau perihalan buku audio. Perkhidmatan ini tidak menerima fail audio anda; dasar privasi mereka sendiri terpakai. Matikan fungsi dalam talian untuk menghalang permintaan ini."),
-            privacyPolicySection("Data aplikasi tempatan", "Senarai main, campuran pintar, kegemaran, sejarah dan kiraan main balik, sejarah carian, tetapan, indeks pustaka, cache karya seni dan metadata serta pilihan kemas kini disimpan pada peranti. Sandaran Android mungkin mengandungi tetapan mudah alih; fail muzik, kebenaran, cache dan log operasi dikecualikan."),
-            privacyPolicySection("Folder rangkaian dan kebenaran", "Elovaire mungkin meminta akses kepada media audio, pemberitahuan main balik, dokumen folder yang dipilih, rangkaian tempatan untuk sumber SMB/WebDAV, USB bagi peranti audio yang serasi dan kebenaran memasang kemas kini GitHub. Setiap kebenaran digunakan hanya untuk fungsi berkaitan."),
-            privacyPolicySection("Rangkaian", "Selain fungsi dalam talian pilihan dan kemas kini GitHub, aplikasi tidak memerlukan sambungan rangkaian. Elovaire tidak menghantar kandungan muzik, senarai main atau sejarah carian ke pelayannya sendiri."),
+            privacyPolicySection("Data aplikasi tempatan", "Senarai main, campuran pintar, kegemaran, sejarah dan kiraan main balik, sejarah carian, tetapan, indeks pustaka, cache karya seni dan metadata serta pilihan kemas kini disimpan pada peranti. Android boleh menyandarkan tetapan, senarai main dan kegemaran, tetapi tidak menyertakan fail audio, sejarah carian, kebenaran, maklumat log masuk pelayan, cache atau log"),
+            privacyPolicySection("Folder rangkaian dan kebenaran", "Elovaire mungkin meminta akses kepada media audio, pemberitahuan main balik, dokumen folder yang dipilih, rangkaian tempatan untuk sumber SMB, WebDAV, SFTP, OpenSubsonic dan Jellyfin, USB bagi peranti audio yang serasi dan kebenaran memasang kemas kini GitHub. Setiap kebenaran digunakan hanya untuk fungsi berkaitan"),
+            privacyPolicySection("Rangkaian", "Hanya pelayan pilihan anda menerima permintaan fail dan maklumat log masuk. Elovaire menyulitkan kata laluan yang disimpan menggunakan AES-GCM dan kunci daripada Android Keystore serta tidak menghantar audio, senarai main, sejarah carian atau alamat pelayan kepada perkhidmatan metadata atau pelayannya sendiri"),
             privacyPolicySection("Kemas kini GitHub", "Pengemas kini yang hanya menggunakan GitHub memeriksa keluaran awam dan memuat turun APK serta checksum apabila anda menyemak kemas kini atau pemeriksaan automatik latar hadapan perlu dijalankan. GitHub menerima maklumat permintaan biasa seperti alamat IP anda. Elovaire mengesahkan checksum, nama pakej, versi dan sijil tandatangan sebelum meminta Android memasang kemas kini."),
             privacyPolicySection("Perkongsian, penyimpanan dan pemadaman", "Elovaire tidak menjual atau berkongsi data muzik tempatan anda. Data tempatan kekal sehingga anda mengosongkan data aplikasi, membuangnya melalui fungsi aplikasi atau menyahpasang aplikasi. Fail kemas kini sementara dibersihkan apabila tidak lagi diperlukan. Kod sumber dan APK keluaran diterbitkan di github.com/droidbeauty/elovaire-music."),
         )
@@ -223,10 +223,10 @@ internal object MalayTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Lagu yang paling kerap anda dengar"
     const val settingsFeature_smartPlaylistDescription_3 = "Lagu yang anda tandakan sebagai kegemaran"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Senarai main pintar", "Laraskan cara senarai main pintar berfungsi", "Campuran tersedia", "Panjang senarai main", "Pilih bilangan lagu yang boleh dipaparkan oleh setiap campuran pintar")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · senyap $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · Ambang senyap $silence dB"
     const val settingsScreen_languageFlag_1 = "🇲🇾"
     const val settingsScreen_updateActionLabel_1 = "Semak"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Tempoh crossfade", "Menentukan berapa lama lagu bertindih semasa peralihan", "Pengesanan senyap", "Menentukan jumlah senyap yang diabaikan ketika mencari penghujung lagu")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Tempoh crossfade", "Menentukan berapa lama lagu bertindih semasa peralihan", "Ambang senyap", "Bunyi di bawah aras ini pada awal dan akhir lagu dianggap senyap")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Mengimbas", "Selesai")
     val settings_playlistManagementCopy_1 get() = listOf("Import", "Eksport semua", "Anda tiada senarai main", "Cipta sekurang-kurangnya satu senarai main untuk mengeksportnya", "Eksport")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Tetapan", "Penampilan", "Tema", "Saiz teks", "Bahasa", "Bunyi", "Penguat bass", "Keluasan", "Penyama", "Tetapan lain", "Imbas pustaka", "Segarkan pengindeksan untuk media baharu", "Imbas", "Log perubahan")

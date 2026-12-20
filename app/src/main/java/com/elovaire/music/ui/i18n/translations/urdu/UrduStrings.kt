@@ -48,8 +48,8 @@ internal object UrduTranslations {
     val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("زبان کا انتخاب بند کریں", "چھوٹا متن", "بڑا متن")
     const val accessibility_showAllSongResultsLabel_1 = "گانوں کے تمام نتائج دکھائیں"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("پلے لسٹ شفل کریں", "فنکار کے گانے شفل کریں")
-    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "گانا پسند کریں"
-    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "گانے کی پسند ہٹائیں"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "گانا پسندیدہ فہرست میں شامل کریں"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "گانا پسندیدہ فہرست سے ہٹائیں"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("فہرست", "مختصر فہرست", "گرڈ", "گھنا گرڈ")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ٹیگز میں ترمیم کریں", "البم نہیں ملا", "البم ٹیگز", "البم کا عنوان", "البم آرٹسٹ", "اجرا کا سال", "صنف", "نیا البم آرٹ منتخب کرنے کے لیے ٹیپ کریں", "گانے", "ٹریک", "گانے کا عنوان", "گانے کا آرٹسٹ", "ٹریک نمبر", "ڈسک نمبر")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("فنکار کی معلومات", "ڈسکوگرافی", "ڈسکوگرافی لوڈ ہو رہی ہے…", "ڈسکوگرافی دستیاب نہیں", "اجرا کی تاریخ")
@@ -81,11 +81,11 @@ internal object UrduTranslations {
         noRecentAdditionsTitle = "ابھی تک حالیہ اضافہ نہیں ہوا",
         noRecentAdditionsMessage = "آلے کے Music فولڈر میں البمز شامل کریں، تازہ ترین خود بخود یہاں ظاہر ہوں گے",
         recentlyPlayedSongsTitle = "حال ہی میں چلائے گئے",
-        recentlyPlayedSongsEmpty = "گانے جلد یہاں دکھائی دیں گے",
+        recentlyPlayedSongsEmpty = "سننے کی سرگزشت شروع کرنے کے لیے کوئی گانا چلائیں",
         favoriteAlbumsTitle = "آپ کے پسندیدہ البمز",
         favoriteAlbumsSubtitle = "وہ موسیقی جس کی طرف آپ بار بار لوٹتے ہیں",
         noFavoriteAlbumsTitle = "ابھی تک کوئی البم نہیں کھولا گیا",
-        noFavoriteAlbumsMessage = "کوئی بھی البم کھولیں یا چلائیں، وہ یہاں اپنے کور کے ساتھ نمایاں ہو جائے گا",
+        noFavoriteAlbumsMessage = "یہاں سرورق دیکھنے کے لیے کوئی البم کھولیں",
     )
     const val home_localizedCountLabel_plural_1 = "گانا"
     const val home_localizedCountLabel_plural_10 = "آرٹسٹس"
@@ -166,7 +166,7 @@ internal object UrduTranslations {
     const val phrase_displayLabel_4 = "فلہارمونی"
     const val phrase_displayLabel_5 = "ہاس اسپیس"
     const val phrase_displayLabel_6 = "ہارمونک ایئر"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "ایپ کے بارے میں", UiPhrase.AddToPlaylist to "پلے لسٹ میں شامل کریں", UiPhrase.AddToQueue to "قطار میں شامل کریں", UiPhrase.GoToAlbum to "البم پر جائیں", UiPhrase.DeleteFromLibrary to "لائبریری سے حذف کریں", UiPhrase.DeleteAlbum to "البم حذف کریں", UiPhrase.Delete to "حذف کریں", UiPhrase.Rename to "نام تبدیل کریں", UiPhrase.RemoveFromList to "فہرست سے ہٹائیں", UiPhrase.NewPlaylist to "نئی پلے لسٹ", UiPhrase.Cancel to "منسوخ", UiPhrase.Create to "بنائیں", UiPhrase.Reset to "ری سیٹ", UiPhrase.Dry to "خشک", UiPhrase.Wet to "گیلا", UiPhrase.Off to "بند", UiPhrase.Reverb to "ریورب", UiPhrase.ToneShaping to "ٹونل بیلنس", UiPhrase.Bass to "باس", UiPhrase.Midrange to "درمیانی", UiPhrase.Treble to "ٹرےبل", UiPhrase.EffectStrength to "اثر کی طاقت")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "ایپ کے بارے میں", UiPhrase.AddToPlaylist to "پلے لسٹ میں شامل کریں", UiPhrase.AddToQueue to "قطار میں شامل کریں", UiPhrase.GoToAlbum to "البم پر جائیں", UiPhrase.DeleteFromLibrary to "لائبریری سے حذف کریں", UiPhrase.DeleteAlbum to "البم حذف کریں", UiPhrase.Delete to "حذف کریں", UiPhrase.Rename to "نام تبدیل کریں", UiPhrase.RemoveFromList to "فہرست سے ہٹائیں", UiPhrase.NewPlaylist to "نئی پلے لسٹ", UiPhrase.Cancel to "منسوخ", UiPhrase.Create to "بنائیں", UiPhrase.Reset to "ری سیٹ", UiPhrase.Dry to "کم ریورب", UiPhrase.Wet to "زیادہ ریورب", UiPhrase.Off to "بند", UiPhrase.Reverb to "ریورب", UiPhrase.ToneShaping to "آواز کا توازن", UiPhrase.Bass to "باس", UiPhrase.Midrange to "درمیانی", UiPhrase.Treble to "ٹرےبل", UiPhrase.EffectStrength to "اثر کی طاقت")
     const val playback_artistTopTracksSubtitle_variant_1 = "جسے آپ سب سے زیادہ سنتے ہیں"
     const val playback_artistTopTracksSubtitle_variant_2 = "جنہیں آپ سب سے زیادہ سنتے ہیں"
     const val playback_builtInSmartPlaylistTitle_1 = "سب سے زیادہ چلائے گئے"
@@ -210,10 +210,10 @@ internal object UrduTranslations {
             privacyPolicySection("جائزہ", "Elovaire ایک مقامی میوزک پلیئر ہے جو GitHub کے ذریعے تقسیم کیا جاتا ہے۔ اکاؤنٹ، اشتہاری پروفائل، تجزیات یا کلاؤڈ میوزک لائبریری کی ضرورت نہیں۔"),
             privacyPolicySection("موسیقی اور میڈیا فائلیں", "Elovaire صرف ان فولڈرز یا دستاویزات میں آڈیو فائلیں، ٹیگز، آرٹ ورک اور بول پڑھتا ہے جن تک آپ رسائی دیتے ہیں۔ ٹیگز اور بول صرف آپ کی درخواست اور Android کی تحریری اجازت کے بعد تبدیل ہوتے ہیں۔ مکمل آڈیو فائلیں اپ لوڈ نہیں کی جاتیں۔"),
             privacyPolicySection("اختیاری آن لائن خدمات", "آن لائن سہولت فعال ہونے یا کسی مطلوبہ سہولت کے لیے ضروری ہونے پر Elovaire محدود گانے، فنکار یا کتاب کا میٹا ڈیٹا LRCLIB، YouTube Music یا Google Books کو بھیج سکتا ہے تاکہ بول، فنکار کی تصاویر یا آڈیو کتابوں کی تفصیل حاصل کی جا سکے۔ ان خدمات کو آپ کی آڈیو فائلیں نہیں ملتیں؛ ان کی اپنی رازداری کی پالیسیاں لاگو ہوتی ہیں۔ ان درخواستوں کو روکنے کے لیے آن لائن سہولتیں بند کریں۔"),
-            privacyPolicySection("ایپ کا مقامی ڈیٹا", "پلے لسٹس، اسمارٹ مکس، پسندیدہ، پلے بیک کی تاریخ اور تعداد، تلاش کی تاریخ، ترتیبات، لائبریری انڈیکس، آرٹ ورک اور میٹا ڈیٹا کیش اور اپ ڈیٹ کی ترجیحات ڈیوائس پر رہتی ہیں۔ Android بیک اپ میں قابلِ منتقلی ترتیبات شامل ہو سکتی ہیں؛ موسیقی فائلیں، اجازتیں، کیش اور آپریشن لاگز شامل نہیں ہوتے۔"),
-            privacyPolicySection("نیٹ ورک فولڈرز اور اجازتیں", "Elovaire آڈیو میڈیا، پلے بیک اطلاعات، منتخب فولڈرز کی دستاویزات، SMB/WebDAV ذرائع کے لیے مقامی نیٹ ورک، موافق آڈیو ڈیوائسز کے لیے USB اور GitHub اپ ڈیٹس انسٹال کرنے کی اجازت مانگ سکتا ہے۔ ہر اجازت صرف متعلقہ سہولت کے لیے استعمال ہوتی ہے۔"),
-            privacyPolicySection("نیٹ ورک", "اختیاری آن لائن سہولتوں اور GitHub اپ ڈیٹس کے علاوہ ایپ کو نیٹ ورک کنکشن کی ضرورت نہیں۔ Elovaire موسیقی کا مواد، پلے لسٹس یا تلاش کی تاریخ اپنے سرورز کو نہیں بھیجتا۔"),
-            privacyPolicySection("GitHub اپ ڈیٹس", "صرف GitHub استعمال کرنے والا اپ ڈیٹر عوامی ریلیزز چیک کرتا ہے اور APK اور checksum اس وقت ڈاؤن لوڈ کرتا ہے جب آپ اپ ڈیٹ چیک کریں یا خودکار foreground چیک کا وقت ہو۔ GitHub کو معمول کی درخواست کی معلومات، جیسے آپ کا IP پتہ، ملتی ہے۔ Android سے انسٹالیشن کی درخواست کرنے سے پہلے Elovaire checksum، پیکیج نام، ورژن اور دستخطی سرٹیفکیٹ کی تصدیق کرتا ہے۔"),
+            privacyPolicySection("ایپ کا مقامی ڈیٹا", "پلے لسٹس، اسمارٹ مکس، پسندیدہ، پلے بیک کی تاریخ اور تعداد، تلاش کی تاریخ، ترتیبات، لائبریری انڈیکس، آرٹ ورک اور میٹا ڈیٹا کیش اور اپ ڈیٹ کی ترجیحات ڈیوائس پر رہتی ہیں۔ Android ترتیبات، پلے لسٹس اور پسندیدہ گانوں کا بیک اپ لے سکتا ہے، لیکن آڈیو فائلوں، تلاش کی سرگزشت، اجازتوں، سرور میں لاگ ان کی معلومات، کیش یا لاگز کا نہیں"),
+            privacyPolicySection("نیٹ ورک فولڈرز اور اجازتیں", "Elovaire آڈیو میڈیا، پلے بیک اطلاعات، منتخب فولڈرز کی دستاویزات، SMB، WebDAV، SFTP، OpenSubsonic اور Jellyfin ذرائع کے لیے مقامی نیٹ ورک، موافق آڈیو ڈیوائسز کے لیے USB اور GitHub اپ ڈیٹس انسٹال کرنے کی اجازت مانگ سکتا ہے۔ ہر اجازت صرف متعلقہ سہولت کے لیے استعمال ہوتی ہے"),
+            privacyPolicySection("نیٹ ورک", "فائلوں کی درخواستیں اور لاگ ان کی معلومات صرف آپ کے منتخب کردہ سرور کو بھیجی جاتی ہیں۔ Elovaire محفوظ کردہ پاس ورڈز کو Android Keystore کی کلید سے AES-GCM کے ذریعے خفیہ کرتا ہے اور میٹا ڈیٹا سروسز یا اپنے سرورز کو آڈیو، پلے لسٹس، تلاش کی سرگزشت یا سرور کے پتے نہیں بھیجتا"),
+            privacyPolicySection("GitHub اپ ڈیٹس", "جب آپ اپ ڈیٹ تلاش کرتے ہیں یا ایپ کھلی ہونے کے دوران خودکار جانچ ہوتی ہے تو Elovaire GitHub پر دستیاب نسخے دیکھتا ہے اور APK اور چیک سم ڈاؤن لوڈ کرتا ہے۔ GitHub کو آپ کا IP پتہ، درخواست کا وقت اور ایپ کا ورژن ملتا ہے۔ Elovaire چیک سم، پیکیج کے نام، ورژن اور دستخطی سرٹیفکیٹ کی تصدیق کرتا ہے۔ تنصیب کے لیے آپ کی منظوری اور Android کی اجازت ضروری ہے"),
             privacyPolicySection("اشتراک، برقرار رکھنا اور حذف کرنا", "Elovaire آپ کا مقامی موسیقی ڈیٹا فروخت یا شیئر نہیں کرتا۔ مقامی ڈیٹا اس وقت تک رہتا ہے جب تک آپ ایپ ڈیٹا صاف نہ کریں، ایپ کی کسی سہولت سے اسے حذف نہ کریں یا ایپ ان انسٹال نہ کریں۔ عارضی اپ ڈیٹ فائلیں ضرورت ختم ہونے پر صاف کر دی جاتی ہیں۔ سورس کوڈ اور ریلیز APK github.com/droidbeauty/elovaire-music پر شائع ہیں۔"),
         )
     val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("نیٹ ورک ذرائع", "دستیاب", "جانچ جاری ہے…", "سائن اِن", "مقامی نیٹ ورک کی اجازت دیں", "ذریعہ شامل کریں", "ذریعہ منتخب کرنے والا بند کریں", "اس ڈیوائس پر فولڈر منتخب کریں", "NAS یا WebDAV", "نیٹ ورک موسیقی کے ذریعے سے جڑیں", "نیٹ ورک ذریعہ ہٹائیں؟", "یہ ذریعہ صرف لائبریری سے ہٹائے گا۔ نیٹ ورک پر موجود فائلیں حذف نہیں ہوں گی", "ہٹائیں", "نیٹ ورک ذریعہ", "نیٹ ورک ذریعہ محفوظ کریں", "نام", "سرور", "HTTPS سرور", "شیئر / راستہ", "راستہ", "صارف نام", "ڈومین / ورک گروپ (اختیاری)", "پاس ورڈ", "کنکشن دستیاب ہے", "Android ترتیبات میں مقامی نیٹ ورک تک رسائی کی اجازت دیں", "تصدیق درکار ہے", "ہوسٹ تک رسائی ممکن نہیں", "سرور اور راستہ چیک کریں", "نیٹ ورک ذریعہ دستیاب نہیں", "کنکشن کی جانچ جاری ہے…")
@@ -231,10 +231,10 @@ internal object UrduTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "وہ گانے جنہیں آپ سب سے زیادہ سنتے ہیں"
     const val settingsFeature_smartPlaylistDescription_3 = "وہ گانے جنہیں آپ نے پسندیدہ کے طور پر نشان زد کیا ہے"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("اسمارٹ پلے لسٹس", "اسمارٹ پلے لسٹس کا رویہ تبدیل کریں", "دستیاب مکس", "پلے لسٹ کی لمبائی", "منتخب کریں کہ ہر اسمارٹ مکس میں کتنے گانے دکھائے جائیں")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration سیکنڈ کراس فیڈ · خاموشی $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "کراس فیڈ $formattedDuration سیکنڈ · خاموشی کی حد $silence dB"
     const val settingsScreen_languageFlag_1 = "🇵🇰"
     const val settingsScreen_updateActionLabel_1 = "چیک کریں"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("کراس فیڈ کی مدت", "منتقلی کے دوران گانے کتنی دیر تک ایک دوسرے پر چلیں گے یہ طے کرتا ہے", "خاموشی کی شناخت", "گانے کا اختتام تلاش کرتے وقت نظرانداز کی جانے والی خاموشی کی مقدار طے کرتا ہے")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("کراس فیڈ کی مدت", "منتقلی کے دوران گانے کتنی دیر تک ایک دوسرے پر چلیں گے یہ طے کرتا ہے", "خاموشی کی حد", "گانے کے آغاز اور اختتام پر اس سطح سے دھیمی آواز کو خاموشی سمجھا جاتا ہے")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("اسکین جاری ہے", "مکمل")
     val settings_playlistManagementCopy_1 get() = listOf("درآمد", "سب برآمد کریں", "آپ کے پاس کوئی پلے لسٹ نہیں", "برآمد کرنے کے لیے کم از کم ایک پلے لسٹ بنائیں", "برآمد کریں")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("سیٹنگز", "ظاہری شکل", "تھیم", "متن کا سائز", "زبان", "آواز", "باس بوسٹ", "کشادگی", "ایکوالائزر", "دیگر سیٹنگز", "لائبریری اسکین کریں", "نئے میڈیا کے لیے انڈیکس تازہ کرتا ہے", "اسکین", "تبدیلیاں")

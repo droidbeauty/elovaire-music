@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -257,11 +258,12 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
     val threshold = with(LocalDensity.current) { 55.dp.toPx() }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val topInset = backTopBarInset(maxWidth, homeLayoutTitle(language))
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
-            contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding, top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap, bottom = bottomPadding + 20.dp),
+            contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding, top = topInset + ElovaireSpacing.detailListTopGap, bottom = bottomPadding + 20.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "hint") {
@@ -335,6 +337,6 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             }
         }
-        PinnedBackTopBar(title = homeLayoutTitle(language), onBack = onBack, modifier = Modifier.align(Alignment.TopCenter))
+        PinnedBackTopBar(compactTitleLineHeight = true, title = homeLayoutTitle(language), onBack = onBack, modifier = Modifier.align(Alignment.TopCenter))
     }
 }

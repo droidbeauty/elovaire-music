@@ -79,11 +79,11 @@ internal object CroatianTranslations {
         noRecentAdditionsTitle = "Nema nedavnih dodataka",
         noRecentAdditionsMessage = "Dodajte albume u mapu Music na uređaju i najnoviji će se ovdje automatski pojaviti",
         recentlyPlayedSongsTitle = "Nedavno reproducirano",
-        recentlyPlayedSongsEmpty = "Pjesme će se ovdje uskoro pojaviti",
+        recentlyPlayedSongsEmpty = "Pustite pjesmu i pojavit će se u povijesti slušanja",
         favoriteAlbumsTitle = "Vaši omiljeni albumi",
         favoriteAlbumsSubtitle = "Glazba kojoj se često vraćate",
         noFavoriteAlbumsTitle = "Još nijedan album nije otvoren",
-        noFavoriteAlbumsMessage = "Otvorite ili reproducirajte bilo koji album i ovdje će se pojaviti s naslovnicom u prvom planu",
+        noFavoriteAlbumsMessage = "Otvorite album da biste ovdje vidjeli njegovu naslovnicu",
     )
     const val home_localizedComplexCountLabel_plural_1 = "pjesma"
     const val home_localizedComplexCountLabel_plural_10 = "izvođač"
@@ -146,7 +146,7 @@ internal object CroatianTranslations {
     const val phrase_displayLabel_4 = "Filharmonija"
     const val phrase_displayLabel_5 = "Haas prostor"
     const val phrase_displayLabel_6 = "Harmonični zrak"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "O aplikaciji", UiPhrase.AddToPlaylist to "Dodaj na popis", UiPhrase.AddToQueue to "Dodaj u red", UiPhrase.GoToAlbum to "Idi na album", UiPhrase.DeleteFromLibrary to "Izbriši iz biblioteke", UiPhrase.DeleteAlbum to "Izbriši album", UiPhrase.Delete to "Izbriši", UiPhrase.Rename to "Preimenuj", UiPhrase.RemoveFromList to "Ukloni s popisa", UiPhrase.NewPlaylist to "Novi popis", UiPhrase.Cancel to "Odustani", UiPhrase.Create to "Stvori", UiPhrase.Reset to "Resetiraj", UiPhrase.Dry to "Suho", UiPhrase.Wet to "Mokro", UiPhrase.Off to "Isključeno", UiPhrase.Reverb to "Odjek", UiPhrase.ToneShaping to "Oblikovanje tona", UiPhrase.Bass to "Bas", UiPhrase.Midrange to "Srednji", UiPhrase.Treble to "Visoki", UiPhrase.EffectStrength to "Jačina efekta")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "O aplikaciji", UiPhrase.AddToPlaylist to "Dodaj na popis", UiPhrase.AddToQueue to "Dodaj u red", UiPhrase.GoToAlbum to "Idi na album", UiPhrase.DeleteFromLibrary to "Izbriši iz biblioteke", UiPhrase.DeleteAlbum to "Izbriši album", UiPhrase.Delete to "Izbriši", UiPhrase.Rename to "Preimenuj", UiPhrase.RemoveFromList to "Ukloni s popisa", UiPhrase.NewPlaylist to "Novi popis", UiPhrase.Cancel to "Odustani", UiPhrase.Create to "Stvori", UiPhrase.Reset to "Resetiraj", UiPhrase.Dry to "Manje odjeka", UiPhrase.Wet to "Više odjeka", UiPhrase.Off to "Isključeno", UiPhrase.Reverb to "Odjek", UiPhrase.ToneShaping to "Tonska ravnoteža", UiPhrase.Bass to "Bas", UiPhrase.Midrange to "Srednji", UiPhrase.Treble to "Visoki", UiPhrase.EffectStrength to "Jačina efekta")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, slavicSingular: Boolean) = "$tracks ${if (slavicSingular) "kojoj" else "kojima"} se najčešće vraćate"
     const val playback_builtInSmartPlaylistTitle_1 = "Najslušanije"
     const val playback_builtInSmartPlaylistTitle_2 = "Favoriti"
@@ -184,9 +184,9 @@ internal object CroatianTranslations {
             privacyPolicySection("Pregled", "Elovaire je lokalni glazbeni player koji se distribuira putem GitHuba. Nisu potrebni račun, profil za oglašavanje, analitika ni glazbena biblioteka u oblaku."),
             privacyPolicySection("Glazbene i medijske datoteke", "Elovaire čita audiozapise, oznake, omote i tekstove samo iz mapa ili dokumenata kojima ste dopustili pristup. Oznake i tekstovi mijenjaju se tek nakon vašeg zahtjeva i dopuštenja Androida za pisanje. Cijele audio datoteke ne prenose se."),
             privacyPolicySection("Neobavezne mrežne usluge", "Kad su uključene ili potrebne za zatraženu značajku, Elovaire može poslati ograničene metapodatke o pjesmi, izvođaču ili knjizi uslugama LRCLIB, YouTube Music ili Google Books radi dohvaćanja tekstova, slika izvođača ili opisa audioknjiga. Te usluge ne dobivaju vaše audiozapise; primjenjuju se njihove politike privatnosti. Isključite mrežne značajke da biste spriječili te zahtjeve."),
-            privacyPolicySection("Lokalni podaci aplikacije", "Popisi za reprodukciju, pametne mješavine, favoriti, povijest i broj reprodukcija, povijest pretraživanja, postavke, indeks biblioteke, predmemorije omota i metapodataka te postavke ažuriranja ostaju na uređaju. Androidova sigurnosna kopija može sadržavati prenosive postavke; glazbene datoteke, dopuštenja, predmemorije i dnevnici radnji izuzeti su."),
-            privacyPolicySection("Mrežne mape i dopuštenja", "Elovaire može zatražiti pristup audio medijima, obavijestima za reprodukciju, dokumentima odabranih mapa, lokalnoj mreži za SMB/WebDAV izvore, USB-u za kompatibilne audio uređaje i dopuštenje za instaliranje GitHub ažuriranja. Svako se dopuštenje koristi samo za povezanu značajku."),
-            privacyPolicySection("Mreža", "Osim neobaveznih mrežnih značajki i GitHub ažuriranja, aplikaciji nije potrebna mrežna veza. Elovaire ne šalje glazbeni sadržaj, popise za reprodukciju ni povijest pretraživanja na svoje poslužitelje."),
+            privacyPolicySection("Lokalni podaci aplikacije", "Popisi za reprodukciju, pametne mješavine, favoriti, povijest i broj reprodukcija, povijest pretraživanja, postavke, indeks biblioteke, predmemorije omota i metapodataka te postavke ažuriranja ostaju na uređaju. Android može sigurnosno kopirati postavke, popise za reprodukciju i favorite, ali ne i audiodatoteke, povijest pretraživanja, dopuštenja, podatke za prijavu na poslužitelj, predmemoriju ili zapisnike"),
+            privacyPolicySection("Mrežne mape i dopuštenja", "Elovaire može zatražiti pristup audio medijima, obavijestima za reprodukciju, dokumentima odabranih mapa, lokalnoj mreži za SMB, WebDAV, SFTP, OpenSubsonic i Jellyfin izvore, USB-u za kompatibilne audio uređaje i dopuštenje za instaliranje GitHub ažuriranja. Svako se dopuštenje koristi samo za povezanu značajku"),
+            privacyPolicySection("Mreža", "Zahtjevi za datoteke i podaci za prijavu šalju se samo odabranom poslužitelju. Elovaire šifrira spremljene lozinke algoritmom AES-GCM pomoću ključa iz sustava Android Keystore i ne šalje zvuk, popise za reprodukciju, povijest pretraživanja ni adrese poslužitelja servisima za metapodatke ni vlastitim poslužiteljima"),
             privacyPolicySection("GitHub ažuriranja", "Ažurirač koji koristi samo GitHub provjerava javna izdanja i preuzima APK i kontrolni zbroj kad provjerite ima li ažuriranja ili dospije automatska provjera u prvom planu. GitHub prima uobičajene podatke zahtjeva, poput vaše IP adrese. Elovaire prije predaje ažuriranja Androidu provjerava kontrolni zbroj, naziv paketa, verziju i certifikat potpisa."),
             privacyPolicySection("Dijeljenje, čuvanje i brisanje", "Elovaire ne prodaje niti dijeli vaše lokalne glazbene podatke. Lokalni podaci ostaju dok ne izbrišete podatke aplikacije, ne uklonite ih značajkom u aplikaciji ili ne deinstalirate aplikaciju. Privremene datoteke ažuriranja brišu se kad više nisu potrebne. Izvorni kod i APK-ovi izdanja objavljeni su na github.com/droidbeauty/elovaire-music."),
         )
@@ -204,10 +204,10 @@ internal object CroatianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Pjesme koje najčešće slušaš"
     const val settingsFeature_smartPlaylistDescription_3 = "Pjesme koje si označio kao omiljene"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Pametne playliste", "Prilagodite rad pametnih playlista", "Dostupni miksevi", "Duljina popisa za reprodukciju", "Odaberite koliko pjesama svaki pametni miks može prikazati")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s pretapanja · tišina $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s pretapanja · Prag tišine $silence dB"
     const val settingsScreen_languageFlag_1 = "🇭🇷"
     const val settingsScreen_updateActionLabel_1 = "Provjeri"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Duljina pretapanja", "Određuje koliko se dugo pjesme preklapaju tijekom prijelaza", "Detekcija tišine", "Određuje koliko se tišine zanemaruje pri pronalaženju kraja pjesme")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Duljina pretapanja", "Određuje koliko se dugo pjesme preklapaju tijekom prijelaza", "Prag tišine", "Zvuk ispod ove razine na početku i kraju pjesme smatra se tišinom")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skeniranje", "Gotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Uvezi", "Izvezi sve", "Nemate playlista", "Izradite barem jednu playlistu da biste je mogli izvesti", "Izvezi")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Postavke", "Izgled", "Tema", "Veličina teksta", "Jezik", "Zvuk", "Pojačanje basa", "Prostornost", "Ekvilizator", "Ostale postavke", "Skeniraj biblioteku", "Osvježava indeks za nove medije", "Skeniraj", "Promjene")

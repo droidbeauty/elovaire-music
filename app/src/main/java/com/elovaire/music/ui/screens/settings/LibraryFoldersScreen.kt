@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -209,12 +209,14 @@ internal fun LibraryFoldersScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         if (!showNetworkEditor) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .hazeSource(sourceChooserHazeState, zIndex = -1f)
                     .background(MaterialTheme.colorScheme.background),
             ) {
+            val title = commonUiCopy(appLanguage).library
+            val topInset = backTopBarInset(maxWidth, title, actionCount = 2)
             LazyColumn(
                 state = listState,
                 overscrollEffect = null,
@@ -223,11 +225,19 @@ internal fun LibraryFoldersScreen(
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
-                    top = topBarOccupiedHeight() + 60.dp,
+                    top = topInset + ElovaireSpacing.detailListTopGap,
                     end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding + buttonNavigationScrollBoost() + 104.dp,
                 ),
             ) {
+            item(key = "removal_notice") {
+                Text(
+                    text = copy.removalSafety.trimEnd('.'),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = ElovaireSpacing.detailListTopGap),
+                )
+            }
             if (networkSources.isNotEmpty()) {
                 item {
                     Text(
@@ -341,49 +351,20 @@ internal fun LibraryFoldersScreen(
                     onClick = { showSourceChooser = true },
                 )
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(
-                        start = ElovaireSpacing.screenHorizontalPadding,
-                        top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
-                        end = ElovaireSpacing.screenHorizontalPadding,
-                    )
-                    .height(60.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Text(
-                    text = copy.removalSafety.trimEnd('.'),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
             PinnedBackTopBar(
-                title = commonUiCopy(appLanguage).library,
+                title = title,
                 onBack = onBack,
+                compactTitleLineHeight = true,
                 modifier = Modifier.align(Alignment.TopCenter),
+                actions = listOf(
+                    TopBarActionSpec(
+                        iconResId = if (editMode) R.drawable.ic_lucide_check else R.drawable.ic_lucide_square_pen,
+                        contentDescription = if (editMode) copy.done else copy.edit,
+                        onClick = { editMode = !editMode },
+                    ),
+                    TopBarActionSpec(R.drawable.ic_lucide_refresh_ccw, copy.refresh, onRefresh),
+                ),
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 12.dp, end = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = { editMode = !editMode }) {
-                    Text(if (editMode) copy.done else copy.edit)
-                }
-                HeaderIconButton(
-                    iconResId = R.drawable.ic_lucide_refresh_ccw,
-                    contentDescription = copy.refresh,
-                    showBackground = false,
-                    onClick = onRefresh,
-                )
-            }
             }
             LibrarySourceChooserSheet(
                 visible = showSourceChooser,
@@ -933,7 +914,8 @@ private fun NetworkSourceEditorScreen(
 
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val topInset = backTopBarInset(maxWidth, copy.editorTitle)
                 ElovaireAnimatedContent(
                     targetState = passwordStep,
                     modifier = Modifier.fillMaxSize(),
@@ -953,7 +935,7 @@ private fun NetworkSourceEditorScreen(
                             .ensureSingleItemRubberBand(activeListState),
                         contentPadding = PaddingValues(
                             start = ElovaireSpacing.screenHorizontalPadding,
-                            top = topBarOccupiedHeight() + ElovaireSpacing.detailListTopGap,
+                            top = topInset + ElovaireSpacing.detailListTopGap,
                             end = ElovaireSpacing.screenHorizontalPadding,
                             bottom = ElovaireSpacing.detailListTopGap,
                         ),
@@ -1037,12 +1019,13 @@ private fun NetworkSourceEditorScreen(
                 }
                 PinnedBackTopBar(
                     title = copy.editorTitle,
+                    compactTitleLineHeight = true,
                     onBack = ::leaveCurrentStep,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
                 FastScrollbar(
                     state = listState,
-                    topInset = topBarOccupiedHeight() + ElovaireSpacing.itemGap,
+                    topInset = topInset + ElovaireSpacing.itemGap,
                     bottomInset = ElovaireSpacing.itemGap,
                 )
             }

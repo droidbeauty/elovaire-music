@@ -85,11 +85,11 @@ internal object RussianTranslations {
         noRecentAdditionsTitle = "Пока нет недавних добавлений",
         noRecentAdditionsMessage = "Добавьте альбомы в папку Music на устройстве, и новейшие автоматически появятся здесь",
         recentlyPlayedSongsTitle = "Недавно воспроизведённое",
-        recentlyPlayedSongsEmpty = "Песни скоро появятся здесь",
+        recentlyPlayedSongsEmpty = "Включите песню, и она появится в истории прослушиваний",
         favoriteAlbumsTitle = "Ваши любимые альбомы",
         favoriteAlbumsSubtitle = "Музыка, к которой вы часто возвращаетесь",
         noFavoriteAlbumsTitle = "Пока не был открыт ни один альбом",
-        noFavoriteAlbumsMessage = "Откройте или включите любой альбом, и он появится здесь с обложкой на первом плане",
+        noFavoriteAlbumsMessage = "Откройте альбом, чтобы увидеть здесь его обложку",
     )
     const val home_localizedComplexCountLabel_plural_1 = "песня"
     const val home_localizedComplexCountLabel_plural_10 = "альбом"
@@ -155,7 +155,7 @@ internal object RussianTranslations {
     const val phrase_displayLabel_4 = "Филармония"
     const val phrase_displayLabel_5 = "Пространство Хааса"
     const val phrase_displayLabel_6 = "Гармонический воздух"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "О приложении", UiPhrase.AddToPlaylist to "Добавить в плейлист", UiPhrase.AddToQueue to "Добавить в очередь", UiPhrase.GoToAlbum to "Перейти к альбому", UiPhrase.DeleteFromLibrary to "Удалить из библиотеки", UiPhrase.DeleteAlbum to "Удалить альбом", UiPhrase.Delete to "Удалить", UiPhrase.Rename to "Переименовать", UiPhrase.RemoveFromList to "Убрать из списка", UiPhrase.NewPlaylist to "Новый плейлист", UiPhrase.Cancel to "Отмена", UiPhrase.Create to "Создать", UiPhrase.Reset to "Сбросить", UiPhrase.Dry to "Сухой", UiPhrase.Wet to "Мокрый", UiPhrase.Off to "Выкл", UiPhrase.Reverb to "Реверберация", UiPhrase.ToneShaping to "Формирование тона", UiPhrase.Bass to "Бас", UiPhrase.Midrange to "Середина", UiPhrase.Treble to "Верх", UiPhrase.EffectStrength to "Сила эффекта")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "О приложении", UiPhrase.AddToPlaylist to "Добавить в плейлист", UiPhrase.AddToQueue to "Добавить в очередь", UiPhrase.GoToAlbum to "Перейти к альбому", UiPhrase.DeleteFromLibrary to "Удалить из библиотеки", UiPhrase.DeleteAlbum to "Удалить альбом", UiPhrase.Delete to "Удалить", UiPhrase.Rename to "Переименовать", UiPhrase.RemoveFromList to "Убрать из списка", UiPhrase.NewPlaylist to "Новый плейлист", UiPhrase.Cancel to "Отмена", UiPhrase.Create to "Создать", UiPhrase.Reset to "Сбросить", UiPhrase.Dry to "Меньше реверберации", UiPhrase.Wet to "Больше реверберации", UiPhrase.Off to "Выкл", UiPhrase.Reverb to "Реверберация", UiPhrase.ToneShaping to "Тональный баланс", UiPhrase.Bass to "Бас", UiPhrase.Midrange to "Середина", UiPhrase.Treble to "Верх", UiPhrase.EffectStrength to "Сила эффекта")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, slavicSingular: Boolean) = "$tracks, ${if (slavicSingular) "к которому" else "к которым"} вы возвращаетесь чаще всего"
     const val playback_builtInSmartPlaylistTitle_1 = "Самые прослушиваемые"
     const val playback_builtInSmartPlaylistTitle_2 = "Избранное"
@@ -168,7 +168,7 @@ internal object RussianTranslations {
     val playback_localizedEqualizerPreset_1 get() = listOf("Электронная", "Классическая", "Акустическая", "Вокал")
     const val playback_localizedSearchResultsSource_1 = "результатов поиска"
     const val playback_pauseLabel_1 = "Пауза"
-    const val playback_playLabel_1 = "Играть"
+    const val playback_playLabel_1 = "Воспроизвести"
     const val playback_playingFromPrefix_1 = "Воспроизведение из"
     const val playback_privacyPolicySettingsSubtitle_1 = "Как Elovaire обрабатывает файлы, разрешения, сетевые запросы и данные приложения"
     const val playback_queueTitle_1 = "Очередь"
@@ -194,9 +194,9 @@ internal object RussianTranslations {
             privacyPolicySection("Общие сведения", "Elovaire — локальный музыкальный проигрыватель, распространяемый через GitHub. Учётная запись, рекламный профиль, аналитика и облачная музыкальная библиотека не требуются."),
             privacyPolicySection("Музыкальные и медиаданные", "Elovaire читает аудиофайлы, теги, обложки и тексты песен только в папках или документах, к которым вы предоставили доступ. Теги и тексты изменяются только по вашему запросу и после разрешения Android на запись. Полные аудиофайлы не загружаются."),
             privacyPolicySection("Необязательные онлайн-сервисы", "Если онлайн-функция включена или нужна для запрошенной функции, Elovaire может отправить ограниченные метаданные песни, исполнителя или книги в LRCLIB, YouTube Music или Google Books, чтобы получить тексты, изображения исполнителей или описания аудиокниг. Эти сервисы не получают ваши аудиофайлы; действуют их собственные политики конфиденциальности. Отключите онлайн-функции, чтобы запретить такие запросы."),
-            privacyPolicySection("Локальные данные приложения", "Плейлисты, умные миксы, избранное, история и счётчики воспроизведения, история поиска, настройки, индекс библиотеки, кэш обложек и метаданных и параметры обновлений хранятся на устройстве. Резервная копия Android может включать переносимые настройки; музыкальные файлы, разрешения, кэш и журналы операций исключены."),
-            privacyPolicySection("Сетевые папки и разрешения", "Elovaire может запрашивать доступ к аудиомедиа, уведомлениям о воспроизведении, документам выбранных папок, локальной сети для источников SMB/WebDAV, USB для совместимых аудиоустройств и разрешение на установку обновлений GitHub. Каждое разрешение используется только соответствующей функцией."),
-            privacyPolicySection("Сеть", "Кроме необязательных онлайн-функций и обновлений GitHub, приложению не нужно сетевое подключение. Elovaire не отправляет музыкальное содержимое, плейлисты или историю поиска на свои серверы."),
+            privacyPolicySection("Локальные данные приложения", "Плейлисты, умные миксы, избранное, история и счётчики воспроизведения, история поиска, настройки, индекс библиотеки, кэш обложек и метаданных и параметры обновлений хранятся на устройстве. В резервную копию Android могут входить настройки, плейлисты и избранное, но не аудиофайлы, история поиска, разрешения, данные для входа на серверы, кеш или журналы"),
+            privacyPolicySection("Сетевые папки и разрешения", "Elovaire может запрашивать доступ к аудиомедиа, уведомлениям о воспроизведении, документам выбранных папок, локальной сети для источников SMB, WebDAV, SFTP, OpenSubsonic и Jellyfin, USB для совместимых аудиоустройств и разрешение на установку обновлений GitHub. Каждое разрешение используется только соответствующей функцией"),
+            privacyPolicySection("Сеть", "Запросы файлов и данные для входа получает только выбранный сервер. Elovaire шифрует сохранённые пароли с помощью AES-GCM и ключа из Android Keystore и не передаёт сервисам метаданных или на собственные серверы аудиофайлы, плейлисты, историю поиска или адреса серверов"),
             privacyPolicySection("Обновления GitHub", "Обновлятор, использующий только GitHub, проверяет публичные релизы и загружает APK с контрольной суммой, когда вы проверяете наличие обновления или наступает время автоматической проверки на переднем плане. GitHub получает обычные данные запроса, например ваш IP-адрес. Перед передачей обновления Android для установки Elovaire проверяет контрольную сумму, имя пакета, версию и сертификат подписи."),
             privacyPolicySection("Передача, хранение и удаление", "Elovaire не продаёт и не передаёт ваши локальные музыкальные данные. Локальные данные хранятся, пока вы не очистите данные приложения, не удалите их через функцию приложения или не удалите приложение. Временные файлы обновлений удаляются, когда больше не нужны. Исходный код и APK релизов опубликованы на github.com/droidbeauty/elovaire-music."),
         )
@@ -214,10 +214,10 @@ internal object RussianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Песни, которые вы слушаете чаще всего"
     const val settingsFeature_smartPlaylistDescription_3 = "Песни, отмеченные вами как избранные"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Умные плейлисты", "Настройте поведение умных плейлистов", "Доступные миксы", "Длина плейлиста", "Выберите, сколько треков может показывать каждый умный микс")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кроссфейда · тишина $silence дБ"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кроссфейда · Порог тишины $silence дБ"
     const val settingsScreen_languageFlag_1 = "🇷🇺"
     const val settingsScreen_updateActionLabel_1 = "Проверить"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Длительность кроссфейда", "Определяет, как долго треки перекрываются во время перехода", "Определение тишины", "Определяет, сколько тишины игнорировать при поиске конца трека")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Длительность кроссфейда", "Определяет, как долго треки перекрываются во время перехода", "Порог тишины", "В начале и конце трека звук ниже этого уровня считается тишиной")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Сканирование", "Готово")
     val settings_playlistManagementCopy_1 get() = listOf("Импортировать", "Экспортировать все", "У вас нет плейлистов", "Создайте хотя бы один плейлист, чтобы экспортировать его", "Экспортировать")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Настройки", "Внешний вид", "Тема", "Размер текста", "Язык", "Звук", "Усиление баса", "Пространственность", "Эквалайзер", "Другие настройки", "Сканировать библиотеку", "Обновляет индекс для поиска новых медиа", "Сканировать", "Список изменений")

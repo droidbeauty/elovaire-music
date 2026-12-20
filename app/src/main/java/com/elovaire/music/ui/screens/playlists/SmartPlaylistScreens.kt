@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
 import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
@@ -51,7 +52,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -238,20 +238,29 @@ internal fun SmartPlaylistDetailScreen(
 internal fun SmartPlaylistUnavailableScreen(lookupComplete: Boolean, lookupFailed: Boolean = false, paired: Boolean = false, onBack: () -> Unit) {
     val language = LocalAppLanguage.current
     val copy = smartPlaylistMissingCopy(language)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        DetailListTopBar(
-            title = if (lookupComplete) copy.title else playlistMainCopy(language).smartMixes,
-            showBack = !paired,
-            subtitle = null,
-            onBack = onBack,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+    val title = if (lookupComplete) copy.title else playlistMainCopy(language).smartMixes
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val topInset = backTopBarInset(maxWidth, title)
+        if (paired) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = ElovaireSpacing.screenHorizontalPadding,
+                    top = statusBarInsetDp() + 4.dp,
+                    end = 12.dp,
+                ),
+            )
+        } else {
+            PinnedBackTopBar(title, onBack, compactTitleLineHeight = true)
+        }
         if (lookupComplete || lookupFailed) {
             Text(
                 text = if (lookupFailed) elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure(language) else copy.message,
                 style = MaterialTheme.typography.bodyLarge,
                 color = readableSecondaryTextColor(),
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
+                    .padding(top = topInset),
             )
         } else {
             androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -282,22 +291,11 @@ private fun SmartPlaylistDetailHeader(
 @Composable
 private fun SmartPlaylistEmptyResult() {
     val copy = smartPlaylistEmptyCopy(LocalAppLanguage.current)
-    Column(
+    Box(
         modifier = Modifier.fillMaxWidth().padding(vertical = 34.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = copy.title,
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = copy.message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = readableSecondaryTextColor(),
-            textAlign = TextAlign.Center,
-        )
+        MediaEmptyState(R.drawable.ic_lucide_list_music, copy.title, copy.message)
     }
 }
 
@@ -369,8 +367,10 @@ internal fun SmartPlaylistEditorScreen(
         limit = limitText.toIntOrNull()?.takeIf { it > 0 },
     )
     val preview = smartProjection(listOf(previewPlaylist), songs, favoriteSongIds, songPlayCounts, countOnly = true)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val title = if (playlist == null) headingCopy.create else headingCopy.edit
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SmartPlaylistEditorContent(
+            topInset = backTopBarInset(maxWidth, title, actionCount = 1),
             name = name,
             matchMode = matchMode,
             rules = rules,
@@ -387,7 +387,7 @@ internal fun SmartPlaylistEditorScreen(
             onLimitChanged = { limitText = it },
         )
         SmartPlaylistEditorTopBar(
-            title = if (playlist == null) headingCopy.create else headingCopy.edit,
+            title = title,
             onBack = onBack,
             onSave = {
                 val trimmedName = name.trim()
@@ -411,6 +411,7 @@ internal fun SmartPlaylistEditorScreen(
 
 @Composable
 private fun SmartPlaylistEditorContent(
+    topInset: Dp,
     name: String,
     matchMode: SmartPlaylistMatchMode,
     rules: List<SmartPlaylistRule>,
@@ -437,7 +438,7 @@ private fun SmartPlaylistEditorContent(
         overscrollEffect = null,
         contentPadding = PaddingValues(
             start = ElovaireSpacing.screenHorizontalPadding,
-            top = detailTopBarOccupiedHeight() + 20.dp,
+            top = topInset + 20.dp,
             end = ElovaireSpacing.screenHorizontalPadding,
             bottom = bottomPadding + 20.dp,
         ),
@@ -502,9 +503,9 @@ private fun SmartPlaylistEditorTopBar(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    DetailListTopBar(
+    PinnedBackTopBar(
         title = title,
-        subtitle = null,
+        compactTitleLineHeight = true,
         onBack = onBack,
         actions = listOf(TopBarActionSpec(R.drawable.ic_lucide_check, smartPlaylistEditorHeadingCopy(LocalAppLanguage.current).save, onSave)),
         modifier = modifier,

@@ -83,11 +83,11 @@ internal object NorwegianTranslations {
         noRecentAdditionsTitle = "Ingen nylige tillegg ennå",
         noRecentAdditionsMessage = "Legg til album i enhetens Music-mappe, så vises de nyeste automatisk her",
         recentlyPlayedSongsTitle = "Nylig spilt",
-        recentlyPlayedSongsEmpty = "Sanger vises her snart",
+        recentlyPlayedSongsEmpty = "Spill av en sang for å starte lyttehistorikken din",
         favoriteAlbumsTitle = "Dine favorittalbum",
         favoriteAlbumsSubtitle = "Musikk du ofte vender tilbake til",
         noFavoriteAlbumsTitle = "Ingen album er åpnet ennå",
-        noFavoriteAlbumsMessage = "Åpne eller spill av et album, så vises det her med omslaget i sentrum",
+        noFavoriteAlbumsMessage = "Åpne et album for å se omslaget her",
     )
     const val home_localizedCountLabel_plural_1 = "sang"
     const val home_localizedCountLabel_plural_10 = "artister"
@@ -137,7 +137,7 @@ internal object NorwegianTranslations {
     const val phrase_displayLabel_4 = "Filharmoni"
     const val phrase_displayLabel_5 = "Haas-rom"
     const val phrase_displayLabel_6 = "Harmonisk luft"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Om", UiPhrase.AddToPlaylist to "Legg til i spilleliste", UiPhrase.AddToQueue to "Legg til i kø", UiPhrase.GoToAlbum to "Gå til album", UiPhrase.DeleteFromLibrary to "Slett fra bibliotek", UiPhrase.DeleteAlbum to "Slett album", UiPhrase.Delete to "Slett", UiPhrase.Rename to "Gi nytt navn", UiPhrase.RemoveFromList to "Fjern fra liste", UiPhrase.NewPlaylist to "Ny spilleliste", UiPhrase.Cancel to "Avbryt", UiPhrase.Create to "Opprett", UiPhrase.Reset to "Tilbakestill", UiPhrase.Dry to "Tørr", UiPhrase.Wet to "Våt", UiPhrase.Off to "Av", UiPhrase.Reverb to "Romklang", UiPhrase.ToneShaping to "Toneforming", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Mellomtone", UiPhrase.Treble to "Diskant", UiPhrase.EffectStrength to "Effektstyrke")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Om", UiPhrase.AddToPlaylist to "Legg til i spilleliste", UiPhrase.AddToQueue to "Legg til i kø", UiPhrase.GoToAlbum to "Gå til album", UiPhrase.DeleteFromLibrary to "Slett fra biblioteket", UiPhrase.DeleteAlbum to "Slett album", UiPhrase.Delete to "Slett", UiPhrase.Rename to "Gi nytt navn", UiPhrase.RemoveFromList to "Fjern fra liste", UiPhrase.NewPlaylist to "Ny spilleliste", UiPhrase.Cancel to "Avbryt", UiPhrase.Create to "Opprett", UiPhrase.Reset to "Tilbakestill", UiPhrase.Dry to "Mindre romklang", UiPhrase.Wet to "Mer romklang", UiPhrase.Off to "Av", UiPhrase.Reverb to "Romklang", UiPhrase.ToneShaping to "Klangbalanse", UiPhrase.Bass to "Bass", UiPhrase.Midrange to "Mellomtone", UiPhrase.Treble to "Diskant", UiPhrase.EffectStrength to "Effektstyrke")
     const val playback_artistTopTracksSubtitle_1 = "du oftest kommer tilbake til"
     const val playback_builtInSmartPlaylistTitle_1 = "Mest spilt"
     const val playback_builtInSmartPlaylistTitle_2 = "Favoritter"
@@ -175,9 +175,9 @@ internal object NorwegianTranslations {
             privacyPolicySection("Oversikt", "Elovaire er en lokal musikkspiller som distribueres via GitHub. Det kreves ingen konto, annonseprofil, analyse eller musikkbibliotek i skyen."),
             privacyPolicySection("Musikk- og mediefiler", "Elovaire leser bare lydfiler, tagger, omslag og sangtekster i mapper eller dokumenter du gir tilgang til. Tagger og sangtekster endres først etter at du ber om det og Android tillater skriving. Hele lydfiler lastes ikke opp."),
             privacyPolicySection("Valgfrie nettjenester", "Når en nettfunksjon er aktivert eller nødvendig for en forespurt funksjon, kan Elovaire sende begrensede metadata om en sang, artist eller bok til LRCLIB, YouTube Music eller Google Books for å hente sangtekster, artistbilder eller lydbokbeskrivelser. Tjenestene mottar ikke lydfilene dine; deres egne personvernregler gjelder. Slå av nettfunksjoner for å hindre disse forespørslene."),
-            privacyPolicySection("Lokale appdata", "Spillelister, smarte mikser, favoritter, avspillingshistorikk og antall avspillinger, søkehistorikk, innstillinger, bibliotekindeks, omslags- og metadatafaner samt oppdateringsvalg blir på enheten. Android-sikkerhetskopiering kan inneholde flyttbare innstillinger; musikkfiler, tillatelser, cacher og handlingslogger er utelatt."),
-            privacyPolicySection("Nettverksmapper og tillatelser", "Elovaire kan be om tilgang til lydmedier, avspillingsvarsler, dokumenter i valgte mapper, lokalt nettverk for SMB/WebDAV-kilder, USB for kompatible lydenheter og tillatelse til å installere GitHub-oppdateringer. Hver tillatelse brukes bare til den tilhørende funksjonen."),
-            privacyPolicySection("Nettverk", "Bortsett fra valgfrie nettfunksjoner og GitHub-oppdateringer trenger appen ikke nettverkstilkobling. Elovaire sender ikke musikkinnhold, spillelister eller søkehistorikk til egne servere."),
+            privacyPolicySection("Lokale appdata", "Spillelister, smarte mikser, favoritter, avspillingshistorikk og antall avspillinger, søkehistorikk, innstillinger, bibliotekindeks, omslags- og metadatafaner samt oppdateringsvalg blir på enheten. Android kan sikkerhetskopiere innstillinger, spillelister og favoritter, men ikke lydfiler, søkehistorikk, tillatelser, påloggingsopplysninger for servere, hurtigbuffer eller logger"),
+            privacyPolicySection("Nettverksmapper og tillatelser", "Elovaire kan be om tilgang til lydmedier, avspillingsvarsler, dokumenter i valgte mapper, lokalt nettverk for SMB-, WebDAV-, SFTP-, OpenSubsonic- og Jellyfin-kilder, USB for kompatible lydenheter og tillatelse til å installere GitHub-oppdateringer. Hver tillatelse brukes bare til den tilhørende funksjonen"),
+            privacyPolicySection("Nettverk", "Bare den valgte serveren mottar filforespørsler og påloggingsopplysninger. Elovaire krypterer lagrede passord med AES-GCM og en nøkkel fra Android Keystore og sender verken lyd, spillelister, søkehistorikk eller serveradresser til metadatatjenester eller egne servere"),
             privacyPolicySection("GitHub-oppdateringer", "Oppdatereren bruker bare GitHub til å sjekke offentlige utgivelser og laste ned en APK og kontrollsum når du søker etter oppdateringer eller en automatisk kontroll i forgrunnen skal utføres. GitHub mottar vanlig forespørselsinformasjon, som IP-adressen din. Elovaire kontrollerer kontrollsum, pakkenavn, versjon og signatursertifikat før Android blir bedt om å installere oppdateringen."),
             privacyPolicySection("Deling, lagring og sletting", "Elovaire selger eller deler ikke lokale musikkdata. Lokale data blir værende til du sletter appdata, fjerner dem gjennom en appfunksjon eller avinstallerer appen. Midlertidige oppdateringsfiler ryddes når de ikke lenger trengs. Kildekoden og utgitte APK-er er publisert på github.com/droidbeauty/elovaire-music."),
         )
@@ -195,10 +195,10 @@ internal object NorwegianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Sanger du hører på oftest"
     const val settingsFeature_smartPlaylistDescription_3 = "Sanger du har merket som favoritter"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarte spillelister", "Tilpass hvordan smarte spillelister fungerer", "Tilgjengelige mikser", "Spillelistens lengde", "Velg hvor mange sanger hver smart miks kan vise")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s kryssfade · stillhet $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s kryssfade · Stillhetsterskel $silence dB"
     const val settingsScreen_languageFlag_1 = "🇳🇴"
     const val settingsScreen_updateActionLabel_1 = "Sjekk"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kryssfade-lengde", "Bestemmer hvor lenge sanger overlapper under overgangen", "Stillhetsregistrering", "Bestemmer hvor mye stillhet som ignoreres når slutten av sangen finnes")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kryssfade-lengde", "Bestemmer hvor lenge sanger overlapper under overgangen", "Stillhetsterskel", "Lyd under dette nivået i starten og slutten av en sang regnes som stillhet")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skanner", "Ferdig")
     val settings_playlistManagementCopy_1 get() = listOf("Importer", "Eksporter alle", "Du har ingen spillelister", "Opprett minst én spilleliste for å kunne eksportere den", "Eksporter")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Innstillinger", "Utseende", "Tema", "Tekststørrelse", "Språk", "Lyd", "Bassforsterkning", "Romfølelse", "Equalizer", "Andre innstillinger", "Skann bibliotek", "Oppdaterer indeksen for nye medier", "Skann", "Endringslogg")

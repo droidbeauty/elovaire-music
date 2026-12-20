@@ -48,8 +48,8 @@ internal object UkrainianTranslations {
     val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Закрити вибір мови", "Менший текст", "Більший текст")
     const val accessibility_showAllSongResultsLabel_1 = "Показати всі знайдені пісні"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Перемішати плейлист", "Перемішати пісні виконавця")
-    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Додати пісню до вподобаного"
-    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Видалити пісню з уподобаного"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Додати пісню до улюблених"
+    const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Вилучити пісню з улюблених"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Список", "Компактний список", "Сітка", "Щільна сітка")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Редагувати теги", "Альбом не знайдено", "Теги альбому", "Назва альбому", "Виконавець альбому", "Рік випуску", "Жанр", "Натисніть, щоб вибрати нову обкладинку", "Пісні", "Трек", "Назва пісні", "Виконавець пісні", "Номер треку", "Номер диска")
     val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Інформація про виконавця", "Дискографія", "Завантаження дискографії…", "Дискографія недоступна", "Дата випуску")
@@ -85,11 +85,11 @@ internal object UkrainianTranslations {
         noRecentAdditionsTitle = "Поки немає нещодавніх додавань",
         noRecentAdditionsMessage = "Додайте альбоми до папки Music на пристрої, і найновіші автоматично з’являться тут",
         recentlyPlayedSongsTitle = "Нещодавно відтворене",
-        recentlyPlayedSongsEmpty = "Пісні скоро з’являться тут",
+        recentlyPlayedSongsEmpty = "Увімкніть пісню, і вона з’явиться в історії прослуховувань",
         favoriteAlbumsTitle = "Ваші улюблені альбоми",
         favoriteAlbumsSubtitle = "Музика, до якої ви часто повертаєтесь",
         noFavoriteAlbumsTitle = "Ще не було відкрито жодного альбому",
-        noFavoriteAlbumsMessage = "Відкрийте або відтворіть будь-який альбом, і він з’явиться тут зі своєю обкладинкою в центрі уваги",
+        noFavoriteAlbumsMessage = "Відкрийте альбом, щоб побачити тут його обкладинку",
     )
     const val home_localizedComplexCountLabel_plural_1 = "пісня"
     const val home_localizedComplexCountLabel_plural_10 = "альбом"
@@ -157,7 +157,7 @@ internal object UkrainianTranslations {
     const val phrase_displayLabel_4 = "Філармонія"
     const val phrase_displayLabel_5 = "Простір Хааса"
     const val phrase_displayLabel_6 = "Гармонійне повітря"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Про застосунок", UiPhrase.AddToPlaylist to "Додати до плейлиста", UiPhrase.AddToQueue to "Додати до черги", UiPhrase.GoToAlbum to "Перейти до альбому", UiPhrase.DeleteFromLibrary to "Видалити з бібліотеки", UiPhrase.DeleteAlbum to "Видалити альбом", UiPhrase.Delete to "Видалити", UiPhrase.Rename to "Перейменувати", UiPhrase.RemoveFromList to "Прибрати зі списку", UiPhrase.NewPlaylist to "Новий плейлист", UiPhrase.Cancel to "Скасувати", UiPhrase.Create to "Створити", UiPhrase.Reset to "Скинути", UiPhrase.Dry to "Сухий", UiPhrase.Wet to "Мокрий", UiPhrase.Off to "Вимкнено", UiPhrase.Reverb to "Реверберація", UiPhrase.ToneShaping to "Формування тону", UiPhrase.Bass to "Бас", UiPhrase.Midrange to "Середина", UiPhrase.Treble to "Верхи", UiPhrase.EffectStrength to "Сила ефекту")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "Про застосунок", UiPhrase.AddToPlaylist to "Додати до плейлиста", UiPhrase.AddToQueue to "Додати до черги", UiPhrase.GoToAlbum to "Перейти до альбому", UiPhrase.DeleteFromLibrary to "Видалити з бібліотеки", UiPhrase.DeleteAlbum to "Видалити альбом", UiPhrase.Delete to "Видалити", UiPhrase.Rename to "Перейменувати", UiPhrase.RemoveFromList to "Прибрати зі списку", UiPhrase.NewPlaylist to "Новий плейлист", UiPhrase.Cancel to "Скасувати", UiPhrase.Create to "Створити", UiPhrase.Reset to "Скинути", UiPhrase.Dry to "Менше реверберації", UiPhrase.Wet to "Більше реверберації", UiPhrase.Off to "Вимкнено", UiPhrase.Reverb to "Реверберація", UiPhrase.ToneShaping to "Тональний баланс", UiPhrase.Bass to "Бас", UiPhrase.Midrange to "Середина", UiPhrase.Treble to "Верхи", UiPhrase.EffectStrength to "Сила ефекту")
     fun playback_artistTopTracksSubtitle_dynamic(tracks: String, slavicSingular: Boolean) = "$tracks, ${if (slavicSingular) "до якого" else "до яких"} ви повертаєтеся найчастіше"
     const val playback_builtInSmartPlaylistTitle_1 = "Найчастіше відтворювані"
     const val playback_builtInSmartPlaylistTitle_2 = "Улюблені"
@@ -198,9 +198,9 @@ internal object UkrainianTranslations {
             privacyPolicySection("Огляд", "Elovaire — локальний музичний програвач, що поширюється через GitHub. Обліковий запис, рекламний профіль, аналітика та хмарна музична бібліотека не потрібні."),
             privacyPolicySection("Музичні та медіафайли", "Elovaire читає аудіофайли, теги, обкладинки й тексти пісень лише в папках або документах, до яких ви надали доступ. Теги й тексти змінюються лише після вашого запиту та дозволу Android на запис. Повні аудіофайли не завантажуються."),
             privacyPolicySection("Необов’язкові онлайн-сервіси", "Коли онлайн-функцію ввімкнено або вона потрібна для запитаної функції, Elovaire може надсилати обмежені метадані пісні, виконавця чи книги до LRCLIB, YouTube Music або Google Books, щоб отримати тексти, зображення виконавців чи описи аудіокниг. Ці сервіси не отримують ваші аудіофайли; діють їхні власні політики конфіденційності. Вимкніть онлайн-функції, щоб заборонити такі запити."),
-            privacyPolicySection("Локальні дані застосунку", "Плейлисти, розумні мікси, обране, історія та лічильники відтворення, історія пошуку, налаштування, індекс бібліотеки, кеш обкладинок і метаданих та параметри оновлень зберігаються на пристрої. Резервна копія Android може містити переносні налаштування; музичні файли, дозволи, кеш і журнали операцій не включаються."),
-            privacyPolicySection("Мережеві папки та дозволи", "Elovaire може запитувати доступ до аудіомедіа, сповіщень про відтворення, документів вибраних папок, локальної мережі для джерел SMB/WebDAV, USB для сумісних аудіопристроїв і дозвіл на встановлення оновлень GitHub. Кожен дозвіл використовується лише відповідною функцією."),
-            privacyPolicySection("Мережа", "Окрім необов’язкових онлайн-функцій та оновлень GitHub, застосунку не потрібне мережеве з’єднання. Elovaire не надсилає музичний вміст, плейлисти чи історію пошуку на власні сервери."),
+            privacyPolicySection("Локальні дані застосунку", "Плейлисти, розумні мікси, обране, історія та лічильники відтворення, історія пошуку, налаштування, індекс бібліотеки, кеш обкладинок і метаданих та параметри оновлень зберігаються на пристрої. Резервна копія Android може містити налаштування, списки відтворення й улюблені композиції, але не аудіофайли, історію пошуку, дозволи, дані для входу на сервери, кеш чи журнали"),
+            privacyPolicySection("Мережеві папки та дозволи", "Elovaire може запитувати доступ до аудіомедіа, сповіщень про відтворення, документів вибраних папок, локальної мережі для джерел SMB, WebDAV, SFTP, OpenSubsonic і Jellyfin, USB для сумісних аудіопристроїв і дозвіл на встановлення оновлень GitHub. Кожен дозвіл використовується лише відповідною функцією"),
+            privacyPolicySection("Мережа", "Запити на отримання файлів і дані для входу отримує лише вибраний сервер. Elovaire шифрує збережені паролі за допомогою AES-GCM і ключа з Android Keystore та не надсилає аудіофайли, списки відтворення, історію пошуку чи адреси серверів службам метаданих або на власні сервери"),
             privacyPolicySection("Оновлення GitHub", "Оновлювач, що використовує лише GitHub, перевіряє публічні випуски та завантажує APK і контрольну суму, коли ви перевіряєте оновлення або настає час автоматичної перевірки на передньому плані. GitHub отримує звичайні дані запиту, наприклад вашу IP-адресу. Elovaire перевіряє контрольну суму, назву пакета, версію та сертифікат підпису, перш ніж попросити Android встановити оновлення."),
             privacyPolicySection("Поширення, зберігання та видалення", "Elovaire не продає й не поширює ваші локальні музичні дані. Локальні дані залишаються, доки ви не очистите дані застосунку, не видалите їх функцією застосунку або не видалите застосунок. Тимчасові файли оновлень очищуються, коли більше не потрібні. Вихідний код і APK випусків опубліковані на github.com/droidbeauty/elovaire-music."),
         )
@@ -218,10 +218,10 @@ internal object UkrainianTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "Пісні, які ви слухаєте найчастіше"
     const val settingsFeature_smartPlaylistDescription_3 = "Пісні, які ви позначили як улюблені"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Розумні плейлисти", "Налаштуйте роботу розумних плейлистів", "Доступні мікси", "Довжина плейлиста", "Виберіть, скільки треків може показувати кожен розумний мікс")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кросфейду · тиша $silence дБ"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кросфейду · Поріг тиші $silence дБ"
     const val settingsScreen_languageFlag_1 = "🇺🇦"
     const val settingsScreen_updateActionLabel_1 = "Перевірити"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Тривалість кросфейду", "Визначає, як довго треки накладаються під час переходу", "Виявлення тиші", "Визначає, скільки тиші ігнорувати під час пошуку кінця треку")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("Тривалість кросфейду", "Визначає, як довго треки накладаються під час переходу", "Поріг тиші", "На початку й наприкінці композиції звук нижче цього рівня вважається тишею")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Сканування", "Готово")
     val settings_playlistManagementCopy_1 get() = listOf("Імпортувати", "Експортувати все", "У вас немає плейлистів", "Створіть хоча б один плейлист, щоб експортувати його", "Експортувати")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("Налаштування", "Вигляд", "Тема", "Розмір тексту", "Мова", "Звук", "Підсилення басів", "Просторовість", "Еквалайзер", "Інші налаштування", "Сканувати бібліотеку", "Оновлює індекс для нових медіа", "Сканувати", "Зміни")

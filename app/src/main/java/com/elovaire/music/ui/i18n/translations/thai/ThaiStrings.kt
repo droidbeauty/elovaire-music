@@ -80,11 +80,11 @@ internal object ThaiTranslations {
         noRecentAdditionsTitle = "ยังไม่มีสิ่งที่เพิ่มล่าสุด",
         noRecentAdditionsMessage = "เพิ่มอัลบั้มลงในโฟลเดอร์ Music ของอุปกรณ์ แล้วรายการล่าสุดจะปรากฏที่นี่โดยอัตโนมัติ",
         recentlyPlayedSongsTitle = "เล่นล่าสุด",
-        recentlyPlayedSongsEmpty = "เพลงจะปรากฏที่นี่ในไม่ช้า",
+        recentlyPlayedSongsEmpty = "เล่นเพลงเพื่อเริ่มบันทึกประวัติการฟัง",
         favoriteAlbumsTitle = "อัลบั้มโปรดของคุณ",
         favoriteAlbumsSubtitle = "เพลงที่คุณกลับมาฟังบ่อย ๆ",
         noFavoriteAlbumsTitle = "ยังไม่มีการเปิดอัลบั้ม",
-        noFavoriteAlbumsMessage = "เปิดหรือเล่นอัลบั้มใดก็ได้ แล้วมันจะปรากฏที่นี่พร้อมปกอยู่ด้านหน้า",
+        noFavoriteAlbumsMessage = "เปิดอัลบั้มเพื่อดูภาพปกที่นี่",
     )
     const val home_localizedCountLabel_plural_1 = "เพลง"
     const val home_localizedCountLabel_plural_10 = "ศิลปิน"
@@ -134,7 +134,7 @@ internal object ThaiTranslations {
     const val phrase_displayLabel_4 = "ฟิลฮาร์โมนี"
     const val phrase_displayLabel_5 = "พื้นที่ Haas"
     const val phrase_displayLabel_6 = "อากาศฮาร์มอนิก"
-    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "เกี่ยวกับ", UiPhrase.AddToPlaylist to "เพิ่มไปยังเพลย์ลิสต์", UiPhrase.AddToQueue to "เพิ่มไปยังคิว", UiPhrase.GoToAlbum to "ไปที่อัลบั้ม", UiPhrase.DeleteFromLibrary to "ลบจากคลัง", UiPhrase.DeleteAlbum to "ลบอัลบั้ม", UiPhrase.Delete to "ลบ", UiPhrase.Rename to "เปลี่ยนชื่อ", UiPhrase.RemoveFromList to "ลบออกจากรายการ", UiPhrase.NewPlaylist to "เพลย์ลิสต์ใหม่", UiPhrase.Cancel to "ยกเลิก", UiPhrase.Create to "สร้าง", UiPhrase.Reset to "รีเซ็ต", UiPhrase.Dry to "แห้ง", UiPhrase.Wet to "เปียก", UiPhrase.Off to "ปิด", UiPhrase.Reverb to "รีเวิร์บ", UiPhrase.ToneShaping to "ปรับโทนเสียง", UiPhrase.Bass to "เบส", UiPhrase.Midrange to "เสียงกลาง", UiPhrase.Treble to "เสียงแหลม", UiPhrase.EffectStrength to "ความแรงของเอฟเฟกต์")
+    val phrase_uiPhraseTranslations get() = mapOf(UiPhrase.About to "เกี่ยวกับ", UiPhrase.AddToPlaylist to "เพิ่มไปยังเพลย์ลิสต์", UiPhrase.AddToQueue to "เพิ่มไปยังคิว", UiPhrase.GoToAlbum to "ไปที่อัลบั้ม", UiPhrase.DeleteFromLibrary to "ลบจากคลัง", UiPhrase.DeleteAlbum to "ลบอัลบั้ม", UiPhrase.Delete to "ลบ", UiPhrase.Rename to "เปลี่ยนชื่อ", UiPhrase.RemoveFromList to "ลบออกจากรายการ", UiPhrase.NewPlaylist to "เพลย์ลิสต์ใหม่", UiPhrase.Cancel to "ยกเลิก", UiPhrase.Create to "สร้าง", UiPhrase.Reset to "รีเซ็ต", UiPhrase.Dry to "รีเวิร์บน้อย", UiPhrase.Wet to "รีเวิร์บมาก", UiPhrase.Off to "ปิด", UiPhrase.Reverb to "รีเวิร์บ", UiPhrase.ToneShaping to "สมดุลโทนเสียง", UiPhrase.Bass to "เบส", UiPhrase.Midrange to "เสียงกลาง", UiPhrase.Treble to "เสียงแหลม", UiPhrase.EffectStrength to "ความแรงของเอฟเฟกต์")
     const val playback_artistTopTracksSubtitle_1 = "ที่คุณกลับมาฟังบ่อยที่สุด"
     const val playback_builtInSmartPlaylistTitle_1 = "เล่นบ่อยที่สุด"
     const val playback_builtInSmartPlaylistTitle_2 = "รายการโปรด"
@@ -175,9 +175,9 @@ internal object ThaiTranslations {
             privacyPolicySection("ภาพรวม", "Elovaire เป็นเครื่องเล่นเพลงภายในอุปกรณ์ที่เผยแพร่ผ่าน GitHub ไม่จำเป็นต้องมีบัญชี โปรไฟล์โฆษณา การวิเคราะห์ หรือคลังเพลงบนคลาวด์"),
             privacyPolicySection("ไฟล์เพลงและสื่อ", "Elovaire จะอ่านไฟล์เสียง แท็ก ปก และเนื้อเพลงเฉพาะในโฟลเดอร์หรือเอกสารที่คุณอนุญาตให้เข้าถึงเท่านั้น การแก้ไขแท็กและเนื้อเพลงจะเกิดขึ้นหลังจากคุณร้องขอและ Android อนุญาตให้เขียนเท่านั้น ไฟล์เสียงทั้งหมดจะไม่ถูกอัปโหลด"),
             privacyPolicySection("บริการออนไลน์ที่เลือกใช้ได้", "เมื่อเปิดใช้ฟังก์ชันออนไลน์หรือจำเป็นสำหรับฟังก์ชันที่ร้องขอ Elovaire อาจส่งข้อมูลเมตาดาต้าที่จำกัดของเพลง ศิลปิน หรือหนังสือไปยัง LRCLIB, YouTube Music หรือ Google Books เพื่อรับเนื้อเพลง รูปศิลปิน หรือคำอธิบายหนังสือเสียง บริการเหล่านี้จะไม่รับไฟล์เสียงของคุณ และใช้นโยบายความเป็นส่วนตัวของแต่ละบริการ หากต้องการหยุดคำขอเหล่านี้ ให้ปิดฟังก์ชันออนไลน์"),
-            privacyPolicySection("ข้อมูลแอปในอุปกรณ์", "เพลย์ลิสต์ สมาร์ตมิกซ์ รายการโปรด ประวัติและจำนวนการเล่น ประวัติการค้นหา การตั้งค่า ดัชนีคลังเพลง แคชปกและข้อมูลเมตา และค่ากำหนดการอัปเดตจะเก็บอยู่ในอุปกรณ์ การสำรองข้อมูลของ Android อาจมีการตั้งค่าที่ถ่ายโอนได้ แต่ไม่รวมไฟล์เพลง สิทธิ์ แคช และบันทึกการทำงาน"),
-            privacyPolicySection("โฟลเดอร์เครือข่ายและสิทธิ์", "Elovaire อาจขอสิทธิ์เข้าถึงสื่อเสียง การแจ้งเตือนการเล่น เอกสารของโฟลเดอร์ที่เลือก เครือข่ายในพื้นที่สำหรับแหล่ง SMB/WebDAV, USB สำหรับอุปกรณ์เสียงที่รองรับ และสิทธิ์ติดตั้งการอัปเดตจาก GitHub แต่ละสิทธิ์ใช้เฉพาะกับฟังก์ชันที่เกี่ยวข้อง"),
-            privacyPolicySection("เครือข่าย", "นอกจากฟังก์ชันออนไลน์ที่เลือกใช้ได้และการอัปเดตจาก GitHub แล้ว แอปไม่จำเป็นต้องเชื่อมต่อเครือข่าย Elovaire จะไม่ส่งเนื้อหาเพลง เพลย์ลิสต์ หรือประวัติการค้นหาไปยังเซิร์ฟเวอร์ของตนเอง"),
+            privacyPolicySection("ข้อมูลแอปในอุปกรณ์", "เพลย์ลิสต์ สมาร์ตมิกซ์ รายการโปรด ประวัติและจำนวนการเล่น ประวัติการค้นหา การตั้งค่า ดัชนีคลังเพลง แคชปกและข้อมูลเมตา และค่ากำหนดการอัปเดตจะเก็บอยู่ในอุปกรณ์ Android อาจสำรองข้อมูลการตั้งค่า เพลย์ลิสต์ และรายการโปรด แต่ไม่รวมไฟล์เสียง ประวัติการค้นหา สิทธิ์ ข้อมูลเข้าสู่ระบบเซิร์ฟเวอร์ แคช หรือบันทึกการทำงาน"),
+            privacyPolicySection("โฟลเดอร์เครือข่ายและสิทธิ์", "Elovaire อาจขอสิทธิ์เข้าถึงสื่อเสียง การแจ้งเตือนการเล่น เอกสารของโฟลเดอร์ที่เลือก เครือข่ายในพื้นที่สำหรับแหล่ง SMB, WebDAV, SFTP, OpenSubsonic และ Jellyfin, USB สำหรับอุปกรณ์เสียงที่รองรับ และสิทธิ์ติดตั้งการอัปเดตจาก GitHub แต่ละสิทธิ์ใช้เฉพาะกับฟังก์ชันที่เกี่ยวข้อง"),
+            privacyPolicySection("เครือข่าย", "เฉพาะเซิร์ฟเวอร์ที่คุณเลือกเท่านั้นที่จะได้รับคำขอไฟล์และข้อมูลเข้าสู่ระบบ Elovaire เข้ารหัสรหัสผ่านที่บันทึกไว้ด้วย AES-GCM โดยใช้คีย์จาก Android Keystore และไม่ส่งเสียง เพลย์ลิสต์ ประวัติการค้นหา หรือที่อยู่เซิร์ฟเวอร์ไปยังบริการข้อมูลเมตาหรือเซิร์ฟเวอร์ของตนเอง"),
             privacyPolicySection("การอัปเดตจาก GitHub", "ตัวอัปเดตที่ใช้ GitHub เท่านั้นจะตรวจสอบรุ่นที่เผยแพร่สาธารณะและดาวน์โหลด APK พร้อม checksum เมื่อคุณตรวจสอบการอัปเดตหรือถึงเวลาตรวจสอบอัตโนมัติในเบื้องหน้า GitHub จะได้รับข้อมูลคำขอตามปกติ เช่น ที่อยู่ IP ของคุณ Elovaire จะตรวจสอบ checksum ชื่อแพ็กเกจ รุ่น และใบรับรองลายเซ็นก่อนขอให้ Android ติดตั้งการอัปเดต"),
             privacyPolicySection("การแชร์ การเก็บรักษา และการลบ", "Elovaire จะไม่ขายหรือแชร์ข้อมูลเพลงในอุปกรณ์ของคุณ ข้อมูลในอุปกรณ์จะคงอยู่จนกว่าคุณจะล้างข้อมูลแอป ลบผ่านฟังก์ชันในแอป หรือถอนการติดตั้งแอป ไฟล์อัปเดตชั่วคราวจะถูกล้างเมื่อไม่จำเป็นแล้ว ซอร์สโค้ดและ APK ที่เผยแพร่อยู่ที่ github.com/droidbeauty/elovaire-music"),
         )
@@ -195,10 +195,10 @@ internal object ThaiTranslations {
     const val settingsFeature_smartPlaylistDescription_2 = "เพลงที่คุณกลับมาฟังบ่อยที่สุด"
     const val settingsFeature_smartPlaylistDescription_3 = "เพลงที่คุณทำเครื่องหมายเป็นรายการโปรด"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("เพลย์ลิสต์อัจฉริยะ", "ปรับการทำงานของเพลย์ลิสต์อัจฉริยะ", "มิกซ์ที่พร้อมใช้งาน", "ความยาวเพลย์ลิสต์", "เลือกจำนวนเพลงที่แสดงในแต่ละมิกซ์อัจฉริยะ")
-    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration วินาทีครอสเฟด · เงียบ $silence dB"
+    fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "ครอสเฟด $formattedDuration วินาที · เกณฑ์ความเงียบ $silence dB"
     const val settingsScreen_languageFlag_1 = "🇹🇭"
     const val settingsScreen_updateActionLabel_1 = "ตรวจสอบ"
-    val settings_crossfadeCopy_1 get() = CrossfadeCopy("ความยาวครอสเฟด", "กำหนดระยะเวลาที่เพลงซ้อนกันระหว่างการเปลี่ยนเพลง", "ตรวจจับความเงียบ", "กำหนดปริมาณความเงียบที่ละเว้นเมื่อค้นหาจุดจบของเพลง")
+    val settings_crossfadeCopy_1 get() = CrossfadeCopy("ความยาวครอสเฟด", "กำหนดระยะเวลาที่เพลงซ้อนกันระหว่างการเปลี่ยนเพลง", "เกณฑ์ความเงียบ", "เสียงที่เบากว่าระดับนี้ในช่วงต้นและท้ายเพลงจะถือว่าเป็นความเงียบ")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("กำลังสแกน", "เสร็จแล้ว")
     val settings_playlistManagementCopy_1 get() = listOf("นำเข้า", "ส่งออกทั้งหมด", "คุณยังไม่มีเพลย์ลิสต์", "สร้างเพลย์ลิสต์อย่างน้อยหนึ่งรายการเพื่อส่งออก", "ส่งออก")
     val settings_settingsCopy_1 get() = SettingsLanguageCopy("การตั้งค่า", "รูปลักษณ์", "ธีม", "ขนาดข้อความ", "ภาษา", "เสียง", "เพิ่มเสียงเบส", "มิติเสียง", "อีควอไลเซอร์", "การตั้งค่าอื่น", "สแกนคลังเพลง", "รีเฟรชดัชนีเพื่อค้นหาสื่อใหม่", "สแกน", "บันทึกการเปลี่ยนแปลง")

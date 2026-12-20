@@ -9,14 +9,14 @@ import androidx.compose.ui.unit.dp
 @Immutable
 object ElovaireRadii {
     val dock: Dp = 16.dp
-    val module: Dp = 14.dp
+    val module: Dp = 16.dp
     val card: Dp = 12.dp
     val tile: Dp = 9.dp
     val button: Dp = 10.dp
-    val artwork: Dp = 8.dp
+    val artwork: Dp = 10.dp
     val artworkSmall: Dp = 5.dp
     val input: Dp = 12.dp
-    val dialog: Dp = 18.dp
+    val dialog: Dp = 22.dp
     val pill: Dp = 999.dp
 }
 
