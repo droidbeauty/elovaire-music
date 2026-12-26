@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
 import elovaire.music.droidbeauty.app.ui.i18n.*
 
@@ -187,7 +188,7 @@ private fun AudiobookBookMetadataSection(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(copy.bookSection, style = MaterialTheme.typography.titleMedium)
+                SectionHeading(copy.bookSection, R.drawable.ic_lucide_book_audio)
                 Text(copy.coverHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

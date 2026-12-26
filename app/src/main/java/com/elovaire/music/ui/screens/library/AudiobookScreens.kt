@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.theme.primaryText
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
@@ -53,6 +54,7 @@ import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -76,6 +78,7 @@ import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.ArtworkImageContent
 import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
@@ -95,9 +98,8 @@ import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
-import elovaire.music.droidbeauty.app.ui.screens.common.MutedSectionHeader
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionLink
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
-import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
@@ -117,8 +119,8 @@ internal fun AudiobookMiniGallery(
     if (books.isEmpty()) return
     val copy = audiobookCopy(LocalAppLanguage.current)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        MutedSectionHeader(
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionLink(
             title = copy.title,
             iconResId = R.drawable.ic_lucide_book_audio,
             onClick = onOpenCollection,
@@ -229,24 +231,19 @@ private data class AudiobookSortEntry(
     val priority: Int,
 )
 
-internal fun sortAudiobooksForDisplay(
+private fun sortAudiobooksForDisplay(
     books: List<Audiobook>,
-    progressForBook: (String) -> AudiobookProgress?,
+    sortProgress: List<Boolean>?,
     sortMode: AudiobookSortMode,
 ): List<Audiobook> {
-    if (books.size < 2) return books
-    val entries = books.map { book ->
+    val entries = books.mapIndexed { index, book ->
         AudiobookSortEntry(
             book = book,
             title = book.title.lowercase(Locale.ROOT),
             author = if (sortMode == AudiobookSortMode.Author || sortMode == AudiobookSortMode.Title) {
                 book.author.lowercase(Locale.ROOT)
             } else "",
-            priority = when (sortMode) {
-                AudiobookSortMode.AlreadyListened -> if (progressForBook(book.stableKey)?.completed == true) 0 else 1
-                AudiobookSortMode.NeverListened -> if ((progressForBook(book.stableKey)?.positionMs ?: 0L) == 0L) 0 else 1
-                else -> 0
-            },
+            priority = if (sortProgress?.get(index) == true) 0 else 1,
         )
     }
     val comparator = when (sortMode) {
@@ -264,6 +261,7 @@ internal fun rememberSortedAudiobooksForDisplay(
     progressForBook: (String) -> AudiobookProgress?,
     sortMode: AudiobookSortMode,
 ): List<Audiobook> {
+    if (books.size < 2) return books
     val sortProgress = remember(books, progressForBook, sortMode) {
         when (sortMode) {
             AudiobookSortMode.AlreadyListened -> books.map { progressForBook(it.stableKey)?.completed == true }
@@ -272,7 +270,7 @@ internal fun rememberSortedAudiobooksForDisplay(
         }
     }
     return remember(books, sortProgress, sortMode) {
-        sortAudiobooksForDisplay(books, progressForBook, sortMode)
+        sortAudiobooksForDisplay(books, sortProgress, sortMode)
     }
 }
 
@@ -653,7 +651,7 @@ private fun AudiobookSortControl(
                 Icon(
                     painter = painterResource(R.drawable.ic_lucide_chevron_down),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp).rotate(chevronRotation),
+                    modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = chevronRotation },
                 )
             }
         }
@@ -750,7 +748,6 @@ private fun AudiobookCollectionRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
 ) {
-    val artworkAspectRatio = audiobookArtworkAspectRatio(book)
     val resolvedProgress = remember(book, progress) {
         resolveAudiobookProgress(book, progress, currentSongId = null, currentPositionMs = 0L)
     }
@@ -769,16 +766,7 @@ private fun AudiobookCollectionRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ArtworkImage(
-                uri = rememberAudiobookArtworkUri(book),
-                title = book.title,
-                placeholderIconResId = R.drawable.ic_lucide_book_headphones,
-                modifier = Modifier
-                    .width(80.dp)
-                    .aspectRatio(artworkAspectRatio),
-                cornerRadius = ElovaireRadii.artworkSmall,
-                requestedSizePx = 384,
-            )
+            AudiobookCover(book, Modifier.width(80.dp))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
@@ -860,19 +848,8 @@ private fun AudiobookGridCard(
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(audiobookArtworkAspectRatio(book)),
-        ) {
-            ArtworkImage(
-                uri = rememberAudiobookArtworkUri(book),
-                title = book.title,
-                placeholderIconResId = R.drawable.ic_lucide_book_headphones,
-                modifier = Modifier.matchParentSize(),
-                cornerRadius = ElovaireRadii.artwork,
-                requestedSizePx = 384,
-            )
+        Box(Modifier.fillMaxWidth()) {
+            AudiobookCover(book, Modifier.fillMaxWidth(), cornerRadius = ElovaireRadii.artwork)
             if (selectionMode) {
                 SelectionIndicatorIcon(
                     selected = selected,
@@ -976,17 +953,7 @@ internal fun AudiobookDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                ArtworkImage(
-                    uri = rememberAudiobookArtworkUri(book),
-                    title = book.title,
-                    placeholderIconResId = R.drawable.ic_lucide_book_headphones,
-                    modifier = Modifier
-                            .width(80.dp)
-                            .aspectRatio(audiobookArtworkAspectRatio(book)),
-                        cornerRadius = ElovaireRadii.artworkSmall,
-                        requestedSizePx = 384,
-                        showArtworkGlow = true,
-                    )
+                    AudiobookCover(book, Modifier.width(80.dp), showArtworkGlow = true)
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
@@ -1054,7 +1021,7 @@ internal fun AudiobookDetailScreen(
                         ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AudiobookSectionHeader(
+                    SectionHeading(
                         title = descriptionCopy.about,
                         iconResId = R.drawable.ic_lucide_info,
                     )
@@ -1131,7 +1098,7 @@ internal fun AudiobookDetailScreen(
                         )
                     }
                     item(key = "audiobook_detail_chapters") {
-                        AudiobookSectionHeader(
+                        SectionHeading(
                             title = copy.chapters,
                             iconResId = R.drawable.ic_lucide_book_open_text,
                             modifier = Modifier.padding(start = ElovaireSpacing.screenHorizontalPadding, top = 4.dp, end = ElovaireSpacing.screenHorizontalPadding, bottom = 8.dp),
@@ -1183,15 +1150,29 @@ internal fun AudiobookDetailScreen(
 }
 
 @Composable
-private fun audiobookArtworkAspectRatio(book: Audiobook): Float {
-    val bitmap = rememberArtworkBitmap(uri = rememberAudiobookArtworkUri(book), size = 384).value
-    return remember(bitmap) {
-        bitmap
-            ?.let { image -> image.width.toFloat() / image.height.toFloat() }
-            ?.takeIf { it.isFinite() && it > 0f }
-            ?.coerceIn(0.6f, 1.6f)
-            ?: 0.75f
-    }
+internal fun AudiobookCover(
+    book: Audiobook,
+    modifier: Modifier,
+    cornerRadius: Dp = ElovaireRadii.artworkSmall,
+    showArtworkGlow: Boolean = false,
+) {
+    val uri = rememberAudiobookArtworkUri(book)
+    val bitmap = rememberArtworkBitmap(uri, size = 384).value
+    val aspectRatio = bitmap
+        ?.let { it.width.toFloat() / it.height }
+        ?.takeIf { it.isFinite() && it > 0f }
+        ?.coerceIn(0.6f, 1.6f)
+        ?: 0.75f
+    ArtworkImageContent(
+        artworkBitmap = bitmap,
+        uri = uri,
+        title = book.title,
+        placeholderIconResId = R.drawable.ic_lucide_book_headphones,
+        modifier = modifier.aspectRatio(aspectRatio),
+        cornerRadius = cornerRadius,
+        requestedSizePx = 384,
+        showArtworkGlow = showArtworkGlow,
+    )
 }
 
 internal data class AudiobookDescriptionPreview(
@@ -1214,34 +1195,6 @@ internal fun audiobookDescriptionPreview(description: String?): AudiobookDescrip
 
 private const val AUDIOBOOK_DESCRIPTION_PREVIEW_MAX_CHARACTERS = 900
 private val AUDIOBOOK_SENTENCE_BREAK = Regex("(?<=[.!?])\\s+")
-
-@Composable
-private fun AudiobookSectionHeader(
-    title: String,
-    iconResId: Int,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(iconResId),
-                contentDescription = null,
-                tint = readableMutedIconColor(),
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-    }
-}
 
 @Composable
 private fun AudiobookActionButton(

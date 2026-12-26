@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
@@ -734,11 +735,7 @@ private fun SearchHistorySectionHeader(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = copy.recentlySearched,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        SectionHeading(copy.recentlySearched, R.drawable.ic_lucide_search)
         InlineActionMotionHost(
             visible = showClearAction,
             surfaceId = "search.history",
@@ -855,13 +852,7 @@ private fun SearchResultsCategoryHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(iconResId), null, Modifier.size(17.dp), tint = readableMutedIconColor())
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        SectionHeading(title, iconResId, Modifier.weight(1f, fill = false))
         Text(
             text = number,
             modifier = Modifier.clearAndSetSemantics { contentDescription = subtitle ?: number },
@@ -1077,7 +1068,7 @@ private fun SearchPlaylistListRow(
             )
             Text(
                 text = localizedCountLabel(playlist.songIds.size, "track", language),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodySmall,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

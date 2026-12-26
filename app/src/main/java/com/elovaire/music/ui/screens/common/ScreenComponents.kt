@@ -2,6 +2,8 @@ package elovaire.music.droidbeauty.app.ui.screens.common
 
 import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +32,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.appLocale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -118,84 +127,54 @@ internal fun readableCardSurfaceColor(): Color {
 }
 
 @Composable
-internal fun SectionTitleRow(
+internal fun SectionHeading(
     title: String,
-    subtitle: String? = null,
-    compact: Boolean = false,
+    @DrawableRes iconResId: Int,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+    val language = LocalAppLanguage.current
+    val label = remember(title, language) { title.uppercase(language.appLocale()) }
+    val tracking = remember(label) { if (label.any { it.isUpperCase() }) 0.085.em else 0.em }
+    val tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+    Row(
+        modifier = modifier.clearAndSetSemantics {
+            heading()
+            text = AnnotatedString(title)
+        },
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(painterResource(iconResId), null, Modifier.size(15.dp), tint = tint)
         Text(
-            text = title,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = if (compact) {
-                MaterialTheme.typography.titleSmall
-            } else {
-                MaterialTheme.typography.headlineMedium
-            },
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = tracking,
+            ),
+            color = tint,
         )
-        if (!subtitle.isNullOrBlank()) {
-            Text(
-                text = subtitle,
-                style = if (compact) {
-                    MaterialTheme.typography.labelLarge
-                } else {
-                    secondaryBodyTextStyle()
-                },
-                color = readableSecondaryTextColor(),
-            )
-        }
     }
 }
 
 @Composable
-internal fun homeModuleTitleStyle(): TextStyle = MaterialTheme.typography.titleMedium
-
-@Composable
-internal fun MutedSectionHeader(
+internal fun SectionLink(
     title: String,
-    iconResId: Int,
-    onClick: (() -> Unit)? = null,
-    titleStyle: TextStyle? = null,
+    @DrawableRes iconResId: Int,
+    onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { heading() }
-            .then(if (onClick != null) Modifier.elovaireClickable(onClick = onClick).heightIn(min = 40.dp) else Modifier),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth()
+            .elovaireClickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(id = iconResId),
-                contentDescription = null,
-                tint = readableMutedIconColor(),
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = title,
-                style = titleStyle ?: homeModuleTitleStyle(),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        if (onClick != null) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_chevron_left),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
-                modifier = Modifier
-                    .size(18.dp)
-                    .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
-            )
-        }
+        SectionHeading(title, iconResId, Modifier.weight(1f))
+        Icon(
+            painterResource(R.drawable.ic_lucide_chevron_left),
+            contentDescription = null,
+            tint = readableMutedIconColor(),
+            modifier = Modifier.size(18.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
+        )
     }
 }
 

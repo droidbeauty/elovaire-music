@@ -380,7 +380,7 @@ private fun CompactNowPlayingBar(
                         )
                         Text(
                             text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.bodySmall,
                             color = secondaryContentColor,
                             maxLines = 1,
                         )
@@ -653,7 +653,7 @@ private fun NowPlayingBar(
                     )
                     Text(
                         text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.bodySmall,
                         color = resolvedSecondaryTextColor,
                         maxLines = 1,
                     )

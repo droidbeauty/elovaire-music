@@ -142,6 +142,32 @@ class PlaybackProgressAccessibilityTest {
     }
 
     @Test
+    fun volumeFillFollowsAnimatedLevelAndLayoutDirection() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        var volume by mutableFloatStateOf(0f)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Box(Modifier.width(300.dp).background(Color.Black)) {
+                    VolumeControlBar(volume = volume, contentColor = Color.White, onVolumeChanged = {})
+                }
+            }
+        }
+        fun checkFill(left: Boolean, right: Boolean) {
+            val pixels = rule.onNodeWithTag("player_volume_control").captureToImage().toPixelMap()
+            val y = pixels.height / 2
+            assertEquals(left, pixels[pixels.width / 4, y].red > 0.6f)
+            assertEquals(right, pixels[pixels.width * 3 / 4, y].red > 0.6f)
+        }
+        checkFill(false, false)
+        rule.runOnIdle { volume = 0.5f }
+        checkFill(true, false)
+        rule.runOnIdle { direction = LayoutDirection.Rtl }
+        checkFill(false, true)
+        rule.runOnIdle { volume = 1f }
+        checkFill(true, true)
+    }
+
+    @Test
     fun rightToLeftVolumeMatchesItsFillForTouchAndKeyboard() {
         var volume by mutableFloatStateOf(0.5f)
         rule.setContent {

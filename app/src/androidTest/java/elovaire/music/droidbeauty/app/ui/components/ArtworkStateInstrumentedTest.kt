@@ -5,6 +5,10 @@ import android.net.Uri
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import elovaire.music.droidbeauty.app.ui.screens.AudiobookCover
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.material3.MaterialTheme
@@ -107,6 +111,39 @@ class ArtworkStateInstrumentedTest {
         }
         composeRule.onNodeWithContentDescription("Track", useUnmergedTree = true).assertWidthIsEqualTo(20.dp).assertHeightIsEqualTo(20.dp)
         composeRule.onNodeWithContentDescription("Singer", useUnmergedTree = true).assertWidthIsEqualTo(20.dp).assertHeightIsEqualTo(20.dp)
+    }
+
+    @Test
+    fun audiobookCoverUsesTheDisplayedImagesAspectRatioWhenSwitchingBooks() {
+        val portrait = Uri.parse("content://test/portrait-cover")
+        val landscape = Uri.parse("content://test/landscape-cover")
+        val book = Audiobook("portrait", "Portrait", "Author", portrait, 1000, emptyList())
+        val current = mutableStateOf(book)
+        fun cache(uri: Uri, width: Int, height: Int, color: Int) {
+            val key = requireNotNull(artworkRequestKey(uri, 384, ArtworkPurpose.UiLarge))
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            ArtworkBitmapCache.put(key.cacheKey, bitmap)
+        }
+        try {
+            cache(portrait, 20, 30, android.graphics.Color.BLUE)
+            cache(landscape, 30, 20, android.graphics.Color.RED)
+            composeRule.setContent {
+                AudiobookCover(current.value, Modifier.width(90.dp).testTag("cover"))
+            }
+            val cover = composeRule.onNodeWithTag("cover")
+            fun checkCover(color: Color) {
+                val pixels = cover.captureToImage().toPixelMap()
+                assertEquals(color, pixels[pixels.width / 2, pixels.height / 2])
+            }
+            cover.assertHeightIsEqualTo(135.dp)
+            checkCover(Color.Blue)
+            composeRule.runOnIdle { current.value = book.copy(stableKey = "landscape", artUri = landscape) }
+            cover.assertHeightIsEqualTo(60.dp)
+            checkCover(Color.Red)
+        } finally {
+            invalidateArtworkCaches(listOf(portrait, landscape))
+        }
     }
 
     @Test

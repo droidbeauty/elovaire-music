@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.i18n.*
 
 import elovaire.music.droidbeauty.app.ui.i18n.localizedTagValidationError
@@ -57,10 +58,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
@@ -242,7 +243,7 @@ internal fun AlbumTagEditorScreen(
                             }
                             item(key = "album_fields", contentType = "album_fields") {
                                 Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap)) {
-                                    TagEditorSectionTitle(copy.albumSection, R.drawable.ic_lucide_disc_album)
+                                    SectionHeading(copy.albumSection, R.drawable.ic_lucide_disc_album)
                                     TagEditorTextField(
                                         value = state.albumTitle,
                                         onValueChange = onAlbumTitleChange,
@@ -284,7 +285,7 @@ internal fun AlbumTagEditorScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    TagEditorSectionTitle(copy.songSection, R.drawable.ic_lucide_list_music)
+                                    SectionHeading(copy.songSection, R.drawable.ic_lucide_list_music)
                                     Text(
                                         text = state.tracks.size.toString(),
                                         style = MaterialTheme.typography.labelLarge,
@@ -344,26 +345,6 @@ internal fun AlbumTagEditorScreen(
             subtitle = album?.title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-    }
-}
-
-@Composable
-private fun TagEditorSectionTitle(title: String, iconResId: Int) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(iconResId),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -448,7 +429,7 @@ private fun EditableTrackCard(
                 painter = painterResource(R.drawable.ic_lucide_chevron_down),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp).rotate(chevronRotation),
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevronRotation },
             )
         }
         AnimatedVisibility(

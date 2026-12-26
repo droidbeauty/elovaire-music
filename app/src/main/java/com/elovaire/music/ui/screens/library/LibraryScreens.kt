@@ -6,8 +6,8 @@ import elovaire.music.droidbeauty.app.ui.components.FrostedArtwork
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
-import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
-import elovaire.music.droidbeauty.app.ui.screens.common.SectionTitleRow
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionLink
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
@@ -103,7 +103,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.platform.LocalConfiguration
@@ -444,12 +443,7 @@ internal fun HomeScreen(
                     HomeModule.RecentlyPlayed -> {
                     item(key = homeItemKey("home_recently_played")) {
                         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
-                            Text(
-                                text = homeCopy.recentlyPlayedSongsTitle,
-                                modifier = Modifier.semantics { heading() },
-                                style = homeModuleTitleStyle(),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                            SectionHeading(homeCopy.recentlyPlayedSongsTitle, R.drawable.ic_lucide_audio_waveform)
                             if (recentSongs.isEmpty()) {
                                 Text(
                                     text = homeCopy.recentlyPlayedSongsEmpty,
@@ -618,10 +612,9 @@ private fun ListeningFeature(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = homeLayoutEditorCopy(language).lastPlayed,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurface.copy(alpha = 0.76f),
+                SectionHeading(
+                    title = homeLayoutEditorCopy(language).lastPlayed,
+                    iconResId = R.drawable.ic_lucide_circle_play,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
@@ -693,25 +686,12 @@ private fun RecentAlbumShelf(
     val visibleAlbums = albums.take(4)
     val columns = recentAlbumColumnCount(LocalRootWindowSizeClass.current.width, visibleAlbums.size)
     val gap = ElovaireSpacing.itemGap
-    Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().semantics { heading() }
-                .elovaireClickable(role = Role.Button, onClick = onOpenCollection).heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = miscPhrase(LocalAppLanguage.current, MiscPhrase.RecentlyAdded),
-                modifier = Modifier.weight(1f),
-                style = homeModuleTitleStyle(),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Icon(
-                painterResource(R.drawable.ic_lucide_chevron_left),
-                contentDescription = null,
-                tint = readableMutedIconColor(),
-                modifier = Modifier.size(18.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
-            )
-        }
+    Column {
+        SectionLink(
+            title = miscPhrase(LocalAppLanguage.current, MiscPhrase.RecentlyAdded),
+            iconResId = R.drawable.ic_lucide_list_plus,
+            onClick = onOpenCollection,
+        )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Preserve the two-cover phone layout and reveal the next sleeve when scrollable.
             val tileWidth = if (visibleAlbums.size > columns) {
@@ -759,24 +739,11 @@ private fun AlbumMonthSeparator(
     modifier: Modifier = Modifier,
 ) {
     val language = LocalAppLanguage.current
-    Row(
+    SectionHeading(
+        title = albumAddedMonthLabel(month, language),
+        iconResId = R.drawable.ic_section_calendar,
         modifier = modifier.padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = albumAddedMonthLabel(month, language),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
-        )
-    }
+    )
 }
 
 @Composable
@@ -2362,7 +2329,7 @@ internal fun ArtistDiscographyPopup(
                                 )
                                 Text(
                                     text = localizedArtistName(artistName, LocalAppLanguage.current),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = readableSecondaryTextColor(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -2419,11 +2386,7 @@ internal fun ArtistDiscographyPopup(
                                                     modifier = Modifier.padding(bottom = 18.dp),
                                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                                 ) {
-                                                    Text(
-                                                        text = commonCopy.genres,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        color = readableSecondaryTextColor(),
-                                                    )
+                                                    SectionHeading(commonCopy.genres, R.drawable.ic_lucide_guitar)
                                                     Text(
                                                         text = discography.genres.joinToString(" · "),
                                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
@@ -2445,10 +2408,10 @@ internal fun ArtistDiscographyPopup(
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
-                                                Text(
-                                                    text = copy.discography,
-                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                SectionHeading(
+                                                    title = copy.discography,
+                                                    iconResId = R.drawable.ic_lucide_disc_album,
+                                                    modifier = Modifier.weight(1f),
                                                 )
                                                 Icon(
                                                     painter = painterResource(
@@ -2807,21 +2770,9 @@ private fun ArtistSectionTitleRow(
     subtitle: String,
     @DrawableRes iconResId: Int,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(id = iconResId),
-            contentDescription = null,
-            tint = readableMutedIconColor(),
-            modifier = Modifier.size(18.dp),
-        )
-        SectionTitleRow(
-            title = title,
-            subtitle = subtitle,
-            compact = true,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionHeading(title, iconResId)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = readableSecondaryTextColor())
     }
 }
 
@@ -2904,14 +2855,7 @@ internal fun FavoriteAlbumsModule(
         // Keep the artwork tint subtle under small type, even for pure white covers.
         FrostedArtwork(cover.value, muted = true)
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(
-                Modifier.padding(top = 2.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(iconResId), null, Modifier.size(17.dp), tint = colors.onSurface)
-                Text(title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
-            }
+            SectionHeading(title, iconResId, Modifier.padding(top = 2.dp, bottom = 10.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columnWidth = 138.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val columns = ((maxWidth + 12.dp) / (columnWidth + 12.dp)).toInt()
@@ -2986,7 +2930,7 @@ private fun AlbumShortcut(
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                title, style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -3047,7 +2991,7 @@ internal fun ArtistRow(
             )
             Text(
                 text = "${localizedCountLabel(artist.albumCount, "album", language)}  •  ${localizedCountLabel(artist.songCount, "song", language)}",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodySmall,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -3129,7 +3073,7 @@ private fun GenreRow(
             )
             Text(
                 text = localizedCountLabel(genre.albumCount, "album", language),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodySmall,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
             )
@@ -3250,7 +3194,7 @@ internal fun HomeRecentSongRow(
                 }
                 Text(
                     text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3403,7 +3347,7 @@ private fun AlbumGridCard(
                 )
                 Text(
                     text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3490,7 +3434,7 @@ internal fun CompactAlbumRow(
                 )
                 Text(
                     text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3568,7 +3512,7 @@ private fun FavoriteAlbumsNotice(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap),
     ) {
-        Text(title, style = homeModuleTitleStyle(), modifier = Modifier.semantics { heading() })
+        SectionHeading(title, R.drawable.ic_lucide_star)
         Text(message, style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
     }
 }

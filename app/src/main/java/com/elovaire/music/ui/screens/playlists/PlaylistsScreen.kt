@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import androidx.compose.foundation.layout.widthIn
 import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
@@ -194,7 +195,11 @@ internal fun PlaylistsScreen(
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = "playlist_section_header",
                     ) {
-                        PlaylistSectionHeader(playlistMainCopy(LocalAppLanguage.current).smartMixes)
+                        SectionHeading(
+                            title = playlistMainCopy(LocalAppLanguage.current).smartMixes,
+                            iconResId = R.drawable.ic_lucide_list_music,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                        )
                     }
                     item(
                         key = "smart_mix_rows",
@@ -316,16 +321,6 @@ private fun SmartMixSeparator() {
 }
 
 @Composable
-private fun PlaylistSectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-    )
-}
-
-@Composable
 private fun SmartPlaylistListRow(
     result: SmartPlaylistResult,
     onClick: (ExpandOrigin) -> Unit,
@@ -440,7 +435,7 @@ internal fun PlaylistGridTile(
             )
             Text(
                 text = localizedCountLabel(playlist.songIds.size, "song", language),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

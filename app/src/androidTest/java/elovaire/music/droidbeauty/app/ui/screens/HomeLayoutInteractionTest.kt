@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -332,5 +333,8 @@ class HomeLayoutInteractionTest {
         val daily = rule.onNodeWithText("Album of the day").getUnclippedBoundsInRoot().top
         val recentlyPlayed = rule.onNodeWithText("Recently played").getUnclippedBoundsInRoot().top
         assertTrue(daily < recentlyPlayed)
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        rule.onNodeWithText("Album of the day").assert(heading)
+        rule.onNodeWithText("Recently played").assert(heading)
     }
 }

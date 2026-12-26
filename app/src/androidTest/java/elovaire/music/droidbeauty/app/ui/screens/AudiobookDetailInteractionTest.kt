@@ -276,6 +276,22 @@ class AudiobookDetailInteractionTest {
     }
 
     @Test
+    fun listeningSortReadsEachBooksProgressOnce() {
+        val books = listOf(
+            Audiobook("first", "Alpha", "Author", null, 100L, emptyList()),
+            Audiobook("second", "Beta", "Author", null, 100L, emptyList()),
+        )
+        val reads = mutableListOf<String>()
+        rule.setContent {
+            rememberSortedAudiobooksForDisplay(books, { key ->
+                reads.add(key)
+                null
+            }, AudiobookSortMode.NeverListened)
+        }
+        rule.runOnIdle { assertEquals(listOf("first", "second"), reads) }
+    }
+
+    @Test
     fun alphabeticalSortIgnoresProgressUpdatesWhileListeningSortTracksThem() {
         val first = Audiobook("first", "Alpha", "Author", null, 100L, emptyList())
         val second = Audiobook("second", "Beta", "Author", null, 100L, emptyList())

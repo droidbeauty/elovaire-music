@@ -1,11 +1,11 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
 import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -291,17 +291,10 @@ internal fun EqualizerScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_lucide_volume_2),
-                            contentDescription = null,
-                            tint = readableMutedIconColor(),
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = preampLabel(language),
+                        SectionHeading(
+                            title = preampLabel(language),
+                            iconResId = R.drawable.ic_lucide_volume_2,
                             modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                         )
                         Text(
                             text = formatPreampDb(settings.preampDb),
@@ -333,7 +326,7 @@ internal fun EqualizerScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 ) {
-                    SettingsCategoryText(
+                    SectionHeading(
                         title = uiPhrase(language, UiPhrase.ToneShaping),
                         iconResId = R.drawable.ic_lucide_audio_waveform,
                     )
@@ -394,7 +387,7 @@ internal fun EqualizerScreen(
             }
             item(key = "spaciousness", contentType = "effects") {
                 Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
-                    SettingsCategoryText(
+                    SectionHeading(
                         title = copy.spaciousness,
                         iconResId = R.drawable.ic_lucide_wind,
                     )
@@ -425,10 +418,10 @@ internal fun EqualizerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = uiPhrase(language, UiPhrase.Reverb),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        SectionHeading(
+                            title = uiPhrase(language, UiPhrase.Reverb),
+                            iconResId = R.drawable.ic_section_reverb,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
                         Text(
                             text = if (settings.reverbDurationMs <= 0) uiPhrase(language, UiPhrase.Off) else "${settings.reverbDurationMs} ms",
@@ -1666,31 +1659,6 @@ internal fun EqHorizontalScrollbar(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsCategoryText(
-    title: String,
-    @DrawableRes iconResId: Int? = null,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (iconResId != null) {
-            Icon(
-                painter = painterResource(id = iconResId),
-                contentDescription = null,
-                tint = readableMutedIconColor(),
-                modifier = Modifier.size(15.dp),
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-        )
     }
 }
 

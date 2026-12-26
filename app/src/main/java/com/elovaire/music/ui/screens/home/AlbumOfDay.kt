@@ -54,7 +54,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.albumOfDayTitle
 import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
-import elovaire.music.droidbeauty.app.ui.screens.common.homeModuleTitleStyle
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import java.io.IOException
@@ -132,7 +132,7 @@ internal fun AlbumOfDayModule(
             .elovaireClickable(onClick = open),
         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
     ) {
-        Text(albumOfDayTitle(language), style = homeModuleTitleStyle())
+        SectionHeading(albumOfDayTitle(language), R.drawable.ic_lucide_sun)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val sleeve = (maxWidth * 0.255f).coerceAtMost(96.dp)
             Row(
@@ -188,14 +188,14 @@ internal fun AlbumOfDayModule(
                     )
                     Text(
                         text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (metadata.isNotEmpty()) Text(
                         text = metadata,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

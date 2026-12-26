@@ -5472,7 +5472,6 @@ internal fun VolumeControlBar(
         ),
         label = "player_volume_slider",
     )
-    val displayedVolume = if (isDragging) volume.coerceIn(0f, 1f) else animatedVolume
     val latestOnVolumeChanged by rememberUpdatedState(onVolumeChanged)
     val accessibilityCopy = playerControlAccessibilityCopy(LocalAppLanguage.current)
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
@@ -5544,7 +5543,9 @@ internal fun VolumeControlBar(
                         }
                     },
             ) {
-                VolumeTrack(displayedVolume, contentColor)
+                VolumeTrack(contentColor) {
+                    if (isDragging) volume.coerceIn(0f, 1f) else animatedVolume
+                }
             }
         }
         Icon(
@@ -5557,23 +5558,21 @@ internal fun VolumeControlBar(
 }
 
 @Composable
-private fun BoxScope.VolumeTrack(displayedVolume: Float, contentColor: Color) {
-    Box(
-        modifier = Modifier
+private fun BoxScope.VolumeTrack(contentColor: Color, displayedVolume: () -> Float) {
+    Spacer(
+        Modifier
             .fillMaxWidth()
             .height(5.dp)
-            .clip(RoundedCornerShape(ElovaireRadii.pill))
-            .background(contentColor.copy(alpha = 0.22f))
-            .align(Alignment.CenterStart),
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth(displayedVolume)
-            .height(5.dp)
-            .clip(RoundedCornerShape(ElovaireRadii.pill))
-            .background(contentColor)
-            .align(Alignment.CenterStart),
+            .align(Alignment.CenterStart)
+            .drawBehind {
+                val radius = CornerRadius(size.height / 2f)
+                drawRoundRect(contentColor.copy(alpha = 0.22f), cornerRadius = radius)
+                val width = (size.width * displayedVolume().coerceIn(0f, 1f)).roundToInt().toFloat()
+                if (width > 0f) {
+                    val left = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - width else 0f
+                    drawRoundRect(contentColor, Offset(left, 0f), Size(width, size.height), radius)
+                }
+            },
     )
 }
 

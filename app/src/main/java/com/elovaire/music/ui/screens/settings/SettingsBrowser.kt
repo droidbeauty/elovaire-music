@@ -15,7 +15,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.commonUiCopy
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.i18n.audiobookSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
 import elovaire.music.droidbeauty.app.ui.i18n.nowPlayingBarStyleCopy
@@ -78,6 +81,14 @@ private fun SettingsBrowser(selected: String, bottomPadding: Dp, onSelect: (Stri
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottomPadding + 20.dp),
         ) {
             items(entries, key = { it.first }) { (route, title) ->
+                // Keep each heading in its first item's slot so route indices still match the list.
+                val heading = Modifier.padding(start = 10.dp, end = 10.dp, top = if (route == HOME_LAYOUT_ROUTE) 4.dp else 16.dp, bottom = 6.dp)
+                when (route) {
+                    HOME_LAYOUT_ROUTE -> SectionHeading(copy.appearance, R.drawable.ic_lucide_palette, heading)
+                    EQUALIZER_ROUTE -> SectionHeading(copy.sound, R.drawable.ic_lucide_volume_2, heading)
+                    LIBRARY_FOLDERS_ROUTE -> SectionHeading(commonUiCopy(language).library, R.drawable.ic_lucide_library, heading)
+                    PRIVACY_POLICY_ROUTE -> SectionHeading(copy.otherSettings, R.drawable.ic_lucide_settings, heading)
+                }
                 SettingNavigationRow(
                     title = title, subtitle = "", onClick = { onSelect(route) },
                     modifier = Modifier.fillMaxWidth().openedCollectionRow(route == selected).padding(horizontal = 10.dp),

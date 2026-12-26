@@ -4,7 +4,10 @@ import android.net.Uri
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -45,6 +48,8 @@ import elovaire.music.droidbeauty.app.ui.screens.LocalRootWindowHinges
 import elovaire.music.droidbeauty.app.ui.screens.RootWindowHinges
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import elovaire.music.droidbeauty.app.ui.screens.rememberPlaylistCoverRequests
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +59,29 @@ import org.junit.runner.RunWith
 class PlaylistDetailComposeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun rearrangingCollageMovesExistingArtworkRequests() {
+        var songs by mutableStateOf((1L..4L).map { id ->
+            testSong(id).copy(albumId = id, artUri = Uri.parse("content://test/cover/$id"))
+        })
+        var requests = emptyList<State<ImageBitmap?>>()
+        composeRule.setContent {
+            val current = rememberPlaylistCoverRequests(songs)
+            SideEffect { requests = current }
+        }
+        val original = composeRule.runOnIdle {
+            assertEquals(4, requests.size)
+            songs = songs.reversed()
+            requests
+        }
+        composeRule.runOnIdle {
+            assertEquals(4, requests.size)
+            original.reversed().forEachIndexed { index, request -> assertSame(request, requests[index]) }
+            songs = songs.take(1)
+        }
+        composeRule.runOnIdle { assertSame(original.last(), requests.single()) }
+    }
 
     @Test
     fun longPlaylistKeepsVisibleSongWhenFoldingAndUnfolding() {

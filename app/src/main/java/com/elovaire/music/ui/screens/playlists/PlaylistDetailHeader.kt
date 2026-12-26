@@ -23,6 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -53,6 +56,7 @@ import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextCol
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 private fun playlistCoverSize(width: Dp) = (width * 0.38f - 10.dp).coerceIn(0.dp, 160.dp)
@@ -88,15 +92,15 @@ internal fun PlaylistDetailHeader(
     offlineControl: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val uris = remember(songs) {
-        val artwork = playlistCollageSongs(songs).mapNotNull { it.artUri }.distinct()
-        if (artwork.size == 4) artwork else artwork.take(1)
-    }
-    val covers = uris.map { rememberArtworkBitmap(it, size = 512).value }
-    val backdrop by produceState<ImageBitmap?>(null, covers) {
-        value = null
-        if (covers.any { it != null }) {
-            value = withContext(Dispatchers.Default) { blurredPlaylistCover(covers) }
+    val requests = rememberPlaylistCoverRequests(songs)
+    val backdrop by key(requests) {
+        produceState<ImageBitmap?>(null) {
+            if (requests.isEmpty()) return@produceState
+            snapshotFlow { requests.map { it.value } }.collectLatest { covers ->
+                value = if (covers.any { it != null }) {
+                    withContext(Dispatchers.Default) { blurredPlaylistCover(covers) }
+                } else null
+            }
         }
     }
     val top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap
@@ -128,7 +132,7 @@ internal fun PlaylistDetailHeader(
                 horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlaylistCover(covers, Modifier.size(coverSize))
+                PlaylistCover(requests, Modifier.size(coverSize))
                 Column(
                     modifier = Modifier.weight(1f).padding(end = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -167,7 +171,17 @@ internal fun PlaylistDetailHeader(
 }
 
 @Composable
-private fun PlaylistCover(covers: List<ImageBitmap?>, modifier: Modifier) {
+internal fun rememberPlaylistCoverRequests(songs: List<Song>): List<State<ImageBitmap?>> {
+    val uris = remember(songs) {
+        val artwork = playlistCollageSongs(songs).mapNotNull { it.artUri }.distinct()
+        if (artwork.size == 4) artwork else artwork.take(1)
+    }
+    return uris.map { uri -> key(uri) { rememberArtworkBitmap(uri, size = 512) } }
+}
+
+@Composable
+private fun PlaylistCover(requests: List<State<ImageBitmap?>>, modifier: Modifier) {
+    val covers = requests.map { it.value }
     Box(
         modifier.clip(RoundedCornerShape(ElovaireRadii.artwork)).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,

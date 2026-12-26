@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -158,13 +157,9 @@ internal fun BoxScope.FastScrollbar(
         val viewportHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         val scrollableContentHeightPx = state.maxValue.toFloat()
         if (scrollableContentHeightPx <= 0f) return@BoxWithConstraints
-        val scrollPosition by remember(state) {
-            derivedStateOf { state.value }
-        }
-
         val estimatedContentHeightPx = viewportHeightPx + scrollableContentHeightPx
         FastScrollbarTrack(
-            scrollFraction = (scrollPosition / scrollableContentHeightPx).coerceIn(0f, 1f),
+            scrollFraction = (state.value / scrollableContentHeightPx).coerceIn(0f, 1f),
             viewportFraction = (viewportHeightPx / estimatedContentHeightPx).coerceIn(0f, 1f),
             totalItems = 2,
             topInset = topInset,
@@ -409,7 +404,7 @@ private fun BoxScope.FastScrollbarTrack(
                 thumbHeight = with(density) { layout.thumbLengthPx.toDp() },
                 thumbOffsetPx = layout.thumbOffsetPx,
                 thumbWidth = if (isDragging) 5.dp else FastScrollbarThumbWidth,
-                alpha = chromeAlpha,
+                alpha = { chromeAlpha },
             )
         }
         if (trackGesturesEnabled && (visible || isDragging)) {
@@ -431,14 +426,14 @@ private fun BoxScope.FastScrollbarChrome(
     thumbHeight: Dp,
     thumbOffsetPx: Float,
     thumbWidth: Dp,
-    alpha: Float,
+    alpha: () -> Float,
 ) {
     Box(
         modifier = Modifier
             .align(Alignment.CenterEnd)
             .fillMaxHeight()
             .width(FastScrollbarTrackWidth)
-            .alpha(alpha)
+            .graphicsLayer { this.alpha = alpha() }
             .clip(RoundedCornerShape(ElovaireRadii.pill))
             .background(trackColor),
     )
@@ -448,7 +443,7 @@ private fun BoxScope.FastScrollbarChrome(
             .width(thumbWidth)
             .height(thumbHeight)
             .graphicsLayer {
-                this.alpha = alpha
+                this.alpha = alpha()
                 translationY = thumbOffsetPx
             }
             .clip(RoundedCornerShape(ElovaireRadii.pill))

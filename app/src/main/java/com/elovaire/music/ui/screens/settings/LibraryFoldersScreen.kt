@@ -1,4 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
@@ -240,10 +241,9 @@ internal fun LibraryFoldersScreen(
             }
             if (networkSources.isNotEmpty()) {
                 item {
-                    Text(
-                        text = networkCopy.sectionTitle,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                    SectionHeading(
+                        title = networkCopy.sectionTitle,
+                        iconResId = R.drawable.ic_lucide_server,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -298,6 +298,15 @@ internal fun LibraryFoldersScreen(
                     }
                 }
             } else {
+                if (networkSources.isNotEmpty() && folders.isNotEmpty()) {
+                    item(key = "local_folders_heading") {
+                        SectionHeading(
+                            title = copy.title,
+                            iconResId = R.drawable.ic_lucide_folder,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                }
                 items(
                     items = folders,
                     key = { folder -> folder.uri?.toString() ?: folder.path },

@@ -1,10 +1,10 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import elovaire.music.droidbeauty.app.BuildConfig
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.rememberTextMeasurer
 import elovaire.music.droidbeauty.app.ui.i18n.*
@@ -40,7 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -50,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -178,11 +180,12 @@ internal fun SettingsScreen(
     var scanStartingContentRevision by remember { mutableStateOf("") }
     var scanObservedLoading by remember { mutableStateOf(false) }
 
+    val scanReachedEnd = libraryScanProgress >= 1f
     LaunchedEffect(
         scanRequestId,
         scanPopupVisible,
         libraryScanIsLoading,
-        libraryScanProgress,
+        scanReachedEnd,
         libraryScanError,
         libraryScanPermissionGranted,
         libraryContentRevision,
@@ -195,7 +198,7 @@ internal fun SettingsScreen(
             return@LaunchedEffect
         }
         val scanFinished = scanObservedLoading ||
-            libraryScanProgress >= 1f ||
+            scanReachedEnd ||
             libraryScanError != null ||
             !libraryScanPermissionGranted
         if (!scanFinished) return@LaunchedEffect
@@ -655,7 +658,7 @@ private fun LanguageSelectionDialog(
                                 .ensureSingleItemRubberBand(listState),
                             verticalArrangement = Arrangement.spacedBy(rowSpacing),
                         ) {
-                            items(languages, key = { it.name }) { language ->
+                            itemsIndexed(languages, key = { _, language -> language.name }) { index, language ->
                                 LanguagePickerOptionRow(
                                     language = language,
                                     selected = language == pendingLanguage,
@@ -665,7 +668,7 @@ private fun LanguageSelectionDialog(
                                         )
                                         .elovaireListReveal(
                                             itemKey = language.name,
-                                            index = languages.indexOf(language),
+                                            index = index,
                                             registry = revealRegistry,
                                         ),
                                     onClick = { pendingLanguage = language },
@@ -736,7 +739,7 @@ private fun LanguagePickerOptionRow(
             .height(56.dp)
             .padding(end = 16.dp)
             .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(highlightColor)
+            .drawBehind { drawRect(highlightColor) }
             .elovaireClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onClick,
@@ -774,11 +777,14 @@ private fun BoxScope.LibraryScanProgressPopup(
     doneLabel: String,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    val animatedProgress by animateFloatAsState(
+    val animatedProgress = animateFloatAsState(
         targetValue = progress,
         animationSpec = motionSpecs.tween(MotionDuration.Quick, easing = MotionEasing.RefinedDecelerate),
         label = "settings_library_scan_progress",
     )
+    val percent by remember(animatedProgress) {
+        derivedStateOf { (animatedProgress.value * 100f).roundToInt() }
+    }
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier
@@ -814,7 +820,7 @@ private fun BoxScope.LibraryScanProgressPopup(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (done) doneLabel else "${(animatedProgress * 100f).roundToInt()}%",
+                    text = if (done) doneLabel else "$percent%",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -835,7 +841,7 @@ private fun BoxScope.LibraryScanProgressPopup(
                     }
                 } else {
                     CircularProgressIndicator(
-                        progress = { animatedProgress },
+                        progress = { animatedProgress.value },
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary,
@@ -869,20 +875,11 @@ internal fun SettingsSectionHeader(
     @DrawableRes iconResId: Int,
     first: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = if (first) 4.dp else ElovaireSpacing.itemGap)
-            .semantics { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            painter = painterResource(id = iconResId),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(17.dp),
-        )
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-    }
+    SectionHeading(
+        title = title,
+        iconResId = iconResId,
+        modifier = Modifier.fillMaxWidth().padding(top = if (first) 4.dp else ElovaireSpacing.itemGap),
+    )
 }
 
 @Composable

@@ -1,5 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
+import elovaire.music.droidbeauty.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,9 +123,11 @@ internal fun PlaylistBrowser(
             }
             if (mixes.isNotEmpty()) {
                 item(key = "mixes") {
-                    Text(playlistMainCopy(language).smartMixes, Modifier.padding(12.dp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        style = MaterialTheme.typography.titleMedium)
+                    SectionHeading(
+                        title = playlistMainCopy(language).smartMixes,
+                        iconResId = R.drawable.ic_lucide_list_music,
+                        modifier = Modifier.padding(12.dp),
+                    )
                 }
                 items(mixes, key = { Routes.smartPlaylist(it.playlist.id) }, contentType = { "mix" }) { mix ->
                     val route = Routes.smartPlaylist(mix.playlist.id)

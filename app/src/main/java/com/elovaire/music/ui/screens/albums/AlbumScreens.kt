@@ -1,10 +1,10 @@
 package elovaire.music.droidbeauty.app.ui.screens
+import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.toggleSelection
 
 import androidx.activity.compose.BackHandler
@@ -638,25 +638,11 @@ private fun KeepAlbumEndOnResize(albumId: Long, list: LazyListState) {
 private fun DiscSectionHeader(
     discNumber: Int,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_lucide_disc_3),
-            contentDescription = null,
-            tint = readableMutedIconColor(),
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = "${discLabel(LocalAppLanguage.current)} $discNumber",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
+    SectionHeading(
+        title = "${discLabel(LocalAppLanguage.current)} $discNumber",
+        iconResId = R.drawable.ic_lucide_disc_3,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+    )
 }
 
 @Composable
@@ -811,7 +797,7 @@ private fun AlbumSongRow(
                 }
                 Text(
                     text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1340,7 +1326,7 @@ private fun SelectableSongRow(
                 }
                 Text(
                     text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1424,7 +1410,7 @@ private fun SelectableAlbumPickerRow(
                 )
                 Text(
                     text = localizedArtistName(album.artist, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
