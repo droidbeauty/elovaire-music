@@ -13,7 +13,7 @@ internal object PreferenceCollectionCodec {
     private const val MAX_SERIALIZED_FIELD_CHARS = 32 * 1024
     private const val MAX_DECODED_FIELD_CHARS = 16 * 1024
     private const val MAX_PLAY_COUNT_SERIALIZED_CHARS = 4 * 1024 * 1024
-    private const val MAX_PLAY_COUNT_ENTRIES = 100_000
+    const val MAX_PLAY_COUNT_ENTRIES = 100_000
 
     fun serializeSearchHistory(entry: SearchHistoryEntry): String = listOf(
         entry.key,

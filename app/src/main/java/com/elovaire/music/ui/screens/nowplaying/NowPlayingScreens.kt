@@ -167,6 +167,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -265,9 +267,12 @@ import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.LocalTextScale
 import elovaire.music.droidbeauty.app.ui.theme.InkText
+import elovaire.music.droidbeauty.app.ui.theme.LyricFontFamily
+import elovaire.music.droidbeauty.app.ui.theme.LyricWeightStep
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -1900,6 +1905,18 @@ internal fun audiobookChapterIndexAt(chapters: List<AudiobookChapter>, positionM
 }
 
 @Composable
+internal fun rememberQueueChapterIndex(
+    chapters: List<AudiobookChapter>,
+    progressState: StateFlow<PlaybackProgressState>,
+): Int {
+    if (chapters.size < 2) return 0
+    val progress = progressState.collectAsStateWithLifecycle()
+    return remember(chapters, progress) {
+        derivedStateOf { audiobookChapterIndexAt(chapters, progress.value.displayPositionMs).coerceAtLeast(0) }
+    }.value
+}
+
+@Composable
 private fun NowPlayingProgressSummary(
     playbackManager: NowPlayingPlayback,
     currentSongId: Long,
@@ -1918,6 +1935,7 @@ private fun NowPlayingProgressSummary(
         currentSongId = currentSongId,
         freezeUpdates = freezeUpdates,
     )
+    val formatLocale = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)
     val progress = remember(playbackProgress.displayPositionMs, playbackProgress.durationMs) {
         if (playbackProgress.durationMs > 0L) {
             (playbackProgress.displayPositionMs.toFloat() / playbackProgress.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -1925,8 +1943,10 @@ private fun NowPlayingProgressSummary(
             0f
         }
     }
-    val chapterIndex = remember(chapters, playbackProgress.displayPositionMs) {
+    val chapterIndex = if (audiobookMode && chapters.size > 1) {
         audiobookChapterIndexAt(chapters, playbackProgress.displayPositionMs).coerceAtLeast(0)
+    } else {
+        0
     }
     Column(
         modifier = modifier,
@@ -1966,7 +1986,9 @@ private fun NowPlayingProgressSummary(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    text = formatPlaybackPosition(playbackProgress.displayPositionMs),
+                    text = remember(playbackProgress.displayPositionMs / 1000, formatLocale) {
+                        formatPlaybackPosition(playbackProgress.displayPositionMs)
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = contentColor,
                 )
@@ -1989,7 +2011,9 @@ private fun NowPlayingProgressSummary(
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Text(
-                    text = formatDuration(playbackProgress.durationMs),
+                    text = remember(playbackProgress.durationMs, formatLocale) {
+                        formatDuration(playbackProgress.durationMs)
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = secondaryContentColor,
                 )
@@ -2069,9 +2093,12 @@ private fun QueueSheet(
     modifier: Modifier = Modifier,
 ) {
     val language = LocalAppLanguage.current
-    val playbackProgress by playbackManager.progressState.collectAsStateWithLifecycle()
-    val progressPositionMs = playbackProgress.displayPositionMs
-    val playbackDurationMs = playbackProgress.durationMs
+    val playbackDurationMs = if (audiobookMode && chapters.isEmpty()) {
+        val progress = playbackManager.progressState.collectAsStateWithLifecycle()
+        remember(progress) { derivedStateOf { progress.value.durationMs } }.value
+    } else {
+        0L
+    }
     val listState = rememberElovaireLazyListState("now_playing_queue")
     val queueEdgeHazeState = rememberHazeState()
     val audiobookChapters = remember(audiobookMode, chapters, currentSong, playbackDurationMs) {
@@ -2086,9 +2113,7 @@ private fun QueueSheet(
             listOf(AudiobookChapter(currentSong?.title.orEmpty(), 0L, durationMs))
         }
     }
-    val activeChapterIndex = remember(audiobookChapters, progressPositionMs) {
-        audiobookChapterIndexAt(audiobookChapters, progressPositionMs).coerceAtLeast(0)
-    }
+    val activeChapterIndex = rememberQueueChapterIndex(audiobookChapters, playbackManager.progressState)
     var playlistTargetSong by remember(currentSong?.id, queue) { mutableStateOf<Song?>(null) }
     val status = when (notice) {
         QueueNotice.Shuffle -> QueueStatus(randomOrderLabel(language), shuffleEnabled)
@@ -4807,39 +4832,26 @@ private fun LyricsPlaybackProgressRing(
     contentColor: Color,
 ) {
     val progress by playbackManager.progressState.collectAsStateWithLifecycle()
-    val fraction = remember(progress.displayPositionMs, progress.durationMs) {
-        if (progress.durationMs > 0L) {
-            (progress.displayPositionMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-    }
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val strokeWidth = size.minDimension * 0.1f
-        val arcInset = strokeWidth / 2f + 2.2f
-        val arcSize = Size(
-            width = size.width - (arcInset * 2f),
-            height = size.height - (arcInset * 2f),
-        )
-        drawArc(
-            color = contentColor.copy(alpha = 0.18f),
-            startAngle = -90f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = Offset(arcInset, arcInset),
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
-        drawArc(
-            color = contentColor,
-            startAngle = -90f,
-            sweepAngle = 360f * fraction,
-            useCenter = false,
-            topLeft = Offset(arcInset, arcInset),
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
-    }
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val strokeWidth = size.minDimension * 0.1f
+            val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            val inset = strokeWidth / 2f + 2.2f
+            val origin = Offset(inset, inset)
+            val arcSize = Size(size.width - 2f * inset, size.height - 2f * inset)
+            val track = contentColor.copy(alpha = 0.18f)
+            onDrawBehind {
+                val current = progress
+                val fraction = if (current.durationMs > 0L) {
+                    (current.displayPositionMs.toFloat() / current.durationMs.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                drawArc(track, -90f, 360f, false, origin, arcSize, style = stroke)
+                drawArc(contentColor, -90f, 360f * fraction, false, origin, arcSize, style = stroke)
+            }
+        },
+    )
 }
 
 @Composable
@@ -5021,28 +5033,20 @@ private fun LyricsReadyContent(
             contentType = { _, _ -> "lyric_line" },
         ) { index, line ->
             val isActive = payload.isSynced && index == activeLyricLineIndex
-            val lineAlpha = animateFloatAsState(
-                targetValue = when {
-                    !payload.isSynced -> 0.92f
-                    isActive -> 1f
-                    else -> 0.60f
-                },
+            val emphasis = animateFloatAsState(
+                targetValue = if (isActive) 1f else 0f,
                 animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.RefinedDecelerate),
-                label = "lyrics_line_alpha_$index",
+                label = "lyrics_line_emphasis",
             )
-            Text(
+            LyricLineText(
                 text = line.text,
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium),
+                synced = payload.isSynced,
+                emphasis = emphasis,
                 color = contentColor,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                softWrap = true,
-                maxLines = Int.MAX_VALUE,
                 modifier = Modifier
                     .animateItem(placementSpec = motionSpecs.listPlacement())
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = lineAlpha.value
-                    }
+                    .then(if (payload.isSynced) Modifier.semantics { selected = isActive } else Modifier)
                     .clickable(
                         enabled = payload.isSynced && line.startTimeMs != null,
                         interactionSource = remember { MutableInteractionSource() },
@@ -5064,6 +5068,45 @@ private fun LyricsReadyContent(
             )
         }
     }
+}
+
+@Composable
+private fun LyricLineText(
+    text: String,
+    synced: Boolean,
+    emphasis: State<Float>,
+    color: Color,
+    modifier: Modifier,
+) {
+    val headline = MaterialTheme.typography.headlineMedium
+    if (!synced) {
+        Text(text, modifier.graphicsLayer { alpha = 0.92f }, color = color, style = headline, fontWeight = FontWeight.Medium)
+        return
+    }
+
+    val weight by remember(emphasis) {
+        derivedStateOf {
+            val range = FontWeight.SemiBold.weight - FontWeight.Medium.weight
+            val step = (emphasis.value * range / LyricWeightStep).roundToInt()
+            FontWeight(FontWeight.Medium.weight + step * LyricWeightStep)
+        }
+    }
+    val style = headline.copy(fontFamily = LyricFontFamily, fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Simple)
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    Text(
+        text = text,
+        style = style,
+        fontWeight = weight,
+        color = color,
+        modifier = modifier
+            .layout { measurable, constraints ->
+                // Reserve the widest face's height even when the medium line fits in fewer rows.
+                val height = measurer.measure(text, style, constraints = constraints).size.height
+                val child = measurable.measure(constraints.copy(minHeight = height))
+                layout(child.width, child.height) { child.place(0, 0) }
+            }
+            .graphicsLayer { alpha = 0.60f + 0.40f * emphasis.value },
+    )
 }
 
 // Reserve the final bounds during entry. Read progress only at the preceding section's

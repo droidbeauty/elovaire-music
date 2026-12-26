@@ -37,10 +37,6 @@ internal class AtomicWidgetSnapshotStore private constructor(
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : this(AtomicFile(file), ioDispatcher)
 
-    private val mutex = Mutex()
-    private var hasLoaded = false
-    private var cachedSnapshot: WidgetPlaybackSnapshot? = null
-
     override suspend fun readLatest(): WidgetPlaybackSnapshot? = withContext(ioDispatcher) {
         mutex.withLock { loadLocked() }
     }
@@ -51,7 +47,8 @@ internal class AtomicWidgetSnapshotStore private constructor(
             require(snapshot.schemaVersion == WidgetPlaybackSnapshot.CURRENT_SCHEMA_VERSION)
             val current = loadLocked()
             if (current?.hasSameWidgetContent(snapshot) == true) return@withLock false
-            require(snapshot.contentRevision > (current?.contentRevision ?: 0L)) {
+            require(snapshot.contentRevision > (current?.contentRevision ?: 0L) ||
+                current?.contentRevision == Long.MAX_VALUE && snapshot.contentRevision == 1L) {
                 "Widget snapshot revision must increase when widget-visible content changes."
             }
 
@@ -63,8 +60,6 @@ internal class AtomicWidgetSnapshotStore private constructor(
                 output.write(WidgetPlaybackSnapshotCodec.encode(snapshot))
                 output.flush()
                 atomicFile.finishWrite(output)
-                cachedSnapshot = snapshot
-                hasLoaded = true
                 true
             } catch (failure: Throwable) {
                 atomicFile.failWrite(output)
@@ -76,44 +71,24 @@ internal class AtomicWidgetSnapshotStore private constructor(
     override suspend fun clear() = withContext(ioDispatcher) {
         mutex.withLock {
             atomicFile.delete()
-            cachedSnapshot = null
-            hasLoaded = true
         }
     }
 
-    private fun loadLocked(): WidgetPlaybackSnapshot? {
-        if (hasLoaded) return cachedSnapshot
-        cachedSnapshot = try {
-            atomicFile.openRead().use { input ->
-                if (atomicFile.baseFile.length() > WidgetPlaybackSnapshotCodec.MAX_FILE_BYTES) {
-                    null
-                } else {
-                    val bytes = input.readAtMost(WidgetPlaybackSnapshotCodec.MAX_FILE_BYTES)
-                    WidgetPlaybackSnapshotCodec.decode(bytes)
-                }
-            }
-        } catch (_: IOException) {
-            null
+    private fun loadLocked(): WidgetPlaybackSnapshot? = try {
+        atomicFile.openRead().use { input ->
+            val size = input.channel.size()
+            if (size !in 1L..WidgetPlaybackSnapshotCodec.MAX_FILE_BYTES.toLong()) return null
+            val bytes = ByteArray(size.toInt())
+            DataInputStream(input).readFully(bytes)
+            WidgetPlaybackSnapshotCodec.decode(bytes)
         }
-        hasLoaded = true
-        return cachedSnapshot
-    }
-
-    private fun java.io.InputStream.readAtMost(maxBytes: Int): ByteArray? {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var totalBytes = 0
-        while (true) {
-            val count = read(buffer)
-            if (count < 0) break
-            totalBytes += count
-            if (totalBytes > maxBytes) return null
-            output.write(buffer, 0, count)
-        }
-        return output.toByteArray()
+    } catch (_: IOException) {
+        null
     }
 
     private companion object {
+        // Glance and the playback observer construct separate handles to the same AtomicFile.
+        val mutex = Mutex()
         const val SNAPSHOT_FILE_NAME = "widget-playback-state.bin"
     }
 }

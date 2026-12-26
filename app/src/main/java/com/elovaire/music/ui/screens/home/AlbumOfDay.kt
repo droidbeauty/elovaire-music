@@ -116,7 +116,9 @@ internal fun AlbumOfDayModule(
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val open = { onOpen(bounds.toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat())) }
     val albumArtworkUri = rememberAlbumArtworkUri(album)
-    val accent = rememberArtworkPaletteAccent(albumArtworkUri).value ?: MaterialTheme.colorScheme.primary
+    val accent = rememberArtworkPaletteAccent(albumArtworkUri)
+    val title = localizedAlbumTitle(album.title, language)
+    val copy = remember(language) { rootUiCopy(language) }
     val metadata = remember(album.songs) {
         listOfNotNull(
             album.songs.firstNotNullOfOrNull { it.releaseYear }?.toString(),
@@ -167,7 +169,8 @@ internal fun AlbumOfDayModule(
                     ArtworkImage(
                         uri = albumArtworkUri,
                         placeholderIconResId = R.drawable.ic_lucide_audio_waveform,
-                        title = localizedAlbumTitle(album.title, language),
+                        title = title,
+                        requestedSizePx = 512,
                         modifier = Modifier.size(sleeve),
                         cornerRadius = ElovaireRadii.artworkSmall,
                     )
@@ -177,7 +180,7 @@ internal fun AlbumOfDayModule(
                     verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
                 ) {
                     Text(
-                        text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
+                        text = title,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -197,10 +200,10 @@ internal fun AlbumOfDayModule(
                     )
                 }
                 HomePlaybackActions(
-                    accent = accent,
-                    playLabel = rootUiCopy(language).playAlbum,
+                    accent = accent.value ?: MaterialTheme.colorScheme.primary,
+                    playLabel = copy.playAlbum,
                     onPlay = onPlay,
-                    shuffleLabel = rootUiCopy(language).shuffleAlbum,
+                    shuffleLabel = copy.shuffleAlbum,
                     onShuffle = onShuffle,
                 )
             }

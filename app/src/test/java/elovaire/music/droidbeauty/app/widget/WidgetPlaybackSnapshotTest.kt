@@ -144,6 +144,18 @@ class WidgetPlaybackSnapshotTest {
         assertEquals(0L, snapshot.capturedAtElapsedRealtimeMs)
     }
 
+    @Test
+    fun textEndsOnACharacterBoundaryAndUrisAreNeverCutIntoDifferentUris() {
+        val prefix = "x".repeat(WidgetPlaybackSnapshot.MAX_TEXT_LENGTH - 1)
+        val track = song().copy(title = prefix + "🎵", artUri = TestUri("content://art/$prefix"),
+            uri = TestUri("content://song/$prefix"))
+        val snapshot = projectWidgetPlaybackSnapshot(PlaybackNowPlayingState(track), PlaybackTransportState(),
+            PlaybackQueueState(), null, 0)
+        assertEquals(prefix, snapshot.title)
+        assertEquals(null, snapshot.artworkUri)
+        assertEquals(null, snapshot.mediaUri)
+    }
+
     private fun song() = Song(
         id = 10L,
         title = "Track",

@@ -34,6 +34,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ElovaireMediaTreeSearchInstrumentedTest {
     @Test
+    fun artistAndPlaylistSearchRetainsLiteralNamesAndLaterAlbums() {
+        val songs = listOf(song(1, "First", "Clean Bandit"),
+            song(2, "Second", "Clean Bandit").copy(album = "Symphony", albumId = 2))
+        val playlist = Playlist(9L, "Explicit", listOf(1L))
+        val tree = ElovaireMediaTree(FakeLibraryReader(songs), FakeUserDataReader(UserDataSnapshot(playlists = listOf(playlist))))
+        assertTrue(tree.search("Clean Bandit Symphony").any { it.mediaId == ElovaireMediaIds.artist("Clean Bandit") })
+        assertTrue(tree.search("Explicit").any { it.mediaId == ElovaireMediaIds.playlist(9L) })
+    }
+
+    @Test
     fun fullAndPagedChildrenUseOneSnapshotAndKeepBucketAndPlaylistOrder() {
         for (size in listOf(0, 99, 100, 101)) {
             val songs = (1L..size.toLong()).map { song(it, "Track ${it.toString().padStart(3, '0')}", "Artist") }

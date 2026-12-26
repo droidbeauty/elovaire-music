@@ -187,7 +187,7 @@ private val playlistUserDataStoreFailureProvider: (AppLanguage) -> String = { la
 
 internal fun playlistUserDataStoreFailure(language: AppLanguage): String = playlistUserDataStoreFailureProvider(language)
 
-private fun playlistUserDataOperationFailure(language: AppLanguage): String = when (language) {
+internal fun playlistUserDataOperationFailure(language: AppLanguage): String = when (language) {
     AppLanguage.Albanian -> AlbanianTranslations.playlistFeedback_playlistUserDataOperationFailure_1
     AppLanguage.Bengali -> BengaliTranslations.playlistFeedback_playlistUserDataOperationFailure_1
     AppLanguage.Bosnian -> BosnianTranslations.playlistFeedback_playlistUserDataOperationFailure_1

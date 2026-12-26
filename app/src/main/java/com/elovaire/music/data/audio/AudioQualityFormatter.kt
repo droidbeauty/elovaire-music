@@ -18,17 +18,18 @@ internal object AudioQualityFormatter {
             lossless && bitDepth != null && bitDepth in 8..64 && sampleRateText != null -> "$bitDepth/$sampleRateText"
             !lossless && bitrate != null && bitrate in 8_000..10_000_000 && sampleRateText != null ->
                 "${(bitrate / 1000f).rounded()}/$sampleRateText"
-            lossless && sampleRateText != null -> sampleRateText
-            !lossless && sampleRateText != null -> sampleRateText
+            sampleRateText != null -> sampleRateText
             !lossless && bitrate != null && bitrate in 8_000..10_000_000 -> "${(bitrate / 1000f).rounded()}kbps"
             else -> null
         }
     }
 
     private fun formatSampleRate(sampleRate: Int): String {
-        val khz = sampleRate / 1000f
-        val value = if (khz % 1f == 0f) khz.toInt().toString() else String.format(Locale.ROOT, "%.1f", khz)
-        return "${value}kHz"
+        val whole = sampleRate / 1000
+        val remainder = sampleRate % 1000
+        if (remainder == 0) return "${whole}kHz"
+        val fraction = remainder.toString().padStart(3, '0').trimEnd('0')
+        return "$whole.${fraction}kHz"
     }
 
     private fun Float.rounded(): String {

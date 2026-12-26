@@ -62,6 +62,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -129,23 +131,25 @@ internal fun PlaylistArtworkPreview(
     val collageSongs = remember(songs) { playlistCollageSongs(songs) }
     val usesCollage = collageSongs.size >= 4
     val coverSong = songs.firstOrNull()
-    val gradient = rememberArtworkGradient(coverSong?.artUri).value
     Box(modifier = modifier.aspectRatio(1f)) {
         if (songs.isNotEmpty()) {
+            val gradient = rememberArtworkGradient(coverSong?.artUri)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(start = 12.dp, top = 18.dp, end = 12.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(cornerRadius))
-                    .background(
-                        Brush.verticalGradient(
+                    .drawWithCache {
+                        val colors = gradient.value
+                        val brush = Brush.verticalGradient(
                             colors = listOf(
-                                gradient.first().copy(alpha = 0f),
-                                gradient.first().copy(alpha = 0.12f),
-                                gradient.last().copy(alpha = 0.2f),
+                                colors.first().copy(alpha = 0f),
+                                colors.first().copy(alpha = 0.12f),
+                                colors.last().copy(alpha = 0.2f),
                             ),
-                        ),
-                    )
+                        )
+                        onDrawBehind { drawRect(brush) }
+                    }
                     .blur(30.dp),
             )
         }
@@ -198,7 +202,7 @@ internal fun PlaylistArtworkPreview(
                         title = coverSong?.title ?: title,
                         modifier = Modifier.fillMaxSize(),
                         cornerRadius = cornerRadius,
-                        requestedSizePx = 384,
+                        requestedSizePx = 512,
                         placeholderIconSize = placeholderIconSize,
                     )
                 }
@@ -435,10 +439,11 @@ internal fun PlaylistCreateFullScreenLayer(
     }
 
     if (mounted) {
+        val backdrop = MaterialTheme.colorScheme.background
         Box(
             modifier = modifier
                 .zIndex(1f)
-                .background(MaterialTheme.colorScheme.background.copy(alpha = backdropAlpha)),
+                .drawBehind { drawRect(backdrop.copy(alpha = backdropAlpha)) },
         ) {
             // Block taps on the screen behind the overlay without consuming the form's gestures.
             Box(Modifier.matchParentSize().consumePointersWithoutSemantics())

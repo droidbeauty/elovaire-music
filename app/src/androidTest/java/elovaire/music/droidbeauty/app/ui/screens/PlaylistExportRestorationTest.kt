@@ -82,3 +82,24 @@ class PlaylistExportRestorationTest {
         }
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+class PlaylistDocumentTest {
+    @Test
+    fun unavailableDocumentsDoNotCrashAndShorterExportsReplaceOldData() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("playlist-document-", ".elv", context.cacheDir)
+        try {
+            val uri = Uri.fromFile(file)
+            val playlists = listOf(Playlist(7L, "Trip", listOf(3L, 3L)))
+            file.writeText("stale".repeat(4096))
+            org.junit.Assert.assertTrue(writePlaylistFile(context, uri, playlists))
+            assertEquals(playlists, readPlaylistFile(context, uri))
+            org.junit.Assert.assertFalse(writePlaylistFile(context, Uri.fromFile(context.cacheDir), playlists))
+            org.junit.Assert.assertTrue(file.delete())
+            org.junit.Assert.assertTrue(readPlaylistFile(context, uri).isEmpty())
+        } finally {
+            file.delete()
+        }
+    }
+}

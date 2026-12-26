@@ -68,14 +68,14 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Query("DELETE FROM audiobook_progress WHERE bookKey = :bookKey")
     suspend fun deleteAudiobookProgress(bookKey: String)
 
-    @Query("UPDATE audiobook_progress SET songId = :newSongId WHERE songId = :oldSongId")
-    suspend fun relocateAudiobookProgress(oldSongId: Long, newSongId: Long)
-
     @Transaction
     suspend fun relocateAudiobookProgress(replacements: Map<Long, Long>) {
-        replacements.forEach { (oldSongId, newSongId) ->
-            relocateAudiobookProgress(oldSongId, newSongId)
+        if (replacements.isEmpty()) return
+        // songId is not indexed here. Scan once instead of once per relocated track.
+        val changed = audiobookProgressRows().mapNotNull { row ->
+            replacements[row.songId]?.let { row.copy(songId = it) }
         }
+        if (changed.isNotEmpty()) upsertAudiobookProgressRows(changed)
     }
 
     @Transaction
@@ -113,26 +113,29 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         }
     }
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertImportedPlaylists(playlists: List<UserPlaylistEntity>)
+
     @Transaction
     suspend fun insertPlaylistsWithEntries(
         playlists: List<UserPlaylistEntity>,
         entries: List<UserPlaylistEntryEntity>,
     ) {
-        playlists.forEach { insertPlaylist(it) }
+        insertImportedPlaylists(playlists)
         if (entries.isNotEmpty()) insertPlaylistEntries(entries)
         val entriesByPlaylist = entries.groupBy(UserPlaylistEntryEntity::playlistId)
-        val idChunks = if (playlists.size >= 8) playlists.map(UserPlaylistEntity::playlistId).chunked(500) else null
-        val storedPlaylists = idChunks?.flatMap { playlistsByIds(it) }?.associateBy(UserPlaylistEntity::playlistId)
-        val storedEntries = idChunks?.flatMap { playlistEntriesByIds(it) }?.groupBy(UserPlaylistEntryEntity::playlistId)
-        playlists.forEach { expected ->
-            check((storedPlaylists?.get(expected.playlistId) ?: playlist(expected.playlistId)) == expected) {
-                "Playlist import row readback failed for ${expected.playlistId}."
-            }
-            check(
-                (storedEntries?.get(expected.playlistId) ?: if (storedEntries != null) emptyList() else playlistEntries(expected.playlistId)) == entriesByPlaylist[expected.playlistId].orEmpty()
-                    .sortedBy(UserPlaylistEntryEntity::position),
-            ) {
-                "Playlist import entry readback failed for ${expected.playlistId}."
+        playlists.chunked(500).forEach { batch ->
+            val ids = batch.map(UserPlaylistEntity::playlistId)
+            val stored = playlistsByIds(ids).associateBy(UserPlaylistEntity::playlistId)
+            val storedEntries = playlistEntriesByIds(ids).groupBy(UserPlaylistEntryEntity::playlistId)
+            for (expected in batch) {
+                val id = expected.playlistId
+                check(stored[id] == expected) { "Playlist import row readback failed for $id." }
+                val expectedEntries = entriesByPlaylist[id].orEmpty()
+                val actual = storedEntries[id].orEmpty()
+                check(
+                    actual == expectedEntries || actual == expectedEntries.sortedBy(UserPlaylistEntryEntity::position),
+                ) { "Playlist import entry readback failed for $id." }
             }
         }
     }
@@ -341,13 +344,21 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         if (songIds.isEmpty()) return
         removeFavorites(songIds)
         val affectedPlaylists = linkedSetOf<Long>()
-        songIds.chunked(500).forEach { ids ->
-            val batch = ids.toSet()
-            affectedPlaylists.addAll(playlistIdsContaining(batch))
-            deleteSongReferencesFromPlaylists(batch)
-        }
-        affectedPlaylists.forEach { playlistId ->
-            replacePlaylistEntries(playlistId, songIdsForPlaylist(playlistId))
+        songIds.chunked(500).forEach { affectedPlaylists.addAll(playlistIdsContaining(it)) }
+        affectedPlaylists.chunked(500).forEach { ids ->
+            val byPlaylist = playlistEntriesByIds(ids).groupBy(UserPlaylistEntryEntity::playlistId)
+            for ((playlistId, entries) in byPlaylist) {
+                // Keep the unchanged prefix in place, including repeated songs.
+                val first = entries.indices.first { entries[it].songId in songIds || entries[it].position != it }
+                deletePlaylistSuffix(playlistId, entries[first].position)
+                val suffix = buildList {
+                    for (index in first until entries.size) {
+                        val entry = entries[index]
+                        if (entry.songId !in songIds) add(entry.copy(position = first + size))
+                    }
+                }
+                if (suffix.isNotEmpty()) insertPlaylistEntries(suffix)
+            }
         }
     }
 
@@ -357,14 +368,29 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         songIds.chunked(500).forEach { deleteFavorites(it.toSet()) }
     }
 
-    @Query("SELECT playlistId FROM user_playlist_entries WHERE songId IN (:songIds)")
-    suspend fun playlistIdsContaining(songIds: Set<Long>): List<Long>
+    @Query("SELECT DISTINCT playlistId FROM user_playlist_entries WHERE songId IN (:songIds)")
+    suspend fun playlistIdsContaining(songIds: List<Long>): List<Long>
 
     @Query("SELECT songId FROM user_playlist_entries WHERE playlistId = :playlistId ORDER BY position")
     suspend fun songIdsForPlaylist(playlistId: Long): List<Long>
 
-    @Query("DELETE FROM user_playlist_entries WHERE songId IN (:songIds)")
-    suspend fun deleteSongReferencesFromPlaylists(songIds: Set<Long>)
+    @Query("DELETE FROM user_playlist_entries WHERE playlistId = :playlistId AND position >= :position")
+    suspend fun deletePlaylistSuffix(playlistId: Long, position: Int)
+
+    @Query("SELECT DISTINCT songId FROM user_playlist_entries WHERE songId IN (:ids)")
+    suspend fun playlistSongIds(ids: List<Long>): List<Long>
+
+    @Query("UPDATE user_playlist_entries SET songId = :newId WHERE songId = :oldId")
+    suspend fun relocatePlaylistSong(oldId: Long, newId: Long)
+
+    @Query("SELECT * FROM song_play_counts WHERE songId IN (:ids)")
+    suspend fun songCountsById(ids: List<Long>): List<SongPlayCountEntity>
+
+    @Query("DELETE FROM song_play_counts WHERE songId IN (:ids)")
+    suspend fun deleteSongCounts(ids: List<Long>)
+
+    @Upsert
+    suspend fun upsertSongCounts(counts: List<SongPlayCountEntity>)
 
     /**
      * Re-keys user data after a source adapter proves that one media item was rediscovered
@@ -378,17 +404,17 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
 
         fun resolve(id: Long): Long = normalized[id] ?: id
 
-        val affectedPlaylistIds = linkedSetOf<Long>()
+        // Canonical destinations are terminal, so no update can move an entry twice.
         normalized.keys.chunked(500).forEach { ids ->
-            affectedPlaylistIds.addAll(playlistIdsContaining(ids.toSet()))
-        }
-        affectedPlaylistIds.chunked(500).forEach { playlistIds ->
-            playlistEntriesByIds(playlistIds).groupBy(UserPlaylistEntryEntity::playlistId).forEach { (playlistId, entries) ->
-                val currentIds = entries.map(UserPlaylistEntryEntity::songId)
-                val relocatedIds = currentIds.map(::resolve)
-                if (relocatedIds != currentIds) {
-                    replacePlaylistEntries(playlistId, relocatedIds)
-                }
+            playlistSongIds(ids).forEach { id -> relocatePlaylistSong(id, normalized.getValue(id)) }
+            val sources = songCountsById(ids)
+            if (sources.isNotEmpty()) {
+                val targets = sources.map { resolve(it.songId) }.distinct()
+                val merged = (sources + songCountsById(targets))
+                    .groupBy { resolve(it.songId) }
+                    .map { (id, rows) -> SongPlayCountEntity(id, rows.maxOf(SongPlayCountEntity::playCount)) }
+                deleteSongCounts(sources.map(SongPlayCountEntity::songId))
+                upsertSongCounts(merged)
             }
         }
 
@@ -400,18 +426,6 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         if (relocatedFavorites != currentFavoriteIds) {
             clearFavorites()
             insertFavorites(relocatedFavorites.mapIndexed { position, songId -> FavoriteSongEntity(songId, position) })
-        }
-
-        val currentCounts = songPlayCounts()
-        val relocatedCounts = currentCounts
-            .groupBy { resolve(it.songId) }
-            .map { (songId, counts) ->
-                SongPlayCountEntity(songId, counts.maxOf(SongPlayCountEntity::playCount))
-            }
-            .sortedBy(SongPlayCountEntity::songId)
-        if (relocatedCounts != currentCounts) {
-            clearSongPlayCounts()
-            if (relocatedCounts.isNotEmpty()) insertSongPlayCounts(relocatedCounts)
         }
 
         val currentRecent = recentPlayback()

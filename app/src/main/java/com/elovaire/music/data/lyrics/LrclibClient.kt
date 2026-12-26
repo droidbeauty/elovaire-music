@@ -49,22 +49,24 @@ internal class LrclibClient(
         }
     }
 
-    private fun parse(bytes: ByteArray): LyricsResult {
+    internal fun parse(bytes: ByteArray): LyricsResult {
         if (bytes.isEmpty() || bytes.size > MAX_RESPONSE_BYTES) return LyricsResult.MalformedResponse
-        val response = runCatching { JSONObject(bytes.toString(Charsets.UTF_8)) }.getOrNull()
-            ?: return LyricsResult.MalformedResponse
-        val raw = response.optNullableString("syncedLyrics")
-            ?: response.optNullableString("plainLyrics")
-            ?: return LyricsResult.NotFound
-        return parseLrcOrPlain(raw)?.takeIf { it.lines.isNotEmpty() }?.let(LyricsResult::Found)
-            ?: LyricsResult.NotFound
-    }
-
-    private fun JSONObject.optNullableString(name: String): String? {
-        return opt(name)
-            ?.takeUnless { it == JSONObject.NULL }
-            ?.toString()
-            ?.takeIf(String::isNotBlank)
+        val response = try {
+            JSONObject(bytes.toString(Charsets.UTF_8))
+        } catch (_: org.json.JSONException) {
+            return LyricsResult.MalformedResponse
+        }
+        var invalid = false
+        for (field in listOf("syncedLyrics", "plainLyrics")) {
+            if (response.isNull(field)) continue
+            val raw = response.opt(field)
+            if (raw is String) {
+                if (raw.isBlank()) continue
+                parseLrcOrPlain(raw)?.let { return LyricsResult.Found(it) }
+            }
+            invalid = true
+        }
+        return if (invalid) LyricsResult.MalformedResponse else LyricsResult.NotFound
     }
 
     private companion object {

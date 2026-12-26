@@ -9,7 +9,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -84,7 +90,10 @@ class LyricsMotionInstrumentedTest {
                 }
             }
         }
-        rule.onNodeWithText(payload.lines[0].text).assertIsDisplayed()
+        rule.onNodeWithText(payload.lines[0].text).assertIsDisplayed().assertIsSelected()
+        rule.onNodeWithText(payload.lines[1].text).assertIsNotSelected()
+        assertEquals(FontWeight.SemiBold, lyricWeight(payload.lines[0].text))
+        assertEquals(FontWeight.Medium, lyricWeight(payload.lines[1].text))
         val frames = ConcurrentLinkedQueue<Long>()
         val thread = HandlerThread("lyrics-frame-metrics").apply { start() }
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
@@ -106,7 +115,8 @@ class LyricsMotionInstrumentedTest {
             if (samples.isNotEmpty()) {
                 Log.i("LyricsMotionTest", "frames=${samples.size} p90Ms=${samples[(samples.size * 9 / 10).coerceAtMost(samples.lastIndex)] / 1_000_000.0} over16Ms=${samples.count { it > 16_666_667L }}")
             }
-            rule.onNodeWithText(payload.lines[8].text).assertIsDisplayed().performClick()
+            assertEquals(FontWeight.SemiBold, lyricWeight(payload.lines[8].text))
+            rule.onNodeWithText(payload.lines[8].text).assertIsDisplayed().assertIsSelected().performClick()
             rule.runOnIdle { assertEquals(8_000L, soughtPosition) }
             verifyFollowRetargeting(displayedPayload, payload, activeIndex)
             repeat(2) {
@@ -129,6 +139,12 @@ class LyricsMotionInstrumentedTest {
             rule.runOnUiThread { rule.activity.window.removeOnFrameMetricsAvailableListener(listener) }
             thread.quitSafely()
         }
+    }
+
+    private fun lyricWeight(text: String): FontWeight? {
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { check(it(layouts)) }
+        return layouts.single().layoutInput.style.fontWeight
     }
 
     private fun verifyFollowRetargeting(

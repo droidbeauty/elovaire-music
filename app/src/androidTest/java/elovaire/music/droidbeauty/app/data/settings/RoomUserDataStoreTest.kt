@@ -18,6 +18,8 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.data.playback.AudiobookProgress
 import elovaire.music.droidbeauty.app.data.playback.AudiobookProgressRepository
 import elovaire.music.droidbeauty.app.data.playlists.serializePlaylists
+import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
+import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.quality.SharedPreferencesSnapshot
 import kotlinx.coroutines.CompletableDeferred
@@ -162,6 +164,24 @@ class RoomUserDataStoreTest {
 
         store.release()
         Unit
+    }
+
+    @Test
+    fun unreadableSmartDefinitionsCannotReplaceSavedRows() = runBlocking {
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
+        try {
+            assertEquals(PlaylistMutationResult.InvalidInput, store.createSmartPlaylist("x".repeat(513)).await())
+            val created = store.createSmartPlaylist("Saved").await() as PlaylistMutationResult.Success
+            val row = database.userDataDao().smartPlaylists().single()
+            val draft = elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistDefaults
+                .newUserPlaylist(requireNotNull(created.playlistId), 1L).copy(limit = 100_001)
+            assertEquals(PlaylistMutationResult.InvalidInput, store.updateSmartPlaylist(draft).await())
+            assertEquals(row, database.userDataDao().smartPlaylists().single())
+        } finally {
+            val drained = CompletableDeferred<Unit>()
+            store.release { drained.complete(Unit) }
+            withTimeout(10_000L) { drained.await() }
+        }
     }
 
     @Test
@@ -418,6 +438,50 @@ class RoomUserDataStoreTest {
     }
 
     @Test
+    fun negativeFavoriteAndRepeatedRemovalKeepRevisionAndRoomInSync() = runBlocking {
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock, database = database)
+        try {
+            assertEquals(PlaylistMutationResult.Success(changed = true), store.toggleFavoriteSong(-1L).await())
+            assertEquals(listOf(-1L), store.favoriteSongIds.value)
+            assertEquals(listOf(-1L), database.userDataDao().favorites().map { it.songId })
+            assertTrue(store.toggleFavoriteSong(-1L).await() is PlaylistMutationResult.Success)
+            val revision = store.revisionedUserDataSnapshot.value.revision
+            assertEquals(PlaylistMutationResult.Success(changed = false), store.setFavoriteSongs(listOf(-1L), false).await())
+            assertEquals(revision, store.revisionedUserDataSnapshot.value.revision)
+            assertTrue(database.userDataDao().favorites().isEmpty())
+        } finally {
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun rolledBackRelocationCannotRedirectPendingPlaybackHistory() = runBlocking {
+        val dao = database.userDataDao()
+        lateinit var store: RoomUserDataStore
+        val intercepted = object : UserDataDao by dao {
+            override suspend fun relocateSongReferences(replacements: Map<Long, Long>) {
+                dao.relocateSongReferences(replacements)
+                store.recordPlaybackTransition(11L, null)
+                store.setRecentPlaybackIds(listOf(11L), emptyList(), null, null)
+            }
+        }
+        store = RoomUserDataStore(context, intercepted, FixedClock, database = database)
+        try {
+            withTimeout(10_000L) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_move BEFORE INSERT ON user_data_revision " +
+                    "WHEN EXISTS(SELECT 1 FROM library_commit_relocations) BEGIN SELECT RAISE(ABORT, 'rollback'); END",
+            )
+            assertTrue(store.relocateSongReferences("rollback", mapOf(11L to 22L)).await() is PlaylistMutationResult.Failure)
+            assertTrue(store.createPlaylist("Barrier").await() is PlaylistMutationResult.Success)
+            assertEquals(11L, dao.songPlayCounts().single().songId)
+            assertEquals(11L, dao.recentPlayback().single().itemId)
+        } finally {
+            store.release().await()
+        }
+    }
+
+    @Test
     fun bulkFavoriteChangesPreserveOrderWithoutRebuildingTheTable() = runBlocking {
         val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
         val songIds = (1L..1_000L).toList()
@@ -484,6 +548,69 @@ class RoomUserDataStoreTest {
         val drained = CompletableDeferred<Unit>()
         store.release { drained.complete(Unit) }
         withTimeout(10_000L) { drained.await() }
+    }
+
+    private fun search(key: String) = SearchHistoryEntry(key, SearchHistoryKind.Artist, key, "", null)
+
+    @Test
+    fun earlySearchMergesWithHistoryLoadedDuringStartup() = runBlocking {
+        val dao = database.userDataDao()
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val blocked = object : UserDataDao by dao {
+            override suspend fun searchHistory(): List<elovaire.music.droidbeauty.app.data.library.db.SearchHistoryEntity> {
+                entered.complete(Unit)
+                resume.await()
+                return listOf(search("old").toEntity(0))
+            }
+        }
+        val store = RoomUserDataStore(context, blocked, FixedClock)
+        try {
+            withTimeout(10_000L) { entered.await() }
+            store.addSearchHistoryEntry(search("new"))
+            resume.complete(Unit)
+            store.createPlaylist("Barrier").await()
+            assertEquals(listOf("new", "old"), dao.searchHistory().map { it.entryKey })
+        } finally {
+            resume.complete(Unit)
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun rolledBackSearchRetriesWithoutOverwritingNewerEdits() = runBlocking {
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock, database = database)
+        try {
+            withTimeout(10_000L) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_search BEFORE INSERT ON user_data_revision BEGIN SELECT RAISE(ABORT, 'rollback'); END",
+            )
+            store.addSearchHistoryEntry(search("first"))
+            assertTrue(store.createPlaylist("Barrier").await() is PlaylistMutationResult.Failure)
+            assertTrue(store.searchHistory.value.isEmpty())
+            database.openHelper.writableDatabase.execSQL("DROP TRIGGER reject_search")
+            store.addSearchHistoryEntry(search("second"))
+            store.createPlaylist("Retry").await()
+            assertEquals(listOf("second", "first"), database.userDataDao().searchHistory().map { it.entryKey })
+        } finally {
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun clearDuringSearchWriteWinsEvenIfTheOlderTransactionFails() = runBlocking {
+        val writes = ArrayDeque<suspend () -> Boolean>()
+        val history = RoomSearchHistoryStore(database.searchHistoryDao()) { _, write -> writes.addLast(write) }
+        history.publish(listOf(search("old")))
+        history.addSearchHistoryEntry(search("pending"))
+        assertTrue(writes.removeFirst()())
+        history.clearSearchHistoryEntries()
+        history.addSearchHistoryEntry(search("latest"))
+        history.finishWrite(committed = false)
+        assertTrue(writes.removeFirst()())
+        history.finishWrite(committed = true)
+        assertEquals(listOf(search("latest")), history.searchHistory.value)
+        assertTrue(writes.isEmpty())
     }
 
     private object FixedClock : AppClock {

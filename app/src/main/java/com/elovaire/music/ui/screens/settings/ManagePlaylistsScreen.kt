@@ -4,7 +4,13 @@ import elovaire.music.droidbeauty.app.platform.readWithProgress
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
 
+import android.content.Context
 import android.net.Uri
+import android.widget.Toast
+import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
+import elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataOperationFailure
+import java.io.IOException
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -74,14 +80,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 
 internal class PlaylistExportViewModel : ViewModel() {
-    var pendingExport: String? = null
+    var pendingExport: List<Playlist>? = null
 
-    fun completeExport(context: android.content.Context, uri: Uri?) {
-        val payload = pendingExport ?: return
+    fun completeExport(context: Context, uri: Uri?, language: AppLanguage) {
+        val playlists = pendingExport ?: return
         pendingExport = null
         if (uri != null) {
-            viewModelScope.launch(Dispatchers.IO) {
-                writePlaylistFile(context.applicationContext, uri, payload)
+            val app = context.applicationContext
+            viewModelScope.launch {
+                if (!writePlaylistFile(app, uri, playlists)) app.showPlaylistFailure(language)
             }
         }
     }
@@ -109,14 +116,14 @@ internal fun ManagePlaylistsScreen(
     val listState = rememberElovaireLazyListState("manage_playlists_screen")
     val exportState: PlaylistExportViewModel = viewModel()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        exportState.completeExport(context, uri)
+        exportState.completeExport(context, uri, appLanguage)
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                val imported = readPlaylistFile(context, uri)
-                if (imported.isNotEmpty()) {
-                    onImportPlaylists(imported).await()
+            scope.launch {
+                val imported = readPlaylistFile(context.applicationContext, uri)
+                if (imported.isEmpty() || onImportPlaylists(imported).await() !is PlaylistMutationResult.Success) {
+                    context.showPlaylistFailure(appLanguage)
                 }
             }
         }
@@ -162,7 +169,7 @@ internal fun ManagePlaylistsScreen(
                         appLanguage = appLanguage,
                         exportContentDescription = copy.exportAction,
                         onExport = {
-                            exportState.pendingExport = serializePlaylists(listOf(playlist))
+                            exportState.pendingExport = listOf(playlist)
                             exportLauncher.launch(playlistExportFileName(playlist.name))
                         },
                     )
@@ -187,7 +194,7 @@ internal fun ManagePlaylistsScreen(
                     .navigationBarsPadding()
                     .padding(bottom = bottomPadding + 18.dp),
                 onExportAll = {
-                    exportState.pendingExport = serializePlaylists(userPlaylists)
+                    exportState.pendingExport = userPlaylists
                     exportLauncher.launch("elovaire-playlists.elv")
                 },
             )
@@ -398,25 +405,40 @@ private fun playlistExportFileName(name: String): String {
     return "${safeName.ifBlank { "playlist" }}.elv"
 }
 
-private fun writePlaylistFile(
-    context: android.content.Context,
-    uri: Uri,
-    payload: String,
-) {
-    context.contentResolver.openOutputStream(uri)?.use { output ->
-        output.write(payload.toByteArray(Charsets.UTF_8))
+private fun Context.showPlaylistFailure(language: AppLanguage) {
+    Toast.makeText(this, playlistUserDataOperationFailure(language), Toast.LENGTH_SHORT).show()
+}
+
+private suspend fun <T> playlistDocumentOperation(block: () -> T): T? = withContext(Dispatchers.IO) {
+    try {
+        block()
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
     }
 }
 
-private fun readPlaylistFile(
-    context: android.content.Context,
-    uri: Uri,
-): List<Playlist> {
-    val content = context.contentResolver.openInputStream(uri)?.use { input ->
-        input.readUtf8Bounded(MAX_PLAYLIST_IMPORT_BYTES)
-    } ?: return emptyList()
-    return deserializePlaylists(content)
-}
+internal suspend fun writePlaylistFile(context: Context, uri: Uri, playlists: List<Playlist>): Boolean =
+    playlistDocumentOperation {
+        val payload = serializePlaylists(playlists)
+        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+            it.write(payload)
+            true
+        }
+    } == true
+
+internal suspend fun readPlaylistFile(context: Context, uri: Uri): List<Playlist> =
+    playlistDocumentOperation {
+        val content = context.contentResolver.openInputStream(uri)?.use { input ->
+            input.readUtf8Bounded(MAX_PLAYLIST_IMPORT_BYTES)
+        }
+        deserializePlaylists(content)
+    }.orEmpty()
 
 private fun InputStream.readUtf8Bounded(maxBytes: Int): String? {
     val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))

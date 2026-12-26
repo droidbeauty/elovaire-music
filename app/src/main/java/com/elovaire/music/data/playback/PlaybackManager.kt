@@ -447,7 +447,6 @@ internal class PlaybackManager internal constructor(
         },
         elapsedTimeMs = clock::elapsedTimeMs,
     )
-    private val queueMetadataRefresher = PlaybackQueueMetadataRefresher()
     private val stateReducer = PlaybackStateReducer(
         playerProvider = { player },
         onRecentPlaybackChanged = onRecentPlaybackChanged,
@@ -749,7 +748,6 @@ internal class PlaybackManager internal constructor(
             }
 
             override fun resetUnexpectedIdleRecoveryGuard() = this@PlaybackManager.resetUnexpectedIdleRecoveryGuard()
-            override fun onQueueReplaced(songs: List<Song>) = queueMetadataRefresher.onQueueReplaced(songs)
             override fun resolveCurrentQueueIndex(state: PlaybackUiState): Int =
                 stateReducer.resolveCurrentQueueIndex(state)
 
@@ -764,7 +762,7 @@ internal class PlaybackManager internal constructor(
                 failedPlaybackSongIds.clear()
             }
         },
-        queueMetadataRefresher = queueMetadataRefresher,
+        queueMetadataRefresher = PlaybackQueueMetadataRefresher(),
         language = { appLanguage.value },
     )
 
@@ -921,7 +919,7 @@ internal class PlaybackManager internal constructor(
         player.shuffleModeEnabled = persisted.shuffleEnabled && songs.none { it.mediaKind == AudioMediaKind.Audiobook }
         player.playWhenReady = false
         player.prepare()
-        queueController.onLibraryQueueRestored(songs)
+        queueController.onLibraryQueueRestored()
         _state.value = _state.value.copy(
             queue = songs,
             currentIndex = index,
@@ -1887,7 +1885,6 @@ internal class PlaybackManager internal constructor(
         )
         activeAudiobookContext = null
         ExternalAudioStageUsage.setActivePlaybackSongs(emptyList())
-        queueMetadataRefresher.reset()
         _progressState.value = playbackProgressController.clear()
         syncRuntimeObservers()
         syncProgressUpdateLoop()
@@ -2903,39 +2900,14 @@ internal fun Song.toPlaybackMediaItem(language: AppLanguage = AppLanguage.Englis
         .build()
 }
 
-internal data class PlaybackMetadataSignature(
-    val id: Long,
-    val title: String,
-    val artist: String,
-    val album: String,
-    val albumArtist: String?,
-    val releaseYear: Int?,
-    val genre: String,
-    val durationMs: Long,
-    val trackNumber: Int,
-    val discNumber: Int,
-    val uri: String,
-    val artUri: String?,
-    val fileName: String,
-    val volumeNormalization: VolumeNormalizationMetadata?,
-)
-
-internal fun Song.playbackMetadataSignature(): PlaybackMetadataSignature = PlaybackMetadataSignature(
-    id = id,
-    title = title,
-    artist = artist,
-    album = album,
-    albumArtist = albumArtist,
-    releaseYear = releaseYear,
-    genre = genre,
-    durationMs = durationMs,
-    trackNumber = trackNumber,
-    discNumber = discNumber,
-    uri = uri.toString(),
-    artUri = artUri?.toString(),
-    fileName = fileName,
-    volumeNormalization = volumeNormalization,
-)
+internal fun Song.hasSamePlaybackMetadata(other: Song): Boolean =
+    this === other || (
+        id == other.id && title == other.title && artist == other.artist && album == other.album &&
+            albumArtist == other.albumArtist && releaseYear == other.releaseYear && genre == other.genre &&
+            durationMs == other.durationMs && trackNumber == other.trackNumber && discNumber == other.discNumber &&
+            uri == other.uri && artUri == other.artUri && fileName == other.fileName &&
+            volumeNormalization == other.volumeNormalization && mediaKind == other.mediaKind
+        )
 
 private fun Song.inferPlaybackMimeType(): String? {
     return AudioFormatPolicy.playbackMimeType(fileName)

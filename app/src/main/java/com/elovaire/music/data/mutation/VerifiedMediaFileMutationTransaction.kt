@@ -143,6 +143,11 @@ internal class VerifiedMediaFileMutationTransaction(
             verifyWorkingCopy(workingFile)
             if (networkTarget) FileOutputStream(workingFile, true).use { it.fd.sync() }
             faultInjector.checkpoint(MediaMutationTransactionPhase.WorkingVerified)
+            // Reject stale edits before recording rollback intent. Recovery must never
+            // restore our old snapshot over an external change detected here.
+            if (!networkTarget && !mutationRunner.originalMatchesBackup(song.uri, backupFile)) {
+                throw IOException("The song changed while preparing the edit.")
+            }
             effectiveMutationId?.let { mediaMutationJournal?.mark(it, MediaMutationStatus.TempVerified) }
             effectiveMutationId?.let {
                 mediaMutationJournal?.retainBackup(

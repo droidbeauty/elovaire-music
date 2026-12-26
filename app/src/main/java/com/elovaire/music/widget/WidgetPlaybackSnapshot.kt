@@ -61,26 +61,21 @@ internal fun projectWidgetPlaybackSnapshot(
     previous: WidgetPlaybackSnapshot?,
     elapsedRealtimeMs: Long,
 ): WidgetPlaybackSnapshot {
-    val queuedSong = queue.queue.getOrNull(queue.currentIndex)
-    val song = when {
-        queuedSong?.id == nowPlaying.currentSong?.id -> nowPlaying.currentSong
-        nowPlaying.currentSong != null -> nowPlaying.currentSong
-        else -> queuedSong
-    }
+    val song = nowPlaying.currentSong ?: queue.queue.getOrNull(queue.currentIndex)
     val candidate = WidgetPlaybackSnapshot(
         contentRevision = previous?.contentRevision ?: 0L,
         currentSongId = song?.id,
-        title = song?.title.orEmpty().take(WidgetPlaybackSnapshot.MAX_TEXT_LENGTH),
-        artist = song?.artist.orEmpty().take(WidgetPlaybackSnapshot.MAX_TEXT_LENGTH),
-        album = song?.album?.take(WidgetPlaybackSnapshot.MAX_TEXT_LENGTH),
+        title = song?.title.orEmpty().widgetText(),
+        artist = song?.artist.orEmpty().widgetText(),
+        album = song?.album?.widgetText(),
         artworkIdentity = song?.let {
             WidgetArtworkIdentity(
                 songId = it.id,
                 mediaRevisionSeconds = it.dateModifiedSeconds ?: 0L,
             )
         },
-        artworkUri = song?.artUri?.toString()?.take(WidgetPlaybackSnapshot.MAX_TEXT_LENGTH),
-        mediaUri = song?.uri?.toString()?.take(WidgetPlaybackSnapshot.MAX_TEXT_LENGTH),
+        artworkUri = song?.artUri?.toString()?.takeIf { it.length <= WidgetPlaybackSnapshot.MAX_TEXT_LENGTH },
+        mediaUri = song?.uri?.toString()?.takeIf { it.length <= WidgetPlaybackSnapshot.MAX_TEXT_LENGTH },
         isPlaying = transport.isPlaying,
         transportShowsPause = transport.transportShowsPause,
         repeatMode = transport.repeatMode.toWidgetRepeatMode(),
@@ -92,7 +87,14 @@ internal fun projectWidgetPlaybackSnapshot(
     if (previous?.hasSameWidgetContent(candidate) == true) {
         return previous
     }
-    return candidate.copy(contentRevision = (previous?.contentRevision ?: 0L) + 1L)
+    val revision = candidate.contentRevision
+    return candidate.copy(contentRevision = if (revision == Long.MAX_VALUE) 1L else revision + 1L)
+}
+
+private fun String.widgetText(): String {
+    val limit = WidgetPlaybackSnapshot.MAX_TEXT_LENGTH
+    if (length <= limit) return this
+    return substring(0, if (this[limit - 1].isHighSurrogate()) limit - 1 else limit)
 }
 
 private fun PlaybackRepeatMode.toWidgetRepeatMode(): WidgetRepeatMode = when (this) {

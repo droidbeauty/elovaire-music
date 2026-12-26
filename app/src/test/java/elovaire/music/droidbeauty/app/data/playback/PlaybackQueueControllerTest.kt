@@ -81,7 +81,6 @@ class PlaybackQueueControllerTest {
         val after = before.copy(title = "BB")
         assertEquals(before.title.hashCode(), after.title.hashCode())
         val refresher = PlaybackQueueMetadataRefresher()
-        refresher.onQueueReplaced(listOf(before))
 
         val refreshed = refresher.refreshQueueIfNeeded(
             queue = listOf(before),
@@ -97,7 +96,6 @@ class PlaybackQueueControllerTest {
         val after = before.copy(title = "Edited")
         val unchanged = song(2L)
         val refresher = PlaybackQueueMetadataRefresher()
-        refresher.onQueueReplaced(listOf(before, unchanged))
 
         assertEquals(
             listOf(after, unchanged),
@@ -584,7 +582,6 @@ private class RecordingQueueRuntime(
     override fun stopAndClearQueue() = Unit
     override fun resetAudioPathState() = Unit
     override fun resetUnexpectedIdleRecoveryGuard() = Unit
-    override fun onQueueReplaced(songs: List<Song>) = Unit
     override fun resolveCurrentQueueIndex(state: PlaybackUiState) = state.currentIndex
     override fun scheduleAudioPathReevaluation(reason: String, delayMs: Long) = Unit
     override fun requestFormatFailureReset() = Unit

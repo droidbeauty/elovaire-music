@@ -202,6 +202,29 @@ class WidgetUpdateRuntimeTest {
         runtime.release()
     }
 
+    @Test
+    fun transientHostQueryFailureDoesNotDetachALiveWidget() = runTest {
+        val reader = FakePlaybackReader()
+        val store = FakeStore()
+        var queries = 0
+        val provider = object : WidgetProviderUpdater {
+            override suspend fun activeInstanceCount(): Int {
+                if (++queries == 2) error("Host unavailable")
+                return 1
+            }
+            override suspend fun updateAll() = Unit
+        }
+        val runtime = WidgetUpdateRuntime(reader, store, backgroundScope, listOf(provider), FixedClock, BackendDiagnosticsRuntime())
+        runtime.onProviderLifecycleChanged()
+        advanceTimeBy(100L)
+        runtime.onProviderLifecycleChanged()
+        runCurrent()
+        reader.transportState.value = PlaybackTransportState(isPlaying = true)
+        advanceTimeBy(100L)
+        assertEquals(true, store.snapshot?.isPlaying)
+        runtime.release()
+    }
+
     private class FakePlaybackReader : PlaybackReader {
         override val nowPlayingState = MutableStateFlow(PlaybackNowPlayingState())
         override val transportState = MutableStateFlow(PlaybackTransportState())

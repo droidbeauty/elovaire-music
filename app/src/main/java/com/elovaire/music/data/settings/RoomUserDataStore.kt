@@ -406,7 +406,8 @@ internal class RoomUserDataStore(
                 nextSmartPlaylistId = id,
                 nowMs = clock.wallTimeMs(),
             ) ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
-            dao.upsertSmartPlaylistAndVerify(result.createdPlaylist.toEntity())
+            val entity = result.createdPlaylist.validatedEntity() ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
+            dao.upsertSmartPlaylistAndVerify(entity)
             publishSmartPlaylists(result.playlists)
             PlaylistMutationResult.Success(result.createdPlaylist.id)
         }
@@ -433,7 +434,8 @@ internal class RoomUserDataStore(
             val updatedPlaylists = result.playlists.map { current ->
                 if (current.id == created.id) created else current
             }
-            dao.upsertSmartPlaylistAndVerify(created.toEntity())
+            val entity = created.validatedEntity() ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
+            dao.upsertSmartPlaylistAndVerify(entity)
             publishSmartPlaylists(updatedPlaylists)
             PlaylistMutationResult.Success(created.id)
         }
@@ -453,7 +455,8 @@ internal class RoomUserDataStore(
             PlaylistMutationResult.Success(playlist.id, changed = false)
         }
         val persisted = updated.first { it.id == playlist.id }
-        dao.upsertSmartPlaylistAndVerify(persisted.toEntity())
+        val entity = persisted.validatedEntity() ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
+        dao.upsertSmartPlaylistAndVerify(entity)
         publishSmartPlaylists(updated)
         PlaylistMutationResult.Success(playlist.id)
     }
@@ -501,6 +504,13 @@ internal class RoomUserDataStore(
             advancesUserDataRevision = true,
             onCommitted = {
                 relocatedSongIds.get()?.let { replacementsBySongId ->
+                    // Pending history writes cannot be rolled back by republishing a snapshot.
+                    // Apply the already flattened mapping only after the Room commit succeeds.
+                    publishPlaylists(_userPlaylists.value.map { playlist ->
+                        playlist.copy(songIds = playlist.songIds.map { replacementsBySongId[it] ?: it })
+                    })
+                    favoriteStore.relocate(replacementsBySongId)
+                    playbackHistoryStore.relocateSongIds(replacementsBySongId)
                     audiobookProgressByBookKey.forEach { (bookKey, progress) ->
                         val replacementSongId = replacementsBySongId[progress.songId]
                         if (replacementSongId != null && replacementSongId != progress.songId) {
@@ -527,14 +537,6 @@ internal class RoomUserDataStore(
             dao.relocateSongReferences(normalized)
             dao.relocateAudiobookProgress(normalized)
             relocatedSongIds.set(normalized)
-            val playlists = _userPlaylists.value.map { playlist ->
-                playlist.copy(
-                    songIds = playlist.songIds.map { resolveRelocatedSongId(it, normalized) },
-                )
-            }
-            publishPlaylists(playlists)
-            favoriteStore.relocate(normalized)
-            playbackHistoryStore.relocateSongIds(normalized)
             PlaylistMutationResult.Success(changed = true)
         }
     }
@@ -783,7 +785,7 @@ internal class RoomUserDataStore(
             collectionKind = snapshot.lastPlayedCollectionKind,
             collectionId = snapshot.lastPlayedCollectionId,
         )
-        if (searchHistoryStore.searchHistory.value != snapshot.searchHistory) searchHistoryStore.publish(snapshot.searchHistory)
+        searchHistoryStore.publish(snapshot.searchHistory)
         publishCommittedSnapshot(snapshot, userDataRevision.get())
     }
 
@@ -1038,6 +1040,7 @@ internal class RoomUserDataStore(
             }
             committed = true
             playbackHistoryStore.finishWrite(operation.name, committed = true)
+            if (operation.name == "search_history") searchHistoryStore.finishWrite(committed = true)
             operation.onCommitted()
             revisionToPublish?.let(userDataRevision::set)
             val snapshot = currentSnapshot()
@@ -1065,7 +1068,10 @@ internal class RoomUserDataStore(
             operation.completion?.complete(PlaylistMutationResult.Failure("User-data actor failed.", failure))
             throw failure
         } finally {
-            if (!committed) playbackHistoryStore.finishWrite(operation.name, committed = false)
+            if (!committed) {
+                playbackHistoryStore.finishWrite(operation.name, committed = false)
+                if (operation.name == "search_history") searchHistoryStore.finishWrite(committed = false)
+            }
         }
     }
 
@@ -1381,6 +1387,10 @@ private fun AudiobookProgressEntity.toDomain(): AudiobookProgress = AudiobookPro
 private fun Playlist.toEntryEntities(): List<UserPlaylistEntryEntity> = songIds.mapIndexed { index, songId ->
     UserPlaylistEntryEntity(id, songId, index)
 }
+
+// A successful Room write is not durable if reopening would discard the definition.
+private fun SmartPlaylist.validatedEntity(): UserSmartPlaylistEntity? =
+    toEntity().takeIf { deserializeSmartPlaylists(it.payload).singleOrNull() == this }
 
 private fun SmartPlaylist.toEntity(): UserSmartPlaylistEntity = UserSmartPlaylistEntity(
     playlistId = id,

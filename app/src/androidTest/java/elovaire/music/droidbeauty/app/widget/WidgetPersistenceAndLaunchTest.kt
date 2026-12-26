@@ -62,6 +62,43 @@ class WidgetPersistenceAndLaunchTest {
         assertTrue(playerIntent.flags and android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
     }
 
+    @Test
+    fun independentHandlesObserveCommitsAndClears() = runBlocking {
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, UUID.randomUUID().toString())
+        val observer = AtomicWidgetSnapshotStore(file)
+        val writer = AtomicWidgetSnapshotStore(file)
+        try {
+            assertEquals(null, observer.readLatest())
+            assertTrue(writer.writeIfChanged(testSnapshot()))
+            assertEquals(testSnapshot(), observer.readLatest())
+            observer.clear()
+            assertEquals(null, writer.readLatest())
+            assertTrue(writer.writeIfChanged(testSnapshot()))
+        } finally {
+            writer.clear()
+        }
+    }
+
+    @Test
+    fun revisionOverflowCanBeReplacedAfterReload() = runBlocking {
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, UUID.randomUUID().toString())
+        val store = AtomicWidgetSnapshotStore(file)
+        try {
+            assertTrue(store.writeIfChanged(testSnapshot().copy(contentRevision = Long.MAX_VALUE)))
+            val next = projectWidgetPlaybackSnapshot(
+                elovaire.music.droidbeauty.app.data.playback.PlaybackNowPlayingState(),
+                elovaire.music.droidbeauty.app.data.playback.PlaybackTransportState(),
+                elovaire.music.droidbeauty.app.data.playback.PlaybackQueueState(),
+                store.readLatest(), 12L,
+            )
+            assertEquals(1L, next.contentRevision)
+            assertTrue(store.writeIfChanged(next))
+            assertEquals(next, store.readLatest())
+        } finally {
+            store.clear()
+        }
+    }
+
     private fun testSnapshot() = WidgetPlaybackSnapshot(
         contentRevision = 3L,
         currentSongId = 91L,

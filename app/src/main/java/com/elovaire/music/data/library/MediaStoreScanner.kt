@@ -649,4 +649,4 @@ private val LOSSY_AUDIO_FORMATS = setOf(
     "MKA",
 )
 private val LOSSLESS_AUDIO_FORMATS = setOf("FLAC", "WAV")
-private val LOSSLESS_QUALITY_REGEX = Regex("""\d{1,2}/\d{1,3}(?:\.\d)?kHz""")
+private val LOSSLESS_QUALITY_REGEX = Regex("""\d{1,2}/\d{1,3}(?:\.\d{1,3})?kHz""")

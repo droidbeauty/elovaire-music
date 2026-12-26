@@ -157,7 +157,7 @@ internal class WidgetUpdateRuntime(
                 throw cancelled
             } catch (failure: Exception) {
                 diagnostics.recordWorkerFailure("widget-instance-query", failure)
-                false
+                synchronized(lock) { provider in observedProviders }
             }
         }
         synchronized(lock) {
@@ -198,7 +198,7 @@ internal class WidgetUpdateRuntime(
                 elapsedRealtimeMs = clock.elapsedTimeMs(),
             )
             val changed = try {
-                snapshotStore.writeIfChanged(snapshot)
+                snapshot !== previous && snapshotStore.writeIfChanged(snapshot)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

@@ -188,7 +188,7 @@ internal fun buildSearchIndex(
 ): SearchIndex {
     val normalizedMetadata = HashMap<String, String>()
     fun normalizeMetadata(value: String): String =
-        normalizedMetadata.getOrPut(value) { normalizeSearchText(value) }
+        normalizedMetadata.getOrPut(value) { normalizeSearchName(value) }
 
     val searchableSongs = ArrayList<SearchableSong>(songs.size)
     val artistCounts = linkedMapOf<String, SearchableArtistCounts>()
@@ -257,6 +257,13 @@ internal inline fun <T> Iterable<T>.rankMatching(
 internal fun normalizeSearchText(value: String): String {
     return normalizeSearchText(value, removeMetadataNoise = true)
 }
+
+// Names can legitimately contain words such as "Clean" or "Explicit".
+internal fun normalizeSearchName(value: String): String =
+    normalizeSearchText(value, removeMetadataNoise = false)
+
+private fun normalizeSearchTitle(value: String): String =
+    normalizeSearchText(value).ifEmpty { normalizeSearchName(value) }
 
 internal fun normalizeSearchQueryText(value: String): String {
     val limited = limitSearchQueryInput(value)
@@ -475,13 +482,13 @@ internal fun buildNormalizedComposite(vararg parts: String): String {
     }
 }
 
-internal fun Song.toSearchableSong(): SearchableSong = toSearchableSong(::normalizeSearchText)
+internal fun Song.toSearchableSong(): SearchableSong = toSearchableSong(::normalizeSearchName)
 
 internal fun buildPickerSongSearchIndex(songs: List<Song>): List<SearchableSong> {
     val normalizedMetadata = HashMap<String, String>()
     return songs.map { song ->
         song.toSearchableSong { value ->
-            normalizedMetadata[value] ?: normalizeSearchText(value).also { normalized ->
+            normalizedMetadata[value] ?: normalizeSearchName(value).also { normalized ->
                 if (normalizedMetadata.size < PICKER_METADATA_CACHE_LIMIT) normalizedMetadata[value] = normalized
             }
         }
@@ -491,7 +498,7 @@ internal fun buildPickerSongSearchIndex(songs: List<Song>): List<SearchableSong>
 private const val PICKER_METADATA_CACHE_LIMIT = 4_096
 
 private fun Song.toSearchableSong(normalizeMetadata: (String) -> String): SearchableSong {
-    val normalizedTitle = normalizeSearchText(title)
+    val normalizedTitle = normalizeSearchTitle(title)
     val normalizedArtist = normalizeMetadata(artist)
     val normalizedAlbumArtist = normalizeMetadata(albumArtist.orEmpty())
     val normalizedAlbum = normalizeMetadata(album)
@@ -510,7 +517,7 @@ private fun Song.toSearchableSong(normalizeMetadata: (String) -> String): Search
     )
 }
 
-internal fun Album.toSearchableAlbum(): SearchableAlbum = toSearchableAlbum(::normalizeSearchText)
+internal fun Album.toSearchableAlbum(): SearchableAlbum = toSearchableAlbum(::normalizeSearchName)
 
 private fun Album.toSearchableAlbum(normalizeMetadata: (String) -> String): SearchableAlbum {
     val normalizedTitle = normalizeMetadata(title)
@@ -527,8 +534,8 @@ private fun Album.toSearchableAlbum(normalizeMetadata: (String) -> String): Sear
 }
 
 internal fun Audiobook.toSearchableAudiobook(): SearchableAudiobook {
-    val normalizedTitle = normalizeSearchText(title)
-    val normalizedAuthor = normalizeSearchText(author)
+    val normalizedTitle = normalizeSearchTitle(title)
+    val normalizedAuthor = normalizeSearchName(author)
     return SearchableAudiobook(
         audiobook = this,
         normalizedTitle = normalizedTitle,

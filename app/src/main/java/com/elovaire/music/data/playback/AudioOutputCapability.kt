@@ -65,7 +65,6 @@ internal object AudioOutputCapabilityReader {
             .filter { runCatching { it.isSink }.getOrDefault(false) }
             .distinctBy { it.id to it.type }
             .map(::toCapability)
-            .sortedWith(compareBy(AudioOutputDeviceCapability::id, AudioOutputDeviceCapability::type))
         val source = when {
             devices.isEmpty() -> AudioOutputCapabilitySource.Unknown
             sdkInt >= Build.VERSION_CODES.TIRAMISU -> AudioOutputCapabilitySource.ActiveRoute
@@ -79,10 +78,10 @@ internal object AudioOutputCapabilityReader {
             id = device.id,
             type = device.type,
             route = device.type.toOutputRouteKind(),
-            sampleRates = device.sampleRates.toList().distinct().sorted(),
-            channelCounts = device.channelCounts.toList().distinct().sorted(),
-            channelMasks = device.channelMasks.toList().distinct().sorted(),
-            encodings = device.encodings.toList().distinct().sorted(),
+            sampleRates = device.sampleRates.distinct(),
+            channelCounts = device.channelCounts.distinct(),
+            channelMasks = device.channelMasks.distinct(),
+            encodings = device.encodings.distinct(),
         )
     }
 }

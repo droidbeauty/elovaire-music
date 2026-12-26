@@ -313,6 +313,77 @@ class MediaFileMutationRecoveryTest {
         assertFalse(backup.exists())
     }
 
+    @Test
+    fun concurrentExternalEditSurvivesWorkingCopyVerification() = runBlocking {
+        val song = fixtureSong()
+        val changed = read(song.uri).apply { this[lastIndex] = (last() + 1).toByte() }
+        val result = VerifiedMediaFileMutationTransaction(
+            MediaFileMutationRunner(context), journal(), NoOpMediaMutationFaultInjector,
+        ).execute(song, operation(song), mutateWorkingCopy = { it.appendBytes(byteArrayOf(7)) },
+            verifyWorkingCopy = { resolver.openOutputStream(song.uri, "rwt")!!.use { it.write(changed) } })
+        assertTrue(result is VerifiedMediaFileMutationResult.Failure)
+        assertArrayEquals(changed, read(song.uri))
+        assertEquals(0, database.mediaMutationDao().recoverableMutationCount())
+    }
+
+    @Test
+    fun permissionRetryCannotAttachBackupToADifferentSong() = runBlocking {
+        val journal = journal()
+        val id = journal.create(operation(fixtureSong()))
+        val other = fixtureSong()
+        val original = read(other.uri)
+        val result = VerifiedMediaFileMutationTransaction(
+            MediaFileMutationRunner(context), journal, NoOpMediaMutationFaultInjector,
+        ).execute(other, operation(other), mutationId = id,
+            mutateWorkingCopy = { it.appendBytes(byteArrayOf(8)) }, verifyWorkingCopy = {})
+        assertTrue(result is VerifiedMediaFileMutationResult.Failure)
+        assertArrayEquals(original, read(other.uri))
+        assertEquals(MediaMutationStatus.Created.name, database.mediaMutationDao().mutation(id)?.status)
+    }
+
+    @Test
+    fun unavailableBackupDoesNotBlockRecoveryOfOtherSongs() = runBlocking {
+        val owner = journal()
+        val runner = MediaFileMutationRunner(context)
+        val missing = fixtureSong()
+        val healthy = fixtureSong()
+        val original = read(healthy.uri)
+        suspend fun stage(song: Song): File {
+            val id = owner.create(operation(song))
+            listOf(MediaMutationStatus.PreflightPassed, MediaMutationStatus.TempWritten, MediaMutationStatus.TempVerified)
+                .forEach { owner.mark(id, it) }
+            val file = runner.copySongToTemp(song, "backup").also(backups::add)
+            owner.retainBackup(id, file)
+            return file
+        }
+        val inaccessible = stage(missing)
+        val saved = inaccessible.readBytes()
+        check(inaccessible.delete())
+        stage(healthy)
+        resolver.openOutputStream(healthy.uri, "rwt")!!.use { it.write(0) }
+        owner.close()
+        val recovery = journal()
+        assertTrue(recovery.recoverIncomplete() is MediaMutationRecoveryResult.Failure)
+        assertArrayEquals(original, read(healthy.uri))
+        assertEquals(1, database.mediaMutationDao().recoverableMutationCount())
+        inaccessible.writeBytes(saved)
+        assertEquals(1, (recovery.recoverIncomplete() as MediaMutationRecoveryResult.Success).recoveredCount)
+    }
+
+    @Test
+    fun atomicReplacementSupportsLongMultibyteFileNames() {
+        val directory = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "edit").toFile()
+        try {
+            val target = directory.resolve("音".repeat(82) + ".mp3").apply { writeText("original") }
+            val source = directory.resolve("source.mp3").apply { writeText("replacement") }
+            MediaFileMutationRunner(context).overwriteOriginal(Uri.fromFile(target), source)
+            assertArrayEquals(source.readBytes(), target.readBytes())
+            assertEquals(2, directory.listFiles()!!.size)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun openDatabase() {
         database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
     }

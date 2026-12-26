@@ -12,7 +12,6 @@ import elovaire.music.droidbeauty.app.data.library.isValidMediaId
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,44 +29,34 @@ internal class RoomFavoritesStore(
     override fun toggleFavoriteSong(songId: Long): Deferred<PlaylistMutationResult> {
         if (songId == 0L) return CompletableDeferred(PlaylistMutationResult.InvalidInput)
         return enqueue("favorite.toggle") {
-            if (songId in _favoriteSongIds.value) {
-                dao.removeFavorites(setOf(songId))
-                publish(_favoriteSongIds.value.filterNot { it == songId })
-                PlaylistMutationResult.Success(changed = true)
-            } else {
-                val position = dao.lastFavoritePosition() + 1
-                if (dao.insertFavorite(FavoriteSongEntity(songId, position)) != -1L) {
-                    publish(_favoriteSongIds.value + songId)
-                    PlaylistMutationResult.Success(changed = true)
-                } else {
-                    PlaylistMutationResult.Success(changed = false)
-                }
-            }
+            setFavorites(listOf(songId), songId !in _favoriteSongIds.value)
         }
     }
 
     override fun setFavoriteSongs(songIds: List<Long>, favorite: Boolean): Deferred<PlaylistMutationResult> {
         val normalized = normalizeFavoriteSongIds(songIds)
         if (normalized.isEmpty()) return CompletableDeferred(PlaylistMutationResult.InvalidInput)
-        return enqueue("favorite.set") {
-            if (favorite) {
-                val current = _favoriteSongIds.value.toMutableList()
-                val additions = normalized.filterNot(current.toHashSet()::contains)
-                if (additions.isEmpty()) return@enqueue PlaylistMutationResult.Success(changed = false)
-                val firstPosition = dao.lastFavoritePosition() + 1
-                dao.insertFavorites(additions.mapIndexed { index, id ->
-                    FavoriteSongEntity(id, firstPosition + index)
-                })
-                current += additions
-                publish(current)
-                PlaylistMutationResult.Success(changed = true)
-            } else {
-                val ids = normalized.toSet()
-                dao.removeFavorites(ids)
-                publish(_favoriteSongIds.value.filterNot(ids::contains))
-                PlaylistMutationResult.Success(changed = true)
-            }
+        return enqueue("favorite.set") { setFavorites(normalized, favorite) }
+    }
+
+    private suspend fun setFavorites(ids: List<Long>, favorite: Boolean): PlaylistMutationResult.Success {
+        val current = _favoriteSongIds.value
+        val updated = if (favorite) {
+            val additions = if (ids.size == 1) ids.filterNot(current::contains) else ids.filterNot(current.toHashSet()::contains)
+            if (additions.isEmpty()) return PlaylistMutationResult.Success(changed = false)
+            val first = dao.lastFavoritePosition() + 1
+            // A valid negative media ID can also be SQLite's ignored-insert sentinel.
+            dao.insertFavorites(additions.mapIndexed { index, id -> FavoriteSongEntity(id, first + index) })
+            current + additions
+        } else {
+            val removed = ids.toSet()
+            val remaining = current.filterNot(removed::contains)
+            if (remaining.size == current.size) return PlaylistMutationResult.Success(changed = false)
+            dao.removeFavorites(removed)
+            remaining
         }
+        _favoriteSongIds.value = updated
+        return PlaylistMutationResult.Success(changed = true)
     }
 
     fun publish(songIds: List<Long>) {
@@ -82,7 +71,7 @@ internal class RoomFavoritesStore(
 
     fun relocate(replacements: Map<Long, Long>) {
         if (replacements.isEmpty()) return
-        publish(_favoriteSongIds.value.map { resolveRelocatedSongId(it, replacements) })
+        publish(_favoriteSongIds.value.map { replacements[it] ?: it })
     }
 }
 
@@ -170,7 +159,7 @@ internal class RoomPlaybackHistoryStore(
         writeBuffer.relocateSongIds(replacements)
         _songPlayCounts.value = mergeRelocatedPlayCounts(_songPlayCounts.value, replacements)
         _recentSongIds.value = _recentSongIds.value
-            .map { resolveRelocatedSongId(it, replacements) }
+            .map { replacements[it] ?: it }
             .distinct()
     }
 
@@ -333,20 +322,10 @@ internal class PlaybackHistoryWriteBuffer {
         if (pendingRecent != null) {
             recent = pendingRecent.copy(
                 songIds = pendingRecent.songIds
-                    .map { resolveRelocatedSongId(it, replacements) }
+                    .map { replacements[it] ?: it }
                     .distinct(),
             )
         }
-    }
-}
-
-internal fun resolveRelocatedSongId(id: Long, replacements: Map<Long, Long>): Long {
-    var current = id
-    val visited = HashSet<Long>()
-    while (true) {
-        val next = replacements[current] ?: return current
-        if (!visited.add(current) || next == current) return current
-        current = next
     }
 }
 
@@ -357,7 +336,7 @@ internal fun mergeRelocatedPlayCounts(
     if (counts.isEmpty() || replacements.isEmpty()) return counts
     return LinkedHashMap<Long, Int>(counts.size).apply {
         counts.forEach { (id, count) ->
-            val resolvedId = resolveRelocatedSongId(id, replacements)
+            val resolvedId = replacements[id] ?: id
             val existing = this[resolvedId]
             if (existing == null || count > existing) this[resolvedId] = count
         }
@@ -380,91 +359,68 @@ internal class RoomSearchHistoryStore(
     private val _searchHistory = MutableStateFlow<List<SearchHistoryEntry>>(emptyList())
     override val searchHistory: StateFlow<List<SearchHistoryEntry>> = _searchHistory.asStateFlow()
     private val pendingLock = Any()
-    private var pendingHistory: List<SearchHistoryEntry>? = null
-    private var pendingWriteScheduled = false
+    // Keep edits relative to the committed history. It may still be loading when a search arrives.
+    private var additions = emptyList<SearchHistoryEntry>()
+    private var clearRequested = false
+    private var scheduled = false
+    private var inFlight: List<SearchHistoryEntry>? = null
 
     override fun addSearchHistoryEntry(entry: SearchHistoryEntry) {
         val normalized = entry.normalized() ?: return
-        val shouldSchedule = synchronized(pendingLock) {
-            val base = pendingHistory ?: _searchHistory.value
-            pendingHistory = historyAfterAdding(base, normalized)
-            if (pendingWriteScheduled) false else true.also { pendingWriteScheduled = it }
-        }
-        if (shouldSchedule) enqueue("search_history", ::persistPendingSearchHistory)
+        synchronized(pendingLock) { additions = merge(listOf(normalized), additions) }
+        schedulePendingWrite()
     }
 
     override fun clearSearchHistoryEntries() {
-        val shouldSchedule = synchronized(pendingLock) {
-            pendingHistory = emptyList()
-            if (pendingWriteScheduled) false else true.also { pendingWriteScheduled = it }
+        synchronized(pendingLock) {
+            additions = emptyList()
+            clearRequested = true
         }
-        if (shouldSchedule) enqueue("search_history", ::persistPendingSearchHistory)
-    }
-
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun persistPendingSearchHistory(): Boolean {
-        var changed = false
-        try {
-            while (true) {
-                val desired = synchronized(pendingLock) {
-                    pendingHistory ?: return changed
-                }
-                if (desired != _searchHistory.value) {
-                    if (desired.isEmpty()) {
-                        dao.clearSearchHistory()
-                    } else {
-                        dao.replaceSearchHistory(desired.mapIndexed { index, item -> item.toEntity(index) })
-                    }
-                    _searchHistory.value = desired
-                    changed = true
-                }
-                synchronized(pendingLock) {
-                    if (pendingHistory == desired) {
-                        pendingHistory = null
-                        pendingWriteScheduled = false
-                        return changed
-                    }
-                }
-            }
-        } catch (failure: CancellationException) {
-            synchronized(pendingLock) { pendingWriteScheduled = false }
-            throw failure
-        } catch (failure: RuntimeException) {
-            synchronized(pendingLock) { pendingWriteScheduled = false }
-            throw failure
-        }
+        schedulePendingWrite()
     }
 
     fun schedulePendingWrite() {
-        val shouldSchedule = synchronized(pendingLock) {
-            if (pendingHistory == null || pendingWriteScheduled) {
-                false
-            } else {
-                pendingWriteScheduled = true
-                true
+        synchronized(pendingLock) {
+            if (scheduled || (!clearRequested && additions.isEmpty())) return
+            scheduled = true
+        }
+        enqueue("search_history", ::persistPendingSearchHistory)
+    }
+
+    private suspend fun persistPendingSearchHistory(): Boolean {
+        val desired = synchronized(pendingLock) {
+            val next = if (clearRequested) additions else merge(additions, _searchHistory.value)
+            additions = emptyList()
+            clearRequested = false
+            scheduled = false
+            if (next == _searchHistory.value) return false
+            inFlight = next
+            next
+        }
+        dao.replaceSearchHistory(desired.mapIndexed { index, item -> item.toEntity(index) })
+        return true
+    }
+
+    fun finishWrite(committed: Boolean) {
+        synchronized(pendingLock) {
+            val written = inFlight ?: return
+            inFlight = null
+            if (committed) {
+                publish(written)
+            } else if (!clearRequested) {
+                // Retry the complete desired list, including any clear, behind newer edits.
+                additions = merge(additions, written)
+                clearRequested = true
             }
         }
-        if (shouldSchedule) enqueue("search_history", ::persistPendingSearchHistory)
     }
 
     fun publish(entries: List<SearchHistoryEntry>) {
-        synchronized(pendingLock) {
-            pendingHistory = null
-            pendingWriteScheduled = false
-        }
-        if (_searchHistory.value != entries) _searchHistory.value = entries
+        _searchHistory.value = entries
     }
 
-    private fun historyAfterAdding(
-        current: List<SearchHistoryEntry>,
-        entry: SearchHistoryEntry,
-    ): List<SearchHistoryEntry> = buildList {
-        add(entry)
-        current.asSequence()
-            .filter { it.key != entry.key }
-            .take(MAX_SEARCH_HISTORY - 1)
-            .forEach(::add)
-    }
+    private fun merge(newer: List<SearchHistoryEntry>, older: List<SearchHistoryEntry>) =
+        (newer + older).distinctBy(SearchHistoryEntry::key).take(MAX_SEARCH_HISTORY)
 
     private companion object {
         const val MAX_SEARCH_HISTORY = 6

@@ -85,7 +85,7 @@ internal class CachedArtistDiscographyReader(
         return requestMutex.withLock {
             cachedResult(normalizedArtist)?.let { return@withLock it }
             if (!onlineServicesEnabled()) return@withLock ArtistDiscographyResult.Unavailable
-            val result = client.lookup(safeArtistName)
+            val result = withContext(ioDispatcher) { client.lookup(safeArtistName) }
             if (!onlineServicesEnabled()) return@withLock ArtistDiscographyResult.Unavailable
             when (result) {
                 is ArtistDiscographyResult.Found,
@@ -280,7 +280,7 @@ internal class MusicBrainzArtistDiscographyClient(
             )
             if (result.albums.isNotEmpty() || result.description != null || result.genres.isNotEmpty()) {
                 result
-            } else if (albums != null || artistMetadata != null) {
+            } else if (albums != null) {
                 ArtistDiscographyResult.NotFound
             } else {
                 ArtistDiscographyResult.Unavailable
@@ -419,10 +419,12 @@ internal class MusicBrainzArtistDiscographyClient(
         val payload = musicBrainzJson(
             "https://musicbrainz.org/ws/2/release-group/?query=${query.encodeQuery()}&fmt=json&limit=100",
         ) ?: return null
-        return parseMusicBrainzArtistDiscography(payload.toString(), artistName)
+        val groups = payload.optJSONArray("release-groups") ?: return null
+        return parseMusicBrainzArtistDiscography(groups, artistName)
     }
 
     private suspend fun musicBrainzJson(url: String): JSONObject? {
+        if (!onlineServicesEnabled()) return null
         beforeMusicBrainzRequest()
         return json(
             url,
@@ -449,6 +451,7 @@ internal class MusicBrainzArtistDiscographyClient(
                 delay(retryDelay.coerceAtLeast(1_100L))
                 if (!onlineServicesEnabled()) return null
                 beforeMusicBrainzRequest()
+                if (!onlineServicesEnabled()) return null
                 response = transport.get(
                     url,
                     headers,
@@ -506,11 +509,10 @@ private fun isWikipediaArticleUrl(value: String): Boolean = try {
     false
 }
 
-internal fun parseMusicBrainzArtistDiscography(
-    responseBody: String,
+private fun parseMusicBrainzArtistDiscography(
+    groups: JSONArray,
     artistName: String,
 ): List<ArtistDiscographyAlbum> {
-    val groups = JSONObject(responseBody).optJSONArray("release-groups") ?: return emptyList()
     val candidates = buildList {
         for (index in 0 until groups.length()) {
             val group = groups.optJSONObject(index) ?: continue
@@ -574,7 +576,7 @@ private fun JSONArray.toArtistAlbums(): List<ArtistDiscographyAlbum> = buildList
 }
 
 private fun normalizeArtistName(value: String): String =
-    value.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+    value.trim().lowercase(Locale.ROOT).replace(ARTIST_WHITESPACE, " ")
 
 private fun String.escapeLucenePhrase(): String = replace("\\", "\\\\").replace("\"", "\\\"")
 
@@ -584,6 +586,7 @@ private fun String.cacheFileKey(): String = MessageDigest.getInstance("SHA-256")
     .digest(toByteArray(StandardCharsets.UTF_8))
     .joinToString(separator = "") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
 
+private val ARTIST_WHITESPACE = Regex("\\s+")
 private val RELEASE_DATE_REGEX = Regex("\\d{4}(?:-\\d{2}(?:-\\d{2})?)?")
 private val MUSICBRAINZ_ID_REGEX = Regex("[0-9a-fA-F-]{36}")
 private val WIKIDATA_ID_REGEX = Regex("Q[1-9][0-9]*")

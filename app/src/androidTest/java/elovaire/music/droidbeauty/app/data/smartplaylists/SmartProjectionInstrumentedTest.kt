@@ -53,6 +53,22 @@ class SmartProjectionInstrumentedTest {
     }
 
     @Test
+    fun largeRuleBlocksRoundTripAndMalformedNamesAreRejected() {
+        val playlist = SmartPlaylistDefaults.newUserPlaylist(7L, 10L).copy(
+            rules = List(12) { SmartPlaylistRule.TitleContains("音".repeat(400) + it) } +
+                SmartPlaylistRule.FolderContains(" Music "),
+        )
+        val encoded = serializeSmartPlaylists(listOf(playlist))
+        assertEquals(listOf(playlist), deserializeSmartPlaylists(encoded))
+        val fields = encoded.split('\u001f').toMutableList()
+        val malformed = fields.toMutableList().apply { set(3, "IA") }
+        assertEquals(emptyList<SmartPlaylist>(), deserializeSmartPlaylists(malformed.joinToString("\u001f")))
+        fields[1] = "_w"
+        assertEquals(emptyList<SmartPlaylist>(), deserializeSmartPlaylists(fields.joinToString("\u001f")))
+        assertEquals(emptyList<SmartPlaylist>(), deserializeSmartPlaylists(encoded + "\u001f".repeat(100_000)))
+    }
+
+    @Test
     fun editorAndList() {
         val now = 1_800_000_000_000L
         val definitions = SmartPlaylistDefaults.builtIns(now) + List(10) { index ->
@@ -76,6 +92,8 @@ class SmartProjectionInstrumentedTest {
             val counts = favorites.associateWith { 3 }
             val editor = definitions.last().copy(rules = listOf(SmartPlaylistRule.TitleContains("track")))
             val projection = SmartPlaylistEngine.Projection(songs)
+            val all = editor.copy(rules = emptyList())
+            assertEquals(size, projection.evaluate(listOf(all), favorites, counts, now, true).previewCount)
             val count = projection.evaluate(listOf(editor), favorites, counts, now, true).previewCount
             assertEquals(size, count)
             val results = projection.evaluate(definitions, favorites, counts, now, false).results

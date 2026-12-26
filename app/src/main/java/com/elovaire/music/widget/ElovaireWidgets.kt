@@ -92,8 +92,16 @@ abstract class ElovaireWidget : GlanceAppWidget() {
                 val currentLanguage by container.rootSettingsReader.appLanguage.collectAsState()
                 val data by produceState(WidgetRenderData(null, null), revision) {
                     val snapshot = AtomicWidgetSnapshotStore(context).readLatest()
-                    value = WidgetRenderData(snapshot, null)
-                    value = WidgetRenderData(snapshot, loadWidgetArtwork(context, snapshot))
+                    val previous = value.snapshot
+                    val retained = value.artwork?.takeUnless { it.isRecycled }?.takeIf {
+                        previous != null && snapshot != null &&
+                            previous.artworkIdentity == snapshot.artworkIdentity &&
+                            previous.artworkUri == snapshot.artworkUri && previous.mediaUri == snapshot.mediaUri
+                    }
+                    value = WidgetRenderData(snapshot, retained)
+                    if (retained == null && snapshot != null) {
+                        value = WidgetRenderData(snapshot, loadWidgetArtwork(context, snapshot))
+                    }
                 }
                 WidgetContent(design, data.snapshot, data.artwork, widgetCopy(currentLanguage), context)
             }
@@ -202,7 +210,7 @@ private fun TrackText(title: String, artist: String, modifier: GlanceModifier, l
         Text(title, style = TextStyle(color = ColorProvider(White), fontSize = if (large) 18.sp else 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         if (artist.isNotBlank()) {
             Spacer(GlanceModifier.height(3.dp))
-            Text(artist, style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp), maxLines = 1)
+            Text(artist, style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
         }
     }
 }

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.smartplaylists
 
+import java.nio.charset.CharacterCodingException
 import java.util.Base64
 
 private const val Prefix = "v1:"
@@ -38,15 +39,15 @@ internal fun deserializeSmartPlaylists(value: String?): List<SmartPlaylist> {
 }
 
 private fun deserializeSmartPlaylist(entry: String, allowLegacySort: Boolean): SmartPlaylist? {
-    val parts = entry.split(FieldSeparator)
+    val parts = entry.split(FieldSeparator, limit = 10)
     if (parts.size != 9) return null
     val id = parts[0].toLongOrNull()?.takeIf { it > 0L } ?: return null
     val name = parts[1].smartDecode()?.trim()?.takeIf {
         it.isNotBlank() && it.length <= MAX_SMART_PLAYLIST_NAME_CHARS
     } ?: return null
     val matchMode = parts[2].enumValueOrNull<SmartPlaylistMatchMode>() ?: return null
-    val encodedRules = parts[3].smartDecode() ?: return null
-    val rules = if (encodedRules.isBlank()) {
+    val encodedRules = parts[3].smartDecode(MAX_RULE_BLOCK_CHARS) ?: return null
+    val rules = if (encodedRules.isEmpty()) {
         emptyList()
     } else {
         encodedRules.split(ListSeparator, limit = MAX_SMART_PLAYLIST_RULE_COUNT + 1)
@@ -92,7 +93,7 @@ private fun SmartPlaylistRule.serializeRule(): String {
 }
 
 private fun deserializeRule(value: String): SmartPlaylistRule? {
-    val parts = value.split(":")
+    val parts = value.split(":", limit = 4)
     return when (parts.firstOrNull()) {
         "title" -> deserializeContainsRule(parts) { query, negate ->
             SmartPlaylistRule.TitleContains(query, negate)
@@ -162,7 +163,7 @@ private fun deserializeSingleTextRule(
     create: (value: String) -> SmartPlaylistRule,
 ): SmartPlaylistRule? {
     if (parts.size != 2) return null
-    val value = parts[1].smartDecode()?.trim()?.takeIf(String::isNotBlank) ?: return null
+    val value = parts[1].smartDecode()?.takeIf(String::isNotBlank) ?: return null
     return create(value)
 }
 
@@ -170,12 +171,16 @@ private fun String.smartEncode(): String {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(toByteArray(Charsets.UTF_8))
 }
 
-private fun String.smartDecode(): String? {
-    if (length > MAX_SMART_PLAYLIST_ENCODED_FIELD_CHARS) return null
-    return runCatching {
-        String(Base64.getUrlDecoder().decode(this), Charsets.UTF_8)
-            .takeIf { it.length <= MAX_SMART_PLAYLIST_TEXT_CHARS }
-    }.getOrNull()
+private fun String.smartDecode(maxChars: Int = MAX_SMART_PLAYLIST_TEXT_CHARS): String? {
+    if (length > maxChars * 4) return null
+    return try {
+        Base64.getUrlDecoder().decode(this).decodeToString(throwOnInvalidSequence = true)
+            .takeIf { it.length <= maxChars }
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: CharacterCodingException) {
+        null
+    }
 }
 
 private fun String.toNonNegativeLongOrNull(): Long? = toLongOrNull()?.takeIf { it >= 0L }
@@ -192,11 +197,12 @@ private fun legacySortField(value: String?): SmartPlaylistSortField? {
 }
 
 private const val MAX_SMART_PLAYLIST_SERIALIZED_CHARS = 4 * 1024 * 1024
-private const val MAX_SMART_PLAYLIST_COUNT = 2_048
+internal const val MAX_SMART_PLAYLIST_COUNT = 2_048
 private const val MAX_SMART_PLAYLIST_NAME_CHARS = 512
 private const val MAX_SMART_PLAYLIST_RULE_COUNT = 64
 private const val MAX_SMART_PLAYLIST_TEXT_CHARS = 4_096
-private const val MAX_SMART_PLAYLIST_ENCODED_FIELD_CHARS = 16 * 1024
+// The outer field contains up to 64 independently encoded queries plus rule syntax.
+private const val MAX_RULE_BLOCK_CHARS = MAX_SMART_PLAYLIST_RULE_COUNT * (MAX_SMART_PLAYLIST_TEXT_CHARS * 4 + 64)
 private const val MAX_SMART_PLAYLIST_RESULT_LIMIT = 100_000
 private const val MAX_SMART_PLAYLIST_PLAY_COUNT = 1_000_000_000
 private val VERSIONED_PREFIX_MARKER = Regex("(?i)^v\\d+:")

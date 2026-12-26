@@ -24,14 +24,15 @@ import elovaire.music.droidbeauty.app.domain.search.SearchableAlbum
 import elovaire.music.droidbeauty.app.domain.search.SearchableAudiobook
 import elovaire.music.droidbeauty.app.domain.search.SearchablePlaylist
 import elovaire.music.droidbeauty.app.domain.search.SearchableSong
-import elovaire.music.droidbeauty.app.domain.search.normalizeSearchText
-import elovaire.music.droidbeauty.app.domain.search.searchArtistsForPicker
+import elovaire.music.droidbeauty.app.domain.search.SearchablePickerArtist
+import elovaire.music.droidbeauty.app.domain.search.buildPickerArtistSearchIndex
+import elovaire.music.droidbeauty.app.domain.search.searchIndexedArtistsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedAlbumsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedPlaylists
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedSongsForPicker
 import elovaire.music.droidbeauty.app.domain.search.toSearchableAlbum
 import elovaire.music.droidbeauty.app.domain.search.toSearchableAudiobook
-import elovaire.music.droidbeauty.app.domain.search.toSearchableSong
+import elovaire.music.droidbeauty.app.domain.search.buildPickerSongSearchIndex
 import java.util.Locale
 
 private fun sortedDistinctNames(names: Sequence<String>): List<String> = names
@@ -111,8 +112,9 @@ internal class ElovaireMediaTree(
         if (pressure != MemoryPressure.Normal) snapshotCache.clear()
     }
 
-    fun rootChildren(): List<MediaItem> {
-        val snapshot = snapshot()
+    fun rootChildren(): List<MediaItem> = rootChildren(snapshot())
+
+    private fun rootChildren(snapshot: MediaTreeSnapshot): List<MediaItem> {
         return when {
             !snapshot.permissionGranted -> listOf(ElovaireMediaItems.permissionRequiredInfo(language()))
             snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty() -> listOf(ElovaireMediaItems.emptyLibraryInfo(language()))
@@ -129,72 +131,18 @@ internal class ElovaireMediaTree(
         }
     }
 
-    override fun childrenOf(id: ElovaireMediaId): List<MediaItem> {
-        val snapshot = snapshot()
-        if (!snapshot.permissionGranted) {
-            return if (id == ElovaireMediaId.Root) listOf(ElovaireMediaItems.permissionRequiredInfo(language())) else emptyList()
-        }
-        if (snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty()) {
-            return if (id == ElovaireMediaId.Root) listOf(ElovaireMediaItems.emptyLibraryInfo(language())) else emptyList()
-        }
-        return when (id) {
-            ElovaireMediaId.Root -> rootChildren()
-            ElovaireMediaId.PermissionRequired,
-            ElovaireMediaId.EmptyLibrary,
-            -> emptyList()
-            ElovaireMediaId.Songs -> bucketIfLarge(
-                parent = BUCKET_PARENT_SONGS,
-                rows = snapshot.songsByTitle(),
-                bucketKeys = snapshot::songBucketKeys,
-                item = { ElovaireMediaItems.song(it, language()) },
-            )
-            ElovaireMediaId.Albums -> bucketIfLarge(
-                parent = BUCKET_PARENT_ALBUMS,
-                rows = snapshot.albumsByTitle(),
-                bucketKeys = snapshot::albumBucketKeys,
-                item = { ElovaireMediaItems.album(it, language()) },
-            )
-            ElovaireMediaId.Artists -> bucketIfLarge(
-                parent = BUCKET_PARENT_ARTISTS,
-                rows = snapshot.artistNames(),
-                bucketKeys = snapshot::artistBucketKeys,
-                item = { ElovaireMediaItems.artist(it, language()) },
-            )
-            ElovaireMediaId.Genres -> snapshot.genreNames().map { ElovaireMediaItems.genre(it, language()) }
-            ElovaireMediaId.Playlists -> snapshot.nonEmptyPlaylistsByName()
-                .map(ElovaireMediaItems::playlist)
-            ElovaireMediaId.Favorites -> snapshot.favoriteSongsByTitle().map { ElovaireMediaItems.song(it, language()) }
-            ElovaireMediaId.RecentlyAdded -> snapshot.recentlyAddedSongs().map { ElovaireMediaItems.song(it, language()) }
-            ElovaireMediaId.Audiobooks -> snapshot.audiobooks.map { ElovaireMediaItems.audiobook(it, language()) }
-            is ElovaireMediaId.Song -> emptyList()
-            is ElovaireMediaId.Album -> snapshot.album(id.albumId)
-                ?.songs.orEmpty()
-                .map { ElovaireMediaItems.song(it, language()) }
-            is ElovaireMediaId.Artist -> snapshot
-                .songsForArtistInContext(ElovaireMediaIds.decodeName(id.encodedName))
-                .map { ElovaireMediaItems.song(it, language()) }
-            is ElovaireMediaId.Genre -> snapshot
-                .songsForGenreInContext(ElovaireMediaIds.decodeName(id.encodedName))
-                .map { ElovaireMediaItems.song(it, language()) }
-            is ElovaireMediaId.Playlist -> snapshot.playlistSongs(id.playlistId).map { snapshot.mediaItem(it, language()) }
-            is ElovaireMediaId.Audiobook -> snapshot.audiobook(id.stableKey)?.parts.orEmpty()
-                .map { part -> ElovaireMediaItems.audiobookPart(part.song, language()) }
-            is ElovaireMediaId.Bucket -> bucketChildren(id, snapshot)
-        }
-    }
+    override fun childrenOf(id: ElovaireMediaId): List<MediaItem> =
+        childrenOfPage(id, page = 0, pageSize = Int.MAX_VALUE)
 
     override fun childrenOfPage(
         id: ElovaireMediaId,
         page: Int,
         pageSize: Int,
     ): List<MediaItem> {
+        if (page < 0 || pageSize <= 0) return emptyList()
         val snapshot = snapshot()
-        if (!snapshot.permissionGranted) {
-            return pageWindow(childrenOf(id), page, pageSize)
-        }
-        if (snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty()) {
-            return pageWindow(childrenOf(id), page, pageSize)
-        }
+        if (id == ElovaireMediaId.Root) return pageWindow(rootChildren(snapshot), page, pageSize)
+        if (!snapshot.permissionGranted || (snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty())) return emptyList()
         return when (id) {
             ElovaireMediaId.Songs -> bucketIfLargePage(
                 parent = BUCKET_PARENT_SONGS,
@@ -247,7 +195,7 @@ internal class ElovaireMediaTree(
             is ElovaireMediaId.Audiobook -> pageWindow(snapshot.audiobook(id.stableKey)?.parts.orEmpty(), page, pageSize)
                 .map { part -> ElovaireMediaItems.audiobookPart(part.song, language()) }
             is ElovaireMediaId.Bucket -> bucketChildrenPage(id, snapshot, page, pageSize)
-            else -> pageWindow(childrenOf(id), page, pageSize)
+            else -> emptyList()
         }
     }
 
@@ -412,14 +360,8 @@ internal class ElovaireMediaTree(
             }
             if (size < limit) {
                 addDistinctIds(
-                    searchArtistsForPicker(
-                        artists = snapshot.artistSearchRows(),
-                        query = normalizedQuery,
-                        name = NamedSongs::name,
-                        songs = NamedSongs::songs,
-                        songCount = { it.songs.size },
-                    ),
-                ) { ElovaireMediaIds.artist(it.name) }
+                    searchIndexedArtistsForPicker(snapshot.artistSearchRows(), normalizedQuery) { it },
+                ) { ElovaireMediaIds.artist(it) }
             }
             if (size < limit) {
                 addDistinctIds(
@@ -428,14 +370,8 @@ internal class ElovaireMediaTree(
             }
             if (size < limit) {
                 addDistinctIds(
-                    searchArtistsForPicker(
-                        artists = snapshot.genreSearchRows(),
-                        query = normalizedQuery,
-                        name = NamedSongs::name,
-                        songs = NamedSongs::songs,
-                        songCount = { it.songs.size },
-                    ),
-                ) { ElovaireMediaIds.genre(it.name) }
+                    searchIndexedArtistsForPicker(snapshot.genreSearchRows(), normalizedQuery) { it },
+                ) { ElovaireMediaIds.genre(it) }
             }
             if (size < limit) {
                 addDistinctIds(
@@ -565,21 +501,6 @@ internal class ElovaireMediaTree(
         return ResolvedPlayableQueue(startSong, this, sourceLabel, sourcePlaylistId, audiobookContext)
     }
 
-    private fun bucketChildren(
-        id: ElovaireMediaId.Bucket,
-        snapshot: MediaTreeSnapshot,
-    ): List<MediaItem> {
-        return when (id.parent) {
-            BUCKET_PARENT_SONGS -> snapshot.songsForBucket(id.key)
-                .map { ElovaireMediaItems.song(it, language()) }
-            BUCKET_PARENT_ALBUMS -> snapshot.albumsForBucket(id.key)
-                .map { ElovaireMediaItems.album(it, language()) }
-            BUCKET_PARENT_ARTISTS -> snapshot.artistsForBucket(id.key)
-                .map { ElovaireMediaItems.artist(it, language()) }
-            else -> emptyList()
-        }
-    }
-
     private fun bucketChildrenPage(
         id: ElovaireMediaId.Bucket,
         snapshot: MediaTreeSnapshot,
@@ -605,16 +526,6 @@ internal class ElovaireMediaTree(
             BUCKET_PARENT_SONGS -> snapshot.songsForBucket(id.key).toQueue(SONG_BUCKET_PLAYBACK_SOURCE_PREFIX + id.key)
             else -> null
         }
-    }
-
-    private inline fun <T> bucketIfLarge(
-        parent: String,
-        rows: List<T>,
-        crossinline bucketKeys: () -> List<String>,
-        item: (T) -> MediaItem,
-    ): List<MediaItem> {
-        if (rows.size <= DIRECT_BROWSE_LIMIT) return rows.map(item)
-        return bucketKeys().map { ElovaireMediaItems.bucket(parent, it) }
     }
 
     private inline fun <T> bucketIfLargePage(
@@ -785,7 +696,7 @@ internal class ElovaireMediaTree(
         }
         private val albumsById by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { albums.associateBy(Album::id) }
         private val playlistsById by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { playlists.associateBy(Playlist::id) }
-        private val searchableSongs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { songs.map(Song::toSearchableSong) }
+        private val searchableSongs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { buildPickerSongSearchIndex(songs) }
         private val searchableSongsByTitle by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             searchableSongs.sortedBy(SearchableSong::normalizedTitle)
         }
@@ -796,14 +707,7 @@ internal class ElovaireMediaTree(
         private val searchablePlaylists by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             playlists
                 .filter { it.songIds.isNotEmpty() }
-                .map { playlist ->
-                    val normalizedName = normalizeSearchText(playlist.name)
-                    SearchablePlaylist(
-                        playlist = playlist,
-                        normalizedName = normalizedName,
-                        normalizedComposite = normalizedName,
-                    )
-                }
+                .map { SearchablePlaylist(it) }
         }
         private val songsByArtist by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             songs.groupBy { it.libraryArtistName().lowercase(Locale.ROOT) }
@@ -814,10 +718,10 @@ internal class ElovaireMediaTree(
         private val songsByArtistForContext = hashMapOf<String, List<Song>>()
         private val songsByGenreForContext = hashMapOf<String, List<Song>>()
         private val artistSearchRows by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            artistNames.map { name -> NamedSongs(name = name, songs = songsForArtist(name)) }
+            buildPickerArtistSearchIndex(artistNames, { it }, ::songsForArtist) { songsForArtist(it).size }
         }
         private val genreSearchRows by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            genreNames.map { name -> NamedSongs(name = name, songs = songsForGenre(name)) }
+            buildPickerArtistSearchIndex(genreNames, { it }, ::songsForGenre) { songsForGenre(it).size }
         }
 
         @Synchronized
@@ -889,8 +793,8 @@ internal class ElovaireMediaTree(
         fun searchableAlbums(): List<SearchableAlbum> = searchableAlbums
         fun searchableAudiobooks(): List<SearchableAudiobook> = searchableAudiobooks
         fun searchablePlaylists(): List<SearchablePlaylist> = searchablePlaylists
-        fun artistSearchRows(): List<NamedSongs> = artistSearchRows
-        fun genreSearchRows(): List<NamedSongs> = genreSearchRows
+        fun artistSearchRows(): List<SearchablePickerArtist<String>> = artistSearchRows
+        fun genreSearchRows(): List<SearchablePickerArtist<String>> = genreSearchRows
         fun song(id: Long): Song? = songsById[id]
         fun playableSong(id: Long): Song? = songsById[id] ?: audiobookSongsById[id]
         fun album(id: Long): Album? = albumsById[id]
@@ -920,11 +824,6 @@ internal class ElovaireMediaTree(
             return playlist.songIds.mapNotNull(::playableSong)
         }
     }
-
-    internal data class NamedSongs(
-        val name: String,
-        val songs: List<Song>,
-    )
 
     private companion object {
         const val DIRECT_BROWSE_LIMIT = 100

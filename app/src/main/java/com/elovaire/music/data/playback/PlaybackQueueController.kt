@@ -26,7 +26,6 @@ internal interface PlaybackQueueRuntime {
     fun stopAndClearQueue()
     fun resetAudioPathState()
     fun resetUnexpectedIdleRecoveryGuard()
-    fun onQueueReplaced(songs: List<Song>)
     fun resolveCurrentQueueIndex(state: PlaybackUiState): Int
     fun scheduleAudioPathReevaluation(reason: String, delayMs: Long)
     fun requestFormatFailureReset()
@@ -41,9 +40,8 @@ internal class PlaybackQueueController(
 ) {
     private var queueBackedByLibrary = false
 
-    fun onLibraryQueueRestored(songs: List<Song>) {
+    fun onLibraryQueueRestored() {
         queueBackedByLibrary = true
-        queueMetadataRefresher.onQueueReplaced(songs)
     }
 
     fun setQueue(
@@ -89,7 +87,6 @@ internal class PlaybackQueueController(
                 sourcePlaylistId = sourcePlaylistId,
             ),
         )
-        runtime.onQueueReplaced(songs)
         runtime.updateState()
     }
 
@@ -113,7 +110,6 @@ internal class PlaybackQueueController(
                 sourcePlaylistId = sourcePlaylistId,
             ),
         )
-        runtime.onQueueReplaced(songs)
     }
 
     private fun prepareQueueReplacement(audioPathDelayMs: Long) {
@@ -255,7 +251,7 @@ internal class PlaybackQueueController(
         isCurrent: () -> Boolean = { true },
     ) {
         var state: PlaybackUiState
-        var lookup: QueuedMetadataLookup
+        var refreshedQueue: List<Song>?
         do {
             if (!isCurrent() || runtime.isReleased) return
             state = runtime.state
@@ -266,26 +262,23 @@ internal class PlaybackQueueController(
             }
             if (updatedSongs.isEmpty()) return
             val queue = state.queue
-            lookup = withContext(defaultDispatcher) {
+            refreshedQueue = withContext(defaultDispatcher) {
                 val context = coroutineContext
-                prepareQueuedMetadataLookup(queue, updatedSongs) { context.ensureActive() }
+                val lookup = prepareQueuedMetadataLookup(queue, updatedSongs) { context.ensureActive() }
+                queueMetadataRefresher.refreshQueueIfNeeded(
+                    queue, lookup.songsById, lookup.songsByIdentity, lookup.songsByPath,
+                ) { context.ensureActive() }
             }
         } while (!runtime.isReleased && (runtime.state.queue !== state.queue || authoritative && queueBackedByLibrary))
         if (!isCurrent() || runtime.isReleased) return
         state = runtime.state
-        if (lookup.songsById.isEmpty() && lookup.songsByIdentity.isEmpty() && lookup.songsByPath.isEmpty()) return
-        val refreshedQueue = queueMetadataRefresher.refreshQueueIfNeeded(
-            queue = state.queue,
-            librarySongsById = lookup.songsById,
-            librarySongsByIdentity = lookup.songsByIdentity,
-            librarySongsByPath = lookup.songsByPath,
-        ) ?: return
+        refreshedQueue ?: return
         val player = runtime.player
         val currentIndex = runtime.resolveCurrentQueueIndex(state)
         val playbackActive = player.isPlaying || player.playWhenReady
         refreshedQueue.forEachIndexed { index, refreshedSong ->
             if (
-                state.queue.getOrNull(index)?.playbackMetadataSignature() != refreshedSong.playbackMetadataSignature() &&
+                !state.queue[index].hasSamePlaybackMetadata(refreshedSong) &&
                 index < player.mediaItemCount &&
                 !(playbackActive && index == currentIndex)
             ) {
@@ -337,7 +330,7 @@ internal class PlaybackQueueController(
         reconciliation.queue.forEachIndexed { newIndex, refreshedSong ->
             val oldIndex = reconciliation.retainedOriginalIndices[newIndex]
             if (
-                state.queue.getOrNull(oldIndex)?.playbackMetadataSignature() != refreshedSong.playbackMetadataSignature() &&
+                !state.queue[oldIndex].hasSamePlaybackMetadata(refreshedSong) &&
                 newIndex < player.mediaItemCount &&
                 !(shouldKeepPlaying && !currentWasRemoved && oldIndex == oldCurrentIndex)
             ) {
@@ -366,7 +359,6 @@ internal class PlaybackQueueController(
         } else if (shouldKeepPlaying) {
             player.playWhenReady = false
         }
-        queueMetadataRefresher.onQueueReplaced(reconciliation.queue)
         runtime.updateState()
     }
 }

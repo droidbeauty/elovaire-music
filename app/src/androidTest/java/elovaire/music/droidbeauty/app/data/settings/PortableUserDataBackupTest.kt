@@ -25,6 +25,17 @@ class PortableUserDataBackupTest {
     }
 
     @Test
+    fun portableExportNeverSilentlyDropsTheLastPlaylist() {
+        val lists = List(2049) { Playlist(it + 1L, "List $it", emptyList()) }
+        val snapshot = UserDataSnapshot(playlists = lists)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            encodePortableUserData(snapshot, emptyList(), 100L, "test")
+        }
+        val bytes = encodePortableUserData(snapshot.copy(playlists = lists.dropLast(1)), emptyList(), 100L, "test")
+        assertEquals(2048, decodePortableUserData(bytes)?.playlists?.size)
+    }
+
+    @Test
     fun explicitExportRejectsMissingSongReferences() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val backup = PortableUserDataBackup(context)

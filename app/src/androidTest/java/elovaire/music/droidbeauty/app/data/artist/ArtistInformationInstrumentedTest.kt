@@ -17,6 +17,45 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ArtistInformationInstrumentedTest {
     @Test
+    fun disablingOnlineServicesWhileWaitingForRetryStopsNetworkAccess() = runBlocking {
+        var enabled = true
+        var slots = 0
+        val requests = AtomicInteger()
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            requests.incrementAndGet()
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = 503
+                override fun getHeaderField(name: String?): String? = null
+            }
+        })
+        val client = MusicBrainzArtistDiscographyClient(transport, { enabled }) {
+            if (++slots == 2) enabled = false
+        }
+        assertEquals(ArtistDiscographyResult.Unavailable, client.lookup("Example"))
+        assertEquals(2, slots)
+        assertEquals(1, requests.get())
+    }
+
+    @Test
+    fun malformedAlbumResponseIsNotCachedAsAnEmptyDiscography() = runBlocking {
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = 200
+                override fun getInputStream() = ByteArrayInputStream("{}".toByteArray())
+                override fun getHeaderField(name: String?): String? = null
+            }
+        })
+        val client = MusicBrainzArtistDiscographyClient(transport) {}
+        assertEquals(ArtistDiscographyResult.Unavailable, client.lookup("Example"))
+    }
+
+    @Test
     fun descriptionGenresAndAlbumsAreReadFromTheirSources() = runBlocking {
         val artistSearchAttempts = AtomicInteger()
         val transport = BoundedHttpTransport(openConnection = { url ->

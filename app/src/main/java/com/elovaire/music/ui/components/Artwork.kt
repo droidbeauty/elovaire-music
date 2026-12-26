@@ -347,7 +347,7 @@ fun rememberArtworkPaletteAccent(
     val resourceTracker = LocalBackendResourceTracker.current
     val invalidationRevision = artworkRevision(remember(uri) { listOfNotNull(uri) })
     val normalizedSize = normalizeArtworkRequestSize(size)
-    val cacheKey = rememberPaletteAccentCacheKey(uri, normalizedSize)
+    val cacheKey = remember(uri, normalizedSize) { rememberPaletteAccentCacheKey(uri, normalizedSize) }
     if (cacheKey == null) return rememberUpdatedState(null)
     return key(cacheKey, resourceTracker, invalidationRevision) {
         val cached = remember {

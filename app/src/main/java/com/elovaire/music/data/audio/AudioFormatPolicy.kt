@@ -649,6 +649,7 @@ internal object AudioFormatPolicy {
 
     fun isLossless(container: AudioContainerFormat, codecMimeType: String?): Boolean {
         val codec = codecMimeType.orEmpty().trim().lowercase(Locale.ROOT)
+        if (codec.isEmpty()) return container == AudioContainerFormat.Flac || container == AudioContainerFormat.OggFlac
         return codec == "audio/raw" || codec in capabilityFor(container)?.losslessCodecMimeTypes.orEmpty()
     }
 

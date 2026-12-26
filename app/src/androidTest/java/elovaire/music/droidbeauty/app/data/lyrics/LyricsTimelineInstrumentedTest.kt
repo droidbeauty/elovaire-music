@@ -15,6 +15,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LyricsTimelineInstrumentedTest {
     @Test
+    fun repeatedTimestampsCannotExpandBeyondPlaybackOrCacheBounds() {
+        val stamps = "[00:01]".repeat(64)
+        assertNull(parseLrcOrPlain((stamps + "x\n").repeat(MAX_LYRICS_LINES / 64 + 1)))
+        assertNull(parseLrcOrPlain(stamps + "x".repeat(MAX_LYRICS_CHARACTERS / 64 + 1)))
+        assertEquals(64, parseLrcOrPlain(stamps + "Chorus")?.lines?.size)
+    }
+
+    @Test
+    fun malformedSyncedResponseFallsBackToPlainWithoutCachingFalseMisses() {
+        val client = LrclibClient()
+        fun parse(json: String) = client.parse(json.toByteArray())
+        val result = parse("""{"syncedLyrics":"[00:00]","plainLyrics":"Verse"}""")
+        assertEquals("Verse", (result as LyricsResult.Found).payload.lines.single().text)
+        assertEquals(LyricsResult.MalformedResponse, parse("""{"syncedLyrics":[]}"""))
+        assertEquals(LyricsResult.NotFound, parse("""{"syncedLyrics":null,"plainLyrics":""}"""))
+    }
+
+    @Test
     fun missingLocalMediaDoesNotTerminateLyricsLoading() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val resolver = LocalLyricsResolver(context)

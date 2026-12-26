@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playlists
 
 import elovaire.music.droidbeauty.app.domain.model.Playlist
+import java.nio.charset.CharacterCodingException
 import java.util.Base64
 
 private const val PlaylistSchemaV2Prefix = "v2:"
@@ -10,8 +11,9 @@ private const val LegacyPlaylistRecordSeparator = PlaylistRecordSeparator
 private const val LegacyPlaylistFieldSeparator = PlaylistFieldSeparator
 
 internal fun deserializePlaylists(value: String?): List<Playlist> {
-    val rawValue = value?.takeIf { it.isNotBlank() } ?: return emptyList()
-    if (rawValue.length > MAX_PLAYLIST_SERIALIZED_CHARS) return emptyList()
+    if (value == null || value.length > MAX_PLAYLIST_SERIALIZED_CHARS) return emptyList()
+    val rawValue = value.removePrefix("\uFEFF")
+    if (rawValue.isBlank()) return emptyList()
     return when {
         rawValue.startsWith(PlaylistSchemaV2Prefix) -> deserializePlaylistsV2(rawValue.removePrefix(PlaylistSchemaV2Prefix))
         VERSIONED_PREFIX_MARKER.containsMatchIn(rawValue) -> emptyList()
@@ -36,8 +38,8 @@ private fun deserializePlaylistsV2(value: String): List<Playlist> {
     return value.split(PlaylistRecordSeparator, limit = MAX_PLAYLIST_COUNT + 1)
         .takeIf { it.size <= MAX_PLAYLIST_COUNT }
         ?.mapNotNull { entry ->
-            val parts = entry.split(PlaylistFieldSeparator)
-            if (parts.size < 4) return@mapNotNull null
+            val parts = entry.split(PlaylistFieldSeparator, limit = 5)
+            if (parts.size != 4) return@mapNotNull null
             val id = parts[0].toLongOrNull() ?: return@mapNotNull null
             val normalizedName = parts[1].decodePlaylistField()?.let(::normalizePlaylistName).orEmpty()
             if (
@@ -79,8 +81,8 @@ private fun List<Playlist>.deduplicatePlaylistIds(): List<Playlist> {
 }
 
 private fun String.toLegacyPlaylistOrNull(): Playlist? {
-    val parts = split(LegacyPlaylistFieldSeparator)
-    if (parts.size < 3) return null
+    val parts = split(LegacyPlaylistFieldSeparator, limit = 5)
+    if (parts.size !in 3..4) return null
     val id = parts[0].toLongOrNull() ?: return null
     val normalizedName = normalizePlaylistName(parts[1])
     if (id <= 0L || normalizedName.isBlank() || normalizedName.length > MAX_PLAYLIST_NAME_CHARS) return null
@@ -103,10 +105,14 @@ private fun String.toLegacyPlaylistOrNull(): Playlist? {
 
 private fun String.decodePlaylistField(): String? {
     if (length > MAX_PLAYLIST_ENCODED_NAME_CHARS) return null
-    return runCatching {
-        String(Base64.getUrlDecoder().decode(this), Charsets.UTF_8)
+    return try {
+        Base64.getUrlDecoder().decode(this).decodeToString(throwOnInvalidSequence = true)
             .takeIf { it.length <= MAX_PLAYLIST_NAME_CHARS }
-    }.getOrNull()
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: CharacterCodingException) {
+        null
+    }
 }
 
 private fun String.encodePlaylistField(): String {
@@ -114,8 +120,8 @@ private fun String.encodePlaylistField(): String {
 }
 
 private const val MAX_PLAYLIST_SERIALIZED_CHARS = 4 * 1024 * 1024
-private const val MAX_PLAYLIST_COUNT = 2_048
-private const val MAX_PLAYLIST_SONG_COUNT = 100_000
-private const val MAX_PLAYLIST_NAME_CHARS = 4_096
+internal const val MAX_PLAYLIST_COUNT = 2_048
+internal const val MAX_PLAYLIST_SONG_COUNT = 100_000
+internal const val MAX_PLAYLIST_NAME_CHARS = 4_096
 private const val MAX_PLAYLIST_ENCODED_NAME_CHARS = 16 * 1024
 private val VERSIONED_PREFIX_MARKER = Regex("(?i)^v\\d+:")

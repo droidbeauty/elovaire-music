@@ -11,7 +11,6 @@ import elovaire.music.droidbeauty.app.core.UuidOperationIdGenerator
 import elovaire.music.droidbeauty.app.data.lyrics.EmbeddedLyricsWriteResult
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsReader
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsWriter
-import elovaire.music.droidbeauty.app.data.lyrics.canonicalEmbeddedLyricsText
 import elovaire.music.droidbeauty.app.data.lyrics.toDisplayPayload
 import elovaire.music.droidbeauty.app.data.lyrics.toLyricsIdentity
 import elovaire.music.droidbeauty.app.data.playback.NowPlayingPlayback
@@ -22,6 +21,7 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackSleepTimerState
 import elovaire.music.droidbeauty.app.data.playback.SleepTimerOption
 import elovaire.music.droidbeauty.app.data.settings.NowPlayingSettingsStore
 import elovaire.music.droidbeauty.app.domain.model.Song
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal data class LyricsEditorUiState(
     val isSaving: Boolean = false,
@@ -189,7 +190,8 @@ internal class NowPlayingViewModel(
 
                 emit(LyricsUiState.Loading)
                 val songKey = requireNotNull(request.identityKey)
-                emit(lyricsReader.lyricsForSong(request.song).toUiState(songKey))
+                val result = lyricsReader.lyricsForSong(request.song)
+                emit(withContext(Dispatchers.Default) { result.toUiState(songKey) })
             }
         }
         .distinctUntilChanged()
@@ -256,11 +258,10 @@ internal class NowPlayingViewModel(
     fun requestSaveLyrics(rawLyrics: String) {
         if (_lyricsEditorUiState.value.isSaving || pendingLyricsSave != null) return
         val song = playbackManager.nowPlayingState.value.currentSong ?: return
-        val lyrics = rawLyrics.canonicalEmbeddedLyricsText()
         pendingLyricsSave = PendingLyricsSave(
             operationId = operationIdGenerator.nextId(),
             song = song,
-            lyrics = lyrics,
+            lyrics = rawLyrics,
         )
         savePendingLyrics()
     }
@@ -311,8 +312,8 @@ internal class NowPlayingViewModel(
             if (pendingLyricsSave?.operationId != pending.operationId) return@launch
             when (result) {
                 is EmbeddedLyricsWriteResult.Success -> {
+                    val displayPayload = withContext(Dispatchers.Default) { result.payload.toDisplayPayload() }
                     pendingLyricsSave = null
-                    val displayPayload = result.payload.toDisplayPayload()
                     val currentSong = playbackManager.nowPlayingState.value.currentSong
                     if (currentSong?.id == pending.song.id && currentSong.uri == pending.song.uri) {
                         val songKey = pending.song.toLyricsIdentity().cacheKeys.first()

@@ -8,6 +8,20 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun importAcceptsUtf8BomBeforeTheVersionMarker() {
+        val playlists = listOf(Playlist(7L, "Trip", listOf(1L, 1L)))
+        assertEquals(playlists, deserializePlaylists("\uFEFF" + serializePlaylists(playlists)))
+    }
+
+    @Test
+    fun malformedFieldsDoNotCreateCorruptedPlaylists() {
+        val extra = "\u001F".repeat(100_000)
+        assertTrue(deserializePlaylists("v2:1\u001FQQ\u001F3\u001Ffalse$extra").isEmpty())
+        assertTrue(deserializePlaylists("1\u001FA\u001F3\u001Ffalse$extra").isEmpty())
+        assertTrue(deserializePlaylists("v2:1\u001F_w\u001F3\u001Ffalse").isEmpty())
+    }
+
+    @Test
     fun createPlaylistEntries_trimsNameAndProducesUniquePositiveId() {
         val existing = listOf(
             Playlist(id = 100L, name = "Existing"),

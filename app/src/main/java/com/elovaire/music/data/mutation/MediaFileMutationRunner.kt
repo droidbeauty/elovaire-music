@@ -250,7 +250,7 @@ internal class MediaFileMutationRunner(
             val destination = target.uri.path?.let(::File) ?: error("The file path is unavailable.")
             val parent = destination.parentFile ?: error("The song directory is unavailable.")
             val replacement = File.createTempFile(
-                ".${destination.name}-",
+                ".elovaire-",
                 ".elovaire-replacement",
                 parent,
             )

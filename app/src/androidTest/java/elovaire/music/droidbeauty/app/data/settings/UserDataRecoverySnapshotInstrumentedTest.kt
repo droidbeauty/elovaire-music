@@ -74,6 +74,29 @@ class UserDataRecoverySnapshotInstrumentedTest {
         }
     }
 
+    @Test
+    fun oversizedCollectionsCannotReplaceAValidCheckpoint() {
+        val file = context.filesDir.resolve("recovery-${java.util.UUID.randomUUID()}.json")
+        val writer = UserDataRecoverySnapshot(context, FixedClock, file.name)
+        val saved = UserDataSnapshot(favoriteSongIds = listOf(1L), songPlayCounts = mapOf(1L to 3))
+        try {
+            writer.write(saved)
+            val ids = (1L..100_001L).toList()
+            val counts = ids.associateWith { 1 }
+            for (invalid in listOf(
+                saved.copy(favoriteSongIds = ids),
+                saved.copy(songPlayCounts = counts),
+                saved.copy(albumPlayCounts = counts),
+                saved.copy(playlists = listOf(Playlist(1L, "Long", ids))),
+            )) {
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { writer.write(invalid) }
+                assertEquals(saved, writer.read())
+            }
+        } finally {
+            android.util.AtomicFile(file).delete()
+        }
+    }
+
     private object FixedClock : AppClock {
         override fun wallTimeMs(): Long = 1_000L
         override fun elapsedTimeMs(): Long = 500L

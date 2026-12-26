@@ -64,6 +64,18 @@ class LyricsCachePersistenceInstrumentedTest {
         assertEquals("Second", lyrics())
         assertTrue(cacheFile.parentFile!!.listFiles()!!.isEmpty())
         assertEquals(2, opens)
+
+        val badFrame = "APIC".toByteArray() + byteArrayOf(127, -1, -1, -1, 0, 0)
+        val damaged = tag + badFrame
+        bytes = "ID3".toByteArray() + byteArrayOf(3, 0, 0, 0, 0, 0, damaged.size.toByte()) + damaged
+        assertEquals("First", lyrics())
+
+        val title = "TITLE=[00:00]Not lyrics".toByteArray()
+        val mixed = block.copyOf().apply { this[4] = 2 } + byteArrayOf(title.size.toByte(), 0, 0, 0) + title
+        val padding = byteArrayOf(1, 0, 0, 2, 0, 0)
+        bytes = "fLaC".toByteArray() + padding + byteArrayOf(0x84.toByte(), 0, 0, mixed.size.toByte()) + mixed
+        assertEquals("Second", lyrics())
+        assertEquals(4, opens)
     }
 
     private inline fun withCache(block: (android.content.Context, File) -> Unit) {

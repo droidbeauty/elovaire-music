@@ -83,6 +83,9 @@ internal object SmartPlaylistEngine {
             var count = 0
             var next = Long.MAX_VALUE
             val recent = item.source.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
+            if (rows != null && item.rules.isEmpty() && !recent) {
+                return Batch(emptyList(), next, minOf(rows.size, limit))
+            }
             for (index in (rows ?: songs).indices) {
                 if (index and 127 == 0) checkActive()
                 val row = if (rows != null) rows[index] else {
@@ -112,7 +115,9 @@ internal object SmartPlaylistEngine {
                     ?: PreparedSmartPlaylist(definition, countOnly = countOnly)
             }
             val required = prepared.fold(needs) { acc, item -> acc + item.normalizationNeeds }
-            if (!countOnly && (normalized == null || required != needs)) {
+            // Full previews scan every row. Reuse this revision across successive keystrokes,
+            // but preserve early termination for previews with a result limit.
+            if ((!countOnly || definitions.single().limit == null) && (normalized == null || required != needs)) {
                 normalized = buildList {
                     songs.forEachIndexed { index, song ->
                         if (index and 127 == 0) checkActive()

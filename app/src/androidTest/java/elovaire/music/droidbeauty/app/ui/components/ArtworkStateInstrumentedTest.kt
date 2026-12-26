@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -37,6 +40,8 @@ import java.util.concurrent.atomic.AtomicReference
 import java.io.File
 import java.io.ByteArrayOutputStream
 import org.jaudiotagger.tag.images.AndroidArtwork
+import elovaire.music.droidbeauty.app.ui.screens.AlbumOfDayModule
+import elovaire.music.droidbeauty.app.ui.screens.PlaylistArtworkPreview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -47,6 +52,44 @@ import org.junit.runner.RunWith
 class ArtworkStateInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun dailyAlbumAndPlaylistUseThePaletteBitmapSizeForTheirCovers() {
+        val file = File.createTempFile("shared-cover-", ".png", composeRule.activity.cacheDir)
+        val uri = Uri.fromFile(file)
+        val source = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        try {
+            source.eraseColor(android.graphics.Color.BLUE)
+            file.outputStream().use { check(source.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            val song = Song(id = 1L, title = "Track", isExplicit = false, artist = "Singer", album = "Album",
+                releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null,
+                fileName = "track.mp3", albumId = 1L, durationMs = 1000, trackNumber = 1,
+                discNumber = 1, dateAddedSeconds = 0, uri = Uri.EMPTY, artUri = uri)
+            val songs = listOf(song)
+            val album = buildAlbumsFromSongs(songs).single()
+            composeRule.setContent {
+                MaterialTheme {
+                    Column {
+                        AlbumOfDayModule(album, onOpen = {}, onPlay = {}, onShuffle = {})
+                        PlaylistArtworkPreview(songs, "Preview", Modifier.size(80.dp))
+                    }
+                }
+            }
+            fun cached(size: Int) = ArtworkBitmapCache[requireNotNull(artworkRequestKey(uri, size, ArtworkPurpose.UiLarge)).cacheKey]
+            composeRule.waitUntil(5000L) { cached(512) != null }
+            for (label in listOf("Album", "Track")) {
+                val image = composeRule.onNodeWithContentDescription(label, useUnmergedTree = true).captureToImage()
+                val center = image.toPixelMap()[image.width / 2, image.height / 2]
+                assertEquals(1f, center.blue, 0.02f)
+                assertEquals(0f, center.red, 0.02f)
+            }
+            assertNull(cached(384))
+        } finally {
+            invalidateArtworkCaches(listOf(uri))
+            file.delete()
+            source.recycle()
+        }
+    }
 
     @Test
     fun smallSongAndArtistRowsUseMatchingPlaceholderSizes() {

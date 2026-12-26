@@ -196,6 +196,11 @@ internal class MediaMutationJournal(
     }
 
     suspend fun recoverTarget(uri: Uri, mutationId: String?): Unit = transitionMutex.withLock {
+        if (mutationId != null) {
+            check(dao.mutation(mutationId)?.uri == uri.toString()) {
+                "The pending edit belongs to a different media target."
+            }
+        }
         val pendingId = dao.mutationAwaitingFileRecovery(uri.toString()) ?: return@withLock
         val pending = checkNotNull(dao.mutation(pendingId))
         val resumingPermission = pendingId == mutationId && pending.status == MediaMutationStatus.PermissionGranted.name
@@ -267,12 +272,25 @@ internal class MediaMutationJournal(
             transitionMutex.withLock {
                 var recoveredCount = 0
                 val batch = dao.recoverableLocalMutationBatch(maxRecords)
+                var deferredFailure: Exception? = null
                 batch.mutations.forEach { mutation ->
                     currentCoroutineContext().ensureActive()
                     if (activeOwners.containsKey(mutation.mutationId)) return@forEach
                     if (mutation.recoveryBackupPath != null) {
-                        recoverBackupLocked(mutation)
-                        recoveredCount += 1
+                        try {
+                            recoverBackupLocked(mutation)
+                            recoveredCount += 1
+                        } catch (failure: Exception) {
+                            if (failure is CancellationException ||
+                                (failure !is IOException && failure !is SecurityException && failure !is IllegalStateException)
+                            ) throw failure
+                            // Keep the recovery bytes and move this retry behind older pending edits.
+                            dao.upsertMutation(mutation.copy(
+                                updatedAtMs = clock.wallTimeMs(),
+                                attemptCount = mutation.attemptCount + 1,
+                            ))
+                            if (deferredFailure == null) deferredFailure = failure
+                        }
                         return@forEach
                     }
                     val current = mutation.status.toMediaMutationStatusOrNull()
@@ -293,6 +311,7 @@ internal class MediaMutationJournal(
                         recoveredCount += 1
                     }
                 }
+                deferredFailure?.let { throw it }
                 recoveredCount to (batch.totalCount - recoveredCount).coerceAtLeast(0)
             }
         }

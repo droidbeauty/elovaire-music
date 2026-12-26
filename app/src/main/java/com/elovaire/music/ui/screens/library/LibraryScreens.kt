@@ -77,6 +77,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +91,7 @@ import androidx.compose.ui.Modifier
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireCrossfade
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -142,6 +145,7 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
+import elovaire.music.droidbeauty.app.ui.components.ArtworkImageContent
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberAvailableArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
@@ -2612,17 +2616,7 @@ private fun ArtistHeroHeader(
         is ArtistBackdropState.Fallback -> backdropState.remoteArtworkUri ?: localArtworkUri ?: backdropState.localArtworkUri
         ArtistBackdropState.Loading -> localArtworkUri
     } ?: localArtworkUri
-    val backdropImage = rememberArtworkBitmap(sourceUri, size = 1024).value
-    val gradient = rememberArtworkGradient(sourceUri).value
-    val paletteAccent = rememberAnimatedArtistPaletteAccent(sourceUri)
     val heroHazeState = rememberHazeState()
-    var displayedBackdropImage by remember(artistName) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(artistName, backdropImage, sourceUri) {
-        when {
-            backdropImage != null -> displayedBackdropImage = backdropImage
-            sourceUri == null -> displayedBackdropImage = null
-        }
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -2641,10 +2635,7 @@ private fun ArtistHeroHeader(
                 .matchParentSize()
                 .hazeSource(heroHazeState, zIndex = -1f),
         ) {
-            ArtistHeroBackdrop(
-                image = displayedBackdropImage,
-                gradient = gradient,
-            )
+            ArtistHeroBackdrop(artistName, sourceUri)
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -2658,7 +2649,7 @@ private fun ArtistHeroHeader(
                         ),
                     ),
             )
-            ArtistHeroAccentGradient(accent = paletteAccent)
+            ArtistHeroAccentGradient(sourceUri)
         }
         Column(
             modifier = Modifier
@@ -2705,13 +2696,14 @@ private fun ArtistHeroHeader(
 }
 
 @Composable
-private fun ArtistHeroBackdrop(
-    image: ImageBitmap?,
-    gradient: List<Color>,
-) {
+private fun ArtistHeroBackdrop(artistName: String, sourceUri: Uri?) {
+    val image = rememberArtworkBitmap(sourceUri, size = 1024).value
+    var lastImage by remember(artistName) { mutableStateOf<ImageBitmap?>(null) }
+    // Keep the previous cover while its replacement loads, but never across artists.
+    if (image != null || sourceUri == null) SideEffect { lastImage = image }
     val motionSpecs = rememberMotionSpecs()
     AnimatedContent(
-        targetState = image,
+        targetState = if (sourceUri == null) null else image ?: lastImage,
         transitionSpec = {
             fadeIn(animationSpec = motionSpecs.fadeIn()) togetherWith
                 fadeOut(animationSpec = motionSpecs.fadeOut())
@@ -2727,6 +2719,7 @@ private fun ArtistHeroBackdrop(
                 alpha = 0.92f,
             )
         } else {
+            val gradient = rememberArtworkGradient(sourceUri).value
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -2745,35 +2738,30 @@ private fun ArtistHeroBackdrop(
 }
 
 @Composable
-private fun rememberAnimatedArtistPaletteAccent(uri: Uri?): Color {
+private fun BoxScope.ArtistHeroAccentGradient(uri: Uri?) {
     val paletteAccent = rememberArtworkPaletteAccent(uri).value ?: MaterialTheme.colorScheme.primary
-    val motionSpecs = rememberMotionSpecs()
-    return animateColorAsState(
+    val accent by animateColorAsState(
         targetValue = paletteAccent,
-        animationSpec = motionSpecs.tween(
+        animationSpec = rememberMotionSpecs().tween(
             durationMillis = MotionDuration.Fast,
             easing = MotionEasing.SoftOut,
         ),
         label = "artist_splash_palette_accent",
-    ).value
-}
-
-@Composable
-internal fun BoxScope.ArtistHeroAccentGradient(accent: Color) {
+    )
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .height(100.dp)
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.Transparent,
-                        0.56f to accent.copy(alpha = 0.18f),
-                        1f to accent.copy(alpha = 0.8f),
-                    ),
-                ),
-            ),
+            .drawWithCache {
+                val color = accent
+                val brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.56f to color.copy(alpha = 0.18f),
+                    1f to color.copy(alpha = 0.8f),
+                )
+                onDrawBehind { drawRect(brush) }
+            },
     )
 }
 
@@ -2905,7 +2893,8 @@ internal fun FavoriteAlbumsModule(
     if (albums.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(ElovaireRadii.module)
-    val cover = rememberArtworkBitmap(rememberAlbumArtworkUri(albums.first()), size = 192)
+    val firstUri = rememberAlbumArtworkUri(albums.first())
+    val cover = rememberArtworkBitmap(firstUri, size = 192)
     Box(
         Modifier.fillMaxWidth()
             .testTag("album_shortcuts")
@@ -2928,7 +2917,7 @@ internal fun FavoriteAlbumsModule(
                 val columns = ((maxWidth + 12.dp) / (columnWidth + 12.dp)).toInt()
                     .coerceIn(1, minOf(3, albums.size))
                 Column {
-                    albums.take(6).chunked(columns).forEachIndexed { index, group ->
+                    remember(albums, columns) { albums.take(6).chunked(columns) }.forEachIndexed { index, group ->
                         if (index != 0) {
                             Box(
                                 Modifier.fillMaxWidth()
@@ -2939,8 +2928,12 @@ internal fun FavoriteAlbumsModule(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             group.forEach { album ->
                                 key(album.id) {
+                                    val first = album.id == albums.first().id
+                                    val uri = if (first) firstUri else rememberAlbumArtworkUri(album)
                                     AlbumShortcut(
                                         album = album,
+                                        uri = uri,
+                                        cover = if (first) cover else rememberArtworkBitmap(uri, 192),
                                         modifier = Modifier.weight(1f).openedCollectionRow(
                                             LocalSearchSelection.current == Routes.album(album.id),
                                         ),
@@ -2958,7 +2951,13 @@ internal fun FavoriteAlbumsModule(
 }
 
 @Composable
-private fun AlbumShortcut(album: Album, modifier: Modifier, onOpen: (ExpandOrigin) -> Unit) {
+private fun AlbumShortcut(
+    album: Album,
+    uri: Uri?,
+    cover: State<ImageBitmap?>,
+    modifier: Modifier,
+    onOpen: (ExpandOrigin) -> Unit,
+) {
     val size = screenContainerSizePx()
     var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val token = remember { AlbumSharedTransitionToken.next() }
@@ -2976,8 +2975,9 @@ private fun AlbumShortcut(album: Album, modifier: Modifier, onOpen: (ExpandOrigi
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtworkImage(
-            uri = rememberAlbumArtworkUri(album),
+        ArtworkImageContent(
+            artworkBitmap = cover.value,
+            uri = uri,
             title = title,
             modifier = Modifier.size(40.dp).albumSharedArtwork(albumId = album.id, sourceToken = token),
             requestedSizePx = 192,
@@ -3007,8 +3007,8 @@ internal fun ArtistRow(
 ) {
     val language = LocalAppLanguage.current
     val resolvedArtworkUri = rememberArtistArtworkUri(artist, artistImageRepository)
-    val resolvedArtworkLoaded = rememberArtworkBitmap(resolvedArtworkUri, size = 256).value != null
-    val artworkUri = if (resolvedArtworkLoaded) resolvedArtworkUri else artist.artUri
+    val resolved = rememberArtworkBitmap(resolvedArtworkUri, size = 256)
+    val name = localizedArtistName(artist.name, language)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3019,13 +3019,15 @@ internal fun ArtistRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedContent(
-            targetState = artworkUri,
+            targetState = if (resolvedArtworkUri == artist.artUri || resolved.value != null) resolvedArtworkUri else artist.artUri,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "artist_artwork",
         ) { uri ->
-            ArtworkImage(
+            val image = if (uri == resolvedArtworkUri) resolved else rememberArtworkBitmap(uri, 256)
+            ArtworkImageContent(
+                artworkBitmap = image.value,
                 uri = uri,
-                title = localizedArtistName(artist.name, language),
+                title = name,
                 modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork),
                 cornerRadius = ElovaireRadii.pill,
                 requestedSizePx = 256,
@@ -3038,7 +3040,7 @@ internal fun ArtistRow(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = localizedArtistName(artist.name, LocalAppLanguage.current),
+                text = name,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

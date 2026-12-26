@@ -10,6 +10,8 @@ import elovaire.music.droidbeauty.app.data.library.MediaIdentityResolver
 import elovaire.music.droidbeauty.app.data.library.PortableMediaIdentityProjection
 import elovaire.music.droidbeauty.app.data.library.TrackMatchConfidence
 import elovaire.music.droidbeauty.app.data.library.TrackMatchIdentity
+import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_COUNT
+import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_NAME_CHARS
 import elovaire.music.droidbeauty.app.data.playlists.generatePlaylistId
 import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistName
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
@@ -169,6 +171,7 @@ internal fun encodePortableUserData(
     preparedSongIdentities: Map<Long, TrackMatchIdentity>? = null,
 ): ByteArray {
     require(appVersion.length <= MAX_APP_VERSION_CHARS)
+    snapshot.requireBackupPlaylistLimits()
     val songsById = if (preparedSongIdentities == null) songs.associateBy(Song::id) else null
     fun reference(songId: Long): TrackMatchIdentity? {
         return preparedSongIdentities?.get(songId)
@@ -228,7 +231,8 @@ internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
     val appVersion = root.optString(KEY_APP_VERSION).takeIf { it.length <= MAX_APP_VERSION_CHARS } ?: return null
     val playlists = root.optJSONArray(KEY_PLAYLISTS)?.let { array ->
         buildList {
-            repeat(array.length().coerceAtMost(MAX_PLAYLIST_COUNT)) { index ->
+            if (array.length() > MAX_PLAYLIST_COUNT) return null
+            repeat(array.length()) { index ->
                 val item = array.optJSONObject(index) ?: return@repeat
                 val id = item.optLong(KEY_ID, Long.MIN_VALUE).takeIf { it > 0L } ?: return@repeat
                 val name = normalizePlaylistName(item.optString(KEY_NAME))
@@ -437,11 +441,9 @@ private const val DEFAULT_FILE_NAME = "portable_user_data_v1.json"
 private const val LEGACY_FORMAT_VERSION = 1
 private const val FORMAT_VERSION = 2
 private const val MAX_FILE_BYTES = 4L * 1024L * 1024L
-private const val MAX_PLAYLIST_COUNT = 2_048
 private const val MAX_REFERENCE_COUNT = 100_000
 private const val MAX_RECENT_ITEMS = 24
 private const val MAX_APP_VERSION_CHARS = 128
-private const val MAX_PLAYLIST_NAME_CHARS = 4_096
 private const val KEY_SCHEMA_VERSION = "schema_version"
 private const val KEY_CREATED_AT_MS = "created_at_ms"
 private const val KEY_APP_VERSION = "app_version"

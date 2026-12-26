@@ -40,26 +40,28 @@ internal class LocalLyricsResolver(
     }
 
     private suspend fun readEmbeddedLyrics(song: Song): LocalLyricsMatch? {
-        val headerBytes = contentResolver.openInputStream(song.uri)?.use { input ->
-            input.readBytesCompat(4)
-        } ?: return null
-
-        val specializedMatch = when {
-            headerBytes.startsWithAscii("ID3") -> readId3Lyrics(song)
-            headerBytes.startsWithAscii("fLaC") -> readFlacLyrics(song)
-            else -> null
+        val input = contentResolver.openInputStream(song.uri) ?: return null
+        val specializedMatch = BufferedInputStream(input, EMBEDDED_TAG_BUFFER_BYTES).use { source ->
+            source.mark(4)
+            val header = source.readBytesCompat(4)
+            source.reset()
+            when {
+                header.startsWithAscii("ID3") -> readId3Lyrics(source)
+                header.startsWithAscii("fLaC") -> readFlacLyrics(source)
+                else -> return readGenericEmbeddedLyrics(song, source)
+            }
         }
         return specializedMatch ?: readGenericEmbeddedLyrics(song)
     }
 
-    private suspend fun readGenericEmbeddedLyrics(song: Song): LocalLyricsMatch? {
+    private suspend fun readGenericEmbeddedLyrics(song: Song, input: BufferedInputStream? = null): LocalLyricsMatch? {
         val extension = lyricsTemporaryFileExtension(song.fileName)
         val direct = if (song.uri.scheme == ContentResolver.SCHEME_FILE) {
             resolveSongFile(song)?.takeIf { it.isFile && it.canRead() && it.extension.equals(extension, ignoreCase = true) }
         } else null
         val file = direct ?: File.createTempFile("lyrics-${song.id}-", ".$extension", appContext.cacheDir)
         return try {
-            if (direct == null && !copyAudioToTemporaryFile(song, file)) return null
+            if (direct == null && !copyAudioToTemporaryFile(song, file, input)) return null
             currentCoroutineContext().ensureActive()
             val rawLyrics = AudioTagIO.read(file)
                 ?.getFirst(FieldKey.LYRICS)
@@ -77,8 +79,8 @@ internal class LocalLyricsResolver(
         }
     }
 
-    private suspend fun copyAudioToTemporaryFile(song: Song, target: File): Boolean {
-        val input = contentResolver.openInputStream(song.uri) ?: return false
+    private suspend fun copyAudioToTemporaryFile(song: Song, target: File, opened: BufferedInputStream?): Boolean {
+        val input = opened ?: contentResolver.openInputStream(song.uri) ?: return false
         input.use { source ->
             target.outputStream().use { output ->
                 val buffer = ByteArray(COPY_BUFFER_BYTES)
@@ -102,28 +104,25 @@ internal class LocalLyricsResolver(
         return true
     }
 
-    private fun readId3Lyrics(song: Song): LocalLyricsMatch? {
-        return contentResolver.openInputStream(song.uri)?.use { rawInput ->
-            val input = BufferedInputStream(rawInput, EMBEDDED_TAG_BUFFER_BYTES)
-            val header = input.readBytesCompat(10)
-            if (header.size < 10 || !header.copyOfRange(0, 3).startsWithAscii("ID3")) {
-                return@use null
-            }
-            val majorVersion = header[3].toInt() and 0xFF
-            val flags = header[5].toInt() and 0xFF
-            val tagSize = synchsafeInt(header, 6)
-            if (tagSize <= 0 || tagSize > MAX_EMBEDDED_TAG_BYTES) {
-                return@use null
-            }
-            val tagData = input.readBytesCompat(tagSize)
-            if (tagData.size < tagSize) return@use null
-            val normalizedData = if ((flags and ID3_UNSYNCHRONIZATION_FLAG) != 0) {
-                removeId3Unsynchronization(tagData)
-            } else {
-                tagData
-            }
-            parseId3Frames(normalizedData, majorVersion)
+    private fun readId3Lyrics(input: BufferedInputStream): LocalLyricsMatch? {
+        val header = input.readBytesCompat(10)
+        if (header.size < 10 || !header.copyOfRange(0, 3).startsWithAscii("ID3")) {
+            return null
         }
+        val majorVersion = header[3].toInt() and 0xFF
+        val flags = header[5].toInt() and 0xFF
+        val tagSize = synchsafeInt(header, 6)
+        if (tagSize <= 0 || tagSize > MAX_EMBEDDED_TAG_BYTES) {
+            return null
+        }
+        val tagData = input.readBytesCompat(tagSize)
+        if (tagData.size < tagSize) return null
+        val normalizedData = if ((flags and ID3_UNSYNCHRONIZATION_FLAG) != 0) {
+            removeId3Unsynchronization(tagData)
+        } else {
+            tagData
+        }
+        return parseId3Frames(normalizedData, majorVersion)
     }
 
     private fun parseId3Frames(
@@ -138,11 +137,10 @@ internal class LocalLyricsResolver(
         while (position + headerSize <= tagData.size) {
             val header = parseId3FrameHeader(tagData, position, majorVersion) ?: break
             val (frameId, frameSize, nextPosition) = header
-            if (frameId.isBlank() || frameSize <= 0 || nextPosition + frameSize > tagData.size) break
-            val frameData = tagData.copyOfRange(nextPosition, nextPosition + frameSize)
+            if (frameId.isBlank() || frameSize <= 0 || frameSize > tagData.size - nextPosition) break
             when (frameId) {
-                "USLT", "ULT" -> parseUsltFrame(frameData)?.let(plainLyrics::add)
-                "SYLT", "SLT" -> syncedLines += parseSyltFrame(frameData)
+                "USLT", "ULT" -> parseUsltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))?.let(plainLyrics::add)
+                "SYLT", "SLT" -> syncedLines += parseSyltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))
             }
             position = nextPosition + frameSize
         }
@@ -254,36 +252,29 @@ internal class LocalLyricsResolver(
         return -1
     }
 
-    private fun readFlacLyrics(song: Song): LocalLyricsMatch? {
-        return contentResolver.openInputStream(song.uri)?.use { rawInput ->
-            val input = BufferedInputStream(rawInput, EMBEDDED_TAG_BUFFER_BYTES)
-            val magic = input.readBytesCompat(4)
-            if (magic.size < 4 || !magic.startsWithAscii("fLaC")) return@use null
+    private fun readFlacLyrics(input: BufferedInputStream): LocalLyricsMatch? {
+        val magic = input.readBytesCompat(4)
+        if (magic.size < 4 || !magic.startsWithAscii("fLaC")) return null
 
-            var isLastBlock = false
-            while (!isLastBlock) {
-                val header = input.readBytesCompat(4)
-                if (header.size < 4) break
-                isLastBlock = (header[0].toInt() and 0x80) != 0
-                val blockType = header[0].toInt() and 0x7F
-                val blockSize = ((header[1].toInt() and 0xFF) shl 16) or
-                    ((header[2].toInt() and 0xFF) shl 8) or
-                    (header[3].toInt() and 0xFF)
-                if (blockSize < 0) {
-                    break
-                }
-                if (blockSize > MAX_VORBIS_COMMENT_BYTES) {
-                    if (!input.discardExactly(blockSize)) break
-                    continue
-                }
-                val blockData = input.readBytesCompat(blockSize)
-                if (blockData.size < blockSize) break
-                if (blockType == FLAC_BLOCK_VORBIS_COMMENT) {
-                    parseFlacVorbisLyrics(blockData)?.let { return@use it }
-                }
+        val discardBuffer = ByteArray(8 * 1024)
+        var isLastBlock = false
+        while (!isLastBlock) {
+            val header = input.readBytesCompat(4)
+            if (header.size < 4) break
+            isLastBlock = (header[0].toInt() and 0x80) != 0
+            val blockType = header[0].toInt() and 0x7F
+            val blockSize = ((header[1].toInt() and 0xFF) shl 16) or
+                ((header[2].toInt() and 0xFF) shl 8) or
+                (header[3].toInt() and 0xFF)
+            if (blockType != FLAC_BLOCK_VORBIS_COMMENT || blockSize > MAX_VORBIS_COMMENT_BYTES) {
+                if (!input.discardExactly(blockSize, discardBuffer)) break
+                continue
             }
-            null
+            val blockData = input.readBytesCompat(blockSize)
+            if (blockData.size < blockSize) break
+            parseFlacVorbisLyrics(blockData)?.let { return it }
         }
+        return null
     }
 
     private fun parseFlacVorbisLyrics(blockData: ByteArray): LocalLyricsMatch? {
@@ -314,21 +305,9 @@ internal class LocalLyricsResolver(
                 .uppercase(Locale.US)
                 .replace(" ", "")
                 .replace("_", "")
-            val value = comment.substring(separatorIndex + 1).removeBom()
-            when {
-                key in FLAC_SYNCED_KEYS || looksLikeTimedLyrics(value) -> {
-                    parseLrcOrPlain(
-                        raw = value,
-                    )?.takeIf { it.isSynced }?.let { payload ->
-                        syncedPayload = payload
-                    }
-                }
-                key in FLAC_PLAIN_KEYS -> {
-                    parseLrcOrPlain(
-                        raw = value,
-                    )?.takeIf { !it.isSynced }?.let { payload ->
-                        plainPayload = payload
-                    }
+            if (key in FLAC_LYRICS_KEYS) {
+                parseLrcOrPlain(comment.substring(separatorIndex + 1))?.let { payload ->
+                    if (payload.isSynced) syncedPayload = payload else plainPayload = payload
                 }
             }
             parsedComments += 1
@@ -510,15 +489,10 @@ internal class LocalLyricsResolver(
         return if (offset == buffer.size) buffer else buffer.copyOf(offset)
     }
 
-    private fun java.io.InputStream.discardExactly(byteCount: Int): Boolean {
+    // Content providers can return pipes that cannot seek past image or padding blocks.
+    private fun java.io.InputStream.discardExactly(byteCount: Int, buffer: ByteArray): Boolean {
         var remaining = byteCount
-        val buffer = ByteArray(8 * 1024)
         while (remaining > 0) {
-            val skipped = skip(remaining.toLong()).coerceAtMost(remaining.toLong()).toInt()
-            if (skipped > 0) {
-                remaining -= skipped
-                continue
-            }
             val read = readWithProgress(buffer, 0, minOf(buffer.size, remaining))
             if (read < 0) return false
             remaining -= read
@@ -527,10 +501,6 @@ internal class LocalLyricsResolver(
     }
 
     private fun String.removeBom(): String = removePrefix("\uFEFF")
-
-    private fun looksLikeTimedLyrics(value: String): Boolean {
-        return EXTENDED_LRC_TIMESTAMP_REGEX.containsMatchIn(value)
-    }
 
     private companion object {
         const val EMBEDDED_TAG_BUFFER_BYTES = 64 * 1024
@@ -544,10 +514,7 @@ internal class LocalLyricsResolver(
         const val ID3_UTF16 = 1
         const val ID3_UTF16_BE = 2
         const val ID3_TIMESTAMP_MILLISECONDS = 0x02
-        val FLAC_SYNCED_KEYS = setOf("SYNCEDLYRICS", "LRC", "LYRICSTIMED")
-        val FLAC_PLAIN_KEYS = setOf("LYRICS", "UNSYNCEDLYRICS", "UNSYNCEDTEXT", "TEXT")
-        val EXTENDED_LRC_TIMESTAMP_REGEX =
-            Regex("""\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
+        val FLAC_LYRICS_KEYS = setOf("SYNCEDLYRICS", "LRC", "LYRICSTIMED", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCEDTEXT", "TEXT")
     }
 }
 

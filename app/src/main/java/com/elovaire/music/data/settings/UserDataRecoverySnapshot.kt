@@ -11,8 +11,12 @@ import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.data.library.isValidMediaId
+import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_COUNT
+import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_NAME_CHARS
+import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_SONG_COUNT
 import elovaire.music.droidbeauty.app.data.playlists.deserializePlaylists
 import elovaire.music.droidbeauty.app.data.playlists.serializePlaylists
+import elovaire.music.droidbeauty.app.data.smartplaylists.MAX_SMART_PLAYLIST_COUNT
 import elovaire.music.droidbeauty.app.data.smartplaylists.deserializeSmartPlaylists
 import elovaire.music.droidbeauty.app.data.smartplaylists.serializeSmartPlaylists
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
@@ -67,6 +71,11 @@ internal class UserDataRecoverySnapshot(
 
     fun write(snapshot: UserDataSnapshot) = ElovaireTrace.section("user_recovery_checkpoint") {
         synchronized(lock) {
+            // Reject unrepresentable state before replacing the last recoverable checkpoint.
+            snapshot.requireBackupPlaylistLimits()
+            require(snapshot.favoriteSongIds.size <= MAX_RECOVERY_ID_COUNT)
+            require(snapshot.songPlayCounts.size <= PreferenceCollectionCodec.MAX_PLAY_COUNT_ENTRIES)
+            require(snapshot.albumPlayCounts.size <= PreferenceCollectionCodec.MAX_PLAY_COUNT_ENTRIES)
             // Detach nested lists too. Import and migration callers may reuse mutable collections.
             val ordinary = playlists?.takeIf { it.values == snapshot.playlists } ?: Encoded(
                 snapshot.playlists.map { it.copy(songIds = it.songIds.toList()) }, serializePlaylists(snapshot.playlists),
@@ -139,8 +148,8 @@ internal class UserDataRecoverySnapshot(
             playlists = playlists,
             smartPlaylists = smartPlaylists,
             favoriteSongIds = parseIds(root.optString(KEY_FAVORITES)),
-            songPlayCounts = PreferenceCollectionCodec.deserializePlayCounts(root.optString(KEY_SONG_COUNTS)),
-            albumPlayCounts = PreferenceCollectionCodec.deserializePlayCounts(root.optString(KEY_ALBUM_COUNTS)),
+            songPlayCounts = decodeCounts(root.optString(KEY_SONG_COUNTS)) ?: return null,
+            albumPlayCounts = decodeCounts(root.optString(KEY_ALBUM_COUNTS)) ?: return null,
             recentSongIds = parseIds(root.optString(KEY_RECENT_SONGS)).take(MAX_RECENT_ITEMS),
             recentAlbumIds = parseIds(root.optString(KEY_RECENT_ALBUMS)).take(MAX_RECENT_ITEMS),
             lastPlayedCollectionKind = collectionKind,
@@ -201,13 +210,23 @@ internal class UserDataRecoverySnapshot(
     }
 }
 
+internal fun UserDataSnapshot.requireBackupPlaylistLimits() {
+    require(playlists.count { !it.isSystem } <= MAX_PLAYLIST_COUNT)
+    require(playlists.all { it.isSystem || (it.songIds.size <= MAX_PLAYLIST_SONG_COUNT && it.name.length <= MAX_PLAYLIST_NAME_CHARS) })
+    require(smartPlaylists.count { !it.isBuiltIn } <= MAX_SMART_PLAYLIST_COUNT)
+}
+
+private fun decodeCounts(value: String): Map<Long, Int>? =
+    PreferenceCollectionCodec.deserializePlayCounts(value).takeIf { value.isEmpty() || it.isNotEmpty() }
+
 private fun parseIds(value: String): List<Long> {
     if (value.isBlank()) return emptyList()
     return value.splitToSequence(',')
         .mapNotNull(String::toLongOrNull)
         .filter(::isValidMediaId)
-        .take(MAX_RECOVERY_ID_COUNT)
+        .take(MAX_RECOVERY_ID_COUNT + 1)
         .toList()
+        .also { require(it.size <= MAX_RECOVERY_ID_COUNT) }
 }
 
 private const val MAX_RECOVERY_ID_COUNT = 100_000

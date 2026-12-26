@@ -7,17 +7,12 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
 import elovaire.music.droidbeauty.app.domain.model.Song
 
 internal class PlaybackQueueMetadataRefresher {
-    private var lastQueueMetadataSignature: List<PlaybackMetadataSignature>? = null
-
-    fun onQueueReplaced(queue: List<Song>) {
-        lastQueueMetadataSignature = queue.queueMetadataSignature()
-    }
-
     fun refreshQueueIfNeeded(
         queue: List<Song>,
         librarySongsById: Map<Long, Song>,
         librarySongsByIdentity: Map<String, Song> = emptyMap(),
         librarySongsByPath: Map<String, Song> = emptyMap(),
+        checkCancellation: () -> Unit = {},
     ): List<Song>? {
         if (
             queue.isEmpty() ||
@@ -25,6 +20,7 @@ internal class PlaybackQueueMetadataRefresher {
         ) return null
         var refreshedQueue: ArrayList<Song>? = null
         queue.forEachIndexed { index, queuedSong ->
+            if (index and 127 == 0) checkCancellation()
             val songById = librarySongsById[queuedSong.id]
             if (songById === queuedSong) {
                 refreshedQueue?.add(queuedSong)
@@ -46,11 +42,7 @@ internal class PlaybackQueueMetadataRefresher {
                 refreshedQueue?.add(queuedSong)
             }
         }
-        val updatedQueue = refreshedQueue ?: return null
-        val signature = updatedQueue.queueMetadataSignature()
-        if (signature == lastQueueMetadataSignature) return null
-        lastQueueMetadataSignature = signature
-        return updatedQueue
+        return refreshedQueue
     }
 
     /**
@@ -118,10 +110,6 @@ internal class PlaybackQueueMetadataRefresher {
             unresolvedOriginalIndices = unresolvedOriginalIndices,
         )
     }
-
-    fun reset() {
-        lastQueueMetadataSignature = null
-    }
 }
 
 internal data class PlaybackQueueReconciliation(
@@ -130,9 +118,6 @@ internal data class PlaybackQueueReconciliation(
     val removedOriginalIndices: List<Int>,
     val unresolvedOriginalIndices: List<Int>,
 )
-
-private fun List<Song>.queueMetadataSignature(): List<PlaybackMetadataSignature> =
-    map(Song::playbackMetadataSignature)
 
 internal fun <K> MutableMap<K, Song>.putUnique(key: K, song: Song, ambiguous: MutableSet<K>) {
     if (key !in ambiguous && putIfAbsent(key, song) != null) {

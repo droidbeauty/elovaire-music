@@ -6,8 +6,7 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 
 internal data class SearchablePlaylist(
     val playlist: Playlist,
-    val normalizedName: String,
-    val normalizedComposite: String,
+    val normalizedName: String = normalizeSearchName(playlist.name),
 )
 
 internal data class SearchablePickerArtist<T>(
@@ -48,6 +47,7 @@ internal fun searchIndexedSongsForPicker(
     songs: List<SearchableSong>,
     query: NormalizedSearchQuery,
 ): List<Song> {
+    if (query.isBlank) return songs.map(SearchableSong::song)
     return sortRankedSongs(
         ranked = songs.rankMatching(
             query = query,
@@ -114,14 +114,7 @@ internal fun searchPlaylists(
 ): List<Playlist> {
     if (query.value.isBlank()) return playlists
     return searchIndexedPlaylists(
-        playlists = playlists.map { playlist ->
-            val normalizedName = normalizeSearchText(playlist.name)
-            SearchablePlaylist(
-                playlist = playlist,
-                normalizedName = normalizedName,
-                normalizedComposite = normalizedName,
-            )
-        },
+        playlists = playlists.map { SearchablePlaylist(it) },
         query = query,
     )
 }
@@ -137,7 +130,7 @@ internal fun searchIndexedPlaylists(
             query = query,
             normalizedTitle = SearchablePlaylist::normalizedName,
             normalizedArtist = { "" },
-            normalizedComposite = SearchablePlaylist::normalizedComposite,
+            normalizedComposite = SearchablePlaylist::normalizedName,
         )
         .sortedWith(
             compareByDescending<RankedResult<SearchablePlaylist>> { it.score }
@@ -167,11 +160,17 @@ internal fun <T> buildPickerArtistSearchIndex(
     songs: (T) -> List<Song>,
     songCount: (T) -> Int,
 ): List<SearchablePickerArtist<T>> = artists.map { artist ->
-    val normalizedName = normalizeSearchText(name(artist))
-    val normalizedComposite = buildNormalizedComposite(
-        normalizedName,
-        songs(artist).firstOrNull()?.album.orEmpty().let(::normalizeSearchText),
-    )
+    val normalizedName = normalizeSearchName(name(artist))
+    val normalizedComposite = buildString {
+        append(normalizedName)
+        songs(artist).asSequence().map(Song::album).distinct().forEach { album ->
+            val title = normalizeSearchName(album)
+            if (title.isNotEmpty()) {
+                if (isNotEmpty()) append(' ')
+                append(title)
+            }
+        }
+    }
     SearchablePickerArtist(
         value = artist,
         normalizedName = normalizedName,

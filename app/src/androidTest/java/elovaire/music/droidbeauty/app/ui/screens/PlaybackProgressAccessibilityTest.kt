@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +33,9 @@ import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.domain.model.AudiobookChapter
+import elovaire.music.droidbeauty.app.data.playback.PlaybackProgressState
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,6 +45,35 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlaybackProgressAccessibilityTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun queueObservesOnlyChapterChanges() {
+        val progress = MutableStateFlow(PlaybackProgressState())
+        val chapters = mutableStateOf(emptyList<AudiobookChapter>())
+        val compositions = AtomicInteger()
+        val active = AtomicInteger()
+        rule.setContent {
+            val index = rememberQueueChapterIndex(chapters.value, progress)
+            SideEffect {
+                active.set(index)
+                compositions.incrementAndGet()
+            }
+        }
+        rule.runOnIdle {
+            assertEquals(0, progress.subscriptionCount.value)
+            chapters.value = listOf(AudiobookChapter("A", 0, 1000), AudiobookChapter("B", 1000, 2000))
+        }
+        rule.waitUntil { progress.subscriptionCount.value == 1 }
+        val before = rule.runOnIdle { compositions.get() }
+        progress.value = PlaybackProgressState(displayPositionMs = 900)
+        rule.waitForIdle()
+        assertEquals(before, compositions.get())
+        progress.value = PlaybackProgressState(displayPositionMs = 1000)
+        rule.waitUntil { active.get() == 1 }
+        rule.runOnIdle { chapters.value = chapters.value.take(1) }
+        rule.waitUntil { progress.subscriptionCount.value == 0 }
+        assertEquals(0, active.get())
+    }
 
     @Test
     fun chapterPopupTracksTheSelectedChapterDuringScrubbing() {

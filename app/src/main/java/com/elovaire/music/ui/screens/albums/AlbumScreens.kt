@@ -248,7 +248,7 @@ internal fun AlbumScreen(
                 pushStyle(
                     SpanStyle(
                         color = if (isYear) albumOnSurface else albumOnSurface.copy(alpha = 0.72f),
-                        fontWeight = if (isYear) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (isYear) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                 )
                 append(item)
@@ -261,7 +261,7 @@ internal fun AlbumScreen(
             pushStyle(
                 SpanStyle(
                     color = albumOnSurface,
-                    fontWeight = FontWeight.Normal,
+                    fontWeight = FontWeight.Medium,
                 ),
             )
             append(localizedCountLabel(album.songCount, "track", language))

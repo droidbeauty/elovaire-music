@@ -5,6 +5,8 @@ import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
@@ -142,6 +144,15 @@ class PlaybackQueueRemovalInstrumentedTest {
 
                 assertEquals(updated, runtime.state.queue[1])
                 assertEquals("Updated title", player.getMediaItemAt(1).mediaMetadata.title.toString())
+
+                val chapter = updated.copy(mediaKind = AudioMediaKind.Audiobook)
+                runBlocking { controller.refreshQueuedLibraryMetadataIfNeeded(listOf(chapter)) }
+                assertEquals(chapter, runtime.state.queue[1])
+                assertEquals(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER, player.getMediaItemAt(1).mediaMetadata.mediaType)
+
+                val resolved = chapter.copy(metadataResolved = true, dateModifiedSeconds = 123L)
+                runBlocking { controller.refreshQueuedLibraryMetadataIfNeeded(listOf(resolved)) }
+                assertEquals(resolved, runtime.state.queue[1])
             } finally {
                 player.release()
             }
@@ -336,7 +347,6 @@ private class QueueRuntime(
     override fun stopAndClearQueue() = Unit
     override fun resetAudioPathState() = Unit
     override fun resetUnexpectedIdleRecoveryGuard() = Unit
-    override fun onQueueReplaced(songs: List<Song>) = Unit
     override fun resolveCurrentQueueIndex(state: PlaybackUiState) = state.currentIndex
     override fun scheduleAudioPathReevaluation(reason: String, delayMs: Long) = Unit
     override fun requestFormatFailureReset() = Unit

@@ -220,12 +220,21 @@ private fun String.removeBom(): String = removePrefix("\uFEFF")
 internal fun String.isLyricsTextWithinBounds(): Boolean {
     if (length > MAX_LYRICS_CHARACTERS) return false
     var lineCount = 0
+    var expandedLines = 0
+    var expandedCharacters = 0
     for (line in lineSequence()) {
         lineCount += 1
         if (lineCount > MAX_LYRICS_LINES || line.length > MAX_LYRIC_LINE_CHARACTERS) return false
-        if (LRC_TIME_REGEX.findAll(line).take(MAX_TIMESTAMPS_PER_LINE + 1).count() > MAX_TIMESTAMPS_PER_LINE) {
-            return false
+        var timestamps = 0
+        var textLength = line.length
+        for (match in LRC_TIME_REGEX.findAll(line)) {
+            if (++timestamps > MAX_TIMESTAMPS_PER_LINE) return false
+            textLength -= match.value.length
         }
+        // Each timestamp produces a separate display row and serialized cache entry.
+        expandedLines += timestamps
+        expandedCharacters += timestamps * textLength
+        if (expandedLines > MAX_LYRICS_LINES || expandedCharacters > MAX_LYRICS_CHARACTERS) return false
     }
     return true
 }

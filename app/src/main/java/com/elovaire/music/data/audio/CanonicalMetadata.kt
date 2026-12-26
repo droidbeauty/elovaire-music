@@ -41,7 +41,9 @@ internal object CanonicalMetadataResolver {
             artist = firstText(embedded, platform, indexed) { it.artist },
             albumArtist = firstText(embedded, platform, indexed) { it.albumArtist },
             album = firstText(embedded, platform, indexed) { it.album },
-            description = firstText(embedded, platform, indexed) { it.description },
+            description = firstValue(embedded, platform, indexed) {
+                it.description.canonicalText(EmbeddedDescriptionMetadata.MAX_CHARACTERS)
+            },
             releaseYear = firstValue(embedded, platform, indexed) { it.releaseYear?.takeIf(::isValidYear) },
             genre = firstText(embedded, platform, indexed) { it.genre },
             trackNumber = firstValue(embedded, platform, indexed) { it.trackNumber?.parsePositiveTagNumber() },
@@ -58,9 +60,7 @@ internal object CanonicalMetadataResolver {
         indexed: MetadataSourceValues?,
         selector: (MetadataSourceValues) -> String?,
     ): String? {
-        return embedded?.let { selector(it).canonicalText() }
-            ?: platform?.let { selector(it).canonicalText() }
-            ?: indexed?.let { selector(it).canonicalText() }
+        return firstValue(embedded, platform, indexed) { selector(it).canonicalText() }
     }
 
     private inline fun <T> firstValue(
@@ -74,38 +74,38 @@ internal object CanonicalMetadataResolver {
             ?: indexed?.let(selector)
     }
 
-    private fun String?.canonicalText(): String? {
-        val normalized = this
-            ?.takeIf { it.length <= MAX_CANONICAL_METADATA_TEXT_CHARS }
-            ?.let { Normalizer.normalize(it, Normalizer.Form.NFC) }
-            ?.let(::sanitizeMetadataText)
-            ?.takeIf(String::isNotBlank)
-            ?: return null
-        return normalized.takeIf { value ->
-            value.any { character ->
-                !character.isWhitespace() &&
-                    !isCombiningMark(character)
-            }
-        }
-    }
+    private fun String?.canonicalText(limit: Int = MAX_CANONICAL_METADATA_TEXT_CHARS): String? {
+        if (this == null || length > limit) return null
+        if (all { it in ' '..'~' }) return trim().takeIf { it.isNotEmpty() }
 
-    private fun sanitizeMetadataText(value: String): String {
-        return buildString(value.length) {
-            value.forEach { character ->
-                when {
-                    character == '\t' || character == '\n' || character == '\r' -> append(' ')
-                    isIgnorableTextCharacter(character) || isBidiFormattingMark(character) -> Unit
-                    Character.getType(character) == Character.CONTROL.toInt() -> Unit
-                    else -> append(character)
+        var visible = false
+        val clean = buildString(length) {
+            var index = 0
+            while (index < this@canonicalText.length) {
+                val point = this@canonicalText.codePointAt(index)
+                index += Character.charCount(point)
+                when (point) {
+                    9, 10, 13 -> append(' ')
+                    0x200B, 0xFEFF, 0x061C, 0x200E, 0x200F, in 0x202A..0x202E, in 0x2066..0x2069 -> continue
+                    in 0xD800..0xDFFF -> return null
+                    else -> {
+                        val type = Character.getType(point)
+                        if (type == Character.CONTROL.toInt()) continue
+                        if (!visible && type != Character.FORMAT.toInt() && type !in combiningMarkTypes &&
+                            !Character.isWhitespace(point) && !Character.isSpaceChar(point)
+                        ) visible = true
+                        appendCodePoint(point)
+                    }
                 }
             }
-        }.trim { it.isWhitespace() || Character.isSpaceChar(it) }
+        }
+        if (!visible) return null
+        // Removing a formatting mark can reconnect a base letter and its accent.
+        return Normalizer.normalize(clean.trim(), Normalizer.Form.NFC).takeIf { it.length <= limit }
     }
 
-    private fun String.parsePositiveTagNumber(): Int? = substringBefore('/')
-        .trim()
-        .toIntOrNull()
-        ?.takeIf { it > 0 }
+    private fun String.parsePositiveTagNumber(): Int? =
+        canonicalText()?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
     private fun VolumeNormalizationMetadata.sanitizeVolumeNormalization(): VolumeNormalizationMetadata? {
         val sanitized = copy(
@@ -127,32 +127,6 @@ internal object CanonicalMetadataResolver {
         Character.COMBINING_SPACING_MARK.toInt(),
         Character.ENCLOSING_MARK.toInt(),
     )
-    private val ignorableTextCharacters = setOf(
-        '\u200B',
-        '\u200C',
-        '\uFEFF',
-    )
-    private val bidiFormattingMarks = setOf(
-        '\u061C',
-        '\u200E',
-        '\u200F',
-        '\u202A',
-        '\u202B',
-        '\u202C',
-        '\u202D',
-        '\u202E',
-        '\u2066',
-        '\u2067',
-        '\u2068',
-        '\u2069',
-    )
-
-    private fun isIgnorableTextCharacter(character: Char): Boolean = character in ignorableTextCharacters
-
-    private fun isBidiFormattingMark(character: Char): Boolean = character in bidiFormattingMarks
-
-    private fun isCombiningMark(character: Char): Boolean = Character.getType(character) in combiningMarkTypes
-
     private const val MAX_CANONICAL_METADATA_TEXT_CHARS = 4_096
 }
 
