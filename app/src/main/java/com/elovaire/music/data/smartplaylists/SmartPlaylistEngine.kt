@@ -143,7 +143,7 @@ internal object SmartPlaylistEngine {
                     if (row.matches(item, context)) matched.add(row)
                 }
                 checkActive()
-                val ordered = sort(definition, matched, context).map(NormalizedSong::song)
+                val ordered = sort(definition, matched, context)
                 Resolved(item, SmartPlaylistResult(definition, ordered, matched.size), next)
             }
             checkActive()
@@ -203,30 +203,46 @@ internal object SmartPlaylistEngine {
 
     private fun sort(
         definition: SmartPlaylist,
-        songs: List<NormalizedSong>,
+        songs: MutableList<NormalizedSong>,
         context: ResolutionContext,
-    ): List<NormalizedSong> {
-        val comparator = when (definition.sort.field) {
-            SmartPlaylistSortField.Title -> compareBy<NormalizedSong> { it.normalizedTitle }
+    ): List<Song> {
+        val descending = definition.sort.direction == SortDirection.Descending
+        val comparator: Comparator<NormalizedSong> = when (definition.sort.field) {
+            SmartPlaylistSortField.Title -> titleOrder
             SmartPlaylistSortField.Artist -> compareBy { it.normalizedArtist }
             SmartPlaylistSortField.Album -> compareBy { it.normalizedAlbum }
             SmartPlaylistSortField.Genre -> compareBy { it.normalizedGenre }
-            SmartPlaylistSortField.Duration -> compareBy { it.song.durationMs }
-            SmartPlaylistSortField.DateAdded -> compareBy { it.song.dateAddedSeconds }
-            SmartPlaylistSortField.PlayCount -> compareBy { context.playCounts[it.song.id] ?: 0 }
-            SmartPlaylistSortField.Random -> compareBy { stableRandomKey(definition.id, it.song.id) }
+            SmartPlaylistSortField.Duration -> Comparator { a, b -> a.song.durationMs.compareTo(b.song.durationMs) }
+            SmartPlaylistSortField.DateAdded -> Comparator { a, b -> a.song.dateAddedSeconds.compareTo(b.song.dateAddedSeconds) }
+            SmartPlaylistSortField.PlayCount -> {
+                val counted = songs.mapTo(ArrayList(songs.size)) { CountedSong(it, context.playCounts[it.song.id] ?: 0) }
+                val order = Comparator<CountedSong> { a, b ->
+                    val byCount = a.count.compareTo(b.count)
+                    if (byCount != 0) byCount else titleOrder.compare(a.row, b.row)
+                }
+                return sortedMatches(counted, definition.limit, if (descending) order.reversed() else order)
+                    .map { it.row.song }
+            }
+            SmartPlaylistSortField.Random -> return sortedMatches(songs, definition.limit) { a, b ->
+                stableRandomKey(definition.id, a.song.id).compareTo(stableRandomKey(definition.id, b.song.id))
+            }.map(NormalizedSong::song)
         }
-        val ordered = if (definition.sort.field == SmartPlaylistSortField.Random) {
-            comparator
-        } else {
-            val withTies = comparator.thenBy { it.normalizedTitle }.thenBy { it.song.id }
-            if (definition.sort.direction == SortDirection.Descending) withTies.reversed() else withTies
-        }
-        val limit = definition.limit?.takeIf { it > 0 && it < songs.size }
-            ?: return songs.sortedWith(ordered)
-        val stableOrder = Comparator<IndexedValue<NormalizedSong>> { left, right ->
-            ordered.compare(left.value, right.value).takeIf { it != 0 }
-                ?: left.index.compareTo(right.index)
+        val ordered = if (definition.sort.field == SmartPlaylistSortField.Title) titleOrder else comparator.then(titleOrder)
+        return sortedMatches(songs, definition.limit, if (descending) ordered.reversed() else ordered)
+            .map(NormalizedSong::song)
+    }
+
+    private class CountedSong(val row: NormalizedSong, val count: Int)
+
+    private val titleOrder = compareBy<NormalizedSong> { it.normalizedTitle }
+        .thenComparator { a, b -> a.song.id.compareTo(b.song.id) }
+
+    private fun <T> sortedMatches(songs: MutableList<T>, requested: Int?, ordered: Comparator<T>): List<T> {
+        val limit = requested?.takeIf { it > 0 && it < songs.size }
+            ?: return songs.apply { sortWith(ordered) }
+        val stableOrder = Comparator<IndexedValue<T>> { left, right ->
+            val order = ordered.compare(left.value, right.value)
+            if (order != 0) order else left.index.compareTo(right.index)
         }
         val best = PriorityQueue(limit, stableOrder.reversed())
         songs.forEachIndexed { index, song ->

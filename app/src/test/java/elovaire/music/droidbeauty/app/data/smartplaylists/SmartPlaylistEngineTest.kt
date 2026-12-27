@@ -310,6 +310,19 @@ class SmartPlaylistEngineTest {
         assertEquals(listOf(1L), result.songs.map(Song::id))
     }
 
+    @Test
+    fun playCountsUseTitleThenIdAndKeepExactTiesStableAcrossLimits() {
+        val songs = listOf(song(1, "b"), song(2, "A"), song(3, "a"), song(3, "A"), song(4, "z"))
+        val playlist = SmartPlaylist(
+            id = 1L, name = "Counts", createdAtMs = 0L, updatedAtMs = 0L,
+            sort = SmartPlaylistSort(SmartPlaylistSortField.PlayCount, SortDirection.Descending),
+        )
+        val counts = mapOf(1L to 1, 2L to 1, 3L to 1)
+        val expected = listOf(songs[0], songs[2], songs[3], songs[1], songs[4])
+        assertEquals(expected, engine.resolve(playlist, songs, emptySet(), counts).songs)
+        assertEquals(expected.take(2), engine.resolve(playlist.copy(limit = 2), songs, emptySet(), counts).songs)
+    }
+
     private fun song(
         id: Long,
         title: String,

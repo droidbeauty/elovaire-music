@@ -1,3 +1,38 @@
+# Keep local workspaces, exports and ad-hoc files out of the repository root.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/AGENTS.md
+!/DESIGN.md
+!/README.md
+!/LICENSE*
+!/docs/
+!/renders/
+!/config/
+!/gradle/
+!/gradlew
+!/gradlew.bat
+!/gradle.properties
+!/*.gradle.kts
+!/app/
+!/buildSrc/
+!/macrobenchmark/
+
+# Include every source set, including test fixtures and qualification variants.
+/app/*
+!/app/src/
+!/app/schemas/
+!/app/*.gradle.kts
+!/app/*.pro
+!/app/detekt-baseline.xml
+/buildSrc/*
+!/buildSrc/src/
+!/buildSrc/*.gradle.kts
+/macrobenchmark/*
+!/macrobenchmark/src/
+!/macrobenchmark/*.gradle.kts
+
 # OS metadata and editor scratch files
 .DS_Store
 ._*
@@ -19,29 +54,32 @@ Desktop.ini
 .kotlin/
 build/
 out/
-/outputs/
-/app/debug/
-/app/release/
-/app/benchmark/
-/app/profile/
-/app/releaseQualification/
-/app/securityQualification/
-/app/github/
-/app/play/
 externalNativeBuild/
 .externalNativeBuild/
 .cxx/
+.android/
+.gradle-cache/
+/gradle/caches/
+/gradle/daemon/
+/gradle/jdks/
+/gradle/native/
+/gradle/wrapper/dists/
 *.apk
 *.apk.idsig
 *.apks
 *.aab
 *.class
+*.dex
+*.aar
+*.jar
+!/gradle/wrapper/gradle-wrapper.jar
 
 # Local test results, profiler captures and crash dumps
 captures/
-/test-results/
-/reports/
-/screenshots/
+*.heapdump
+*.profraw
+*.perfetto
+*.heapsnapshot
 *.hprof
 *.jfr
 *.perfetto-trace
@@ -51,18 +89,18 @@ hs_err_pid*
 replay_pid*
 
 # Local work directories and tool caches
-/.android/
-/.cache/
-/.codex/
-/tmp/
-/temp/
+.cache/
+.codex/
+.vscode/
+.fleet/
+node_modules/
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .venv/
 
 # Local machine config
 local.properties
-/prompts/
 .idea/
 *.iml
 *.iws
@@ -76,6 +114,12 @@ local.properties
 *.pem
 *.key
 *.der
+# Public X.509 fixture required by SigningIdentityPolicyTest.
+!/app/src/test/resources/security/official-certificate.der
+*.pfx
+*.pk8
+*.jks.*
+*.keystore.*
 
 # Local environment / secrets
 .env

@@ -233,6 +233,19 @@ class MediaIdentityTest {
         }
     }
 
+    @Test
+    fun portableProjectionPreservesNormalizedValuesAndLastDuplicateWithoutLocators() {
+        val first = song(10L).copy(artist = "  Ä  B ", albumArtist = null)
+        val second = first.copy(id = 8L, albumArtist = "", album = first.artist)
+        val edited = first.copy(title = "Other", albumArtist = first.artist)
+        val songs = listOf(first, second, edited)
+        val projection = MediaIdentityResolver.portableIdentityProjection(songs)
+        assertEquals(
+            songs.associateBy(Song::id) { MediaIdentityResolver.trackMatchIdentity(it, includeSourceStableKey = false) },
+            projection.identitiesBySongId,
+        )
+    }
+
     private fun song(modifiedSeconds: Long): Song = Song(
         id = 1L,
         title = "Title",

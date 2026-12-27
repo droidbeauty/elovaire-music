@@ -119,16 +119,18 @@ internal object LibraryChangeSetCalculator {
         if (unmatched.isEmpty() || remaining.isEmpty()) {
             return buildChangeSet(unmatched, updated, relocated, remaining.values.toList())
         }
-        val byPath = HashMap<String, Map.Entry<String, Song>>()
-        for (entry in remaining.entries) {
-            LibrarySongDuplicateResolver.normalizedRealPath(entry.value.libraryPath)?.let { byPath[it] = entry }
+        val byPath = HashMap<String, IndexedLibrarySong>()
+        remaining.forEach { (key, song) ->
+            LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let { path ->
+                byPath[path] = IndexedLibrarySong(song, key)
+            }
         }
         val added = ArrayList<Song>()
         for (after in unmatched) {
             val before = LibrarySongDuplicateResolver.normalizedRealPath(after.libraryPath)?.let(byPath::get)
-            if (before != null && sameLogicalContent(before.value, after)) {
-                relocated += LibrarySongRelocation(before.value, after)
-                remaining.remove(before.key)
+            if (before != null && sameLogicalContent(before.song, after)) {
+                relocated += LibrarySongRelocation(before.song, after)
+                remaining.remove(before.stableKey)
             } else {
                 added += after
             }

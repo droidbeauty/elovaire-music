@@ -108,6 +108,21 @@ class LibraryChangeSetTest {
         assertTrue(reordered?.isEmpty == true)
     }
 
+    @Test
+    fun directRelocationsPrecedeReindexedPathsAndUnrelatedRemovalsKeepOrder() {
+        fun track(id: Long) = song(uri = "content://media/external/audio/media/$id")
+            .copy(id = id, libraryPath = "/music/$id.flac")
+        val previous = (1L..4L).map(::track)
+        val direct = previous[1].copy(libraryPath = "/music/renamed.flac")
+        val reindexed = track(5L).copy(libraryPath = previous[2].libraryPath)
+        val added = track(6L)
+        val changes = LibraryChangeSetCalculator.between(previous, listOf(reindexed, added, direct))
+        assertEquals(listOf(direct, reindexed), changes.relocated.map { it.after })
+        assertEquals(listOf(previous.first(), previous.last()), changes.removed)
+        assertEquals(listOf(added), changes.added)
+        assertTrue(changes.updated.isEmpty())
+    }
+
     private fun song(
         title: String = "Track",
         uri: String = "content://media/external/audio/media/1",

@@ -144,14 +144,21 @@ internal object MediaIdentityResolver {
         song: Song,
         sizeBytes: Long? = null,
         includeSourceStableKey: Boolean = true,
+    ): TrackMatchIdentity = trackMatchIdentity(song, sizeBytes, includeSourceStableKey, String::matchIdentityText)
+
+    private inline fun trackMatchIdentity(
+        song: Song,
+        sizeBytes: Long?,
+        includeSourceStableKey: Boolean,
+        normalizeMetadata: (String) -> String,
     ): TrackMatchIdentity {
         return TrackMatchIdentity(
             sizeBytes = sizeBytes?.takeIf { it >= 0L },
             durationMs = song.durationMs.takeIf { it > 0L },
             normalizedTitle = song.title.matchIdentityText(),
-            normalizedArtist = song.artist.matchIdentityText(),
-            normalizedAlbum = song.album.matchIdentityText(),
-            normalizedAlbumArtist = song.albumArtist?.matchIdentityText(),
+            normalizedArtist = normalizeMetadata(song.artist),
+            normalizedAlbum = normalizeMetadata(song.album),
+            normalizedAlbumArtist = song.albumArtist?.let(normalizeMetadata),
             normalizedFileName = song.fileName.matchIdentityText().takeIf(String::isNotBlank),
             trackNumber = song.trackNumber.takeIf { it > 0 },
             discNumber = song.discNumber.takeIf { it > 0 },
@@ -163,6 +170,9 @@ internal object MediaIdentityResolver {
     fun portableIdentityRevision(songs: List<Song>): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val appender = PortableIdentityDigestAppender(digest)
+        val metadata = HashMap<String, String>()
+        fun normalize(value: String): String = metadata.getOrPut(value) { value.matchIdentityText() }
+
         songs.sortedWith { left, right ->
             val order = left.id.compareTo(right.id)
             if (order != 0) order else stableKey(left).compareTo(stableKey(right))
@@ -172,9 +182,9 @@ internal object MediaIdentityResolver {
             appender.appendNullableLong(null)
             appender.appendNullableLong(song.durationMs.takeIf { it > 0L })
             appender.appendString(song.title.matchIdentityText())
-            appender.appendString(song.artist.matchIdentityText())
-            appender.appendString(song.album.matchIdentityText())
-            appender.appendString(song.albumArtist?.matchIdentityText().orEmpty())
+            appender.appendString(normalize(song.artist))
+            appender.appendString(normalize(song.album))
+            appender.appendString(song.albumArtist?.let(::normalize).orEmpty())
             appender.appendString(song.fileName.matchIdentityText().takeIf(String::isNotBlank).orEmpty())
             appender.appendNullableInt(song.trackNumber.takeIf { it > 0 })
             appender.appendNullableInt(song.discNumber.takeIf { it > 0 })
@@ -194,12 +204,15 @@ internal object MediaIdentityResolver {
     fun portableIdentityProjection(
         songs: List<Song>,
         revision: String = portableIdentityRevision(songs),
-    ): PortableMediaIdentityProjection = PortableMediaIdentityProjection(
-        revision = revision,
-        identitiesBySongId = songs.associate { song ->
-            song.id to trackMatchIdentity(song, includeSourceStableKey = false)
-        },
-    )
+    ): PortableMediaIdentityProjection {
+        val metadata = HashMap<String, String>()
+        val identities = songs.associateBy(Song::id) { song ->
+            trackMatchIdentity(song, sizeBytes = null, includeSourceStableKey = false) { value ->
+                metadata.getOrPut(value) { value.matchIdentityText() }
+            }
+        }
+        return PortableMediaIdentityProjection(revision, identities)
+    }
 
     fun portableIdentityChanged(before: Song, after: Song): Boolean {
         return before.id != after.id ||
