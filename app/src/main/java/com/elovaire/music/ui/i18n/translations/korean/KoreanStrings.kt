@@ -81,7 +81,7 @@ internal object KoreanTranslations {
         noRecentAdditionsMessage = "기기의 Music 폴더에 앨범을 추가하면 최신 항목이 여기에 자동으로 표시됩니다",
         recentlyPlayedSongsTitle = "최근 재생",
         recentlyPlayedSongsEmpty = "곡을 재생하면 여기에 감상 기록이 표시됩니다",
-        favoriteAlbumsTitle = "자주 듣는 앨범",
+        favoriteAlbumsTitle = "즐겨찾는 앨범",
         favoriteAlbumsSubtitle = "자주 다시 찾게 되는 음악",
         noFavoriteAlbumsTitle = "아직 연 앨범이 없습니다",
         noFavoriteAlbumsMessage = "앨범을 열면 여기에 앨범 커버가 표시됩니다",

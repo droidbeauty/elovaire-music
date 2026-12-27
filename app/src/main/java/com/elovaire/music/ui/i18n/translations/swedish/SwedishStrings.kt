@@ -84,7 +84,7 @@ internal object SwedishTranslations {
         noRecentAdditionsMessage = "Lägg till album i enhetens Music-mapp så visas de senaste här automatiskt",
         recentlyPlayedSongsTitle = "Nyligen spelat",
         recentlyPlayedSongsEmpty = "Spela en låt för att börja spara din lyssningshistorik",
-        favoriteAlbumsTitle = "Dina favoritalbum",
+        favoriteAlbumsTitle = "Favoritalbum",
         favoriteAlbumsSubtitle = "Musik du ofta återvänder till",
         noFavoriteAlbumsTitle = "Inga album har öppnats ännu",
         noFavoriteAlbumsMessage = "Öppna ett album för att se omslaget här",

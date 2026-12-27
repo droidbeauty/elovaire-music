@@ -71,7 +71,7 @@ internal object BosnianTranslations {
     const val home_firstLaunchPermissionButton_1 = "Dozvoli pristup pohrani"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacija prema zadanim postavkama traži muziku u mapi Music na uređaju"
     const val home_firstLaunchPermissionTitle_1 = "Dobro došli u Elovaire"
-    val home_homeCopy_1 get() = HomeUiCopy("Indeksiranje biblioteke", "Pjesme i albumi će se pojaviti kada indeksiranje završi", "Muzika nije pronađena", "Pjesme i albumi će se pojaviti ovdje kada dodate muziku u zadanu mapu Music na uređaju", "Još nema nedavnih dodataka", "Dodajte albume u mapu Music na uređaju i najnoviji će se ovdje automatski pojaviti", "Nedavno slušano", "Pustite pjesmu i pojavit će se u historiji slušanja", "Vaši omiljeni albumi", "Muzika kojoj se često vraćate", "Još niste otvorili nijedan album", "Otvorite album da se ovdje prikaže s omotom")
+    val home_homeCopy_1 get() = HomeUiCopy("Indeksiranje biblioteke", "Pjesme i albumi će se pojaviti kada indeksiranje završi", "Muzika nije pronađena", "Pjesme i albumi će se pojaviti ovdje kada dodate muziku u zadanu mapu Music na uređaju", "Još nema nedavnih dodataka", "Dodajte albume u mapu Music na uređaju i najnoviji će se ovdje automatski pojaviti", "Nedavno slušano", "Pustite pjesmu i pojavit će se u historiji slušanja", "Omiljeni albumi", "Muzika kojoj se često vraćate", "Još niste otvorili nijedan album", "Otvorite album da se ovdje prikaže s omotom")
     const val home_localizedComplexCountLabel_plural_1 = "pjesma"
     const val home_localizedComplexCountLabel_plural_10 = "izvođač"
     const val home_localizedComplexCountLabel_plural_11 = "izvođača"

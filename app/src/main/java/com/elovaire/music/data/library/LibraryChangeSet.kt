@@ -90,60 +90,50 @@ internal object LibraryChangeSetCalculator {
     // Null means exact ordered equality. A reorder can have an empty, non-null change set.
     fun diffIfChanged(previous: List<Song>, next: List<Song>): LibraryChangeSet? {
         if (previous == next) return null
-        val previousByKey = indexByStableKey(previous)
-        val nextByKey = indexByStableKey(next)
-        val directRelocations = ArrayList<IndexedLibrarySongRelocation>()
-        nextByKey.forEach { (key, after) ->
-            val before = previousByKey[key] ?: return@forEach
-            if (locatorChanged(before.song, after.song) && sameLogicalContent(before.song, after.song)) {
-                directRelocations += IndexedLibrarySongRelocation(before, after)
+        val remaining = LinkedHashMap<String, Song>(previous.size)
+        val current = LinkedHashMap<String, Song>(next.size)
+        val prior = previous.iterator()
+        for (after in next) {
+            val before = if (prior.hasNext()) prior.next() else null
+            val key = MediaIdentityResolver.stableKey(after)
+            if (before != null) {
+                remaining[if (before === after) key else MediaIdentityResolver.stableKey(before)] = before
             }
+            current[key] = after
         }
-        val previousUnmatchedByPath = HashMap<String, IndexedLibrarySong>()
-        previousByKey.forEach { (key, song) ->
-            if (key !in nextByKey) {
-                LibrarySongDuplicateResolver.normalizedRealPath(song.song.libraryPath)
-                    ?.let { previousUnmatchedByPath[it] = song }
-            }
-        }
-        val reindexedRelocations = ArrayList<IndexedLibrarySongRelocation>()
-        nextByKey.forEach { (key, after) ->
-            if (key in previousByKey) return@forEach
-            val path = LibrarySongDuplicateResolver.normalizedRealPath(after.song.libraryPath) ?: return@forEach
-            val before = previousUnmatchedByPath[path] ?: return@forEach
-            if (sameLogicalContent(before.song, after.song)) {
-                reindexedRelocations += IndexedLibrarySongRelocation(before, after)
-            }
-        }
-        val relocatedCandidates = directRelocations + reindexedRelocations
-        val relocated = relocatedCandidates.map { LibrarySongRelocation(it.before.song, it.after.song) }
-        val relocatedBeforeKeys = relocatedCandidates.mapTo(hashSetOf()) { it.before.stableKey }
-        val relocatedAfterKeys = relocatedCandidates.mapTo(hashSetOf()) { it.after.stableKey }
-        val added = ArrayList<Song>()
-        nextByKey.forEach { (key, song) ->
-            if (key !in previousByKey && key !in relocatedAfterKeys) added += song.song
-        }
-        val removed = ArrayList<Song>()
-        previousByKey.forEach { (key, song) ->
-            if (key !in nextByKey && key !in relocatedBeforeKeys) removed += song.song
-        }
-        val updated = ArrayList<LibrarySongUpdate>()
-        nextByKey.forEach { (key, after) ->
-            val before = previousByKey[key] ?: return@forEach
-            if (!sameSong(before.song, after.song) && key !in relocatedBeforeKeys) {
-                updated += LibrarySongUpdate(before.song, after.song, after.stableKey)
-            }
-        }
-        return buildChangeSet(added, updated, relocated, removed)
-    }
+        for (before in prior) remaining[MediaIdentityResolver.stableKey(before)] = before
 
-    private fun indexByStableKey(songs: List<Song>): LinkedHashMap<String, IndexedLibrarySong> {
-        val indexedSongs = LinkedHashMap<String, IndexedLibrarySong>(songs.size)
-        songs.forEach { song ->
-            val indexedSong = index(song)
-            indexedSongs[indexedSong.stableKey] = indexedSong
+        val updated = ArrayList<LibrarySongUpdate>()
+        val relocated = ArrayList<LibrarySongRelocation>()
+        val unmatched = ArrayList<Song>()
+        current.forEach { (key, after) ->
+            val before = remaining.remove(key)
+            when {
+                before == null -> unmatched += after
+                before === after -> Unit
+                locatorChanged(before, after) && sameLogicalContent(before, after) ->
+                    relocated += LibrarySongRelocation(before, after)
+                !sameSong(before, after) -> updated += LibrarySongUpdate(before, after, key)
+            }
         }
-        return indexedSongs
+        if (unmatched.isEmpty() || remaining.isEmpty()) {
+            return buildChangeSet(unmatched, updated, relocated, remaining.values.toList())
+        }
+        val byPath = HashMap<String, Map.Entry<String, Song>>()
+        for (entry in remaining.entries) {
+            LibrarySongDuplicateResolver.normalizedRealPath(entry.value.libraryPath)?.let { byPath[it] = entry }
+        }
+        val added = ArrayList<Song>()
+        for (after in unmatched) {
+            val before = LibrarySongDuplicateResolver.normalizedRealPath(after.libraryPath)?.let(byPath::get)
+            if (before != null && sameLogicalContent(before.value, after)) {
+                relocated += LibrarySongRelocation(before.value, after)
+                remaining.remove(before.key)
+            } else {
+                added += after
+            }
+        }
+        return buildChangeSet(added, updated, relocated, remaining.values.toList())
     }
 
     private fun buildChangeSet(
@@ -244,9 +234,4 @@ private data class IndexedLibrarySongPatch(
     val before: IndexedLibrarySong,
     val after: IndexedLibrarySong,
     val isRelocation: Boolean,
-)
-
-private data class IndexedLibrarySongRelocation(
-    val before: IndexedLibrarySong,
-    val after: IndexedLibrarySong,
 )

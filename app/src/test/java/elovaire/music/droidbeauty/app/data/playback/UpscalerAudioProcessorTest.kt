@@ -21,6 +21,29 @@ import org.junit.Test
 
 class UpscalerAudioProcessorTest {
     @Test
+    fun livePrecisionAndHeadroomPreserveEveryFrameAcrossFilterChanges() {
+        val settings = UpscalerSettings(true, 2, headroomDb = 0)
+        val processor = activeProcessor(1, settings)
+        val input = ShortArray(768) { ((it * 513) % 20001 - 10000).toShort() }
+        val output = mutableListOf<Short>()
+        for (block in 0..2) {
+            val current = if (block == 1) settings.copy(highPrecision = true, headroomDb = 6) else settings
+            processor.requestSettings(current)
+            assertFalse(processor.applyRequestedSettings())
+            processor.queueInput(pcm(input.copyOfRange(block * 256, (block + 1) * 256)))
+            output.addAll(read(processor).toList())
+        }
+        processor.queueEndOfStream()
+        output.addAll(read(processor).toList())
+        val normal = process(input, 1, settings, 256)
+        val precise = process(input, 1, settings.copy(highPrecision = true, headroomDb = 6), 256)
+        assertEquals(normal.size, output.size)
+        assertArrayEquals(normal.copyOfRange(0, 400), output.take(400).toShortArray())
+        assertArrayEquals(precise.copyOfRange(672, 940), output.subList(672, 940).toShortArray())
+        assertArrayEquals(normal.copyOfRange(1152, normal.size), output.drop(1152).toShortArray())
+    }
+
+    @Test
     fun partialFrameAfterAFullProcessingBlockIsCompletedByTheNextBuffer() {
         val channels = 2
         val samples = ShortArray(257 * channels) { ((it * 73) % 20_001 - 10_000).toShort() }

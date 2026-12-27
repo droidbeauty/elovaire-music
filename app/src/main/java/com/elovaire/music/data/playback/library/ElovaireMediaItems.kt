@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import elovaire.music.droidbeauty.app.BuildConfig
+import elovaire.music.droidbeauty.app.data.playback.usesEmbeddedArtwork
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.domain.model.Playlist
@@ -55,7 +56,7 @@ internal object ElovaireMediaItems {
         ElovaireMediaId.Albums.value,
         commonUiCopy(language).albums,
         MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS,
-        artworkUri = drawableUri("ic_lucide_disc_album"),
+        artworkUri = drawableUri("ic_lucide_music"),
         extras = CarMediaStyleExtras.albumsExtras(),
     )
     fun artistsRoot(language: AppLanguage = AppLanguage.English): MediaItem = browsable(
@@ -118,7 +119,7 @@ internal object ElovaireMediaItems {
         mediaId = ElovaireMediaIds.album(album.id),
         title = localizedAlbumTitle(album.title, language),
         subtitle = localizedArtistName(album.artist, language),
-        artworkUri = localArtworkUri(album.artUri) ?: drawableUri("ic_lucide_disc_album"),
+        artworkUri = localArtworkUri(album.artUri) ?: drawableUri("ic_lucide_music"),
         mediaType = MediaMetadata.MEDIA_TYPE_ALBUM,
         extras = CarMediaStyleExtras.songsExtras(),
     )
@@ -155,19 +156,21 @@ internal object ElovaireMediaItems {
 
     fun audiobookPart(song: Song, language: AppLanguage): MediaItem = song(song, MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER, language)
 
-    fun playable(song: Song): MediaItem = if (song.mediaKind == elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook) {
-        audiobookPart(song)
-    } else {
-        song(song)
+    fun playable(song: Song, language: AppLanguage = AppLanguage.English): MediaItem {
+        val type = if (song.mediaKind == elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook) {
+            MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER
+        } else {
+            MediaMetadata.MEDIA_TYPE_MUSIC
+        }
+        return song(song, type, language, forPlayback = true)
     }
 
-    fun playable(song: Song, language: AppLanguage): MediaItem = if (song.mediaKind == elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook) {
-        audiobookPart(song, language)
-    } else {
-        song(song, language)
-    }
-
-    private fun song(song: Song, mediaType: Int, language: AppLanguage = AppLanguage.English): MediaItem = MediaItem.Builder()
+    private fun song(
+        song: Song,
+        mediaType: Int,
+        language: AppLanguage = AppLanguage.English,
+        forPlayback: Boolean = false,
+    ): MediaItem = MediaItem.Builder()
         .setMediaId(ElovaireMediaIds.song(song.id))
         .setUri(song.uri)
         .setMediaMetadata(
@@ -181,7 +184,10 @@ internal object ElovaireMediaItems {
                 .setReleaseYear(song.releaseYear)
                 .setGenre(song.genre.takeIf(String::isNotBlank)?.let { localizedGenreName(it, language) })
                 .setDurationMs(song.durationMs.takeIf { it > 0 })
-                .setArtworkUri(localArtworkUri(song.artUri) ?: drawableUri("ic_lucide_music"))
+                .setArtworkUri(
+                    if (forPlayback && song.usesEmbeddedArtwork()) null
+                    else localArtworkUri(song.artUri) ?: drawableUri("ic_lucide_music"),
+                )
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setMediaType(mediaType)

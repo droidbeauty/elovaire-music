@@ -83,7 +83,6 @@ interface NowPlayingPlayback : PlaybackReader, PlaybackController, PlaybackQueue
         audiobookContext: AudiobookPlaybackContext? = null,
     )
     fun audiobookProgress(bookKey: String, songId: Long): Long
-    fun audiobookResumeSongId(bookKey: String): Long?
     fun audiobookProgress(bookKey: String): AudiobookProgress?
 }
 

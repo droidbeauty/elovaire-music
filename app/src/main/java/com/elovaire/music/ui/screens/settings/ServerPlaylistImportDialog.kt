@@ -1,9 +1,10 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import androidx.compose.foundation.clickable
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -11,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +43,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.navigationAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playlistManagementCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playlistUserDataStoreFailure
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -92,10 +91,20 @@ internal fun ServerPlaylistImportDialog(
             }
         }
     }
+    fun back() {
+        if (importing) return
+        when (val current = state) {
+            is ServerPlaylistDialogState.Review -> state = ServerPlaylistDialogState.Listing(current.value.listing)
+            is ServerPlaylistDialogState.Listing, is ServerPlaylistDialogState.Failure -> state = ServerPlaylistDialogState.Sources
+            else -> dismiss()
+        }
+    }
     val review = (state as? ServerPlaylistDialogState.Review)?.value
     val unavailableItems = remember(review) { review?.items.orEmpty().filterNot { it is ServerPlaylistItem.Resolved } }
     ServerPlaylistDialogCard(
-        onDismissRequest = ::dismiss,
+        onDismissRequest = ::back,
+        onBackdropClick = ::dismiss,
+        step = if (importing) ServerPlaylistDialogState.Loading else state,
         title = { Text("${copy.importAction} · OpenSubsonic") },
         text = {
             ServerPlaylistDialogContent(state, sources, unavailableItems, appLanguage, importing,
@@ -106,7 +115,7 @@ internal fun ServerPlaylistImportDialog(
             )
         },
         confirmButton = {
-            if (review != null) TextButton(enabled = unavailableItems.isEmpty() && !importing, onClick = {
+            if (review != null) PopupConfirmButton(label = copy.importAction, enabled = unavailableItems.isEmpty() && !importing, onClick = {
                 importing = true
                 request = scope.launch {
                     try {
@@ -122,17 +131,12 @@ internal fun ServerPlaylistImportDialog(
                         importing = false
                     }
                 }
-            }) { Text(copy.importAction) }
+            })
         },
         dismissButton = {
             if (!importing && (state is ServerPlaylistDialogState.Listing || state is ServerPlaylistDialogState.Review ||
                     state is ServerPlaylistDialogState.Failure)) {
-                TextButton(onClick = {
-                    state = when (val current = state) {
-                        is ServerPlaylistDialogState.Review -> ServerPlaylistDialogState.Listing(current.value.listing)
-                        else -> ServerPlaylistDialogState.Sources
-                    }
-                }) { Text(navigationAccessibilityCopy(appLanguage).back) }
+                TextButton(onClick = ::back) { Text(navigationAccessibilityCopy(appLanguage).back) }
             } else TextButton(enabled = !importing, onClick = ::dismiss) { Text(uiPhrase(appLanguage, UiPhrase.Cancel)) }
         },
     )
@@ -152,7 +156,7 @@ private fun ServerPlaylistDialogContent(
     when (state) {
         ServerPlaylistDialogState.Sources -> LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
             items(sources, key = NetworkLibrarySource::id) { source ->
-                Text(source.name, modifier = Modifier.fillMaxWidth().clickable { onSource(source) }
+                Text(source.name, modifier = Modifier.fillMaxWidth().elovaireClickable { onSource(source) }
                     .padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -162,7 +166,7 @@ private fun ServerPlaylistDialogContent(
         is ServerPlaylistDialogState.Listing -> {
             if (state.value.playlists.isEmpty()) Text(copy.emptyTitle) else LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                 items(state.value.playlists, key = { it.id }) { playlist ->
-                    Column(modifier = Modifier.fillMaxWidth().clickable { onPlaylist(state.value, playlist) }
+                    Column(modifier = Modifier.fillMaxWidth().elovaireClickable { onPlaylist(state.value, playlist) }
                         .padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
                         Text(localizedCountLabel(playlist.songCount, "song", appLanguage), style = MaterialTheme.typography.bodySmall)
@@ -198,26 +202,25 @@ private fun ServerPlaylistDialogContent(
 @Composable
 private fun ServerPlaylistDialogCard(
     onDismissRequest: () -> Unit,
+    onBackdropClick: () -> Unit,
+    step: ServerPlaylistDialogState,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit,
 ) {
-    FoldSafeDialog(onDismissRequest = onDismissRequest) {
-        DynamicBackdropSurface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(ElovaireRadii.card),
-            borderColor = blurSurfaceBorderColor(),
-        ) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge) {
-                    title()
-                }
-                text()
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    dismissButton()
-                    confirmButton()
-                }
+    FoldSafeDialog(onDismissRequest = onDismissRequest, onBackdropClick = onBackdropClick) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge) {
+                title()
+            }
+            Box(
+                Modifier.fillMaxWidth().popupStepMotion(step::class).heightIn(min = 60.dp),
+                contentAlignment = if (step == ServerPlaylistDialogState.Loading) Alignment.Center else Alignment.CenterStart,
+            ) { text() }
+            PopupActions {
+                dismissButton()
+                confirmButton()
             }
         }
     }

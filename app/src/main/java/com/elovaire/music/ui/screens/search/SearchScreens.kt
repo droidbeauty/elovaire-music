@@ -548,6 +548,7 @@ private fun SearchScreen(
                                 FavoriteAlbumsModule(
                                     albums = state.suggestedAlbums,
                                     title = searchCopy(language).suggestedAlbumsTitle,
+                                    showHeaderDivider = false,
                                     iconResId = R.drawable.ic_lucide_search,
                                     onAlbumSelected = { album, origin ->
                                         selectAlbum(album, origin, false)
@@ -598,7 +599,7 @@ private fun SearchScreen(
                                         title = commonUiCopy(language).albums,
                                         count = state.matchingAlbums.size,
                                         subtitle = copy.matchingAlbums(state.matchingAlbums.size, language),
-                                        iconResId = R.drawable.ic_lucide_disc_album,
+                                        iconResId = R.drawable.ic_lucide_library,
                                     )
                                     ArtistAlbumGallery(
                                         albums = state.matchingAlbums,
@@ -812,9 +813,8 @@ internal fun SearchAudiobooksResults(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(0.75f),
-                        cornerRadius = ElovaireRadii.artwork,
+                        cornerRadius = ElovaireRadii.gridArtwork,
                         requestedSizePx = 320,
-                        showArtworkGlow = true,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
                         Text(
@@ -1144,7 +1144,6 @@ private fun SearchHistoryListRow(
             cornerRadius = if (entry.kind == SearchHistoryKind.Artist) ElovaireRadii.pill else ElovaireRadii.artworkSmall,
             placeholderIconSize = SmallArtworkPlaceholderIconSize,
             placeholderIconResId = if (entry.kind == SearchHistoryKind.Artist) R.drawable.ic_lucide_mic_vocal else R.drawable.ic_lucide_music,
-            showArtworkGlow = false,
         )
         Column(
             modifier = Modifier.weight(1f),

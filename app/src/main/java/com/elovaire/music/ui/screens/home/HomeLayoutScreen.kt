@@ -5,6 +5,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.*
 import android.util.Log
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
@@ -274,20 +275,16 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
             items(order, key = { it.name }) { module ->
                 val movable = module != HomeModule.LastPlayed
                 val active = dragged == module
-                val scale by animateFloatAsState(if (active) 1.04f else 1f, specs.chromeRelease(), label = "home_layout_handle_scale")
-                val alpha by animateFloatAsState(if (active) 1f else 0.5f, specs.tween(), label = "home_layout_handle_alpha")
-                val title = when (module) {
-                    HomeModule.LastPlayed -> copy.lastPlayed
-                    HomeModule.RecentlyAdded -> miscPhrase(language, MiscPhrase.RecentlyAdded)
-                    HomeModule.RecentlyPlayed -> homeCopy(language).recentlyPlayedSongsTitle
-                    HomeModule.AlbumOfDay -> albumOfDayTitle(language)
-                    HomeModule.FavoriteAlbums -> homeCopy(language).favoriteAlbumsTitle
-                }
                 var distance by remember(module) { mutableFloatStateOf(0f) }
+                val rowOffset = animateFloatAsState(
+                    targetValue = if (active) distance else 0f,
+                    animationSpec = if (active) snap() else specs.mediaRelease(),
+                    label = "home_layout_row_return",
+                )
                 Column(modifier = Modifier
                     .zIndex(if (active) 1f else 0f)
                     .animateItem(placementSpec = if (active) null else specs.listPlacement())
-                    .graphicsLayer { translationY = if (active) distance else 0f }
+                    .graphicsLayer { translationY = if (active) distance else rowOffset.value }
                     .then(
                     if (!movable) Modifier else Modifier.semantics {
                         customActions = listOf(
@@ -313,30 +310,61 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     scope.launch { listState.scrollBy(delta.y.coerceIn(-edge / 3f, edge / 3f)) }
                                 }
                             }
-                            if (kotlin.math.abs(distance) >= threshold) {
-                                val direction = if (distance > 0f) 1 else -1
-                                order = moveHomeModule(order, module, direction)
-                                distance -= direction * threshold
+                            val direction = if (distance > 0f) 1 else -1
+                            val neighbor = row?.let { current ->
+                                layout.visibleItemsInfo.firstOrNull { it.index == current.index + direction }
+                            }
+                            val step = neighbor?.size?.toFloat() ?: threshold
+                            if (kotlin.math.abs(distance) >= maxOf(threshold, step * 0.6f)) {
+                                val next = moveHomeModule(order, module, direction)
+                                if (next != order) {
+                                    order = next
+                                    distance -= direction * step
+                                } else {
+                                    distance = distance.coerceIn(-threshold, threshold)
+                                }
                             }
                         }
                     },
                 )) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 18.dp).graphicsLayer { if (!movable) this.alpha = 0.78f }, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(title, style = MaterialTheme.typography.titleSmall)
-                            if (!movable) Text(copy.fixed, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
-                        }
-                        if (movable) Icon(painterResource(R.drawable.ic_lucide_grip_vertical), contentDescription = "${copy.reorder} $title",
-                            modifier = Modifier.size(20.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
-                    }
-                    if (module != order.last()) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            DividerLine(Modifier.fillMaxWidth(0.9f))
-                        }
-                    }
+                    HomeModuleRow(module, language, copy, movable, active, specs, module != order.last())
                 }
             }
         }
         PinnedBackTopBar(compactTitleLineHeight = true, title = homeLayoutTitle(language), onBack = onBack, modifier = Modifier.align(Alignment.TopCenter))
+    }
+}
+
+@Composable
+private fun HomeModuleRow(
+    module: HomeModule,
+    language: AppLanguage,
+    copy: HomeLayoutEditorCopy,
+    movable: Boolean,
+    active: Boolean,
+    specs: elovaire.music.droidbeauty.app.ui.motion.MotionSpecs,
+    showDivider: Boolean,
+) {
+    val scale by animateFloatAsState(if (active) 1.08f else 1f, specs.chromeRelease(), label = "home_layout_handle_scale")
+    val alpha by animateFloatAsState(if (active) 1f else 0.5f, specs.tween(), label = "home_layout_handle_alpha")
+    val title = when (module) {
+        HomeModule.LastPlayed -> copy.lastPlayed
+        HomeModule.RecentlyAdded -> miscPhrase(language, MiscPhrase.RecentlyAdded)
+        HomeModule.RecentlyPlayed -> homeCopy(language).recentlyPlayedSongsTitle
+        HomeModule.AlbumOfDay -> albumOfDayTitle(language)
+        HomeModule.FavoriteAlbums -> homeCopy(language).favoriteAlbumsTitle
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 18.dp).graphicsLayer { if (!movable) this.alpha = 0.78f }, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (!movable) Text(copy.fixed, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
+        }
+        if (movable) Icon(painterResource(R.drawable.ic_lucide_grip_vertical), contentDescription = "${copy.reorder} $title",
+            modifier = Modifier.size(20.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
+    }
+    if (showDivider) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            DividerLine(Modifier.fillMaxWidth(0.9f))
+        }
     }
 }

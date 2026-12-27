@@ -13,7 +13,7 @@
     <shortcut
         android:shortcutId="albums"
         android:enabled="true"
-        android:icon="@drawable/ic_lucide_disc_album"
+        android:icon="@drawable/ic_lucide_library"
         android:shortcutShortLabel="@string/shortcut_albums">
         <intent
             android:action="elovaire.music.droidbeauty.app.action.ALBUMS"

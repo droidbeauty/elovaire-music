@@ -276,12 +276,7 @@ internal class PlaybackIntegrationCoordinator(
                 .collect { checkpoint ->
                     when (checkpoint) {
                         PlaybackCheckpoint.StateChange -> persistSession()
-                        PlaybackCheckpoint.RecoveryPosition -> {
-                            val positionMs = withContext(Dispatchers.Main.immediate) {
-                                playback.currentPositionForPersistence()
-                            }
-                            persistSession(positionMs)
-                        }
+                        PlaybackCheckpoint.RecoveryPosition -> persistSession(periodic = true)
                     }
                 }
         }
@@ -472,26 +467,26 @@ internal class PlaybackIntegrationCoordinator(
     }
 
     private suspend fun persistSession(
-        positionOverrideMs: Long? = null,
+        periodic: Boolean = false,
         allowAfterRelease: Boolean = false,
     ) {
         val snapshot = withContext(Dispatchers.Main.immediate) {
             playback.capturePersistenceSnapshot()
         }
-        enqueueSession(snapshot, positionOverrideMs, allowAfterRelease)
+        enqueueSession(snapshot, periodic, allowAfterRelease)
     }
 
     private fun persistSessionNow(allowAfterRelease: Boolean) {
         enqueueSession(
             snapshot = playback.capturePersistenceSnapshot(),
-            positionOverrideMs = null,
+            periodic = false,
             allowAfterRelease = allowAfterRelease,
         )
     }
 
     private fun enqueueSession(
         snapshot: elovaire.music.droidbeauty.app.data.playback.PlaybackPersistenceSnapshot,
-        positionOverrideMs: Long?,
+        periodic: Boolean,
         allowAfterRelease: Boolean,
     ) {
         if (released.get() && !allowAfterRelease) return
@@ -541,7 +536,7 @@ internal class PlaybackIntegrationCoordinator(
             pausedPositionMs = snapshot.positionMs.takeUnless { snapshot.wasPlaying },
             networkSourceScopes = activeQueueScopes,
         )
-        if (positionOverrideMs == null && !allowAfterRelease && sessionKey == latestKey) return
+        if (!periodic && !allowAfterRelease && sessionKey == latestKey) return
         lastSubmittedSessionKey = sessionKey
         playback.checkpointAudiobookProgress()
         enqueueSessionWrite(
@@ -550,7 +545,7 @@ internal class PlaybackIntegrationCoordinator(
                 queueSongIds = sessionKey.queueSongIds,
                 currentSongId = sessionKey.currentSongId,
                 currentIndex = sessionKey.currentIndex,
-                positionMs = positionOverrideMs ?: snapshot.positionMs,
+                positionMs = snapshot.positionMs,
                 repeatMode = sessionKey.repeatMode,
                 shuffleEnabled = sessionKey.shuffleEnabled,
                 sourcePlaylistId = sessionKey.sourcePlaylistId,

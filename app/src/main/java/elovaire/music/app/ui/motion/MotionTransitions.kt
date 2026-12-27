@@ -19,13 +19,26 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
+
+internal fun edgeCardTravel(height: Int, limit: Int, top: Boolean): Int {
+    val distance = (height / 16).coerceAtMost(limit)
+    return if (top) -distance else distance
+}
+
+internal fun pageTravel(width: Int, limit: Int, forward: Boolean, isRtl: Boolean): Int {
+    val distance = (width / 24).coerceAtMost(limit)
+    return if (forward != isRtl) distance else -distance
+}
 
 @Stable
 class MotionTransitions internal constructor(
     private val specs: MotionSpecs,
     private val isRtl: Boolean = false,
+    private val travelLimit: Int = 16,
 ) {
     private val cachedTransitions = mutableMapOf<StaticMotionTransition, Any>()
 
@@ -69,6 +82,14 @@ class MotionTransitions internal constructor(
         targetOffsetY = targetOffsetY,
     )
 
+    fun scrimEnter(): EnterTransition = cached(StaticMotionTransition.ScrimEnter) {
+        fadeIn(animationSpec = specs.fadeIn(MotionDuration.Standard))
+    }
+
+    fun scrimExit(): ExitTransition = cached(StaticMotionTransition.ScrimExit) {
+        fadeOut(animationSpec = specs.refinedExit(MotionDuration.PopupExit))
+    }
+
     fun overlayFadeEnter(initialAlpha: Float = 0.78f): EnterTransition {
         if (initialAlpha != DEFAULT_OVERLAY_ENTER_ALPHA) return buildOverlayFadeEnter(initialAlpha)
         return cached(StaticMotionTransition.OverlayFadeEnter) {
@@ -103,6 +124,26 @@ class MotionTransitions internal constructor(
         )
     }
 
+    // Keep an edge sheet flush with the window throughout its travel.
+    internal fun edgeCardEnter(top: Boolean): EnterTransition =
+        cached(if (top) StaticMotionTransition.TopCardEnter else StaticMotionTransition.BottomCardEnter) {
+            fadeSlideVerticalEnter(
+                fadeDuration = MotionDuration.Fast,
+                slideDuration = MotionDuration.PopupEnter,
+                initialAlpha = 0f,
+                initialOffsetY = { height -> edgeCardTravel(height, travelLimit, top) },
+            )
+        }
+
+    internal fun edgeCardExit(top: Boolean): ExitTransition =
+        cached(if (top) StaticMotionTransition.TopCardExit else StaticMotionTransition.BottomCardExit) {
+            fadeSlideVerticalExit(
+                fadeDuration = MotionDuration.PopupExit,
+                slideDuration = MotionDuration.PopupExit,
+                targetOffsetY = { height -> edgeCardTravel(height, travelLimit, top) },
+            )
+        }
+
     /**
      * Card-backed popups float from their bottom edge without remeasuring their content.
      *
@@ -110,43 +151,27 @@ class MotionTransitions internal constructor(
      * and should only fade, so the popup never inherits a second geometry animation.
      */
     fun popupCardEnter(): EnterTransition = cached(StaticMotionTransition.PopupCardEnter) {
-        fadeIn(
-            initialAlpha = 0f,
-            animationSpec = specs.tween(
-                durationMillis = MotionDuration.Emphasized,
-                easing = MotionEasing.RefinedDecelerate,
-            ),
-        ) + scaleIn(
-            initialScale = 0.975f,
-            transformOrigin = TransformOrigin(0.5f, 1f),
-            animationSpec = specs.tween(
-                durationMillis = MotionDuration.Emphasized,
-                easing = MotionEasing.RefinedDecelerate,
-            ),
-        ) + slideInVertically(
-            initialOffsetY = { (it / 24).coerceAtMost(32) },
-            animationSpec = specs.refinedEnter(MotionDuration.Emphasized),
-        )
+        fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast)) +
+            scaleIn(
+                initialScale = 0.978f,
+                transformOrigin = TransformOrigin(0.5f, 1f),
+                animationSpec = specs.refinedEnter(MotionDuration.PopupEnter),
+            ) + slideInVertically(
+                initialOffsetY = { (it / 18).coerceAtMost(travelLimit) },
+                animationSpec = specs.refinedEnter(MotionDuration.PopupEnter),
+            )
     }
 
     fun popupCardExit(): ExitTransition = cached(StaticMotionTransition.PopupCardExit) {
-        fadeOut(
-            targetAlpha = 0f,
-            animationSpec = specs.tween(
-                durationMillis = MotionDuration.Standard,
-                easing = MotionEasing.RefinedAccelerate,
-            ),
-        ) + scaleOut(
-            targetScale = 0.985f,
-            transformOrigin = TransformOrigin(0.5f, 1f),
-            animationSpec = specs.tween(
-                durationMillis = MotionDuration.Standard,
-                easing = MotionEasing.RefinedAccelerate,
-            ),
-        ) + slideOutVertically(
-            targetOffsetY = { (it / 32).coerceAtMost(24) },
-            animationSpec = specs.refinedExit(MotionDuration.Standard),
-        )
+        fadeOut(animationSpec = specs.refinedExit(MotionDuration.PopupExit)) +
+            scaleOut(
+                targetScale = 0.985f,
+                transformOrigin = TransformOrigin(0.5f, 1f),
+                animationSpec = specs.refinedExit(MotionDuration.PopupExit),
+            ) + slideOutVertically(
+                targetOffsetY = { (it / 24).coerceAtMost(travelLimit) },
+                animationSpec = specs.refinedExit(MotionDuration.PopupExit),
+            )
     }
 
     /** A compact fade and scale for small controls that appear inside existing layouts. */
@@ -178,7 +203,7 @@ class MotionTransitions internal constructor(
         fadeSlideVerticalEnter(
             fadeDuration = MotionDuration.Standard,
             slideDuration = MotionDuration.Standard,
-            initialAlpha = 0.82f,
+            initialAlpha = 0f,
             initialOffsetY = { it / 5 },
         )
     }
@@ -186,8 +211,8 @@ class MotionTransitions internal constructor(
     fun bottomBarExit(): ExitTransition = cached(StaticMotionTransition.BottomBarExit) {
         fadeSlideVerticalExit(
             fadeDuration = MotionDuration.Fast,
-            slideDuration = MotionDuration.Quick,
-            targetAlpha = 0.94f,
+            slideDuration = MotionDuration.Fast,
+            targetAlpha = 0f,
             targetOffsetY = { it / 5 },
         )
     }
@@ -324,8 +349,7 @@ class MotionTransitions internal constructor(
 
     fun titleSwapTransform(): ContentTransform =
         cached(StaticMotionTransition.TitleSwapTransform) {
-            fadeIn(animationSpec = specs.tween(MotionDuration.Component, delayMillis = 32, easing = MotionEasing.FadeIn)) togetherWith
-                fadeOut(animationSpec = specs.tween(MotionDuration.Fast, easing = MotionEasing.FadeOut))
+            fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast, MotionDuration.TopLevelExit)) togetherWith topLevelExit()
         }
 
     fun sharedTopBarForwardTransform(): ContentTransform = titleSwapTransform()
@@ -337,7 +361,7 @@ class MotionTransitions internal constructor(
             (fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast, MotionDuration.TopLevelExit)) +
                 slideInHorizontally(
                     animationSpec = specs.refinedEnter(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit),
-                    initialOffsetX = { if (isRtl) -it / 18 else it / 18 },
+                    initialOffsetX = { pageTravel(it, travelLimit, true, isRtl) },
                 )) togetherWith topLevelExit()
         }
 
@@ -371,86 +395,43 @@ class MotionTransitions internal constructor(
                 fadeOut(animationSpec = specs.fadeOut(MotionDuration.Fast))
         }
 
-    fun fullScreenForwardEnter(): EnterTransition = cached(StaticMotionTransition.FullScreenForwardEnter) { fadeIn(
-        animationSpec = specs.tween(MotionDuration.FullScreenEnter, easing = MotionEasing.FadeIn),
-        initialAlpha = 0.08f,
-    ) + slideInHorizontally(
-        animationSpec = specs.tween(MotionDuration.FullScreenEnter, easing = MotionEasing.RefinedDecelerate),
-        initialOffsetX = { it / 12 },
-    ) }
+    // Hand off the surface before revealing the next title or list. Back mirrors forward,
+    // including on wide screens where a percentage-only slide would travel too far.
+    private fun pageEnter(forward: Boolean, duration: Int): EnterTransition =
+        fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast, MotionDuration.TopLevelExit)) +
+            slideInHorizontally(
+                animationSpec = specs.refinedEnter(duration, MotionDuration.TopLevelExit),
+                initialOffsetX = { pageTravel(it, travelLimit, forward, isRtl) },
+            )
 
-    fun fullScreenForwardExit(): ExitTransition = cached(StaticMotionTransition.FullScreenForwardExit) { fadeOut(
-        animationSpec = specs.tween(MotionDuration.FullScreenExit, easing = MotionEasing.FadeOut),
-        targetAlpha = 0f,
-    ) + slideOutHorizontally(
-        animationSpec = specs.tween(MotionDuration.FullScreenExit, easing = MotionEasing.RefinedAccelerate),
-        targetOffsetX = { -(it / 6) },
-    ) }
+    fun fullScreenForwardEnter(): EnterTransition = cached(StaticMotionTransition.FullScreenForwardEnter) {
+        pageEnter(forward = true, duration = MotionDuration.FullScreenEnter - MotionDuration.TopLevelExit)
+    }
 
-    fun fullScreenBackEnter(): EnterTransition = cached(StaticMotionTransition.FullScreenBackEnter) { fadeIn(
-        animationSpec = specs.tween(MotionDuration.FullScreenEnter, easing = MotionEasing.FadeIn),
-        initialAlpha = 0.08f,
-    ) + slideInHorizontally(
-        animationSpec = specs.tween(MotionDuration.FullScreenEnter, easing = MotionEasing.RefinedDecelerate),
-        initialOffsetX = { -(it / 6) },
-    ) }
+    fun fullScreenForwardExit(): ExitTransition = topLevelExit()
 
-    fun fullScreenBackExit(): ExitTransition = cached(StaticMotionTransition.FullScreenBackExit) { fadeOut(
-        animationSpec = specs.tween(MotionDuration.FullScreenExit, easing = MotionEasing.FadeOut),
-        targetAlpha = 0f,
-    ) + slideOutHorizontally(
-        animationSpec = specs.tween(MotionDuration.FullScreenExit, easing = MotionEasing.RefinedAccelerate),
-        targetOffsetX = { it / 12 },
-    ) }
+    fun fullScreenBackEnter(): EnterTransition = cached(StaticMotionTransition.FullScreenBackEnter) {
+        pageEnter(forward = false, duration = MotionDuration.FullScreenEnter - MotionDuration.TopLevelExit)
+    }
 
-    // One fade-through: neither destination paints over the other at the handoff.
+    fun fullScreenBackExit(): ExitTransition = topLevelExit()
+
     fun topLevelEnter(forward: Boolean = true): EnterTransition =
         cached(if (forward) StaticMotionTransition.TopLevelEnter else StaticMotionTransition.TopLevelBackEnter) {
-            fadeIn(animationSpec = specs.fadeIn(MotionDuration.Fast, MotionDuration.TopLevelExit)) +
-                slideInHorizontally(
-                    animationSpec = specs.refinedEnter(MotionDuration.TopLevelEnter, MotionDuration.TopLevelExit),
-                    initialOffsetX = { width ->
-                        val travel = (width / 26).coerceAtMost(56)
-                        if (forward != isRtl) travel else -travel
-                    },
-                )
+            pageEnter(forward, MotionDuration.TopLevelEnter)
         }
 
     fun topLevelExit(): ExitTransition = cached(StaticMotionTransition.TopLevelExit) {
         fadeOut(animationSpec = specs.fadeOut(MotionDuration.TopLevelExit))
     }
 
-    fun detailForwardEnter(): EnterTransition = cached(StaticMotionTransition.DetailForwardEnter) { fadeIn(
-        animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.FadeIn),
-        initialAlpha = 0.08f,
-    ) + slideInHorizontally(
-        animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.RefinedDecelerate),
-        initialOffsetX = { it / 12 },
-    ) }
+    fun detailForwardEnter(): EnterTransition = topLevelEnter()
 
-    fun detailForwardExit(): ExitTransition = cached(StaticMotionTransition.DetailForwardExit) { fadeOut(
-        animationSpec = specs.tween(MotionDuration.DetailExit, easing = MotionEasing.FadeOut),
-        targetAlpha = 0f,
-    ) + slideOutHorizontally(
-        animationSpec = specs.tween(MotionDuration.DetailExit, easing = MotionEasing.RefinedAccelerate),
-        targetOffsetX = { -(it / 6) },
-    ) }
+    fun detailForwardExit(): ExitTransition = topLevelExit()
 
-    fun detailBackEnter(): EnterTransition = cached(StaticMotionTransition.DetailBackEnter) { fadeIn(
-        animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.FadeIn),
-        initialAlpha = 0.1f,
-    ) + slideInHorizontally(
-        animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.RefinedDecelerate),
-        initialOffsetX = { -(it / 6) },
-    ) }
+    fun detailBackEnter(): EnterTransition = topLevelEnter(forward = false)
 
-    fun detailBackExit(): ExitTransition = cached(StaticMotionTransition.DetailBackExit) { fadeOut(
-        animationSpec = specs.tween(MotionDuration.DetailExit, easing = MotionEasing.FadeOut),
-        targetAlpha = 0f,
-    ) + slideOutHorizontally(
-        animationSpec = specs.tween(MotionDuration.DetailExit, easing = MotionEasing.RefinedAccelerate),
-        targetOffsetX = { it / 12 },
-    ) }
+    fun detailBackExit(): ExitTransition = topLevelExit()
 
     fun albumDetailForwardEnter(
         transformOrigin: TransformOrigin = TransformOrigin.Center,
@@ -520,6 +501,8 @@ class MotionTransitions internal constructor(
 }
 
 internal enum class StaticMotionTransition {
+    ScrimEnter,
+    ScrimExit,
     OverlayFadeEnter,
     OverlayFadeExit,
     BottomBarEnter,
@@ -537,16 +520,14 @@ internal enum class StaticMotionTransition {
     SoftContentTransform,
     QuickContentSwapTransform,
     FullScreenForwardEnter,
-    FullScreenForwardExit,
     FullScreenBackEnter,
-    FullScreenBackExit,
     TopLevelEnter,
     TopLevelBackEnter,
     TopLevelExit,
-    DetailForwardEnter,
-    DetailForwardExit,
-    DetailBackEnter,
-    DetailBackExit,
+    TopCardEnter,
+    TopCardExit,
+    BottomCardEnter,
+    BottomCardExit,
     PopupCardEnter,
     PopupCardExit,
     InlineActionEnter,
@@ -562,5 +543,6 @@ internal enum class StaticMotionTransition {
 fun rememberMotionTransitions(): MotionTransitions {
     val specs = rememberMotionSpecs()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return remember(specs, isRtl) { MotionTransitions(specs, isRtl) }
+    val travelLimit = with(LocalDensity.current) { 16.dp.roundToPx() }
+    return remember(specs, isRtl, travelLimit) { MotionTransitions(specs, isRtl, travelLimit) }
 }

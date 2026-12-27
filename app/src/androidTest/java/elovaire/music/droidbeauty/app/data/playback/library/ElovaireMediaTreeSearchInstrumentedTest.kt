@@ -6,6 +6,7 @@ import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import elovaire.music.droidbeauty.app.data.playback.PlaybackManager
+import elovaire.music.droidbeauty.app.data.playback.toPlaybackMediaItem
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -33,6 +34,24 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ElovaireMediaTreeSearchInstrumentedTest {
+    @Test
+    fun playbackDoesNotAdvertiseTheAudioStreamAsAnImage() {
+        val audio = Uri.parse("content://media/external/audio/media/42")
+        val cover = Uri.parse("content://media/external/audio/albumart/3")
+        val track = song(42L, "Track", "Artist").copy(uri = audio, fileName = "track.flac", audioFormat = "FLAC")
+        for (art in listOf(audio, cover, null)) {
+            val source = track.copy(artUri = art)
+            val local = source.toPlaybackMediaItem()
+            val external = ElovaireMediaItems.playable(source)
+            assertEquals(audio, local.localConfiguration?.uri)
+            assertEquals(audio, external.localConfiguration?.uri)
+            assertEquals(art?.takeUnless { it == audio }, local.mediaMetadata.artworkUri)
+            if (art == audio) assertNull(external.mediaMetadata.artworkUri)
+            else assertEquals(ElovaireMediaItems.song(source).mediaMetadata.artworkUri, external.mediaMetadata.artworkUri)
+            assertEquals(art, source.artUri)
+        }
+    }
+
     @Test
     fun artistAndPlaylistSearchRetainsLiteralNamesAndLaterAlbums() {
         val songs = listOf(song(1, "First", "Clean Bandit"),

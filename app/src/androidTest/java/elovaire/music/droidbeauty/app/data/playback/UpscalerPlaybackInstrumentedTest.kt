@@ -1,9 +1,11 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import android.media.AudioManager
 import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -17,6 +19,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.Album
+import elovaire.music.droidbeauty.app.domain.model.EqSettings
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import java.io.File
@@ -43,6 +46,71 @@ import org.junit.runner.RunWith
 class UpscalerPlaybackInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test
+    fun nativeRateTransitionsPreservePcmAndKeepTheQueuePlaying() {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val usb = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).singleOrNull { it.type.isEligibleUsbOutputType() }
+        val route = BitPerfectUsbManager(audio, android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build())
+        val rates = listOf(44_100, 48_000, 44_100)
+        val files = rates.map { silentWav(context.cacheDir, it, seconds = 1) }
+        val started = mutableListOf<Int>()
+        val finished = CountDownLatch(1)
+        val errors = mutableListOf<String>()
+        var player: ExoPlayer? = null
+        try {
+            instrumentation.runOnMainSync {
+                route.refreshConnectedDevices()
+                player = PlaybackPlayerFactory(
+                    context, DefaultDataSource.Factory(context), DefaultExtractorsFactory(),
+                    AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                    audioProcessorsProvider = { emptyArray() }, preferredOutputDevice = route::preferredOutputDevice,
+                ).create(false).apply {
+                    volume = 0f
+                    addAnalyticsListener(object : AnalyticsListener {
+                        override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                            route.updateCurrentAudioTrackConfig(audioTrackConfig)
+                            if (usb != null && android.os.Build.VERSION.SDK_INT >= 33 &&
+                                route.status.value.attributesRouteDeviceId != usb.id
+                            ) errors += "USB route lost"
+                            started += audioTrackConfig.sampleRate
+                            if (audioTrackConfig.encoding != C.ENCODING_PCM_16BIT ||
+                                Integer.bitCount(audioTrackConfig.channelConfig) != 2) errors += "Unexpected PCM format"
+                        }
+                        override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                            errors += "Underrun after ${elapsedSinceLastFeedMs}ms"
+                        }
+                    })
+                    addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED) finished.countDown()
+                        }
+                        override fun onPlayerError(error: PlaybackException) {
+                            errors += error.errorCodeName
+                            finished.countDown()
+                        }
+                    })
+                    setMediaItems(files.map { MediaItem.fromUri(Uri.fromFile(it)) })
+                    prepare()
+                    play()
+                }
+            }
+            assertTrue(finished.await(12, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertTrue(errors.toString(), errors.isEmpty())
+                assertEquals(rates, started)
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                player?.release()
+                route.release()
+            }
+            files.forEach(File::delete)
+        }
+    }
 
     @Test
     fun allFactorsReachAudioTrackAndPreserveDecodedChannels() {
@@ -116,8 +184,8 @@ class UpscalerPlaybackInstrumentedTest {
     }
 
     @Test
-    fun changingSettingsRebuildsPlayerAndPreservesQueuePositionAndPauseState() {
-        val file = silentWav(context.cacheDir, 48_000)
+    fun liveEffectsKeepThePlayerQueuePositionAndPauseState() {
+        val file = silentWav(context.cacheDir, 48_000, seconds = 10)
         val effects = PlaybackEffectsController()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         var manager: PlaybackManager? = null
@@ -129,15 +197,59 @@ class UpscalerPlaybackInstrumentedTest {
                     val song = Song(
                         id = 986001, title = "Upscaler fixture", artist = "Elovaire Test", album = "Upscaler Test",
                         isExplicit = false, releaseYear = null, genre = "", audioFormat = "WAV", audioQuality = null,
-                        fileName = file.name, albumId = 986002, durationMs = 3000, trackNumber = 1, discNumber = 1,
+                        fileName = file.name, albumId = 986002, durationMs = 10_000, trackNumber = 1, discNumber = 1,
                         dateAddedSeconds = 0, uri = Uri.fromFile(file), artUri = null,
                     )
-                    playAlbum(Album(986002, "Upscaler Test", "Elovaire Test", null, 1, 3000, listOf(song)))
+                    playAlbum(Album(986002, "Upscaler Test", "Elovaire Test", null, 1, 10_000, listOf(song)))
                 }
             }
             val playback = checkNotNull(manager)
             runBlocking { withTimeout(10_000) { playback.state.first { it.isPlaying } } }
-            instrumentation.runOnMainSync { playback.togglePlayback() }
+            val version = playback.playerInstanceVersion.value
+            val interruptions = AtomicInteger()
+            val tracks = AtomicInteger()
+            val rate = AtomicInteger()
+            instrumentation.runOnMainSync {
+                playback.playerInstance.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (!isPlaying) interruptions.incrementAndGet()
+                    }
+                })
+                ((playback.playerInstance as ForwardingPlayer).wrappedPlayer as ExoPlayer).addAnalyticsListener(object : AnalyticsListener {
+                    override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                        tracks.incrementAndGet()
+                        rate.set(audioTrackConfig.sampleRate)
+                    }
+                    override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                        interruptions.incrementAndGet()
+                    }
+                })
+            }
+            runBlocking(Dispatchers.Main) {
+                for (factor in listOf(2, 4)) {
+                    effects.applyUpscalerSettings(UpscalerSettings(true, factor))
+                    playback.reevaluateAudioOutputPath()
+                    withTimeout(5_000) { playback.nowPlayingState.first { it.effectiveUpscalerFactor == factor } }
+                    withTimeout(3_000) { while (rate.get() != 48_000 * factor) delay(10) }
+                    val count = tracks.get()
+                    repeat(3) { step ->
+                        effects.applyUpscalerSettings(UpscalerSettings(true, factor, step == 1, step))
+                        effects.applyEffectSettings(EqSettings(preampDb = -step.toFloat()))
+                        playback.reevaluateAudioOutputPath()
+                        val position = playback.playerInstance.currentPosition
+                        withTimeout(3_000) { while (playback.playerInstance.currentPosition < position + 120) delay(10) }
+                    }
+                    assertEquals(count, tracks.get())
+                }
+                effects.applyUpscalerSettings(UpscalerSettings())
+                playback.reevaluateAudioOutputPath()
+                withTimeout(3_000) { while (rate.get() != 48_000) delay(10) }
+                val position = playback.playerInstance.currentPosition
+                withTimeout(3_000) { while (playback.playerInstance.currentPosition < position + 120) delay(10) }
+                assertEquals(0, interruptions.get())
+                assertEquals(version, playback.playerInstanceVersion.value)
+                playback.togglePlayback()
+            }
             // The UI reports paused before the player's fade finishes.
             runBlocking(Dispatchers.Main) {
                 withTimeout(5_000) { while (playback.playerInstance.playWhenReady) delay(10) }
@@ -145,9 +257,8 @@ class UpscalerPlaybackInstrumentedTest {
             instrumentation.runOnMainSync { playback.seekTo(800) }
             val originalQueue = playback.state.value.queue.map { it.id }
             for (settings in listOf(UpscalerSettings(true, 2), UpscalerSettings(true, 8, true, 6), UpscalerSettings())) {
-                val version = playback.playerInstanceVersion.value
                 instrumentation.runOnMainSync { effects.applyUpscalerSettings(settings); playback.reevaluateAudioOutputPath() }
-                runBlocking { withTimeout(10_000) { playback.playerInstanceVersion.first { it > version } } }
+                assertEquals(version, playback.playerInstanceVersion.value)
                 instrumentation.runOnMainSync {
                     assertEquals(originalQueue, playback.state.value.queue.map { it.id })
                     assertFalse(playback.playerInstance.playWhenReady)

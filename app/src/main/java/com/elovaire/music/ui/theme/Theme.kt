@@ -16,6 +16,9 @@ import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 // Light mode palette used across the whole app.
 private val LightColors = lightColorScheme(
     primary = RoseAccent,
+    inversePrimary = RoseAccent,
+    tertiary = RoseAccent,
+    onTertiary = Cloud,
     onPrimary = Cloud,
     secondary = Frost,
     onSecondary = InkText,
@@ -42,6 +45,9 @@ private val LightColors = lightColorScheme(
 // Dark mode palette used across the whole app.
 private val DarkColors = darkColorScheme(
     primary = RoseAccent,
+    inversePrimary = RoseAccent,
+    tertiary = RoseAccent,
+    onTertiary = Cloud,
     onPrimary = Cloud,
     secondary = Graphite,
     onSecondary = Cloud,
@@ -64,6 +70,12 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = Graphite,
     onSurfaceVariant = Slate,
 )
+
+internal val ColorScheme.artworkSurface: Color
+    get() = if (surface == Snow) Color(0xFFEDEDED) else surface
+
+internal val ColorScheme.equalizerAdjustment: Color
+    get() = if (surface == Snow) Color(0xFF00764F) else Color(0xFF38CD93)
 
 // Keep the saturated button fill, but lift blue text above 4.5:1 on Graphite.
 internal val ColorScheme.primaryText: Color

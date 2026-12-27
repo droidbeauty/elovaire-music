@@ -8,6 +8,14 @@ import org.junit.Test
 
 class LibrarySongDuplicateResolverTest {
     @Test
+    fun canonicalMediaUrisPreserveOpaquePathsAndQueries() {
+        val uri = "content://media/Volume/audio/media/9?Name=Case#Part"
+        assertEquals(uri, TestUri(uri).canonicalOpaqueIdentity())
+        assertEquals(uri, TestUri(uri.replace("content://media", "CONTENT://MEDIA")).canonicalOpaqueIdentity())
+        assertEquals("content://media.other/A", TestUri("content://media.OTHER/A").canonicalOpaqueIdentity())
+    }
+
+    @Test
     fun mediaStoreSongWinsOverSafSongWithSameRealPath() {
         val result = LibrarySongDuplicateResolver.mergeMediaStoreAndSafSongs(
             mediaStoreSongs = listOf(song(id = 1L, path = "/storage/emulated/0/Music/Album/Track.flac")),

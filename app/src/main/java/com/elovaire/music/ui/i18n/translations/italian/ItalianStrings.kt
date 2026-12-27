@@ -84,7 +84,7 @@ internal object ItalianTranslations {
         noRecentAdditionsMessage = "Aggiungi album alla cartella Music del dispositivo e i più recenti appariranno qui automaticamente",
         recentlyPlayedSongsTitle = "Ascoltati di recente",
         recentlyPlayedSongsEmpty = "Riproduci un brano per iniziare la cronologia di ascolto",
-        favoriteAlbumsTitle = "I tuoi album preferiti",
+        favoriteAlbumsTitle = "Album preferiti",
         favoriteAlbumsSubtitle = "La musica a cui torni spesso",
         noFavoriteAlbumsTitle = "Nessun album è stato ancora aperto",
         noFavoriteAlbumsMessage = "Apri un album per vederne qui la copertina",

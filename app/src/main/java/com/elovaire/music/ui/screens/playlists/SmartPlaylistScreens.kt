@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 
@@ -31,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,8 +52,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.smartplaylists.NumericOperator
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
@@ -71,7 +67,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.playlistMainCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
-import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.builtInSmartPlaylistTitle
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
@@ -361,12 +356,11 @@ internal fun SmartPlaylistEditorScreen(
     var sortField by rememberSaveable(editing.id) { mutableStateOf(editing.sort.field) }
     var sortDirection by rememberSaveable(editing.id) { mutableStateOf(editing.sort.direction) }
     var limitText by rememberSaveable(editing.id) { mutableStateOf(editing.limit?.toString().orEmpty()) }
-    val previewPlaylist = editing.copy(
-        matchMode = matchMode,
-        rules = rules,
-        limit = limitText.toIntOrNull()?.takeIf { it > 0 },
-    )
-    val preview = smartProjection(listOf(previewPlaylist), songs, favoriteSongIds, songPlayCounts, countOnly = true)
+    val limit = limitText.toIntOrNull()?.takeIf { it > 0 }
+    val previewDefinitions = remember(editing, matchMode, rules, limit) {
+        listOf(editing.copy(matchMode = matchMode, rules = rules, limit = limit))
+    }
+    val preview = smartProjection(previewDefinitions, songs, favoriteSongIds, songPlayCounts, countOnly = true)
     val title = if (playlist == null) headingCopy.create else headingCopy.edit
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SmartPlaylistEditorContent(
@@ -539,7 +533,7 @@ private fun SmartRuleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
+            .background(MaterialTheme.colorScheme.surface)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -611,7 +605,7 @@ private fun SmartEditorChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
+            .background(MaterialTheme.colorScheme.surface)
             .elovaireClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -649,55 +643,32 @@ private fun SimpleConfirmDialog(
         if (visible) mounted = true
     }
     if (!mounted) return
-    val hinges = LocalRootWindowHinges.current
-    val useFoldPlacement = (hinges?.bookSeparating == true && hinges.book != null) || hinges?.tabletop != null
-    Dialog(
+    FoldSafeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = !useFoldPlacement,
-            decorFitsSystemWindows = !useFoldPlacement,
-        ),
+        visible = visible,
+        surfaceId = "playlists.delete_confirmation",
+        onExitFinished = { if (!visible) mounted = false },
     ) {
-        val placement = rememberFoldSafePopupPlacement(maxWidth = 560.dp, centerVertically = true)
-        Box(
-            modifier = Modifier.fillMaxSize().then(if (useFoldPlacement) placement.containerModifier else Modifier),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("smart_playlist_delete_dialog").verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            PopupCardMotionHost(
-                surfaceId = "playlists.delete_confirmation",
-                visible = visible && (!useFoldPlacement || placement.ready),
-                onExitFinished = { if (!visible) mounted = false },
-                modifier = (if (useFoldPlacement) placement.cardModifier else Modifier).padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().testTag("smart_playlist_delete_dialog"),
-                    shape = RoundedCornerShape(ElovaireRadii.card),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Column(
-                        modifier = Modifier.then(if (useFoldPlacement) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            text = body,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(onClick = onDismiss) { Text(uiPhrase(LocalAppLanguage.current, UiPhrase.Cancel)) }
-                            TextButton(onClick = onConfirm) { Text(confirmLabel) }
-                        }
-                    }
-                }
+                TextButton(onClick = onDismiss) { Text(uiPhrase(LocalAppLanguage.current, UiPhrase.Cancel)) }
+                PopupConfirmButton(confirmLabel, onConfirm, destructive = true)
             }
         }
     }

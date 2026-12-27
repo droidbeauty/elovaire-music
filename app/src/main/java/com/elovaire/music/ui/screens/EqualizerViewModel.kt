@@ -99,14 +99,13 @@ internal class EqualizerViewModel(
     }
 
     fun updateBand(index: Int, normalizedValue: Float) {
-        if (index !in _uiState.value.bands.indices) return
+        val band = _uiState.value.bands.getOrNull(index) ?: return
         val gainDb = EqValuePolicy.normalizedToDb(EqValuePolicy.clampBandNormalized(normalizedValue))
+        if (band.gainDb == gainDb) return
         updateState { state ->
-            state.copy(
-                bands = state.bands.mapIndexed { bandIndex, band ->
-                    if (bandIndex == index) band.copy(gainDb = gainDb) else band
-                },
-            )
+            val bands = state.bands.toMutableList()
+            bands[index] = band.copy(gainDb = gainDb)
+            state.copy(bands = bands)
         }
     }
 
@@ -163,6 +162,13 @@ internal class EqualizerViewModel(
         _uiState.value = _uiState.value.copy(presetName = normalizedName)
     }
 
+    fun renameCustomPreset(name: String, newName: String) {
+        preferenceStore.renameEqCustomPreset(name, newName)
+        if (_uiState.value.presetName == name && customPresets.value.none { it.name == name }) {
+            _uiState.value = _uiState.value.copy(presetName = newName)
+        }
+    }
+
     fun deleteCustomPreset(name: String) {
         preferenceStore.deleteEqCustomPreset(name)
         if (_uiState.value.presetName.equals(normalizeEqPresetName(name), ignoreCase = true)) {
@@ -179,16 +185,15 @@ internal class EqualizerViewModel(
     ) {
         val current = _uiState.value
         val next = transform(current)
-        if (next.toEqSettings() == current.toEqSettings()) return
-        publish(next.copy(presetName = null, isDirty = true))
+        if (next == current) return
+        val settings = next.toEqSettings()
+        if (settings == current.toEqSettings()) return
+        publish(next.copy(presetName = null, isDirty = true), settings)
     }
 
-    private fun publish(state: EqualizerUiState) {
-        val settings = state.toEqSettings()
-        _uiState.value = state.copy(
-            enabled = EqValuePolicy.hasSignalAlteringEffects(settings),
-            isBitPerfectBlocked = EqValuePolicy.hasSignalAlteringEffects(settings),
-        )
+    private fun publish(state: EqualizerUiState, settings: EqSettings = state.toEqSettings()) {
+        val active = EqValuePolicy.hasSignalAlteringEffects(settings)
+        _uiState.value = state.copy(enabled = active, isBitPerfectBlocked = active)
         pendingSettings.tryEmit(settings)
     }
 

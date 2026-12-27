@@ -81,7 +81,7 @@ internal object ChineseSimplifiedTranslations {
         noRecentAdditionsMessage = "将专辑添加到设备的 Music 文件夹后，最新内容会自动显示在这里",
         recentlyPlayedSongsTitle = "最近播放",
         recentlyPlayedSongsEmpty = "播放一首歌，开始记录收听历史",
-        favoriteAlbumsTitle = "你喜爱的专辑",
+        favoriteAlbumsTitle = "喜爱的专辑",
         favoriteAlbumsSubtitle = "你会经常回听的音乐",
         noFavoriteAlbumsTitle = "还没有打开过任何专辑",
         noFavoriteAlbumsMessage = "打开专辑后，就能在这里看到专辑封面",

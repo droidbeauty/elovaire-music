@@ -163,21 +163,22 @@ internal object MediaIdentityResolver {
     fun portableIdentityRevision(songs: List<Song>): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val appender = PortableIdentityDigestAppender(digest)
-        songs.asSequence()
-            .sortedWith(compareBy<Song>(Song::id, MediaIdentityResolver::stableKey))
-            .forEach { song ->
-                appender.appendLong(song.id)
-                appender.appendInt(TRACK_MATCH_IDENTITY_VERSION)
-                appender.appendNullableLong(null)
-                appender.appendNullableLong(song.durationMs.takeIf { it > 0L })
-                appender.appendString(song.title.matchIdentityText())
-                appender.appendString(song.artist.matchIdentityText())
-                appender.appendString(song.album.matchIdentityText())
-                appender.appendString(song.albumArtist?.matchIdentityText().orEmpty())
-                appender.appendString(song.fileName.matchIdentityText().takeIf(String::isNotBlank).orEmpty())
-                appender.appendNullableInt(song.trackNumber.takeIf { it > 0 })
-                appender.appendNullableInt(song.discNumber.takeIf { it > 0 })
-            }
+        songs.sortedWith { left, right ->
+            val order = left.id.compareTo(right.id)
+            if (order != 0) order else stableKey(left).compareTo(stableKey(right))
+        }.forEach { song ->
+            appender.appendLong(song.id)
+            appender.appendInt(TRACK_MATCH_IDENTITY_VERSION)
+            appender.appendNullableLong(null)
+            appender.appendNullableLong(song.durationMs.takeIf { it > 0L })
+            appender.appendString(song.title.matchIdentityText())
+            appender.appendString(song.artist.matchIdentityText())
+            appender.appendString(song.album.matchIdentityText())
+            appender.appendString(song.albumArtist?.matchIdentityText().orEmpty())
+            appender.appendString(song.fileName.matchIdentityText().takeIf(String::isNotBlank).orEmpty())
+            appender.appendNullableInt(song.trackNumber.takeIf { it > 0 })
+            appender.appendNullableInt(song.discNumber.takeIf { it > 0 })
+        }
         appender.finish()
         return digest.digest().let { bytes ->
             buildString(bytes.size * 2) {
@@ -330,22 +331,23 @@ internal object MediaIdentityResolver {
 }
 
 internal class PreparedTrackMatcher(songs: List<Song>, private val checkCancellation: () -> Unit = {}) {
-    private val candidatesByTitle = HashMap<String, MutableList<PreparedTrackCandidate>>()
-    private val uniqueBySourceKey = HashMap<String, PreparedTrackCandidate>(songs.size)
+    private val candidatesByTitle = HashMap<String, MutableList<Lazy<PreparedTrackCandidate>>>()
+    private val uniqueBySourceKey = HashMap<String, Song>(songs.size)
     private val ambiguousSourceKeys = HashSet<String>()
 
     init {
         songs.forEachIndexed { index, song ->
             if (index and 127 == 0) checkCancellation()
-            val candidate = PreparedTrackCandidate(song)
-            if (candidate.normalizedTitle.isNotBlank()) {
-                candidatesByTitle.getOrPut(candidate.normalizedTitle, ::ArrayList).add(candidate)
+            val title = song.title.matchIdentityText()
+            if (title.isNotBlank()) {
+                candidatesByTitle.getOrPut(title) { ArrayList(1) }.add(lazy { PreparedTrackCandidate(song) })
             }
-            if (candidate.sourceKey in ambiguousSourceKeys) return@forEachIndexed
-            val previous = uniqueBySourceKey.putIfAbsent(candidate.sourceKey, candidate)
+            val sourceKey = MediaIdentityResolver.stableKey(song)
+            if (sourceKey in ambiguousSourceKeys) return@forEachIndexed
+            val previous = uniqueBySourceKey.putIfAbsent(sourceKey, song)
             if (previous != null) {
-                uniqueBySourceKey.remove(candidate.sourceKey)
-                ambiguousSourceKeys += candidate.sourceKey
+                uniqueBySourceKey.remove(sourceKey)
+                ambiguousSourceKeys += sourceKey
             }
         }
     }
@@ -355,8 +357,8 @@ internal class PreparedTrackMatcher(songs: List<Song>, private val checkCancella
             return TrackMatchResolution(TrackMatchConfidence.NoMatch)
         }
         identity.sourceStableKey?.let { sourceKey ->
-            uniqueBySourceKey[sourceKey]?.let { candidate ->
-                return TrackMatchResolution(TrackMatchConfidence.Exact, candidate.song)
+            uniqueBySourceKey[sourceKey]?.let { song ->
+                return TrackMatchResolution(TrackMatchConfidence.Exact, song)
             }
             if (sourceKey in ambiguousSourceKeys) {
                 return TrackMatchResolution(TrackMatchConfidence.Ambiguous)
@@ -365,8 +367,9 @@ internal class PreparedTrackMatcher(songs: List<Song>, private val checkCancella
         var bestCandidate: PreparedTrackCandidate? = null
         var bestScore: Int? = null
         var tied = false
-        candidatesByTitle[identity.normalizedTitle]?.forEachIndexed { index, candidate ->
+        candidatesByTitle[identity.normalizedTitle]?.forEachIndexed { index, pending ->
             if (index and 127 == 0) checkCancellation()
+            val candidate = pending.value
             val score = candidate.score(identity) ?: return@forEachIndexed
             when {
                 bestScore == null || score > bestScore -> {
@@ -395,16 +398,12 @@ internal class PreparedTrackMatcher(songs: List<Song>, private val checkCancella
 }
 
 private class PreparedTrackCandidate(val song: Song) {
-    val sourceKey: String = MediaIdentityResolver.stableKey(song)
-    val normalizedTitle = song.title.matchIdentityText()
     private val normalizedArtist = song.artist.matchIdentityText()
     private val normalizedAlbum = song.album.matchIdentityText()
     private val normalizedAlbumArtist = song.albumArtist?.matchIdentityText()
     private val normalizedFileName = song.fileName.matchIdentityText()
 
     fun score(identity: TrackMatchIdentity): Int? {
-        if (identity.normalizedTitle.isBlank() || normalizedTitle != identity.normalizedTitle) return null
-
         var score = 5
         if (identity.normalizedArtist.isNotBlank() && normalizedArtist == identity.normalizedArtist) score += 4
         else if (identity.normalizedArtist.isNotBlank()) return null
@@ -561,8 +560,7 @@ private fun utf8Length(value: String): Int {
 
 private fun String.matchIdentityText(): String {
     val normalized = trim().lowercase(Locale.ROOT)
-    // Printable ASCII with single spaces is already canonical.
-    if (normalized.all { it in ' '..'~' } && "  " !in normalized) return normalized
+    if (normalized.all { it in ' '..'~' || it.isLetterOrDigit() } && "  " !in normalized) return normalized
     return normalized.replace(MATCH_IDENTITY_WHITESPACE, " ")
 }
 
@@ -612,6 +610,7 @@ private fun String?.opaqueIdentityPart(): String? {
 
 internal fun Uri.canonicalOpaqueIdentity(): String {
     val raw = toString().trim()
+    if (raw.startsWith("content://media/")) return raw
     val schemeEnd = raw.indexOf(':')
     if (schemeEnd <= 0) return raw
     val scheme = raw.substring(0, schemeEnd).lowercase(Locale.ROOT)

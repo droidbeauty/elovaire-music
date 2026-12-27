@@ -88,7 +88,7 @@ internal object LithuanianTranslations {
         noRecentAdditionsMessage = "Pridėkite albumų į įrenginio Music aplanką, ir naujausi čia pasirodys automatiškai",
         recentlyPlayedSongsTitle = "Neseniai grota",
         recentlyPlayedSongsEmpty = "Paleiskite dainą, kad pradėtumėte kaupti klausymosi istoriją",
-        favoriteAlbumsTitle = "Jūsų mėgstami albumai",
+        favoriteAlbumsTitle = "Mėgstami albumai",
         favoriteAlbumsSubtitle = "Muzika, prie kurios dažnai grįžtate",
         noFavoriteAlbumsTitle = "Dar neatidarytas nė vienas albumas",
         noFavoriteAlbumsMessage = "Atidarykite albumą, kad čia matytumėte jo viršelį",

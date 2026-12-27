@@ -4,12 +4,30 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioMixerAttributes
 import androidx.test.filters.SdkSuppress
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
 @SdkSuppress(minSdkVersion = 34)
 class UsbMixerSelectionInstrumentedTest {
+    @Test
+    fun onlyFixedRateStereoPcm16CanSkipTheMixerOverride() {
+        val key = DirectPlaybackEvaluationKey(
+            routeDeviceId = 7, routeType = AudioDeviceInfo.TYPE_USB_HEADSET, routeFingerprintHash = 1,
+            sampleRate = 48_000, channelMask = AudioFormat.CHANNEL_OUT_STEREO, channelCount = 2,
+            encoding = AudioFormat.ENCODING_PCM_16BIT, effectsActive = false,
+        )
+        val fixed = intArrayOf(48_000)
+        assertFalse(key.needsUsbMixerPreference(fixed))
+        assertTrue(key.needsUsbMixerPreference(intArrayOf()))
+        assertTrue(key.needsUsbMixerPreference(intArrayOf(44_100, 48_000)))
+        assertTrue(key.copy(encoding = AudioFormat.ENCODING_PCM_24BIT_PACKED).needsUsbMixerPreference(fixed))
+        assertTrue(key.copy(encoding = AudioFormat.ENCODING_PCM_FLOAT).needsUsbMixerPreference(fixed))
+        assertTrue(key.copy(channelMask = AudioFormat.CHANNEL_OUT_MONO, channelCount = 1).needsUsbMixerPreference(fixed))
+    }
+
     @Test
     fun onlyExactVolumePreservingMediaMixerIsEligible() {
         val key = DirectPlaybackEvaluationKey(

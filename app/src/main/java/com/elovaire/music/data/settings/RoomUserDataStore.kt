@@ -77,6 +77,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -100,6 +101,8 @@ internal class RoomUserDataStore(
         PreferenceStorage(context.applicationContext).preferences
     }
     private val legacyAudiobookProgress = AudiobookProgressStore(context.applicationContext)
+    private val audiobookRevision = MutableStateFlow(0L)
+    override val progressRevision = audiobookRevision.asStateFlow()
     private val audiobookProgressByBookKey = ConcurrentHashMap<String, AudiobookProgress>()
     private val audiobookStorageKeyCache = AtomicReference<Pair<String, String>?>(null)
     private val released = AtomicBoolean(false)
@@ -164,6 +167,10 @@ internal class RoomUserDataStore(
     override val lastPlayedCollectionId get() = playbackHistoryStore.lastPlayedCollectionId
     override val searchHistory get() = searchHistoryStore.searchHistory
 
+    override suspend fun awaitProgressLoaded() {
+        userDataReadiness.first { it != UserDataReadiness.Initializing }
+    }
+
     override fun load(bookKey: String): AudiobookProgress? {
         if (bookKey.isBlank() || audiobookProgressByBookKey.isEmpty()) return null
         return audiobookProgressByBookKey[storageKeyForBook(bookKey)]
@@ -183,7 +190,9 @@ internal class RoomUserDataStore(
             name = "audiobook-progress:$storageKey",
             advancesUserDataRevision = false,
             onCommitted = {
-                audiobookProgressByBookKey[storageKey] = normalized
+                if (audiobookProgressByBookKey.put(storageKey, normalized) != normalized) {
+                    audiobookRevision.value++
+                }
             },
         ) {
             if (dao.audiobookProgress(storageKey) == entity) {
@@ -211,7 +220,10 @@ internal class RoomUserDataStore(
                 advancesUserDataRevision = false,
                 onCommitted = {
                     audiobookProgressByBookKey.remove(oldKey)
-                    remappedProgress.get()?.let { audiobookProgressByBookKey[newKey] = it }
+                    remappedProgress.get()?.let {
+                        audiobookProgressByBookKey[newKey] = it
+                        audiobookRevision.value++
+                    }
                 },
             ) {
                 val oldRow = dao.audiobookProgress(oldKey)
@@ -511,12 +523,15 @@ internal class RoomUserDataStore(
                     })
                     favoriteStore.relocate(replacementsBySongId)
                     playbackHistoryStore.relocateSongIds(replacementsBySongId)
+                    var progressChanged = false
                     audiobookProgressByBookKey.forEach { (bookKey, progress) ->
                         val replacementSongId = replacementsBySongId[progress.songId]
                         if (replacementSongId != null && replacementSongId != progress.songId) {
                             audiobookProgressByBookKey[bookKey] = progress.copy(songId = replacementSongId)
+                            progressChanged = true
                         }
                     }
+                    if (progressChanged) audiobookRevision.value++
                 }
             },
         ) {
@@ -551,21 +566,7 @@ internal class RoomUserDataStore(
         val current = currentSnapshot()
         val imported = portable.mergeInto(current, songs).snapshot
         if (imported == current) return@enqueueMutation PlaylistMutationResult.Success(changed = false)
-        dao.restoreUserData(
-            playlists = imported.playlists.map(Playlist::toEntity),
-            playlistEntries = imported.playlists.flatMap(Playlist::toEntryEntities),
-            smartPlaylists = imported.smartPlaylists.map(SmartPlaylist::toEntity),
-            favorites = imported.favoriteSongIds.mapIndexed { index, id -> FavoriteSongEntity(id, index) },
-            songCounts = imported.songPlayCounts.map { (id, count) -> SongPlayCountEntity(id, count) },
-            albumCounts = imported.albumPlayCounts.map { (id, count) -> AlbumPlayCountEntity(id, count) },
-            recentPlayback = imported.recentSongIds.toRecentEntities(RECENT_KIND_SONG) +
-                imported.recentAlbumIds.toRecentEntities(RECENT_KIND_ALBUM),
-            searchHistory = imported.searchHistory.mapIndexed { index, entry -> entry.toEntity(index) },
-            collectionState = PlaybackCollectionStateEntity(
-                kind = imported.lastPlayedCollectionKind?.name,
-                collectionId = imported.lastPlayedCollectionId,
-            ),
-        )
+        restoreSnapshot(imported)
         publishSnapshot(imported)
         PlaylistMutationResult.Success(changed = true)
     }
@@ -641,20 +642,17 @@ internal class RoomUserDataStore(
             migrationRequired = !dao.migrationComplete(MIGRATION_ID)
             legacy = if (migrationRequired) readLegacyUserData(preferences) else UserDataSnapshot()
             if (migrationRequired) {
+                val rows = SnapshotRows(legacy)
                 dao.migrateLegacy(
-                    playlists = legacy.playlists.map(Playlist::toEntity),
-                    entries = legacy.playlists.flatMap(Playlist::toEntryEntities),
-                    smartPlaylists = legacy.smartPlaylists.map(SmartPlaylist::toEntity),
-                    favorites = legacy.favoriteSongIds.mapIndexed { index, id -> FavoriteSongEntity(id, index) },
-                    songCounts = legacy.songPlayCounts.map { (id, count) -> SongPlayCountEntity(id, count) },
-                    albumCounts = legacy.albumPlayCounts.map { (id, count) -> AlbumPlayCountEntity(id, count) },
-                    recents = legacy.recentSongIds.toRecentEntities(RECENT_KIND_SONG) +
-                        legacy.recentAlbumIds.toRecentEntities(RECENT_KIND_ALBUM),
-                    searchHistory = legacy.searchHistory.mapIndexed { index, entry -> entry.toEntity(index) },
-                    collectionState = PlaybackCollectionStateEntity(
-                        kind = legacy.lastPlayedCollectionKind?.name,
-                        collectionId = legacy.lastPlayedCollectionId,
-                    ),
+                    playlists = rows.playlists,
+                    entries = rows.playlistEntries,
+                    smartPlaylists = rows.smartPlaylists,
+                    favorites = rows.favorites,
+                    songCounts = rows.songCounts,
+                    albumCounts = rows.albumCounts,
+                    recents = rows.recentPlayback,
+                    searchHistory = rows.searchHistory,
+                    collectionState = rows.collectionState,
                     migration = UserDataMigrationEntity(MIGRATION_ID, clock.wallTimeMs()),
                 )
             }
@@ -688,26 +686,44 @@ internal class RoomUserDataStore(
         audiobookProgressByBookKey.putAll(
             dao.audiobookProgressRows().associate { row -> row.bookKey to row.toDomain() },
         )
+        if (audiobookProgressByBookKey.isNotEmpty()) audiobookRevision.value++
+    }
+
+    private class SnapshotRows(snapshot: UserDataSnapshot) {
+        val playlists = snapshot.playlists.map(Playlist::toEntity)
+        val playlistEntries = snapshot.playlists.flatMap(Playlist::toEntryEntities)
+        val smartPlaylists = snapshot.smartPlaylists.map(SmartPlaylist::toEntity)
+        val favorites = snapshot.favoriteSongIds.mapIndexed { index, id -> FavoriteSongEntity(id, index) }
+        val songCounts = snapshot.songPlayCounts.map { (id, count) -> SongPlayCountEntity(id, count) }
+        val albumCounts = snapshot.albumPlayCounts.map { (id, count) -> AlbumPlayCountEntity(id, count) }
+        val recentPlayback = snapshot.recentSongIds.toRecentEntities(RECENT_KIND_SONG) +
+            snapshot.recentAlbumIds.toRecentEntities(RECENT_KIND_ALBUM)
+        val searchHistory = snapshot.searchHistory.mapIndexed { index, entry -> entry.toEntity(index) }
+        val collectionState = PlaybackCollectionStateEntity(
+            kind = snapshot.lastPlayedCollectionKind?.name,
+            collectionId = snapshot.lastPlayedCollectionId,
+        )
+    }
+
+    private suspend fun restoreSnapshot(snapshot: UserDataSnapshot) {
+        val rows = SnapshotRows(snapshot)
+        dao.restoreUserData(
+            playlists = rows.playlists,
+            playlistEntries = rows.playlistEntries,
+            smartPlaylists = rows.smartPlaylists,
+            favorites = rows.favorites,
+            songCounts = rows.songCounts,
+            albumCounts = rows.albumCounts,
+            recentPlayback = rows.recentPlayback,
+            searchHistory = rows.searchHistory,
+            collectionState = rows.collectionState,
+        )
     }
 
     private suspend fun restoreFromRecoverySnapshot(): Boolean {
         val recovery = recoverySnapshot?.read() ?: return false
         return try {
-            dao.restoreUserData(
-                playlists = recovery.playlists.map(Playlist::toEntity),
-                playlistEntries = recovery.playlists.flatMap(Playlist::toEntryEntities),
-                smartPlaylists = recovery.smartPlaylists.map(SmartPlaylist::toEntity),
-                favorites = recovery.favoriteSongIds.mapIndexed { index, id -> FavoriteSongEntity(id, index) },
-                songCounts = recovery.songPlayCounts.map { (id, count) -> SongPlayCountEntity(id, count) },
-                albumCounts = recovery.albumPlayCounts.map { (id, count) -> AlbumPlayCountEntity(id, count) },
-                recentPlayback = recovery.recentSongIds.toRecentEntities(RECENT_KIND_SONG) +
-                    recovery.recentAlbumIds.toRecentEntities(RECENT_KIND_ALBUM),
-                searchHistory = recovery.searchHistory.mapIndexed { index, entry -> entry.toEntity(index) },
-                collectionState = PlaybackCollectionStateEntity(
-                    kind = recovery.lastPlayedCollectionKind?.name,
-                    collectionId = recovery.lastPlayedCollectionId,
-                ),
-            )
+            restoreSnapshot(recovery)
             repairDeterministicUserDataIfNeeded()
             val restored = loadSnapshot()
             establishUserDataRevision(UserDataSnapshot(), restored)

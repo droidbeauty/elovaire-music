@@ -21,6 +21,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.activity.compose.BackHandler
+import elovaire.music.droidbeauty.app.BuildConfig
+import elovaire.music.droidbeauty.app.data.changelog.ChangelogRepository
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -41,6 +49,67 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FoldSafePopupTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun changelogBackKeepsParentAndReleaseUntilExitCompletes() {
+        val releases = ChangelogRepository(rule.activity.applicationContext).loadReleases()
+        val change = (releases.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases.first()).changes.first()
+        val visible = mutableStateOf(true)
+        var parentBacks = 0
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                    BackHandler { parentBacks++ }
+                    ChangelogSheet(visible.value, onDismiss = { visible.value = false })
+                }
+            }
+        }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(change).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(change).assertIsDisplayed()
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(80)
+        assertEquals(false, visible.value)
+        assertEquals(0, parentBacks)
+        rule.onNodeWithText(change).assertExists()
+        rule.onNodeWithText("No changelog entries yet").assertDoesNotExist()
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithTag("changelog_popup_card", useUnmergedTree = true).assertDoesNotExist()
+        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.runOnIdle { assertEquals(1, parentBacks) }
+    }
+
+    @Test
+    fun sourceChooserCoversTheHeaderAndRestoresItAfterBackdropTap() {
+        val controller = SharedTopBarController()
+        var backs = 0
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
+                CompositionLocalProvider(
+                    LocalAppLanguage provides AppLanguage.English,
+                    LocalUseSharedTopBarBackdrop provides true,
+                    LocalSharedTopBarController provides controller,
+                ) {
+                    LibraryFoldersScreen(
+                        appLanguage = AppLanguage.English, folders = emptyList(), networkSources = emptyList(),
+                        networkProbeResults = emptyMap(), songs = emptyList(), bottomPadding = 0.dp,
+                        onBack = { backs++ }, onAddFolder = {}, onAddNetworkSource = { _, _ -> },
+                        onRemoveFolder = {}, onRemoveNetworkSource = {}, onRefresh = {},
+                    )
+                }
+            }
+        }
+        val back = rule.onNodeWithContentDescription("Back")
+        val position = back.fetchSemanticsNode().boundsInRoot.center
+        rule.onNodeWithText("Add source").performClick()
+        rule.onNodeWithText("Network source").assertIsDisplayed()
+        back.assertDoesNotExist()
+        rule.onRoot().performTouchInput { click(position) }
+        rule.onNodeWithText("Network source").assertDoesNotExist()
+        rule.runOnIdle { assertEquals(0, backs) }
+        back.performClick()
+        rule.runOnIdle { assertEquals(1, backs) }
+    }
 
     @Test
     fun changelogAndArtistCardsFollowBookAndTabletopRegions() {
@@ -74,7 +143,7 @@ class FoldSafePopupTest {
                     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                         Box(Modifier.width(840.dp).height(800.dp)) {
                             if (artist.value) ArtistDiscographyPopup("Artist", reader, true, onDismiss = { dismissCount++ })
-                            else ChangelogBottomSheetOverlay(emptyList(), true, onDismiss = { dismissCount++ })
+                            else ChangelogSheet(true, onDismiss = { dismissCount++ })
                         }
                     }
                 }

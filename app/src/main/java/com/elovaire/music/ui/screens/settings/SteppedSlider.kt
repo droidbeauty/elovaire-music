@@ -107,10 +107,7 @@ internal fun SteppedSlider(
             animationSpec = if (isDragging) {
                 snap()
             } else {
-                motionSpecs.spring(
-                    dampingRatio = 1f,
-                    stiffness = 480f,
-                )
+                motionSpecs.mediaRelease()
             },
             label = "stepped_slider_knob_offset",
         )

@@ -84,7 +84,7 @@ internal object DanishTranslations {
         noRecentAdditionsMessage = "Tilføj album til enhedens Music-mappe, så vises de nyeste automatisk her",
         recentlyPlayedSongsTitle = "Nyligt afspillet",
         recentlyPlayedSongsEmpty = "Afspil en sang for at starte din lyttehistorik",
-        favoriteAlbumsTitle = "Dine favoritalbum",
+        favoriteAlbumsTitle = "Favoritalbum",
         favoriteAlbumsSubtitle = "Musik du ofte vender tilbage til",
         noFavoriteAlbumsTitle = "Ingen album er åbnet endnu",
         noFavoriteAlbumsMessage = "Åbn et album for at se omslaget her",

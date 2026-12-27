@@ -202,6 +202,14 @@ class FloatSinkBoundaryInstrumentedTest {
     }
 
     @Test
+    fun liveBypassPreservesNeutralPcmAndRestoresLowBitsAfterEq() {
+        val bypass = UpscalerAudioProcessor(UpscalerSettings())
+        verifyPcmOutput(true, C.ENCODING_PCM_16BIT, upscaler = bypass)
+        verifyPcmOutput(true, C.ENCODING_PCM_24BIT, liveEffect = EqSettings(preampDb = -6f),
+            upscaler = UpscalerAudioProcessor(UpscalerSettings()))
+    }
+
+    @Test
     fun unsupportedUpsamplingDoesNotTruncateTheOriginal() {
         val upscaler = UpscalerAudioProcessor(UpscalerSettings(enabled = true, multiplier = 2)) { _, _ -> false }
         verifyPcmOutput(production = true, upscaler = upscaler)
@@ -455,7 +463,7 @@ class FloatSinkBoundaryInstrumentedTest {
         if (!production) return builder.build()
         val processors = effects.audioProcessors()
         return ElovaireRenderersFactory(context, if (upscaler == null) processors else processors + upscaler,
-            processingRequired = { upscaler != null || effects.hasSignalAlteringEffects() })
+            processingRequired = { upscaler?.enabled == true || effects.hasSignalAlteringEffects() })
             .createSink(builder, enableFloatOutput, false)
     }
 }

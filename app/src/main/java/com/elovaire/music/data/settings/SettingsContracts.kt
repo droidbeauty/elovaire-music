@@ -83,6 +83,7 @@ internal interface EqualizerSettingsStore {
     val eqCustomPresets: StateFlow<List<EqCustomPreset>>
     fun setEqSettings(settings: EqSettings)
     fun saveEqCustomPreset(name: String, settings: EqSettings)
+    fun renameEqCustomPreset(name: String, newName: String)
     fun deleteEqCustomPreset(name: String)
 }
 

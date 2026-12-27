@@ -80,7 +80,7 @@ internal object CroatianTranslations {
         noRecentAdditionsMessage = "Dodajte albume u mapu Music na uređaju i najnoviji će se ovdje automatski pojaviti",
         recentlyPlayedSongsTitle = "Nedavno reproducirano",
         recentlyPlayedSongsEmpty = "Pustite pjesmu i pojavit će se u povijesti slušanja",
-        favoriteAlbumsTitle = "Vaši omiljeni albumi",
+        favoriteAlbumsTitle = "Omiljeni albumi",
         favoriteAlbumsSubtitle = "Glazba kojoj se često vraćate",
         noFavoriteAlbumsTitle = "Još nijedan album nije otvoren",
         noFavoriteAlbumsMessage = "Otvorite album da biste ovdje vidjeli njegovu naslovnicu",

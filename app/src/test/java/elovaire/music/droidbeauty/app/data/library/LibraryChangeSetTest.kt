@@ -96,6 +96,18 @@ class LibraryChangeSetTest {
         assertTrue(changes.updated.isEmpty())
     }
 
+    @Test
+    fun duplicateKeysUseLastValueAndReorderingStillSignalsAChangedList() {
+        val first = song()
+        val second = first.copy(id = 2L, uri = TestUri("content://media/external/audio/media/2"))
+        val edited = first.copy(title = "Edited")
+        val changes = LibraryChangeSetCalculator.between(listOf(first, edited, second), listOf(first, second))
+        assertEquals(listOf(LibrarySongUpdate(edited, first)), changes.updated)
+        assertTrue(changes.removed.isEmpty())
+        val reordered = LibraryChangeSetCalculator.diffIfChanged(listOf(first, second), listOf(second, first))
+        assertTrue(reordered?.isEmpty == true)
+    }
+
     private fun song(
         title: String = "Track",
         uri: String = "content://media/external/audio/media/1",

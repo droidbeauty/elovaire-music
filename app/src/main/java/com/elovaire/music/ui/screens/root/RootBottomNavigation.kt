@@ -1,14 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -59,64 +52,48 @@ internal fun BottomNavigationBar(
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val iconColor = if (darkTheme) Color.White else InkText
-    val navigationInset = navigationBarInsetDp()
     val language = LocalAppLanguage.current
     val copy = remember(language) { commonUiCopy(language) }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(ElovaireSpacing.bottomNavigationBodyHeight + navigationInset),
+            .height(bottomNavigationOccupiedHeight()),
     ) {
-        val measurer = rememberTextMeasurer()
-        val labelStyle = MaterialTheme.typography.labelMedium
-        val available = with(LocalDensity.current) { (maxWidth - 16.dp).toPx() / destinations.size.coerceAtLeast(1) - 8.dp.toPx() }
-        val labelsFit = LocalDensity.current.fontScale <= 1.25f && remember(measurer, labelStyle, copy, available) {
-            listOf(copy.home, copy.library, copy.playlists, copy.search).all {
-                measurer.measure(it, style = labelStyle, maxLines = 1).size.width <= available
-            }
-        }
-        Box(
+        BottomNavigationHazeBackground(
+            darkTheme = darkTheme,
+            modifier = Modifier
+                .matchParentSize()
+                .consumePointersWithoutSemantics(),
+        )
+
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(),
+                .height(ElovaireSpacing.bottomNavigationBodyHeight)
+                .padding(horizontal = 16.dp)
+                .selectableGroup()
+                .align(Alignment.TopCenter),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BottomNavigationHazeBackground(
-                darkTheme = darkTheme,
-                modifier = Modifier
-                    .matchParentSize()
-                    .consumePointersWithoutSemantics(),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(ElovaireSpacing.bottomNavigationBodyHeight)
-                    .padding(horizontal = 8.dp)
-                    .selectableGroup()
-                    .align(Alignment.TopCenter),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                destinations.forEach { destination ->
-                    BottomNavigationItemButton(
-                        modifier = Modifier.weight(1f),
-                        showLabel = labelsFit,
-                        iconResId = destination.iconResId,
-                        contentDescription = when (destination.route) {
-                            HOME_ROUTE -> copy.home
-                            ALBUMS_ROUTE -> copy.library
-                            PLAYLISTS_ROUTE -> copy.playlists
-                            SEARCH_ROUTE -> copy.search
-                            else -> destination.contentDescription
-                        },
-                        baseTint = iconColor,
-                        suppressEnterAnimation = suppressEnterAnimation,
-                        selected = currentRoute == destination.route,
-                        testTag = "bottom_nav_${destination.route}",
-                        onClickAction = { onNavigate(destination.route) },
-                    )
-                }
+            destinations.forEach { destination ->
+                BottomNavigationItemButton(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    inBottomBar = true,
+                    iconResId = destination.iconResId,
+                    contentDescription = when (destination.route) {
+                        HOME_ROUTE -> copy.home
+                        ALBUMS_ROUTE -> copy.library
+                        PLAYLISTS_ROUTE -> copy.playlists
+                        SEARCH_ROUTE -> copy.search
+                        else -> destination.contentDescription
+                    },
+                    baseTint = iconColor,
+                    suppressEnterAnimation = suppressEnterAnimation,
+                    selected = currentRoute == destination.route,
+                    testTag = "bottom_nav_${destination.route}",
+                    onClickAction = { onNavigate(destination.route) },
+                )
             }
         }
     }
@@ -147,7 +124,7 @@ internal fun BottomNavigationItemButton(
     testTag: String,
     onClickAction: () -> Unit,
     modifier: Modifier = Modifier,
-    showLabel: Boolean = false,
+    inBottomBar: Boolean = false,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val interactionSource = rememberElovaireInteractionSource()
@@ -156,7 +133,7 @@ internal fun BottomNavigationItemButton(
         animationSpec = if (suppressEnterAnimation) {
             motionSpecs.tween(durationMillis = 0)
         } else {
-            motionSpecs.refinedEnter(MotionDuration.Standard)
+            motionSpecs.refinedEnter(MotionDuration.TabSelection)
         },
         label = "BottomNavItemSelectionProgress",
     )
@@ -179,40 +156,27 @@ internal fun BottomNavigationItemButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        Icon(
+            painter = painterResource(id = iconResId),
+            contentDescription = null,
+            tint = baseTint,
             modifier = Modifier
+                .size(if (inBottomBar) 26.dp else 22.dp)
                 .graphicsLayer {
+                    val progress = selectionProgress.value
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                    alpha = 0.68f + 0.32f * selectionProgress.value
+                    alpha = 0.68f + 0.32f * progress
+                    if (!inBottomBar) {
+                        scaleX = 0.92f + 0.08f * progress
+                        scaleY = scaleX
+                        translationY = -progress * 1.5.dp.toPx()
+                    }
                 }
                 .clearAndSetSemantics {
                     this.contentDescription = contentDescription
                     this.testTag = testTag
                     testTagsAsResourceId = true
                 },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Icon(
-                painter = painterResource(id = iconResId),
-                contentDescription = null,
-                tint = baseTint,
-                modifier = Modifier.size(22.dp).graphicsLayer {
-                    val progress = selectionProgress.value
-                    scaleX = 0.92f + 0.08f * progress
-                    scaleY = scaleX
-                    translationY = -progress * 1.5.dp.toPx()
-                },
-            )
-            if (showLabel) {
-                Text(
-                    text = contentDescription,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = baseTint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        )
     }
 }

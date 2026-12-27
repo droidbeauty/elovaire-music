@@ -7,12 +7,15 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
+import elovaire.music.droidbeauty.app.data.library.AudiobookCatalog
+import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import elovaire.music.droidbeauty.app.data.library.LibraryContentState
 import elovaire.music.droidbeauty.app.data.library.LibraryReader
 import elovaire.music.droidbeauty.app.data.library.LibraryScanState
@@ -40,6 +43,8 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackSessionStore
 import elovaire.music.droidbeauty.app.data.playback.snapshotRequired
 import elovaire.music.droidbeauty.app.data.settings.PlaybackHistoryStore
 import elovaire.music.droidbeauty.app.data.settings.PlaybackIntegrationSettings
+import elovaire.music.droidbeauty.app.data.settings.RoomUserDataStore
+import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
@@ -74,6 +79,75 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @UnstableApi
 class PlaybackPartialLibraryPersistenceInstrumentedTest {
+    @Test
+    fun newerPausedBookCheckpointSurvivesReopening() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<ElovaireApp>()
+        assertEquals(IntegrityDecision.Allowed, context.integrityCoordinator.ensureEvaluated())
+        val phase = InstrumentationRegistry.getArguments().getString("bookCheckpointPhase")
+        require(phase == null || phase == "write" || phase == "read")
+        val prefix = "book-checkpoint-test-"
+        val dbName = "${prefix}progress.db"
+        val wave = File(context.filesDir, "${prefix}audio.wav")
+        val names = ConcurrentHashMap.newKeySet<String>()
+        val isolated = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences((prefix + name).also(names::add), mode)
+        }
+        val song = fixtureSongs(wave, 1).single().copy(mediaKind = AudioMediaKind.Audiobook)
+        val songs = listOf(song)
+        val key = AudiobookCatalog.build(songs).single().stableKey
+        suspend fun reopen(write: Boolean) {
+            val database = Room.databaseBuilder(context, ElovaireDatabase::class.java, dbName).build()
+            val progress = RoomUserDataStore(isolated, database.userDataDao(), database = database)
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            try {
+                val session = requireNotNull(PlaybackSessionStore(isolated).load())
+                withContext(Dispatchers.Main) {
+                    val manager = PlaybackManager(context, scope, audiobookProgressRepository = progress)
+                    try {
+                        assertTrue(manager.restoreSessionFromLibrary(songs, 0, session))
+                        assertRestored(manager, listOf(song.id), 0, if (write) 1_000L else 7_000L)
+                        assertFalse(manager.state.value.shuffleEnabled)
+                        assertEquals(42L, manager.state.value.sourcePlaylistId)
+                        if (write) {
+                            val before = manager.audiobookProgressRevision.value
+                            manager.seekTo(7_000L)
+                            withTimeout(10_000L) {
+                                manager.audiobookProgressRevision.first { it > before && progress.load(key)?.positionMs == 7_000L }
+                            }
+                        }
+                    } finally {
+                        manager.release()
+                    }
+                }
+            } finally {
+                scope.cancel()
+                progress.release().await()
+                database.close()
+            }
+        }
+        try {
+            if (phase != "read") {
+                context.deleteDatabase(dbName)
+                wave.writeBytes(silentWave())
+                PlaybackSessionStore(isolated).save(fixtureSession().copy(
+                    queueSongIds = listOf(song.id), currentSongId = song.id, currentIndex = 0,
+                    shuffleEnabled = true, sourcePlaylistId = 42L,
+                ))
+                reopen(write = true)
+            }
+            if (phase != "write") reopen(write = false)
+        } finally {
+            if (phase != "write") {
+                names.forEach { context.deleteSharedPreferences(it) }
+                context.deleteDatabase(dbName)
+                wave.delete()
+            }
+        }
+        Unit
+    }
+
     @Test
     fun pausedSeeksPersistTheLatestPositionBeforeShutdown() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<ElovaireApp>()

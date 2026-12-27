@@ -84,7 +84,7 @@ internal object PortugueseTranslations {
         noRecentAdditionsMessage = "Adicione álbuns à pasta Music do dispositivo e os mais recentes aparecerão aqui automaticamente",
         recentlyPlayedSongsTitle = "Reproduzidas recentemente",
         recentlyPlayedSongsEmpty = "Reproduza uma música para iniciar o histórico de reprodução",
-        favoriteAlbumsTitle = "Os seus álbuns favoritos",
+        favoriteAlbumsTitle = "Álbuns favoritos",
         favoriteAlbumsSubtitle = "Música à qual volta com frequência",
         noFavoriteAlbumsTitle = "Ainda não foi aberto nenhum álbum",
         noFavoriteAlbumsMessage = "Abra um álbum para ver a capa aqui",

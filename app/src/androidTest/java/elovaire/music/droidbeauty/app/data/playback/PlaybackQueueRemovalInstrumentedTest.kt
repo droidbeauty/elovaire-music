@@ -77,25 +77,39 @@ class PlaybackQueueRemovalInstrumentedTest {
     }
 
     @Test
-    fun partialThenAuthoritativeRefreshPreservesPausedSecondOccurrence() = runBlocking {
+    fun partialThenAuthoritativeRefreshPreservesPausedSecondOccurrence() = checkPausedOccurrence(emptyList())
+
+    @Test
+    fun reusedIdCannotReplaceMissingSongAtQueueLimit() = checkPausedOccurrence((4L..9_999L).map(::song))
+
+    private fun checkPausedOccurrence(tail: List<Song>) = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val a = song(1L)
         val b = song(2L)
         val c = song(3L)
         val updated = a.copy(title = "Revised")
-        val queue = listOf(a, b, a, c)
+        val queue = listOf(a, b, a, c) + tail
+        val partial = listOf(updated, c) + tail
+        val unrelated = song(20_000L).copy(id = b.id, artist = "Another artist", album = "Another album")
+        val complete = if (tail.isEmpty()) partial else partial + unrelated
+        val items = queue.map { it.toPlaybackMediaItem() }
         withContext(Dispatchers.Main) {
             val player = ExoPlayer.Builder(instrumentation.targetContext).build()
             try {
-                player.setMediaItems(queue.map { it.toPlaybackMediaItem() }, 2, 375L)
+                player.setMediaItems(items, 2, 375L)
                 val runtime = QueueRuntime(player, PlaybackUiState())
                 val controller = PlaybackQueueController(runtime, PlaybackQueueMetadataRefresher())
                 controller.stageExternalQueue(queue, 2, "Fixture", 42L, 80L)
-                controller.refreshQueuedLibraryMetadataIfNeeded(listOf(updated, c))
-                assertEquals(listOf(updated, b, updated, c), runtime.state.queue)
+                val start = SystemClock.elapsedRealtimeNanos()
+                controller.refreshQueuedLibraryMetadataIfNeeded(partial)
+                val elapsed = SystemClock.elapsedRealtimeNanos() - start
+                Log.i("QueueReconciliationTest", "size=${queue.size} partialNs=$elapsed")
+                assertEquals(listOf(updated, b, updated, c) + tail, runtime.state.queue)
                 assertEquals(2, player.currentMediaItemIndex)
-                controller.refreshQueuedLibraryMetadataIfNeeded(listOf(updated, c), authoritative = true)
-                assertEquals(listOf(updated, updated, c), runtime.state.queue)
+                controller.refreshQueuedLibraryMetadataIfNeeded(complete, authoritative = true)
+                assertEquals(listOf(updated, updated, c) + tail, runtime.state.queue)
+                assertEquals(queue.size - 1, player.mediaItemCount)
+                assertEquals(a.uri, player.currentMediaItem?.localConfiguration?.uri)
                 assertEquals(1, runtime.state.currentIndex)
                 assertEquals(1, player.currentMediaItemIndex)
                 assertEquals(375L, player.currentPosition)

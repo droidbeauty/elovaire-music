@@ -246,8 +246,15 @@ private fun MacrobenchmarkScope.acceptFirstLaunchStoragePermissionIfVisible() {
 
 internal fun MacrobenchmarkScope.homeJourney() {
     waitForAppVisible()
-    uiDevice.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.7f)
-    uiDevice.findObject(By.scrollable(true))?.scroll(Direction.UP, 0.7f)
+    fun scrollHome(direction: Direction) {
+        val list = uiDevice.findObject(By.pkg(TARGET_PACKAGE).scrollable(true)) ?: return
+        // The list extends under the player dock. Starting there pulls the player open.
+        val height = list.visibleBounds.height()
+        list.setGestureMargins(0, height / 6, 0, height / 4)
+        list.scroll(direction, 0.7f)
+    }
+    scrollHome(Direction.DOWN)
+    scrollHome(Direction.UP)
 }
 
 internal fun MacrobenchmarkScope.topLevelNavigationJourney() {
@@ -258,26 +265,26 @@ internal fun MacrobenchmarkScope.topLevelNavigationJourney() {
     }
 }
 
+private fun MacrobenchmarkScope.setQuery(query: String, waitForSettledResults: Boolean) {
+    var lastStale: StaleObjectException? = null
+    repeat(4) {
+        try {
+            waitForSearchInput().click()
+            waitForSearchInput().text = query
+            if (waitForSettledResults) uiDevice.waitForIdle()
+            return
+        } catch (stale: StaleObjectException) {
+            lastStale = stale
+        }
+    }
+    throw lastStale ?: error("Search input did not accept query")
+}
+
 internal fun MacrobenchmarkScope.searchJourney() {
     returnToHome()
     requireClickTopLevel("Search")
     waitForAppVisible()
     ensureSearchInputVisible()
-    fun setQuery(query: String, waitForSettledResults: Boolean) {
-        var lastStale: StaleObjectException? = null
-        repeat(4) {
-            try {
-                waitForSearchInput().click()
-                waitForSearchInput().text = query
-                if (waitForSettledResults) uiDevice.waitForIdle()
-                return
-            } catch (stale: StaleObjectException) {
-                lastStale = stale
-            }
-        }
-        throw lastStale ?: error("Search input did not accept query")
-    }
-
     setQuery("a", waitForSettledResults = true)
     setQuery("ar", waitForSettledResults = true)
     setQuery("artist", waitForSettledResults = true)
@@ -328,9 +335,7 @@ internal fun MacrobenchmarkScope.playerJourney() {
     requireClickTopLevel("Search")
     waitForAppVisible()
     ensureSearchInputVisible()
-    val input = waitForSearchInput()
-    input.click()
-    input.text = "Playback Song"
+    setQuery("Playback Song", waitForSettledResults = false)
     uiDevice.wait(
         Until.findObject(By.pkg(TARGET_PACKAGE).text("Benchmark Playback Song")),
         30_000,

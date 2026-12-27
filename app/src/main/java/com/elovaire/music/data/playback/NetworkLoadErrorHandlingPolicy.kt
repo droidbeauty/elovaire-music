@@ -8,7 +8,7 @@ import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.data.library.network.NetworkRemoteIoException
 import elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind
 import elovaire.music.droidbeauty.app.data.library.network.WebDavHttpException
-import elovaire.music.droidbeauty.app.data.library.network.parseWebDavRetryAfterMillis
+import elovaire.music.droidbeauty.app.data.library.network.boundedWebDavRetryAfterMillis
 
 /** Leaves local-media policy unchanged and limits retry of typed network failures. */
 @UnstableApi
@@ -32,8 +32,7 @@ internal fun networkRetryDelay(failure: Throwable, errorCount: Int, defaultDelay
                 else -> return C.TIME_UNSET
             }
             if (current is WebDavHttpException && current.retryAfter != null) {
-                val delay = parseWebDavRetryAfterMillis(current.retryAfter, nowMs) ?: return C.TIME_UNSET
-                if (delay > 5_000L) return C.TIME_UNSET
+                val delay = boundedWebDavRetryAfterMillis(current.retryAfter, nowMs) ?: return C.TIME_UNSET
                 return maxOf(defaultDelay, delay)
             }
             return defaultDelay

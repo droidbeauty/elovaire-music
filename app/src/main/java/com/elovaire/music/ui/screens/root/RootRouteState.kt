@@ -1,12 +1,10 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.domain.model.Album
-import elovaire.music.droidbeauty.app.domain.model.Song
 
 internal data class RootRouteState(
     val appState: RootAppState,
     val libraryDerivedState: RootLibraryDerivedState,
-    val recentSongs: List<Song>,
     val albumCollectionLayoutMode: AlbumLayoutMode,
     val resetHomeScrollOnColdStart: Boolean,
     val playFirstLaunchHomeReveal: Boolean,
@@ -36,7 +34,6 @@ internal fun rootRouteStateOf(
     return RootRouteState(
         appState = appState,
         libraryDerivedState = derivedState,
-        recentSongs = recentSongsFor(appState.playback.recentSongIds, derivedState.songsById),
         albumCollectionLayoutMode = albumCollectionLayoutMode,
         resetHomeScrollOnColdStart = resetHomeScrollOnColdStart,
         playFirstLaunchHomeReveal = playFirstLaunchHomeReveal,

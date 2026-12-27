@@ -26,9 +26,8 @@ internal class LyricsCache(
     private val persistLock = Any()
     private val cacheEntries = LinkedHashMap<String, LyricsCacheEntry>(16, 0.75f, true)
     private var cacheLoaded = false
-    private var expiredEntriesPending = false
     private var cacheGeneration = 0L
-    private var persistedGeneration = -1L
+    private var persistedGeneration = 0L
     private class Encoded(val key: String, val entry: LyricsCacheEntry, val bytes: ByteArray)
     private var encoded = emptyMap<String, Encoded>()
 
@@ -62,7 +61,6 @@ internal class LyricsCache(
             if (removedExpired) {
                 // Expired entries are already invisible to callers. Defer the full-file
                 // rewrite until the next durable cache mutation or explicit prune.
-                expiredEntriesPending = true
                 cacheGeneration++
             }
             when {
@@ -89,7 +87,7 @@ internal class LyricsCache(
             }
             if (trimLocked()) changed = true
             if (changed) cacheGeneration++
-            changed || expiredEntriesPending
+            cacheGeneration != persistedGeneration
         }
         if (shouldPersist) persistSnapshot()
     }
@@ -102,7 +100,7 @@ internal class LyricsCache(
                 removed = cacheEntries.remove(key) != null || removed
             }
             if (removed) cacheGeneration++
-            removed || expiredEntriesPending
+            cacheGeneration != persistedGeneration
         }
         if (shouldPersist) persistSnapshot()
     }
@@ -191,10 +189,7 @@ internal class LyricsCache(
                 }.isSuccess
             }
             if (persisted) {
-                persistedGeneration = generation
-                synchronized(cacheLock) {
-                    if (cacheGeneration == generation) expiredEntriesPending = false
-                }
+                synchronized(cacheLock) { persistedGeneration = generation }
             }
         }
     }

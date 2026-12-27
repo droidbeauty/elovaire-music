@@ -14,6 +14,7 @@ object ElovaireRadii {
     val tile: Dp = 9.dp
     val button: Dp = 10.dp
     val artwork: Dp = 10.dp
+    val gridArtwork: Dp = 6.dp
     val artworkSmall: Dp = 5.dp
     val input: Dp = 12.dp
     val dialog: Dp = 22.dp

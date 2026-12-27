@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.test.uiautomator.UiDevice
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.core.OfflineCollectionActions
 import elovaire.music.droidbeauty.app.core.OfflineCollectionStatus
@@ -56,6 +58,11 @@ class OfflineCollectionControlInstrumentedTest {
         rule.onNodeWithText("Transferred: 0 / 1").assertIsDisplayed()
         rule.runOnIdle { actions.state.value = OfflineCollectionStatus(1, 0, 0, 1) }
         rule.onNodeWithText("Retry").performClick()
+        rule.onNodeWithText("Remove").performClick()
+        rule.onNodeWithText("Remove offline download?").assertIsDisplayed()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        rule.onNodeWithText("Transferred: 0 / 1").assertIsDisplayed()
+        rule.runOnIdle { assertEquals(listOf("download", "retry"), actions.calls) }
         rule.onNodeWithText("Remove").performClick()
         rule.onNodeWithText("Remove offline download?").assertIsDisplayed()
         rule.onNodeWithText("Remove").performClick()

@@ -332,8 +332,7 @@ internal fun libraryContentRevision(
         digest.appendRevisionValue(volume.version)
         digest.appendRevisionValue(volume.generation)
     }
-    val record = StringBuilder()
-    songs.forEach { song -> digest.appendLibrarySongRevision(song, record) }
+    digest.appendSongRecords(songs) { it }
 
     return digest.digest().toHexString()
 }
@@ -362,10 +361,9 @@ private fun LibrarySnapshot.saveKey(
 
 internal fun librarySongsContentRevision(songs: List<Song>): String {
     val digest = MessageDigest.getInstance("SHA-256")
-    val record = StringBuilder()
-    songs.map { song -> song to MediaIdentityResolver.stableKey(song) }
-        .sortedBy { it.second }
-        .forEach { (song, _) -> digest.appendLibrarySongRevision(song, record) }
+    val keyed = songs.mapTo(ArrayList(songs.size)) { it to MediaIdentityResolver.stableKey(it) }
+    keyed.sortBy { it.second }
+    digest.appendSongRecords(keyed) { it.first }
     return digest.digest().toHexString()
 }
 
@@ -381,7 +379,8 @@ internal fun libraryPatchedContentRevision(
         .sortedBy { MediaIdentityResolver.stableKey(it.after) }
         .forEach { patch ->
             digest.appendRevisionValue(MediaIdentityResolver.stableKey(patch.before))
-            digest.appendLibrarySongRevision(patch.after, record)
+            record.appendSongRecord(patch.after)
+            digest.updateRecords(record)
         }
     return digest.digest().toHexString()
 }
@@ -389,40 +388,51 @@ internal fun libraryPatchedContentRevision(
 private const val FIELD_SEPARATOR = '\u0000'
 private const val NULL_MARKER = '\u0001'
 
-private fun MessageDigest.appendLibrarySongRevision(song: Song, record: StringBuilder) {
-    // Preserve the field framing while crossing into the digest provider only once per song.
-    with(record) {
-        clear()
-        append(song.id).append(FIELD_SEPARATOR)
-        append(song.title).append(FIELD_SEPARATOR)
-        append(song.isExplicit).append(FIELD_SEPARATOR)
-        append(song.artist).append(FIELD_SEPARATOR)
-        append(song.albumArtist.orEmpty()).append(FIELD_SEPARATOR)
-        append(song.album).append(FIELD_SEPARATOR)
-        append(song.description.orEmpty()).append(FIELD_SEPARATOR)
-        append(song.releaseYear ?: 0).append(FIELD_SEPARATOR)
-        append(song.genre).append(FIELD_SEPARATOR)
-        append(song.audioFormat).append(FIELD_SEPARATOR)
-        append(song.audioQuality.orEmpty()).append(FIELD_SEPARATOR)
-        append(song.fileName).append(FIELD_SEPARATOR)
-        append(song.albumId).append(FIELD_SEPARATOR)
-        append(song.durationMs).append(FIELD_SEPARATOR)
-        append(song.trackNumber).append(FIELD_SEPARATOR)
-        append(song.discNumber).append(FIELD_SEPARATOR)
-        append(song.dateAddedSeconds).append(FIELD_SEPARATOR)
-        append(song.dateModifiedSeconds ?: 0L).append(FIELD_SEPARATOR)
-        append(song.libraryPath.orEmpty()).append(FIELD_SEPARATOR)
-        append(song.uri).append(FIELD_SEPARATOR)
-        append(song.artUri?.toString().orEmpty()).append(FIELD_SEPARATOR)
-        append(song.metadataResolved).append(FIELD_SEPARATOR)
-        append(song.volumeNormalization?.trackGainDb ?: NULL_MARKER).append(FIELD_SEPARATOR)
-        append(song.volumeNormalization?.albumGainDb ?: NULL_MARKER).append(FIELD_SEPARATOR)
-        append(song.volumeNormalization?.trackPeak ?: NULL_MARKER).append(FIELD_SEPARATOR)
-        append(song.volumeNormalization?.albumPeak ?: NULL_MARKER).append(FIELD_SEPARATOR)
-        append(song.mediaKind).append(FIELD_SEPARATOR)
-        append(song.bookmarkMs ?: 0L).append(FIELD_SEPARATOR)
+private const val REVISION_BUFFER_CHARS = 4096
+
+private inline fun <T> MessageDigest.appendSongRecords(items: List<T>, song: (T) -> Song) {
+    val records = StringBuilder()
+    items.forEach {
+        records.appendSongRecord(song(it))
+        if (records.length >= REVISION_BUFFER_CHARS) updateRecords(records)
     }
-    update(record.toString().toByteArray(StandardCharsets.UTF_8))
+    if (records.isNotEmpty()) updateRecords(records)
+}
+
+private fun MessageDigest.updateRecords(records: StringBuilder) {
+    update(records.toString().toByteArray(StandardCharsets.UTF_8))
+    records.clear()
+}
+
+private fun StringBuilder.appendSongRecord(song: Song) {
+    append(song.id).append(FIELD_SEPARATOR)
+    append(song.title).append(FIELD_SEPARATOR)
+    append(song.isExplicit).append(FIELD_SEPARATOR)
+    append(song.artist).append(FIELD_SEPARATOR)
+    append(song.albumArtist.orEmpty()).append(FIELD_SEPARATOR)
+    append(song.album).append(FIELD_SEPARATOR)
+    append(song.description.orEmpty()).append(FIELD_SEPARATOR)
+    append(song.releaseYear ?: 0).append(FIELD_SEPARATOR)
+    append(song.genre).append(FIELD_SEPARATOR)
+    append(song.audioFormat).append(FIELD_SEPARATOR)
+    append(song.audioQuality.orEmpty()).append(FIELD_SEPARATOR)
+    append(song.fileName).append(FIELD_SEPARATOR)
+    append(song.albumId).append(FIELD_SEPARATOR)
+    append(song.durationMs).append(FIELD_SEPARATOR)
+    append(song.trackNumber).append(FIELD_SEPARATOR)
+    append(song.discNumber).append(FIELD_SEPARATOR)
+    append(song.dateAddedSeconds).append(FIELD_SEPARATOR)
+    append(song.dateModifiedSeconds ?: 0L).append(FIELD_SEPARATOR)
+    append(song.libraryPath.orEmpty()).append(FIELD_SEPARATOR)
+    append(song.uri).append(FIELD_SEPARATOR)
+    append(song.artUri?.toString().orEmpty()).append(FIELD_SEPARATOR)
+    append(song.metadataResolved).append(FIELD_SEPARATOR)
+    append(song.volumeNormalization?.trackGainDb ?: NULL_MARKER).append(FIELD_SEPARATOR)
+    append(song.volumeNormalization?.albumGainDb ?: NULL_MARKER).append(FIELD_SEPARATOR)
+    append(song.volumeNormalization?.trackPeak ?: NULL_MARKER).append(FIELD_SEPARATOR)
+    append(song.volumeNormalization?.albumPeak ?: NULL_MARKER).append(FIELD_SEPARATOR)
+    append(song.mediaKind).append(FIELD_SEPARATOR)
+    append(song.bookmarkMs ?: 0L).append(FIELD_SEPARATOR)
 }
 
 private fun MessageDigest.appendRevisionValue(value: Any?) {

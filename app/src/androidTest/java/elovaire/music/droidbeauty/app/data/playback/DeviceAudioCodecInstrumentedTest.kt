@@ -1,6 +1,12 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.Manifest
+import android.graphics.Bitmap
+import elovaire.music.droidbeauty.app.data.audio.AudioTagIO
+import java.io.ByteArrayOutputStream
+import java.io.File
+import org.jaudiotagger.tag.flac.FlacTag
+import org.jaudiotagger.tag.images.AndroidArtwork
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
@@ -95,11 +101,43 @@ class DeviceAudioCodecInstrumentedTest {
         }
     }
 
+    @Test
+    fun largeEmbeddedCoversStayBoundedDuringPlayback() {
+        val size = 1600
+        val random = java.util.Random(1)
+        val image = Bitmap.createBitmap(IntArray(size * size) { random.nextInt() or 0xff000000.toInt() },
+            size, size, Bitmap.Config.ARGB_8888)
+        val encoded = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+        image.recycle()
+        assertTrue(encoded.size > 2 * 1024 * 1024)
+        for (extension in listOf("mp3", "m4a", "flac", "ogg")) {
+            val file = File.createTempFile("large-art-", ".$extension", context.cacheDir)
+            try {
+                testContext.assets.open("media-metadata/write-fixture.$extension")
+                    .use { input -> file.outputStream().use(input::copyTo) }
+                AudioTagIO.edit(file) { tag ->
+                    tag.deleteArtworkField()
+                    if (tag is FlacTag) {
+                        tag.setField(tag.createArtworkField(encoded, 3, "image/jpeg", "", size, size, 24, 0))
+                    } else {
+                        tag.setField(object : AndroidArtwork() {
+                            override fun setImageFromData() = true
+                        }.apply { binaryData = encoded; mimeType = "image/jpeg"; pictureType = 3; width = size; height = size })
+                    }
+                }
+                assertAudioOutputStarts(extension, Uri.fromFile(file), checkCover = true)
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
     private fun assertAudioOutputStarts(
         mimeType: String,
         uri: Uri,
         expectedChannels: Int? = null,
         enableSignalProcessing: Boolean = false,
+        checkCover: Boolean = false,
     ) {
         val outputStarted = CountDownLatch(1)
         val playbackFailure = AtomicReference<PlaybackException?>()
@@ -141,6 +179,10 @@ class DeviceAudioCodecInstrumentedTest {
         try {
             assertTrue("$mimeType did not reach audio output", outputStarted.await(20, TimeUnit.SECONDS))
             assertNull("$mimeType failed to decode", playbackFailure.get())
+            if (checkCover) instrumentation.runOnMainSync {
+                val bytes = player!!.mediaMetadata.artworkData
+                assertTrue("$mimeType cover bytes: ${bytes?.size}", bytes != null && bytes.size in 1..512 * 1024)
+            }
             expectedChannels?.let { assertEquals("$mimeType lost channels", it, outputChannels.get()) }
         } finally {
             instrumentation.runOnMainSync { player?.release() }

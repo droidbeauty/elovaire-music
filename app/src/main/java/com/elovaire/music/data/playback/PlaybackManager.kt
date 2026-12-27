@@ -48,7 +48,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.localizedAlbumTitle
 import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
 import elovaire.music.droidbeauty.app.ui.i18n.localizedGenreName
 import elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText
-import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +63,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.Closeable
@@ -238,8 +236,7 @@ internal class PlaybackManager internal constructor(
     @Volatile
     private var activeAudiobookContext: AudiobookPlaybackContext? = null
     private var lastAudiobookCheckpointElapsedMs = 0L
-    private val _audiobookProgressRevision = MutableStateFlow(0L)
-    override val audiobookProgressRevision: StateFlow<Long> = _audiobookProgressRevision.asStateFlow()
+    override val audiobookProgressRevision = audiobookProgressRepository.progressRevision
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val playbackAudioAttributes = AudioAttributes.Builder()
         .setUsage(androidx.media3.common.C.USAGE_MEDIA)
@@ -271,6 +268,7 @@ internal class PlaybackManager internal constructor(
     private val audioSinkRecoveryGuard = AudioSinkRecoveryGuard()
     // Player construction is main-thread owned; the factory may invoke the provider again on retry.
     private var upscalerForPlayerBeingCreated: UpscalerAudioProcessor? = null
+    private var liveBypassForPlayerBeingCreated = false
     @Volatile private var processingRequirements = AudioProcessingRequirements(false, false, false)
     private val playerFactory = PlaybackPlayerFactory(
         context = appContext,
@@ -281,10 +279,15 @@ internal class PlaybackManager internal constructor(
             val processors = audioProcessorsProvider()
             val selected = if (audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation)) {
                 processors.filterNot { it is UpscalerAudioProcessor }.toTypedArray()
+            } else if (processors.singleOrNull() is EqualizerAudioProcessor) {
+                // Keep a bypassed stage available for live activation without replacing the player.
+                processors + UpscalerAudioProcessor(upscalerSettingsProvider())
             } else processors
             val upscalers = selected.filterIsInstance<UpscalerAudioProcessor>()
             upscalers.forEach { it.preferFloatOutput = !softwareFallbackActive() }
             upscalerForPlayerBeingCreated = upscalers.singleOrNull()
+            liveBypassForPlayerBeingCreated = selected.isEmpty() ||
+                (selected.size == 2 && selected[0] is EqualizerAudioProcessor && selected[1] is UpscalerAudioProcessor)
             selected
         },
         preferredOutputDevice = bitPerfectUsbManager::preferredOutputDevice,
@@ -341,6 +344,7 @@ internal class PlaybackManager internal constructor(
         val lease: Closeable,
         val monitor: RepeatAwarePlaybackStallMonitor,
         val upscaler: UpscalerAudioProcessor?,
+        val supportsLiveBypass: Boolean,
         val settings: UpscalerSettings,
         val softwareFallback: Boolean,
     )
@@ -367,14 +371,23 @@ internal class PlaybackManager internal constructor(
         onTimerFired = ::stopAndClearQueue,
         setPauseAtEndOfMediaItems = { enabled -> player.setPauseAtEndOfMediaItems(enabled) },
     )
-    private var commandGatewayPlayer: Player = PlaybackExternalCommandGateway(
-        delegate = player,
+    private var commandGatewayPlayer: Player = createCommandGateway(player)
+
+    private fun createCommandGateway(delegate: Player): Player = PlaybackExternalCommandGateway(
+        delegate = delegate,
         dispatchPlaybackCommand = ::dispatchPlaybackCommand,
         seek = ::seekTo,
         skipNext = ::skipNext,
         skipPrevious = ::skipPrevious,
         allowsAccess = ::integrityAllowsAccess,
     )
+
+    private fun publishCommandGateway(delegate: Player) {
+        commandGatewayPlayer = createCommandGateway(delegate)
+        sessionOwner.setPlayer(commandGatewayPlayer)
+        _playerInstanceVersion.value += 1L
+    }
+
     private val audioFocusController = PlaybackAudioFocusController(
         audioManager = audioManager,
         audioAttributes = platformPlaybackAudioAttributes,
@@ -702,16 +715,7 @@ internal class PlaybackManager internal constructor(
         onPlayerReplaced = { replacementPlayer ->
             player = replacementPlayer
             replacementPlayer.setPauseAtEndOfMediaItems(sleepTimerState.value.option == SleepTimerOption.EndOfSong)
-            commandGatewayPlayer = PlaybackExternalCommandGateway(
-                delegate = replacementPlayer,
-                dispatchPlaybackCommand = ::dispatchPlaybackCommand,
-                seek = ::seekTo,
-                skipNext = ::skipNext,
-                skipPrevious = ::skipPrevious,
-                allowsAccess = ::integrityAllowsAccess,
-            )
-            sessionOwner.setPlayer(commandGatewayPlayer)
-            _playerInstanceVersion.value += 1L
+            publishCommandGateway(replacementPlayer)
             scheduleStatePublish()
         },
         applyPreferredAudioDevice = ::applyPreferredAudioDeviceIfNeeded,
@@ -782,6 +786,7 @@ internal class PlaybackManager internal constructor(
         val requestedUpscalerSettings = upscalerSettingsProvider()
         if (requestedUpscalerSettings != observedUpscalerSettings) {
             observedUpscalerSettings = requestedUpscalerSettings
+            playerResources.values.forEach { it.upscaler?.requestSettings(requestedUpscalerSettings) }
             audioSinkRecoveryGuard.retryAfterSettingsChange(currentAudioRouteSnapshot.generation)
             scheduleStatePublish()
         }
@@ -822,11 +827,17 @@ internal class PlaybackManager internal constructor(
                 persistenceQueueSongIds = it
             }
         }
+        // The player can advance before the next UI state publication.
+        val activeIndex = player.currentMediaItemIndex.takeIf { index ->
+            val song = snapshot.queue.getOrNull(index) ?: return@takeIf false
+            song.uri == player.currentMediaItem?.localConfiguration?.uri
+        }
+        val index = activeIndex ?: snapshot.currentIndex
         return PlaybackPersistenceSnapshot(
             queueSongIds = queueSongIds,
-            currentSongId = snapshot.queue.getOrNull(snapshot.currentIndex)?.id,
-            currentIndex = snapshot.currentIndex,
-            positionMs = player.currentPosition.coerceAtLeast(0L),
+            currentSongId = snapshot.queue.getOrNull(index)?.id,
+            currentIndex = index,
+            positionMs = if (activeIndex != null) currentPositionForPersistence() else 0L,
             repeatMode = snapshot.repeatMode,
             shuffleEnabled = snapshot.shuffleEnabled,
             sourcePlaylistId = snapshot.sourcePlaylistId,
@@ -874,6 +885,10 @@ internal class PlaybackManager internal constructor(
         if (released.get() || hasActiveQueue() || songs.isEmpty() ||
             queueIntentVersion.value != expectedQueueIntentVersion
         ) return false
+        if (songs.getOrNull(currentIndex)?.mediaKind == AudioMediaKind.Audiobook) {
+            audiobookProgressRepository.awaitProgressLoaded()
+            if (released.get() || hasActiveQueue() || queueIntentVersion.value != expectedQueueIntentVersion) return false
+        }
         var language: AppLanguage
         var mediaItems: List<MediaItem>
         do {
@@ -908,11 +923,15 @@ internal class PlaybackManager internal constructor(
     ): Boolean {
         if (released.get() || hasActiveQueue() || songs.isEmpty()) return false
         val index = currentIndex.coerceIn(songs.indices)
+        val song = songs[index]
+        val book = if (song.mediaKind == AudioMediaKind.Audiobook) AudiobookCatalog.findContaining(songs, song) else null
+        val checkpoint = book?.let { audiobookProgressRepository.load(it.stableKey) }
+        val position = persisted.restorePositionMs(song.id, checkpoint)
         allowStrictModeDiskReads {
             player.setMediaItems(
                 mediaItems,
                 index,
-                persisted.positionMs.coerceAtLeast(0L),
+                position,
             )
         }
         player.repeatMode = persisted.repeatMode.toPlayerRepeatMode()
@@ -926,22 +945,17 @@ internal class PlaybackManager internal constructor(
             isPlaying = false,
             transportShowsPause = false,
             repeatMode = persisted.repeatMode,
-            shuffleEnabled = persisted.shuffleEnabled,
-            sourceLabel = songs[index].album,
-            sourcePlaylistId = null,
+            shuffleEnabled = player.shuffleModeEnabled,
+            sourceLabel = song.album,
+            sourcePlaylistId = persisted.sourcePlaylistId,
         )
-        activeAudiobookContext = null
-        val currentSong = songs.getOrNull(index)
-        if (currentSong?.mediaKind == AudioMediaKind.Audiobook) {
-            val audiobook = AudiobookCatalog.findContaining(songs, currentSong)
-            activeAudiobookContext = audiobook?.let { book ->
-                AudiobookPlaybackContext(
-                    bookKey = book.stableKey,
-                    orderedSongIds = book.parts.map { it.song.id },
-                    bookDurationMs = book.durationMs,
-                    orderedSongDurationsMs = book.parts.map { it.song.durationMs },
-                )
-            }
+        activeAudiobookContext = book?.let {
+            AudiobookPlaybackContext(
+                bookKey = it.stableKey,
+                orderedSongIds = it.parts.map { part -> part.song.id },
+                bookDurationMs = it.durationMs,
+                orderedSongDurationsMs = it.parts.map { part -> part.song.durationMs },
+            )
         }
         applyPlaybackSpeedForCurrentSong()
         ExternalAudioStageUsage.setActivePlaybackSongs(songs)
@@ -1054,6 +1068,7 @@ internal class PlaybackManager internal constructor(
         if (released.get() || !integrityAllowsAccess() || songs.isEmpty()) return
         (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(emptySet())
         recoverySuppressedByPause = false
+        checkpointAudiobookProgress(force = true)
         activeAudiobookContext = audiobookContext
             ?.takeIf {
                 it.bookKey.isNotBlank() &&
@@ -1082,6 +1097,7 @@ internal class PlaybackManager internal constructor(
                         created, playbackHandler, onStalled = { onPlayerStalled(created) },
                     ),
                     upscaler = upscalerForPlayerBeingCreated,
+                    supportsLiveBypass = liveBypassForPlayerBeingCreated,
                     settings = settings,
                     softwareFallback = softwareFallback,
                 )
@@ -1099,6 +1115,7 @@ internal class PlaybackManager internal constructor(
             }
         } finally {
             upscalerForPlayerBeingCreated = null
+            liveBypassForPlayerBeingCreated = false
         }
     }
 
@@ -1197,10 +1214,6 @@ internal class PlaybackManager internal constructor(
             ?: 0L
     }
 
-    override fun audiobookResumeSongId(bookKey: String): Long? {
-        return audiobookProgressRepository.load(bookKey)?.songId
-    }
-
     override fun audiobookProgress(bookKey: String): AudiobookProgress? {
         return audiobookProgressRepository.load(bookKey)
     }
@@ -1211,7 +1224,8 @@ internal class PlaybackManager internal constructor(
             return
         }
         val queueIndex = player.currentMediaItemIndex
-        if (_state.value.queue.getOrNull(queueIndex) == null) return
+        val song = _state.value.queue.getOrNull(queueIndex) ?: return
+        if (song.mediaKind != AudioMediaKind.Audiobook || player.currentMediaItem?.localConfiguration?.uri != song.uri) return
         checkpointAudiobookProgressAt(
             queueIndex = queueIndex,
             positionMs = player.currentPosition,
@@ -1229,6 +1243,7 @@ internal class PlaybackManager internal constructor(
         val song = _state.value.queue.getOrNull(queueIndex) ?: return
         if (song.mediaKind != AudioMediaKind.Audiobook) return
         val context = activeAudiobookContext ?: return
+        if (song.id !in context.normalizedSongIds) return
         val nowElapsedMs = clock.elapsedTimeMs()
         if (!force && nowElapsedMs - lastAudiobookCheckpointElapsedMs < AUDIOBOOK_CHECKPOINT_INTERVAL_MS) return
         val bookElapsedMs = resolveAudiobookBookElapsed(
@@ -1251,7 +1266,6 @@ internal class PlaybackManager internal constructor(
             force = force || progress.completed || progress.positionMs == 0L,
         )
         lastAudiobookCheckpointElapsedMs = nowElapsedMs
-        _audiobookProgressRevision.update { revision -> revision + 1L }
     }
 
     internal suspend fun remapAudiobookProgressKey(oldBookKey: String, newBookKey: String) {
@@ -1259,7 +1273,6 @@ internal class PlaybackManager internal constructor(
         if (activeAudiobookContext?.bookKey == oldBookKey) {
             activeAudiobookContext = activeAudiobookContext?.copy(bookKey = newBookKey)
         }
-        _audiobookProgressRevision.update { revision -> revision + 1L }
     }
 
     override fun togglePlayback() {
@@ -1534,14 +1547,7 @@ internal class PlaybackManager internal constructor(
         val durationMs = CrossfadeDurationPolicy.sanitizeSettingsDuration(value)
         if (crossfadeDurationMs == durationMs) return
         crossfadeDurationMs = durationMs
-        crossfadeController.updateSettings(
-            primary = player,
-            fadeDurationMs = durationMs,
-            silenceLevelDb = crossfadeSilenceThresholdDb,
-        )
-        if (crossfadeEnabled && crossfadeController.state == CrossfadeState.Idle) {
-            prepareCrossfadeIfPossible()
-        }
+        applyCrossfadeSettings()
     }
 
     override fun setCrossfadeSilenceThresholdDb(value: Float) {
@@ -1549,10 +1555,14 @@ internal class PlaybackManager internal constructor(
         val thresholdDb = CrossfadeSilencePolicy.sanitizeLevelDb(value)
         if (crossfadeSilenceThresholdDb == thresholdDb) return
         crossfadeSilenceThresholdDb = thresholdDb
+        applyCrossfadeSettings()
+    }
+
+    private fun applyCrossfadeSettings() {
         crossfadeController.updateSettings(
             primary = player,
             fadeDurationMs = crossfadeDurationMs,
-            silenceLevelDb = thresholdDb,
+            silenceLevelDb = crossfadeSilenceThresholdDb,
         )
         if (crossfadeEnabled && crossfadeController.state == CrossfadeState.Idle) {
             prepareCrossfadeIfPossible()
@@ -1663,6 +1673,7 @@ internal class PlaybackManager internal constructor(
         // Float output is fixed at construction. Clearing a route's fallback flag
         // alone cannot restore precision on an existing PCM16-only player.
         if (applied.softwareFallback && !softwareFallbackActive()) return true
+        if (applied.upscaler != null) return false
         val requested = effectiveUpscalerSettings()
         return (requested.enabled || applied.settings.enabled) && requested != applied.settings
     }
@@ -1697,6 +1708,20 @@ internal class PlaybackManager internal constructor(
         }
         if (nextDecisionKey == lastAppliedAudioPathDecisionKey) {
             player.volume = targetPlayerOutputGain()
+            return
+        }
+        // The native PCM sink already skips a neutral EQ and disabled upscaler.
+        // Reopening the queue here would discard buffered audio on every USB
+        // eligibility change, including the first effect edit after a rate switch.
+        val resources = playerResources[player]
+        if (desiredUseDirectPlayback != isDirectPlaybackActive &&
+            resources?.supportsLiveBypass == true && !resources.softwareFallback
+        ) {
+            isDirectPlaybackActive = desiredUseDirectPlayback
+            lastAppliedAudioPathDecisionKey = nextDecisionKey
+            updateOffloadPreferences()
+            player.volume = targetPlayerOutputGain()
+            if (crossfadeEnabled) prepareCrossfadeIfPossible()
             return
         }
         when (status.directive) {
@@ -1824,6 +1849,7 @@ internal class PlaybackManager internal constructor(
         recoverySuppressedByPause = false
         beginPlaybackOperation()
         crossfadeController.cancel()
+        checkpointAudiobookProgress(force = true)
         activeAudiobookContext = audiobookContext
             ?.takeIf {
                 it.bookKey.isNotBlank() &&
@@ -1907,7 +1933,7 @@ internal class PlaybackManager internal constructor(
         ).copy(
             upscalerUnavailableAfterSinkError = upscalerSettingsProvider().enabled &&
                 audioSinkRecoveryGuard.isUpscalerFallbackActive(currentAudioRouteSnapshot.generation),
-            effectiveUpscalerFactor = playerResources[player]?.upscaler?.effectiveFactor.takeIf { currentSong != null },
+            effectiveUpscalerFactor = playerResources[player]?.upscaler?.effectiveFactor.takeIf { currentSong != null && observedUpscalerSettings.enabled },
         )
         if (BuildConfig.DEBUG) {
             assertPlaybackInvariants(updatedState)
@@ -2042,16 +2068,7 @@ internal class PlaybackManager internal constructor(
         detachPlayerObservers(outgoing)
         player = incoming
         attachPlayerObservers(incoming)
-        commandGatewayPlayer = PlaybackExternalCommandGateway(
-            delegate = incoming,
-            dispatchPlaybackCommand = ::dispatchPlaybackCommand,
-            seek = ::seekTo,
-            skipNext = ::skipNext,
-            skipPrevious = ::skipPrevious,
-            allowsAccess = ::integrityAllowsAccess,
-        )
-        sessionOwner.setPlayer(commandGatewayPlayer)
-        _playerInstanceVersion.value += 1L
+        publishCommandGateway(incoming)
         releasePlayer(outgoing)
         sleepTimerController.updateEndOfSongTarget(currentSong()?.id)
         updateState()
@@ -2869,6 +2886,11 @@ internal data class AudioPathDecisionKey(
     val outputCapabilitySignature: Int,
 )
 
+// The app uses the recording URI to look up embedded art. Media3 treats an
+// artwork URI as a standalone image and buffers the entire file. Leave it
+// unset for embedded covers so the audio extractor supplies the picture.
+internal fun Song.usesEmbeddedArtwork() = artUri == uri
+
 internal fun Song.toPlaybackMediaItem(language: AppLanguage = AppLanguage.English): MediaItem {
     return MediaItem.Builder()
         .setMediaId(id.toString())
@@ -2885,7 +2907,7 @@ internal fun Song.toPlaybackMediaItem(language: AppLanguage = AppLanguage.Englis
                 .setReleaseYear(releaseYear)
                 .setGenre(genre.takeIf(String::isNotBlank)?.let { if (it == "Unknown Genre") localizedGenreName(it, language) else it })
                 .setDurationMs(durationMs.takeIf { it > 0 })
-                .setArtworkUri(artUri)
+                .setArtworkUri(artUri.takeUnless { usesEmbeddedArtwork() })
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setMediaType(

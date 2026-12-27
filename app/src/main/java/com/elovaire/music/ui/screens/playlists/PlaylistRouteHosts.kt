@@ -154,7 +154,7 @@ internal fun PlaylistDetailRouteHost(
     paired: Boolean = false,
     onEditing: (Boolean) -> Unit = {},
 ) {
-    val playlist = playlistId?.let { id -> state.appState.playlists.firstOrNull { it.id == id } }
+    val playlist = playlistId?.let(state.libraryDerivedState.playlistsById::get)
     PlaylistDetailScreen(
         playlist = playlist,
         paired = paired,

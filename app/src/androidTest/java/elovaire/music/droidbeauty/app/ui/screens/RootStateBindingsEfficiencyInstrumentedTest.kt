@@ -3,8 +3,15 @@ package elovaire.music.droidbeauty.app.ui.screens
 import android.net.Uri
 import android.os.Debug
 import android.util.Log
+import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.Composition
+import androidx.compose.runtime.Recomposer
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import elovaire.music.droidbeauty.app.data.library.LibraryUiState
+import elovaire.music.droidbeauty.app.data.playback.PlaybackUiState
+import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.system.measureNanoTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,6 +20,54 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RootStateBindingsEfficiencyInstrumentedTest {
+    @Test
+    fun changingRecentsRefreshesFallbackWithoutRereadingAlbumTracks() {
+        val track = Song(1L, "Track", false, "Artist", "Album", null, "", "FLAC", null,
+            "1.flac", 1L, 1000L, 1, 1, 1L, uri = Uri.EMPTY, artUri = null)
+        var reads = 0
+        val tracks = object : AbstractList<Song>() {
+            override val size = 1
+            override fun get(index: Int): Song {
+                require(index == 0)
+                reads++
+                return track
+            }
+        }
+        val first = Album(1L, "First", "Artist", null, 1, 1000L, tracks)
+        val library = LibraryUiState(albums = listOf(first, first.copy(id = 2L, songs = emptyList()),
+            first.copy(id = 3L, songs = emptyList())))
+        val recomposer = Recomposer(EmptyCoroutineContext)
+        val composition = Composition(object : AbstractApplier<Unit>(Unit) {
+            override fun insertTopDown(index: Int, instance: Unit) = Unit
+            override fun insertBottomUp(index: Int, instance: Unit) = Unit
+            override fun remove(index: Int, count: Int) = Unit
+            override fun move(from: Int, to: Int, count: Int) = Unit
+            override fun onClear() = Unit
+        }, recomposer)
+        fun favorites(recent: Long, counts: Map<Long, Int>): List<Long> {
+            var ids = emptyList<Long>()
+            composition.setContent {
+                val state = rememberRootLibraryDerivedState(
+                    library, PlaybackUiState(recentAlbumIds = listOf(recent)), emptyList(), counts,
+                )
+                androidx.compose.runtime.SideEffect { ids = state.favoriteAlbums.map(Album::id) }
+            }
+            return ids
+        }
+        try {
+            val counts = mapOf(1L to 5)
+            assertEquals(listOf(1L, 2L), favorites(2L, counts))
+            assertTrue(reads > 0)
+            reads = 0
+            assertEquals(listOf(1L, 3L), favorites(3L, counts))
+            assertEquals(0, reads)
+            assertEquals(listOf(3L), favorites(3L, emptyMap()))
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+        }
+    }
+
     @Test
     fun rootSongIndexAvoidsBuildingAnUnusedAlbumGrouping() {
         val songs = (1L..50_000L).map { id ->

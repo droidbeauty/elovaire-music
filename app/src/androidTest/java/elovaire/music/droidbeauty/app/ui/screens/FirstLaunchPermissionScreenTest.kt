@@ -75,7 +75,10 @@ class FirstLaunchPermissionScreenTest {
         val message = rule.onNodeWithText(copy.firstLaunchPermissionMessage).assertIsDisplayed()
         assertTrue(brand.getUnclippedBoundsInRoot().top.value >= 40f)
         assertTrue(brand.getUnclippedBoundsInRoot().bottom < message.getUnclippedBoundsInRoot().top)
-        rule.onNodeWithText(copy.firstLaunchPermissionButton).performClick()
+        val access = rule.onNodeWithText(copy.firstLaunchPermissionButton)
+        val button = access.getUnclippedBoundsInRoot()
+        assertTrue(abs(button.left.value + button.right.value - root.left.value - root.right.value) < 4f)
+        access.performClick()
         rule.runOnIdle { assertTrue(requested) }
     }
 
@@ -179,6 +182,9 @@ class FirstLaunchPermissionScreenTest {
         }
         rule.waitUntil(timeoutMillis = 4_000L) { completedAt > 0L }
         assertTrue(completedAt - startedAt >= 2_500L)
+        val copy = initialConfigurationCopy(AppLanguage.English)
+        rule.onNodeWithText(copy.enjoyMusicTitle).assertIsDisplayed()
+        rule.onNodeWithText(copy.enjoyMusicMessage).assertIsDisplayed()
     }
 
     private fun awaitConfigurationStack() {

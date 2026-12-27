@@ -1,8 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.i18n.*
-import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
 import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
@@ -14,9 +12,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -106,12 +101,12 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ChangelogScreen(
-    releases: List<ChangelogRelease>,
+    releases: List<ChangelogRelease>?,
     onBack: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val release = remember(releases) {
-        releases.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases.firstOrNull()
+        releases?.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases?.firstOrNull()
     }
     BoxWithConstraints(
         modifier = Modifier
@@ -169,7 +164,7 @@ internal fun ChangelogScreen(
                 )
             }
 
-            item {
+            if (releases != null) item {
                 ChangelogReleaseContent(
                     release = release,
                     contentHorizontalPadding = 20.dp,
@@ -188,37 +183,23 @@ internal fun ChangelogScreen(
 
 @Composable
 internal fun ChangelogBottomSheetOverlay(
-    releases: List<ChangelogRelease>,
+    releases: List<ChangelogRelease>?,
     visible: Boolean,
     onDismiss: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 600.dp)
     val release = remember(releases) {
-        releases.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases.firstOrNull()
+        releases?.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: releases?.firstOrNull()
     }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(popupPlacement.containerModifier)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            ),
+            .then(popupPlacement.containerModifier),
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Color.Black.copy(alpha = 0.46f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-        )
         if (popupPlacement.ready) PopupCardMotionHost(
             surfaceId = "root.changelog_sheet",
+            edge = Alignment.Bottom,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .then(popupPlacement.cardModifier)
@@ -227,6 +208,7 @@ internal fun ChangelogBottomSheetOverlay(
             visible = visible,
         ) {
             FrostedSheet(
+                visible = visible,
                 onDismiss = onDismiss,
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -263,21 +245,11 @@ internal fun ChangelogBottomSheetOverlay(
                                 )
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                .elovaireClickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_x),
-                                contentDescription = aboutUpdateCopy(LocalAppLanguage.current).closeChangelog,
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                        PopupIconButton(
+                            iconResId = R.drawable.ic_lucide_x,
+                            contentDescription = aboutUpdateCopy(LocalAppLanguage.current).closeChangelog,
+                            onClick = onDismiss,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -300,7 +272,7 @@ internal fun ChangelogBottomSheetOverlay(
                                 .ensureSingleItemRubberBand(listState),
                             contentPadding = PaddingValues(bottom = 18.dp),
                         ) {
-                            item {
+                            if (releases != null) item {
                                 ChangelogReleaseContent(
                                     release = release,
                                     contentHorizontalPadding = 20.dp,
@@ -447,34 +419,15 @@ internal fun UpdateAvailableDialog(
     val language = LocalAppLanguage.current
     val copy = remember(language) { aboutUpdateCopy(language) }
     val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 600.dp)
-    BackHandler(onBack = controller::dismissAvailableUpdate)
     Box(
         modifier = Modifier
             .then(modifier)
             .fillMaxSize()
-            .then(popupPlacement.containerModifier)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            ),
+            .then(popupPlacement.containerModifier),
     ) {
-        Box(
-            modifier = Modifier.matchParentSize(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.46f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = controller::dismissAvailableUpdate,
-                    ),
-            )
-        }
         PopupCardMotionHost(
             surfaceId = "root.update_dialog.card",
+            edge = Alignment.Bottom,
             visible = visible && popupPlacement.ready,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -482,6 +435,7 @@ internal fun UpdateAvailableDialog(
                 .fillMaxHeight(if (popupPlacement.verticallyPartitioned) 0.9f else 0.5f),
         ) {
             FrostedSheet(
+                visible = visible,
                 onDismiss = controller::dismissAvailableUpdate,
                 modifier = Modifier
                     .fillMaxSize(),
@@ -1043,7 +997,7 @@ private fun AboutPlayStoreCard(
     link: AboutLink,
     onClick: () -> Unit,
 ) {
-    val cardColor = MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity)
+    val cardColor = MaterialTheme.colorScheme.surface
     val contentColor = MaterialTheme.colorScheme.onSurface
     Surface(
         modifier = Modifier.fillMaxWidth(),

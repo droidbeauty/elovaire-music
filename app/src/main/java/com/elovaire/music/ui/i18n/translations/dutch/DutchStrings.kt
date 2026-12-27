@@ -86,7 +86,7 @@ internal object DutchTranslations {
         noRecentAdditionsMessage = "Voeg albums toe aan de Music-map van je apparaat en de nieuwste verschijnen hier automatisch",
         recentlyPlayedSongsTitle = "Recent afgespeeld",
         recentlyPlayedSongsEmpty = "Speel een nummer af om je luistergeschiedenis te starten",
-        favoriteAlbumsTitle = "Je favoriete albums",
+        favoriteAlbumsTitle = "Favoriete albums",
         favoriteAlbumsSubtitle = "Muziek waar je vaak naar terugkeert",
         noFavoriteAlbumsTitle = "Er zijn nog geen albums geopend",
         noFavoriteAlbumsMessage = "Open een album om de hoes hier te zien",

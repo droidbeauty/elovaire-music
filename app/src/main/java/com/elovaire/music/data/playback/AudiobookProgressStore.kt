@@ -11,6 +11,10 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 data class AudiobookProgress(
     val songId: Long,
@@ -22,6 +26,9 @@ data class AudiobookProgress(
 )
 
 internal interface AudiobookProgressRepository {
+    val progressRevision: StateFlow<Long>
+    suspend fun awaitProgressLoaded() = Unit
+
     fun load(bookKey: String): AudiobookProgress?
 
     fun save(
@@ -38,6 +45,8 @@ internal class AudiobookProgressStore(
     context: Context,
     private val clock: AppClock = AndroidAppClock,
 ) : AudiobookProgressRepository {
+    private val revision = MutableStateFlow(0L)
+    override val progressRevision = revision.asStateFlow()
     private val preferences = allowStrictModeDiskReads {
         context.applicationContext.getSharedPreferences(LEGACY_FILE_NAME, Context.MODE_PRIVATE)
     }
@@ -48,32 +57,13 @@ internal class AudiobookProgressStore(
     @Synchronized
     fun load(bookKey: String, nowMs: Long): AudiobookProgress? {
         if (bookKey.isBlank()) return null
-        val raw = preferences.getString(key(bookKey), null) ?: return null
-        return try {
-            JSONObject(raw).let { json ->
-                val bookDurationMs = json.optLong("bookDurationMs")
-                    .takeIf { it > 0L }
-                val positionMs = json.optLong("positionMs")
-                    .coerceAtLeast(0L)
-                    .let { position -> bookDurationMs?.let(position::coerceAtMost) ?: position }
-                val updatedAtMs = json.optLong("updatedAtMs").takeIf { it > 0L } ?: return@let null
-                if (updatedAtMs > nowMs + FUTURE_TIMESTAMP_SKEW_MS) return@let null
-                AudiobookProgress(
-                    songId = json.optLong("songId").takeIf(::isValidMediaId) ?: return@let null,
-                    positionMs = positionMs,
-                    completed = json.optBoolean("completed"),
-                    updatedAtMs = updatedAtMs,
-                    bookElapsedMs = json.optLong("bookElapsedMs", -1L)
-                        .takeIf { it >= 0L }
-                        ?.let { elapsed -> bookDurationMs?.let(elapsed::coerceAtMost) ?: elapsed },
-                    bookDurationMs = bookDurationMs,
-                )
-            }
-        } catch (_: JSONException) {
-            null
-        } catch (_: RuntimeException) {
-            null
-        }
+        return readRaw(key(bookKey))?.let { decodeCheckpointOrNull(it, nowMs) }
+    }
+
+    private fun readRaw(key: String): String? = try {
+        preferences.getString(key, null)
+    } catch (_: ClassCastException) {
+        null
     }
 
     /** Reads legacy rows for the one-time Room migration. Keys are already hashed. */
@@ -114,19 +104,13 @@ internal class AudiobookProgressStore(
                 bookElapsedMs = bookElapsedMs,
                 bookDurationMs = bookDurationMs,
             )
-            val json = JSONObject()
-                .put("positionMs", progress.positionMs)
-                .put("songId", progress.songId)
-                .put("completed", progress.completed)
-                .put("updatedAtMs", progress.updatedAtMs)
-            progress.bookElapsedMs?.let { json.put("bookElapsedMs", it) }
-            progress.bookDurationMs?.let { json.put("bookDurationMs", it) }
-            preferences.edit().putString(key(bookKey), json.toString()).apply()
+            save(bookKey, progress)
         } catch (_: RuntimeException) {
             // A failed checkpoint must never interrupt playback.
         }
     }
 
+    @Synchronized
     override fun save(bookKey: String, progress: AudiobookProgress, force: Boolean) {
         if (bookKey.isBlank() || !isValidMediaId(progress.songId)) return
         val json = JSONObject()
@@ -137,6 +121,7 @@ internal class AudiobookProgressStore(
         progress.bookElapsedMs?.let { json.put("bookElapsedMs", it.coerceAtLeast(0L)) }
         progress.bookDurationMs?.takeIf { it > 0L }?.let { json.put("bookDurationMs", it) }
         preferences.edit().putString(key(bookKey), json.toString()).apply()
+        revision.update { it + 1L }
     }
 
     /** Moves a checkpoint when a verified tag edit changes the catalog identity of a book. */
@@ -147,11 +132,12 @@ internal class AudiobookProgressStore(
         }
         val oldPreferenceKey = key(oldBookKey)
         val newPreferenceKey = key(newBookKey)
-        val oldRaw = preferences.getString(oldPreferenceKey, null) ?: return CompletableDeferred(Unit)
-        val newRaw = preferences.getString(newPreferenceKey, null)
+        val oldRaw = readRaw(oldPreferenceKey) ?: return CompletableDeferred(Unit)
+        val newRaw = readRaw(newPreferenceKey)
         val selected = selectNewestCheckpoint(oldRaw, newRaw) ?: return CompletableDeferred(Unit)
         if (!preferences.edit().putString(newPreferenceKey, selected).commit()) return CompletableDeferred(Unit)
         preferences.edit().remove(oldPreferenceKey).commit()
+        revision.update { it + 1L }
         return CompletableDeferred(Unit)
     }
 

@@ -86,7 +86,7 @@ internal object SerbianTranslations {
         noRecentAdditionsMessage = "Додајте албуме у Music фолдер уређаја и најновији ће се овде појавити аутоматски",
         recentlyPlayedSongsTitle = "Недавно пуштано",
         recentlyPlayedSongsEmpty = "Пустите песму да бисте започели историју слушања",
-        favoriteAlbumsTitle = "Ваши омиљени албуми",
+        favoriteAlbumsTitle = "Омиљени албуми",
         favoriteAlbumsSubtitle = "Музика којој се често враћате",
         noFavoriteAlbumsTitle = "Још није отворен ниједан албум",
         noFavoriteAlbumsMessage = "Отворите албум да бисте овде видели његов омот",

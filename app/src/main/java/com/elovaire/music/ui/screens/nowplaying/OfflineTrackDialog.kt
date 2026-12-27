@@ -2,13 +2,9 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,11 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,8 +46,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.offlineFailureCopy
 import elovaire.music.droidbeauty.app.ui.i18n.pauseLabel
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
-import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import java.text.NumberFormat
 import kotlinx.coroutines.CancellationException
@@ -77,9 +68,6 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val actionColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-    val destructiveColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-        lerp(DestructiveRed, MaterialTheme.colorScheme.onSurface, 0.3f)
-    } else DestructiveRed
     var busy by remember(song.id) { mutableStateOf(false) }
     var failed by remember(song.id) { mutableStateOf(false) }
     var confirmRemoval by remember(song.id) { mutableStateOf(false) }
@@ -102,77 +90,94 @@ internal fun OfflineTrackDialog(song: Song, actions: OfflineTrackActions, onDism
         }
     }
 
-    FoldSafeDialog(onDismissRequest = { if (!busy) onDismiss() }) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            DynamicBackdropSurface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(ElovaireRadii.card),
-                borderColor = blurSurfaceBorderColor(),
-            ) {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(
-                        text = if (confirmRemoval) copy.removeTitle else copy.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(text = song.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    if (confirmRemoval) {
-                        OfflineRemovalConfirmation(
-                            copy = copy, network = network, language = language, busy = busy,
-                            canRemove = status?.explicitlyPinned == true, actionColors = actionColors,
-                            destructiveColor = destructiveColor, onCancel = { confirmRemoval = false },
-                            onRemove = {
-                                val item = status?.itemKey ?: return@OfflineRemovalConfirmation
-                                confirmRemoval = false
-                                runAction { actions.removeExplicitPin(item) }
-                            },
-                        )
-                    } else {
-                        val current = status
-                        if (current == null) {
-                            Text(offlineUnavailableText(loaded, update, copy, network),
-                                style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
-                        } else {
-                            val stateText = offlineStatusText(current, copy, failureCopy, update, network, language)
-                            Text(stateText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
-                            if (current.isAvailableOffline) {
-                                val transferText = offlineTransferText(current, copy, failureCopy, update, network)
-                                if (transferText != null) Text(transferText, style = MaterialTheme.typography.bodyMedium,
-                                    color = readableSecondaryTextColor())
-                            }
-                            if (current.downloadState == OfflineTrackTransferState.Downloading) {
-                                Text(offlineProgressText(context, current), style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        if (failed) Text(copy.failed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                            if (current != null && !current.explicitlyPinned) {
-                                TextButton(onClick = { runAction { actions.download(song); true } },
-                                    enabled = !busy && current.sourceEnabled, colors = actionColors) { Text(aboutUpdateCopy(language).download) }
-                            }
-                            if (current != null && canPauseOfflineTransfer(current)) {
-                                TextButton(onClick = { runAction { actions.pause(current.itemKey) } }, enabled = !busy, colors = actionColors) {
-                                    Text(pauseLabel(language))
-                                }
-                            }
-                            if (current != null && canRetryOfflineTransfer(current)) {
-                                TextButton(onClick = { runAction { actions.retry(current.itemKey) } },
-                                    enabled = !busy && current.sourceEnabled, colors = actionColors) { Text(update.retry) }
-                            }
-                            if (current?.explicitlyPinned == true) {
-                                TextButton(onClick = { confirmRemoval = true }, enabled = !busy, colors = actionColors) { Text(network.remove) }
-                            }
-                            TextButton(onClick = onDismiss, enabled = !busy, colors = actionColors) { Text(libraryFoldersCopy(language).done) }
-                        }
-                    }
+    OfflineDialog(
+        title = song.title,
+        copy = copy,
+        busy = busy,
+        confirmRemoval = confirmRemoval,
+        onCancelRemoval = { confirmRemoval = false },
+        onDismiss = onDismiss,
+    ) {
+        if (confirmRemoval) {
+            OfflineRemovalConfirmation(
+                copy = copy, network = network, language = language, busy = busy,
+                canRemove = status?.explicitlyPinned == true, actionColors = actionColors,
+                onCancel = { confirmRemoval = false },
+                onRemove = {
+                    val item = status?.itemKey ?: return@OfflineRemovalConfirmation
+                    confirmRemoval = false
+                    runAction { actions.removeExplicitPin(item) }
+                },
+            )
+        } else {
+            val current = status
+            if (current == null) {
+                Text(offlineUnavailableText(loaded, update, copy, network),
+                    style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
+            } else {
+                val stateText = offlineStatusText(current, copy, failureCopy, update, network, language)
+                Text(stateText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
+                if (current.isAvailableOffline) {
+                    val transferText = offlineTransferText(current, copy, failureCopy, update, network)
+                    if (transferText != null) Text(transferText, style = MaterialTheme.typography.bodyMedium,
+                        color = readableSecondaryTextColor())
+                }
+                if (current.downloadState == OfflineTrackTransferState.Downloading) {
+                    Text(offlineProgressText(context, current), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface)
                 }
             }
+            if (failed) Text(copy.failed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            PopupActions {
+                if (current != null && !current.explicitlyPinned) {
+                    TextButton(onClick = { runAction { actions.download(song); true } },
+                        enabled = !busy && current.sourceEnabled, colors = actionColors) { Text(aboutUpdateCopy(language).download) }
+                }
+                if (current != null && canPauseOfflineTransfer(current)) {
+                    TextButton(onClick = { runAction { actions.pause(current.itemKey) } }, enabled = !busy, colors = actionColors) {
+                        Text(pauseLabel(language))
+                    }
+                }
+                if (current != null && canRetryOfflineTransfer(current)) {
+                    TextButton(onClick = { runAction { actions.retry(current.itemKey) } },
+                        enabled = !busy && current.sourceEnabled, colors = actionColors) { Text(update.retry) }
+                }
+                if (current?.explicitlyPinned == true) {
+                    TextButton(onClick = { confirmRemoval = true }, enabled = !busy, colors = actionColors) { Text(network.remove, color = popupRemovalTint()) }
+                }
+                TextButton(onClick = onDismiss, enabled = !busy, colors = actionColors) { Text(libraryFoldersCopy(language).done) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OfflineDialog(
+    title: String,
+    copy: OfflineTrackCopy,
+    busy: Boolean,
+    confirmRemoval: Boolean,
+    onCancelRemoval: () -> Unit,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    FoldSafeDialog(
+        onDismissRequest = { if (confirmRemoval) onCancelRemoval() else if (!busy) onDismiss() },
+        onBackdropClick = { if (!busy) onDismiss() },
+    ) {
+        Column(
+            modifier = Modifier.popupStepMotion(confirmRemoval).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = if (confirmRemoval) copy.removeTitle else copy.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            content()
         }
     }
 }
@@ -189,25 +194,22 @@ private fun offlineUnavailableText(
 }
 
 @Composable
-private fun OfflineRemovalConfirmation(
+internal fun OfflineRemovalConfirmation(
     copy: OfflineTrackCopy,
     network: NetworkSourcesCopy,
     language: AppLanguage,
     busy: Boolean,
     canRemove: Boolean,
     actionColors: ButtonColors,
-    destructiveColor: androidx.compose.ui.graphics.Color,
     onCancel: () -> Unit,
     onRemove: () -> Unit,
 ) {
     Text(copy.removeMessage, style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+    PopupActions {
         TextButton(onClick = onCancel, enabled = !busy, colors = actionColors) {
             Text(uiPhrase(language, UiPhrase.Cancel))
         }
-        TextButton(onClick = onRemove, enabled = !busy && canRemove, colors = actionColors) {
-            Text(network.remove, color = destructiveColor)
-        }
+        PopupConfirmButton(network.remove, onRemove, enabled = !busy && canRemove, destructive = true)
     }
 }
 

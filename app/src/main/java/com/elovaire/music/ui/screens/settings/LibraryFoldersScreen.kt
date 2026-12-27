@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
@@ -55,6 +54,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -67,8 +67,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -136,6 +134,7 @@ import elovaire.music.droidbeauty.app.ui.motion.InlineActionMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedContent
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
+import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
@@ -198,10 +197,7 @@ internal fun LibraryFoldersScreen(
         editMode = false
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        if (takePersistableTreePermission(context, uri)) {
-            onAddFolder(uri)
-        }
+        if (uri != null && takePersistableTreePermission(context, uri)) onAddFolder(uri)
     }
 
     Box(
@@ -213,7 +209,8 @@ internal fun LibraryFoldersScreen(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(sourceChooserHazeState, zIndex = -1f)
+                    .popupBackdrop(showSourceChooser)
+                    .then(if (showSourceChooser) Modifier.clearAndSetSemantics {} else Modifier)
                     .background(MaterialTheme.colorScheme.background),
             ) {
             val title = commonUiCopy(appLanguage).library
@@ -223,6 +220,7 @@ internal fun LibraryFoldersScreen(
                 overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxSize()
+                    .hazeSource(sourceChooserHazeState, zIndex = -1f)
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
@@ -309,7 +307,7 @@ internal fun LibraryFoldersScreen(
                 }
                 items(
                     items = folders,
-                    key = { folder -> folder.uri?.toString() ?: folder.path },
+                    key = { folder -> folder.rowKey },
                     contentType = { "library-folder-row" },
                 ) { folder ->
                     val unavailable by produceState(false, folder, context) {
@@ -360,20 +358,26 @@ internal fun LibraryFoldersScreen(
                     onClick = { showSourceChooser = true },
                 )
             }
-            PinnedBackTopBar(
-                title = title,
-                onBack = onBack,
-                compactTitleLineHeight = true,
-                modifier = Modifier.align(Alignment.TopCenter),
-                actions = listOf(
-                    TopBarActionSpec(
-                        iconResId = if (editMode) R.drawable.ic_lucide_check else R.drawable.ic_lucide_square_pen,
-                        contentDescription = if (editMode) copy.done else copy.edit,
-                        onClick = { editMode = !editMode },
+            // Keep the header in the same layer as the content beneath the source chooser.
+            CompositionLocalProvider(
+                LocalUseSharedTopBarBackdrop provides false,
+                LocalChromeHazeState provides sourceChooserHazeState,
+            ) {
+                PinnedBackTopBar(
+                    title = title,
+                    onBack = onBack,
+                    compactTitleLineHeight = true,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    actions = listOf(
+                        TopBarActionSpec(
+                            iconResId = if (editMode) R.drawable.ic_lucide_check else R.drawable.ic_lucide_square_pen,
+                            contentDescription = if (editMode) copy.done else copy.edit,
+                            onClick = { editMode = !editMode },
+                        ),
+                        TopBarActionSpec(R.drawable.ic_lucide_refresh_ccw, copy.refresh, onRefresh),
                     ),
-                    TopBarActionSpec(R.drawable.ic_lucide_refresh_ccw, copy.refresh, onRefresh),
-                ),
-            )
+                )
+            }
             }
             LibrarySourceChooserSheet(
                 visible = showSourceChooser,
@@ -521,60 +525,36 @@ private fun NetworkSourceRemovalDialog(
     }
     if (!mounted) return
     val actionColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-    val destructiveColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-        lerp(DestructiveRed, MaterialTheme.colorScheme.onSurface, 0.3f)
-    } else DestructiveRed
-    FoldSafeDialog(onDismissRequest = onDismiss) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
+    FoldSafeDialog(
+        onDismissRequest = onDismiss,
+        visible = source != null,
+        surfaceId = "folders.remove_confirmation",
+        onExitFinished = { if (source == null) mounted = false },
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            PopupCardMotionHost(
-                surfaceId = "folders.remove_confirmation",
-                visible = source != null,
-                onExitFinished = { if (source == null) mounted = false },
-                modifier = Modifier.padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
-            ) {
-                DynamicBackdropSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(ElovaireRadii.card),
-                    borderColor = blurSurfaceBorderColor(),
-                ) {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            text = copy.removeTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = copy.removeMessage,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = readableSecondaryTextColor(),
-                        )
-                        Text(
-                            text = offlineNotice,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = readableSecondaryTextColor(),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(onClick = onDismiss, colors = actionColors) {
-                                Text(cancelLabel)
-                            }
-                            TextButton(
-                                onClick = { displayedSource?.let(onConfirm) },
-                                colors = actionColors,
-                            ) {
-                                Text(copy.remove, color = destructiveColor)
-                            }
-                        }
-                    }
+            Text(
+                text = copy.removeTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = copy.removeMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = readableSecondaryTextColor(),
+            )
+            Text(
+                text = offlineNotice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = readableSecondaryTextColor(),
+            )
+            PopupActions {
+                TextButton(onClick = onDismiss, colors = actionColors) {
+                    Text(cancelLabel)
                 }
+                PopupConfirmButton(copy.remove, { displayedSource?.let(onConfirm) }, destructive = true)
             }
         }
     }
@@ -591,7 +571,7 @@ private fun LibrarySourceChooserSheet(
     onAddFolder: () -> Unit,
     onAddNetwork: () -> Unit,
 ) {
-    val motionSpecs = rememberMotionSpecs()
+    val transitions = rememberMotionTransitions()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -600,8 +580,8 @@ private fun LibrarySourceChooserSheet(
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.matchParentSize(),
-            enter = fadeIn(animationSpec = motionSpecs.fadeIn()),
-            exit = fadeOut(animationSpec = motionSpecs.fadeOut()),
+            enter = transitions.scrimEnter(),
+            exit = transitions.scrimExit(),
         ) {
             Box(
                 modifier = Modifier
@@ -616,6 +596,7 @@ private fun LibrarySourceChooserSheet(
         }
         PopupCardMotionHost(
             surfaceId = "folders.source_chooser",
+            edge = Alignment.Bottom,
             visible = visible,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -631,6 +612,7 @@ private fun LibrarySourceChooserSheet(
                 ),
         ) {
             FrostedSheet(
+                visible = visible,
                 onDismiss = onDismiss,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -670,21 +652,11 @@ private fun LibrarySourceChooserSheet(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                .elovaireClickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_x),
-                                contentDescription = copy.closeSourcePicker,
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                        PopupIconButton(
+                            iconResId = R.drawable.ic_lucide_x,
+                            contentDescription = copy.closeSourcePicker,
+                            onClick = onDismiss,
+                        )
                     }
                     LibrarySourceChoice(
                         iconResId = R.drawable.ic_lucide_library,
@@ -712,22 +684,11 @@ private fun LibrarySourceChoice(
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    val interactionSource = rememberElovaireInteractionSource()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-            .elovaireActionBump(
-                interactionSource = interactionSource,
-                label = "library_source_choice_bump",
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .elovaireClickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -749,7 +710,7 @@ private fun LibrarySourceChoice(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Icon(
@@ -758,7 +719,7 @@ private fun LibrarySourceChoice(
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
             modifier = Modifier
                 .size(18.dp)
-                .rotate(180f),
+                .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
         )
     }
 }
@@ -1448,28 +1409,22 @@ private fun SftpHostTrustDialog(
     onTrust: () -> Unit,
 ) {
     FoldSafeDialog(onDismissRequest = onDismiss) {
-        DynamicBackdropSurface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
-            shape = RoundedCornerShape(ElovaireRadii.card),
-            borderColor = blurSurfaceBorderColor(),
-        ) {
-            Column(modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface)
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(server, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
-                        color = readableSecondaryTextColor())
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(fingerprint, modifier = Modifier.fillMaxWidth().testTag("sftp_host_fingerprint"),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                    }
+        Column(modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(server, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                    color = readableSecondaryTextColor())
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(fingerprint, modifier = Modifier.fillMaxWidth().testTag("sftp_host_fingerprint"),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(cancel) }
-                    TextButton(onClick = onTrust, modifier = Modifier.testTag("sftp_trust_host")) { Text(trust) }
-                }
+            }
+            PopupActions {
+                TextButton(onClick = onDismiss) { Text(cancel) }
+                PopupConfirmButton(trust, onTrust, modifier = Modifier.testTag("sftp_trust_host"))
             }
         }
     }
@@ -1585,31 +1540,25 @@ private fun JellyfinLibrarySelectionDialog(
     onSelect: (String?) -> Unit,
 ) {
     FoldSafeDialog(onDismissRequest = onDismiss) {
-        DynamicBackdropSurface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
-            shape = RoundedCornerShape(ElovaireRadii.card),
-            borderColor = blurSurfaceBorderColor(),
-        ) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface)
-                if (libraries.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
-                else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
-                    item(key = "all-libraries") {
-                        Text(allSongsLabel, modifier = Modifier.fillMaxWidth().clickable { onSelect(null) }
-                            .defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
-                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    items(libraries, key = { "library:${it.id}" }) { library ->
-                        Text(library.name.ifBlank { library.id }, modifier = Modifier.fillMaxWidth()
-                            .clickable { onSelect(library.id) }.defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
-                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    }
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (libraries.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
+            else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                item(key = "all-libraries") {
+                    Text(allSongsLabel, modifier = Modifier.fillMaxWidth().elovaireClickable { onSelect(null) }
+                        .defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
+                items(libraries, key = { "library:${it.id}" }) { library ->
+                    Text(library.name.ifBlank { library.id }, modifier = Modifier.fillMaxWidth()
+                        .elovaireClickable { onSelect(library.id) }.defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
             }
         }
     }
@@ -1628,41 +1577,35 @@ private fun NetworkDiscoveryDialog(
     onSelect: (DiscoveredNetworkService) -> Unit,
 ) {
     FoldSafeDialog(onDismissRequest = onDismiss) {
-        DynamicBackdropSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(ElovaireRadii.card),
-            borderColor = blurSurfaceBorderColor(),
-        ) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface)
-                if (searching) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(searchingLabel, color = readableSecondaryTextColor())
-                    }
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (searching) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(searchingLabel, color = readableSecondaryTextColor())
                 }
-                if (failure != null) Text(failure, color = MaterialTheme.colorScheme.error)
-                else if (!searching && services.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
-                if (services.isNotEmpty()) {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
-                        items(services, key = { it.server }) { service ->
-                            Column(
-                                modifier = Modifier.fillMaxWidth().clickable { onSelect(service) }
-                                    .defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp),
-                            ) {
-                                Text(service.name, style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface)
-                                Text(service.server, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+            }
+            if (failure != null) Text(failure, color = MaterialTheme.colorScheme.error)
+            else if (!searching && services.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
+            if (services.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                    items(services, key = { it.server }) { service ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().elovaireClickable { onSelect(service) }
+                                .defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp),
+                        ) {
+                            Text(service.name, style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Text(service.server, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
-                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
             }
         }
     }
@@ -1833,7 +1776,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                         .size(48.dp)
                         .testTag("network_source_discover")
                         .clip(RoundedCornerShape(ElovaireRadii.input))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = FrostOpacity))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .elovaireClickable(role = Role.Button, onClick = onDiscover),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2250,3 +2193,6 @@ internal fun SettingNavigationRow(
         )
     }
 }
+
+private val LibraryFolderSelection.rowKey: String
+    get() = uri?.toString() ?: path

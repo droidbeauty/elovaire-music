@@ -134,17 +134,12 @@ internal class RootPlaybackActions internal constructor(
         rewindOnResumeSeconds: Int = 0,
     ) {
         val requestedPart = part ?: book.parts.firstOrNull() ?: return
-        val resumeSongId = if (resume) {
-            playbackManager.audiobookResumeSongId(book.stableKey)
-        } else {
-            null
-        }
-        val selectedPart = book.parts.firstOrNull { it.song.id == resumeSongId } ?: requestedPart
+        val savedProgress = if (resume) playbackManager.audiobookProgress(book.stableKey) else null
+        val selectedPart = book.parts.firstOrNull { it.song.id == savedProgress?.songId } ?: requestedPart
         val orderedSongs = book.parts.map(AudiobookPart::song).distinctBy(Song::id)
         if (orderedSongs.isEmpty() || orderedSongs.none { it.id == selectedPart.song.id }) return
-        val savedProgress = if (resume) playbackManager.audiobookProgress(book.stableKey) else null
         val resumePosition = when {
-            resume && resumeSongId != null && savedProgress?.songId == selectedPart.song.id -> savedProgress.positionMs
+            savedProgress?.songId == selectedPart.song.id -> savedProgress.positionMs
             resume && savedProgress == null -> selectedPart.song.bookmarkMs
             else -> null
         }

@@ -81,7 +81,7 @@ internal object HungarianTranslations {
         noRecentAdditionsMessage = "Adjon albumokat az eszköz Music mappájához, és a legújabbak automatikusan itt jelennek meg",
         recentlyPlayedSongsTitle = "Nemrég lejátszott",
         recentlyPlayedSongsEmpty = "Játsszon le egy dalt a hallgatási előzmények rögzítéséhez",
-        favoriteAlbumsTitle = "Kedvenc albumai",
+        favoriteAlbumsTitle = "Kedvenc albumok",
         favoriteAlbumsSubtitle = "Zene, amelyhez gyakran visszatér",
         noFavoriteAlbumsTitle = "Még nem nyitott meg albumot",
         noFavoriteAlbumsMessage = "Nyisson meg egy albumot, és itt megjelenik a borítója",

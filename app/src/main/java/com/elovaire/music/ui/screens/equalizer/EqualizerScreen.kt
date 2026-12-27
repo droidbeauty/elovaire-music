@@ -1,9 +1,9 @@
 package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
-import elovaire.music.droidbeauty.app.ui.screens.common.SortOptionsPopup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.screens.common.readableMutedIconColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 
 import androidx.compose.animation.AnimatedContent
@@ -50,7 +50,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,14 +67,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -85,7 +82,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -113,6 +109,7 @@ import elovaire.music.droidbeauty.app.domain.model.EqSettings
 import elovaire.music.droidbeauty.app.domain.model.ReverbProfile
 import elovaire.music.droidbeauty.app.domain.model.SpaciousnessMode
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.navigationAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.i18n.localizedEqualizerPreset
 import elovaire.music.droidbeauty.app.ui.i18n.equalizerGainLabel
 import elovaire.music.droidbeauty.app.ui.i18n.preampLabel
@@ -124,12 +121,16 @@ import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.i18n.equalizerCopy
 import elovaire.music.droidbeauty.app.ui.i18n.harmonicEnhancerLabel
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.equalizerAdjustment
+import elovaire.music.droidbeauty.app.ui.screens.common.sectionHeadingStyle
+import elovaire.music.droidbeauty.app.ui.i18n.appLocale
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePillActionMotion
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
-import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
+import elovaire.music.droidbeauty.app.ui.motion.MotionScale
+import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
@@ -165,6 +166,7 @@ internal fun EqualizerScreen(
     onResetReverb: () -> Unit,
     onApplyPreset: (String, EqSettings) -> Unit,
     onSaveCustomPreset: (String) -> Unit,
+    onRenameCustomPreset: (String, String) -> Unit,
     onDeleteCustomPreset: (String) -> Unit,
     onReset: () -> Unit,
 ) {
@@ -210,11 +212,12 @@ internal fun EqualizerScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val gain = equalizerGainLabel(language).uppercase(language.appLocale())
                             Text(
-                                text = equalizerGainLabel(language) + ": " + formatPreampDb(settings.preampDb).replace(" dB", "dB"),
+                                text = "$gain: ${formatPreampDb(settings.preampDb)}",
                                 modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                style = sectionHeadingStyle(gain),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                             )
                             EqPresetSelector(
                                 expanded = presetExpanded,
@@ -225,6 +228,7 @@ internal fun EqualizerScreen(
                                 equalizerEnabled = equalizerEnabled,
                                 onApplyPreset = onApplyPreset,
                                 onSaveCustomPreset = onSaveCustomPreset,
+                                onRenameCustomPreset = onRenameCustomPreset,
                                 onDeleteCustomPreset = onDeleteCustomPreset,
                                 modifier = Modifier.widthIn(max = presetSelectorMaxWidth),
                             )
@@ -488,9 +492,6 @@ internal fun EqualizerScreen(
             },
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        if (presetExpanded) {
-            Box(Modifier.fillMaxSize().zIndex(100f).background(Color.Black.copy(alpha = 0.5f)).clickable { presetExpanded = false })
-        }
     }
 }
 
@@ -589,7 +590,7 @@ private fun EqMacroKnob(
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val range = valueRange.endInclusive - valueRange.start
     val normalized = ((safeValue - valueRange.start) / range).coerceIn(0f, 1f)
-    val accent = Color(0xFF39E38E)
+    val accent = MaterialTheme.colorScheme.equalizerAdjustment
     val valueText = formatTonePercent(safeValue, signed = valueRange.start < 0f)
 
     Column(
@@ -691,6 +692,18 @@ private data class EqPresetDefinition(
     val settings: EqSettings,
 )
 
+private fun matchingCustomPreset(
+    current: EqSettings,
+    selected: String?,
+    presets: List<EqCustomPreset>,
+): EqCustomPreset? {
+    val sanitized = EqValuePolicy.sanitize(current)
+    return presets.firstOrNull { it.name == selected && EqValuePolicy.sanitize(it.settings) == sanitized }
+        ?: presets.firstOrNull { EqValuePolicy.sanitize(it.settings) == sanitized }
+}
+
+private enum class PresetPage { List, Edit, Remove }
+
 @Composable
 private fun EqPresetSelector(
     expanded: Boolean,
@@ -701,146 +714,209 @@ private fun EqPresetSelector(
     equalizerEnabled: Boolean,
     onApplyPreset: (String, EqSettings) -> Unit,
     onSaveCustomPreset: (String) -> Unit,
+    onRenameCustomPreset: (String, String) -> Unit,
     onDeleteCustomPreset: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val language = LocalAppLanguage.current
     val copy = equalizerCopy(language)
     val presets = remember { eqPresetDefinitions() }
-    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingDeleteName by rememberSaveable { mutableStateOf<String?>(null) }
     val presetListState = rememberLazyListState()
-    val sanitized = remember(currentSettings) { EqValuePolicy.sanitize(currentSettings) }
-    val activeCustom = customPresets.firstOrNull {
-        it.name == selectedPresetName && EqValuePolicy.sanitize(it.settings) == sanitized
-    } ?: customPresets.firstOrNull { EqValuePolicy.sanitize(it.settings) == sanitized }
-    val selectedCustom = activeCustom.takeIf { equalizerEnabled }
+    val selectedCustom = if (equalizerEnabled) {
+        matchingCustomPreset(currentSettings, selectedPresetName, customPresets)
+    } else null
     val activeBuiltIn = if (selectedCustom == null && equalizerEnabled) currentSettings.matchingEqPresetName(presets) else null
-    val activeLabel = when {
-        !equalizerEnabled -> "EQ: " + uiPhrase(language, UiPhrase.Off)
-        selectedCustom != null -> selectedCustom.name
-        activeBuiltIn != null -> localizedEqualizerPreset(activeBuiltIn, language)
-        else -> "EQ: " + uiPhrase(language, UiPhrase.Off)
-    }
-    val popupListMaxHeight = with(LocalDensity.current) {
-        (LocalWindowInfo.current.containerSize.height.toDp() - 180.dp).coerceAtLeast(160.dp)
-    }
+    val activeLabel = selectedCustom?.name ?: activeBuiltIn?.let { localizedEqualizerPreset(it, language) }
+        ?: ("EQ: " + uiPhrase(language, UiPhrase.Off))
     Box(modifier = modifier) {
         EqPresetSelectorButton(expanded, activeLabel) { onExpandedChange(!expanded) }
-
-        SortOptionsPopup(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
+    }
+    var mounted by remember { mutableStateOf(expanded) }
+    LaunchedEffect(expanded) { if (expanded) mounted = true }
+    if (!mounted) return
+    var editorName by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleteName by rememberSaveable { mutableStateOf<String?>(null) }
+    var revealName by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(revealName, customPresets) {
+        val name = revealName ?: return@LaunchedEffect
+        val index = customPresets.indexOfFirst { it.name == name }
+        if (index >= 0) {
+            presetListState.scrollToItem(if (index == 0) 0 else index + 1)
+            revealName = null
+        }
+    }
+    fun returnToList() {
+        editorName = null
+        deleteName = null
+    }
+    val deleting = deleteName
+    val page = when {
+        deleting != null -> PresetPage.Remove
+        editorName != null -> PresetPage.Edit
+        else -> PresetPage.List
+    }
+    val motion = rememberMotionSpecs()
+    FoldSafeDialog(
+        onDismissRequest = {
+            if (editorName != null || deleteName != null) returnToList() else onExpandedChange(false)
+        },
+        onBackdropClick = { onExpandedChange(false) },
+        visible = expanded,
+        surfaceId = "eq.preset",
+        editor = true,
+        onExitFinished = { mounted = false },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
+                .animateContentSize(animationSpec = motion.contentSize())
+                .elovaireContentChangeMotion(page)
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(ElovaireRadii.card),
-                color = Color.Transparent,
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    EqPresetPopupHeader(copy.presets, copy.savePreset) { showSaveDialog = true }
-                    Box(Modifier.fillMaxWidth().heightIn(max = minOf(popupListMaxHeight, 212.dp))) {
-                    LazyColumn(
-                        state = presetListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = minOf(popupListMaxHeight, 212.dp))
-                            .testTag("eq_preset_list"),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(presets, key = EqPresetDefinition::name) { preset ->
-                            EqPresetMenuItem(
-                                label = localizedEqualizerPreset(preset.name, language),
-                                settings = preset.settings,
-                                selected = preset.name == activeBuiltIn,
-                                onClick = {
-                                    onApplyPreset(preset.name, currentSettings.copy(bands = preset.settings.bands))
-                                    onExpandedChange(false)
-                                },
-                            )
-                        }
-                        if (customPresets.isNotEmpty()) {
-                            item(key = "custom_presets_header") {
-                                Text(
-                                    text = copy.customPresets + " · " + customPresets.size + "/" + EqCustomPreset.MAX_COUNT,
-                                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 4.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = readableSecondaryTextColor(),
-                                )
-                            }
-                            items(customPresets, key = { "custom_" + it.id }) { preset ->
-                                EqPresetMenuItem(
-                                    label = preset.name,
-                                    settings = preset.settings,
-                                    selected = preset.id == selectedCustom?.id,
-                                    onClick = {
-                                        onApplyPreset(preset.name, preset.settings)
-                                        onExpandedChange(false)
-                                    },
-                                    onDelete = { pendingDeleteName = preset.name },
-                                )
-                            }
-                        }
-                    }
-                    FastScrollbar(state = presetListState, topInset = 0.dp, bottomInset = 0.dp)
-                    }
+            val renaming = editorName?.takeIf { it.isNotEmpty() }
+            when (page) {
+                PresetPage.Remove -> DeleteEqPresetDialog(requireNotNull(deleting), ::returnToList, { onExpandedChange(false) }, onDeleteCustomPreset)
+                PresetPage.Edit -> SaveEqPresetDialog(
+                    initialName = renaming ?: selectedCustom?.name.orEmpty(),
+                    renaming = renaming,
+                    customPresets = customPresets,
+                    onDismiss = ::returnToList,
+                    onClose = { onExpandedChange(false) },
+                    onSave = {
+                        if (renaming == null) onSaveCustomPreset(it) else onRenameCustomPreset(renaming, it)
+                        revealName = it
+                    },
+                )
+                PresetPage.List -> {
+                    EqPresetPopupHeader(copy.presets, copy.savePreset, { editorName = "" }, { onExpandedChange(false) })
+                    EqPresetList(
+                        presetListState, customPresets, selectedCustom, activeBuiltIn, currentSettings,
+                        onApplyPreset = { name, settings ->
+                            onApplyPreset(name, settings)
+                            onExpandedChange(false)
+                        },
+                        onRename = { editorName = it },
+                        onDelete = { deleteName = it },
+                    )
                 }
             }
         }
     }
+}
 
-    if (showSaveDialog) {
-        SaveEqPresetDialog(
-            initialName = selectedCustom?.name.orEmpty(),
-            customPresets = customPresets,
-            onDismiss = { showSaveDialog = false },
-            onSave = onSaveCustomPreset,
-        )
-    }
-    pendingDeleteName?.let { name ->
-        DeleteEqPresetDialog(name, onDismiss = { pendingDeleteName = null }, onDelete = onDeleteCustomPreset)
+@Composable
+private fun EqPresetList(
+    presetListState: androidx.compose.foundation.lazy.LazyListState,
+    customPresets: List<EqCustomPreset>,
+    selectedCustom: EqCustomPreset?,
+    activeBuiltIn: String?,
+    currentSettings: EqSettings,
+    onApplyPreset: (String, EqSettings) -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    val language = LocalAppLanguage.current
+    val copy = equalizerCopy(language)
+    val presets = remember { eqPresetDefinitions() }
+    Box(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+        LazyColumn(
+            state = presetListState,
+            modifier = Modifier.fillMaxWidth().testTag("eq_preset_list"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (customPresets.isNotEmpty()) {
+                item(key = "custom_presets_header") {
+                    Text(
+                        text = copy.customPresets + " · " + customPresets.size + "/" + EqCustomPreset.MAX_COUNT,
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = readableSecondaryTextColor(),
+                    )
+                }
+                items(customPresets, key = { "custom_" + it.id }) { preset ->
+                    EqPresetMenuItem(
+                        label = preset.name,
+                        settings = preset.settings,
+                        selected = preset.id == selectedCustom?.id,
+                        onClick = { onApplyPreset(preset.name, preset.settings) },
+                        onRename = { onRename(preset.name) },
+                        onDelete = { onDelete(preset.name) },
+                    )
+                }
+            }
+            items(presets, key = EqPresetDefinition::name) { preset ->
+                EqPresetMenuItem(
+                    label = localizedEqualizerPreset(preset.name, language),
+                    settings = preset.settings,
+                    selected = preset.name == activeBuiltIn,
+                    onClick = {
+                        onApplyPreset(preset.name, currentSettings.copy(bands = preset.settings.bands))
+                    },
+                )
+            }
+        }
+        FastScrollbar(state = presetListState, topInset = 0.dp, bottomInset = 0.dp)
     }
 }
 
 @Composable
-private fun EqPresetPopupHeader(title: String, saveLabel: String, onSave: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        EqPresetPill(
-            label = saveLabel,
-            selected = false,
-            emphasized = true,
-            modifier = Modifier.testTag("eq_save_preset"),
-            onClick = onSave,
-        )
+private fun EqPresetPopupHeader(title: String, saveLabel: String, onSave: () -> Unit, onClose: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 300.dp * LocalDensity.current.fontScale
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (compact) {
+                PopupIconButton(
+                    iconResId = R.drawable.ic_lucide_plus,
+                    contentDescription = saveLabel,
+                    modifier = Modifier.testTag("eq_save_preset"),
+                    onClick = onSave,
+                )
+            } else {
+                EqPresetPill(
+                    label = saveLabel,
+                    selected = false,
+                    emphasized = true,
+                    modifier = Modifier.widthIn(max = this@BoxWithConstraints.maxWidth * 0.48f).testTag("eq_save_preset"),
+                    onClick = onSave,
+                )
+            }
+            PopupIconButton(R.drawable.ic_lucide_x, uiPhrase(LocalAppLanguage.current, UiPhrase.Cancel), onClick = onClose)
+        }
     }
 }
 
 @Composable
-private fun DeleteEqPresetDialog(name: String, onDismiss: () -> Unit, onDelete: (String) -> Unit) {
+private fun DeleteEqPresetDialog(
+    name: String,
+    onDismiss: () -> Unit,
+    onClose: () -> Unit,
+    onDelete: (String) -> Unit,
+) {
     val language = LocalAppLanguage.current
     var confirmed by remember(name) { mutableStateOf(false) }
     EqPresetDialog(
         title = uiPhrase(language, UiPhrase.Delete),
         onDismiss = onDismiss,
+        onClose = onClose,
     ) { close ->
         Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            EqPresetPill(
+        PopupActions {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text(uiPhrase(language, UiPhrase.Cancel), color = MaterialTheme.colorScheme.onSurface)
+            }
+            PopupConfirmButton(
                 label = uiPhrase(language, UiPhrase.Delete),
-                selected = false,
-                emphasized = true,
+                destructive = true,
                 modifier = Modifier.testTag("eq_confirm_delete"),
                 enabled = !confirmed,
                 onClick = {
@@ -910,6 +986,7 @@ private fun EqPresetMenuItem(
     settings: EqSettings,
     selected: Boolean,
     onClick: () -> Unit,
+    onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
@@ -923,7 +1000,11 @@ private fun EqPresetMenuItem(
             .background(
                 if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
             )
-            .elovaireActionBump(interactionSource = interactionSource, label = "eq_preset_row")
+            .elovaireActionBump(
+                interactionSource = interactionSource,
+                pressedScale = MotionScale.SelectionPressed,
+                label = "eq_preset_row",
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -931,9 +1012,9 @@ private fun EqPresetMenuItem(
                 onClick = onClick,
             )
             .semantics { this.selected = selected }
-            .height(50.dp)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .heightIn(min = 50.dp)
+            .padding(start = 12.dp, end = if (onRename == null) 12.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -946,33 +1027,22 @@ private fun EqPresetMenuItem(
         )
         EqMiniResponseGraph(
             settings = settings,
-            modifier = Modifier.width(64.dp).height(30.dp),
+            modifier = Modifier.width(if (onRename == null) 64.dp else 42.dp).height(30.dp),
         )
+        if (onRename != null) {
+            PopupIconButton(
+                iconResId = R.drawable.ic_lucide_pencil_line,
+                contentDescription = uiPhrase(LocalAppLanguage.current, UiPhrase.Rename) + " " + label,
+                onClick = onRename,
+            )
+        }
         if (onDelete != null) {
-            val deleteInteractionSource = rememberElovaireInteractionSource()
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .elovaireActionBump(interactionSource = deleteInteractionSource, label = "eq_delete_preset")
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = deleteInteractionSource,
-                        indication = null,
-                        role = androidx.compose.ui.semantics.Role.Button,
-                        onClick = onDelete,
-                    )
-                    .semantics {
-                        contentDescription = deleteDescription.orEmpty()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_lucide_x),
-                    contentDescription = null,
-                    tint = readableMutedIconColor(),
-                    modifier = Modifier.size(14.dp),
-                )
-            }
+            PopupIconButton(
+                iconResId = R.drawable.ic_lucide_trash_2,
+                contentDescription = deleteDescription.orEmpty(),
+                destructive = true,
+                onClick = onDelete,
+            )
         }
     }
 }
@@ -980,48 +1050,38 @@ private fun EqPresetMenuItem(
 @Composable
 private fun EqPresetDialog(
     title: String,
+    onClose: () -> Unit,
     onDismiss: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.(() -> Unit) -> Unit,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
-    FoldSafeDialog(
-        onDismissRequest = { visible = false },
-        platformWidth = false,
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        PopupCardMotionHost(
-            visible = visible,
-            surfaceId = "eq.preset",
-            modifier = Modifier.fillMaxWidth().padding(20.dp).widthIn(max = 480.dp),
-            onExitFinished = onDismiss,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(ElovaireRadii.card),
-                color = readableCardSurfaceColor(),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp).semantics { testTagsAsResourceId = true },
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        HeaderIconButton(
-                            iconResId = R.drawable.ic_lucide_x,
-                            contentDescription = uiPhrase(LocalAppLanguage.current, UiPhrase.Cancel),
-                            onClick = { visible = false },
-                        )
-                    }
-                    content { visible = false }
-                }
-            }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HeaderIconButton(
+                iconResId = R.drawable.ic_lucide_chevron_left,
+                contentDescription = navigationAccessibilityCopy(LocalAppLanguage.current).back,
+                showBackground = false,
+                onClick = onDismiss,
+            )
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            PopupIconButton(
+                iconResId = R.drawable.ic_lucide_x,
+                contentDescription = uiPhrase(LocalAppLanguage.current, UiPhrase.Cancel),
+                modifier = Modifier.testTag("eq_close_presets"),
+                onClick = onClose,
+            )
         }
+        content(onDismiss)
     }
 }
 
 @Composable
 private fun SaveEqPresetDialog(
     initialName: String,
+    renaming: String?,
+    onClose: () -> Unit,
     customPresets: List<EqCustomPreset>,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
@@ -1031,11 +1091,16 @@ private fun SaveEqPresetDialog(
     var name by rememberSaveable { mutableStateOf(initialName) }
     var submitted by remember { mutableStateOf(false) }
     val normalized = normalizeEqPresetName(name)
-    val replacing = customPresets.any { it.name.equals(normalized, ignoreCase = true) }
-    val hasSpace = replacing || customPresets.size < EqCustomPreset.MAX_COUNT
-    EqPresetDialog(title = copy.savePreset, onDismiss = onDismiss) { close ->
+    val replacing = customPresets.any { it.name != renaming && it.name.equals(normalized, ignoreCase = true) }
+    val hasSpace = renaming != null || replacing || customPresets.size < EqCustomPreset.MAX_COUNT
+    val conflict = renaming != null && replacing
+    val canSave = normalized.isNotBlank() && normalized != renaming && !conflict && hasSpace && !submitted
+    val title = if (renaming == null) copy.savePreset else uiPhrase(language, UiPhrase.Rename)
+    EqPresetDialog(title = title, onDismiss = onDismiss, onClose = onClose) { close ->
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(focus) { focus.requestFocus() }
         val save = {
-            if (normalized.isNotBlank() && hasSpace && !submitted) {
+            if (canSave && !submitted) {
                 submitted = true
                 onSave(normalized)
                 close()
@@ -1044,14 +1109,22 @@ private fun SaveEqPresetDialog(
         EditorTextField(
             value = name,
             onValueChange = { name = it.take(EqCustomPreset.MAX_NAME_LENGTH) },
-            modifier = Modifier.fillMaxWidth().testTag("eq_preset_name"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("eq_preset_name"),
+            isError = conflict,
             label = copy.presetName,
             singleLine = true,
             enabled = !submitted,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                if (replacing) defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) else save()
+            }),
         )
         when {
+            conflict -> Text(
+                "${copy.customPresets} · $normalized",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
             replacing -> Text(copy.replaceWarning, style = MaterialTheme.typography.bodySmall)
             !hasSpace -> Text(
                 "${copy.customPresets}: ${customPresets.size}/${EqCustomPreset.MAX_COUNT}",
@@ -1059,11 +1132,9 @@ private fun SaveEqPresetDialog(
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            EqPresetPill(
-                label = if (replacing) copy.replace else rootUiCopy(language).save,
-                selected = false,
-                emphasized = true,
-                enabled = normalized.isNotBlank() && hasSpace && !submitted,
+            PopupConfirmButton(
+                label = if (replacing && !conflict) copy.replace else rootUiCopy(language).save,
+                enabled = canSave,
                 modifier = Modifier.testTag("eq_confirm_save"),
                 onClick = { save() },
             )
@@ -1172,7 +1243,9 @@ private fun EqPresetPill(
         animationSpec = rememberMotionSpecs().tween(MotionDuration.Fast),
         label = "eq_preset_selection",
     )
-    val contentColor = if (emphasized) {
+    val contentColor = if (!enabled) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    } else if (emphasized) {
         MaterialTheme.colorScheme.onPrimary
     } else if (selected) {
         MaterialTheme.colorScheme.onPrimary
@@ -1187,7 +1260,7 @@ private fun EqPresetPill(
             label = "${label}_eq_preset_scale",
         ),
         shape = RoundedCornerShape(ElovaireRadii.pill),
-        color = backgroundColor.copy(alpha = if (enabled) backgroundColor.alpha else 0.3f),
+        color = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
     ) {
         Text(
             text = label,
@@ -1233,7 +1306,7 @@ private fun EqResponseGraph(
     }
     val bandFractions = remember { eqBandFractions() }
     val dbLevels = remember { eqDbLevels() }
-    val accentColor = Color(0xFF39E38E)
+    val accentColor = MaterialTheme.colorScheme.equalizerAdjustment
     val guideColor = MaterialTheme.colorScheme.onSurface
     val density = LocalDensity.current
     Box(
@@ -1383,7 +1456,7 @@ private fun EqMiniResponseGraph(
         )
     }
     val bandFractions = remember { eqBandFractions() }
-    val accentColor = Color(0xFF39E38E)
+    val accentColor = MaterialTheme.colorScheme.equalizerAdjustment
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(ElovaireRadii.module))
@@ -1400,16 +1473,6 @@ private fun EqMiniResponseGraph(
                 val pointY = FloatArray(graphPointCount)
                 val strokePath = Path()
                 val fillPath = Path()
-                val gradient = Brush.verticalGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = 0.18f),
-                        accentColor.copy(alpha = 0.07f),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = size.height,
-                )
-                val glowWidth = 4.dp.toPx()
                 val lineWidth = 2.4.dp.toPx()
                 onDrawBehind {
                     repeat(graphPointCount) { index ->
@@ -1437,12 +1500,7 @@ private fun EqMiniResponseGraph(
                     fillPath.lineTo(pointX[graphPointCount - 1], midY)
                     fillPath.lineTo(pointX[0], midY)
                     fillPath.close()
-                    drawPath(path = fillPath, brush = gradient)
-                    drawPath(
-                        path = strokePath,
-                        color = accentColor.copy(alpha = 0.12f),
-                        style = Stroke(width = glowWidth, cap = StrokeCap.Round),
-                    )
+                    drawPath(path = fillPath, color = accentColor.copy(alpha = 0.08f))
                     drawPath(
                         path = strokePath,
                         color = accentColor,

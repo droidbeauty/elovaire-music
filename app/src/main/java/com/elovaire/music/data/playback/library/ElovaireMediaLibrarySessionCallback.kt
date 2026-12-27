@@ -196,7 +196,10 @@ internal class ElovaireMediaLibrarySessionCallback(
                 return@transformOnPlayerLooper emptyMediaItemsWithStartPosition()
             }
             if (queue == null) return@transformOnPlayerLooper emptyMediaItemsWithStartPosition()
-            val result = queue.toMediaItemsWithStartPosition(pending?.persisted?.positionMs ?: C.TIME_UNSET)
+            val result = queue.toMediaItemsWithStartPosition(
+                pending?.persisted?.positionMs ?: C.TIME_UNSET,
+                pending?.persisted?.currentIndex,
+            )
             if (isForPlayback) {
                 if (pending != null) {
                     mediaSession.player.repeatMode = pending.persisted.repeatMode.toPlayerRepeatMode()
@@ -226,15 +229,16 @@ internal class ElovaireMediaLibrarySessionCallback(
         val generation = accessGeneration() ?: return false
         val pending = pendingMediaButtonResumption(consume = true, generation = generation) ?: return false
         if (accessGeneration() != generation) return false
-        val startIndex = pending.queue.queue.indexOfFirst { it.id == pending.queue.startSong.id }
-            .coerceAtLeast(0)
-        playback.restoreSession(pending.queue.queue, startIndex, pending.persisted)
+        playback.restoreSession(pending.queue.queue, pending.persisted.currentIndex, pending.persisted)
         playback.dispatchPlaybackCommand(PlaybackCommand.Play, PlaybackCommandOrigin.ExternalController)
         return true
     }
 
-    private fun ResolvedPlayableQueue.toMediaItemsWithStartPosition(startPositionMs: Long): MediaSession.MediaItemsWithStartPosition {
-        val resolvedStartIndex = queue.indexOfFirst { it.id == startSong.id }.coerceAtLeast(0)
+    private fun ResolvedPlayableQueue.toMediaItemsWithStartPosition(
+        startPositionMs: Long,
+        savedIndex: Int? = null,
+    ): MediaSession.MediaItemsWithStartPosition {
+        val resolvedStartIndex = savedIndex ?: queue.indexOfFirst { it.id == startSong.id }.coerceAtLeast(0)
         val currentLanguage = language()
         val resolvedStartPositionMs = when {
             startPositionMs == C.TIME_UNSET -> C.TIME_UNSET

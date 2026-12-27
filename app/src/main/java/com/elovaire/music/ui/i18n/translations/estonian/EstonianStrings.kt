@@ -85,7 +85,7 @@ internal object EstonianTranslations {
         noRecentAdditionsMessage = "Lisage albumid seadme Music kausta ja uusimad ilmuvad siia automaatselt",
         recentlyPlayedSongsTitle = "Hiljuti esitatud",
         recentlyPlayedSongsEmpty = "Kuulamisajaloo alustamiseks esita mõni lugu",
-        favoriteAlbumsTitle = "Sinu lemmikalbumid",
+        favoriteAlbumsTitle = "Lemmikalbumid",
         favoriteAlbumsSubtitle = "Muusika, mille juurde tihti tagasi pöördud",
         noFavoriteAlbumsTitle = "Ühtegi albumit pole veel avatud",
         noFavoriteAlbumsMessage = "Ava album, et näha siin selle kaanepilti",

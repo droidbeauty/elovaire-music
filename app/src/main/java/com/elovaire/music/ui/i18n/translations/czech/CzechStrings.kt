@@ -88,7 +88,7 @@ internal object CzechTranslations {
         noRecentAdditionsMessage = "Přidejte alba do složky Music v zařízení a nejnovější se zde objeví automaticky",
         recentlyPlayedSongsTitle = "Nedávno přehráno",
         recentlyPlayedSongsEmpty = "Přehrajte skladbu a začněte si vytvářet historii poslechu",
-        favoriteAlbumsTitle = "Vaše oblíbená alba",
+        favoriteAlbumsTitle = "Oblíbená alba",
         favoriteAlbumsSubtitle = "Hudba, ke které se často vracíte",
         noFavoriteAlbumsTitle = "Zatím nebyla otevřena žádná alba",
         noFavoriteAlbumsMessage = "Otevřete album a jeho obal se zobrazí zde",

@@ -24,9 +24,14 @@ internal class UpscalerAudioProcessor(
         mask != 0 && AudioTrack.getMinBufferSize(rate, mask, C.ENCODING_PCM_16BIT) > 0
     },
 ) : BaseAudioProcessor() {
-    private val settings = settings.sanitized()
-    private val radius = if (settings.highPrecision) 32 else 16
-    private val gain = 10.0.pow(-this.settings.headroomDb / 20.0).toFloat()
+    private var settings = settings.sanitized()
+    @Volatile private var requested = this.settings
+    internal val enabled: Boolean get() = requested.enabled
+    private var radius = if (settings.highPrecision) 32 else 16
+    private var lookahead = radius
+    private var gain = 10.0.pow(-this.settings.headroomDb / 20.0).toFloat()
+    private var targetGain = gain
+    private var gainRampFrames = 0
     internal var preferFloatOutput: Boolean = false
     internal var supportsFloatOutput: (Int, Int) -> Boolean = { rate, channels ->
         val mask = Util.getAudioTrackChannelConfig(channels)
@@ -44,7 +49,34 @@ internal class UpscalerAudioProcessor(
     private var nextCenter = 0L
     private var tailOutput = AudioProcessor.EMPTY_BUFFER
     private var partialFrame = AudioProcessor.EMPTY_BUFFER
-    private val capacity = radius * 2 + 1
+    // Retain the full window even in standard mode so precision can change mid-stream.
+    private val capacity = 65
+
+    internal fun requestSettings(value: UpscalerSettings) {
+        requested = value.sanitized()
+    }
+
+    // Only the playback thread changes DSP state, between complete input buffers.
+    internal fun applyRequestedSettings(): Boolean {
+        val next = requested
+        if (next === settings) return false
+        val previous = settings
+        settings = next
+        if (previous.headroomDb != next.headroomDb) {
+            targetGain = 10.0.pow(-next.headroomDb / 20.0).toFloat()
+            gainRampFrames = (inputAudioFormat.sampleRate / 500).coerceAtLeast(1)
+        }
+        if (previous.highPrecision != next.highPrecision) {
+            radius = if (next.highPrecision) 32 else 16
+            // Never drop or repeat frames when switching back to a shorter filter.
+            lookahead = maxOf(lookahead, radius)
+            kernels = if (factor > 1) Array(factor) { kernel(it.toDouble() / factor) } else emptyArray()
+        }
+        if (previous.enabled != next.enabled) return true
+        if (!next.enabled || previous.multiplier == next.multiplier) return false
+        // Different requests can resolve to the same hardware-limited rate.
+        return factor == 1 || selectOutput(inputAudioFormat) != outputAudioFormat
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         configurationGeneration++
@@ -81,6 +113,9 @@ internal class UpscalerAudioProcessor(
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         tailOutput = AudioProcessor.EMPTY_BUFFER
         factor = pendingFactor
+        gain = targetGain
+        gainRampFrames = 0
+        lookahead = radius
         inputFrames = 0
         nextCenter = 0
         val frameSize = if (factor > 1) inputAudioFormat.bytesPerFrame else 0
@@ -138,14 +173,14 @@ internal class UpscalerAudioProcessor(
             partialFrame.clear()
             inputFrames++
             if (++slot == capacity) slot = 0
-            if (nextCenter + radius < inputFrames) writeInterpolatedFrames(output)
+            if (nextCenter + lookahead < inputFrames) writeInterpolatedFrames(output)
             processedFrames++
         }
         repeat(frames - processedFrames) {
             readFrame(inputBuffer, slot)
             inputFrames++
             if (++slot == capacity) slot = 0
-            if (nextCenter + radius < inputFrames) writeInterpolatedFrames(output)
+            if (nextCenter + lookahead < inputFrames) writeInterpolatedFrames(output)
         }
         if (inputBuffer.remaining() < frameSize) partialFrame.put(inputBuffer)
         output.flip()
@@ -175,7 +210,7 @@ internal class UpscalerAudioProcessor(
             }
             inputFrames++
             if (++slot == capacity) slot = 0
-            if (nextCenter + radius < inputFrames) writeInterpolatedFrames(output)
+            if (nextCenter + lookahead < inputFrames) writeInterpolatedFrames(output)
         }
         output.flip()
     }
@@ -218,6 +253,10 @@ internal class UpscalerAudioProcessor(
     override fun isEnded(): Boolean = super.isEnded() && !tailOutput.hasRemaining()
 
     private fun writeInterpolatedFrames(output: ByteBuffer) {
+        if (gainRampFrames > 0) {
+            gain += (targetGain - gain) / gainRampFrames
+            gainRampFrames--
+        }
         val windowStart = nextCenter - radius + 1
         val firstTap = (-windowStart).coerceAtLeast(0).toInt()
         val lastTap = (inputFrames - windowStart).coerceAtMost(2L * radius).toInt()

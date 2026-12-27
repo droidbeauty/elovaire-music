@@ -81,7 +81,7 @@ internal object MalayTranslations {
         noRecentAdditionsMessage = "Tambah album ke folder Music pada peranti dan yang terbaharu akan muncul di sini secara automatik",
         recentlyPlayedSongsTitle = "Baru dimainkan",
         recentlyPlayedSongsEmpty = "Mainkan lagu untuk melihatnya dalam sejarah main balik",
-        favoriteAlbumsTitle = "Album kegemaran anda",
+        favoriteAlbumsTitle = "Album kegemaran",
         favoriteAlbumsSubtitle = "Muzik yang anda kerap kembali dengar",
         noFavoriteAlbumsTitle = "Belum ada album yang dibuka",
         noFavoriteAlbumsMessage = "Buka album untuk melihat kulit albumnya di sini",

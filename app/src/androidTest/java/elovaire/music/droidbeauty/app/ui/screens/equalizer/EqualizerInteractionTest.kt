@@ -68,6 +68,10 @@ class EqualizerInteractionTest {
                                 presets.value = presets.value.filterNot { it.name.equals(name, true) } + EqCustomPreset(name, settings.value)
                                 selected.value = name
                             },
+                            onRenameCustomPreset = { old, new ->
+                                presets.value = presets.value.map { if (it.name == old) EqCustomPreset(new, it.settings) else it }
+                                if (selected.value == old) selected.value = new
+                            },
                             onDeleteCustomPreset = { name -> presets.value = presets.value.filterNot { it.name == name } },
                             onReset = { settings.value = EqSettings(); selected.value = null },
                         )
@@ -106,38 +110,42 @@ class EqualizerInteractionTest {
             capture("eq-overview.png")
 
             scrollTo(By.res("eq_preset_selector"), Direction.UP).click()
-            node(By.text("Save preset")).click()
+            node(By.res("eq_save_preset")).click()
             node(By.clazz("android.widget.EditText")).text = "Night"
             node(By.res("eq_confirm_save")).click()
             assertTrue(device.wait(Until.gone(By.res("eq_preset_name")), 4_000L))
             scenario.onActivity { assertEquals(1, presets.value.size) }
-            node(By.text("Save preset")).click()
+            node(By.res("eq_save_preset")).click()
             node(By.text("Replace"))
             node(By.res("eq_confirm_save")).click()
             assertTrue(device.wait(Until.gone(By.res("eq_preset_name")), 4_000L))
             scenario.onActivity { assertEquals(1, presets.value.size) }
 
-            node(By.text("Save preset"))
-            repeat(8) {
-                if (!device.hasObject(By.desc("Delete Night"))) {
-                    node(By.scrollable(true)).scroll(Direction.DOWN, 0.8f)
-                }
-            }
-            node(By.desc("Delete Night")).click()
+            node(By.res("eq_save_preset"))
+            node(By.desc("Delete Night"))
+            node(By.desc("Rename Night")).click()
+            node(By.clazz("android.widget.EditText")).text = "Evening"
+            node(By.res("eq_confirm_save")).click()
+            assertTrue(device.wait(Until.gone(By.res("eq_preset_name")), 4_000L))
+            scenario.onActivity { assertEquals("Evening", presets.value.single().name) }
+            node(By.desc("Delete Evening")).click()
             node(By.res("eq_confirm_delete"))
             device.pressBack()
             assertTrue(device.wait(Until.gone(By.res("eq_confirm_delete")), 4_000L))
             scenario.onActivity { assertEquals(1, presets.value.size) }
-            node(By.desc("Delete Night")).click()
+            node(By.desc("Delete Evening")).click()
             node(By.res("eq_confirm_delete")).click()
             assertTrue(device.wait(Until.gone(By.res("eq_confirm_delete")), 4_000L))
             scenario.onActivity {
                 assertTrue(presets.value.isEmpty())
                 assertTrue(settings.value.preampDb > 0f)
             }
-            device.pressBack()
-            if (!device.wait(Until.gone(By.text("Save preset")), 4_000L)) device.pressBack()
-            assertTrue(device.wait(Until.gone(By.text("Save preset")), 4_000L))
+            node(By.res("eq_save_preset")).click()
+            node(By.clazz("android.widget.EditText")).text = "Discard this"
+            node(By.res("eq_close_presets")).click()
+            assertTrue(device.wait(Until.gone(By.res("eq_preset_name")), 4_000L))
+            assertTrue(device.wait(Until.gone(By.res("eq_save_preset")), 4_000L))
+            scenario.onActivity { assertTrue(presets.value.isEmpty()) }
 
             val frame = CountDownLatch(1)
             scenario.onActivity { activity ->
@@ -149,8 +157,8 @@ class EqualizerInteractionTest {
             }
             assertTrue(frame.await(3, TimeUnit.SECONDS))
             capture("eq-light-large.png")
-            val harmonicToggle = scrollTo(By.res("eq_harmonic_toggle")).visibleBounds
-            device.click(harmonicToggle.right - 24, harmonicToggle.centerY())
+            val toggle = By.clickable(true)
+            scrollTo(By.res("eq_harmonic_toggle").hasDescendant(toggle)).findObject(toggle).click()
             instrumentation.waitForIdleSync()
             scenario.onActivity { assertTrue(settings.value.harmonicEnabled) }
             val harmonicAmount = scrollTo(By.res("eq_harmonic_amount")).visibleBounds

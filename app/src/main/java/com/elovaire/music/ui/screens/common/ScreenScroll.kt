@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
+import elovaire.music.droidbeauty.app.ui.motion.LocalMotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.interaction.InteractionCriticalWindow
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
@@ -547,13 +548,14 @@ private fun Modifier.kuperRubberBand(
     val currentCanScrollBackward by rememberUpdatedState(canScrollBackward)
     val currentCanScrollForward by rememberUpdatedState(canScrollForward)
     val horizontalRtl = orientation == Orientation.Horizontal && LocalLayoutDirection.current == LayoutDirection.Rtl
-    var translationTarget by remember { mutableFloatStateOf(0f) }
+    val reduceMotion = LocalMotionRuntime.current.reduceMotion
+    var translationTarget by remember(reduceMotion) { mutableFloatStateOf(0f) }
     val translation by animateFloatAsState(
         targetValue = translationTarget,
         animationSpec = motionSpecs.spring(dampingRatio = 0.9f, stiffness = 680f),
         label = "list_rubber_band_translation",
     )
-    val maxTranslationPx = with(LocalDensity.current) { 11.dp.toPx() }
+    val maxTranslationPx = if (reduceMotion) 0f else with(LocalDensity.current) { 11.dp.toPx() }
     val connection = remember(maxTranslationPx, orientation, horizontalRtl) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -589,7 +591,7 @@ private fun Modifier.kuperRubberBand(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                if (source != NestedScrollSource.UserInput || maxTranslationPx == 0f) return Offset.Zero
                 val availableDistance = if (orientation == Orientation.Horizontal) {
                     available.x
                 } else {
@@ -618,9 +620,9 @@ private fun Modifier.kuperRubberBand(
     this
         .graphicsLayer {
             if (orientation == Orientation.Horizontal) {
-                translationX = translation
+                translationX = if (maxTranslationPx == 0f) 0f else translation
             } else {
-                translationY = translation
+                translationY = if (maxTranslationPx == 0f) 0f else translation
             }
         }
         .nestedScroll(connection)

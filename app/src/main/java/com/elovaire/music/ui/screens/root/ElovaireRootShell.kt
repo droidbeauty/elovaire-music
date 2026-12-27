@@ -72,11 +72,14 @@ internal fun ElovaireRootShell(
     overlayHost: @Composable BoxScope.(RootChromeLayout) -> Unit,
     playerLayerHost: @Composable BoxScope.() -> Unit,
 ) {
+    val windows = remember { PopupBackdrop() }
+    val sheets = remember { PopupBackdrop() }
     val hinges = LocalRootWindowHinges.current ?: rememberWindowHinges()
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var rootBounds by remember { mutableStateOf<Rect?>(null) }
     CompositionLocalProvider(
+        LocalPopupBackdrop provides windows,
         LocalOverscrollFactory provides overscrollFactory,
         LocalSongMenuActions provides songMenuActions,
         LocalChromeHazeState provides chromeHazeState,
@@ -88,6 +91,7 @@ internal fun ElovaireRootShell(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .popupBackdrop(windows)
                 .onGloballyPositioned { rootBounds = it.boundsInWindow() }
                 .clipToBounds(),
         ) {
@@ -104,13 +108,7 @@ internal fun ElovaireRootShell(
             )
             CompositionLocalProvider(LocalRootWindowSizeClass provides fullWindowSizeClass) {
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().then(safeHeight).then(if (singleFoldPane != null) Modifier.layout { measurable, constraints ->
-                    val paneWidth = singleFoldPane.second.roundToInt().coerceIn(0, constraints.maxWidth)
-                    val pane = measurable.measure(constraints.copy(minWidth = paneWidth, maxWidth = paneWidth))
-                    layout(constraints.maxWidth, pane.height) {
-                        pane.place(singleFoldPane.first.roundToInt().coerceIn(0, constraints.maxWidth - paneWidth), 0)
-                    }
-                } else Modifier),
+                modifier = Modifier.fillMaxSize().then(safeHeight).singleFoldWidth(singleFoldPane),
             ) {
             val windowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
             val windowHeight = maxHeight
@@ -131,6 +129,7 @@ internal fun ElovaireRootShell(
                 } else fullLayout
                 val routeWidth = if (supportsBookPanes) fullLayout.contentPaneWidth else layout.contentPaneWidth
                 Box(modifier = Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().popupBackdrop(sheets)) {
                     Box(
                         modifier = Modifier
                             .align(androidx.compose.ui.Alignment.TopStart)
@@ -162,13 +161,25 @@ internal fun ElovaireRootShell(
                     }
                     }
                     chromeHost(layout)
-                    overlayHost(layout)
+                    }
+                    CompositionLocalProvider(LocalSheetBackdrop provides sheets) { overlayHost(layout) }
                 }
             }
             }
             }
             playerLayerHost()
             }
+        }
+    }
+}
+
+private fun Modifier.singleFoldWidth(pane: Pair<Float, Float>?): Modifier {
+    if (pane == null) return this
+    return layout { measurable, constraints ->
+        val width = pane.second.roundToInt().coerceIn(0, constraints.maxWidth)
+        val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(constraints.maxWidth, child.height) {
+            child.place(pane.first.roundToInt().coerceIn(0, constraints.maxWidth - width), 0)
         }
     }
 }

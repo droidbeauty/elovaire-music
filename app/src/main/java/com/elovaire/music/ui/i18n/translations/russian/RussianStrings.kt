@@ -86,7 +86,7 @@ internal object RussianTranslations {
         noRecentAdditionsMessage = "Добавьте альбомы в папку Music на устройстве, и новейшие автоматически появятся здесь",
         recentlyPlayedSongsTitle = "Недавно воспроизведённое",
         recentlyPlayedSongsEmpty = "Включите песню, и она появится в истории прослушиваний",
-        favoriteAlbumsTitle = "Ваши любимые альбомы",
+        favoriteAlbumsTitle = "Любимые альбомы",
         favoriteAlbumsSubtitle = "Музыка, к которой вы часто возвращаетесь",
         noFavoriteAlbumsTitle = "Пока не был открыт ни один альбом",
         noFavoriteAlbumsMessage = "Откройте альбом, чтобы увидеть здесь его обложку",

@@ -272,18 +272,18 @@ internal class MediaMutationJournal(
             transitionMutex.withLock {
                 var recoveredCount = 0
                 val batch = dao.recoverableLocalMutationBatch(maxRecords)
-                var deferredFailure: Exception? = null
+                var deferredFailure: Throwable? = null
                 batch.mutations.forEach { mutation ->
                     currentCoroutineContext().ensureActive()
                     if (activeOwners.containsKey(mutation.mutationId)) return@forEach
                     if (mutation.recoveryBackupPath != null) {
-                        try {
-                            recoverBackupLocked(mutation)
+                        val failure = runSuspendCatching { recoverBackupLocked(mutation) }.exceptionOrNull()
+                        if (failure == null) {
                             recoveredCount += 1
-                        } catch (failure: Exception) {
-                            if (failure is CancellationException ||
-                                (failure !is IOException && failure !is SecurityException && failure !is IllegalStateException)
-                            ) throw failure
+                        } else {
+                            if (failure !is IOException && failure !is SecurityException && failure !is IllegalStateException) {
+                                throw failure
+                            }
                             // Keep the recovery bytes and move this retry behind older pending edits.
                             dao.upsertMutation(mutation.copy(
                                 updatedAtMs = clock.wallTimeMs(),

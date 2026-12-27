@@ -1,10 +1,9 @@
 package elovaire.music.droidbeauty.app.ui.screens.common
 
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +80,7 @@ internal fun SortOptionsPopup(
 
     val positionProvider = rememberAnchoredMenu(sort = true)
     val density = LocalDensity.current
+    elovaire.music.droidbeauty.app.ui.screens.LocalPopupBackdrop.current?.RegisterPopup(menu = true)
     Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismissRequest,
@@ -123,8 +123,14 @@ internal fun readableMutedIconColor(): Color {
 
 @Composable
 internal fun readableCardSurfaceColor(): Color {
-    return MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity)
+    return MaterialTheme.colorScheme.surface
 }
+
+@Composable
+internal fun sectionHeadingStyle(label: String): TextStyle = MaterialTheme.typography.labelMedium.copy(
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = if (label.any { it.isUpperCase() }) 0.085.em else 0.em,
+)
 
 @Composable
 internal fun SectionHeading(
@@ -134,7 +140,6 @@ internal fun SectionHeading(
 ) {
     val language = LocalAppLanguage.current
     val label = remember(title, language) { title.uppercase(language.appLocale()) }
-    val tracking = remember(label) { if (label.any { it.isUpperCase() }) 0.085.em else 0.em }
     val tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
     Row(
         modifier = modifier.clearAndSetSemantics {
@@ -147,10 +152,7 @@ internal fun SectionHeading(
         Icon(painterResource(iconResId), null, Modifier.size(15.dp), tint = tint)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = tracking,
-            ),
+            style = sectionHeadingStyle(label),
             color = tint,
         )
     }
@@ -191,12 +193,11 @@ internal fun MediaEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            Modifier.size(52.dp).background(colors.surfaceContainer, RoundedCornerShape(ElovaireRadii.module)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
-        }
+        Icon(
+            painterResource(icon), null,
+            Modifier.padding(bottom = 12.dp).size(30.dp),
+            tint = colors.onSurfaceVariant,
+        )
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() })
         Text(message, style = secondaryBodyTextStyle(), color = readableSecondaryTextColor(),

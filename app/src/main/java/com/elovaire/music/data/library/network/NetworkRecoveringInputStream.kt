@@ -66,7 +66,7 @@ internal class NetworkRecoveringInputStream(
         }
         while (true) {
             val serverDelay = retryDelay(lastFailure) ?: throw lastFailure
-            if (retries >= MAX_RETRIES || serverDelay > MAX_SERVER_DELAY_MS) throw lastFailure
+            if (retries >= MAX_RETRIES) throw lastFailure
             retries++
             val waitMs = maxOf(serverDelay, retries * BASE_DELAY_MS + ThreadLocalRandom.current().nextLong(JITTER_MS))
             try {
@@ -118,7 +118,7 @@ internal class NetworkRecoveringInputStream(
     private fun retryDelay(failure: IOException): Long? {
         if (failure is WebDavHttpException && failure.kind == RemoteIoFailureKind.TransientServer) {
             val header = failure.retryAfter ?: return 0L
-            return parseWebDavRetryAfterMillis(header, AndroidAppClock.wallTimeMs())
+            return boundedWebDavRetryAfterMillis(header, AndroidAppClock.wallTimeMs())
         }
         return when (failure.remoteIoFailureKind()) {
             RemoteIoFailureKind.Timeout, RemoteIoFailureKind.ConnectionReset,
@@ -131,9 +131,11 @@ internal class NetworkRecoveringInputStream(
         const val MAX_RETRIES = 2
         const val BASE_DELAY_MS = 100L
         const val JITTER_MS = 50L
-        const val MAX_SERVER_DELAY_MS = 5_000L
     }
 }
+
+internal fun boundedWebDavRetryAfterMillis(value: String, nowMillis: Long): Long? =
+    parseWebDavRetryAfterMillis(value, nowMillis)?.takeIf { it <= 5_000L }
 
 internal fun parseWebDavRetryAfterMillis(value: String, nowMillis: Long): Long? {
     val trimmed = value.trim()

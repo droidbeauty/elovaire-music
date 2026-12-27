@@ -648,8 +648,17 @@ internal fun HeaderIconButton(
     enabled: Boolean = true,
     showBackground: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val diameter = if (compact) 32.dp else 40.dp
+    val colors = MaterialTheme.colorScheme
+    val fill = when {
+        !showBackground -> Color.Transparent
+        !enabled -> colors.surfaceVariant.copy(alpha = 0.32f)
+        !compact -> colors.surfaceVariant.copy(alpha = 0.58f)
+        else -> colors.surfaceVariant
+    }
     val motionSpecs = rememberMotionSpecs()
     val interactionSource = rememberElovaireInteractionSource()
     val sharedBackPainter = LocalSharedBackIconPainter.current
@@ -680,24 +689,16 @@ internal fun HeaderIconButton(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(diameter)
                 .clip(CircleShape)
-                .background(
-                    if (showBackground) {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(
-                            alpha = if (enabled) 0.58f else 0.32f,
-                        )
-                    } else {
-                        Color.Transparent
-                    },
-                ),
+                .background(fill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = iconPainter,
                 contentDescription = contentDescription,
                 tint = tint.copy(alpha = if (enabled) 1f else 0.35f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(diameter / 2),
             )
         }
     }

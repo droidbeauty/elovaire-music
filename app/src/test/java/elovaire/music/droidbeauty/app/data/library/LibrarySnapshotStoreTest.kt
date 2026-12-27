@@ -84,6 +84,15 @@ class LibrarySnapshotStoreTest {
     }
 
     @Test
+    fun revisionPreservesSortedRecordBoundariesAcrossUtf8Batches() {
+        val songs = (150L downTo 1L).map { snapshotSong(it, 10L).copy(title = "Żółć 🎵") }
+        assertEquals(
+            "77977a6f2594da1cede0eede38a5592e7efbf8a753dd96bf5f0459b2716bd15f",
+            librarySongsContentRevision(songs),
+        )
+    }
+
+    @Test
     fun songRevisionPreservesUtf8AndNullFieldEncoding() {
         val song = snapshotSong(id = 1L, modifiedSeconds = 10L).copy(
             title = "Żółć 🎵",

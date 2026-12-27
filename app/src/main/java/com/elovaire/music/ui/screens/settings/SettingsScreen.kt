@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import elovaire.music.droidbeauty.app.BuildConfig
@@ -15,7 +14,6 @@ import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -40,7 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -68,6 +66,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -78,9 +80,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.layout.systemBarsPadding
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.playback.EqValuePolicy
 import elovaire.music.droidbeauty.app.data.update.AppUpdateUiState
@@ -110,14 +109,11 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovairePillActionMotion
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
-import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
-import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
-import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRevealRegistry
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import elovaire.music.droidbeauty.app.ui.theme.ToggleEnabledGreen
+import elovaire.music.droidbeauty.app.ui.theme.primaryText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -234,7 +230,7 @@ internal fun SettingsScreen(
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + buttonNavigationScrollBoost() + 20.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap),
         ) {
             item {
                 SettingsSectionHeader(
@@ -259,14 +255,12 @@ internal fun SettingsScreen(
                         onLanguageSelected = onAppLanguageSelected,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = homeLayoutTitle(appLanguage),
                         subtitle = "",
                         onClick = onOpenHomeLayout,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = styleCopy.title,
                         subtitle = "",
@@ -295,7 +289,6 @@ internal fun SettingsScreen(
                         onClick = onOpenEqualizer,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingToggleRow(
                         title = copy.volumeNormalization,
                         subtitle = copy.volumeNormalizationSubtitle,
@@ -305,7 +298,6 @@ internal fun SettingsScreen(
                             .fillMaxWidth()
                             .align(Alignment.CenterHorizontally),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = copy.crossfadeTitle,
                         subtitle = crossfadeSummary(
@@ -316,7 +308,6 @@ internal fun SettingsScreen(
                         onClick = onOpenCrossfade,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = upscalerCopy.title,
                         subtitle = if (upscalerSettings.enabled && upscalerUnavailableAfterSinkError) {
@@ -331,7 +322,6 @@ internal fun SettingsScreen(
                         onClick = onOpenUpscaler,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = audiobookCopy.title,
                         subtitle = "",
@@ -353,28 +343,24 @@ internal fun SettingsScreen(
                         onClick = onOpenLibraryFolders,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = serverCopy.title,
                         subtitle = serverCopy.cache,
                         onClick = onOpenServerSettings,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = copy.managePlaylistsTitle,
                         subtitle = copy.managePlaylistsSubtitle,
                         onClick = onOpenManagePlaylists,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingNavigationRow(
                         title = smartPlaylistCopy.title,
                         subtitle = smartPlaylistCopy.subtitle,
                         onClick = onOpenSmartPlaylistSettings,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingActionRow(
                         title = copy.scanLibrary,
                         subtitle = copy.scanLibrarySubtitle,
@@ -399,7 +385,6 @@ internal fun SettingsScreen(
             item {
                 SettingsGroup(rowGap = 0.dp) {
                     SettingToggleRow(title = copy.onlineLyricsTitle, subtitle = copy.onlineLyricsSubtitle, enabled = onlineLyricsEnabled, onEnabledChanged = onOnlineLyricsChanged, modifier = Modifier.fillMaxWidth())
-                    DividerLine()
                     SettingToggleRow(
                         title = keepScreenAwakeCopy(appLanguage).first,
                         subtitle = keepScreenAwakeCopy(appLanguage).second,
@@ -407,9 +392,7 @@ internal fun SettingsScreen(
                         onEnabledChanged = onKeepScreenAwakeChanged,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DividerLine()
                     SettingActionRow(title = copy.checkForUpdatesTitle, subtitle = copy.checkForUpdatesSubtitle, actionLabel = updateActionLabel(updateState, appLanguage), actionIconResId = R.drawable.ic_lucide_refresh_cw, enabled = !updateState.isChecking && !updateState.isDownloading && !updateState.isInstalling, onAction = { if (updateState.availableRelease == null) updateController.checkForUpdates(force = true) else updateController.startUpdate() }, modifier = Modifier.fillMaxWidth())
-                    DividerLine()
                     SettingNavigationRow(title = privacyPolicyCopy(appLanguage).title, subtitle = privacyPolicySettingsSubtitle(appLanguage), onClick = onOpenPrivacyPolicy, modifier = Modifier.fillMaxWidth(), testTag = "settings_privacy_policy")
                 }
             }
@@ -418,9 +401,9 @@ internal fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 18.dp),
+                        .padding(top = ElovaireSpacing.sectionHeaderGap),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     DividerLine()
                     Row(
@@ -480,47 +463,31 @@ private fun LanguagePickerRow(
     onLanguageSelected: (AppLanguage) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Row(
-        modifier = modifier.heightIn(min = 52.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    FlowRow(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .elovaireClickable(role = Role.Button, onClick = { expanded = true })
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap, Alignment.CenterVertically),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingLabels(copy.language, subtitle = "", modifier = Modifier.weight(1f))
-        Box {
-            val interactionSource = remember { MutableInteractionSource() }
-            Surface(
-                modifier = Modifier.elovairePillActionMotion(
-                    interactionSource = interactionSource,
-
-                    label = "settings_language_button_scale",
-                ),
-                shape = RoundedCornerShape(ElovaireRadii.pill),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(ElovaireRadii.pill))
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = { expanded = true },
-                        )
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_lucide_languages),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = selectedLanguage.nativeName,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-            }
+        SettingLabels(copy.language, subtitle = "", modifier = Modifier.weight(1f).widthIn(min = 96.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap),
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_lucide_languages),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = selectedLanguage.nativeName,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
     LanguageSelectionDialog(
@@ -543,14 +510,11 @@ private fun LanguageSelectionDialog(
     onDismiss: () -> Unit,
     onConfirm: (AppLanguage) -> Unit,
 ) {
-    val revealRegistry = rememberMotionRevealRegistry()
     val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
-    val motionSpecs = rememberMotionSpecs()
     val copy = remember(selectedLanguage) { rootUiCopy(selectedLanguage) }
     val languages = remember {
         AppLanguage.entries.sortedBy { it.englishName }
     }
-    var pendingLanguage by rememberSaveable(selectedLanguage) { mutableStateOf(selectedLanguage) }
     val rowSpacing = 2.dp
     var mounted by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
@@ -559,154 +523,102 @@ private fun LanguageSelectionDialog(
 
     if (!visible && !mounted) return
 
-    val folds = LocalRootWindowHinges.current
-    val partitioned = (folds?.bookSeparating == true && folds.book != null) || folds?.tabletop != null
-    Dialog(
+    // Keep the draft through the exit, then reopen with the committed language.
+    var pendingLanguage by rememberSaveable(selectedLanguage) { mutableStateOf(selectedLanguage) }
+
+    FoldSafeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !partitioned),
+        visible = visible,
+        surfaceId = "settings.language",
+        onExitFinished = { if (!visible) mounted = false },
     ) {
-        val placement = rememberFoldSafePopupPlacement(560.dp)
-        Box(
+        val compact = LocalRootWindowHinges.current?.tabletop != null ||
+            LocalRootWindowSizeClass.current.height == RootWindowHeightClass.Compact
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .then(if (partitioned) Modifier.systemBarsPadding() else Modifier)
-                .then(placement.containerModifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.BottomCenter,
+                .fillMaxWidth()
+                .fillMaxHeight(if (compact) 1f else 0.5f)
+                .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 18.dp, end = 16.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            PopupCardMotionHost(
-                surfaceId = "settings.language",
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .then(placement.cardModifier)
-                    .fillMaxHeight(if (placement.verticallyPartitioned || LocalRootWindowSizeClass.current.height == RootWindowHeightClass.Compact) 1f else 0.5f),
-                visible = visible && placement.ready,
-                onExitFinished = { if (!visible) mounted = false },
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                DynamicBackdropSurface(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
-                    shape = RoundedCornerShape(
-                        topStart = ElovaireRadii.card,
-                        topEnd = ElovaireRadii.card,
-                    ),
-                    borderColor = null,
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 18.dp, end = 16.dp, bottom = 18.dp)
-                            .animateContentSize(animationSpec = motionSpecs.contentSize()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lucide_languages),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                        .elovaireClickable(onClick = onDismiss),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lucide_x),
-                                        contentDescription = settingsAccessibilityCopy(LocalAppLanguage.current).closeLanguage,
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                            ) {
-                        LazyColumn(
-                            state = listState,
-                            overscrollEffect = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .ensureSingleItemRubberBand(listState),
-                            verticalArrangement = Arrangement.spacedBy(rowSpacing),
-                        ) {
-                            itemsIndexed(languages, key = { _, language -> language.name }) { index, language ->
-                                LanguagePickerOptionRow(
-                                    language = language,
-                                    selected = language == pendingLanguage,
-                                    modifier = Modifier
-                                        .animateItem(
-                                            placementSpec = motionSpecs.listPlacement(),
-                                        )
-                                        .elovaireListReveal(
-                                            itemKey = language.name,
-                                            index = index,
-                                            registry = revealRegistry,
-                                        ),
-                                    onClick = { pendingLanguage = language },
-                                )
-                            }
-                        }
-                        FastScrollbar(
-                            state = listState,
-                            topInset = 0.dp,
-                            bottomInset = 0.dp,
-                            modifier = Modifier.padding(end = 2.dp),
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_lucide_languages),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                PopupIconButton(
+                    iconResId = R.drawable.ic_lucide_x,
+                    contentDescription = settingsAccessibilityCopy(LocalAppLanguage.current).closeLanguage,
+                    onClick = onDismiss,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
+                LazyColumn(
+                    state = listState,
+                    overscrollEffect = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ensureSingleItemRubberBand(listState),
+                    verticalArrangement = Arrangement.spacedBy(rowSpacing),
+                ) {
+                    items(languages, key = { it.name }) { language ->
+                        LanguagePickerOptionRow(
+                            language = language,
+                            selected = language == pendingLanguage,
+                            onClick = { pendingLanguage = language },
                         )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val confirmInteractionSource = rememberElovaireInteractionSource()
-                                Surface(
-                                    modifier = Modifier.elovaireActionBump(
-                                        interactionSource = confirmInteractionSource,
-                                        label = "language_confirm_bump",
-                                    ),
-                                    onClick = { onConfirm(pendingLanguage) },
-                                    interactionSource = confirmInteractionSource,
-                                    shape = RoundedCornerShape(ElovaireRadii.pill),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ) {
-                                    Text(
-                                        text = copy.ok,
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
-                            }
                     }
+                }
+                FastScrollbar(
+                    state = listState,
+                    topInset = 0.dp,
+                    bottomInset = 0.dp,
+                    modifier = Modifier.padding(end = 2.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val confirmInteractionSource = rememberElovaireInteractionSource()
+                Surface(
+                    modifier = Modifier.elovaireActionBump(
+                        interactionSource = confirmInteractionSource,
+                        label = "language_confirm_bump",
+                    ),
+                    onClick = { onConfirm(pendingLanguage) },
+                    interactionSource = confirmInteractionSource,
+                    shape = RoundedCornerShape(ElovaireRadii.pill),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Text(
+                        text = copy.ok,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
                 }
             }
         }
@@ -717,7 +629,6 @@ private fun LanguageSelectionDialog(
 private fun LanguagePickerOptionRow(
     language: AppLanguage,
     selected: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
@@ -734,13 +645,15 @@ private fun LanguagePickerOptionRow(
         label = "language_picker_row_highlight",
     )
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .padding(end = 16.dp)
             .clip(RoundedCornerShape(ElovaireRadii.tile))
             .drawBehind { drawRect(highlightColor) }
+            .semantics { this.selected = selected }
             .elovaireClickable(
+                role = Role.RadioButton,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onClick,
             )
@@ -860,10 +773,7 @@ internal fun SettingsGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .groupedSurface()
-            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = if (rowGap == 0.dp) 4.dp else 10.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(rowGap),
         content = content,
     )
@@ -875,11 +785,14 @@ internal fun SettingsSectionHeader(
     @DrawableRes iconResId: Int,
     first: Boolean = false,
 ) {
-    SectionHeading(
-        title = title,
-        iconResId = iconResId,
-        modifier = Modifier.fillMaxWidth().padding(top = if (first) 4.dp else ElovaireSpacing.itemGap),
-    )
+    Column(Modifier.fillMaxWidth()) {
+        if (!first) DividerLine(Modifier.padding(top = ElovaireSpacing.sectionHeaderGap))
+        SectionHeading(
+            title = title,
+            iconResId = iconResId,
+            modifier = Modifier.fillMaxWidth().padding(top = if (first) 4.dp else ElovaireSpacing.moduleInset),
+        )
+    }
 }
 
 @Composable
@@ -937,13 +850,13 @@ internal fun SettingActionRow(
     val labelSize = MaterialTheme.typography.bodyLarge.fontSize
     val minLabelWidth = with(LocalDensity.current) { labelSize.toDp() * 10 }
     FlowRow(
-        modifier = modifier.heightIn(min = 52.dp).padding(vertical = 10.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingLabels(title, subtitle, Modifier.weight(1f).widthIn(min = minLabelWidth))
-        SettingActionButton(actionLabel, onAction, enabled, actionIconResId)
+        SettingLabels(title, subtitle, Modifier.weight(1f).widthIn(min = minLabelWidth).padding(vertical = 10.dp))
+        SettingActionButton(actionLabel, onAction, enabled, actionIconResId, filled = false)
     }
 }
 
@@ -954,20 +867,24 @@ internal fun SettingActionButton(
     enabled: Boolean = true,
     @DrawableRes actionIconResId: Int? = null,
     modifier: Modifier = Modifier,
+    filled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val colors = MaterialTheme.colorScheme
+    val foreground = if (filled) colors.onPrimary else colors.primaryText
+    val shape = if (filled) RoundedCornerShape(ElovaireRadii.pill) else androidx.compose.ui.graphics.RectangleShape
     Surface(
         modifier = modifier.elovairePillActionMotion(
             interactionSource = interactionSource,
             label = "${actionLabel}_setting_action_scale",
         ),
-        shape = RoundedCornerShape(ElovaireRadii.pill),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
-        contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = if (enabled) 1f else 0.65f),
+        shape = shape,
+        color = if (filled) colors.primary.copy(alpha = if (enabled) 1f else 0.45f) else Color.Transparent,
+        contentColor = foreground.copy(alpha = if (enabled) 1f else 0.65f),
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(ElovaireRadii.pill))
+                .clip(shape)
                 .clickable(
                     role = Role.Button,
                     interactionSource = interactionSource,
@@ -975,8 +892,9 @@ internal fun SettingActionButton(
                     enabled = enabled,
                     onClick = onAction,
                 )
-                .padding(ElovaireSpacing.actionPadding),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .then(if (filled) Modifier else Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp))
+                .padding(if (filled) ElovaireSpacing.actionPadding else PaddingValues(vertical = 10.dp)),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             actionIconResId?.let { iconResId ->
@@ -1106,20 +1024,13 @@ private fun SettingsToggle(
     enabled: Boolean = true,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    val knobColor by animateColorAsState(
-        targetValue = if (checked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = motionSpecs.tween(MotionDuration.Standard),
-        label = "settings_toggle_thumb_color",
-    )
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) ToggleEnabledGreen else Color.Transparent,
-        animationSpec = motionSpecs.tween(MotionDuration.Standard),
-        label = "settings_toggle_track",
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 19.dp else 3.dp,
-        animationSpec = motionSpecs.spring(dampingRatio = 1f, stiffness = 420f),
-        label = "settings_toggle_thumb_offset",
+    val idleColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val activeColor = MaterialTheme.colorScheme.onSurface
+    val activeThumb = MaterialTheme.colorScheme.surface
+    val progress = animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = motionSpecs.refinedEnter(MotionDuration.Standard),
+        label = "settings_toggle",
     )
     Box(
         modifier = Modifier
@@ -1132,16 +1043,25 @@ private fun SettingsToggle(
         contentAlignment = Alignment.CenterEnd,
     ) {
         Box(
-            Modifier.size(40.dp, 24.dp)
-                .background(trackColor, CircleShape)
-                .border(1.5.dp, if (checked) trackColor else knobColor, CircleShape),
-        ) {
-            Box(
-                Modifier.offset { IntOffset(x = thumbOffset.roundToPx(), y = 3.dp.roundToPx()) }
-                    .size(18.dp)
-                    .background(knobColor, CircleShape),
-            )
-        }
+            Modifier.size(40.dp, 24.dp).drawBehind {
+                val fraction = progress.value
+                val radius = size.height / 2f
+                val stroke = 1.5.dp.toPx()
+                val start = Offset(radius, radius)
+                val end = Offset(size.width - radius, radius)
+                val track = activeColor.copy(alpha = fraction)
+                drawLine(track, start, end, size.height, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawRoundRect(
+                    color = lerp(idleColor, activeColor, fraction),
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius - stroke / 2f),
+                    style = Stroke(stroke),
+                )
+                val position = if (layoutDirection == LayoutDirection.Rtl) 1f - fraction else fraction
+                drawCircle(lerp(idleColor, activeThumb, fraction), 9.dp.toPx(), start + (end - start) * position)
+            },
+        )
     }
 }
 
@@ -1192,9 +1112,7 @@ internal fun ThemeModeSegmentedPicker(
     BoxWithConstraints(
         modifier = modifier
             .horizontalGestureSafe()
-            .clip(RoundedCornerShape(ElovaireRadii.input))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = FrostOpacity))
-            .padding(4.dp),
+            .padding(vertical = 4.dp),
     ) {
         val selectedIndex = options.indexOf(selectedMode).coerceAtLeast(0)
         val segmentWidth = maxWidth / options.size
@@ -1208,10 +1126,7 @@ internal fun ThemeModeSegmentedPicker(
         val segmentHeight = maxOf(40.dp, with(density) { labelStyle.lineHeight.toDp() } + 12.dp)
         val indicatorOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
-            animationSpec = motionSpecs.spring(
-                dampingRatio = 1f,
-                stiffness = 420f,
-            ),
+            animationSpec = motionSpecs.mediaRelease(),
             label = "theme_picker_offset",
         )
         val indicatorColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.11f)

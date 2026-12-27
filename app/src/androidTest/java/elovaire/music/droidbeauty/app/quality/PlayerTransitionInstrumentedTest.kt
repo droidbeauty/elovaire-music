@@ -43,6 +43,7 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.interaction.CompactBarPull
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntimeProvider
 import elovaire.music.droidbeauty.app.ui.screens.LyricsEditorUiState
@@ -166,7 +167,28 @@ class PlayerTransitionInstrumentedTest {
     }
 
     @Test
-    fun firstEntryAndQueueArtworkMoveContinuously() {
+    fun firstEntryAndQueueArtworkMoveContinuously() = exercisePlayerEntry(null)
+
+    @Test
+    fun openingPullTracksReversalsUntilRelease() = exercisePlayerEntry(CompactBarPull())
+
+    private fun verifyOpeningPull(pull: CompactBarPull) {
+        fun dragTo(dp: Float): Float {
+            composeRule.runOnUiThread { pull.distancePx = dp * composeRule.density.density }
+            composeRule.mainClock.advanceTimeBy(400)
+            return composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot().top.value
+        }
+        val low = dragTo(60f)
+        val high = dragTo(170f)
+        assertTrue(high < low)
+        assertEquals(low, dragTo(60f), 1f)
+        assertEquals(high, dragTo(170f), 1f)
+        composeRule.runOnUiThread { pull.finish(0f) }
+        composeRule.mainClock.advanceTimeBy(600)
+        assertTrue(composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot().top.value < high)
+    }
+
+    private fun exercisePlayerEntry(pull: CompactBarPull?) {
         val song = motionSong()
         val playback = motionPlayback()
         val chapters = motionChapters()
@@ -175,7 +197,7 @@ class PlayerTransitionInstrumentedTest {
         val generation = mutableLongStateOf(0L)
         var dismissals = 0
         val runtime = mutableStateOf(MotionRuntime(1f))
-        val snapshot = dockSnapshot(song.id)
+        val snapshot = dockSnapshot(song.id).copy(pull = pull)
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
                 MotionRuntimeProvider(runtime.value) {
@@ -213,11 +235,15 @@ class PlayerTransitionInstrumentedTest {
             val initial = composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot()
             composeRule.mainClock.advanceTimeByFrame()
             composeRule.onNodeWithTag("playback_progress_slider", useUnmergedTree = true).assertExists()
+            if (pull != null) {
+                verifyOpeningPull(pull)
+                composeRule.runOnIdle { assertEquals(0, dismissals) }
+                return
+            }
             composeRule.mainClock.advanceTimeBy(600)
             val expanded = composeRule.onNodeWithTag("player_transition_surface").getUnclippedBoundsInRoot()
             assertTrue("First entry should expand from the compact player", initial.right - initial.left < expanded.right - expanded.left)
-            requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)).resolve("adaptive-phone-player.png")
-                .outputStream().use { composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+            capturePhoneLayout("player")
             composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
             composeRule.onNodeWithContentDescription("Queue").assertIsDisplayed()
             val startsInTwoPanes = prepareQueueMotionTest()
@@ -230,8 +256,7 @@ class PlayerTransitionInstrumentedTest {
             val compact = composeRule.onNodeWithTag("player_queue_artwork", useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertQueueArtworkWidth(startsInTwoPanes, (before.right - before.left).value, (compact.right - compact.left).value)
             composeRule.onNodeWithTag("now_playing_queue_list").assertIsDisplayed()
-            requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)).resolve("adaptive-phone-queue.png")
-                .outputStream().use { composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+            capturePhoneLayout("queue")
             if (!startsInTwoPanes && composeRule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                 composeRule.onNodeWithContentDescription("Play").assertDoesNotExist()
                 var closeQueueFocused = false
@@ -262,6 +287,13 @@ class PlayerTransitionInstrumentedTest {
             verifyReducedMotionDismissal(runtime, visible, generation) { dismissals }
         } finally {
             composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun capturePhoneLayout(screen: String) {
+        val directory = requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null))
+        directory.resolve("adaptive-phone-$screen.png").outputStream().use {
+            composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
@@ -331,6 +363,12 @@ class PlayerTransitionInstrumentedTest {
         composeRule.runOnIdle { visible.value = true; generation.longValue++ }
         composeRule.mainClock.advanceTimeBy(600)
         val swipeDistance = 80f * composeRule.density.density
+        // A short pull with a little downward momentum is not a deliberate flick.
+        composeRule.onNodeWithTag("player_queue_artwork").performTouchInput {
+            swipe(start = center, end = center + Offset(0f, swipeDistance / 2), durationMillis = 220)
+        }
+        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.runOnIdle { assertEquals(2, dismissals()) }
         composeRule.onNodeWithTag("player_queue_artwork").performTouchInput {
             swipe(start = center, end = center + Offset(0f, swipeDistance), durationMillis = 2500)
         }

@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
@@ -129,7 +128,7 @@ private fun StyleOptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
+            .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, borderColor, shape)
             .semantics { this.selected = selected }
             .elovaireClickable(role = Role.RadioButton, onClick = onClick)

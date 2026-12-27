@@ -48,7 +48,13 @@ internal class ElovaireRenderersFactory(
             encodedProcessingRequired = encodedProcessingRequired,
             floatOutputEnabled = enableFloatOutput,
             processorsSettled = {
-                audioProcessors.all { it is EqualizerAudioProcessor && it.isSettledForBypass }
+                audioProcessors.all {
+                    when (it) {
+                        is EqualizerAudioProcessor -> it.isSettledForBypass
+                        is UpscalerAudioProcessor -> !it.enabled
+                        else -> false
+                    }
+                }
             },
         )
     }

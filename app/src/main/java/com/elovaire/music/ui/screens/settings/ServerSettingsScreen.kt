@@ -3,7 +3,6 @@ package elovaire.music.droidbeauty.app.ui.screens
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +49,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.serverSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import kotlin.math.roundToInt
 
@@ -123,25 +120,24 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
     }
 
     if (confirmClear) FoldSafeDialog(onDismissRequest = { confirmClear = false }) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            DynamicBackdropSurface(modifier = Modifier.fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
-                shape = RoundedCornerShape(ElovaireRadii.card),
-                borderColor = blurSurfaceBorderColor()) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(copy.clear, style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(copy.clearDescription, modifier = Modifier.testTag("clear_server_cache_explanation"),
-                        style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                        val colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                        TextButton(onClick = { confirmClear = false }, colors = colors) { Text(uiPhrase(language, UiPhrase.Cancel)) }
-                        TextButton(onClick = {
-                            confirmClear = false
-                            model.clear()
-                        }, modifier = Modifier.testTag("confirm_clear_server_cache"), colors = colors) { Text(copy.clear) }
-                    }
-                }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(copy.clear, style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(copy.clearDescription, modifier = Modifier.testTag("clear_server_cache_explanation"),
+                style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
+            PopupActions {
+                val colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                TextButton(onClick = { confirmClear = false }, colors = colors) { Text(uiPhrase(language, UiPhrase.Cancel)) }
+                PopupConfirmButton(
+                    label = copy.clear,
+                    onClick = {
+                        confirmClear = false
+                        model.clear()
+                    },
+                    modifier = Modifier.testTag("confirm_clear_server_cache"),
+                    destructive = true,
+                )
             }
         }
     }

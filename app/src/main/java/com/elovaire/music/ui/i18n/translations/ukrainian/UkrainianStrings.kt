@@ -86,7 +86,7 @@ internal object UkrainianTranslations {
         noRecentAdditionsMessage = "Додайте альбоми до папки Music на пристрої, і найновіші автоматично з’являться тут",
         recentlyPlayedSongsTitle = "Нещодавно відтворене",
         recentlyPlayedSongsEmpty = "Увімкніть пісню, і вона з’явиться в історії прослуховувань",
-        favoriteAlbumsTitle = "Ваші улюблені альбоми",
+        favoriteAlbumsTitle = "Улюблені альбоми",
         favoriteAlbumsSubtitle = "Музика, до якої ви часто повертаєтесь",
         noFavoriteAlbumsTitle = "Ще не було відкрито жодного альбому",
         noFavoriteAlbumsMessage = "Відкрийте альбом, щоб побачити тут його обкладинку",

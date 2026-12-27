@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import android.util.Log
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
@@ -13,14 +12,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,11 +28,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -61,11 +56,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -82,18 +74,13 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import dev.chrisbanes.haze.HazeState
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.MiscPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.miscPhrase
@@ -107,14 +94,13 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
-import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.MotionVisibilityHost
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionRevealRegistry
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
+import elovaire.music.droidbeauty.app.ui.theme.artworkSurface
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
-import androidx.compose.foundation.gestures.detectTapGestures
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import kotlinx.coroutines.launch
 
@@ -124,6 +110,7 @@ internal fun PlaylistArtworkPreview(
     title: String,
     modifier: Modifier = Modifier,
     placeholderIconSize: Dp = 20.dp,
+    onCard: Boolean = false,
     cornerRadius: Dp = ElovaireRadii.artworkSmall,
 ) {
     val language = LocalAppLanguage.current
@@ -132,31 +119,10 @@ internal fun PlaylistArtworkPreview(
     val usesCollage = collageSongs.size >= 4
     val coverSong = songs.firstOrNull()
     Box(modifier = modifier.aspectRatio(1f)) {
-        if (songs.isNotEmpty()) {
-            val gradient = rememberArtworkGradient(coverSong?.artUri)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 12.dp, top = 18.dp, end = 12.dp, bottom = 8.dp)
-                    .clip(RoundedCornerShape(cornerRadius))
-                    .drawWithCache {
-                        val colors = gradient.value
-                        val brush = Brush.verticalGradient(
-                            colors = listOf(
-                                colors.first().copy(alpha = 0f),
-                                colors.first().copy(alpha = 0.12f),
-                                colors.last().copy(alpha = 0.2f),
-                            ),
-                        )
-                        onDrawBehind { drawRect(brush) }
-                    }
-                    .blur(30.dp),
-            )
-        }
         Surface(
             modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(cornerRadius),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = if (onCard) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.artworkSurface,
         ) {
             when {
                 usesCollage -> {
@@ -175,6 +141,7 @@ internal fun PlaylistArtworkPreview(
                                     val song = collageSongs.getOrNull((rowIndex * 2) + columnIndex)
                                     if (song != null) {
                                         ArtworkImage(
+                                            onCard = onCard,
                                             uri = song.artUri,
                                             title = song.title,
                                             modifier = Modifier
@@ -199,6 +166,7 @@ internal fun PlaylistArtworkPreview(
                 songs.isNotEmpty() -> {
                     ArtworkImage(
                         uri = coverSong?.artUri,
+                        onCard = onCard,
                         title = coverSong?.title ?: title,
                         modifier = Modifier.fillMaxSize(),
                         cornerRadius = cornerRadius,
@@ -253,80 +221,46 @@ internal fun PlaylistNameDialog(
     LaunchedEffect(visible) {
         if (visible) mounted = true
     }
-    val hinges = LocalRootWindowHinges.current
-    val useFoldPlacement = (hinges?.bookSeparating == true && hinges.book != null) || hinges?.tabletop != null
-    if (mounted) Dialog(
+    if (mounted) FoldSafeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = !useFoldPlacement,
-            decorFitsSystemWindows = false,
-        ),
+        visible = visible,
+        surfaceId = surfaceId,
+        editor = true,
+        onExitFinished = { mounted = false },
     ) {
-        val placement = rememberFoldSafePopupPlacement(maxWidth = 560.dp, centerVertically = true)
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .then(if (useFoldPlacement) placement.containerModifier else Modifier),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
         ) {
-            Box(Modifier.matchParentSize().pointerInput(onDismiss) {
-                detectTapGestures { onDismiss() }
-            })
-            PopupCardMotionHost(
-                surfaceId = surfaceId,
-                visible = visible && (!useFoldPlacement || placement.ready),
-                onExitFinished = { mounted = false },
-                modifier = (if (useFoldPlacement) placement.cardModifier else Modifier.fillMaxWidth())
-                    .heightIn(max = (maxHeight - 40.dp).coerceAtLeast(0.dp))
-                    .offset(y = if (useFoldPlacement || maxHeight < 360.dp) 0.dp else (-20).dp)
-                    .padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
-            ) {
-                DynamicBackdropSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Keep taps on card whitespace off the scrim without consuming child gestures.
-                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
-                    shape = RoundedCornerShape(ElovaireRadii.card),
-                    borderColor = blurSurfaceBorderColor(),
-                ) {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
-                ) {
-                    Text(
-                        text = displayTitle,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    PlaylistNameInputField(
-                        value = name,
-                        onValueChange = { name = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        requestFocusOnStart = true,
-                        onImeDone = {
-                            if (name.trim().isNotBlank()) {
-                                onConfirm(name.trim())
-                            }
-                        },
-                    )
-                    PlaylistNameDialogActions(
-                        canConfirm = canConfirm,
-                        cancelLabel = uiPhrase(language, UiPhrase.Cancel),
-                        confirmLabel = displayConfirmLabel,
-                        onDismiss = onDismiss,
-                        onConfirm = { onConfirm(name.trim()) },
-                    )
-                }
-                }
-            }
+            Text(
+                text = displayTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            PlaylistNameInputField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                requestFocusOnStart = true,
+                onImeDone = {
+                    if (name.trim().isNotBlank()) {
+                        onConfirm(name.trim())
+                    }
+                },
+            )
+            PlaylistNameDialogActions(
+                canConfirm = canConfirm,
+                cancelLabel = uiPhrase(language, UiPhrase.Cancel),
+                confirmLabel = displayConfirmLabel,
+                onDismiss = onDismiss,
+                onConfirm = { onConfirm(name.trim()) },
+            )
         }
     }
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 private fun PlaylistNameDialogActions(
     canConfirm: Boolean,
     cancelLabel: String,
@@ -334,46 +268,11 @@ private fun PlaylistNameDialogActions(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
+    PopupActions {
         TextButton(onClick = onDismiss) {
-            Text(
-                text = cancelLabel,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Text(cancelLabel, color = MaterialTheme.colorScheme.onSurface)
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        val confirmInteractionSource = rememberElovaireInteractionSource()
-        Surface(
-            modifier = Modifier.elovaireActionBump(
-                enabled = canConfirm,
-                interactionSource = confirmInteractionSource,
-                label = "playlist_create_confirm_bump",
-            ),
-            onClick = onConfirm,
-            enabled = canConfirm,
-            interactionSource = confirmInteractionSource,
-            shape = RoundedCornerShape(ElovaireRadii.pill),
-            color = if (canConfirm) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-            } else {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-            },
-            contentColor = if (canConfirm) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.52f)
-            },
-        ) {
-            Text(
-                text = confirmLabel,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            )
-        }
+        PopupConfirmButton(confirmLabel, onConfirm, enabled = canConfirm)
     }
 }
 
@@ -402,7 +301,7 @@ internal fun PlaylistCreateFullScreenLayer(
     val backdropAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = motionSpecs.tween(
-            durationMillis = if (visible) MotionDuration.FullScreenEnter else MotionDuration.FullScreenExit,
+            durationMillis = if (visible) MotionDuration.TopLevelExit else MotionDuration.FullScreenExit,
             easing = if (visible) MotionEasing.FadeIn else MotionEasing.FadeOut,
         ),
         label = "playlist_create_backdrop_alpha",
@@ -452,7 +351,7 @@ internal fun PlaylistCreateFullScreenLayer(
                 surfaceId = surfaceId,
                 modifier = Modifier.fillMaxSize(),
                 enter = transitions.fullScreenForwardEnter(),
-            exit = transitions.fullScreenBackExit(),
+                exit = fadeOut(animationSpec = motionSpecs.refinedExit(MotionDuration.FullScreenExit)),
                 onExitFinished = {
                     mounted = false
                     name = ""
@@ -481,7 +380,7 @@ internal fun PlaylistCreateFullScreenLayer(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(previewShape)
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = FrostOpacity))
+                                .background(MaterialTheme.colorScheme.surface)
                                 .border(
                                     width = 1.dp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
@@ -494,6 +393,7 @@ internal fun PlaylistCreateFullScreenLayer(
                             PlaylistArtworkPreview(
                                 songs = emptyList(),
                                 title = previewName,
+                                onCard = true,
                                 modifier = Modifier.size(88.dp),
                                 placeholderIconSize = 24.dp,
                             )
@@ -664,7 +564,6 @@ internal fun PlaylistSelectionDialog(
     onDismiss: () -> Unit,
     onPlaylistSelected: suspend (Long) -> PlaylistMutationResult,
     onCreatePlaylist: PlaylistCreateAction?,
-    hazeState: HazeState? = null,
 ) {
     val revealRegistry = rememberMotionRevealRegistry()
     val language = LocalAppLanguage.current
@@ -672,7 +571,7 @@ internal fun PlaylistSelectionDialog(
     val listState = rememberElovaireLazyListState("playlist_picker", title, subtitle)
     val createPlaylist = onCreatePlaylist
     var showPlaylistCreator by rememberSaveable(title, subtitle) { mutableStateOf(false) }
-    var playlistCreatorMounted by remember { mutableStateOf(false) }
+    var playlistCreatorMounted by remember { mutableStateOf(showPlaylistCreator) }
     var selectedPlaylistId by rememberSaveable(title, subtitle) { mutableStateOf<Long?>(null) }
     var isAddingToPlaylist by rememberSaveable(title, subtitle) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -680,224 +579,174 @@ internal fun PlaylistSelectionDialog(
     val rowHeight = 60.dp
     val rowSpacing = 4.dp
     val maxListHeight = (rowHeight * visibleRows) + (rowSpacing * (visibleRows - 1))
-    val displayedRows = remember(playlists, playlistSongsById) {
-        buildPlaylistPickerRowModels(playlists, playlistSongsById)
-    }
-
-    LaunchedEffect(playlists) {
-        if (selectedPlaylistId != null && playlists.none { it.id == selectedPlaylistId }) {
-            selectedPlaylistId = null
-        }
-    }
     var mounted by remember { mutableStateOf(visible) }
     LaunchedEffect(visible) {
         if (visible) mounted = true
     }
-    if (mounted) FoldSafeDialog(onDismissRequest = onDismiss, platformWidth = false) {
-        Box(
+    if (!mounted && !playlistCreatorMounted) return
+    val availablePlaylists = remember(playlists) { playlists.filterNot(Playlist::isSystem) }
+    LaunchedEffect(availablePlaylists) {
+        if (selectedPlaylistId != null && availablePlaylists.none { it.id == selectedPlaylistId }) {
+            selectedPlaylistId = null
+        }
+    }
+    if (mounted && !playlistCreatorMounted) FoldSafeDialog(
+        onDismissRequest = onDismiss,
+        visible = visible,
+        surfaceId = "playlists.add_songs",
+        onExitFinished = { mounted = false },
+    ) {
+        val displayedRows = remember(availablePlaylists, playlistSongsById) {
+            buildPlaylistPickerRowModels(availablePlaylists, playlistSongsById)
+        }
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(onDismiss) {
-                    detectTapGestures { onDismiss() }
-                },
-            contentAlignment = Alignment.Center,
+                .animateContentSize(animationSpec = motionSpecs.contentSize(), alignment = Alignment.BottomCenter)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            PopupCardMotionHost(
-                surfaceId = "playlists.add_songs",
-                visible = visible,
-                onExitFinished = { mounted = false },
-                modifier = Modifier
-                    .widthIn(max = 440.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = ElovaireSpacing.screenHorizontalPadding),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                DynamicBackdropSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .consumePointersWithoutSemantics(),
-                    shape = RoundedCornerShape(ElovaireRadii.dialog),
-                    borderColor = blurSurfaceBorderColor(),
-                    hazeState = hazeState,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 20.dp)
-                            .animateContentSize(animationSpec = motionSpecs.contentSize()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_lucide_list_plus),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = secondaryBodyTextStyle().copy(fontWeight = FontWeight.Medium),
+                    color = readableSecondaryTextColor(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxListHeight),
+            ) {
+                if (displayedRows.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_list_plus),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(
-                                text = subtitle,
-                                style = secondaryBodyTextStyle().copy(fontWeight = FontWeight.Medium),
-                                color = readableSecondaryTextColor(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = maxListHeight),
-                        ) {
-                            if (displayedRows.isEmpty()) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = miscPhrase(language, MiscPhrase.NothingInHere),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = readableSecondaryTextColor(),
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            } else {
-                                LazyColumn(
-                                    state = listState,
-                                    overscrollEffect = null,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .ensureSingleItemRubberBand(listState),
-                                    verticalArrangement = Arrangement.spacedBy(rowSpacing),
-                                ) {
-                                    items(
-                                        items = displayedRows,
-                                        key = { it.playlist.id },
-                                        contentType = { "playlist_picker_row" },
-                                    ) { row ->
-                                        PlaylistPickerRow(
-                                            playlist = row.playlist,
-                                            previewSongs = row.previewSongs,
-                                            durationMs = row.durationMs,
-                                            selected = row.playlist.id == selectedPlaylistId,
-                                            modifier = Modifier
-                                                .elovaireListReveal(
-                                                    itemKey = row.playlist.id,
-                                                    index = row.index,
-                                                    registry = revealRegistry,
-                                                ),
-                                            onClick = {
-                                                selectedPlaylistId = if (selectedPlaylistId == row.playlist.id) null else row.playlist.id
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (createPlaylist != null) {
-                            val newPlaylistInteractionSource = rememberElovaireInteractionSource()
-                            Surface(
+                        Text(
+                            text = miscPhrase(language, MiscPhrase.NothingInHere),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = readableSecondaryTextColor(),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        overscrollEffect = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .ensureSingleItemRubberBand(listState),
+                        verticalArrangement = Arrangement.spacedBy(rowSpacing),
+                    ) {
+                        items(
+                            items = displayedRows,
+                            key = { it.playlist.id },
+                            contentType = { "playlist_picker_row" },
+                        ) { row ->
+                            PlaylistPickerRow(
+                                playlist = row.playlist,
+                                previewSongs = row.previewSongs,
+                                durationMs = row.durationMs,
+                                selected = row.playlist.id == selectedPlaylistId,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
-                                    .align(Alignment.CenterHorizontally)
-                                    .elovaireActionBump(
-                                        interactionSource = newPlaylistInteractionSource,
-                                        label = "playlist_new_playlist_bump",
+                                    .elovaireListReveal(
+                                        itemKey = row.playlist.id,
+                                        index = row.index,
+                                        registry = revealRegistry,
                                     ),
                                 onClick = {
-                                    showPlaylistCreator = true
-                                    playlistCreatorMounted = true
-                                    selectedPlaylistId = null
+                                    selectedPlaylistId = if (selectedPlaylistId == row.playlist.id) null else row.playlist.id
                                 },
-                                shape = RoundedCornerShape(ElovaireRadii.pill),
-                                color = if (displayedRows.isEmpty()) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                contentColor = if (displayedRows.isEmpty()) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurface,
-                                interactionSource = newPlaylistInteractionSource,
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lucide_plus),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = uiPhrase(language, UiPhrase.NewPlaylist),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TextButton(onClick = onDismiss) {
-                                Text(
-                                    text = uiPhrase(language, UiPhrase.Cancel),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                )
-                            }
-                            if (displayedRows.isNotEmpty()) {
-                                Spacer(modifier = Modifier.width(10.dp))
-                                val addToPlaylistInteractionSource = rememberElovaireInteractionSource()
-                                Surface(
-                                    modifier = Modifier.elovaireActionBump(
-                                        enabled = selectedPlaylistId != null && !isAddingToPlaylist,
-                                        interactionSource = addToPlaylistInteractionSource,
-                                        label = "playlist_add_to_playlist_bump",
-                                    ),
-                                    onClick = {
-                                        val playlistId = selectedPlaylistId ?: return@Surface
-                                        if (!isAddingToPlaylist) {
-                                            isAddingToPlaylist = true
-                                            scope.launch {
-                                                when (onPlaylistSelected(playlistId)) {
-                                                    is PlaylistMutationResult.Success -> onDismiss()
-                                                    else -> Unit
-                                                }
-                                                isAddingToPlaylist = false
-                                            }
-                                        }
-                                    },
-                                    enabled = selectedPlaylistId != null && !isAddingToPlaylist,
-                                    interactionSource = addToPlaylistInteractionSource,
-                                    shape = RoundedCornerShape(ElovaireRadii.pill),
-                                    color = if (selectedPlaylistId != null) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                                    },
-                                    contentColor = if (selectedPlaylistId != null) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.52f)
-                                    },
-                                ) {
-                                    Text(
-                                        text = uiPhrase(language, UiPhrase.AddToPlaylist),
-                                        modifier = Modifier.padding(ElovaireSpacing.actionPadding),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
-                            }
+                            )
                         }
                     }
+                }
+            }
+            if (createPlaylist != null) {
+                val newPlaylistInteractionSource = rememberElovaireInteractionSource()
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .elovaireActionBump(
+                            interactionSource = newPlaylistInteractionSource,
+                            label = "playlist_new_playlist_bump",
+                        ),
+                    onClick = {
+                        showPlaylistCreator = true
+                        playlistCreatorMounted = true
+                        selectedPlaylistId = null
+                    },
+                    shape = RoundedCornerShape(ElovaireRadii.pill),
+                    color = if (displayedRows.isEmpty()) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    contentColor = if (displayedRows.isEmpty()) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurface,
+                    interactionSource = newPlaylistInteractionSource,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_lucide_plus),
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uiPhrase(language, UiPhrase.NewPlaylist),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                }
+            }
+            PopupActions {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = uiPhrase(language, UiPhrase.Cancel),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                }
+                if (displayedRows.isNotEmpty()) {
+                    PopupConfirmButton(
+                        label = uiPhrase(language, UiPhrase.AddToPlaylist),
+                        enabled = selectedPlaylistId != null && !isAddingToPlaylist,
+                        onClick = {
+                            val playlistId = selectedPlaylistId ?: return@PopupConfirmButton
+                            if (!isAddingToPlaylist) {
+                                isAddingToPlaylist = true
+                                scope.launch {
+                                    when (onPlaylistSelected(playlistId)) {
+                                        is PlaylistMutationResult.Success -> onDismiss()
+                                        else -> Unit
+                                    }
+                                    isAddingToPlaylist = false
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -905,7 +754,7 @@ internal fun PlaylistSelectionDialog(
     if (playlistCreatorMounted && createPlaylist != null) {
         FoldSafeDialog(
             onDismissRequest = { showPlaylistCreator = false },
-            platformWidth = false,
+            fullScreen = true,
         ) {
             PlaylistCreateFullScreenLayer(
                 visible = showPlaylistCreator,
@@ -947,7 +796,7 @@ internal fun PlaylistPickerRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ElovaireRadii.tile))
-            .background(highlightColor)
+            .drawBehind { drawRect(highlightColor) }
             .semantics { this.selected = selected }
             .elovaireClickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -958,6 +807,7 @@ internal fun PlaylistPickerRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PlaylistArtworkPreview(
+                onCard = true,
                 songs = previewSongs,
                 title = playlist.name,
                 modifier = Modifier.size(48.dp),
@@ -1010,7 +860,6 @@ internal fun AddToPlaylistPickerDialog(
     onDismiss: () -> Unit,
     onPlaylistSelected: suspend (Long) -> PlaylistMutationResult,
     onCreatePlaylist: PlaylistCreateAction? = null,
-    hazeState: HazeState? = null,
 ) {
     val language = LocalAppLanguage.current
     PlaylistSelectionDialog(
@@ -1022,6 +871,5 @@ internal fun AddToPlaylistPickerDialog(
         onDismiss = onDismiss,
         onPlaylistSelected = onPlaylistSelected,
         onCreatePlaylist = onCreatePlaylist,
-        hazeState = hazeState,
     )
 }

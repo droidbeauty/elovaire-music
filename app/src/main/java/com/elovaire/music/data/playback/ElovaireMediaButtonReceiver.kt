@@ -34,16 +34,18 @@ internal class DefaultPlaybackResumptionGateway(
     private val persistedSessionReader: () -> PersistedPlaybackSession?,
     private val librarySongsReader: () -> List<Song>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val progress: AudiobookProgressRepository? = null,
 ) : PlaybackResumptionGateway {
     override suspend fun resolve(): MediaButtonPlaybackResumption? = withContext(ioDispatcher) {
         if (!hasAudioReadPermission()) return@withContext null
         val persisted = persistedSessionReader() ?: return@withContext null
         val currentSongId = persisted.currentSongId ?: return@withContext null
         if (currentSongId !in persisted.queueSongIds) return@withContext null
-        resolveMediaButtonResumption(
-            persisted = persisted,
-            songs = librarySongsReader(),
-        )
+        val resolved = resolveMediaButtonResumption(persisted, librarySongsReader()) ?: return@withContext null
+        val book = resolved.queue.audiobookContext ?: return@withContext resolved
+        progress?.awaitProgressLoaded()
+        val position = persisted.restorePositionMs(currentSongId, progress?.load(book.bookKey))
+        resolved.copy(persisted = resolved.persisted.copy(positionMs = position, shuffleEnabled = false))
     }
 }
 
@@ -127,7 +129,7 @@ internal fun resolveMediaButtonResumption(
             sourcePlaylistId = persisted.sourcePlaylistId,
             audiobookContext = audiobookContext,
         ),
-        persisted = persisted,
+        persisted = if (persisted.currentIndex == index) persisted else persisted.copy(currentIndex = index),
     )
 }
 

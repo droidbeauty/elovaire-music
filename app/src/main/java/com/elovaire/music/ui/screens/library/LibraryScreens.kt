@@ -2,7 +2,6 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
-import elovaire.music.droidbeauty.app.ui.components.FrostedArtwork
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
@@ -21,7 +20,6 @@ import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -37,7 +35,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -91,7 +88,6 @@ import androidx.compose.ui.Modifier
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireCrossfade
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -148,8 +144,6 @@ import elovaire.music.droidbeauty.app.ui.components.ArtworkImageContent
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberAvailableArtworkUri
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkGradient
-import elovaire.music.droidbeauty.app.ui.components.rememberArtworkPaletteAccent
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedContent
@@ -320,7 +314,7 @@ internal fun HomeScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_lucide_disc_3),
+                        painter = painterResource(id = R.drawable.ic_lucide_music),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                         modifier = Modifier.size(22.dp),
@@ -588,10 +582,9 @@ private fun ListeningFeature(
             .fillMaxWidth()
             .clip(frame)
             .elovaireClickable(role = Role.Button, onClick = onOpen)
-            .border(Dp.Hairline, colors.outlineVariant, frame),
+            .background(colors.surface),
     ) {
         val coverSize = minOf(maxWidth * 0.30f, 104.dp)
-        FrostedArtwork(artwork)
         Row(
             Modifier.fillMaxWidth().padding(ElovaireSpacing.itemGap),
             horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
@@ -600,14 +593,14 @@ private fun ListeningFeature(
             if (hasCover) {
                 Box(
                     modifier = Modifier.size(coverSize).then(artworkModifier)
-                        .clip(RoundedCornerShape(ElovaireRadii.artwork))
-                        .background(colors.surface),
+                        .clip(RoundedCornerShape(ElovaireRadii.gridArtwork))
+                        .background(colors.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (artwork != null) {
                         Image(artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
-                        Icon(painterResource(R.drawable.ic_lucide_disc_3), null, Modifier.size(24.dp), colors.onSurfaceVariant)
+                        Icon(painterResource(R.drawable.ic_lucide_music), null, Modifier.size(24.dp), colors.onSurfaceVariant)
                     }
                 }
             }
@@ -683,28 +676,45 @@ private fun RecentAlbumShelf(
     onOpenCollection: () -> Unit,
     onOpenAlbum: (Album, ExpandOrigin) -> Unit,
 ) {
-    val visibleAlbums = albums.take(4)
+    val visibleAlbums = remember(albums) { albums.take(4) }
+    if (visibleAlbums.isEmpty()) return
     val columns = recentAlbumColumnCount(LocalRootWindowSizeClass.current.width, visibleAlbums.size)
+    val inset = ElovaireSpacing.moduleInset
     val gap = ElovaireSpacing.itemGap
-    Column {
-        SectionLink(
-            title = miscPhrase(LocalAppLanguage.current, MiscPhrase.RecentlyAdded),
-            iconResId = R.drawable.ic_lucide_list_plus,
-            onClick = onOpenCollection,
-        )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Preserve the two-cover phone layout and reveal the next sleeve when scrollable.
-            val tileWidth = if (visibleAlbums.size > columns) {
-                (maxWidth - gap * columns) / (columns + 0.24f)
-            } else {
-                (maxWidth - gap * (columns - 1)) / columns
-            }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
+    Column(Modifier.fillMaxWidth().groupedSurface().padding(bottom = inset)) {
+        Box(Modifier.padding(horizontal = inset)) {
+            SectionLink(
+                title = miscPhrase(LocalAppLanguage.current, MiscPhrase.RecentlyAdded),
+                iconResId = R.drawable.ic_lucide_list_plus,
+                onClick = onOpenCollection,
+            )
+        }
+        if (visibleAlbums.size == 1) {
+            val album = visibleAlbums.first()
+            val uri = rememberAlbumArtworkUri(album)
+            AlbumShortcut(
+                album = album,
+                uri = uri,
+                cover = rememberArtworkBitmap(uri, 192),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = inset),
+                onOpen = { origin -> onOpenAlbum(album, origin) },
+            )
+        } else BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val slots = minOf(columns, visibleAlbums.size)
+            val overflow = visibleAlbums.size > slots
+            val usable = maxWidth - inset * 2 - gap * (slots - 1)
+            val tileWidth = if (overflow) (usable - gap) / (slots + 0.22f) else usable / slots
+            val placement = rememberMotionSpecs().listPlacement<androidx.compose.ui.unit.IntOffset>()
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = inset),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
                 items(visibleAlbums, key = { it.id }) { album ->
                     AlbumGridCard(
                         album = album,
-                        modifier = Modifier.width(tileWidth.coerceIn(1.dp, 280.dp)),
-                        showArtworkGlow = false,
+                        modifier = Modifier.width(tileWidth.coerceIn(1.dp, 280.dp)).animateItem(placementSpec = placement),
+                        artworkCornerRadius = ElovaireRadii.artwork,
+                        onCard = true,
                         onOpen = { origin -> onOpenAlbum(album, origin) },
                     )
                 }
@@ -781,17 +791,18 @@ internal fun AlbumCollectionContent(
     val selectionHazeState = rememberHazeState()
     val selectionModeActive = selectedAlbumIds.isNotEmpty()
     val albumSortEntries = remember(albums) { albumCollectionSortEntries(albums) }
-    val sortedAlbums = remember(albumSortEntries, sortMode) {
-        sortAlbumCollection(albumSortEntries, sortMode)
+    val sortedEntries = remember(albumSortEntries, sortMode) {
+        sortedAlbumEntries(albumSortEntries, sortMode)
     }
-    val displayItems = remember(sortedAlbums, sortMode) {
-        albumCollectionDisplayItems(sortedAlbums, sortMode)
+    val displayItems = remember(sortedEntries, sortMode) {
+        albumCollectionDisplayItems(sortedEntries, sortMode)
     }
     RevealCollectionSelection(openedAlbumId, displayItems, layoutMode, listState, gridState) { item, id ->
         item is AlbumCollectionDisplayItem.AlbumItem && item.album.id == id
     }
-    val selectedAlbums = remember(sortedAlbums, selectedAlbumIds) {
-        sortedAlbums.filter { it.id in selectedAlbumIds }
+    val selectedAlbums = remember(sortedEntries, selectedAlbumIds) {
+        if (selectedAlbumIds.isEmpty()) emptyList()
+        else sortedEntries.mapNotNull { entry -> entry.album.takeIf { it.id in selectedAlbumIds } }
     }
     val selectedAlbumSongs = remember(selectedAlbums) {
         selectedAlbums.flatMap { it.songs }.distinctBy { it.id }
@@ -869,7 +880,7 @@ internal fun AlbumCollectionContent(
                         )
                     }
                     if (
-                        item.revealIndex != sortedAlbums.lastIndex &&
+                        item.revealIndex != sortedEntries.lastIndex &&
                         displayItems.getOrNull(displayIndex + 1) !is AlbumCollectionDisplayItem.MonthHeader
                     ) {
                         Box(
@@ -1025,7 +1036,7 @@ internal fun AlbumCollectionContent(
         visible = showPlaylistPicker && selectionModeActive,
         title = uiPhrase(language, UiPhrase.AddToPlaylist),
         subtitle = albumSelectionSubtitle(selectedAlbums, selectedAlbumSongs, language),
-        playlists = playlists.filterNot { it.isSystem },
+        playlists = playlists,
         playlistSongsById = playlistSongsById,
         onDismiss = { showPlaylistPicker = false },
         onPlaylistSelected = { playlistId ->
@@ -1143,7 +1154,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.albumGridItems(
                     selectionMode = selectionModeActive,
                     selected = album.id in selectedAlbumIds,
                     showText = !dense,
-                    artworkCornerRadius = if (dense) 0.dp else ElovaireRadii.artwork,
+                    artworkCornerRadius = if (dense) 0.dp else ElovaireRadii.gridArtwork,
                         enableSharedTransition = !selectionModeActive,
                     onOpen = { origin -> onOpen(album, origin) },
                     onLongPress = { onLongPress(album) },
@@ -1501,14 +1512,14 @@ internal fun LibraryHubScreen(
                     val columns = if (maxWidth >= 620.dp && LocalDensity.current.fontScale <= 1.35f) 2 else 1
                     val entries = listOf(
                         LibraryMetric(LibraryCollectionKind.Songs, R.drawable.ic_lucide_music, common.songs, totalSongs),
-                        LibraryMetric(LibraryCollectionKind.Albums, R.drawable.ic_lucide_disc_album, common.albums, totalAlbums),
+                        LibraryMetric(LibraryCollectionKind.Albums, R.drawable.ic_lucide_library, common.albums, totalAlbums),
                         LibraryMetric(LibraryCollectionKind.Artists, R.drawable.ic_lucide_mic_vocal, common.artists, totalArtists),
                         LibraryMetric(LibraryCollectionKind.Genres, R.drawable.ic_lucide_guitar, common.genres, totalGenres),
                     )
-                    Column(Modifier.fillMaxWidth().groupedSurface()) {
+                    Column(Modifier.fillMaxWidth()) {
                         entries.chunked(columns).forEachIndexed { index, group ->
-                            if (index > 0) DividerLine(Modifier.padding(horizontal = ElovaireSpacing.moduleInset))
-                            Row(Modifier.fillMaxWidth()) {
+                            if (index > 0) DividerLine()
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                 group.forEach { entry ->
                                     LibraryMetricButton(
                                         entry = entry,
@@ -1564,7 +1575,7 @@ private fun LibraryMetricButton(
         modifier
             .elovaireClickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
-            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
+            .padding(vertical = ElovaireSpacing.itemGap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
     ) {
@@ -2168,7 +2179,7 @@ internal fun ArtistDetailScreen(
                         ArtistSectionTitleRow(
                             title = commonUiCopy(LocalAppLanguage.current).albums,
                             subtitle = availableReleasesLabel(artistAlbums.size, LocalAppLanguage.current),
-                            iconResId = R.drawable.ic_lucide_disc_album,
+                            iconResId = R.drawable.ic_lucide_library,
                         )
                         ArtistAlbumGallery(
                             albums = artistAlbums,
@@ -2244,54 +2255,38 @@ internal fun ArtistDetailScreen(
 
 @Composable
 internal fun ArtistDiscographyPopup(
-    artistName: String,
+    artistName: String?,
     reader: elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyReader,
     visible: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(enabled = visible, onBack = onDismiss)
-    val copy = artistInfoCopy(LocalAppLanguage.current)
-    val commonCopy = commonUiCopy(LocalAppLanguage.current)
-    val transitions = rememberMotionTransitions()
-    val listState = rememberLazyListState()
-    val uriHandler = LocalUriHandler.current
-    var result by remember(artistName) { mutableStateOf<ArtistDiscographyResult?>(null) }
-    var discographyExpanded by remember(artistName) { mutableStateOf(false) }
-    val motionSpecs = rememberMotionSpecs()
-    val chevronRotation = animateFloatAsState(
-        targetValue = if (discographyExpanded) 180f else 0f,
-        animationSpec = motionSpecs.mediaRelease(),
-        label = "artist_discography_chevron",
-    )
-    LaunchedEffect(visible, artistName, reader) {
-        if (!visible) return@LaunchedEffect
-        if (result == null || result == ArtistDiscographyResult.Unavailable) {
-            result = null
-            result = reader.discography(artistName)
+    SheetOverlayHost(visible, "artist_discography_overlay", onDismiss, modifier) {
+        val displayedArtist = rememberSheetData(artistName) ?: return@SheetOverlayHost
+        val copy = artistInfoCopy(LocalAppLanguage.current)
+        val commonCopy = commonUiCopy(LocalAppLanguage.current)
+        val listState = rememberLazyListState()
+        val uriHandler = LocalUriHandler.current
+        var result by remember(displayedArtist) { mutableStateOf<ArtistDiscographyResult?>(null) }
+        var discographyExpanded by remember(displayedArtist) { mutableStateOf(false) }
+        val motionSpecs = rememberMotionSpecs()
+        val chevronRotation = animateFloatAsState(
+            targetValue = if (discographyExpanded) 180f else 0f,
+            animationSpec = motionSpecs.mediaRelease(),
+            label = "artist_discography_chevron",
+        )
+        LaunchedEffect(visible, displayedArtist, reader) {
+            if (!visible) return@LaunchedEffect
+            if (result == null || result == ArtistDiscographyResult.Unavailable) {
+                result = null
+                result = reader.discography(displayedArtist)
+            }
         }
-    }
-    ElovaireAnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = transitions.overlayFadeEnter(initialAlpha = 0.86f),
-        exit = transitions.overlayFadeExit(targetAlpha = 0.94f),
-        label = "artist_discography_overlay",
-    ) {
         val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 560.dp)
         Box(modifier = Modifier.fillMaxSize().then(popupPlacement.containerModifier)) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.46f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-            )
             if (popupPlacement.ready) PopupCardMotionHost(
                 surfaceId = "artist.discography",
+                edge = Alignment.Bottom,
                 visible = visible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -2300,6 +2295,7 @@ internal fun ArtistDiscographyPopup(
                     .testTag("artist_discography_card"),
             ) {
                 FrostedSheet(
+                    visible = visible,
                     onDismiss = onDismiss,
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -2328,28 +2324,18 @@ internal fun ArtistDiscographyPopup(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = localizedArtistName(artistName, LocalAppLanguage.current),
+                                    text = localizedArtistName(displayedArtist, LocalAppLanguage.current),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = readableSecondaryTextColor(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                    .elovaireClickable(onClick = onDismiss),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lucide_x),
-                                    contentDescription = closeArtistInfoLabel(LocalAppLanguage.current),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
+                            PopupIconButton(
+                                iconResId = R.drawable.ic_lucide_x,
+                                contentDescription = closeArtistInfoLabel(LocalAppLanguage.current),
+                                onClick = onDismiss,
+                            )
                         }
                         Spacer(modifier = Modifier.height(14.dp))
                         DividerLine(modifier = Modifier.padding(horizontal = 0.dp))
@@ -2410,7 +2396,7 @@ internal fun ArtistDiscographyPopup(
                                             ) {
                                                 SectionHeading(
                                                     title = copy.discography,
-                                                    iconResId = R.drawable.ic_lucide_disc_album,
+                                                    iconResId = R.drawable.ic_lucide_library,
                                                     modifier = Modifier.weight(1f),
                                                 )
                                                 Icon(
@@ -2612,7 +2598,6 @@ private fun ArtistHeroHeader(
                         ),
                     ),
             )
-            ArtistHeroAccentGradient(sourceUri)
         }
         Column(
             modifier = Modifier
@@ -2679,53 +2664,11 @@ private fun ArtistHeroBackdrop(artistName: String, sourceUri: Uri?) {
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.92f,
             )
         } else {
-            val gradient = rememberArtworkGradient(sourceUri).value
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                gradient.first().copy(alpha = 0.96f),
-                                MaterialTheme.colorScheme.background,
-                                gradient.last().copy(alpha = 0.84f),
-                            ),
-                        ),
-                    ),
-            )
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
         }
     }
-}
-
-@Composable
-private fun BoxScope.ArtistHeroAccentGradient(uri: Uri?) {
-    val paletteAccent = rememberArtworkPaletteAccent(uri).value ?: MaterialTheme.colorScheme.primary
-    val accent by animateColorAsState(
-        targetValue = paletteAccent,
-        animationSpec = rememberMotionSpecs().tween(
-            durationMillis = MotionDuration.Fast,
-            easing = MotionEasing.SoftOut,
-        ),
-        label = "artist_splash_palette_accent",
-    )
-    Box(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .height(100.dp)
-            .drawWithCache {
-                val color = accent
-                val brush = Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.56f to color.copy(alpha = 0.18f),
-                    1f to color.copy(alpha = 0.8f),
-                )
-                onDrawBehind { drawRect(brush) }
-            },
-    )
 }
 
 @OptIn(ExperimentalHazeApi::class)
@@ -2840,22 +2783,22 @@ internal fun FavoriteAlbumsModule(
     title: String,
     onAlbumSelected: (Album, ExpandOrigin) -> Unit,
     iconResId: Int = R.drawable.ic_lucide_star,
+    showHeaderDivider: Boolean = true,
 ) {
     if (albums.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(ElovaireRadii.module)
-    val firstUri = rememberAlbumArtworkUri(albums.first())
-    val cover = rememberArtworkBitmap(firstUri, size = 192)
-    Box(
-        Modifier.fillMaxWidth()
-            .testTag("album_shortcuts")
-            .clip(shape)
-            .border(Dp.Hairline, colors.onSurface.copy(alpha = 0.08f), shape),
-    ) {
-        // Keep the artwork tint subtle under small type, even for pure white covers.
-        FrostedArtwork(cover.value, muted = true)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            SectionHeading(title, iconResId, Modifier.padding(top = 2.dp, bottom = 10.dp))
+    val inset = ElovaireSpacing.moduleInset
+    Box(Modifier.fillMaxWidth().testTag("album_shortcuts").groupedSurface()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)) {
+            SectionHeading(title, iconResId, Modifier.padding(top = 8.dp, bottom = 10.dp))
+            val divider = Modifier.fillMaxWidth()
+                .height(if (showHeaderDivider) 0.75.dp else with(LocalDensity.current) { 1.toDp() })
+                .background(colors.onSurface.copy(alpha = if (showHeaderDivider) 0.15f else 0.07f))
+            if (showHeaderDivider) {
+                Box(divider)
+                // The first album row supplies the other 8 dp of the 10 dp gap.
+                Spacer(Modifier.height(2.dp))
+            }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columnWidth = 138.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val columns = ((maxWidth + 12.dp) / (columnWidth + 12.dp)).toInt()
@@ -2863,21 +2806,16 @@ internal fun FavoriteAlbumsModule(
                 Column {
                     remember(albums, columns) { albums.take(6).chunked(columns) }.forEachIndexed { index, group ->
                         if (index != 0) {
-                            Box(
-                                Modifier.fillMaxWidth()
-                                    .height(with(LocalDensity.current) { 1.toDp() })
-                                    .background(colors.onSurface.copy(alpha = 0.07f)),
-                            )
+                            Box(divider)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             group.forEach { album ->
                                 key(album.id) {
-                                    val first = album.id == albums.first().id
-                                    val uri = if (first) firstUri else rememberAlbumArtworkUri(album)
+                                    val uri = rememberAlbumArtworkUri(album)
                                     AlbumShortcut(
                                         album = album,
                                         uri = uri,
-                                        cover = if (first) cover else rememberArtworkBitmap(uri, 192),
+                                        cover = rememberArtworkBitmap(uri, 192),
                                         modifier = Modifier.weight(1f).openedCollectionRow(
                                             LocalSearchSelection.current == Routes.album(album.id),
                                         ),
@@ -2916,26 +2854,27 @@ private fun AlbumShortcut(
                 onOpen(bounds.toExpandOrigin(size.width.toFloat(), size.height.toFloat()))
             }
             .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtworkImageContent(
             artworkBitmap = cover.value,
+            onCard = true,
             uri = uri,
             title = title,
             modifier = Modifier.size(40.dp).albumSharedArtwork(albumId = album.id, sourceToken = token),
             requestedSizePx = 192,
-            cornerRadius = ElovaireRadii.artworkSmall,
+            cornerRadius = ElovaireRadii.gridArtwork,
             placeholderIconSize = SmallArtworkPlaceholderIconSize,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                title, style = MaterialTheme.typography.bodyLarge,
+                title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 localizedArtistName(album.artist, language), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f),
+                color = readableSecondaryTextColor(),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -3161,7 +3100,6 @@ internal fun HomeRecentSongRow(
                     modifier = Modifier.matchParentSize(),
                     cornerRadius = ElovaireRadii.artworkSmall,
                     placeholderIconSize = SmallArtworkPlaceholderIconSize,
-                    showArtworkGlow = false,
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = isCurrentSong && isPlaybackActive,
@@ -3274,8 +3212,8 @@ private fun AlbumGridCard(
     selectionMode: Boolean = false,
     selected: Boolean = false,
     showText: Boolean = true,
-    artworkCornerRadius: Dp = ElovaireRadii.artwork,
-    showArtworkGlow: Boolean = false,
+    artworkCornerRadius: Dp = ElovaireRadii.gridArtwork,
+    onCard: Boolean = false,
     enableSharedTransition: Boolean = true,
     onOpen: (ExpandOrigin) -> Unit,
     onLongPress: (() -> Unit)? = null,
@@ -3313,6 +3251,7 @@ private fun AlbumGridCard(
         ) {
             ArtworkImage(
                 uri = rememberAlbumArtworkUri(album),
+                onCard = onCard,
                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                 modifier = Modifier
                     .matchParentSize()
@@ -3322,7 +3261,6 @@ private fun AlbumGridCard(
                         enabled = enableSharedTransition,
                     ),
                 cornerRadius = artworkCornerRadius,
-                showArtworkGlow = showArtworkGlow,
             )
             if (selectionMode) {
                 SelectionIndicatorIcon(
@@ -3335,7 +3273,7 @@ private fun AlbumGridCard(
         }
         if (showText) {
             Column(
-                modifier = Modifier.padding(horizontal = 2.dp),
+                modifier = Modifier.padding(horizontal = if (onCard) 0.dp else 2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(

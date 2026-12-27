@@ -83,7 +83,7 @@ internal object BengaliTranslations {
         noRecentAdditionsMessage = "ডিভাইসের Music ফোল্ডারে অ্যালবাম যোগ করুন, নতুনগুলো এখানে স্বয়ংক্রিয়ভাবে দেখাবে",
         recentlyPlayedSongsTitle = "সম্প্রতি শোনা",
         recentlyPlayedSongsEmpty = "শোনার ইতিহাস শুরু করতে একটি গান চালান",
-        favoriteAlbumsTitle = "আপনার প্রিয় অ্যালবাম",
+        favoriteAlbumsTitle = "প্রিয় অ্যালবাম",
         favoriteAlbumsSubtitle = "যে সঙ্গীতে আপনি বারবার ফিরে আসেন",
         noFavoriteAlbumsTitle = "এখনও কোনো অ্যালবাম খোলা হয়নি",
         noFavoriteAlbumsMessage = "এখানে প্রচ্ছদ দেখতে একটি অ্যালবাম খুলুন",

@@ -87,6 +87,7 @@ internal class PrecisionSwitchingAudioSink(
         }
         nextConfig = null
         originalConfig = audioSinkConfig
+        processorChain?.upscaler?.applyRequestedSettings()
         val format = audioSinkConfig.format
         // Channel mapping must precede DSP. For already ordered PCM, run the EQ directly
         // on its native representation and keep it out of Media3's PCM16-only chain.
@@ -168,8 +169,14 @@ internal class PrecisionSwitchingAudioSink(
     }
 
     private fun preparePcmProcessing(config: AudioSink.AudioSinkConfig, presentationTimeUs: Long) {
+        val rateChanged = config.format.sampleMimeType == MimeTypes.AUDIO_RAW &&
+            processorChain?.upscaler?.applyRequestedSettings() == true
+        if (rateChanged) {
+            nativeProcessing = maySwitch && config.outputChannelMapping == null &&
+                canProcessInput(config.format) && canBypassDelegate(config.format)
+        }
         val nextConverted = highResolution && (!maySwitch || requiresPcm16(nativeProcessing))
-        if (nextConverted != converted) {
+        if (rateChanged || nextConverted != converted) {
             try {
                 configureDelegate(config, nextConverted)
             } catch (failure: AudioSink.ConfigurationException) {
@@ -179,6 +186,7 @@ internal class PrecisionSwitchingAudioSink(
                 )
             }
             converted = nextConverted
+            if (nativeProcessing && !converted) processorChain?.upscaler?.reportBypass()
         }
         pendingTimeUs = if (withheldFrames == 0L) presentationTimeUs else
             presentationTimeUs - Util.sampleCountToDurationUs(withheldFrames, config.format.sampleRate)

@@ -11,12 +11,13 @@ import java.util.Locale
 
 internal object AudiobookCatalog {
     fun build(songs: List<Song>): List<Audiobook> {
-        return songs
+        val groups = songs
             .asSequence()
             .filter { it.mediaKind == AudioMediaKind.Audiobook }
             .groupBy(::groupKey)
-            .mapNotNull { (_, parts) -> buildBook(parts) }
-            .let(::sortAudiobooks)
+        if (groups.isEmpty()) return emptyList()
+        val digest = MessageDigest.getInstance("SHA-256")
+        return sortAudiobooks(groups.values.map { buildBook(it, digest) })
     }
 
     internal fun sortAudiobooks(books: List<Audiobook>): List<Audiobook> {
@@ -50,19 +51,23 @@ internal object AudiobookCatalog {
                 matchingParts.getOrPut(stableKey, ::mutableListOf).add(song)
             }
         }
-        return matchingParts
-            .asSequence()
-            .mapNotNull { (_, parts) -> buildBook(parts) }
+        val digest = MessageDigest.getInstance("SHA-256")
+        return matchingParts.values.asSequence()
+            .map { buildBook(it, digest) }
             .minWithOrNull(AUDIOBOOK_COMPARATOR)
     }
 
     private fun groupKey(song: Song): String {
         val uri = song.uri.toString()
-        val source = when {
-            uri.startsWith("content://media/", ignoreCase = true) -> uri.substringAfter("content://media/").substringBefore('/')
-            uri.startsWith("elovaire-network://", ignoreCase = true) -> uri.substringAfter("elovaire-network://").substringBefore('/')
-            else -> uri.substringAfter("://", uri).substringBefore('/')
-        }.lowercase(Locale.ROOT)
+        val prefix = when {
+            uri.startsWith("content://media/", ignoreCase = true) -> "content://media/"
+            uri.startsWith("elovaire-network://", ignoreCase = true) -> "elovaire-network://"
+            else -> "://"
+        }
+        val delimiter = uri.indexOf(prefix)
+        val start = if (delimiter < 0) 0 else delimiter + prefix.length
+        val end = uri.indexOf('/', start)
+        val source = uri.substring(start, if (end < 0) uri.length else end).lowercase(Locale.ROOT)
         val author = (song.albumArtist ?: song.artist).trim().lowercase(Locale.ROOT)
         return if (song.albumId > 0L) {
             "$source|album:${song.albumId}|$author"
@@ -85,13 +90,18 @@ internal object AudiobookCatalog {
             .toHexString()
     }
 
-    private fun buildBook(parts: List<Song>): Audiobook? {
-        val orderedParts = parts.map { song ->
-            PartSortKey(song, song.fileName.lowercase(Locale.ROOT), MediaIdentityResolver.stableKey(song))
-        }.sortedWith(PART_COMPARATOR).distinctBy(PartSortKey::stableKey)
-        val ordered = orderedParts.map(PartSortKey::song)
-        val first = ordered.firstOrNull() ?: return null
-        val stableKey = stableBookKey(orderedParts.minOf(PartSortKey::stableKey))
+    private fun buildBook(parts: List<Song>, digest: MessageDigest): Audiobook {
+        val sorted = parts.mapTo(ArrayList(parts.size), ::PartSortKey)
+        sorted.sortWith(PART_COMPARATOR)
+        val seen = HashSet<String>(parts.size)
+        val ordered = ArrayList<Song>(parts.size)
+        var anchor = sorted.first().stableKey
+        for (part in sorted) {
+            if (seen.add(part.stableKey)) ordered.add(part.song)
+            if (part.stableKey < anchor) anchor = part.stableKey
+        }
+        val first = ordered.first()
+        val stableKey = "book:" + digest.digest(anchor.toByteArray(StandardCharsets.UTF_8)).toHexString()
         val author = ordered
             .asSequence()
             .mapNotNull { it.albumArtist?.trim()?.takeIf(String::isNotBlank) ?: it.artist.trim().takeIf(String::isNotBlank) }
@@ -108,12 +118,6 @@ internal object AudiobookCatalog {
         )
     }
 
-    private fun stableBookKey(anchor: String): String {
-        return "book:" + MessageDigest.getInstance("SHA-256")
-            .digest(anchor.toByteArray(StandardCharsets.UTF_8))
-            .toHexString()
-    }
-
     private fun bookTitle(song: Song): String {
         return song.album.trim()
             .takeUnless { it.isBlank() || it.equals("Unknown Album", ignoreCase = true) }
@@ -127,7 +131,12 @@ internal object AudiobookCatalog {
             ?: song.fileName.substringBeforeLast('.').ifBlank { "Audiobook" }
     }
 
-    private data class PartSortKey(val song: Song, val fileName: String, val stableKey: String)
+    private class PartSortKey(val song: Song) {
+        val stableKey = MediaIdentityResolver.stableKey(song)
+        private var normalizedName: String? = null
+        val fileName: String
+            get() = normalizedName ?: song.fileName.lowercase(Locale.ROOT).also { normalizedName = it }
+    }
 
     private val PART_COMPARATOR = compareBy<PartSortKey>(
         { it.song.discNumber.coerceAtLeast(1) },

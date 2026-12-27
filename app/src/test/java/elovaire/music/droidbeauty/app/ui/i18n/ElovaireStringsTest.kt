@@ -2555,8 +2555,9 @@ class ElovaireStringsTest {
     @Test
     fun homeEmptyStatesRetainMusicFolderAndOpenedAlbumContext() {
         assertEquals("Nie dodano ostatnio żadnych albumów", homeCopy(AppLanguage.Polish).noRecentAdditionsTitle)
-        assertEquals("Вашите любими албуми", homeCopy(AppLanguage.Bulgarian).favoriteAlbumsTitle)
-        assertEquals("Els teus àlbums preferits", homeCopy(AppLanguage.Catalan).favoriteAlbumsTitle)
+        assertEquals("Favorite albums", homeCopy(AppLanguage.English).favoriteAlbumsTitle)
+        assertEquals("Любими албуми", homeCopy(AppLanguage.Bulgarian).favoriteAlbumsTitle)
+        assertEquals("Àlbums preferits", homeCopy(AppLanguage.Catalan).favoriteAlbumsTitle)
         val albumOpenTerms = mapOf(
             AppLanguage.Bulgarian to "отворени", AppLanguage.Catalan to "obert",
             AppLanguage.Finnish to "avattu", AppLanguage.Romanian to "deschis",

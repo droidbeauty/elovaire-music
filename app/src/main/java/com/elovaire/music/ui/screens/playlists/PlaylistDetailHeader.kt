@@ -1,10 +1,23 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
+import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
+import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,39 +38,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.key
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
+import elovaire.music.droidbeauty.app.ui.theme.artworkSurface
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 
 private fun playlistCoverSize(width: Dp) = (width * 0.38f - 10.dp).coerceIn(0.dp, 160.dp)
 
@@ -93,36 +92,8 @@ internal fun PlaylistDetailHeader(
 ) {
     val colors = MaterialTheme.colorScheme
     val requests = rememberPlaylistCoverRequests(songs)
-    val backdrop by key(requests) {
-        produceState<ImageBitmap?>(null) {
-            if (requests.isEmpty()) return@produceState
-            snapshotFlow { requests.map { it.value } }.collectLatest { covers ->
-                value = if (covers.any { it != null }) {
-                    withContext(Dispatchers.Default) { blurredPlaylistCover(covers) }
-                } else null
-            }
-        }
-    }
-    val top = detailTopBarOccupiedHeight() + ElovaireSpacing.detailListTopGap
     Column(
-        modifier = modifier.fillMaxWidth().drawWithCache {
-            val inset = ElovaireSpacing.screenHorizontalPadding.roundToPx()
-            val origin = IntOffset(-inset, -top.roundToPx())
-            val extent = IntSize(size.width.toInt() + 2 * inset, size.height.toInt() - origin.y)
-            val fade = Brush.verticalGradient(
-                0f to colors.background.copy(alpha = 0.50f),
-                0.72f to colors.background.copy(alpha = 0.80f),
-                1f to colors.background,
-                startY = origin.y.toFloat(),
-                endY = size.height,
-            )
-            onDrawBehind {
-                backdrop?.let { image ->
-                    drawImage(image, dstOffset = origin, dstSize = extent, filterQuality = FilterQuality.High)
-                    drawRect(fade, Offset(origin.x.toFloat(), origin.y.toFloat()), Size(extent.width.toFloat(), extent.height.toFloat()))
-                }
-            }
-        },
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.detailListTopGap),
     ) {
@@ -132,7 +103,7 @@ internal fun PlaylistDetailHeader(
                 horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlaylistCover(requests, Modifier.size(coverSize))
+                PlaylistCoverPreview(title, requests, Modifier.size(coverSize))
                 Column(
                     modifier = Modifier.weight(1f).padding(end = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -180,10 +151,61 @@ internal fun rememberPlaylistCoverRequests(songs: List<Song>): List<State<ImageB
 }
 
 @Composable
+private fun PlaylistCoverPreview(title: String, requests: List<State<ImageBitmap?>>, modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var exiting by remember { mutableStateOf(false) }
+    val clickable = if (requests.any { it.value != null }) {
+        Modifier.testTag("playlist_cover").semantics { contentDescription = title }
+            .clip(RoundedCornerShape(ElovaireRadii.gridArtwork))
+            .elovaireClickable(role = Role.Button) { open = true }
+    } else Modifier
+    PlaylistCover(requests, modifier.then(clickable))
+    if (!open && !exiting) return
+
+    val dismiss = {
+        exiting = true
+        open = false
+    }
+    FoldSafeDialog(onDismissRequest = dismiss, fullScreen = true, maxWidth = Dp.Infinity, visible = open) {
+        PopupCardMotionHost(
+            visible = open,
+            surfaceId = "playlist.cover",
+            onExitFinished = { exiting = false },
+        ) {
+            BoxWithConstraints(
+                Modifier.fillMaxSize().testTag("playlist_cover_viewer")
+                    .pointerInput(Unit) { detectTapGestures { dismiss() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                // Leave 30 dp to the visible 40 dp circle inside its 48 dp touch target.
+                val gap = 26.dp.coerceAtMost(maxHeight * 0.1f)
+                val footer = gap + 48.dp
+                val side = minOf(maxWidth - 40.dp, maxHeight - footer).coerceAtLeast(0.dp)
+                val balance = (maxHeight - side - footer).coerceIn(0.dp, footer)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(balance))
+                    PlaylistCover(
+                        requests,
+                        Modifier.size(side).testTag("playlist_cover_expanded").semantics { contentDescription = title },
+                    )
+                    Spacer(Modifier.height(gap))
+                    HeaderIconButton(
+                        iconResId = R.drawable.ic_lucide_x,
+                        contentDescription = uiPhrase(LocalAppLanguage.current, UiPhrase.Cancel),
+                        modifier = Modifier.testTag("playlist_cover_close"),
+                        onClick = dismiss,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PlaylistCover(requests: List<State<ImageBitmap?>>, modifier: Modifier) {
     val covers = requests.map { it.value }
     Box(
-        modifier.clip(RoundedCornerShape(ElovaireRadii.artwork)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(RoundedCornerShape(ElovaireRadii.gridArtwork)).background(MaterialTheme.colorScheme.artworkSurface),
         contentAlignment = Alignment.Center,
     ) {
         if (covers.isEmpty() || covers.all { it == null }) {
@@ -211,24 +233,4 @@ private fun PlaylistCover(requests: List<State<ImageBitmap?>>, modifier: Modifie
             }
         }
     }
-}
-
-// Filter down in stages so the backdrop is soft even on Android 10–11, without a full-screen blur layer.
-private fun blurredPlaylistCover(covers: List<ImageBitmap?>): ImageBitmap {
-    val preview = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(preview)
-    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    val side = if (covers.size == 1) 128 else 64
-    covers.forEachIndexed { index, image ->
-        val bitmap = image?.asAndroidBitmap() ?: return@forEachIndexed
-        val source = if (bitmap.config == Bitmap.Config.HARDWARE) requireNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false)) else bitmap
-        val x = index % 2 * side
-        val y = index / 2 * side
-        canvas.drawBitmap(source, null, Rect(x, y, x + side, y + side), paint)
-    }
-    var sample = preview
-    while (sample.width > 4) {
-        sample = Bitmap.createScaledBitmap(sample, sample.width / 2, sample.height / 2, true)
-    }
-    return sample.asImageBitmap()
 }

@@ -86,7 +86,7 @@ internal object FrenchTranslations {
         noRecentAdditionsMessage = "Ajoutez des albums au dossier Music de l’appareil et les plus récents apparaîtront ici automatiquement",
         recentlyPlayedSongsTitle = "Récemment lus",
         recentlyPlayedSongsEmpty = "Écoutez un morceau pour le voir dans votre historique",
-        favoriteAlbumsTitle = "Vos albums favoris",
+        favoriteAlbumsTitle = "Albums favoris",
         favoriteAlbumsSubtitle = "La musique vers laquelle vous revenez souvent",
         noFavoriteAlbumsTitle = "Aucun album n’a encore été ouvert",
         noFavoriteAlbumsMessage = "Ouvrez un album pour voir sa pochette ici",

@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 
 @Composable
 internal fun HomeRouteHost(
@@ -9,14 +10,16 @@ internal fun HomeRouteHost(
     routeActions: RootRouteActions,
     padding: RootRoutePadding,
 ) {
+    val recentIds = state.appState.playback.recentSongIds
+    val songsById = state.libraryDerivedState.songsById
     HomeScreen(
         lastPlayedAlbum = state.libraryDerivedState.lastPlayedAlbum,
         lastPlayedPlaylist = state.libraryDerivedState.lastPlayedPlaylist,
         albumOfDay = rememberAlbumOfDay(state.appState.library.albums, state.appState.library.isAuthoritative),
         homeLayout = rememberHomeLayout(),
-        songsById = state.libraryDerivedState.songsById,
+        songsById = songsById,
         recentlyAddedAlbums = state.libraryDerivedState.recentlyAddedAlbums,
-        recentSongs = state.recentSongs,
+        recentSongs = remember(recentIds, songsById) { recentSongsFor(recentIds, songsById) },
         favoriteAlbums = state.libraryDerivedState.favoriteAlbums,
         playbackState = state.appState.playback,
         isLibraryLoading = state.appState.library.isLoading,

@@ -64,14 +64,8 @@ internal fun BoxScope.RootOverlaySlot(
     playlistActions: RootPlaylistActions,
     updateController: elovaire.music.droidbeauty.app.data.update.UpdateController,
     artistInfoReader: elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyReader,
-    motionTransitions: MotionTransitions,
 ) {
     val updateState by updateController.uiState.collectAsStateWithLifecycle()
-    val changelogReleases = if (overlayState.showChangelogSheet) {
-        rememberChangelogReleases()
-    } else {
-        emptyList()
-    }
     RootOverlayHost(
         showTopBarMenu = overlayState.showTopBarMenu,
         onDismissTopBarMenu = overlayState::dismissTopBarMenu,
@@ -80,7 +74,6 @@ internal fun BoxScope.RootOverlaySlot(
         onOpenChangelog = topBarMenuActions.openChangelogSheet,
         onOpenAbout = topBarMenuActions.openAbout,
         showChangelogSheet = overlayState.showChangelogSheet,
-        changelogReleases = changelogReleases,
         onDismissChangelogSheet = overlayState::dismissChangelogSheet,
         showPlaylistCreateDialog = overlayState.showPlaylistCreateDialog,
         onDismissPlaylistCreateDialog = overlayState::dismissPlaylistCreateDialog,
@@ -90,15 +83,14 @@ internal fun BoxScope.RootOverlaySlot(
         artistInfoArtist = overlayState.artistInfoArtist,
         artistInfoReader = artistInfoReader,
         onDismissArtistInfo = overlayState::dismissArtistInfo,
-        motionTransitions = motionTransitions,
     )
 }
 
 @Composable
-internal fun rememberChangelogReleases(): List<ChangelogRelease> {
+internal fun rememberChangelogReleases(): List<ChangelogRelease>? {
     val context = LocalContext.current.applicationContext
-    val releases by produceState<List<ChangelogRelease>>(
-        initialValue = emptyList(),
+    val releases by produceState<List<ChangelogRelease>?>(
+        initialValue = null,
         key1 = context,
     ) {
         value = withContext(Dispatchers.IO) {

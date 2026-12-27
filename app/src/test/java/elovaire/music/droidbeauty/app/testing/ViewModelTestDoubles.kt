@@ -98,6 +98,10 @@ internal class FakeEqualizerSettingsStore(
         eqCustomPresets.value = eqCustomPresets.value.filterNot { it.name == name } + EqCustomPreset(name, settings)
     }
 
+    override fun renameEqCustomPreset(name: String, newName: String) {
+        eqCustomPresets.value = eqCustomPresets.value.map { if (it.name == name) EqCustomPreset(newName, it.settings) else it }
+    }
+
     override fun deleteEqCustomPreset(name: String) {
         eqCustomPresets.value = eqCustomPresets.value.filterNot { it.name == name }
     }

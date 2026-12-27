@@ -53,6 +53,13 @@ import org.junit.runner.RunWith
 class NetworkSourceEditorTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
 
+    private fun submitPassword(password: String) {
+        rule.onNodeWithTag("network_source_password").performTextInput(password)
+        rule.onNodeWithTag("network_source_password").performImeAction()
+        rule.onNodeWithTag("network_source_confirm").assertIsDisplayed().assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     private fun grantDiscoveryPermissionUnlessTestingPermissionFlow() {
         val arguments = InstrumentationRegistry.getArguments()
         if (arguments.getString("codexPermissionPrompt") == "true" ||
@@ -201,7 +208,8 @@ class NetworkSourceEditorTest {
         }
         rule.onNodeWithText("My NAS").performClick()
         rule.onNodeWithTag("network_source_server").performTextReplacement("media.example")
-        rule.onNodeWithTag("network_source_discover").performClick()
+        rule.onNodeWithTag("network_source_discover").assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Anuluj").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("Anuluj").assertIsDisplayed().performClick()
         rule.onNodeWithText("media.example").assertIsDisplayed()
@@ -294,8 +302,7 @@ class NetworkSourceEditorTest {
         restoration.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("media.example").assertIsDisplayed()
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
-        rule.onNodeWithTag("network_source_password").performTextInput("secret")
-        rule.onNodeWithTag("network_source_confirm").performClick()
+        submitPassword("secret")
         rule.runOnIdle {
             assertEquals(source.id, saved?.id)
             assertEquals(source.credentialKey, saved?.credentialKey)
@@ -333,8 +340,7 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_password").assertIsDisplayed()
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
 
-        rule.onNodeWithTag("network_source_password").performTextInput("secret")
-        rule.onNodeWithTag("network_source_confirm").assertIsEnabled().performClick()
+        submitPassword("secret")
         rule.runOnIdle {
             assertEquals(1, saves)
             assertEquals("nas.example", savedSource?.server)
@@ -373,8 +379,7 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
         rule.onNodeWithTag("network_source_password").assertIsDisplayed()
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
-        rule.onNodeWithTag("network_source_password").performTextInput("webdav-password")
-        rule.onNodeWithTag("network_source_confirm").performClick()
+        submitPassword("webdav-password")
 
         rule.runOnIdle {
             assertEquals("", savedSource?.shareOrPath)
@@ -405,10 +410,7 @@ class NetworkSourceEditorTest {
         rule.onNodeWithText("SMB2/3").performClick().assertIsSelected()
         rule.onNodeWithText("Music").assertIsDisplayed()
         rule.onNodeWithTag("network_source_continue").performClick()
-        rule.onNodeWithTag("network_source_password").performTextInput("secret")
-        rule.onNodeWithTag("network_source_password").performImeAction()
-        rule.onNodeWithTag("network_source_confirm").assertIsDisplayed().assertIsEnabled()
-            .performSemanticsAction(SemanticsActions.OnClick)
+        submitPassword("secret")
         rule.runOnIdle {
             assertEquals(NetworkLibraryProtocol.Smb, saved?.protocol)
             assertEquals("nas.example", saved?.server)
@@ -455,8 +457,7 @@ class NetworkSourceEditorTest {
         rule.onNodeWithTag("network_source_continue").assertIsEnabled().performClick()
 
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
-        rule.onNodeWithTag("network_source_password").performTextInput("nas-secret")
-        rule.onNodeWithTag("network_source_confirm").assertIsEnabled().performClick()
+        submitPassword("nas-secret")
         rule.runOnIdle {
             assertEquals(1, saveAttempts)
             assertEquals("Living room NAS", savedSource?.name)

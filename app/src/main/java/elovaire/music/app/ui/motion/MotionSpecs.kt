@@ -106,7 +106,7 @@ class MotionSpecs internal constructor(
     )
 
     fun <T> chromeRelease(): FiniteAnimationSpec<T> = spring(
-        dampingRatio = 0.86f,
+        dampingRatio = 0.82f,
         stiffness = 760f,
     )
 

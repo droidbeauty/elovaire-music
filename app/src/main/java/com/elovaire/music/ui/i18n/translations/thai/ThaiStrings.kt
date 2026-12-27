@@ -81,7 +81,7 @@ internal object ThaiTranslations {
         noRecentAdditionsMessage = "เพิ่มอัลบั้มลงในโฟลเดอร์ Music ของอุปกรณ์ แล้วรายการล่าสุดจะปรากฏที่นี่โดยอัตโนมัติ",
         recentlyPlayedSongsTitle = "เล่นล่าสุด",
         recentlyPlayedSongsEmpty = "เล่นเพลงเพื่อเริ่มบันทึกประวัติการฟัง",
-        favoriteAlbumsTitle = "อัลบั้มโปรดของคุณ",
+        favoriteAlbumsTitle = "อัลบั้มโปรด",
         favoriteAlbumsSubtitle = "เพลงที่คุณกลับมาฟังบ่อย ๆ",
         noFavoriteAlbumsTitle = "ยังไม่มีการเปิดอัลบั้ม",
         noFavoriteAlbumsMessage = "เปิดอัลบั้มเพื่อดูภาพปกที่นี่",

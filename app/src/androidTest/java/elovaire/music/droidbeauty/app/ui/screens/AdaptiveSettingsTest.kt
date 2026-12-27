@@ -1,14 +1,18 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -40,6 +44,8 @@ import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.audiobookSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.settingsCopy
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
+import elovaire.music.droidbeauty.app.ui.theme.Cloud
+import elovaire.music.droidbeauty.app.ui.theme.Night
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,6 +53,30 @@ import org.junit.Test
 
 class AdaptiveSettingsTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun settingsRowsShareThePageBackgroundAndUseTheFullContentWidth() {
+        val theme = mutableStateOf(ThemeMode.Light)
+        rule.setContent {
+            ElovaireTheme(theme.value, TextSizePreset.Default) {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.width(260.dp)) {
+                    SettingsGroup(Modifier.testTag("group"), rowGap = 0.dp) {
+                        SettingNavigationRow("Audio", "", onClick = {}, modifier = Modifier.fillMaxWidth(), testTag = "entry")
+                    }
+                }
+            }
+        }
+        for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
+            rule.runOnIdle { theme.value = mode }
+            val group = rule.onNodeWithTag("group")
+            val bounds = group.getUnclippedBoundsInRoot()
+            val entry = rule.onNodeWithTag("entry").getUnclippedBoundsInRoot()
+            assertTrue(entry.left == bounds.left && entry.right == bounds.right)
+            val pixels = group.captureToImage().toPixelMap()
+            val expected = if (mode == ThemeMode.Light) Cloud else Night
+            assertTrue(pixels[pixels.width / 2, 2] == expected)
+        }
+    }
 
     @Test
     fun narrowThemePickerStacksLargeLabelsAndKeepsSelection() {

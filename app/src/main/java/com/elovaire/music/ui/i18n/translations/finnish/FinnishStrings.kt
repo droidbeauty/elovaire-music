@@ -77,7 +77,7 @@ internal object FinnishTranslations {
     const val home_firstLaunchPermissionButton_1 = "Salli käyttöoikeus"
     const val home_firstLaunchPermissionMessage_1 = "Sovellus etsii oletusarvoisesti musiikkia laitteen Music-kansiosta"
     const val home_firstLaunchPermissionTitle_1 = "Tervetuloa Elovaireen"
-    val home_homeCopy_1 get() = HomeUiCopy("Indeksoidaan kirjastoa", "Kappaleet ja albumit näkyvät, kun indeksointi on valmis", "Musiikkia ei löytynyt", "Kappaleet ja albumit näkyvät tässä, kun lisäät musiikkia laitteen oletusarvoiseen Music-kansioon", "Ei vielä uusia lisäyksiä", "Lisää albumeita laitteen Music-kansioon, niin uusimmat näkyvät tässä automaattisesti", "Äskettäin soitetut", "Soita kappale, niin se näkyy kuunteluhistoriassa", "Suosikkialbumisi", "Musiikkia, johon palaat usein", "Yhtään albumia ei ole vielä avattu", "Avaa albumi, niin sen kansikuva näkyy tässä")
+    val home_homeCopy_1 get() = HomeUiCopy("Indeksoidaan kirjastoa", "Kappaleet ja albumit näkyvät, kun indeksointi on valmis", "Musiikkia ei löytynyt", "Kappaleet ja albumit näkyvät tässä, kun lisäät musiikkia laitteen oletusarvoiseen Music-kansioon", "Ei vielä uusia lisäyksiä", "Lisää albumeita laitteen Music-kansioon, niin uusimmat näkyvät tässä automaattisesti", "Äskettäin soitetut", "Soita kappale, niin se näkyy kuunteluhistoriassa", "Suosikkialbumit", "Musiikkia, johon palaat usein", "Yhtään albumia ei ole vielä avattu", "Avaa albumi, niin sen kansikuva näkyy tässä")
     const val home_localizedCountLabel_plural_1 = "kappale"
     const val home_localizedCountLabel_plural_10 = "tyylilajia"
     const val home_localizedCountLabel_plural_2 = "kappaletta"

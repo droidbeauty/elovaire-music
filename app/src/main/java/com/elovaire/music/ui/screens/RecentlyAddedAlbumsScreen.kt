@@ -82,7 +82,7 @@ internal fun RecentlyAddedAlbumsScreen(
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
     val selectionModeActive = selectedAlbumIds.isNotEmpty()
     val selectedAlbums = remember(albums, selectedAlbumIds) {
-        albums.filter { it.id in selectedAlbumIds }
+        if (selectedAlbumIds.isEmpty()) emptyList() else albums.filter { it.id in selectedAlbumIds }
     }
     val selectedSongs = remember(selectedAlbums) {
         selectedAlbums.flatMap(Album::songs).distinctBy(Song::id)
@@ -99,15 +99,17 @@ internal fun RecentlyAddedAlbumsScreen(
         )
     }
     LaunchedEffect(albums) {
-        selectedAlbumIds = selectedAlbumIds.intersect(albums.mapTo(mutableSetOf(), Album::id))
+        if (selectedAlbumIds.size != selectedAlbums.size) {
+            selectedAlbumIds = selectedAlbums.mapTo(mutableSetOf(), Album::id)
+        }
     }
     val leaveSelection: () -> Unit = {
         selectedAlbumIds = emptySet()
         showPlaylistPicker = false
     }
     BackHandler(enabled = selectionModeActive, onBack = leaveSelection)
-    val matchingAlbums = remember(albums, query) {
-        val normalizedQuery = query.trim()
+    val normalizedQuery = query.trim()
+    val matchingAlbums = remember(albums, normalizedQuery) {
         if (normalizedQuery.isBlank()) {
             albums
         } else {
@@ -288,7 +290,7 @@ internal fun RecentlyAddedAlbumsScreen(
         subtitle = if (selectedAlbums.size == 1) localizedAlbumTitle(selectedAlbums.first().title, language) else {
             "${localizedSelectedCount(selectedAlbums.size, "album", language)} • ${localizedCountLabel(selectedSongs.size, "song", language)}"
         },
-        playlists = playlists.filterNot(Playlist::isSystem),
+        playlists = playlists,
         playlistSongsById = playlistSongsById,
         onDismiss = { showPlaylistPicker = false },
         onPlaylistSelected = { playlistId ->

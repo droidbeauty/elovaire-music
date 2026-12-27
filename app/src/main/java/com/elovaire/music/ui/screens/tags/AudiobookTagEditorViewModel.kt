@@ -17,7 +17,6 @@ import elovaire.music.droidbeauty.app.data.tags.AudiobookTagEditor
 import elovaire.music.droidbeauty.app.data.tags.TagEditFailure
 import elovaire.music.droidbeauty.app.data.tags.retryForFailures
 import elovaire.music.droidbeauty.app.data.tags.mutatedUris
-import elovaire.music.droidbeauty.app.platform.matchesPlatformActionResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +40,7 @@ internal class AudiobookTagEditorViewModel(
     private val bookKey = MutableStateFlow<String?>(savedStateHandle[KEY_BOOK_KEY])
     private val _uiState = MutableStateFlow(AudiobookTagEditorUiState())
     val uiState: StateFlow<AudiobookTagEditorUiState> = _uiState.asStateFlow()
-    private val writePermissionState = AudiobookTagWritePermissionState(operationIdGenerator)
+    private val writePermissionState = TagWritePermissionState<AudiobookTagEditRequest>(operationIdGenerator)
 
     private var draft: TagDraftRows<EditableAudiobookPartState>? = null
 
@@ -118,7 +117,6 @@ internal class AudiobookTagEditorViewModel(
     }
 
     override fun onWritePermissionResult(operationId: String, granted: Boolean) {
-        if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         if (!granted) {
             _uiState.finishFailure("Write access was not granted")
@@ -128,7 +126,6 @@ internal class AudiobookTagEditorViewModel(
     }
 
     override fun onWritePermissionNotRequired(operationId: String) {
-        if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         viewModelScope.launch { performSave(pending.request, false) }
     }
@@ -322,24 +319,3 @@ private const val KEY_GENRE = "audiobook_tag_editor.genre"
 private const val KEY_ARTWORK = "audiobook_tag_editor.artwork"
 private const val KEY_PART_ROWS = "audiobook_tag_editor.part_rows"
 private const val KEY_PARTS = "audiobook_tag_editor.parts"
-
-private data class PendingAudiobookTagWrite(
-    val operationId: String,
-    val request: AudiobookTagEditRequest,
-)
-
-private class AudiobookTagWritePermissionState(
-    private val operationIdGenerator: OperationIdGenerator,
-) {
-    private var pending: PendingAudiobookTagWrite? = null
-
-    fun begin(request: AudiobookTagEditRequest): PendingAudiobookTagWrite? {
-        if (pending != null) return null
-        val next = PendingAudiobookTagWrite(operationIdGenerator.nextId(), request)
-        pending = next
-        return next
-    }
-
-    fun pending(operationId: String): PendingAudiobookTagWrite? = pending?.takeIf { it.operationId == operationId }
-    fun consume(operationId: String): PendingAudiobookTagWrite? = pending(operationId)?.also { pending = null }
-}

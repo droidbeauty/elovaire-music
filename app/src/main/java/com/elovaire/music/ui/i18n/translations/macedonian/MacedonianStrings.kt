@@ -84,7 +84,7 @@ internal object MacedonianTranslations {
         noRecentAdditionsMessage = "Додајте албуми во папката Music на уредот и најновите автоматски ќе се појават тука",
         recentlyPlayedSongsTitle = "Неодамна пуштено",
         recentlyPlayedSongsEmpty = "Пуштете песна за да започне историјата на слушање",
-        favoriteAlbumsTitle = "Вашите омилени албуми",
+        favoriteAlbumsTitle = "Омилени албуми",
         favoriteAlbumsSubtitle = "Музика на која често ѝ се враќате",
         noFavoriteAlbumsTitle = "Сѐ уште не е отворен ниту еден албум",
         noFavoriteAlbumsMessage = "Отворете албум за да ја видите неговата обвивка тука",

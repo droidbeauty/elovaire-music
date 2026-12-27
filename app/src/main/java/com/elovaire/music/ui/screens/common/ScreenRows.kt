@@ -3,12 +3,9 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.Dp
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,8 +40,7 @@ internal fun Modifier.groupedSurface(): Modifier {
     val shape = RoundedCornerShape(ElovaireRadii.module)
     val colors = MaterialTheme.colorScheme
     return clip(shape)
-        .background(colors.surfaceVariant.copy(alpha = FrostOpacity))
-        .border(Dp.Hairline, colors.outlineVariant, shape)
+        .background(colors.surface)
 }
 
 @Composable

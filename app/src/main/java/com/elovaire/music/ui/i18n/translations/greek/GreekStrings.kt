@@ -84,7 +84,7 @@ internal object GreekTranslations {
         noRecentAdditionsMessage = "Προσθέστε άλμπουμ στον φάκελο Music της συσκευής και τα νεότερα θα εμφανίζονται εδώ αυτόματα",
         recentlyPlayedSongsTitle = "Πρόσφατα παιγμένα",
         recentlyPlayedSongsEmpty = "Παίξτε ένα τραγούδι για να ξεκινήσει το ιστορικό ακρόασης",
-        favoriteAlbumsTitle = "Τα αγαπημένα σας άλμπουμ",
+        favoriteAlbumsTitle = "Αγαπημένα άλμπουμ",
         favoriteAlbumsSubtitle = "Μουσική στην οποία επιστρέφετε συχνά",
         noFavoriteAlbumsTitle = "Δεν έχει ανοίξει ακόμη κανένα άλμπουμ",
         noFavoriteAlbumsMessage = "Ανοίξτε ένα άλμπουμ για να δείτε εδώ το εξώφυλλό του",

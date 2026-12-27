@@ -35,8 +35,42 @@ import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
 import org.junit.runner.RunWith
 
+abstract class RoomUserDataFixture {
+    protected val databaseName = "playlist_reliability_test.db"
+    protected val context = InstrumentationRegistry.getInstrumentation().targetContext
+    protected val preferences = context.getSharedPreferences(PreferenceStorage.PREFERENCE_FILE_NAME, 0)
+    internal lateinit var database: ElovaireDatabase
+
+    @get:Rule
+    val storage = TestRule { test, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val originalPreferences = SharedPreferencesSnapshot.capture(preferences)
+                try {
+                    assertTrue(preferences.edit().clear().commit())
+                    context.deleteDatabase(databaseName)
+                    database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
+                    try {
+                        test.evaluate()
+                    } finally {
+                        database.close()
+                        context.deleteDatabase(databaseName)
+                    }
+                } finally {
+                    originalPreferences.restore(preferences)
+                }
+            }
+        }
+    }
+
+    protected object FixedClock : AppClock {
+        override fun wallTimeMs(): Long = 1_000L
+        override fun elapsedTimeMs(): Long = 500L
+    }
+}
+
 @RunWith(AndroidJUnit4::class)
-class RoomUserDataStoreTest {
+class RoomUserDataStoreTest : RoomUserDataFixture() {
     @Test
     fun failedInitialReadRestoresAllOrderedReferencesAndSurvivesReopening() = runBlocking {
         val playlist = Playlist(37L, "Repeated", listOf(11L, 9L, 11L, 404L))
@@ -81,33 +115,6 @@ class RoomUserDataStoreTest {
             assertEquals(expected, readAndClose(RoomUserDataStore(context, database.userDataDao(), FixedClock)))
         } finally {
             file.delete()
-        }
-    }
-
-    private val databaseName = "playlist_reliability_test.db"
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val preferences = context.getSharedPreferences(PreferenceStorage.PREFERENCE_FILE_NAME, 0)
-    private lateinit var database: ElovaireDatabase
-
-    @get:Rule
-    val storage = TestRule { test, _ ->
-        object : Statement() {
-            override fun evaluate() {
-                val originalPreferences = SharedPreferencesSnapshot.capture(preferences)
-                try {
-                    assertTrue(preferences.edit().clear().commit())
-                    context.deleteDatabase(databaseName)
-                    database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
-                    try {
-                        test.evaluate()
-                    } finally {
-                        database.close()
-                        context.deleteDatabase(databaseName)
-                    }
-                } finally {
-                    originalPreferences.restore(preferences)
-                }
-            }
         }
     }
 
@@ -453,7 +460,10 @@ class RoomUserDataStoreTest {
             store.release().await()
         }
     }
+}
 
+@RunWith(AndroidJUnit4::class)
+class RoomUserHistoryTest : RoomUserDataFixture() {
     @Test
     fun rolledBackRelocationCannotRedirectPendingPlaybackHistory() = runBlocking {
         val dao = database.userDataDao()
@@ -611,10 +621,5 @@ class RoomUserDataStoreTest {
         history.finishWrite(committed = true)
         assertEquals(listOf(search("latest")), history.searchHistory.value)
         assertTrue(writes.isEmpty())
-    }
-
-    private object FixedClock : AppClock {
-        override fun wallTimeMs(): Long = 1_000L
-        override fun elapsedTimeMs(): Long = 500L
     }
 }

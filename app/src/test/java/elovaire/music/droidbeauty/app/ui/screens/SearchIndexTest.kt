@@ -17,6 +17,18 @@ import java.util.Locale
 
 class SearchIndexTest {
     @Test
+    fun unicodeNormalizationPreservesNoiseBoundariesAndPunctuationRuns() {
+        assertEquals("ete anna", normalizeSearchText("Été (feat. Anna)"))
+        assertEquals("official audio", normalizeSearchText("Official - Audio"))
+        assertEquals("lete 2026", normalizeSearchText("L’Été---[2026]"))
+        assertEquals("a b", normalizeSearchText("A\t\nB"))
+        assertEquals("東京 🎵", normalizeSearchName("東京 🎵"))
+        assertEquals("a🎵b", normalizeSearchName("A\u0301🎵\uD834\uDD67B"))
+        assertEquals("a b", normalizeSearchName("   A &   -  B     "))
+        assertEquals("", normalizeSearchName("  ---   "))
+    }
+
+    @Test
     fun noiseRemovalRespectsWordBoundariesAndQueryTerms() {
         for (phrase in listOf("feat", "ft", "featuring", "prod", "remaster", "remastered",
             "explicit", "clean", "official audio", "official video")) {

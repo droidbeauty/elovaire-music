@@ -43,6 +43,7 @@ import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
+import elovaire.music.droidbeauty.app.ui.i18n.homeCopy
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import kotlinx.coroutines.flow.first
@@ -79,11 +80,12 @@ class HomeLayoutInteractionTest {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                     Box(Modifier.width(344.dp).background(Color.Black)) {
-                        FavoriteAlbumsModule(albums, "Favorite albums", { album, _ -> opened = album.id })
+                        FavoriteAlbumsModule(albums, homeCopy(AppLanguage.English).favoriteAlbumsTitle, { album, _ -> opened = album.id })
                     }
                 }
             }
         }
+        rule.onNodeWithText("Favorite albums", ignoreCase = true).assertIsDisplayed()
         val card = rule.onNodeWithTag("album_shortcuts")
         val bounds = card.getUnclippedBoundsInRoot()
         if (bounds.right - bounds.left >= 328.dp && rule.activity.resources.configuration.fontScale <= 1f) {
@@ -306,6 +308,43 @@ class HomeLayoutInteractionTest {
             assertTrue("Late-loaded leading module should remain above later modules", lastPlayedTop < recentHeaderTop)
         } finally {
             rule.runOnUiThread { lazyListPositionCache.removeIf { it == "home_screen" } }
+        }
+    }
+
+    @Test
+    fun recentShelfKeepsTheCollectionAndEachAlbumIndependentlyActionable() {
+        val album = Album(1L, "Test album", "Test artist", null, 0, 0L, emptyList())
+        var albums by mutableStateOf(listOf(album))
+        var opened = 0L
+        var openedCollection = false
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    HomeScreen(
+                        lastPlayedAlbum = null, lastPlayedPlaylist = null, songsById = emptyMap(),
+                        recentlyAddedAlbums = albums, recentSongs = emptyList(), favoriteAlbums = emptyList(),
+                        playbackState = PlaybackUiState(), isLibraryLoading = false, isLibraryAuthoritative = false,
+                        libraryScanProgress = 0f, favoriteSongIds = emptySet(), topPadding = 0.dp, bottomPadding = 0.dp,
+                        scrollToTopRequestVersion = 0, resetScrollOnColdStart = false, playInitialReveal = false,
+                        onInitialRevealFinished = {}, onAlbumSelected = { selected, _ -> opened = selected.id }, onPlaylistSelected = {},
+                        onPlayAlbum = {}, onPlayPlaylist = { _, _ -> }, onShufflePlaylist = { _, _ -> },
+                        onOpenRecentlyAdded = { openedCollection = true }, onSongSelected = {}, onToggleFavorite = {},
+                        albumOfDay = null, homeLayout = listOf(HomeModule.RecentlyAdded),
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("Test album").performClick()
+        rule.runOnIdle {
+            assertEquals(1L, opened)
+            assertTrue(!openedCollection)
+            albums = (1L..4L).map { album.copy(id = it, title = "Release $it") }
+        }
+        rule.onNodeWithText("Release 2").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Recently added", ignoreCase = true).performClick()
+        rule.runOnIdle {
+            assertEquals(2L, opened)
+            assertTrue(openedCollection)
         }
     }
 

@@ -242,6 +242,8 @@ internal fun FirstLaunchPermissionLoadingScreen(
                 modifier = Modifier
                     .widthIn(max = 480.dp)
                     .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 88.dp)
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
@@ -261,7 +263,7 @@ internal fun FirstLaunchPermissionLoadingScreen(
                 ) { targetStep ->
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = if (targetStep == InitialConfigurationStep.EnjoyMusic) Alignment.CenterHorizontally else Alignment.Start,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val title = when (targetStep) {
                             InitialConfigurationStep.StorageAccess -> permissionCopy.firstLaunchPermissionTitle
@@ -271,27 +273,27 @@ internal fun FirstLaunchPermissionLoadingScreen(
                         val message = when (targetStep) {
                             InitialConfigurationStep.StorageAccess -> permissionCopy.firstLaunchPermissionMessage
                             InitialConfigurationStep.OnlineServices -> configurationCopy.onlineServicesSummary
-                            InitialConfigurationStep.EnjoyMusic -> null
+                            InitialConfigurationStep.EnjoyMusic -> configurationCopy.enjoyMusicMessage
                         }
                         ConfigurationEntry(entryDelayMillis = 0L) {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.displayMedium,
+                                style = if (targetStep == InitialConfigurationStep.EnjoyMusic) {
+                                    MaterialTheme.typography.headlineSmall
+                                } else MaterialTheme.typography.displayMedium,
                                 color = MaterialTheme.colorScheme.onBackground,
-                                textAlign = if (targetStep == InitialConfigurationStep.EnjoyMusic) TextAlign.Center else TextAlign.Start,
+                                textAlign = TextAlign.Center,
                             )
                         }
-                        if (message != null) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            ConfigurationEntry(entryDelayMillis = CONFIGURATION_ENTRY_STAGGER_MS) {
-                                Text(
-                                    text = message,
-                                    modifier = Modifier.widthIn(max = 360.dp),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = readableSecondaryTextColor(),
-                                    textAlign = TextAlign.Start,
-                                )
-                            }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        ConfigurationEntry(entryDelayMillis = CONFIGURATION_ENTRY_STAGGER_MS) {
+                            Text(
+                                text = message,
+                                modifier = Modifier.widthIn(max = 360.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = readableSecondaryTextColor(),
+                                textAlign = TextAlign.Center,
+                            )
                         }
                         Spacer(
                             modifier = Modifier.height(
@@ -303,8 +305,7 @@ internal fun FirstLaunchPermissionLoadingScreen(
                                 InitialConfigurationStep.StorageAccess -> ConfigurationButton(
                                     label = permissionCopy.firstLaunchPermissionButton,
                                     onClick = onRequestPermission,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalContentPadding = 14.dp,
+                                    horizontalContentPadding = 20.dp,
                                 )
                                 InitialConfigurationStep.OnlineServices -> Row(
                                     modifier = Modifier
@@ -328,13 +329,13 @@ internal fun FirstLaunchPermissionLoadingScreen(
                                 }
                                 InitialConfigurationStep.EnjoyMusic -> Canvas(
                                     modifier = Modifier
-                                        .size(20.dp)
+                                        .size(16.dp)
                                         .semantics {
                                             progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
                                         }
                                         .graphicsLayer { rotationZ = rotationDegrees?.value ?: 0f },
                                 ) {
-                                    val stroke = 1.7.dp.toPx()
+                                    val stroke = 1.5.dp.toPx()
                                     val inset = stroke / 2f
                                     val arcSize = size.minDimension - stroke
                                     drawArc(

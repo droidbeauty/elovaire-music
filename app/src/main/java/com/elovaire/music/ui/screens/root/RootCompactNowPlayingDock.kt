@@ -80,6 +80,7 @@ import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.rememberArtworkBitmap
 import elovaire.music.droidbeauty.app.ui.interaction.CompactBarGestureActions
+import elovaire.music.droidbeauty.app.ui.interaction.CompactBarPull
 import elovaire.music.droidbeauty.app.ui.interaction.compactBarGestures
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePressScale
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
@@ -149,6 +150,16 @@ private fun rememberDockProgress(viewModel: NowPlayingViewModel, songId: Long): 
     return progress
 }
 
+private fun dockSnapshot(
+    songId: Long,
+    bar: androidx.compose.ui.geometry.Rect?,
+    artwork: androidx.compose.ui.geometry.Rect?,
+    pull: CompactBarPull?,
+): NowPlayingTransitionSnapshot? {
+    if (bar == null || artwork == null || !bar.isValidTransitionBounds || !artwork.isValidTransitionBounds) return null
+    return NowPlayingTransitionSnapshot(songId, bar, artwork, pull)
+}
+
 @Composable
 private fun StandaloneNowPlayingDock(
     song: Song,
@@ -163,26 +174,34 @@ private fun StandaloneNowPlayingDock(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Keep the original pointer node mounted even after the player covers the dock.
+    var pull by remember(song.id, style) { mutableStateOf<CompactBarPull?>(null) }
+    val retainDock = visible || (pull != null && pull?.releaseVelocity == null)
+    val dockModifier = modifier.graphicsLayer { alpha = if (!visible && pull != null) 0f else 1f }
+    val open: (NowPlayingTransitionSnapshot?) -> Unit = { snapshot ->
+        pull = snapshot?.pull
+        onOpenPlayer(snapshot)
+    }
     if (style == NowPlayingBarStyle.Compact) {
         CompactNowPlayingBar(
             song = song,
             isPlaying = isPlaying,
             viewModel = viewModel,
-            visible = visible,
+            visible = retainDock,
             suppressEnterAnimation = suppressEnterAnimation,
-            onOpenPlayer = onOpenPlayer,
+            onOpenPlayer = open,
             onTogglePlayback = onTogglePlayback,
             onSkipPrevious = onSkipPrevious,
             onSkipNext = onSkipNext,
-            modifier = modifier,
+            modifier = dockModifier,
         )
         return
     }
     val motionTransitions = rememberMotionTransitions()
     val artwork = rememberArtworkBitmap(song.artUri, size = 256)
     ElovaireAnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
+        visible = retainDock,
+        modifier = dockModifier,
         enter = motionTransitions.compactBarEnter(suppressEnterAnimation),
         exit = motionTransitions.compactBarExit(),
         label = "CompactNowPlayingDockVisibility",
@@ -200,8 +219,8 @@ private fun StandaloneNowPlayingDock(
                 artwork = artworkBitmap,
                 isPlaying = isPlaying,
                 progressState = rememberDockProgress(viewModel, song.id),
-                visible = visible,
-                onOpenPlayer = onOpenPlayer,
+                visible = retainDock,
+                onOpenPlayer = open,
                 onTogglePlayback = onTogglePlayback,
                 onSkipPrevious = onSkipPrevious,
                 onSkipNext = onSkipNext,
@@ -224,6 +243,12 @@ private fun CompactNowPlayingBar(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var barBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var artworkBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    fun openPlayer(pull: CompactBarPull?) {
+        val snapshot = dockSnapshot(song.id, barBounds, artworkBounds, pull)
+        if (snapshot != null || pull == null) onOpenPlayer(snapshot)
+    }
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
     val songTitle = elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(song.title, song.id, LocalAppLanguage.current)
@@ -244,7 +269,8 @@ private fun CompactNowPlayingBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
+                .height(60.dp)
+                .onGloballyPositioned { barBounds = it.boundsInRoot() },
         ) {
             FrostedArtwork(artwork.value)
             DockPressFeedback(dockPressed, controlIconTint, Modifier.matchParentSize())
@@ -275,7 +301,8 @@ private fun CompactNowPlayingBar(
                         .compactBarGestures(
                             enabled = visible,
                             actions = CompactBarGestureActions(
-                                onTap = { onOpenPlayer(null) },
+                                onTap = { openPlayer(null) },
+                                onPullUp = ::openPlayer,
                                 onPressChanged = { dockPressed.value = it },
                                 onSwipePrevious = onSkipPrevious,
                                 onSwipeNext = onSkipNext,
@@ -292,6 +319,7 @@ private fun CompactNowPlayingBar(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
+                            .onGloballyPositioned { artworkBounds = it.boundsInRoot() }
                             .background(
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 RoundedCornerShape(ElovaireRadii.artworkSmall),
@@ -486,6 +514,10 @@ private fun NowPlayingBar(
     val dockPressed = remember { mutableStateOf(false) }
     var barBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var artworkBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    fun openPlayer(pull: CompactBarPull?) {
+        val snapshot = dockSnapshot(song.id, barBounds, artworkBounds, pull)
+        if (snapshot != null || pull == null) onOpenPlayer(snapshot)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -501,23 +533,8 @@ private fun NowPlayingBar(
                 .compactBarGestures(
                     enabled = visible,
                     actions = CompactBarGestureActions(
-                        onTap = {
-                            val validSnapshot = if (
-                                barBounds != null &&
-                                artworkBounds != null &&
-                                barBounds!!.isValidTransitionBounds &&
-                                artworkBounds!!.isValidTransitionBounds
-                            ) {
-                                NowPlayingTransitionSnapshot(
-                                    songId = song.id,
-                                    barBounds = barBounds!!,
-                                    artworkBounds = artworkBounds!!,
-                                )
-                            } else {
-                                null
-                            }
-                            onOpenPlayer(validSnapshot)
-                        },
+                        onTap = { openPlayer(null) },
+                        onPullUp = ::openPlayer,
                         onSwipePrevious = onSkipPrevious,
                         onSwipeNext = onSkipNext,
                         onPressChanged = { dockPressed.value = it },

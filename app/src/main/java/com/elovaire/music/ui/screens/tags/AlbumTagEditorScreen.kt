@@ -243,7 +243,7 @@ internal fun AlbumTagEditorScreen(
                             }
                             item(key = "album_fields", contentType = "album_fields") {
                                 Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap)) {
-                                    SectionHeading(copy.albumSection, R.drawable.ic_lucide_disc_album)
+                                    SectionHeading(copy.albumSection, R.drawable.ic_lucide_library)
                                     TagEditorTextField(
                                         value = state.albumTitle,
                                         onValueChange = onAlbumTitleChange,

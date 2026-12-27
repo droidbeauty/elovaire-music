@@ -285,6 +285,9 @@ class PreferenceStore internal constructor(
     fun updateReverbProfile(profile: ReverbProfile) = settingsPublication.mutate { equalizerPersistence.updateReverbProfile(profile) }
     override fun setEqSettings(settings: EqSettings) = settingsPublication.mutate { equalizerPersistence.setEqSettings(settings) }
     override fun saveEqCustomPreset(name: String, settings: EqSettings) = settingsPublication.mutate { equalizerPersistence.saveEqCustomPreset(name, settings) }
+    override fun renameEqCustomPreset(name: String, newName: String) = settingsPublication.mutate {
+        equalizerPersistence.renameEqCustomPreset(name, newName)
+    }
     override fun deleteEqCustomPreset(name: String) = settingsPublication.mutate { equalizerPersistence.deleteEqCustomPreset(name) }
     fun resetEqSettings() = settingsPublication.mutate { equalizerPersistence.resetEqSettings() }
 
@@ -1148,6 +1151,18 @@ private class EqualizerSettingsPersistence(
             .plus(preset)
             .takeLast(EqCustomPreset.MAX_COUNT)
         persistEqCustomPresets(next)
+    }
+
+    fun renameEqCustomPreset(name: String, newName: String) {
+        val normalized = normalizeEqPresetName(newName).take(EqCustomPreset.MAX_NAME_LENGTH)
+        val presets = _eqCustomPresets.value
+        val index = presets.indexOfFirst { it.name == name }
+        if (index < 0 || normalized.isBlank() || normalized == name ||
+            presets.any { it.name != name && it.name.equals(normalized, ignoreCase = true) }
+        ) return
+        persistEqCustomPresets(presets.mapIndexed { position, preset ->
+            if (position == index) EqCustomPreset(normalized, preset.settings) else preset
+        })
     }
 
     fun deleteEqCustomPreset(name: String) {

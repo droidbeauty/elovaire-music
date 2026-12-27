@@ -333,6 +333,7 @@ internal class AppServices(
     val playbackResumptionGateway = DefaultPlaybackResumptionGateway(
         hasAudioReadPermission = { applicationContext.hasAudioReadPermission() },
         persistedSessionReader = playbackSessionStore::load,
+        progress = userDataStore,
         librarySongsReader = { librarySnapshotStore.loadSongs().orEmpty() },
         ioDispatcher = appDispatchers.io,
     )

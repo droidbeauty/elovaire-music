@@ -79,7 +79,7 @@ internal object EnglishTranslations {
         noRecentAdditionsMessage = "Add an album to your Music folder to see it here",
         recentlyPlayedSongsTitle = "Recently played",
         recentlyPlayedSongsEmpty = "Play a song to start your listening history",
-        favoriteAlbumsTitle = "Your favorite albums",
+        favoriteAlbumsTitle = "Favorite albums",
         favoriteAlbumsSubtitle = "Music you come back to frequently",
         noFavoriteAlbumsTitle = "No albums opened yet",
         noFavoriteAlbumsMessage = "Open an album to see its cover here",

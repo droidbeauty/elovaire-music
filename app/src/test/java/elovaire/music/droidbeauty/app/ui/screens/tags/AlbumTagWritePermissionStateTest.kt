@@ -17,7 +17,7 @@ class AlbumTagWritePermissionStateTest {
     @Test
     fun begin_createsOnePendingOperationWithTheMutatedUri() {
         val request = request()
-        val state = AlbumTagWritePermissionState(OperationIdGenerator { "operation-1" })
+        val state = TagWritePermissionState<AlbumTagEditRequest>(OperationIdGenerator { "operation-1" })
 
         val pending = state.begin(request)
 
@@ -31,7 +31,7 @@ class AlbumTagWritePermissionStateTest {
     @Test
     fun consume_ignoresStaleAndDuplicateResults() {
         val request = request()
-        val state = AlbumTagWritePermissionState(OperationIdGenerator { "operation-1" })
+        val state = TagWritePermissionState<AlbumTagEditRequest>(OperationIdGenerator { "operation-1" })
         state.begin(request)
 
         assertNull(state.consume("stale-operation"))
@@ -42,7 +42,7 @@ class AlbumTagWritePermissionStateTest {
     @Test
     fun consumeForDeniedOrLaunchFailureLeavesNoWritableRequest() {
         val request = request()
-        val state = AlbumTagWritePermissionState(OperationIdGenerator { "operation-1" })
+        val state = TagWritePermissionState<AlbumTagEditRequest>(OperationIdGenerator { "operation-1" })
         state.begin(request)
 
         assertSame(request, state.consume("operation-1")?.request)

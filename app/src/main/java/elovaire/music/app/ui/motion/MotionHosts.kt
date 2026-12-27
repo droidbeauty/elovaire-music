@@ -85,14 +85,15 @@ fun PopupCardMotionHost(
     surfaceId: String,
     modifier: Modifier = Modifier,
     onExitFinished: (() -> Unit)? = null,
+    edge: Alignment.Vertical? = null,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
     val transitions = rememberMotionTransitions()
     MotionVisibilityHost(
         visible = visible,
         surfaceId = surfaceId,
-        enter = transitions.popupCardEnter(),
-        exit = transitions.popupCardExit(),
+        enter = if (edge == null) transitions.popupCardEnter() else transitions.edgeCardEnter(edge == Alignment.Top),
+        exit = if (edge == null) transitions.popupCardExit() else transitions.edgeCardExit(edge == Alignment.Top),
         modifier = modifier.suppressExitInput(visible),
         onExitFinished = onExitFinished,
         content = content,

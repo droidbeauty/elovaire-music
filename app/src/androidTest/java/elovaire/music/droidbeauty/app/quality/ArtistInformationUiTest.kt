@@ -160,7 +160,12 @@ class ArtistInformationUiTest {
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                    ArtistDiscographyPopup("Example artist", reader, visible.value, onDismiss = { visible.value = false })
+                    ArtistDiscographyPopup(
+                        artistName = if (visible.value) "Example artist" else null,
+                        reader = reader,
+                        visible = visible.value,
+                        onDismiss = { visible.value = false },
+                    )
                 }
             }
         }
@@ -175,6 +180,13 @@ class ArtistInformationUiTest {
         rule.onNodeWithText("Discography").performClick()
         rule.onNodeWithText("Example album").assertIsDisplayed()
         rule.onNodeWithText("2020").assertIsDisplayed()
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { visible.value = false }
+        rule.mainClock.advanceTimeBy(80)
+        rule.onNodeWithText("Example artist").assertExists()
+        rule.onNodeWithText("Example album").assertExists()
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithText("Example artist").assertDoesNotExist()
     }
 
     private fun capture(name: String) {

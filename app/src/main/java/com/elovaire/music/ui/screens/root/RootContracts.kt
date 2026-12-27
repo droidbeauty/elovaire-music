@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.geometry.Rect
+import elovaire.music.droidbeauty.app.ui.interaction.CompactBarPull
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
@@ -469,7 +470,7 @@ internal enum class PlaylistPickerTab(
     @DrawableRes val iconResId: Int,
 ) {
     Songs(R.drawable.ic_lucide_music),
-    Albums(R.drawable.ic_lucide_disc_album),
+    Albums(R.drawable.ic_lucide_library),
     Artists(R.drawable.ic_lucide_mic_vocal),
 }
 
@@ -543,6 +544,7 @@ internal data class NowPlayingTransitionSnapshot(
     val songId: Long,
     val barBounds: Rect,
     val artworkBounds: Rect,
+    val pull: CompactBarPull? = null,
 )
 
 internal enum class PlayerOverlayTransitionState {

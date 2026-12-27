@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performTouchInput
 import elovaire.music.droidbeauty.app.ui.screens.FrostedSheet
+import elovaire.music.droidbeauty.app.ui.screens.popupBackdrop
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -71,6 +72,30 @@ import org.junit.runner.RunWith
 class BackdropBlurRenderingTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun popupBackdropSoftensContentAndRestoresItAfterDismissal() {
+        val covered = mutableStateOf(false)
+        val pattern = checkerboardImage()
+        composeRule.setContent {
+            Box(Modifier.size(160.dp).testTag("backdrop").popupBackdrop(covered.value)) {
+                Image(pattern, null, Modifier.fillMaxSize())
+            }
+        }
+        fun energy(): Double {
+            composeRule.waitForIdle()
+            val pixels = composeRule.onNodeWithTag("backdrop").captureToImage().toPixelMap()
+            return edgeEnergy(pixels, androidx.compose.ui.geometry.Rect(
+                0f, 0f, pixels.width.toFloat(), pixels.height.toFloat(),
+            ))
+        }
+        val sharp = energy()
+        composeRule.runOnIdle { covered.value = true }
+        assertTrue(energy() < sharp * 0.72)
+        composeRule.runOnIdle { covered.value = false }
+        assertEquals(sharp, energy(), 0.01)
+    }
 
     @Test
     fun sheetGripReturnsAfterShortPullAndDismissesAfterLongPull() {

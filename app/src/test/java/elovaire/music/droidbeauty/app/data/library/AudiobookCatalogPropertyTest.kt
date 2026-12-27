@@ -131,6 +131,29 @@ class AudiobookCatalogPropertyTest {
     }
 
     @Test
+    fun tiedPartsUseCaseInsensitiveFileNamesAndKeepVolumeBoundaries() {
+        val first = song(2L, "Book", "Author", "/books/b/a.m4b", 1).copy(
+            albumId = 9L,
+            uri = TestUri("content://media/external_primary/audio/media/2"),
+        )
+        val second = first.copy(id = 1L, fileName = "B.m4b", uri = TestUri("content://media/external_primary/audio/media/1"))
+        val other = first.copy(uri = TestUri("content://media/another/audio/media/2"))
+        val books = AudiobookCatalog.build(listOf(second, other, first))
+        assertEquals(2, books.size)
+        assertEquals(listOf(first, second), books.single { it.parts.size == 2 }.parts.map { it.song })
+        assertEquals("external_primary|album:9|author", AudiobookCatalog.legacyStableKey(books.single { it.parts.size == 2 }))
+    }
+
+    @Test
+    fun repeatedPartsKeepFirstInPlaybackOrderAndDoNotInflateDuration() {
+        val first = song(1L, "Book", "Author", "/books/b/one.m4b", 1)
+        val second = song(2L, "Book", "Author", "/books/b/two.m4b", 2)
+        val book = AudiobookCatalog.build(listOf(first.copy(trackNumber = 3), second, first)).single()
+        assertEquals(listOf(first, second), book.parts.map { it.song })
+        assertEquals(200_000L, book.durationMs)
+    }
+
+    @Test
     fun bookRetainsDifferentPhysicalPartsWithCollidingNumericIds() {
         val first = song(2L, "Book A", "Author", "/books/a/part-1.m4b", 1)
         val second = song(2L, "Book A", "Author", "/books/a/part-2.m4b", 2)

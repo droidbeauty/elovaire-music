@@ -284,24 +284,60 @@ private fun normalizeSearchText(
 ): String {
     if (value.isEmpty()) return ""
     val printableAscii = value.all { it in ' '..'~' }
-    val text = if (printableAscii) value else Normalizer.normalize(value, Normalizer.Form.NFD)
-        .replace(SEARCH_DIACRITICS_REGEX, "")
+    val text = if (printableAscii) value else value.withoutSearchDiacritics()
 
     val lower = text.lowercase(Locale.ROOT)
-    val simple = printableAscii && lower.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }
+    val simple = lower.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }
     val normalized = if (simple) {
         lower
     } else {
-        lower.replace('&', ' ')
-            .replace(SEARCH_APOSTROPHE_REGEX, "")
-            .replace(SEARCH_PUNCTUATION_REGEX, " ")
+        lower.normalizeSearchPunctuation()
     }
     // Noise matching distinguishes "official audio" from "official  audio".
     val clean = if (removeMetadataNoise && (!simple || normalized.mayContainMetadataNoise())) {
         normalized.replace(SEARCH_NOISE_REGEX, " ")
     } else normalized
-    if (printableAscii && "  " !in clean) return clean.trim()
-    return clean.replace(SEARCH_WHITESPACE_REGEX, " ").trim()
+    if (!printableAscii && !simple && !clean.all { it in ' '..'~' }) {
+        return clean.replace(SEARCH_WHITESPACE_REGEX, " ").trim()
+    }
+    if ("  " !in clean) return clean.trim()
+    return buildString(clean.length) {
+        for (character in clean) {
+            if (character != ' ' || (isNotEmpty() && last() != ' ')) append(character)
+        }
+        if (lastOrNull() == ' ') setLength(length - 1)
+    }
+}
+
+private fun String.withoutSearchDiacritics(): String {
+    val decomposed = Normalizer.normalize(this, Normalizer.Form.NFD)
+    return buildString(decomposed.length) {
+        var index = 0
+        while (index < decomposed.length) {
+            val point = decomposed.codePointAt(index)
+            if (point < 128 || Character.getType(point) != Character.NON_SPACING_MARK.toInt()) {
+                appendCodePoint(point)
+            }
+            index += Character.charCount(point)
+        }
+    }
+}
+
+private fun String.normalizeSearchPunctuation(): String = buildString(length) {
+    var punctuation = false
+    for (character in this@normalizeSearchPunctuation) {
+        when (character) {
+            '\'', '’', '`', '´' -> continue
+            '[', ']', '{', '}', '(', ')', '_', ',', '.', ';', ':', '!', '?', '-', '/', '\\', '|' -> {
+                if (!punctuation) append(' ')
+                punctuation = true
+            }
+            else -> {
+                append(if (character == '&') ' ' else character)
+                punctuation = false
+            }
+        }
+    }
 }
 
 // Printable ASCII has already been reduced to lowercase letters, digits and spaces.
@@ -443,8 +479,10 @@ internal fun rankedSongComparator(
 
 private val rankedSongComparators = SearchSortMode.entries.map { sortMode ->
     val songComparator = searchableSongComparator(sortMode)
-    compareByDescending<RankedResult<SearchableSong>> { it.score }
-        .thenComparator { left, right -> songComparator.compare(left.value, right.value) }
+    Comparator<RankedResult<SearchableSong>> { left, right ->
+        val byScore = right.score.compareTo(left.score)
+        if (byScore != 0) byScore else songComparator.compare(left.value, right.value)
+    }
 }
 
 internal fun searchableSongComparator(sortMode: SearchSortMode): Comparator<SearchableSong> {
@@ -640,9 +678,6 @@ private fun editDistanceAtMostOne(value: String, start: Int, end: Int, right: St
     return value.regionMatches(end - remaining, right, right.length - remaining, remaining)
 }
 
-private val SEARCH_DIACRITICS_REGEX = Regex("\\p{Mn}+")
-private val SEARCH_APOSTROPHE_REGEX = Regex("[\\'’`´]")
-private val SEARCH_PUNCTUATION_REGEX = Regex("[\\[\\]{}()_,.;:!?\\-_/\\\\|]+")
 private val SEARCH_NOISE_REGEX = Regex(
     "\\b(feat|ft|featuring|prod|remaster|remastered|explicit|clean|official audio|official video)\\b",
 )

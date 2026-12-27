@@ -48,12 +48,20 @@ internal fun smartProjection(
 ): SmartPlaylistEngine.Batch? {
     val projection = LocalSmartProjection.current?.takeIf { it.songs === songs } ?: remember(songs) { SmartPlaylistEngine.Projection(songs) }
     val rules = remember(definitions) { definitions.map { it.copy(name = "", createdAtMs = 0, updatedAtMs = 0) } }
-    val relevantFavorites = if (rules.any { it.rules.any { rule -> rule is SmartPlaylistRule.FavoriteIs } }) favorites else emptySet()
-    val relevantCounts = if (rules.any {
-            !countOnly && it.sort.field == SmartPlaylistSortField.PlayCount || it.rules.any { rule -> rule is SmartPlaylistRule.PlayCount }
-        }) counts else emptyMap()
+    val usesFavorites = remember(rules) {
+        rules.any { it.rules.any { rule -> rule is SmartPlaylistRule.FavoriteIs } }
+    }
+    val usesCounts = remember(rules, countOnly) {
+        rules.any {
+            (!countOnly && it.sort.field == SmartPlaylistSortField.PlayCount) ||
+                it.rules.any { rule -> rule is SmartPlaylistRule.PlayCount }
+        }
+    }
+    val relevantFavorites = if (usesFavorites) favorites else emptySet()
+    val relevantCounts = if (usesCounts) counts else emptyMap()
     var clockRevision by remember { mutableLongStateOf(0L) }
-    if (rules.any { it.builtInType == BuiltInSmartPlaylistType.RecentlyAdded }) {
+    val usesClock = remember(rules) { rules.any { it.builtInType == BuiltInSmartPlaylistType.RecentlyAdded } }
+    if (usesClock) {
         val context = LocalContext.current.applicationContext
         DisposableEffect(context) {
             val receiver = object : BroadcastReceiver() {

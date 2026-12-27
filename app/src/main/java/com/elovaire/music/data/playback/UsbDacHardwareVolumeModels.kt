@@ -10,7 +10,6 @@ internal sealed interface UsbDacHardwareVolumeState {
     data object HardwareVolumeUnsupported : UsbDacHardwareVolumeState
     data object HardwareVolumeActive : UsbDacHardwareVolumeState
     data object HardwareVolumeUnavailable : UsbDacHardwareVolumeState
-    data class Error(val message: String) : UsbDacHardwareVolumeState
 }
 
 internal enum class UsbAudioClassVersion {
@@ -271,11 +270,6 @@ internal class UsbDacHardwareVolumeController {
 
             else -> UsbDacHardwareVolumeState.HardwareVolumeUnsupported
         }
-    }
-
-    @Synchronized fun onError(message: String) {
-        lastReason = message
-        state = UsbDacHardwareVolumeState.Error(message)
     }
 
     @Synchronized fun currentCapability(): UsbDacHardwareVolumeCapability? = capability

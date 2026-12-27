@@ -82,7 +82,7 @@ internal object UrduTranslations {
         noRecentAdditionsMessage = "آلے کے Music فولڈر میں البمز شامل کریں، تازہ ترین خود بخود یہاں ظاہر ہوں گے",
         recentlyPlayedSongsTitle = "حال ہی میں چلائے گئے",
         recentlyPlayedSongsEmpty = "سننے کی سرگزشت شروع کرنے کے لیے کوئی گانا چلائیں",
-        favoriteAlbumsTitle = "آپ کے پسندیدہ البمز",
+        favoriteAlbumsTitle = "پسندیدہ البمز",
         favoriteAlbumsSubtitle = "وہ موسیقی جس کی طرف آپ بار بار لوٹتے ہیں",
         noFavoriteAlbumsTitle = "ابھی تک کوئی البم نہیں کھولا گیا",
         noFavoriteAlbumsMessage = "یہاں سرورق دیکھنے کے لیے کوئی البم کھولیں",

@@ -636,15 +636,8 @@ internal fun PlaylistSongRow(
         label = "playlist_reorder_handle_scale",
     )
     val rowScale by animateFloatAsState(
-        targetValue = if (isDragged) 1.018f else 1f,
-        animationSpec = if (isDragged) {
-            motionSpecs.spring(
-                dampingRatio = 0.5f,
-                stiffness = 210f,
-            )
-        } else {
-            motionSpecs.spring(dampingRatio = 0.82f, stiffness = 560f)
-        },
+        targetValue = if (isDragged) 1.012f else 1f,
+        animationSpec = if (isDragged) motionSpecs.chromeRelease() else motionSpecs.mediaRelease(),
         label = "playlist_drag_row_scale",
     )
     val dragHighlight by animateColorAsState(

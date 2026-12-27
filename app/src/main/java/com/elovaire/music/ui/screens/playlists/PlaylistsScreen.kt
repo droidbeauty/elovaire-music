@@ -11,12 +11,11 @@ import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextCol
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import elovaire.music.droidbeauty.app.ui.motion.InlineActionMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,8 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
@@ -414,7 +412,7 @@ internal fun PlaylistGridTile(
             PlaylistArtworkPreview(
                 songs = previewSongs,
                 title = playlist.name,
-                cornerRadius = ElovaireRadii.artwork,
+                cornerRadius = ElovaireRadii.gridArtwork,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (selectionMode && !playlist.isSystem) {
@@ -456,26 +454,23 @@ internal fun PlaylistSelectionIndicator(
 ) {
     val tint = MaterialTheme.colorScheme.onSurface
     val motionSpecs = rememberMotionSpecs()
-    val background by animateColorAsState(
-        targetValue = if (selected) tint.copy(alpha = 0.3f) else Color.Transparent,
-        animationSpec = motionSpecs.tween(MotionDuration.Standard),
-        label = "playlist_selection_background",
-    )
-    val border by animateColorAsState(
-        targetValue = tint.copy(alpha = if (selected) 0f else 0.64f),
-        animationSpec = motionSpecs.tween(MotionDuration.Standard),
-        label = "playlist_selection_border",
+    val progress = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = motionSpecs.refinedEnter(MotionDuration.TabSelection),
+        label = "playlist_selection",
     )
     Box(
-        modifier = modifier
-            .size(26.dp)
-            .clip(CircleShape)
-            .background(background)
-            .border(
-                width = 1.dp,
-                color = border,
-                shape = CircleShape,
-            ),
+        modifier = modifier.size(26.dp).drawBehind {
+            val fraction = progress.value
+            val stroke = 1.dp.toPx()
+            drawCircle(tint, alpha = 0.3f * fraction)
+            drawCircle(
+                color = tint,
+                radius = (size.minDimension - stroke).coerceAtLeast(0f) / 2f,
+                alpha = 0.64f * (1f - fraction),
+                style = Stroke(stroke),
+            )
+        },
         contentAlignment = Alignment.Center,
     ) {
         InlineActionMotionHost(visible = selected, surfaceId = "playlist_selection_check") {

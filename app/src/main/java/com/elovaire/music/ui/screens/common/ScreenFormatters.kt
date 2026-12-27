@@ -20,54 +20,46 @@ internal fun recentlyAddedAlbumsFor(
     limit: Int? = null,
     nowSeconds: Long = System.currentTimeMillis() / 1_000L,
 ): List<Album> {
+    return recentAlbumEntries(libraryState.albums, nowSeconds, limit).map(RecentAlbum::album)
+}
+
+internal fun recentAlbumEntries(
+    albums: List<Album>,
+    nowSeconds: Long,
+    limit: Int? = null,
+): List<RecentAlbum> {
     val cutoffSeconds = nowSeconds - RECENTLY_ADDED_WINDOW_SECONDS
-    if (limit == null || limit >= libraryState.albums.size) {
-        return libraryState.albums.mapNotNull { album ->
-            val timestampSeconds = album.songs.maxOfOrNull(Song::recentLibraryTimestampSeconds)
+    if (limit == null || limit >= albums.size) {
+        return albums.mapNotNull { album ->
+            val timestamp = album.songs.maxOfOrNull(Song::recentLibraryTimestampSeconds)
                 ?: return@mapNotNull null
-            if (timestampSeconds > 0L && timestampSeconds >= cutoffSeconds) album to timestampSeconds else null
-        }
-            .sortedByDescending { (_, timestampSeconds) -> timestampSeconds }
-            .map { (album, _) -> album }
+            if (timestamp > 0L && timestamp >= cutoffSeconds) RecentAlbum(album, timestamp) else null
+        }.sortedByDescending(RecentAlbum::timestampSeconds)
     }
     if (limit <= 0) return emptyList()
 
-    val bestAlbums = ArrayList<RecentAlbum>(limit.coerceAtMost(libraryState.albums.size))
-    libraryState.albums.forEachIndexed { index, album ->
-        val timestampSeconds = album.songs.maxOfOrNull(Song::recentLibraryTimestampSeconds) ?: return@forEachIndexed
-        if (timestampSeconds <= 0L || timestampSeconds < cutoffSeconds) return@forEachIndexed
-        var insertionIndex = 0
-        while (insertionIndex < bestAlbums.size) {
-            val existing = bestAlbums[insertionIndex]
-            if (timestampSeconds > existing.timestampSeconds ||
-                (timestampSeconds == existing.timestampSeconds && index < existing.index)
-            ) {
-                break
-            }
-            insertionIndex++
-        }
-        if (insertionIndex < limit) {
-            bestAlbums.add(insertionIndex, RecentAlbum(album, timestampSeconds, index))
+    val bestAlbums = ArrayList<RecentAlbum>(limit)
+    for (album in albums) {
+        val timestamp = album.songs.maxOfOrNull(Song::recentLibraryTimestampSeconds) ?: continue
+        if (timestamp <= 0L || timestamp < cutoffSeconds) continue
+        var index = 0
+        while (index < bestAlbums.size && timestamp <= bestAlbums[index].timestampSeconds) index++
+        if (index < limit) {
+            bestAlbums.add(index, RecentAlbum(album, timestamp))
             if (bestAlbums.size > limit) bestAlbums.removeAt(limit)
         }
     }
-    return bestAlbums.map(RecentAlbum::album)
+    return bestAlbums
 }
 
-private data class RecentAlbum(
-    val album: Album,
-    val timestampSeconds: Long,
-    val index: Int,
-)
+internal data class RecentAlbum(val album: Album, val timestampSeconds: Long) {
+    val expiryMs: Long
+        get() = (timestampSeconds.coerceAtMost(Long.MAX_VALUE / 1_000L - RECENTLY_ADDED_WINDOW_SECONDS - 1L) +
+            RECENTLY_ADDED_WINDOW_SECONDS + 1L) * 1_000L
+}
 
 private fun Song.recentLibraryTimestampSeconds(): Long {
     return dateAddedSeconds.takeIf { it > 0L } ?: dateModifiedSeconds ?: 0L
-}
-
-internal fun Album.recentExpiryMs(): Long {
-    val latest = songs.maxOf(Song::recentLibraryTimestampSeconds)
-    return (latest.coerceAtMost(Long.MAX_VALUE / 1_000L - RECENTLY_ADDED_WINDOW_SECONDS - 1L) +
-        RECENTLY_ADDED_WINDOW_SECONDS + 1L) * 1_000L
 }
 
 private const val RECENTLY_ADDED_WINDOW_SECONDS = 14L * 24L * 60L * 60L
@@ -91,25 +83,18 @@ internal fun recentSongsFor(
     .take(HOME_RECENT_SONG_LIMIT)
     .toList()
 
-internal fun favoriteAlbumsFor(
-    libraryState: LibraryUiState,
+internal fun rankedFavoriteAlbums(
+    albums: List<Album>,
     songPlayCounts: Map<Long, Int>,
-    recentAlbums: List<Album>,
-    recentlyAddedAlbums: List<Album>,
 ): List<Album> {
-    if (songPlayCounts.isEmpty()) {
-        return (recentAlbums.asSequence() + recentlyAddedAlbums.asSequence())
-            .distinctBy(Album::id)
-            .take(HOME_FAVORITE_ALBUM_LIMIT)
-            .toList()
-    }
+    if (songPlayCounts.isEmpty()) return emptyList()
     val comparator = compareByDescending<RankedFavoriteAlbum> { it.playCount }
         .thenBy { it.artistKey }
         .thenBy { it.titleKey }
         .thenBy { it.index }
     val bestAlbums = PriorityQueue(HOME_FAVORITE_ALBUM_LIMIT, comparator.reversed())
     val bestAlbumsById = HashMap<Long, RankedFavoriteAlbum>(HOME_FAVORITE_ALBUM_LIMIT)
-    libraryState.albums.forEachIndexed { index, album ->
+    albums.forEachIndexed { index, album ->
         val playCount = album.songs.sumOf { (songPlayCounts[it.id] ?: 0).toLong() }
         if (playCount <= 0) return@forEachIndexed
         val existing = bestAlbumsById[album.id]
@@ -140,15 +125,19 @@ internal fun favoriteAlbumsFor(
         bestAlbums += candidate
     }
 
-    val selected = ArrayList<Album>(HOME_FAVORITE_ALBUM_LIMIT)
-    val selectedIds = HashSet<Long>(HOME_FAVORITE_ALBUM_LIMIT)
-    fun addIfMissing(album: Album) {
-        if (selected.size < HOME_FAVORITE_ALBUM_LIMIT && selectedIds.add(album.id)) selected += album
-    }
-    bestAlbums.toList().sortedWith(comparator).forEach { addIfMissing(it.album) }
-    recentAlbums.forEach { addIfMissing(it) }
-    recentlyAddedAlbums.forEach { addIfMissing(it) }
-    return selected
+    return bestAlbums.sortedWith(comparator).map { it.album }
+}
+
+internal fun favoriteAlbumsFor(
+    ranked: List<Album>,
+    recentAlbums: List<Album>,
+    recentlyAddedAlbums: List<Album>,
+): List<Album> {
+    if (ranked.size == HOME_FAVORITE_ALBUM_LIMIT) return ranked
+    return (ranked.asSequence() + recentAlbums.asSequence() + recentlyAddedAlbums.asSequence())
+        .distinctBy(Album::id)
+        .take(HOME_FAVORITE_ALBUM_LIMIT)
+        .toList()
 }
 
 private data class RankedFavoriteAlbum(
@@ -197,7 +186,12 @@ internal fun artistAlbumsFor(albums: List<Album>, artist: String): List<Album> =
 internal fun sortAlbumCollection(
     entries: List<AlbumCollectionSortEntry>,
     sortMode: AlbumSortMode,
-): List<Album> = when (sortMode) {
+): List<Album> = sortedAlbumEntries(entries, sortMode).map(AlbumCollectionSortEntry::album)
+
+internal fun sortedAlbumEntries(
+    entries: List<AlbumCollectionSortEntry>,
+    sortMode: AlbumSortMode,
+): List<AlbumCollectionSortEntry> = when (sortMode) {
     AlbumSortMode.Artist -> entries.sortedWith(
         compareBy<AlbumCollectionSortEntry> { it.artistKey }.thenBy { it.titleKey },
     )
@@ -218,7 +212,7 @@ internal fun sortAlbumCollection(
             .thenBy { it.artistKey }
             .thenBy { it.album.id },
     )
-}.map(AlbumCollectionSortEntry::album)
+}
 
 internal sealed interface AlbumCollectionDisplayItem {
     data class MonthHeader(val month: YearMonth) : AlbumCollectionDisplayItem
@@ -226,24 +220,19 @@ internal sealed interface AlbumCollectionDisplayItem {
 }
 
 internal fun albumCollectionDisplayItems(
-    albums: List<Album>,
+    entries: List<AlbumCollectionSortEntry>,
     sortMode: AlbumSortMode,
     zoneId: ZoneId = ZoneId.systemDefault(),
-): List<AlbumCollectionDisplayItem> = buildList(albums.size + 12) {
+): List<AlbumCollectionDisplayItem> = buildList(entries.size + 12) {
     var previousMonth: YearMonth? = null
-    albums.forEachIndexed { index, album ->
-        val month = if (sortMode == AlbumSortMode.DateAdded) {
-            album.songs.asSequence()
-                .map(Song::dateAddedSeconds)
-                .filter { it > 0L }
-                .maxOrNull()
-                ?.let { timestamp ->
-                    try {
-                        YearMonth.from(Instant.ofEpochSecond(timestamp).atZone(zoneId))
-                    } catch (_: DateTimeException) {
-                        null
-                    }
-                }
+    entries.forEachIndexed { index, entry ->
+        val album = entry.album
+        val month = if (sortMode == AlbumSortMode.DateAdded && entry.dateAddedSeconds > 0L) {
+            try {
+                YearMonth.from(Instant.ofEpochSecond(entry.dateAddedSeconds).atZone(zoneId))
+            } catch (_: DateTimeException) {
+                null
+            }
         } else null
         if (month != null && month != previousMonth) add(AlbumCollectionDisplayItem.MonthHeader(month))
         add(AlbumCollectionDisplayItem.AlbumItem(album, index))

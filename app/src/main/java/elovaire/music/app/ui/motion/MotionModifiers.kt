@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 
 /** Reveals a replacement layout without keeping a second lazy layout attached to its scroll state. */
 @Composable
@@ -21,12 +22,15 @@ fun Modifier.elovaireContentChangeMotion(contentKey: Any?): Modifier {
     var previousKey by remember { mutableStateOf(contentKey) }
     LaunchedEffect(contentKey, specs) {
         if (previousKey != contentKey && !runtime.reduceMotion) {
-            alpha.snapTo(minOf(alpha.value, 0.82f))
+            alpha.snapTo(minOf(alpha.value, 0.74f))
         }
         previousKey = contentKey
         alpha.animateTo(1f, specs.refinedEnter(MotionDuration.Component))
     }
-    return graphicsLayer { this.alpha = alpha.value }
+    return graphicsLayer {
+        this.alpha = alpha.value
+        translationY = (1f - alpha.value) * 16.dp.toPx()
+    }
 }
 
 @Composable

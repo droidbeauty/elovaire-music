@@ -22,6 +22,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LyricsCachePersistenceInstrumentedTest {
     @Test
+    fun repeatedPutRetriesAfterStorageRecovers() = withCache { context, file ->
+        val cache = LyricsCache(context)
+        val key = identity("retry")
+        val value = LyricsCacheEntry(LyricsResult.NotFound, System.currentTimeMillis() + 60_000, online = true)
+        assertNull(runBlocking { cache.get(key, includeNotFound = true) })
+        val pending = File(file.path + ".new")
+        check(pending.mkdir())
+        cache.put(key, value)
+        assertFalse(file.exists())
+        if (pending.exists()) check(pending.delete())
+        cache.put(key, value)
+        assertEquals(LyricsResult.NotFound, runBlocking { LyricsCache(context).get(key, includeNotFound = true) })
+    }
+
+    @Test
     fun embeddedLyricsReadOnePipePerRevisionAtTheSameUri() = withCache { context, cacheFile ->
         var opens = 0
         var bytes = byteArrayOf()

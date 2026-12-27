@@ -1,14 +1,5 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -19,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,17 +24,14 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.OfflineCollectionCopy
 import elovaire.music.droidbeauty.app.ui.i18n.OfflineTrackCopy
-import elovaire.music.droidbeauty.app.ui.i18n.UiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.aboutUpdateCopy
 import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
 import elovaire.music.droidbeauty.app.ui.i18n.incompleteOfflineCollectionCopy
 import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.offlineCollectionCopy
 import elovaire.music.droidbeauty.app.ui.i18n.offlineTrackCopy
-import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
@@ -67,7 +54,8 @@ internal fun OfflineCollectionControl(kind: String, id: Long, title: String, son
     val loaded by stateFlow.collectAsStateWithLifecycle(initialValue = CollectionLoad.Loading)
     val status = (loaded as? CollectionLoad.Ready)?.status
     val hasRemote = remember(actions, songs) { songs.any(actions::supports) }
-    if (!hasRemote && (status?.pinned ?: 0) == 0) return
+    val canRemove = (status?.pinned ?: 0) > 0
+    if (!hasRemote && !canRemove) return
     var showDialog by remember(kind, id) { mutableStateOf(false) }
     var confirming by remember(kind, id) { mutableStateOf(false) }
     var busy by remember(kind, id) { mutableStateOf(false) }
@@ -87,37 +75,35 @@ internal fun OfflineCollectionControl(kind: String, id: Long, title: String, son
     }
     AlbumHeaderActionButton(R.drawable.ic_lucide_download, copy.title, Color.White, RoseAccent, 18.dp) { showDialog = true }
     if (!showDialog) return
-    FoldSafeDialog(onDismissRequest = { if (!busy) { showDialog = false; confirming = false } }) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            DynamicBackdropSurface(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(ElovaireRadii.card), borderColor = blurSurfaceBorderColor()) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(if (confirming) copy.removeTitle else copy.title, style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    if (confirming) {
-                        Text(copy.removeMessage, color = readableSecondaryTextColor())
-                        TextButton(onClick = { confirming = false }, enabled = !busy, colors = actionColors) { Text(uiPhrase(language, UiPhrase.Cancel)) }
-                        TextButton(onClick = { confirming = false; runAction { actions.remove(kind, id) } }, enabled = !busy, colors = actionColors) {
-                            Text(networkSourcesCopy(language).remove, color = MaterialTheme.colorScheme.error)
-                        }
-                    } else {
-                        Text(collectionCopy.networkPolicy, color = readableSecondaryTextColor())
-                        OfflineCollectionStatusContent(loaded, copy, collectionCopy, language)
-                        if (!membershipComplete) Text(incompleteOfflineCollectionCopy(language), color = readableSecondaryTextColor())
-                        if (failed) Text(copy.failed, color = MaterialTheme.colorScheme.error)
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                            if (hasRemote) TextButton(onClick = { runAction { actions.download(kind, id, songs) } },
-                                enabled = !busy && membershipComplete && status != null, colors = actionColors) { Text(aboutUpdateCopy(language).download) }
-                            if ((status?.needsAttention ?: 0) > 0) TextButton(onClick = { runAction { actions.retry(kind, id) } },
-                                enabled = !busy, colors = actionColors) { Text(updateActionCopy(language).retry) }
-                            if ((status?.pinned ?: 0) > 0) TextButton(onClick = { confirming = true }, enabled = !busy, colors = actionColors) {
-                                Text(networkSourcesCopy(language).remove)
-                            }
-                            TextButton(onClick = { showDialog = false }, enabled = !busy, colors = actionColors) { Text(libraryFoldersCopy(language).done) }
-                        }
-                    }
+    OfflineDialog(
+        title = title,
+        copy = copy,
+        busy = busy,
+        confirmRemoval = confirming,
+        onCancelRemoval = { confirming = false },
+        onDismiss = { showDialog = false; confirming = false },
+    ) {
+        if (confirming) {
+            OfflineRemovalConfirmation(
+                copy = copy, network = networkSourcesCopy(language), language = language, busy = busy,
+                canRemove = canRemove, actionColors = actionColors,
+                onCancel = { confirming = false },
+                onRemove = { confirming = false; runAction { actions.remove(kind, id) } },
+            )
+        } else {
+            Text(collectionCopy.networkPolicy, color = readableSecondaryTextColor())
+            OfflineCollectionStatusContent(loaded, copy, collectionCopy, language)
+            if (!membershipComplete) Text(incompleteOfflineCollectionCopy(language), color = readableSecondaryTextColor())
+            if (failed) Text(copy.failed, color = MaterialTheme.colorScheme.error)
+            PopupActions {
+                if (hasRemote) TextButton(onClick = { runAction { actions.download(kind, id, songs) } },
+                    enabled = !busy && membershipComplete && status != null, colors = actionColors) { Text(aboutUpdateCopy(language).download) }
+                if ((status?.needsAttention ?: 0) > 0) TextButton(onClick = { runAction { actions.retry(kind, id) } },
+                    enabled = !busy, colors = actionColors) { Text(updateActionCopy(language).retry) }
+                if (canRemove) TextButton(onClick = { confirming = true }, enabled = !busy, colors = actionColors) {
+                    Text(networkSourcesCopy(language).remove, color = popupRemovalTint())
                 }
+                TextButton(onClick = { showDialog = false }, enabled = !busy, colors = actionColors) { Text(libraryFoldersCopy(language).done) }
             }
         }
     }

@@ -35,7 +35,7 @@
             android:resource="@xml/automotive_app_desc" />
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
-            android:resource="@drawable/ic_lucide_disc_3" />
+            android:resource="@drawable/ic_lucide_music" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.update.fileprovider"

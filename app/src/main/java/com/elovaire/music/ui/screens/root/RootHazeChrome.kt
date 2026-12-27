@@ -174,18 +174,22 @@ internal fun FrostedSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    visible: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val threshold = with(LocalDensity.current) { 56.dp.toPx() }
     var displacement by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
+    // Keep a committed drag at its release point while the outer card exits.
+    // If the owner declines dismissal or reverses it, return to rest instead.
+    val motion = rememberMotionSpecs()
     val settled = animateFloatAsState(
-        targetValue = if (dragging) displacement else 0f,
-        animationSpec = if (dragging) androidx.compose.animation.core.snap() else rememberMotionSpecs().chromeRelease(),
+        targetValue = if (dragging || (!visible && displacement >= threshold)) displacement else 0f,
+        animationSpec = if (dragging) androidx.compose.animation.core.snap() else motion.mediaRelease(),
         label = "sheet_return",
     )
     DynamicBackdropSurface(
-        modifier = modifier.graphicsLayer { translationY = settled.value },
+        modifier = modifier.graphicsLayer { translationY = if (dragging) displacement else settled.value },
         shape = RoundedCornerShape(topStart = ElovaireRadii.dialog, topEnd = ElovaireRadii.dialog),
         hazeState = hazeState,
     ) {
@@ -222,6 +226,7 @@ internal fun DynamicBackdropSurface(
     shape: Shape = RoundedCornerShape(0.dp),
     overlayAlpha: Float = FrostOpacity,
     flatOverlay: Boolean = false,
+    backdropAlreadyBlurred: Boolean = false,
     borderColor: Color? = null,
     showTopEdgeLine: Boolean = false,
     showBottomEdgeLine: Boolean = false,
@@ -254,7 +259,7 @@ internal fun DynamicBackdropSurface(
                         performanceMode = HazePerformanceMode.Balanced,
                     ),
             )
-        } else if (overlayAlpha > 0f) {
+        } else if (!backdropAlreadyBlurred && overlayAlpha > 0f) {
             // Without a source, never expose sharp scrolling text behind the foreground.
             Box(Modifier.matchParentSize().background(baseColor))
         }

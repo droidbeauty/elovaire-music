@@ -84,7 +84,7 @@ internal object NorwegianTranslations {
         noRecentAdditionsMessage = "Legg til album i enhetens Music-mappe, så vises de nyeste automatisk her",
         recentlyPlayedSongsTitle = "Nylig spilt",
         recentlyPlayedSongsEmpty = "Spill av en sang for å starte lyttehistorikken din",
-        favoriteAlbumsTitle = "Dine favorittalbum",
+        favoriteAlbumsTitle = "Favorittalbum",
         favoriteAlbumsSubtitle = "Musikk du ofte vender tilbake til",
         noFavoriteAlbumsTitle = "Ingen album er åpnet ennå",
         noFavoriteAlbumsMessage = "Åpne et album for å se omslaget her",

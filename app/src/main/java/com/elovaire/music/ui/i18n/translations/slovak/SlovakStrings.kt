@@ -88,7 +88,7 @@ internal object SlovakTranslations {
         noRecentAdditionsMessage = "Pridajte albumy do priečinka Music v zariadení a najnovšie sa tu zobrazia automaticky",
         recentlyPlayedSongsTitle = "Nedávno prehrávané",
         recentlyPlayedSongsEmpty = "Prehrajte skladbu a začnite si vytvárať históriu počúvania",
-        favoriteAlbumsTitle = "Vaše obľúbené albumy",
+        favoriteAlbumsTitle = "Obľúbené albumy",
         favoriteAlbumsSubtitle = "Hudba, ku ktorej sa často vraciate",
         noFavoriteAlbumsTitle = "Zatiaľ nebol otvorený žiadny album",
         noFavoriteAlbumsMessage = "Otvorte album a jeho obal sa zobrazí tu",

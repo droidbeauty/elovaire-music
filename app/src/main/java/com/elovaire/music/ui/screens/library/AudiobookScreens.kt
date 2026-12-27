@@ -6,7 +6,6 @@ import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -179,9 +178,8 @@ private fun AudiobookMiniCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f),
-            cornerRadius = ElovaireRadii.artwork,
+            cornerRadius = ElovaireRadii.gridArtwork,
             requestedSizePx = 320,
-            showArtworkGlow = true,
         )
         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
             Text(
@@ -372,7 +370,7 @@ internal fun AudiobooksScreen(
         visible = showPlaylistPicker && selectionModeActive,
         title = uiPhrase(LocalAppLanguage.current, UiPhrase.AddToPlaylist),
         subtitle = selectedBooks.joinToString(" • ") { it.title },
-        playlists = playlists.filterNot(Playlist::isSystem),
+        playlists = playlists,
         playlistSongsById = playlistSongsById,
         onDismiss = { showPlaylistPicker = false },
         onPlaylistSelected = { playlistId ->
@@ -849,7 +847,7 @@ private fun AudiobookGridCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
-            AudiobookCover(book, Modifier.fillMaxWidth(), cornerRadius = ElovaireRadii.artwork)
+            AudiobookCover(book, Modifier.fillMaxWidth(), cornerRadius = ElovaireRadii.gridArtwork)
             if (selectionMode) {
                 SelectionIndicatorIcon(
                     selected = selected,
@@ -934,7 +932,7 @@ internal fun AudiobookDetailScreen(
     val currentPart = resolvedProgress.partIndex
     val isCompleted = resolvedProgress.completed && activeSongId != currentSongId
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().popupBackdrop(showDescriptionDialog && description != null)) {
         var bookContentBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         val density = androidx.compose.ui.platform.LocalDensity.current
         val windowHinges = LocalRootWindowHinges.current
@@ -953,7 +951,7 @@ internal fun AudiobookDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AudiobookCover(book, Modifier.width(80.dp), showArtworkGlow = true)
+                    AudiobookCover(book, Modifier.width(80.dp))
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
@@ -1154,7 +1152,6 @@ internal fun AudiobookCover(
     book: Audiobook,
     modifier: Modifier,
     cornerRadius: Dp = ElovaireRadii.artworkSmall,
-    showArtworkGlow: Boolean = false,
 ) {
     val uri = rememberAudiobookArtworkUri(book)
     val bitmap = rememberArtworkBitmap(uri, size = 384).value
@@ -1171,7 +1168,6 @@ internal fun AudiobookCover(
         modifier = modifier.aspectRatio(aspectRatio),
         cornerRadius = cornerRadius,
         requestedSizePx = 384,
-        showArtworkGlow = showArtworkGlow,
     )
 }
 
@@ -1252,33 +1248,19 @@ private fun AudiobookDescriptionDialog(
     visible: Boolean,
     onDismiss: () -> Unit,
 ) {
-    if (text == null) return
-    val scrollState = rememberScrollState()
-    BackHandler(enabled = visible, onBack = onDismiss)
-    val motionTransitions = rememberMotionTransitions()
-    ElovaireAnimatedVisibility(
+    SheetOverlayHost(
         visible = visible,
-        modifier = Modifier
-            .fillMaxSize()
-            .zIndex(20f),
-        enter = motionTransitions.overlayFadeEnter(initialAlpha = 0.86f),
-        exit = motionTransitions.overlayFadeExit(targetAlpha = 0.94f),
-        label = "AudiobookDescriptionDialogOverlay",
+        surfaceId = "AudiobookDescriptionDialogOverlay",
+        onDismiss = onDismiss,
+        modifier = Modifier.zIndex(20f),
     ) {
+        val description = rememberSheetData(text) ?: return@SheetOverlayHost
+        val scrollState = rememberScrollState()
         val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 600.dp)
         Box(modifier = Modifier.fillMaxSize().then(popupPlacement.containerModifier)) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.46f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-            )
             if (popupPlacement.ready) PopupCardMotionHost(
                 surfaceId = "audiobooks.description_dialog",
+                edge = Alignment.Bottom,
                 visible = visible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1287,6 +1269,7 @@ private fun AudiobookDescriptionDialog(
                     .testTag("audiobook_description_card"),
             ) {
                 FrostedSheet(
+                    visible = visible,
                     onDismiss = onDismiss,
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -1304,21 +1287,11 @@ private fun AudiobookDescriptionDialog(
                                 text = title,
                                 style = MaterialTheme.typography.titleLarge,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                    .elovaireClickable(onClick = onDismiss),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_lucide_x),
-                                    contentDescription = closeDescription,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
+                            PopupIconButton(
+                                iconResId = R.drawable.ic_lucide_x,
+                                contentDescription = closeDescription,
+                                onClick = onDismiss,
+                            )
                         }
                         Box(
                             modifier = Modifier
@@ -1328,7 +1301,7 @@ private fun AudiobookDescriptionDialog(
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
                         )
                         Text(
-                            text = text,
+                            text = description,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()

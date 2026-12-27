@@ -411,17 +411,16 @@ private fun prepareQueuedMetadataLookup(
     updatedSongs: List<Song>,
     checkCancellation: () -> Unit,
 ): QueuedMetadataLookup {
-    val queuedSongIds = linkedSetOf<Long>()
+    val remainingIds = hashSetOf<Long>()
     val queuedIdentities = hashSetOf<String>()
     val queuedPaths = hashSetOf<String>()
     queue.forEachIndexed { index, song ->
         if (index and 127 == 0) checkCancellation()
-        queuedSongIds += song.id
+        remainingIds += song.id
         queuedIdentities += MediaIdentityResolver.stableKey(song)
         LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let(queuedPaths::add)
     }
-    val remainingIds = queuedSongIds.toMutableSet()
-    val songsById = LinkedHashMap<Long, Song>(queuedSongIds.size)
+    val songsById = LinkedHashMap<Long, Song>(remainingIds.size)
     val songsByIdentity = LinkedHashMap<String, Song>()
     val songsByPath = LinkedHashMap<String, Song>()
     val ambiguousIdentities = hashSetOf<String>()

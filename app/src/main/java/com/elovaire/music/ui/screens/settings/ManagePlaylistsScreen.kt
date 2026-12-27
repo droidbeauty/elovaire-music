@@ -2,7 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.platform.readWithProgress
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
-import elovaire.music.droidbeauty.app.ui.screens.common.secondaryBodyTextStyle
+import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 
 import android.content.Context
 import android.net.Uri
@@ -46,7 +46,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -236,29 +235,7 @@ private fun ManagePlaylistsEmptyState(copy: PlaylistManagementCopy) {
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_sticky_note_x),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = copy.emptyTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = copy.emptySubtitle,
-                style = secondaryBodyTextStyle(),
-                color = readableSecondaryTextColor(),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(0.86f),
-            )
-        }
+        MediaEmptyState(R.drawable.ic_lucide_sticky_note_x, copy.emptyTitle, copy.emptySubtitle)
     }
 }
 

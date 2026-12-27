@@ -175,7 +175,13 @@ internal class BitPerfectUsbManager(
             currentRouteFingerprint = routeSnapshot.fingerprint
             cachedEvaluation = null
         }
-        preferredRouteDevice = routeSnapshot.preferredUsbDevice
+        // Pinning the sole active media route makes Android recreate each new
+        // AudioTrack via setOutputDevice, even though it already targets this DAC.
+        val usbDevice = routeSnapshot.preferredUsbDevice
+        preferredRouteDevice = usbDevice?.takeUnless {
+            routeSnapshot.isAttributeRouteQuery && routeSnapshot.fingerprint.size == 1 &&
+                routeSnapshot.primaryRoutedDevice == it
+        }
 
         val trackConfig = currentTrackConfig
         val routeContext = routeSnapshot.toRouteContext()
@@ -202,10 +208,10 @@ internal class BitPerfectUsbManager(
         if (Build.VERSION.SDK_INT >= 34) {
             val mixerKey = evaluationKey?.takeIf {
                 routeSnapshot.fingerprint.size == 1 && routeSnapshot.isAttributeRouteQuery &&
-                    routeSnapshot.primaryRoutedDevice == preferredRouteDevice &&
+                    routeSnapshot.primaryRoutedDevice == usbDevice &&
                     it.routeDeviceId != null && !it.effectsActive && !trackConfig.offload && !trackConfig.tunneling
             }
-            usbMixer?.update(preferredRouteDevice, mixerKey)
+            usbMixer?.update(usbDevice, mixerKey)
         }
 
         val earlyDecision = BitPerfectEligibilityPolicy.evaluate(

@@ -3,6 +3,11 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.ui.test.click
 
 import android.net.Uri
+import android.graphics.Bitmap
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
+import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
+import elovaire.music.droidbeauty.app.data.artwork.invalidateArtworkCaches
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -97,6 +102,39 @@ class CollectionInteractionsTest {
             fileName = "$id.mp3", albumId = id, durationMs = 180_000L, trackNumber = 1,
             discNumber = 1, dateAddedSeconds = id, uri = Uri.parse("content://collection-fixture/$id"), artUri = null,
         )
+    }
+
+    @Test
+    fun hiddenPickerSkipsSongLookupsAndOnlyBuildsEditablePreviewsWhenOpened() {
+        val visible = mutableStateOf(false)
+        val catalog = songs.associateBy(Song::id)
+        val reads = mutableListOf<Long>()
+        val counted = object : Map<Long, Song> by catalog {
+            override fun get(key: Long): Song? {
+                reads.add(key)
+                return catalog[key]
+            }
+        }
+        val playlists = listOf(
+            Playlist(1L, "System", listOf(1L), isSystem = true),
+            Playlist(2L, "User", listOf(2L, 3L)),
+        )
+        setContent {
+            AddToPlaylistPickerDialog(
+                visible = visible.value,
+                playlists = playlists,
+                playlistSongsById = counted,
+                onDismiss = {},
+                onPlaylistSelected = { PlaylistMutationResult.Success(it) },
+            )
+        }
+        rule.runOnIdle {
+            assertTrue(reads.isEmpty())
+            visible.value = true
+        }
+        rule.onNodeWithText("User").assertIsDisplayed()
+        rule.onNodeWithText("System").assertDoesNotExist()
+        rule.runOnIdle { assertEquals(listOf(2L, 3L), reads) }
     }
 
     @Test
@@ -334,6 +372,42 @@ class CollectionInteractionsTest {
         }
         rule.onNodeWithText("Album of the day", ignoreCase = true).performTouchInput { click() }
         rule.runOnIdle { assertEquals(1, opened) }
+    }
+
+    @Test
+    fun playlistCollageExpandsAndClosesWithoutStartingPlayback() {
+        val tracks = songs.take(4).map { it.copy(artUri = Uri.parse("content://collection-fixture/cover/${it.id}")) }
+        val uris = tracks.mapNotNull { it.artUri }
+        val backdrop = PopupBackdrop()
+        try {
+            uris.forEachIndexed { index, uri ->
+                val key = requireNotNull(artworkRequestKey(uri, 512, ArtworkPurpose.UiLarge))
+                val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(android.graphics.Color.rgb(50 + index * 45, 80, 120))
+                ArtworkBitmapCache.put(key.cacheKey, bitmap)
+            }
+            setContent {
+                CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
+                    PlaylistDetailHeader("Evening", "4 tracks", tracks, "Shuffle",
+                        onPlay = { error("Unexpected play") }, onShuffle = { error("Unexpected shuffle") })
+                }
+            }
+            rule.onNodeWithTag("playlist_cover").performClick()
+            val cover = rule.onNodeWithTag("playlist_cover_expanded").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals((cover.right - cover.left).value, (cover.bottom - cover.top).value, 1f)
+            rule.runOnIdle { assertTrue(backdrop.covered) }
+            rule.onNodeWithTag("playlist_cover_close").performClick()
+            rule.onNodeWithTag("playlist_cover_expanded").assertDoesNotExist()
+            rule.runOnIdle { assertTrue(!backdrop.covered) }
+            rule.onNodeWithTag("playlist_cover").assertIsDisplayed().performClick()
+            rule.onNodeWithTag("playlist_cover_viewer").performTouchInput {
+                click(androidx.compose.ui.geometry.Offset(8f, 8f))
+            }
+            rule.onNodeWithTag("playlist_cover_expanded").assertDoesNotExist()
+            rule.runOnIdle { assertTrue(!backdrop.covered) }
+        } finally {
+            invalidateArtworkCaches(uris)
+        }
     }
 
     @Test

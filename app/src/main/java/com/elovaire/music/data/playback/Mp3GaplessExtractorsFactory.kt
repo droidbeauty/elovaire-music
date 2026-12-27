@@ -1,7 +1,9 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.media3.common.Format
+import androidx.media3.common.Metadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Extractor
@@ -14,7 +16,12 @@ import androidx.media3.extractor.ForwardingTrackOutput
 import androidx.media3.extractor.GaplessInfoHolder
 import androidx.media3.extractor.MpegAudioUtil
 import androidx.media3.extractor.TrackOutput
+import androidx.media3.extractor.metadata.flac.PictureFrame
+import androidx.media3.extractor.metadata.id3.ApicFrame
 import androidx.media3.extractor.mp3.Mp3Extractor
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
+import elovaire.music.droidbeauty.app.data.artwork.decodeArtworkBytes
+import elovaire.music.droidbeauty.app.data.artwork.encodeArtworkForMediaSession
 import java.nio.ByteBuffer
 
 @UnstableApi
@@ -27,7 +34,7 @@ internal class Mp3GaplessExtractorsFactory(private val delegate: ExtractorsFacto
     private fun wrap(extractors: Array<Extractor>): Array<Extractor> {
         for (index in extractors.indices) {
             val extractor = extractors[index]
-            if (extractor is Mp3Extractor) extractors[index] = GaplessMp3Extractor(extractor)
+            extractors[index] = if (extractor is Mp3Extractor) GaplessMp3Extractor(extractor) else PlaybackExtractor(extractor)
         }
         return extractors
     }
@@ -36,8 +43,7 @@ internal class Mp3GaplessExtractorsFactory(private val delegate: ExtractorsFacto
 // Media3 1.11.1 adds the synthesis delay to LAME tags. Android MP3 decoders already
 // compensate for it. Restore the original fields only when the exact adjustment is present.
 @UnstableApi
-private class GaplessMp3Extractor(delegate: Mp3Extractor) : ForwardingExtractor(delegate) {
-    private var tag: Mp3Trim? = null
+private class GaplessMp3Extractor(delegate: Mp3Extractor) : PlaybackExtractor(delegate) {
 
     override fun sniff(input: ExtractorInput): Boolean {
         if (!super.sniff(input)) return false
@@ -56,15 +62,58 @@ private class GaplessMp3Extractor(delegate: Mp3Extractor) : ForwardingExtractor(
         }
         return true
     }
+}
+
+@UnstableApi
+private open class PlaybackExtractor(delegate: Extractor) : ForwardingExtractor(delegate) {
+    protected var tag: Mp3Trim? = null
 
     override fun init(output: ExtractorOutput) {
-        val trim = tag ?: return super.init(output)
         super.init(object : ForwardingExtractorOutput(output) {
             override fun track(id: Int, type: Int): TrackOutput = object : ForwardingTrackOutput(super.track(id, type)) {
-                override fun format(format: Format) = super.format(trim.restore(format))
+                override fun format(format: Format) {
+                    super.format((tag?.restore(format) ?: format).withPlaybackArtwork())
+                }
             }
         })
     }
+}
+
+// Bound the session copy on the extractor thread, before Media3 copies it into
+// player events. The artwork loader still reads the original for the full-size UI.
+@UnstableApi
+private fun Format.withPlaybackArtwork(): Format {
+    val source = metadata ?: return this
+    var entries: MutableList<Metadata.Entry>? = null
+    for (index in 0 until source.length()) {
+        val entry = source[index]
+        val data = when (entry) {
+            is ApicFrame -> entry.pictureData
+            is PictureFrame -> entry.pictureData
+            else -> continue
+        }
+        if (data.size <= 512 * 1024) continue
+        val sampled = decodeArtworkBytes(data, 384, ArtworkPurpose.Notification) ?: continue
+        val edge = maxOf(sampled.width, sampled.height)
+        val width = if (edge <= 512) sampled.width else maxOf(1, sampled.width * 512 / edge)
+        val height = if (edge <= 512) sampled.height else maxOf(1, sampled.height * 512 / edge)
+        val bitmap = Bitmap.createScaledBitmap(sampled, width, height, true)
+        if (bitmap !== sampled) sampled.recycle()
+        val jpeg = try {
+            encodeArtworkForMediaSession(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+        if (jpeg == null || jpeg.size >= data.size) continue
+        val updated = entries ?: MutableList(source.length()) { source[it] }.also { entries = it }
+        updated[index] = when (entry) {
+            is ApicFrame -> ApicFrame("image/jpeg", entry.description, entry.pictureType, jpeg)
+            is PictureFrame -> PictureFrame(entry.pictureType, "image/jpeg", entry.description,
+                width, height, 24, 0, jpeg)
+            else -> entry
+        }
+    }
+    return entries?.let { buildUpon().setMetadata(Metadata(source.presentationTimeUs, it)).build() } ?: this
 }
 
 internal data class Mp3Trim(val delay: Int, val padding: Int) {

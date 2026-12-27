@@ -19,6 +19,12 @@ internal data class PersistedPlaybackSession(
     val networkSourceScopes: Map<Long, String> = emptyMap(),
 )
 
+internal fun PersistedPlaybackSession.restorePositionMs(songId: Long, checkpoint: AudiobookProgress?): Long {
+    if (songId != currentSongId) return 0L
+    val newer = checkpoint?.takeIf { it.songId == songId && it.updatedAtMs > savedAtWallTimeMs }
+    return (newer?.positionMs ?: positionMs).coerceAtLeast(0L)
+}
+
 internal interface PlaybackSessionPersistence {
     fun load(): PersistedPlaybackSession?
 
@@ -202,7 +208,6 @@ internal class PlaybackSessionStore(
         const val LEGACY_FILE_NAME = "playback_session"
         const val STRUCTURE_FILE_NAME = "playback_session_structure"
         const val RECOVERY_FILE_NAME = "playback_session_recovery"
-        const val MAX_QUEUE_SIZE = 10_000
         const val KEY_FORMAT_VERSION = "format_version"
         const val KEY_QUEUE_IDS = "queue_song_ids"
         const val KEY_NETWORK_SOURCE_SCOPES = "network_source_scopes"
@@ -252,6 +257,7 @@ internal fun parsePersistedPlaybackQueue(serialized: String?, maxQueueSize: Int)
         .orEmpty()
 }
 
+private const val MAX_QUEUE_SIZE = 10_000
 private const val MAX_PLAYBACK_SESSION_AGE_MS = 7L * 24L * 60L * 60L * 1_000L
 
 internal const val LEGACY_FORMAT_VERSION = 0
@@ -317,21 +323,35 @@ internal class PlaybackSessionPreparation {
     private var occurrences: List<Long>? = null
     private var scopes: Map<Long, String>? = null
     private var queue: ValidatedQueue? = null
+    private var windowStart = 0
 
     fun prepare(session: PersistedPlaybackSession): PersistedPlaybackSession {
-        val prepared = queue?.takeIf { occurrences === session.queueSongIds && scopes === session.networkSourceScopes }
-            ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes).also {
-                occurrences = session.queueSongIds
-                scopes = session.networkSourceScopes
-                queue = it
-            }
-        return session.copy(queueSongIds = prepared, networkSourceScopes = prepared.networkScopes)
+        val start = session.queueWindowStart()
+        val prepared = queue?.takeIf {
+            occurrences === session.queueSongIds && scopes === session.networkSourceScopes && start == windowStart
+        } ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes, start).also {
+            windowStart = start
+            occurrences = session.queueSongIds
+            scopes = session.networkSourceScopes
+            queue = it
+        }
+        return session.copy(
+            queueSongIds = prepared,
+            networkSourceScopes = prepared.networkScopes,
+            currentIndex = session.currentIndex - start,
+        )
     }
 }
 
+// Keep the active occurrence inside the bounded snapshot, including repeated song IDs.
+private fun PersistedPlaybackSession.queueWindowStart(): Int {
+    if (queueSongIds.size <= MAX_QUEUE_SIZE || currentIndex !in queueSongIds.indices) return 0
+    return minOf(currentIndex / MAX_QUEUE_SIZE * MAX_QUEUE_SIZE, queueSongIds.size - MAX_QUEUE_SIZE)
+}
+
 /** Only this privately copied list may bypass validation on a later scalar checkpoint. */
-private class ValidatedQueue(ids: List<Long>, scopes: Map<Long, String>) : AbstractList<Long>() {
-    private val occurrences = ids.asSequence().filter(::isValidMediaId).take(10_000).toList()
+private class ValidatedQueue(ids: List<Long>, scopes: Map<Long, String>, start: Int) : AbstractList<Long>() {
+    private val occurrences = ids.subList(start, ids.size).asSequence().filter(::isValidMediaId).take(MAX_QUEUE_SIZE).toList()
     override val size: Int get() = occurrences.size
     override fun get(index: Int): Long = occurrences[index]
 
@@ -344,19 +364,21 @@ private class ValidatedQueue(ids: List<Long>, scopes: Map<Long, String>) : Abstr
 }
 
 internal fun normalizePersistedPlaybackSession(session: PersistedPlaybackSession): PersistedPlaybackSession {
+    val start = session.queueWindowStart()
+    val index = session.currentIndex - start
     val existing = session.queueSongIds as? ValidatedQueue
     val ids = existing?.takeIf { it.networkScopes === session.networkSourceScopes }
-        ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes)
+        ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes, start)
     if (ids.isEmpty()) return session.copy(queueSongIds = emptyList(), currentSongId = null, currentIndex = -1, positionMs = 0L)
-    val resolvedIndex = session.currentIndex
+    val resolvedIndex = index
         .takeIf { it in ids.indices && ids[it] == session.currentSongId }
         ?: session.currentSongId?.let(ids::indexOf)?.takeIf { it >= 0 }
-        ?: session.currentIndex.coerceIn(ids.indices)
+        ?: index.coerceIn(ids.indices)
     return session.copy(
         queueSongIds = ids,
         currentSongId = ids[resolvedIndex],
         currentIndex = resolvedIndex,
-        positionMs = session.positionMs.coerceAtLeast(0L),
+        positionMs = if (ids[resolvedIndex] == session.currentSongId) session.positionMs.coerceAtLeast(0L) else 0L,
         sourcePlaylistId = session.sourcePlaylistId?.takeIf { it != 0L },
         networkSourceScopes = ids.networkScopes,
     )

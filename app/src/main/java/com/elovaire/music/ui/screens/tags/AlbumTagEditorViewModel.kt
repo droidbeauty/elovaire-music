@@ -15,7 +15,6 @@ import elovaire.music.droidbeauty.app.data.tags.AlbumTagEditRequest
 import elovaire.music.droidbeauty.app.data.tags.AlbumTagEditor
 import elovaire.music.droidbeauty.app.data.tags.mutatedUris
 import elovaire.music.droidbeauty.app.data.tags.retryForFailures
-import elovaire.music.droidbeauty.app.platform.matchesPlatformActionResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +33,7 @@ internal class AlbumTagEditorViewModel(
     private val albumId = MutableStateFlow<Long?>(savedStateHandle[KEY_ALBUM_ID])
     private val _uiState = MutableStateFlow(AlbumTagEditorUiState())
     val uiState: StateFlow<AlbumTagEditorUiState> = _uiState.asStateFlow()
-    private val writePermissionState = AlbumTagWritePermissionState(operationIdGenerator)
+    private val writePermissionState = TagWritePermissionState<AlbumTagEditRequest>(operationIdGenerator)
 
     private var draft: TagDraftRows<EditableTrackTagState>? = null
 
@@ -133,7 +132,6 @@ internal class AlbumTagEditorViewModel(
         operationId: String,
         granted: Boolean,
     ) {
-        if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         if (!granted) {
             _uiState.value = _uiState.value.copy(
@@ -150,7 +148,6 @@ internal class AlbumTagEditorViewModel(
 
     /** A grouped MediaStore request is unavailable; the write itself must establish access. */
     override fun onWritePermissionNotRequired(operationId: String) {
-        if (!matchesPlatformActionResult(writePermissionState.pending(operationId)?.operationId, operationId)) return
         val pending = writePermissionState.consume(operationId) ?: return
         viewModelScope.launch {
             performSave(pending.request, writeConsentGranted = false)

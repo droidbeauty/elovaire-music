@@ -702,8 +702,8 @@ class PlaybackPlayerHandoffTest {
     }
 }
 
-internal fun silentWav(directory: File, rate: Int): File {
-    val frames = rate * 3
+internal fun silentWav(directory: File, rate: Int, seconds: Int = 3): File {
+    val frames = rate * seconds
     val wav = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
     wav.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + frames * 4)
     wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)

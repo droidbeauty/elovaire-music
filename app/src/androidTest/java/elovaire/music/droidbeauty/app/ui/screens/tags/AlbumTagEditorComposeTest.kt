@@ -1,10 +1,10 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
-import android.graphics.Color
 import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +21,7 @@ import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
+import elovaire.music.droidbeauty.app.ui.theme.Frost
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -63,7 +64,7 @@ class AlbumTagEditorComposeTest {
             }
             node(By.text("Nieznany album"))
             node(By.text("Nieznany wykonawca"))
-            val row = scrollTo(By.res("album_tag_editor_track_1"))
+            val row = scrollTo(By.res("album_tag_editor_track_1").hasDescendant(By.text("Nieznany wykonawca")))
             assertTrue(row.findObject(By.text("Nieznany wykonawca")) != null)
             assertEquals("Unknown Album", state.albumTitle)
             assertEquals("Unknown Artist", state.albumArtist)
@@ -176,15 +177,15 @@ class AlbumTagEditorComposeTest {
         return node(selector)
     }
 
-    // Material animates the field container beyond the first two frames of the theme switch.
+    // The light editor uses the theme's Frost surface below its tinted label.
     private fun awaitLightField(selector: BySelector) {
         val deadline = SystemClock.uptimeMillis() + 5_000L
         do {
             val bounds = node(selector).visibleBounds
             val frame = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
             try {
-                val fill = frame.getPixel(bounds.right - bounds.width() / 5, bounds.centerY())
-                if (Color.luminance(fill) > 0.75f) return
+                val fill = frame.getPixel(bounds.right - bounds.width() / 5, bounds.bottom - bounds.height() / 4)
+                if (fill == Frost.toArgb()) return
             } finally {
                 frame.recycle()
             }

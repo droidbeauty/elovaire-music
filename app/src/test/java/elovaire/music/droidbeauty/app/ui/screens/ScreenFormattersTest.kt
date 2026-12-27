@@ -85,7 +85,7 @@ class ScreenFormattersTest {
             album(3L, Instant.parse("2026-02-03T12:00:00Z").epochSecond),
             album(4L, 0L),
         )
-        val sorted = sortAlbumCollection(albumCollectionSortEntries(albums), AlbumSortMode.DateAdded)
+        val sorted = sortedAlbumEntries(albumCollectionSortEntries(albums), AlbumSortMode.DateAdded)
         val rows = albumCollectionDisplayItems(sorted, AlbumSortMode.DateAdded, ZoneOffset.UTC)
 
         assertEquals(
@@ -120,8 +120,7 @@ class ScreenFormattersTest {
             override fun get(index: Int): Album = error("Library must not be scanned")
         }
         val result = favoriteAlbumsFor(
-            libraryState = LibraryUiState(albums = unvisitedLibrary),
-            songPlayCounts = emptyMap(),
+            ranked = rankedFavoriteAlbums(unvisitedLibrary, emptyMap()),
             recentAlbums = listOf(albums[1], albums[0], albums[1]),
             recentlyAddedAlbums = listOf(albums[0]) + albums.drop(2),
         )
@@ -151,6 +150,27 @@ class ScreenFormattersTest {
             recentlyAddedAlbumsFor(LibraryUiState(albums = albums), limit = 2).map(Album::id),
         )
         assertEquals(emptyList<Album>(), recentlyAddedAlbumsFor(LibraryUiState(albums = albums), limit = 0))
+    }
+
+    @Test
+    fun expiryAndMonthHeadersReuseIndexedDatesWithoutReadingSongsAgain() {
+        val timestamp = Instant.parse("2026-02-27T12:00:00Z").epochSecond
+        val original = album(1L, timestamp)
+        var reads = 0
+        val counted = original.copy(songs = object : AbstractList<Song>() {
+            override val size = original.songs.size
+            override fun get(index: Int): Song {
+                reads++
+                return original.songs[index]
+            }
+        })
+        val entries = albumCollectionSortEntries(listOf(counted))
+        val recent = recentAlbumEntries(listOf(counted), timestamp).single()
+        reads = 0
+        val rows = albumCollectionDisplayItems(entries, AlbumSortMode.DateAdded, ZoneOffset.UTC)
+        assertEquals(AlbumCollectionDisplayItem.MonthHeader(YearMonth.of(2026, 2)), rows.first())
+        assertEquals((timestamp + 14 * 86400 + 1) * 1000, recent.expiryMs)
+        assertEquals(0, reads)
     }
 
     @Test
@@ -290,8 +310,7 @@ class ScreenCollectionFormattersTest {
         val playCounts = mapOf(1L to 10, 2L to 10, 3L to 5, 4L to 1)
 
         val result = favoriteAlbumsFor(
-            libraryState = LibraryUiState(albums = albums),
-            songPlayCounts = playCounts,
+            ranked = rankedFavoriteAlbums(albums, playCounts),
             recentAlbums = listOf(albums[3], albums[4], albums[5]),
             recentlyAddedAlbums = listOf(albums[6]),
         )
@@ -309,8 +328,7 @@ class ScreenCollectionFormattersTest {
         )
 
         val result = favoriteAlbumsFor(
-            libraryState = LibraryUiState(albums = listOf(album)),
-            songPlayCounts = mapOf(1L to Int.MAX_VALUE, 2L to Int.MAX_VALUE),
+            ranked = rankedFavoriteAlbums(listOf(album), mapOf(1L to Int.MAX_VALUE, 2L to Int.MAX_VALUE)),
             recentAlbums = emptyList(),
             recentlyAddedAlbums = emptyList(),
         )

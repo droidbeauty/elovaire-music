@@ -86,7 +86,7 @@ internal object GermanTranslations {
         noRecentAdditionsMessage = "Füge Alben zum Music-Ordner deines Geräts hinzu, dann erscheinen die neuesten hier automatisch",
         recentlyPlayedSongsTitle = "Zuletzt gespielt",
         recentlyPlayedSongsEmpty = "Spiele einen Titel ab, damit er im Hörverlauf erscheint",
-        favoriteAlbumsTitle = "Deine Lieblingsalben",
+        favoriteAlbumsTitle = "Lieblingsalben",
         favoriteAlbumsSubtitle = "Musik, zu der du oft zurückkehrst",
         noFavoriteAlbumsTitle = "Noch keine Alben geöffnet",
         noFavoriteAlbumsMessage = "Öffne ein Album, um hier sein Cover zu sehen",

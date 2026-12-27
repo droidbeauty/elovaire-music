@@ -7,6 +7,44 @@ import org.junit.Test
 
 class PlaybackSessionStoreTest {
     @Test
+    fun onlyNewerMatchingBookProgressOverridesSessionEvenAfterRewinding() {
+        val saved = session(listOf(1L, 2L), 2L).copy(positionMs = 60_000L, savedAtWallTimeMs = 200L)
+        val rewind = AudiobookProgress(2L, 12_000L, completed = false, updatedAtMs = 201L)
+        assertEquals(12_000L, saved.restorePositionMs(2L, rewind))
+        assertEquals(0L, saved.restorePositionMs(2L, rewind.copy(positionMs = 0L)))
+        assertEquals(60_000L, saved.restorePositionMs(2L, rewind.copy(updatedAtMs = 199L)))
+        assertEquals(60_000L, saved.restorePositionMs(2L, rewind.copy(songId = 1L)))
+        assertEquals(60_000L, saved.restorePositionMs(2L, null))
+        assertEquals(0L, saved.restorePositionMs(1L, rewind))
+    }
+
+    @Test
+    fun largeQueueKeepsCurrentOccurrenceAndItsSourceScope() {
+        val ids = List(12_000) { -1L - it % 50 }
+        val scopes = ids.distinct().associateWith { "a".repeat(64) }
+        val preparation = PlaybackSessionPreparation()
+        for (index in listOf(0, 10_501, 11_999, 9_999)) {
+            val original = session(ids, ids[index]).copy(currentIndex = index, positionMs = 321L, networkSourceScopes = scopes)
+            for (input in listOf(original, preparation.prepare(original))) {
+                val restored = normalizePersistedPlaybackSession(input)
+                assertEquals(10_000, restored.queueSongIds.size)
+                assertEquals(ids[index], restored.currentSongId)
+                assertEquals(if (index < 10_000) index else index - 2_000, restored.currentIndex)
+                assertEquals(scopes, restored.networkSourceScopes)
+                assertEquals(321L, restored.positionMs)
+            }
+        }
+    }
+
+    @Test
+    fun missingSongDoesNotTransferPositionToReplacement() {
+        val missing = session(listOf(1L, 3L), 2L).copy(currentIndex = 1, positionMs = 32_000L)
+        val restored = normalizePersistedPlaybackSession(missing)
+        assertEquals(3L, restored.currentSongId)
+        assertEquals(0L, restored.positionMs)
+    }
+
+    @Test
     fun persistedQueueParserStopsAfterValidQueueLimit() {
         assertEquals(listOf(4L, 5L), parsePersistedPlaybackQueue("invalid,4,0,5,6", 2))
     }

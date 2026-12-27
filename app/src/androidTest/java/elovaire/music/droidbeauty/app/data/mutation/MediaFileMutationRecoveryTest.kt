@@ -370,20 +370,6 @@ class MediaFileMutationRecoveryTest {
         assertEquals(1, (recovery.recoverIncomplete() as MediaMutationRecoveryResult.Success).recoveredCount)
     }
 
-    @Test
-    fun atomicReplacementSupportsLongMultibyteFileNames() {
-        val directory = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "edit").toFile()
-        try {
-            val target = directory.resolve("音".repeat(82) + ".mp3").apply { writeText("original") }
-            val source = directory.resolve("source.mp3").apply { writeText("replacement") }
-            MediaFileMutationRunner(context).overwriteOriginal(Uri.fromFile(target), source)
-            assertArrayEquals(source.readBytes(), target.readBytes())
-            assertEquals(2, directory.listFiles()!!.size)
-        } finally {
-            directory.deleteRecursively()
-        }
-    }
-
     private fun openDatabase() {
         database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
     }
@@ -421,4 +407,21 @@ class MediaFileMutationRecoveryTest {
     }
 
     private class InterruptedWrite : Error("Simulated process interruption")
+}
+
+class AtomicMediaFileReplacementTest {
+    @Test
+    fun atomicReplacementSupportsLongMultibyteFileNames() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "edit").toFile()
+        try {
+            val target = directory.resolve("音".repeat(82) + ".mp3").apply { writeText("original") }
+            val source = directory.resolve("source.mp3").apply { writeText("replacement") }
+            MediaFileMutationRunner(context).overwriteOriginal(Uri.fromFile(target), source)
+            assertArrayEquals(source.readBytes(), target.readBytes())
+            assertEquals(2, directory.listFiles()!!.size)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }

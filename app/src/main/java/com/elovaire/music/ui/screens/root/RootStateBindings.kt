@@ -141,13 +141,11 @@ internal fun rememberRootLibraryDerivedState(
             null -> recentAlbums.firstOrNull()
         } ?: recentAlbums.firstOrNull()
     }
-    val favoriteAlbums = remember(library.albums, songPlayCounts, recentAlbums, recentlyAddedAlbums) {
-        favoriteAlbumsFor(
-            libraryState = library,
-            songPlayCounts = songPlayCounts,
-            recentAlbums = recentAlbums,
-            recentlyAddedAlbums = recentlyAddedAlbums,
-        )
+    val ranked = remember(library.albums, songPlayCounts) {
+        rankedFavoriteAlbums(library.albums, songPlayCounts)
+    }
+    val favoriteAlbums = remember(ranked, recentAlbums, recentlyAddedAlbums) {
+        favoriteAlbumsFor(ranked, recentAlbums, recentlyAddedAlbums)
     }
     return remember(
         songsById,

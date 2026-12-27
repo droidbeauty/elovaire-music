@@ -88,7 +88,7 @@ internal object LatvianTranslations {
         noRecentAdditionsMessage = "Pievienojiet albumus ierīces Music mapei, un jaunākie šeit parādīsies automātiski",
         recentlyPlayedSongsTitle = "Nesen atskaņots",
         recentlyPlayedSongsEmpty = "Atskaņojiet dziesmu, lai sāktu veidot klausīšanās vēsturi",
-        favoriteAlbumsTitle = "Jūsu iecienītie albumi",
+        favoriteAlbumsTitle = "Iecienītie albumi",
         favoriteAlbumsSubtitle = "Mūzika, pie kuras bieži atgriežaties",
         noFavoriteAlbumsTitle = "Vēl nav atvērts neviens albums",
         noFavoriteAlbumsMessage = "Atveriet albumu, lai šeit redzētu tā vāku",

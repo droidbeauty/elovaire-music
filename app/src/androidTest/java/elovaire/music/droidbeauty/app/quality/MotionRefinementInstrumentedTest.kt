@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.quality
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -41,6 +42,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import elovaire.music.droidbeauty.app.ui.interaction.CompactBarGestureActions
+import elovaire.music.droidbeauty.app.ui.interaction.CompactBarPull
 import elovaire.music.droidbeauty.app.ui.interaction.compactBarGestures
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
@@ -48,6 +50,7 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionRevealRegistry
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionRuntimeProvider
 import elovaire.music.droidbeauty.app.ui.motion.MotionSpecs
+import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 import elovaire.music.droidbeauty.app.ui.motion.PopupCardMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.PlayerOverlayMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
@@ -81,14 +84,28 @@ class MotionRefinementInstrumentedTest {
     }
 
     @Test
-    fun topLevelDestinationsNeverBlendTheirContents() {
+    fun topLevelDestinationsNeverBlendTheirContents() = verifyHandoff {
+        topLevelEnter() togetherWith topLevelExit()
+    }
+
+    @Test
+    fun detailBackNeverBlendsDestinations() = verifyHandoff {
+        detailBackEnter() togetherWith detailBackExit()
+    }
+
+    @Test
+    fun fullScreenForwardNeverBlendsDestinations() = verifyHandoff {
+        fullScreenForwardEnter() togetherWith fullScreenForwardExit()
+    }
+
+    private fun verifyHandoff(transform: MotionTransitions.() -> ContentTransform) {
         val next = mutableStateOf(false)
         composeRule.setContent {
             val transitions = rememberMotionTransitions()
             Box(Modifier.size(100.dp).background(Color.Black).testTag("tab_capture")) {
                 AnimatedContent(
                     targetState = next.value,
-                    transitionSpec = { transitions.topLevelEnter() togetherWith transitions.topLevelExit() },
+                    transitionSpec = { transitions.transform() },
                     label = "tab_handoff",
                 ) { incoming ->
                     Box(Modifier.size(100.dp).background(if (incoming) Color.Blue else Color.Red))
@@ -109,6 +126,47 @@ class MotionRefinementInstrumentedTest {
             assertTrue("Two destinations visible at frame $it", color.red < 0.02f || color.blue < 0.02f)
         }
         assertTrue(centerColor().blue > 0.95f)
+    }
+
+    @Test
+    fun dockPullFollowsDirectionAndCancelsWithoutTappingOrSkipping() {
+        val pulls = mutableListOf<CompactBarPull>()
+        composeRule.setContent {
+            Box(
+                Modifier.size(240.dp).testTag("dock").compactBarGestures(
+                    enabled = true,
+                    actions = CompactBarGestureActions(
+                        onTap = { error("Unexpected tap") },
+                        onSwipePrevious = { error("Unexpected previous") },
+                        onSwipeNext = { error("Unexpected next") },
+                        onPullUp = { pulls += it },
+                    ),
+                ),
+            )
+        }
+        val dock = composeRule.onNodeWithTag("dock")
+        dock.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -height * 0.4f))
+        }
+        val distance = composeRule.runOnIdle { pulls.single().distancePx }
+        dock.performTouchInput { moveBy(Offset(0f, height * 0.2f)) }
+        composeRule.runOnIdle {
+            assertTrue(pulls.single().distancePx in 0f..<distance)
+            assertNull(pulls.single().releaseVelocity)
+        }
+        dock.performTouchInput {
+            cancel()
+            down(center)
+            moveBy(Offset(0f, -height * 0.4f))
+            up()
+        }
+        composeRule.runOnIdle {
+            assertEquals(2, pulls.size)
+            assertTrue(pulls.first().cancelled)
+            assertTrue(!pulls.last().cancelled)
+            assertNotNull(pulls.last().releaseVelocity)
+        }
     }
 
     @Test

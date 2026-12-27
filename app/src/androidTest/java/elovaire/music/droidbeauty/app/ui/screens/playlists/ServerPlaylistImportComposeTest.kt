@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.uiautomator.UiDevice
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
 import androidx.room.Room
@@ -64,6 +66,10 @@ class ServerPlaylistImportComposeTest {
         composeRule.onNodeWithText("Server mix").performClick()
         composeRule.onNodeWithText("Missing track").assertIsDisplayed()
         composeRule.onNodeWithText("Import").assertIsNotEnabled()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        composeRule.onNodeWithText("Server mix").assertIsDisplayed()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        composeRule.onNodeWithText("Music server").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(0, actions.importCount) }
     }
 

@@ -81,7 +81,7 @@ internal object HindiTranslations {
         noRecentAdditionsMessage = "डिवाइस के Music फ़ोल्डर में एल्बम जोड़ें और नए एल्बम यहाँ अपने आप दिखेंगे",
         recentlyPlayedSongsTitle = "हाल ही में चलाए गए",
         recentlyPlayedSongsEmpty = "सुनने का इतिहास शुरू करने के लिए कोई गाना चलाएँ",
-        favoriteAlbumsTitle = "आपके पसंदीदा एल्बम",
+        favoriteAlbumsTitle = "पसंदीदा एल्बम",
         favoriteAlbumsSubtitle = "वह संगीत जिसे आप बार-बार सुनते हैं",
         noFavoriteAlbumsTitle = "अभी तक कोई एल्बम नहीं खोला गया",
         noFavoriteAlbumsMessage = "यहाँ कवर देखने के लिए कोई एल्बम खोलें",

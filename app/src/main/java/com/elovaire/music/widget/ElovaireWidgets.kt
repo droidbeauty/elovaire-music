@@ -226,7 +226,7 @@ private fun ArtworkFill(bitmap: Bitmap?) {
         if (bitmap != null) {
             Image(ImageProvider(bitmap), null, GlanceModifier.fillMaxSize().cornerRadius(6.dp), contentScale = androidx.glance.layout.ContentScale.Crop)
         } else {
-            Image(ImageProvider(R.drawable.ic_lucide_disc_3), null, GlanceModifier.size(30.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(Muted)))
+            Image(ImageProvider(R.drawable.ic_lucide_music), null, GlanceModifier.size(30.dp), colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(Muted)))
         }
     }
 }

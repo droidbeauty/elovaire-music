@@ -11,7 +11,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
-import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import androidx.compose.animation.animateColorAsState
@@ -86,7 +85,7 @@ internal fun EditorTextField(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.55f)
             .clip(shape)
-            .background(colors.surfaceVariant.copy(alpha = FrostOpacity))
+            .background(colors.surfaceVariant)
             .border(1.dp, accent.copy(alpha = if (focused || isError) 0.58f else 0.09f), shape)
             .semantics { if (isError) error(label) },
         interactionSource = interaction,
@@ -157,7 +156,7 @@ internal fun InlineInputField(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(colors.surfaceVariant.copy(alpha = FrostOpacity))
+            .background(colors.surfaceVariant)
             .border(1.dp, frame, shape),
         interactionSource = interaction,
         enabled = enabled,

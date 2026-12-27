@@ -1,11 +1,33 @@
 package elovaire.music.droidbeauty.app.ui.motion
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MotionTransitionsTest {
+    @Test
+    fun pageTravelMirrorsBackAndRtlAndStaysBoundedOnWideWindows() {
+        assertEquals(0, pageTravel(0, 48, forward = true, isRtl = false))
+        for (width in listOf(320, 1080, 2400)) {
+            val forward = pageTravel(width, 48, forward = true, isRtl = false)
+            assertTrue(forward in 1..48)
+            assertEquals(-forward, pageTravel(width, 48, forward = false, isRtl = false))
+            assertEquals(-forward, pageTravel(width, 48, forward = true, isRtl = true))
+            assertEquals(forward, pageTravel(width, 48, forward = false, isRtl = true))
+        }
+    }
+
+    @Test
+    fun edgeCardsTravelFromTheirOwnEdgeWithinTheLimit() {
+        for (height in listOf(128, 600, 2400)) {
+            val bottom = edgeCardTravel(height, 32, top = false)
+            assertTrue(bottom in 1..32)
+            assertEquals(-bottom, edgeCardTravel(height, 32, top = true))
+        }
+    }
+
     @Test
     fun staticTransitions_areReused() {
         val transitions = MotionTransitions(MotionSpecs(MotionRuntime(durationScale = 1f)))
@@ -14,6 +36,10 @@ class MotionTransitionsTest {
         assertSame(transitions.detailForwardExit(), transitions.detailForwardExit())
         assertSame(transitions.playerOverlayEnter(), transitions.playerOverlayEnter())
         assertSame(transitions.softContentTransform(), transitions.softContentTransform())
+        for (top in listOf(true, false)) {
+            assertSame(transitions.edgeCardEnter(top), transitions.edgeCardEnter(top))
+            assertSame(transitions.edgeCardExit(top), transitions.edgeCardExit(top))
+        }
         assertSame(transitions.popupCardEnter(), transitions.popupCardEnter())
         assertSame(transitions.popupCardExit(), transitions.popupCardExit())
         assertSame(transitions.inlineActionEnter(), transitions.inlineActionEnter())

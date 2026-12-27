@@ -313,14 +313,18 @@ internal fun RecentlyAddedRouteHost(
 ) {
     val library = routeState.appState.library
     val recentAlbums by produceState<List<Album>>(emptyList(), library.albums) {
-        while (true) {
+        val (entries, albums) = withContext(Dispatchers.Default) {
+            val entries = recentAlbumEntries(library.albums, System.currentTimeMillis() / 1_000L)
+            entries to entries.map(RecentAlbum::album)
+        }
+        // Expiration only removes a suffix of the newest-first list.
+        var count = entries.size
+        value = albums
+        while (count > 0) {
+            delay((entries[count - 1].expiryMs - System.currentTimeMillis()).coerceAtLeast(1L))
             val now = System.currentTimeMillis()
-            val albums = withContext(Dispatchers.Default) {
-                recentlyAddedAlbumsFor(library, nowSeconds = now / 1_000L)
-            }
-            value = albums
-            val oldest = albums.lastOrNull() ?: break
-            delay((oldest.recentExpiryMs() - System.currentTimeMillis()).coerceAtLeast(1L))
+            while (count > 0 && entries[count - 1].expiryMs <= now) count--
+            value = albums.subList(0, count)
         }
     }
     RecentlyAddedAlbumsScreen(
@@ -468,6 +472,7 @@ internal fun EqualizerRouteHost(
         onResetReverb = equalizerViewModel::resetReverb,
         onApplyPreset = equalizerViewModel::applyPreset,
         onSaveCustomPreset = equalizerViewModel::saveCustomPreset,
+        onRenameCustomPreset = equalizerViewModel::renameCustomPreset,
         onDeleteCustomPreset = equalizerViewModel::deleteCustomPreset,
         onReset = equalizerViewModel::resetEffects,
     )

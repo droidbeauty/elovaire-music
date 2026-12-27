@@ -32,6 +32,10 @@ class HarmonicSettingsInstrumentedTest {
         val selected = EqSettings(harmonicEnabled = true, harmonicAmount = 0.63f)
         first.setEqSettings(selected)
         first.saveEqCustomPreset("Enhanced", selected)
+        first.renameEqCustomPreset("Enhanced", "legacy")
+        assertEquals(2, first.eqCustomPresets.value.size)
+        first.renameEqCustomPreset("Enhanced", "Evening")
+        assertFalse(first.eqCustomPresets.value.any { it.name == "Enhanced" })
         val drain = first.release()
         assertSame(drain, first.release())
         assertEquals(SettingsDrainResult.Drained, drain.await())
@@ -39,7 +43,7 @@ class HarmonicSettingsInstrumentedTest {
         assertTrue(restored.eqSettings.value.harmonicEnabled)
         assertEquals(0.63f, restored.eqSettings.value.harmonicAmount, 0.0001f)
         assertFalse(restored.eqCustomPresets.value.first { it.name == "Legacy" }.settings.harmonicEnabled)
-        assertEquals(EqValuePolicy.sanitize(selected), restored.eqCustomPresets.value.first { it.name == "Enhanced" }.settings)
+        assertEquals(EqValuePolicy.sanitize(selected), restored.eqCustomPresets.value.first { it.name == "Evening" }.settings)
         assertEquals(SettingsDrainResult.Drained, restored.release().await())
     }
 }

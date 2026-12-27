@@ -11,18 +11,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,7 +107,7 @@ import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAlbumArtworkUri
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
-import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedContent
+import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.LocalMotionRuntime
 import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
@@ -142,7 +134,6 @@ import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.roundToInt
 
 
 
@@ -594,7 +585,7 @@ internal fun AlbumScreen(
         visible = showPlaylistPicker && selectionModeActive,
         title = uiPhrase(language, UiPhrase.AddToPlaylist),
         subtitle = localizedSelectedCount(selectedSongs.size, "song", language),
-        playlists = playlists.filterNot { it.isSystem },
+        playlists = playlists,
         playlistSongsById = playlistSongsById,
         onDismiss = { showPlaylistPicker = false },
         onPlaylistSelected = { playlistId ->
@@ -640,7 +631,7 @@ private fun DiscSectionHeader(
 ) {
     SectionHeading(
         title = "${discLabel(LocalAppLanguage.current)} $discNumber",
-        iconResId = R.drawable.ic_lucide_disc_3,
+        iconResId = R.drawable.ic_lucide_music,
         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
     )
 }
@@ -841,7 +832,6 @@ internal fun AddSongsToPlaylistOverlay(
     onDismiss: () -> Unit,
     onAddSongs: (List<Long>) -> Unit,
 ) {
-    val motionSpecs = rememberMotionSpecs()
     var selectedTab by rememberSaveable { mutableStateOf(PlaylistPickerTab.Songs) }
     var query by rememberSaveable { mutableStateOf("") }
     val selectedSongIdsState = rememberSaveable { mutableStateOf(listOf<Long>()) }
@@ -1087,45 +1077,8 @@ internal fun AddSongsToPlaylistOverlay(
                     selectedTab == PlaylistPickerTab.Artists && selectedArtistName != null -> "artist:${selectedArtistName.orEmpty()}"
                     else -> "tab:${selectedTab.name}"
                 }
-                ElovaireAnimatedContent(
-                    targetState = pickerContentKey,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        val forward = targetState > initialState
-                        (fadeIn(
-                            animationSpec = motionSpecs.tween(
-                                durationMillis = 120,
-                                easing = LinearOutSlowInEasing,
-                            ),
-                            initialAlpha = 0.86f,
-                        ) + slideInHorizontally(
-                            animationSpec = motionSpecs.tween(
-                                durationMillis = 160,
-                                easing = FastOutSlowInEasing,
-                            ),
-                            initialOffsetX = { fullWidth ->
-                                val offset = (fullWidth / 18f).roundToInt()
-                                if (forward) offset else -offset
-                            },
-                        )) togetherWith (fadeOut(
-                            animationSpec = motionSpecs.tween(
-                                durationMillis = 50,
-                                easing = FastOutLinearInEasing,
-                            ),
-                            targetAlpha = 0.9f,
-                        ) + slideOutHorizontally(
-                            animationSpec = motionSpecs.tween(
-                                durationMillis = 110,
-                                easing = FastOutSlowInEasing,
-                            ),
-                            targetOffsetX = { fullWidth ->
-                                val offset = (fullWidth / 22f).roundToInt()
-                                if (forward) -offset else offset
-                            },
-                        ))
-                    },
-                    label = "PlaylistAddSongsContent",
-                ) {
+                // One live list owns the scroll state while the picker changes categories.
+                Box(Modifier.fillMaxSize().elovaireContentChangeMotion(pickerContentKey)) {
                     LazyColumn(
                         state = listState,
                         overscrollEffect = null,

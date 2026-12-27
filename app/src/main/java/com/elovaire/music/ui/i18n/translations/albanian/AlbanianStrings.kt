@@ -83,7 +83,7 @@ internal object AlbanianTranslations {
         noRecentAdditionsMessage = "Shtoni albume në dosjen Music të pajisjes dhe më të rejat do të shfaqen këtu automatikisht",
         recentlyPlayedSongsTitle = "Luajtur së fundi",
         recentlyPlayedSongsEmpty = "Luani një këngë për të nisur historikun e dëgjimit",
-        favoriteAlbumsTitle = "Albumet tuaja të preferuara",
+        favoriteAlbumsTitle = "Albumet e preferuara",
         favoriteAlbumsSubtitle = "Muzikë tek e cila ktheheni shpesh",
         noFavoriteAlbumsTitle = "Ende nuk është hapur asnjë album",
         noFavoriteAlbumsMessage = "Hapni një album për të parë këtu kopertinën e tij",

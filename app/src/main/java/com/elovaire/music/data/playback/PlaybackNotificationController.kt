@@ -103,7 +103,7 @@ internal class PlaybackNotificationController(
         )
         .build()
         .apply {
-            setSmallIcon(R.drawable.ic_lucide_disc_3)
+            setSmallIcon(R.drawable.ic_lucide_music)
             setMediaSessionToken(playbackManager.platformMediaSessionToken)
             setUseFastForwardAction(false)
             setUseRewindAction(false)
