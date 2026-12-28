@@ -800,7 +800,7 @@ private fun AlbumSongRow(
             ) {
                 Text(
                     text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     maxLines = 1,
                     textAlign = TextAlign.End,
@@ -1292,7 +1292,7 @@ private fun SelectableSongRow(
             ) {
                 Text(
                     text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     modifier = Modifier.width(40.dp),
                     textAlign = TextAlign.End,

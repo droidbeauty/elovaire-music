@@ -807,7 +807,7 @@ internal fun PlaylistSongRow(
                 ) {
                     Text(
                         text = formatDuration(song.durationMs),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.labelMedium,
                         color = readableSecondaryTextColor(),
                         maxLines = 1,
                         textAlign = TextAlign.End,

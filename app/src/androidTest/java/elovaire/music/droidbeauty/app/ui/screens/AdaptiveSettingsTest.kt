@@ -105,7 +105,8 @@ class AdaptiveSettingsTest {
             val density = androidx.compose.ui.unit.Density(LocalDensity.current.density, fontScale = 2f)
             CompositionLocalProvider(LocalDensity provides density, LocalLayoutDirection provides LayoutDirection.Rtl) {
                 ElovaireTheme(ThemeMode.Light, TextSizePreset.ExtraLarge) {
-                    SettingActionRow("Updates", "Latest version", "Check for updates",
+                    SettingActionRow("Updates", "Latest version", "Check for updates", filled = true,
+                        actionIconResId = elovaire.music.droidbeauty.app.R.drawable.ic_lucide_refresh_cw,
                         onAction = { calls++ }, modifier = Modifier.width(260.dp), enabled = enabled.value)
                 }
             }

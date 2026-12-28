@@ -1583,7 +1583,7 @@ private fun LibraryMetricButton(
         Text(entry.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text(
             formattedCount,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodyMedium,
             color = readableSecondaryTextColor(),
         )
         Icon(
@@ -2783,7 +2783,6 @@ internal fun FavoriteAlbumsModule(
     title: String,
     onAlbumSelected: (Album, ExpandOrigin) -> Unit,
     iconResId: Int = R.drawable.ic_lucide_star,
-    showHeaderDivider: Boolean = true,
 ) {
     if (albums.isEmpty()) return
     val colors = MaterialTheme.colorScheme
@@ -2791,14 +2790,11 @@ internal fun FavoriteAlbumsModule(
     Box(Modifier.fillMaxWidth().testTag("album_shortcuts").groupedSurface()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)) {
             SectionHeading(title, iconResId, Modifier.padding(top = 8.dp, bottom = 10.dp))
-            val divider = Modifier.fillMaxWidth()
-                .height(if (showHeaderDivider) 0.75.dp else with(LocalDensity.current) { 1.toDp() })
-                .background(colors.onSurface.copy(alpha = if (showHeaderDivider) 0.15f else 0.07f))
-            if (showHeaderDivider) {
-                Box(divider)
-                // The first album row supplies the other 8 dp of the 10 dp gap.
-                Spacer(Modifier.height(2.dp))
-            }
+            val divider = Modifier.fillMaxWidth().height(0.75.dp)
+                .background(colors.onSurface.copy(alpha = 0.15f))
+            Box(divider)
+            // The first album row supplies the other 8 dp of the 10 dp gap.
+            Spacer(Modifier.height(2.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columnWidth = 138.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val columns = ((maxWidth + 12.dp) / (columnWidth + 12.dp)).toInt()
@@ -3144,7 +3140,7 @@ internal fun HomeRecentSongRow(
             ) {
                 Text(
                     text = formatDuration(song.durationMs),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
                     maxLines = 1,
                     textAlign = TextAlign.End,

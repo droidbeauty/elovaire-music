@@ -98,10 +98,23 @@ internal data class TrackMatchResolution(
 )
 
 internal object MediaIdentityResolver {
-    fun mediaStore(volumeName: String?, mediaId: Long?): MediaSourceIdentity.MediaStoreItem? {
+    fun mediaStore(volumeName: String?, mediaId: Long?): MediaSourceIdentity.MediaStoreItem? =
+        withMediaStoreIdentity(volumeName, mediaId, MediaSourceIdentity::MediaStoreItem)
+
+    private inline fun <T> withMediaStoreIdentity(
+        volumeName: String?,
+        mediaId: Long?,
+        result: (String, Long) -> T,
+    ): T? {
         val volume = volumeName.normalizedIdentityPart() ?: return null
         val id = mediaId?.takeIf { it > 0L } ?: return null
-        return MediaSourceIdentity.MediaStoreItem(volume, id)
+        return result(volume, id)
+    }
+
+    fun mediaStoreVolume(uri: Uri): String? {
+        if (!uri.scheme.equals("content", ignoreCase = true) || !uri.authority.equals("media", ignoreCase = true)) return null
+        val segments = uri.pathSegments
+        return withMediaStoreIdentity(segments.firstOrNull(), segments.lastOrNull()?.toLongOrNull()) { volume, _ -> volume }
     }
 
     fun safDocument(

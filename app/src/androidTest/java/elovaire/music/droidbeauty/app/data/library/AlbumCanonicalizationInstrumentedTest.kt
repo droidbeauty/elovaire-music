@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.domain.model.Song
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +38,42 @@ class AlbumCanonicalizationInstrumentedTest {
             for (collisions in listOf(false, true)) {
                 qualify(size, collisions)
             }
+        }
+    }
+
+    @Test
+    fun lastRowCanIntroduceAVolumeOrNegativeAlbumCollision() {
+        val songs = List(100) { song(it, collisions = false) }
+        val first = songs.first()
+        val other = songs.last().copy(
+            albumId = first.albumId,
+            uri = Uri.parse("content://media/1234-5678/audio/media/100"),
+        )
+        val resolved = LibrarySnapshotAssembler.canonicalizeAlbumIds(songs.dropLast(1) + other)
+        assertSame(first, resolved.first())
+        assertNotEquals(first.albumId, resolved.last().albumId)
+
+        val negative = listOf(first.copy(albumId = -1L), songs.last().copy(albumId = -1L))
+        val split = LibrarySnapshotAssembler.canonicalizeAlbumIds(negative)
+        assertNotEquals(split.first().albumId, split.last().albumId)
+        assertEquals(split, LibrarySnapshotAssembler.canonicalizeAlbumIds(negative.reversed()).reversed())
+    }
+
+    @Test
+    fun volumeLookupAgreesWithSourceResolutionForValidAndMalformedUris() {
+        val first = song(0, collisions = false)
+        for (raw in listOf(
+            "content://media/EXTERNAL_PRIMARY/audio/media/1",
+            "content://media/1234-5678/audio/media/42",
+            "content://media/1234-5678/audio/media/0",
+            "content://media/other/audio/media/invalid",
+            "content://media/%20/audio/media/8",
+            "content://provider/other/audio/media/8",
+            "file://media/other/audio/media/8",
+        )) {
+            val uri = Uri.parse(raw)
+            val source = MediaIdentityResolver.resolve(first.copy(uri = uri))
+            assertEquals(raw, (source as? MediaSourceIdentity.MediaStoreItem)?.volumeName, MediaIdentityResolver.mediaStoreVolume(uri))
         }
     }
 

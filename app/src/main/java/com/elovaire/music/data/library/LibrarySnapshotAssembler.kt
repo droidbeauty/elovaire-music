@@ -37,7 +37,7 @@ internal object LibrarySnapshotAssembler {
      * unambiguous, but split colliding source groups before they reach routes or persistence.
      */
     internal fun canonicalizeAlbumIds(songs: List<Song>): List<Song> {
-        if (songs.size < 2) return songs
+        if (songs.size < 2 || hasSingleMediaStoreVolume(songs)) return songs
         val firstGroupByOriginalId = HashMap<Long, AlbumGroupKey>(songs.size)
         val collidingOriginalIds = HashSet<Long>()
         songs.forEach { song ->
@@ -89,6 +89,17 @@ internal object LibrarySnapshotAssembler {
             val replacement = replacementIds[group] ?: return@mapIndexed song
             if (replacement == song.albumId) song else song.copy(albumId = replacement)
         }
+    }
+
+    private fun hasSingleMediaStoreVolume(songs: List<Song>): Boolean {
+        var volume: String? = null
+        for (song in songs) {
+            if (song.albumId < 0L) return false
+            val current = MediaIdentityResolver.mediaStoreVolume(song.uri) ?: return false
+            if (volume != null && volume != current) return false
+            volume = current
+        }
+        return true
     }
 
     internal fun canonicalizeAlbumIdsAfterPatch(

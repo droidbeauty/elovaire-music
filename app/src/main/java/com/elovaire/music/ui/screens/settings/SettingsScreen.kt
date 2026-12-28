@@ -365,6 +365,8 @@ internal fun SettingsScreen(
                         title = copy.scanLibrary,
                         subtitle = copy.scanLibrarySubtitle,
                         actionLabel = copy.scan,
+                        actionIconResId = R.drawable.ic_lucide_folder_search,
+                        filled = true,
                         onAction = {
                             scanStartingContentRevision = libraryContentRevision
                             scanStartedAtMillis = SystemClock.elapsedRealtime()
@@ -392,7 +394,22 @@ internal fun SettingsScreen(
                         onEnabledChanged = onKeepScreenAwakeChanged,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    SettingActionRow(title = copy.checkForUpdatesTitle, subtitle = copy.checkForUpdatesSubtitle, actionLabel = updateActionLabel(updateState, appLanguage), actionIconResId = R.drawable.ic_lucide_refresh_cw, enabled = !updateState.isChecking && !updateState.isDownloading && !updateState.isInstalling, onAction = { if (updateState.availableRelease == null) updateController.checkForUpdates(force = true) else updateController.startUpdate() }, modifier = Modifier.fillMaxWidth())
+                    SettingActionRow(
+                        title = copy.checkForUpdatesTitle,
+                        subtitle = copy.checkForUpdatesSubtitle,
+                        actionLabel = updateActionLabel(updateState, appLanguage),
+                        actionIconResId = R.drawable.ic_lucide_refresh_cw,
+                        filled = true,
+                        enabled = !updateState.isChecking && !updateState.isDownloading && !updateState.isInstalling,
+                        onAction = {
+                            if (updateState.availableRelease == null) {
+                                updateController.checkForUpdates(force = true)
+                            } else {
+                                updateController.startUpdate()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     SettingNavigationRow(title = privacyPolicyCopy(appLanguage).title, subtitle = privacyPolicySettingsSubtitle(appLanguage), onClick = onOpenPrivacyPolicy, modifier = Modifier.fillMaxWidth(), testTag = "settings_privacy_policy")
                 }
             }
@@ -845,6 +862,7 @@ internal fun SettingActionRow(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    filled: Boolean = false,
 ) {
     // Keep a readable label column. A long action wraps as a unit at the logical end.
     val labelSize = MaterialTheme.typography.bodyLarge.fontSize
@@ -856,7 +874,7 @@ internal fun SettingActionRow(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         SettingLabels(title, subtitle, Modifier.weight(1f).widthIn(min = minLabelWidth).padding(vertical = 10.dp))
-        SettingActionButton(actionLabel, onAction, enabled, actionIconResId, filled = false)
+        SettingActionButton(actionLabel, onAction, enabled, actionIconResId, filled = filled)
     }
 }
 

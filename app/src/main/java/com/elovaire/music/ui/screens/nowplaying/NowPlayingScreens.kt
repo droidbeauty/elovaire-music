@@ -268,7 +268,6 @@ import elovaire.music.droidbeauty.app.ui.theme.DestructiveRed
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.LocalTextScale
 import elovaire.music.droidbeauty.app.ui.theme.InkText
-import elovaire.music.droidbeauty.app.ui.theme.LyricFontFamily
 import elovaire.music.droidbeauty.app.ui.theme.LyricWeightStep
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -2053,7 +2052,7 @@ private fun NowPlayingProgressSummary(
                     text = remember(playbackProgress.displayPositionMs / 1000, formatLocale) {
                         formatPlaybackPosition(playbackProgress.displayPositionMs)
                     },
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium,
                     color = contentColor,
                 )
             }
@@ -2078,7 +2077,7 @@ private fun NowPlayingProgressSummary(
                     text = remember(playbackProgress.durationMs, formatLocale) {
                         formatDuration(playbackProgress.durationMs)
                     },
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium,
                     color = secondaryContentColor,
                 )
             }
@@ -2314,7 +2313,7 @@ private fun QueueSheetHeader(
             ) {
                 Text(
                     text = value.label,
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelLarge,
                     color = secondaryTint,
                     textAlign = TextAlign.End,
                     maxLines = 2,
@@ -2500,14 +2499,14 @@ private fun AudiobookChapterList(
                         )
                         Text(
                             text = formatPlaybackPosition(chapter.startMs),
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.labelMedium,
                             color = secondaryTint.copy(alpha = 0.78f),
                             maxLines = 1,
                         )
                     }
                     Text(
                         text = formatDuration((chapter.endMs - chapter.startMs).coerceAtLeast(0L)),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.labelMedium,
                         color = secondaryTint.copy(alpha = 0.78f),
                         maxLines = 1,
                         textAlign = TextAlign.End,
@@ -2822,7 +2821,7 @@ internal fun SleepTimerDialog(
                         ) { minutes ->
                             Text(
                                 text = minutes.toString(),
-                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                                style = MaterialTheme.typography.displayLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -3189,7 +3188,7 @@ private fun QueueSongRow(
             )
             Text(
                 text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelMedium,
                 color = secondaryTint.copy(alpha = 0.80f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -3201,7 +3200,7 @@ private fun QueueSongRow(
         ) {
             Text(
                 text = formatDuration(song.durationMs),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelMedium,
                 color = secondaryTint.copy(alpha = 0.80f),
                 maxLines = 1,
                 textAlign = TextAlign.End,
@@ -5146,7 +5145,7 @@ private fun LyricLineText(
             FontWeight(FontWeight.Medium.weight + step * LyricWeightStep)
         }
     }
-    val style = headline.copy(fontFamily = LyricFontFamily, fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Simple)
+    val style = headline.copy(fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Simple)
     val measurer = rememberTextMeasurer(cacheSize = 1)
     Text(
         text = text,
@@ -5501,10 +5500,11 @@ private fun DrawScope.drawPlaybackProgress(
             cornerRadius = cornerRadius,
         )
         if (durationMs > 0L && emphasis > 0f) {
+            val radius = (barHeight / 2f + 2.dp.toPx() * emphasis).coerceIn(0f, size.width / 2f)
             drawCircle(
                 color = contentColor,
-                radius = (barHeight / 2f) + 2.dp.toPx() * emphasis,
-                center = Offset(position, center.y),
+                radius = radius,
+                center = Offset(position.coerceIn(radius, size.width - radius), center.y),
             )
         }
     }

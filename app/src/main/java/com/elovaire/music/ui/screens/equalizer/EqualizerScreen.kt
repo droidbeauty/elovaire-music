@@ -302,7 +302,7 @@ internal fun EqualizerScreen(
                         )
                         Text(
                             text = formatPreampDb(settings.preampDb),
-                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
                         )
                     }
@@ -429,7 +429,7 @@ internal fun EqualizerScreen(
                         )
                         Text(
                             text = if (settings.reverbDurationMs <= 0) uiPhrase(language, UiPhrase.Off) else "${settings.reverbDurationMs} ms",
-                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
                         )
                     }
@@ -561,7 +561,7 @@ private fun EqMacroSliderRow(
             )
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
             )
         }
@@ -1807,15 +1807,15 @@ internal fun ThinContinuousSlider(
                 }
             },
     ) {
-        val inset = knobSize.toPx() / 2f
-        val width = (size.width - inset * 2f).coerceAtLeast(1f)
+        val inset = (knobSize.toPx() / 2f).coerceAtMost(size.width / 2f)
+        val width = size.width - inset * 2f
         val y = size.height / 2f
-        val x = inset + width * fraction
+        val x = inset + width * fraction.coerceIn(0f, 1f)
         val alpha = if (enabled) 1f else 0.38f
         val lineWidth = lineThickness.toPx()
         val track = Path().apply {
             addRoundRect(androidx.compose.ui.geometry.RoundRect(
-                inset - lineWidth / 2f, y - lineWidth / 2f, inset + width + lineWidth / 2f,
+                0f, y - lineWidth / 2f, size.width,
                 y + lineWidth / 2f, androidx.compose.ui.geometry.CornerRadius(lineWidth / 2f),
             ))
         }
@@ -1831,7 +1831,8 @@ internal fun ThinContinuousSlider(
             }
         }
         drawPath(track, knobColor.copy(alpha = 0.2f * alpha))
-        drawLine(knobColor.copy(alpha = alpha), Offset(inset + width * centerFraction, y), Offset(x, y),
+        val origin = if (centerFraction == 0f) lineWidth / 2f else inset + width * centerFraction
+        drawLine(knobColor.copy(alpha = alpha), Offset(origin, y), Offset(x, y),
             strokeWidth = lineWidth, cap = StrokeCap.Round)
         drawCircle(knobColor.copy(alpha = if (fullOpacityKnob) 1f else alpha), inset, Offset(x, y))
     }

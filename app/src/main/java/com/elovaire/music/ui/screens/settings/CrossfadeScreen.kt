@@ -89,7 +89,7 @@ internal fun CrossfadeScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     SteppedSlider(
@@ -117,7 +117,7 @@ internal fun CrossfadeScreen(
                         text = "${silenceDb.toInt()} dB",
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     SteppedSlider(

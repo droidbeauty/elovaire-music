@@ -373,7 +373,7 @@ private fun SmartPlaylistListRow(
         }
         Text(
             text = localizedCountLabel(songs.size, "song", language),
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodySmall,
             color = readableSecondaryTextColor(),
             modifier = Modifier.widthIn(max = 120.dp),
             maxLines = 2,

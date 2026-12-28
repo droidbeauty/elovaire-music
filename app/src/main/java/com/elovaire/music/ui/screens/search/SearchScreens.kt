@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -548,7 +549,6 @@ private fun SearchScreen(
                                 FavoriteAlbumsModule(
                                     albums = state.suggestedAlbums,
                                     title = searchCopy(language).suggestedAlbumsTitle,
-                                    showHeaderDivider = false,
                                     iconResId = R.drawable.ic_lucide_search,
                                     onAlbumSelected = { album, origin ->
                                         selectAlbum(album, origin, false)
@@ -593,7 +593,7 @@ private fun SearchScreen(
                                 key = "search_albums",
                                 contentType = "search_album_module",
                             ) {
-                                if (hasArtists) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
+                                if (hasArtists) SearchResultDivider()
                                 Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
                                     SearchResultsCategoryHeader(
                                         title = commonUiCopy(language).albums,
@@ -614,7 +614,7 @@ private fun SearchScreen(
                         if (hasSongs) {
                             val previewCount = minOf(state.matchingSongs.size, 10)
                             item(key = "search_songs", contentType = "search_song_header") {
-                                if (hasArtists || hasAlbums) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
+                                if (hasArtists || hasAlbums) SearchResultDivider()
                                 SearchSongsPreviewHeader(
                                     resultCount = state.totalSongMatchCount,
                                     showSeeAll = state.totalSongMatchCount > 10,
@@ -654,7 +654,7 @@ private fun SearchScreen(
                                 key = "search_audiobooks",
                                 contentType = "search_audiobook_results",
                             ) {
-                                if (hasArtists || hasAlbums || hasSongs) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
+                                if (hasArtists || hasAlbums || hasSongs) SearchResultDivider()
                                 SearchAudiobooksResults(
                                     books = state.matchingAudiobooks,
                                     onBookSelected = selectAudiobook,
@@ -667,7 +667,7 @@ private fun SearchScreen(
                                 key = "search_playlists",
                                 contentType = "search_playlist_results",
                             ) {
-                                if (hasArtists || hasAlbums || hasSongs || hasBooks) Spacer(Modifier.size(ElovaireSpacing.moduleInset))
+                                if (hasArtists || hasAlbums || hasSongs || hasBooks) SearchResultDivider()
                                 Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap)) {
                                     SearchResultsCategoryHeader(
                                         title = commonUiCopy(language).playlists,
@@ -720,6 +720,15 @@ private fun SearchScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SearchResultDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 10.dp),
+        thickness = 0.75.dp,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+    )
 }
 
 @Composable
@@ -856,7 +865,7 @@ private fun SearchResultsCategoryHeader(
         Text(
             text = number,
             modifier = Modifier.clearAndSetSemantics { contentDescription = subtitle ?: number },
-            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelLarge,
             color = readableSecondaryTextColor(),
         )
     }

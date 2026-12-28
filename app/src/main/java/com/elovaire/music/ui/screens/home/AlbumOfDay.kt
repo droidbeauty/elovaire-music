@@ -123,7 +123,7 @@ internal fun AlbumOfDayModule(
             .elovaireClickable(onClick = open),
         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
     ) {
-        SectionHeading(albumOfDayTitle(language), R.drawable.ic_lucide_sun)
+        SectionHeading(albumOfDayTitle(language), R.drawable.ic_lucide_disc_album)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val coverSize = (maxWidth * 0.255f).coerceAtMost(96.dp)
             Row(

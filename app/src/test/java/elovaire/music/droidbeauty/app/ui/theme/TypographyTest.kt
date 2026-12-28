@@ -16,6 +16,7 @@ class TypographyTest {
             val actual = elovaireTypography(scale)
             for ((before, after) in roles(base).zip(roles(actual))) {
                 assertEquals(base.bodyLarge.fontFamily, after.fontFamily)
+                assertEquals("pnum", after.fontFeatureSettings)
                 assertEquals(before.fontWeight, after.fontWeight)
                 assertEquals(before.fontSize * scale, after.fontSize)
                 if (before.lineHeight.isSp) assertEquals(before.lineHeight * scale, after.lineHeight)
@@ -30,5 +31,10 @@ class TypographyTest {
         t.titleLarge, t.titleMedium, t.titleSmall,
         t.bodyLarge, t.bodyMedium, t.bodySmall,
         t.labelLarge, t.labelMedium, t.labelSmall,
+        t.displayLargeEmphasized, t.displayMediumEmphasized, t.displaySmallEmphasized,
+        t.headlineLargeEmphasized, t.headlineMediumEmphasized, t.headlineSmallEmphasized,
+        t.titleLargeEmphasized, t.titleMediumEmphasized, t.titleSmallEmphasized,
+        t.bodyLargeEmphasized, t.bodyMediumEmphasized, t.bodySmallEmphasized,
+        t.labelLargeEmphasized, t.labelMediumEmphasized, t.labelSmallEmphasized,
     )
 }
