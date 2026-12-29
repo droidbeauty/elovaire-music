@@ -30,7 +30,7 @@ internal fun RootRouteGraph(
     routeActions: RootRouteActions,
     overlayState: RootOverlayStateHolder,
     padding: RootRoutePadding,
-    searchViewModel: SearchViewModel,
+    searchViewModel: Lazy<SearchViewModel>,
     viewModelFactory: ElovaireViewModelFactory,
     artistImageRepository: ArtistImageReader,
     audiobookChapterReader: AudiobookChapterReader,
@@ -45,7 +45,7 @@ internal fun RootRouteGraph(
     @Composable
     fun SearchBrowser(entry: NavBackStackEntry, editing: Boolean = false) {
         CompositionLocalProvider(LocalSearchSelection provides entry.concreteNavigationRoute()) {
-            SearchRouteHost(navState, routeState, routeActions, padding, searchViewModel, editing)
+            SearchRouteHost(navState, routeState, routeActions, padding, searchViewModel.value, editing)
         }
     }
 
@@ -130,7 +130,7 @@ internal fun RootRouteGraph(
         }
         composable(RootRouteRegistry.SEARCH) {
             AlbumTransitionContent(this) {
-                SearchRouteHost(navState, routeState, routeActions, padding, searchViewModel)
+                SearchRouteHost(navState, routeState, routeActions, padding, searchViewModel.value)
             }
         }
         composable(

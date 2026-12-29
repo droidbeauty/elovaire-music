@@ -53,7 +53,8 @@ internal class LazyItemSizeEstimator {
     private var spacingPx = 0
     private var sizes = IntArray(0)
     private var keyHashes = IntArray(0)
-    private var recorded = BooleanArray(0)
+    private var firstMeasured = Int.MAX_VALUE
+    private var lastMeasured = -1
     private var sizeTree = LongArray(1)
     private var countTree = IntArray(1)
     private var measuredSizeTotal = 0L
@@ -68,21 +69,26 @@ internal class LazyItemSizeEstimator {
     fun record(index: Int, sizePx: Int, key: Any? = null) {
         if (index !in 0 until itemCount || sizePx <= 0) return
         val keyHash = key?.hashCode() ?: 0
-        if (recorded[index] && key != null && keyHashes[index] != keyHash) {
+        if (sizes[index] != 0 && key != null && keyHashes[index] != keyHash) {
             reset(itemCount)
         }
         val oldSize = sizes[index]
-        if (!recorded[index]) {
-            recorded[index] = true
+        if (oldSize == sizePx) return
+        if (oldSize == 0) {
+            firstMeasured = minOf(firstMeasured, index)
+            lastMeasured = maxOf(lastMeasured, index)
             keyHashes[index] = keyHash
             measuredCount++
-            add(countTree, index, 1)
-        } else if (oldSize == sizePx) {
-            return
         }
         sizes[index] = sizePx
-        measuredSizeTotal += (sizePx - oldSize).toLong()
-        add(sizeTree, index, (sizePx - oldSize).toLong())
+        val delta = (sizePx - oldSize).toLong()
+        measuredSizeTotal += delta
+        var position = index + 1
+        while (position < sizeTree.size) {
+            sizeTree[position] += delta
+            if (oldSize == 0) countTree[position]++
+            position += position and -position
+        }
     }
 
     fun estimatedPrefixPx(index: Int): Float {
@@ -119,29 +125,32 @@ internal class LazyItemSizeEstimator {
     }
 
     private fun reset(count: Int) {
+        val capacity = sizes.size
+        if (count > capacity || count < capacity - capacity / 2) {
+            val nextCapacity = if (count > capacity) maxOf(count, capacity + capacity / 4) else count
+            sizes = IntArray(nextCapacity)
+            keyHashes = IntArray(nextCapacity)
+            sizeTree = LongArray(nextCapacity + 1)
+            countTree = IntArray(nextCapacity + 1)
+        } else if (measuredCount > 0) {
+            clearMeasuredRange()
+        }
         itemCount = count
-        sizes = IntArray(count)
-        keyHashes = IntArray(count)
-        recorded = BooleanArray(count)
-        sizeTree = LongArray(count + 1)
-        countTree = IntArray(count + 1)
+        firstMeasured = Int.MAX_VALUE
+        lastMeasured = -1
         measuredSizeTotal = 0L
         measuredCount = 0
     }
 
-    private fun add(tree: LongArray, index: Int, delta: Long) {
-        var position = index + 1
-        while (position < tree.size) {
-            tree[position] += delta
-            position += position and -position
-        }
-    }
-
-    private fun add(tree: IntArray, index: Int, delta: Int) {
-        var position = index + 1
-        while (position < tree.size) {
-            tree[position] += delta
-            position += position and -position
+    private fun clearMeasuredRange() {
+        sizes.fill(0, firstMeasured, lastMeasured + 1)
+        sizeTree.fill(0L, firstMeasured + 1, lastMeasured + 1)
+        countTree.fill(0, firstMeasured + 1, lastMeasured + 1)
+        var ancestor = lastMeasured + 1
+        while (ancestor < sizeTree.size) {
+            sizeTree[ancestor] = 0L
+            countTree[ancestor] = 0
+            ancestor += ancestor and -ancestor
         }
     }
 

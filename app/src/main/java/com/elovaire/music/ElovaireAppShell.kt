@@ -63,23 +63,27 @@ internal fun ElovaireAppShell(
         val motionSpecs = rememberMotionSpecs()
         val rootSettings = container.rootSettingsReader
         val themeMode = rootSettings.themeMode.collectAsStateWithLifecycle()
-        val initialConfigurationPending by container.settingsActionDependencies
-            .initialConfigurationSettings
-            .initialConfigurationPending
-            .collectAsStateWithLifecycle()
-        val context = LocalContext.current
-        val hasAudioPermission = remember(context) { context.hasAudioReadPermission() }
-        val shouldAnimateSplashWordmarkUp = shouldAnimateColdStartWordmarkUp(
-            initialConfigurationPending = initialConfigurationPending,
-            hasAudioPermission = hasAudioPermission,
-        )
+        var showSplash by remember { mutableStateOf(shouldShowColdStartSplash) }
+        val shouldAnimateSplashWordmarkUp = if (showSplash) {
+            val initialConfigurationPending by container.settingsActionDependencies
+                .initialConfigurationSettings
+                .initialConfigurationPending
+                .collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            val hasAudioPermission = remember(context) { context.hasAudioReadPermission() }
+            shouldAnimateColdStartWordmarkUp(
+                initialConfigurationPending = initialConfigurationPending,
+                hasAudioPermission = hasAudioPermission,
+            )
+        } else {
+            false
+        }
         val systemDark = isSystemInDarkTheme()
         var previousThemeMode by remember { mutableStateOf(themeMode.value) }
         var overlayColor by remember {
             mutableStateOf(themeBackgroundForMode(themeMode.value, systemDark))
         }
         val themeOverlayAlpha = remember { Animatable(0f) }
-        var showSplash by remember { mutableStateOf(shouldShowColdStartSplash) }
         var splashExitFinished by remember { mutableStateOf(!shouldShowColdStartSplash) }
         var moveSplashWordmarkUp by remember { mutableStateOf(false) }
         val libraryReader = container.rootLibraryReader
@@ -155,26 +159,28 @@ internal fun ElovaireAppShell(
                             .background(overlayColor.copy(alpha = themeOverlayAlpha.value)),
                     )
                 }
-                MotionVisibilityHost(
-                    visible = showSplash,
-                    surfaceId = "ColdStartSplashVisibility",
-                    onExitFinished = { splashExitFinished = true },
-                    initialVisible = shouldShowColdStartSplash,
-                    enter = androidx.compose.animation.fadeIn(
-                        animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade),
-                    ),
-                    exit = fadeOut(
-                        animationSpec = motionSpecs.tween(
-                            durationMillis = COLD_START_SPLASH_EXIT_DURATION_MS.toInt(),
-                            easing = MotionEasing.SoftOut,
+                if (!splashExitFinished) {
+                    MotionVisibilityHost(
+                        visible = showSplash,
+                        surfaceId = "ColdStartSplashVisibility",
+                        onExitFinished = { splashExitFinished = true },
+                        initialVisible = shouldShowColdStartSplash,
+                        enter = androidx.compose.animation.fadeIn(
+                            animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade),
                         ),
-                    ),
-                    label = "ColdStartSplashVisibility",
-                ) {
-                    ColdStartWordmark(
-                        moveToTop = moveSplashWordmarkUp,
-                        reduceMotion = motionRuntime.reduceMotion,
-                    )
+                        exit = fadeOut(
+                            animationSpec = motionSpecs.tween(
+                                durationMillis = COLD_START_SPLASH_EXIT_DURATION_MS.toInt(),
+                                easing = MotionEasing.SoftOut,
+                            ),
+                        ),
+                        label = "ColdStartSplashVisibility",
+                    ) {
+                        ColdStartWordmark(
+                            moveToTop = moveSplashWordmarkUp,
+                            reduceMotion = motionRuntime.reduceMotion,
+                        )
+                    }
                 }
             }
         }

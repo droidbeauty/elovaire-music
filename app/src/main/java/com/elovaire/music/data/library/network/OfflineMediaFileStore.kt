@@ -79,20 +79,30 @@ internal class OfflineMediaFileStore(private val directory: File) {
 
     fun availableBytes(): Long = directory.usableSpace
 
-    /** Append through expectedTotal, which may be a bounded checkpoint before the final file length. */
+    fun newAppendBuffer() = ByteArray(BUFFER_SIZE)
+
     fun append(
         stageName: String,
         expectedOffset: Long,
         expectedTotal: Long,
         input: InputStream,
         checkCancelled: () -> Unit = {},
+    ): Long = append(stageName, expectedOffset, expectedTotal, input, newAppendBuffer(), checkCancelled)
+
+    /** Append through expectedTotal, which may be a bounded checkpoint before the final file length. */
+    fun append(
+        stageName: String,
+        expectedOffset: Long,
+        expectedTotal: Long,
+        input: InputStream,
+        buffer: ByteArray,
+        checkCancelled: () -> Unit,
     ): Long = withStage(stageName) {
         require(expectedOffset >= 0L && expectedTotal >= expectedOffset)
         val file = resolve(stageName, STAGING_SUFFIX)
         FileChannel.open(file.toPath(), StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { channel ->
             if (channel.size() != expectedOffset) throw IOException("Offline staging offset changed")
             channel.position(expectedOffset)
-            val buffer = ByteArray(BUFFER_SIZE)
             var position = expectedOffset
             var synced = false
             java.io.Closeable { if (!synced) channel.force(true) }.use {

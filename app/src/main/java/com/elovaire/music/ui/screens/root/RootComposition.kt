@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -33,7 +35,7 @@ internal class RootComposition(
     val rootViewModel: RootViewModel,
     val permissionController: RootPermissionController,
     val deleteController: RootDeleteController,
-    val searchViewModel: SearchViewModel,
+    val searchViewModel: Lazy<SearchViewModel>,
     val nowPlayingViewModel: NowPlayingViewModel,
     val interactionWorkPolicy: AppBackgroundWorkPolicy,
     val openNowPlayingCommands: Flow<Unit>,
@@ -63,7 +65,13 @@ internal fun rememberRootComposition(container: AppContainer): RootComposition {
         libraryState = libraryState,
     )
     val deleteController = rememberRootDeleteController(container.rootDeleteDependencies.deleteHandler)
-    val searchViewModel: SearchViewModel = viewModel(factory = viewModelFactory)
+    // Search is shared across routes and shortcuts, so retain the root owner even on first use.
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    val searchViewModel = remember(owner, viewModelFactory) {
+        lazy(LazyThreadSafetyMode.NONE) {
+            ViewModelProvider(owner, viewModelFactory)[SearchViewModel::class.java]
+        }
+    }
     val nowPlayingViewModel: NowPlayingViewModel = viewModel(factory = viewModelFactory)
     return RootComposition(
         context = context,

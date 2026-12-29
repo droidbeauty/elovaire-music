@@ -302,6 +302,7 @@ class HomeLayoutInteractionTest {
             rule.waitUntil(5_000) {
                 rule.onAllNodesWithText("Late last played album").fetchSemanticsNodes().isNotEmpty()
             }
+            rule.onNodeWithText("Last played album").assertIsDisplayed()
             rule.onNodeWithText("Late last played album").assertIsDisplayed()
             val lastPlayedTop = rule.onNodeWithText("Late last played album").getUnclippedBoundsInRoot().top
             val recentHeaderTop = rule.onNodeWithText("Recently played").getUnclippedBoundsInRoot().top

@@ -555,6 +555,13 @@ internal fun PlaylistNameInputField(
 }
 
 @Composable
+private fun rememberPickerOpened(visible: Boolean): Boolean {
+    var opened by rememberSaveable { mutableStateOf(visible) }
+    if (visible && !opened) LaunchedEffect(Unit) { opened = true }
+    return opened
+}
+
+@Composable
 internal fun PlaylistSelectionDialog(
     visible: Boolean,
     title: String,
@@ -565,10 +572,14 @@ internal fun PlaylistSelectionDialog(
     onPlaylistSelected: suspend (Long) -> PlaylistMutationResult,
     onCreatePlaylist: PlaylistCreateAction?,
 ) {
+    if (!rememberPickerOpened(visible)) return
+
+    var mounted by remember { mutableStateOf(visible) }
+    if (visible && !mounted) LaunchedEffect(Unit) { mounted = true }
     val revealRegistry = rememberMotionRevealRegistry()
     val language = LocalAppLanguage.current
     val motionSpecs = rememberMotionSpecs()
-    val listState = rememberElovaireLazyListState("playlist_picker", title, subtitle)
+    val listState = rememberElovaireLazyListState("playlist_picker", title, subtitle, trackPosition = mounted)
     val createPlaylist = onCreatePlaylist
     var showPlaylistCreator by rememberSaveable(title, subtitle) { mutableStateOf(false) }
     var playlistCreatorMounted by remember { mutableStateOf(showPlaylistCreator) }
@@ -579,10 +590,6 @@ internal fun PlaylistSelectionDialog(
     val rowHeight = 60.dp
     val rowSpacing = 4.dp
     val maxListHeight = (rowHeight * visibleRows) + (rowSpacing * (visibleRows - 1))
-    var mounted by remember { mutableStateOf(visible) }
-    LaunchedEffect(visible) {
-        if (visible) mounted = true
-    }
     if (!mounted && !playlistCreatorMounted) return
     val availablePlaylists = remember(playlists) { playlists.filterNot(Playlist::isSystem) }
     LaunchedEffect(availablePlaylists) {

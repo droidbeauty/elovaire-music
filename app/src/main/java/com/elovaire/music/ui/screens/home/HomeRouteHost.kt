@@ -12,7 +12,22 @@ internal fun HomeRouteHost(
 ) {
     val recentIds = state.appState.playback.recentSongIds
     val songsById = state.libraryDerivedState.songsById
+    val books = state.appState.library.audiobooks
+    val lastSongId = recentIds.firstOrNull() ?: state.appState.playback.currentSong?.id
+    val lastBook = remember(books, lastSongId) {
+        lastSongId?.let { id -> books.firstOrNull { book -> book.parts.any { it.song.id == id } } }
+    }
     HomeScreen(
+        lastPlayedBook = lastBook,
+        onOpenBook = { routeActions.openAudiobook(it.stableKey) },
+        onPlayBook = { book ->
+            val settings = state.appState.audiobookSettings
+            routeActions.playback.playAudiobook(
+                book,
+                resume = settings.resumePlayback,
+                rewindOnResumeSeconds = if (settings.rewindOnResume) settings.rewindSeconds else 0,
+            )
+        },
         lastPlayedAlbum = state.libraryDerivedState.lastPlayedAlbum,
         lastPlayedPlaylist = state.libraryDerivedState.lastPlayedPlaylist,
         albumOfDay = rememberAlbumOfDay(state.appState.library.albums, state.appState.library.isAuthoritative),

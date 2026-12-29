@@ -64,6 +64,7 @@ internal fun BoxScope.RootOverlaySlot(
     playlistActions: RootPlaylistActions,
     updateController: elovaire.music.droidbeauty.app.data.update.UpdateController,
     artistInfoReader: elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyReader,
+    libraryAlbums: List<elovaire.music.droidbeauty.app.domain.model.Album> = emptyList(),
 ) {
     val updateState by updateController.uiState.collectAsStateWithLifecycle()
     RootOverlayHost(
@@ -82,6 +83,7 @@ internal fun BoxScope.RootOverlaySlot(
         updateState = updateState,
         artistInfoArtist = overlayState.artistInfoArtist,
         artistInfoReader = artistInfoReader,
+        libraryAlbums = libraryAlbums,
         onDismissArtistInfo = overlayState::dismissArtistInfo,
     )
 }

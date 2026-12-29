@@ -51,6 +51,7 @@ internal data class ArtistInfoCopy(
     val loading: String,
     val unavailable: String,
     val releaseDate: String,
+    val about: String = buttonDescription,
 )
 
 internal fun artistInfoCopy(language: AppLanguage): ArtistInfoCopy = when (language) {

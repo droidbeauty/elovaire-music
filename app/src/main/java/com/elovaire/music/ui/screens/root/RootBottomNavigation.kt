@@ -41,6 +41,9 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 
+private val ActiveTabIconSize = 20.dp
+private val InactiveTabIconSize = 18.dp
+
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun BottomNavigationBar(
@@ -161,12 +164,16 @@ internal fun BottomNavigationItemButton(
             contentDescription = null,
             tint = baseTint,
             modifier = Modifier
-                .size(if (inBottomBar) 26.dp else 22.dp)
+                .size(if (inBottomBar) ActiveTabIconSize else 22.dp)
                 .graphicsLayer {
                     val progress = selectionProgress.value
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                     alpha = 0.68f + 0.32f * progress
-                    if (!inBottomBar) {
+                    if (inBottomBar) {
+                        val restingScale = InactiveTabIconSize / ActiveTabIconSize
+                        scaleX = restingScale + (1f - restingScale) * progress
+                        scaleY = scaleX
+                    } else {
                         scaleX = 0.92f + 0.08f * progress
                         scaleY = scaleX
                         translationY = -progress * 1.5.dp.toPx()

@@ -117,7 +117,10 @@ internal class OfflineDownloadRuntime(
     internal suspend fun queueOfflineCollection(ownerKind: String, ownerId: Long, songs: List<Song>): Int =
         command {
             require(ownerKind in setOf("album", "playlist"))
-            val remote = songs.filter { NetworkResourceUri.isNetworkUri(it.uri) }
+            val remote = songs.asSequence()
+                .filter { NetworkResourceUri.isNetworkUri(it.uri) }
+                .distinctBy { it.id to it.uri }
+                .toList()
             require(remote.isNotEmpty()) { "Collection has no remote tracks" }
             val sourceIds = remote.map { requireNotNull(NetworkResourceUri.sourceId(it.uri)) }
             OfflineItemCoordination.withSources(sourceIds) {

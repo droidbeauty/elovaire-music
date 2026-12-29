@@ -40,25 +40,27 @@ internal object LibrarySnapshotAssembler {
         if (songs.size < 2 || hasSingleMediaStoreVolume(songs)) return songs
         val firstGroupByOriginalId = HashMap<Long, AlbumGroupKey>(songs.size)
         val collidingOriginalIds = HashSet<Long>()
-        songs.forEach { song ->
+        val albumGroups = songs.map { song ->
             val group = albumGroupKey(song)
-            val firstGroup = firstGroupByOriginalId.putIfAbsent(group.originalId, group)
-            if (firstGroup != null && firstGroup != group) {
-                collidingOriginalIds += group.originalId
+            val first = firstGroupByOriginalId.putIfAbsent(group.originalId, group)
+            when {
+                first == null -> group
+                first == group -> first
+                else -> {
+                    collidingOriginalIds += group.originalId
+                    group
+                }
             }
         }
         if (collidingOriginalIds.isEmpty()) return songs
 
-        val albumGroups = songs.map { song ->
-            if (song.albumId in collidingOriginalIds) albumGroupKey(song) else null
-        }
         val collidingGroups = albumGroups.asSequence()
-            .filterNotNull()
+            .filter { it.originalId in collidingOriginalIds }
             .distinct()
             .groupBy(AlbumGroupKey::originalId)
             .values
 
-        val usedIds = songs.mapTo(hashSetOf(), Song::albumId)
+        val usedIds = firstGroupByOriginalId.keys.toHashSet()
         val replacementIds = hashMapOf<AlbumGroupKey, Long>()
         collidingGroups.forEach { sameIdGroups ->
             sameIdGroups
@@ -85,8 +87,8 @@ internal object LibrarySnapshotAssembler {
                 }
         }
         return songs.mapIndexed { index, song ->
-            val group = albumGroups[index] ?: return@mapIndexed song
-            val replacement = replacementIds[group] ?: return@mapIndexed song
+            if (song.albumId !in collidingOriginalIds) return@mapIndexed song
+            val replacement = replacementIds.getValue(albumGroups[index])
             if (replacement == song.albumId) song else song.copy(albumId = replacement)
         }
     }
@@ -128,8 +130,10 @@ internal object LibrarySnapshotAssembler {
             null -> fallbackUriSourceNamespace(song.uri)
         }
         val discriminator = if (source is MediaSourceIdentity.MediaStoreItem && song.albumId < 0L) {
-            listOf(song.albumArtist.orEmpty(), song.artist, song.album)
-                .joinToString("\u0000") { it.trim().lowercase(Locale.ROOT) }
+            val albumArtist = song.albumArtist.orEmpty().trim().lowercase(Locale.ROOT)
+            val artist = song.artist.trim().lowercase(Locale.ROOT)
+            val album = song.album.trim().lowercase(Locale.ROOT)
+            "$albumArtist\u0000$artist\u0000$album"
         } else {
             ""
         }

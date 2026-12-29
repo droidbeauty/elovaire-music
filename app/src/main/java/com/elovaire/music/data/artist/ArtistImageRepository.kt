@@ -153,6 +153,9 @@ internal class ArtistImageRepository(
         return imageState(artistName, localArtworkUri)
     }
 
+    override suspend fun albumDetails(releaseGroupId: String): AlbumDetails? =
+        artistDiscographyReader.albumDetails(releaseGroupId)
+
     override suspend fun discography(artistName: String): ArtistDiscographyResult =
         artistDiscographyReader.discography(artistName)
 

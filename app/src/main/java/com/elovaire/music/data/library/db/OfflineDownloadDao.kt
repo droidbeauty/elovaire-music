@@ -266,8 +266,13 @@ internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQu
     @Transaction
     suspend fun enqueueCollection(items: List<OfflineCollectionQueueItem>, ownerKind: String, ownerId: String) {
         require(items.isNotEmpty() && ownerKind in setOf("album", "playlist") && ownerId.isNotBlank())
+        // Only identical media can share a request. Conflicting identities must still fail enqueue.
+        val seen = hashSetOf<OfflineMediaEntity>()
         items.forEach { item ->
-            enqueue(item.media, OfflinePinEntity(item.media.itemKey, ownerKind, ownerId), item.requestId)
+            require(item.requestId.isNotBlank())
+            if (seen.add(item.media)) {
+                enqueue(item.media, OfflinePinEntity(item.media.itemKey, ownerKind, ownerId), item.requestId)
+            }
         }
     }
 

@@ -1504,12 +1504,15 @@ internal fun LibrarySnapshot.forPublication(previous: List<Song>, changes: Libra
     return copy(songs = orderedSongs, contentRevision = contentRevision.ifBlank { librarySongsContentRevision(orderedSongs) })
 }
 
-private fun cachedSongsNeedMetadata(songs: List<Song>): Boolean = songs.any { song ->
-    !song.metadataResolved ||
-        song.releaseYear == null ||
+internal fun cachedSongsNeedMetadata(songs: List<Song>): Boolean = songs.any { song ->
+    if (!song.metadataResolved) return@any true
+    // An enriched MediaStore row can legitimately have no optional tags. A changed
+    // revision invalidates the scanner cache and marks the new fast row unresolved.
+    val missingTags = song.releaseYear == null ||
         song.qualityNeedsEnrichment() ||
         song.genre.isBlank() ||
         song.genre == "Unknown Genre"
+    missingTags && MediaIdentityResolver.mediaStoreVolume(song.uri) == null
 }
 
 private fun songsVisibleAfterDeletionMarkers(

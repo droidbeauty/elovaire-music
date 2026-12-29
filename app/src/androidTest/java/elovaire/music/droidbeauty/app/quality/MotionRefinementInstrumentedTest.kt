@@ -84,21 +84,21 @@ class MotionRefinementInstrumentedTest {
     }
 
     @Test
-    fun topLevelDestinationsNeverBlendTheirContents() = verifyHandoff {
+    fun topLevelDestinationsNeverBlendTheirContents() = verifyHandoff("tab") {
         topLevelEnter() togetherWith topLevelExit()
     }
 
     @Test
-    fun detailBackNeverBlendsDestinations() = verifyHandoff {
+    fun detailBackNeverBlendsDestinations() = verifyHandoff("back") {
         detailBackEnter() togetherWith detailBackExit()
     }
 
     @Test
-    fun fullScreenForwardNeverBlendsDestinations() = verifyHandoff {
+    fun fullScreenForwardNeverBlendsDestinations() = verifyHandoff("forward") {
         fullScreenForwardEnter() togetherWith fullScreenForwardExit()
     }
 
-    private fun verifyHandoff(transform: MotionTransitions.() -> ContentTransform) {
+    private fun verifyHandoff(name: String, transform: MotionTransitions.() -> ContentTransform) {
         val next = mutableStateOf(false)
         composeRule.setContent {
             val transitions = rememberMotionTransitions()
@@ -123,6 +123,7 @@ class MotionRefinementInstrumentedTest {
         repeat(24) {
             composeRule.mainClock.advanceTimeByFrame()
             val color = centerColor()
+            captureParity(composeRule, "motion-$name-$it")
             assertTrue("Two destinations visible at frame $it", color.red < 0.02f || color.blue < 0.02f)
         }
         assertTrue(centerColor().blue > 0.95f)

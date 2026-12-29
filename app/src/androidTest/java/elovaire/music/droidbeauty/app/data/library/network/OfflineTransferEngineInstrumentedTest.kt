@@ -74,7 +74,19 @@ class OfflineTransferEngineInstrumentedTest {
         }
     }
 
-    private suspend fun scenario(replaceRevision: Boolean, weakValidator: Boolean = false, protocolFailure: Boolean = false) {
+    @Test
+    fun resumedCopyReusesOneBufferAcrossDurableCheckpoints(): Unit = runBlocking {
+        for (chunks in listOf(1, 8, 64)) {
+            scenario(replaceRevision = false, resumedChunks = chunks)
+        }
+    }
+
+    private suspend fun scenario(
+        replaceRevision: Boolean,
+        weakValidator: Boolean = false,
+        protocolFailure: Boolean = false,
+        resumedChunks: Int? = null,
+    ) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val id = UUID.randomUUID().toString()
         val directory = context.filesDir.resolve("offline-transfer-test-$id")
@@ -83,8 +95,11 @@ class OfflineTransferEngineInstrumentedTest {
         val sources = NetworkLibrarySourceStore(context)
         val credentials = NetworkCredentialStore(context)
         val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
-        val firstBody = ByteArray(1_200_000) { (it * 31).toByte() }
-        val secondBody = ByteArray(firstBody.size) { (it * 17 + 3).toByte() }
+        val size = resumedChunks?.let { (it + 1) * 512 * 1024 - 1 } ?: 1_200_000
+        val firstBody = ByteArray(size) { (it * 31).toByte() }
+        val secondBody = if (replaceRevision) ByteArray(size) { (it * 17 + 3).toByte() } else firstBody
+        var previousBuffer: ByteArray? = null
+        var bufferCount = 0
         var currentBody = firstBody
         var currentEtag = if (weakValidator) "W/\"weak\"" else "\"first\""
         val failFirst = AtomicBoolean(true)
@@ -116,6 +131,10 @@ class OfflineTransferEngineInstrumentedTest {
                             if (fail && delivered >= 512 * 1024) {
                                 if (protocolFailure) throw java.net.ProtocolException("unexpected end of stream")
                                 throw java.net.SocketException("fixture interruption")
+                            }
+                            if (!fail && resumedChunks != null && previousBuffer !== b) {
+                                previousBuffer = b
+                                bufferCount++
                             }
                             return super.read(b, off, len).also { if (it > 0) delivered += it }
                         }
@@ -161,6 +180,10 @@ class OfflineTransferEngineInstrumentedTest {
             assertEquals(1, results.count { it == OfflineTransferResult.Superseded })
             assertArrayEquals(if (replaceRevision) secondBody else firstBody, File(directory, result.fileName).readBytes())
             assertEquals("Complete", dao.download(itemKey)?.state)
+            if (resumedChunks != null) {
+                android.util.Log.i("TransferBuffers", "chunks=$resumedChunks buffers=$bufferCount bytes=${previousBuffer?.size}")
+                assertEquals(1, bufferCount)
+            }
             if (replaceRevision) {
                 assertFalse(File(directory, oldStage).exists())
                 assertFalse(starts.contains(512 * 1024))

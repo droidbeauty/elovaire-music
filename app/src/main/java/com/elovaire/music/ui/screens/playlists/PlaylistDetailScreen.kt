@@ -176,7 +176,10 @@ internal fun PlaylistDetailScreen(
     var showAddSongsPicker by rememberSaveable(playlistState.id) { mutableStateOf(false) }
     val draftSaver = remember(playlistState.id) {
         listSaver<PlaylistEditDraft, Any>(
-            save = { draft -> listOf(draft.playlistId, draft.originalSongIds, draft.songIds, draft.markedForRemoval.toList()) },
+            save = { draft ->
+                if (editMode) listOf(draft.playlistId, draft.originalSongIds, draft.songIds, draft.markedForRemoval.toList())
+                else emptyList()
+            },
             restore = restore@{ values ->
                 val playlistId = values.getOrNull(0) as? Long ?: return@restore null
                 fun songIds(index: Int): List<Long>? {

@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import elovaire.music.droidbeauty.app.core.AppContainer
 import elovaire.music.droidbeauty.app.core.AppShortcutCommand
@@ -25,10 +26,7 @@ import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.settings.appLanguageForDeviceLocale
 import elovaire.music.droidbeauty.app.data.settings.startupLanguage
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
-import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
-import elovaire.music.droidbeauty.app.domain.model.ThemeMode
 import elovaire.music.droidbeauty.app.ui.screens.IntegrityStartupSurface
-import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -44,6 +42,17 @@ class MainActivity : ComponentActivity() {
     @Suppress("TooGenericExceptionCaught")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = application as ElovaireApp
+        pendingIntents.addInitial(intent)
+        // Begin this activity's check before window setup, even when the process is warm.
+        lifecycleScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val result = app.integrityCoordinator.evaluate()
+            if (result == IntegrityDecision.Allowed) {
+                if (allowedRuntime == null) attachAllowedRuntime(app)
+            } else if (app.integrityCoordinator.decision.value == result) {
+                discardBlockedIntents()
+            }
+        }
         enableEdgeToEdge()
         if (BuildConfig.DEBUG) {
             jankMonitor = try {
@@ -60,37 +69,28 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        val app = application as ElovaireApp
-        pendingIntents.addInitial(intent)
         setContent {
             val decision by app.integrityCoordinator.decision.collectAsStateWithLifecycle()
             val runtime = allowedRuntime
             val language = startupLanguage ?: appLanguageForDeviceLocale(resources.configuration.locales[0])
-            ElovaireTheme(ThemeMode.System, TextSizePreset.Default) {
-                IntegrityStartupSurface(
-                    decision = if (decision == IntegrityDecision.Allowed && runtime == null) IntegrityDecision.Checking else decision,
-                    language = language,
-                ) {
-                    if (runtime != null) {
-                        val keepScreenAwake by runtime.container.rootSettingsReader.keepScreenAwake.collectAsStateWithLifecycle()
-                        val transport by runtime.container.playbackManager.transportState.collectAsStateWithLifecycle()
-                        KeepScreenAwake(window, keepScreenAwake, transport.isPlaying)
-                        ElovaireAppShell(
-                            container = runtime.container,
-                            shouldShowColdStartSplash = runtime.splashPending,
-                            resetHomeScrollOnColdStart = runtime.resetHomeScroll,
-                        )
-                        SideEffect { runtime.splashPending = false }
-                    }
+            IntegrityStartupSurface(
+                decision = if (decision == IntegrityDecision.Allowed && runtime == null) IntegrityDecision.Checking else decision,
+                language = language,
+            ) {
+                if (runtime != null) {
+                    val keepScreenAwake by runtime.container.rootSettingsReader.keepScreenAwake.collectAsStateWithLifecycle()
+                    val transport by runtime.container.playbackManager.transportState.collectAsStateWithLifecycle()
+                    KeepScreenAwake(window, keepScreenAwake, transport.isPlaying)
+                    ElovaireAppShell(
+                        container = runtime.container,
+                        shouldShowColdStartSplash = runtime.splashPending,
+                        resetHomeScrollOnColdStart = runtime.resetHomeScroll,
+                    )
+                    SideEffect { runtime.splashPending = false }
                 }
             }
         }
         lifecycleScope.launch { startupLanguage = startupLanguage(app) }
-        lifecycleScope.launch {
-            val result = app.integrityCoordinator.evaluate()
-            if (result == IntegrityDecision.Allowed) attachAllowedRuntime(app)
-            else if (app.integrityCoordinator.decision.value == result) discardBlockedIntents()
-        }
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
@@ -153,6 +153,10 @@ class MainActivity : ComponentActivity() {
             IntegrityDecision.Checking, IntegrityDecision.Allowed -> false
         }
         stoppedSinceResume = false
+        // The check may have finished while the main thread was creating the window.
+        if (!shouldRecheck && decision == IntegrityDecision.Allowed && allowedRuntime == null) {
+            attachAllowedRuntime(app)
+        }
         if (shouldRecheck) lifecycleScope.launch {
             val result = app.integrityCoordinator.evaluate()
             if (result == IntegrityDecision.Allowed) {

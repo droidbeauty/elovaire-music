@@ -17,6 +17,40 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ArtistInformationInstrumentedTest {
     @Test
+    fun releaseDetailsRespectConsentAndCountOnlyFirstEditionDiscs() = runBlocking {
+        var enabled = false
+        var calls = 0
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            calls++
+            val body = if (url.host == "en.wikipedia.org") {
+                """{"extract":"A debut album"}"""
+            } else {
+                """{"first-release-date":"2002-05-01","releases":[
+                    {"date":"2003","media":[{"track-count":24}]},
+                    {"date":"2002-05-01","media":[{"track-count":8},{"track-count":4}]}],
+                    "relations":[{"type":"wikipedia","url":{"resource":"https://en.wikipedia.org/wiki/Debut"}}]}"""
+            }
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = 200
+                override fun getInputStream() = ByteArrayInputStream(body.toByteArray())
+                override fun getHeaderField(name: String?): String? = null
+            }
+        })
+        val reader = CachedArtistDiscographyReader(null, transport, onlineServicesEnabled = { enabled })
+        val id = "12345678-1234-1234-1234-123456789abc"
+        assertEquals(null, reader.albumDetails(id))
+        assertEquals(0, calls)
+        enabled = true
+        val details = reader.albumDetails(id)
+        assertEquals(12, details?.songCount)
+        assertEquals("A debut album", details?.description)
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun disablingOnlineServicesWhileWaitingForRetryStopsNetworkAccess() = runBlocking {
         var enabled = true
         var slots = 0

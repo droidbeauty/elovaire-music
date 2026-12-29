@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -210,7 +211,7 @@ private fun SearchScreen(
     val motionTransitions = rememberMotionTransitions()
     val language = LocalAppLanguage.current
     val copy = searchCopy(language)
-    val listState = rememberElovaireLazyListState("search_screen")
+    val listState = rememberElovaireLazyListState("search_screen", scrollRequestVersion = scrollToTopRequestVersion)
     LaunchedEffect(scrollToTopRequestVersion) {
         if (scrollToTopRequestVersion > 0L) {
             listState.animateScrollToItem(0)
@@ -603,6 +604,7 @@ private fun SearchScreen(
                                     )
                                     ArtistAlbumGallery(
                                         albums = state.matchingAlbums,
+                                        searchLayout = true,
                                         onAlbumSelected = { album, origin ->
                                             selectAlbum(album, origin, true)
                                         },
@@ -623,7 +625,7 @@ private fun SearchScreen(
                                         onShowAllSongResultsChange(true)
                                     },
                                 )
-                                Spacer(Modifier.size(4.dp))
+                                Spacer(Modifier.size(ElovaireSpacing.sectionHeaderGap))
                             }
                             items(
                                 count = previewCount,
@@ -804,7 +806,7 @@ internal fun SearchAudiobooksResults(
         LazyRow(
             state = listState,
             overscrollEffect = null,
-            modifier = Modifier.ensureHorizontalRubberBand(listState),
+            modifier = Modifier.padding(bottom = ElovaireSpacing.mediaRowInset).ensureHorizontalRubberBand(listState),
             horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
         ) {
             items(books, key = Audiobook::stableKey, contentType = { "search_audiobook_card" }) { book ->
@@ -896,7 +898,7 @@ private fun SearchSongsPreviewHeader(
             surfaceId = "search.category_grids",
         ) {
             Surface(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(32.dp).requiredSize(48.dp),
                 onClick = onShowAll,
                 shape = CircleShape,
                 color = Color.Transparent,

@@ -102,7 +102,7 @@ internal fun PlaylistsScreen(
             songsById = songsById,
         )
     }
-    val gridState = rememberElovaireLazyGridState("playlists_screen")
+    val gridState = rememberElovaireLazyGridState("playlists_screen", scrollRequestVersion = scrollToTopRequestVersion)
     val editMode = playlistsReady && selectedPlaylistIds.isNotEmpty()
     val selectionTopInset by animateDpAsState(
         targetValue = if (editMode) 50.dp else 0.dp,

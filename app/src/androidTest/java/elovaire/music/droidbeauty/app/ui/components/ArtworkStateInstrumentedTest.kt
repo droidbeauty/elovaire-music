@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.ui.components
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,12 +35,16 @@ import elovaire.music.droidbeauty.app.data.library.buildAlbumsFromSongs
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.quality.captureParity
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import elovaire.music.droidbeauty.app.ui.screens.ArtistEntry
 import elovaire.music.droidbeauty.app.ui.screens.ArtistRow
 import elovaire.music.droidbeauty.app.ui.screens.HomeRecentSongRow
 import elovaire.music.droidbeauty.app.ui.screens.artistEntriesFor
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.io.File
 import java.io.ByteArrayOutputStream
@@ -48,6 +53,7 @@ import elovaire.music.droidbeauty.app.ui.screens.AlbumOfDayModule
 import elovaire.music.droidbeauty.app.ui.screens.PlaylistArtworkPreview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +62,54 @@ import org.junit.runner.RunWith
 class ArtworkStateInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun previewRemainsVisibleUntilTheLargerCoverIsReady() {
+        val uri = Uri.parse("content://test/cover-handoff")
+        val preview = requireNotNull(artworkRequestKey(uri, 384, ArtworkPurpose.UiLarge))
+        val full = requireNotNull(artworkRequestKey(uri, 512, ArtworkPurpose.UiLarge))
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = Executors.newSingleThreadExecutor()
+        val displayed = AtomicReference<ImageBitmap?>()
+        fun checkCover(name: String, expected: Color) {
+            val pixels = composeRule.onNodeWithTag("handoff").captureToImage().toPixelMap()
+            assertEquals(expected, pixels[pixels.width / 2, pixels.height / 2])
+            captureParity(composeRule, name)
+        }
+        try {
+            val small = Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888)
+            small.eraseColor(android.graphics.Color.RED)
+            ArtworkBitmapCache.put(preview.cacheKey, small)
+            val loading = worker.submit<Bitmap?> {
+                ArtworkBitmapCache.getOrLoad(full.cacheKey) {
+                    started.countDown()
+                    check(release.await(15, TimeUnit.SECONDS))
+                    Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply {
+                        eraseColor(android.graphics.Color.BLUE)
+                    }
+                }
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            composeRule.setContent {
+                val cover = rememberArtworkBitmap(uri, 512).value
+                SideEffect { displayed.set(cover) }
+                if (cover != null) Image(cover, null, Modifier.size(96.dp).testTag("handoff"))
+            }
+            checkCover("art-preview", Color.Red)
+            release.countDown()
+            val loaded = requireNotNull(loading.get(5, TimeUnit.SECONDS))
+            composeRule.waitUntil(5_000L) { displayed.get()?.width == 512 }
+            ArtworkBitmapCache.removeAllMatchingUris(listOf(uri.toString()))
+            ArtworkBitmapCache.put(full.cacheKey, loaded)
+            assertNull(ArtworkBitmapCache[preview.cacheKey])
+            checkCover("art-loaded", Color.Blue)
+        } finally {
+            release.countDown()
+            worker.shutdownNow()
+            invalidateArtworkCaches(listOf(uri))
+        }
+    }
 
     @Test
     fun dailyAlbumAndPlaylistUseThePaletteBitmapSizeForTheirCovers() {

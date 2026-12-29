@@ -1,11 +1,27 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import android.net.TestUri
+import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyAlbum
+import elovaire.music.droidbeauty.app.domain.model.Album
+import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ArtistProjectionTest {
+    @Test
+    fun releasesUseTheRightArtistAndPreserveDatePrecision() {
+        val album = Album(1L, "Album", "Artist", null, 1, 1000L, listOf(song(1, "Track")))
+        val other = album.copy(id = 2L, artist = "Another artist")
+        val offline = album.copy(id = 3L, title = "Local only")
+        val remote = ArtistDiscographyAlbum("ALBUM", "2005-04-03", "group")
+        val releases = artistReleases("Artist", listOf(other, album, offline), listOf(remote))
+        assertEquals(listOf(album, offline), releases.map { it.local })
+        assertEquals("April 3, 2005", artistReleaseDate(remote.firstReleaseDate!!, AppLanguage.English))
+        assertEquals("2005", artistReleaseDate("2005", AppLanguage.English))
+        assertEquals("April 2005", artistReleaseDate("2005-04", AppLanguage.English))
+    }
+
     @Test
     fun topArtistSongs_matchesStableFullSortForLargeArtist() {
         val songs = listOf(

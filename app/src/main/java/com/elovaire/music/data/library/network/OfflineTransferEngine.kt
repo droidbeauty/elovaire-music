@@ -254,6 +254,8 @@ internal class OfflineTransferEngine(
     ): Boolean {
         val context = coroutineContext
         var offset = start
+        val requiredInput = RequiredNetworkInput(input)
+        val buffer = files.newAppendBuffer()
         while (offset < total) {
             context.ensureActive()
             checkCurrent()
@@ -262,7 +264,7 @@ internal class OfflineTransferEngine(
             if (available < freeSpaceReserveBytes || length > available - freeSpaceReserveBytes) {
                 throw OfflineStorageReserveException()
             }
-            offset = files.append(stage, offset, offset + length, RequiredNetworkInput(input)) {
+            offset = files.append(stage, offset, offset + length, requiredInput, buffer) {
                 context.ensureActive()
                 checkCurrent()
             }

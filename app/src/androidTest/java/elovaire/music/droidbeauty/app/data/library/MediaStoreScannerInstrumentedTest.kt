@@ -133,6 +133,59 @@ class MediaStoreScannerInstrumentedTest {
         assertEquals(fast.mediaKind, enriched.mediaKind)
         assertEquals(fast.audioFormat, enriched.audioFormat)
         assertTrue(enriched.metadataResolved)
+
+        val untagged = enriched.copy(releaseYear = null, genre = "Unknown Genre", audioQuality = null)
+        assertFalse(cachedSongsNeedMetadata(listOf(untagged)))
+        assertTrue(cachedSongsNeedMetadata(listOf(untagged, fast)))
+        val document = untagged.copy(uri = Uri.parse("content://example.documents/document/42"))
+        assertTrue(cachedSongsNeedMetadata(listOf(document)))
+
+        scanner.invalidateMetadataCacheForSongIds(listOf(enriched.id))
+        val refreshed = runBlocking { scanner.scan(enrichMetadata = false) }.single { it.fileName == fixtureName }
+        assertTrue(cachedSongsNeedMetadata(listOf(refreshed)))
+    }
+
+    @Test
+    fun generationScanRetainsUnchangedRowsAndReconcilesDeletionsAndAdditions() = runBlocking {
+        val token = "elovaire-scan-${System.nanoTime()}"
+        val removed = insertWav("$token-removed.wav")
+        insertWav("$token-kept.wav")
+        val scanner = MediaStoreScanner(context).apply { setLibraryFolders(testLibraryFolders()) }
+        val base = scanner.scan()
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val floor = MediaStore.getGeneration(context, volume)
+        val kept = base.single { it.fileName == "$token-kept.wav" }
+        assertTrue(base.any { it.fileName == "$token-removed.wav" })
+        resolver.deleteTestOwnedRows(listOf(removed), "scanner")
+        insertedUris.remove(removed)
+        val remaining = scanner.scan(
+            baseMediaStoreSongs = base,
+            mediaStoreGenerationFloor = floor,
+            enrichMetadata = false,
+        )
+        assertEquals(kept, remaining.single { it.fileName.startsWith(token) })
+        insertWav("$token-added.wav")
+        val updated = scanner.scan(
+            baseMediaStoreSongs = remaining,
+            mediaStoreGenerationFloors = mapOf(volume to floor),
+            enrichMetadata = false,
+        )
+        assertEquals(kept, updated.single { it.fileName == kept.fileName })
+        assertTrue(updated.any { it.fileName == "$token-added.wav" })
+    }
+
+    @Test
+    fun generationScanReloadsRenamedMediaEvenWhenItsIdIsUnchanged() = runBlocking {
+        val token = "elovaire-scan-${System.nanoTime()}"
+        val uri = insertWav("$token.wav")
+        val scanner = MediaStoreScanner(context).apply { setLibraryFolders(testLibraryFolders()) }
+        val original = scanner.scan()
+        val id = original.single { it.fileName == "$token.wav" }.id
+        val floor = MediaStore.getGeneration(context, MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val rename = ContentValues().apply { put(MediaStore.Audio.Media.DISPLAY_NAME, "$token-renamed.wav") }
+        assertEquals(1, resolver.update(uri, rename, null, null))
+        val current = scanner.scan(baseMediaStoreSongs = original, mediaStoreGenerationFloor = floor)
+        assertEquals("$token-renamed.wav", current.single { it.id == id }.fileName)
     }
 
     @Test

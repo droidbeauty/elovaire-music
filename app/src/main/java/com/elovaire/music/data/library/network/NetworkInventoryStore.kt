@@ -197,7 +197,8 @@ internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
         ?.takeIf { it.locationFingerprint == serverInventoryScope(source) }?.generation ?: 0L
 
     suspend fun merge(source: NetworkLibrarySource, tracks: List<RemoteMusicTrack>) {
-        dao.upsertServerLibraryTracks(tracks.map { it.toEntity(source) })
+        val scope = serverInventoryScope(source)
+        dao.upsertServerLibraryTracks(tracks.map { it.toEntity(source.id, scope) })
     }
 
     suspend fun checkpoint(source: NetworkLibrarySource): ServerScanCheckpointEntity? = dao.serverScanCheckpoint(source.id)
@@ -214,7 +215,8 @@ internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
 
     suspend fun commitPage(source: NetworkLibrarySource, expected: ServerScanCheckpointEntity,
         next: ServerScanCheckpointEntity, ids: List<String>, tracks: List<RemoteMusicTrack>) {
-        dao.commitServerScanPage(expected, next, ids, tracks.map { it.toEntity(source) })
+        val scope = serverInventoryScope(source)
+        dao.commitServerScanPage(expected, next, ids, tracks.map { it.toEntity(source.id, scope) })
     }
 
     suspend fun finishCheckpoint(expected: ServerScanCheckpointEntity, nowMs: Long) = dao.finishServerScan(expected, nowMs)
@@ -242,8 +244,8 @@ internal class ServerLibraryInventory(private val dao: NetworkInventoryDao) {
     }
 }
 
-private fun RemoteMusicTrack.toEntity(source: NetworkLibrarySource) = ServerLibraryTrackEntity(
-    source.id, id, serverInventoryScope(source), albumId, title, artist, album, durationMs, trackNumber, artworkId,
+private fun RemoteMusicTrack.toEntity(sourceId: String, scope: String) = ServerLibraryTrackEntity(
+    sourceId, id, scope, albumId, title, artist, album, durationMs, trackNumber, artworkId,
     releaseYear, genre, discNumber, audioFormat, albumArtist,
 )
 

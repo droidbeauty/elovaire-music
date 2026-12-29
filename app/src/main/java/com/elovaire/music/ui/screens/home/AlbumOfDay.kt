@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.awaitCancellation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -59,14 +61,19 @@ internal fun rememberAlbumOfDay(albums: List<Album>, isLibraryAuthoritative: Boo
     val lifecycleOwner = LocalLifecycleOwner.current
     var date by remember { mutableStateOf(LocalDate.now()) }
     var selectedId by remember { mutableStateOf<Long?>(null) }
-    DisposableEffect(context, lifecycleOwner) {
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) date = LocalDate.now()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(context) {
+        withFrameNanos { }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 date = LocalDate.now()
             }
-        }
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) date = LocalDate.now()
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -74,9 +81,10 @@ internal fun rememberAlbumOfDay(albums: List<Album>, isLibraryAuthoritative: Boo
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+        try {
+            date = LocalDate.now()
+            awaitCancellation()
+        } finally {
             context.unregisterReceiver(receiver)
         }
     }
@@ -163,7 +171,6 @@ internal fun AlbumOfDayModule(
                     )
                 }
                 HomePlaybackActions(
-                    accent = MaterialTheme.colorScheme.primary,
                     playLabel = copy.playAlbum,
                     onPlay = onPlay,
                     shuffleLabel = copy.shuffleAlbum,

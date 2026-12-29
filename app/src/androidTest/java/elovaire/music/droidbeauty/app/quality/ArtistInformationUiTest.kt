@@ -17,6 +17,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.data.artist.AlbumDetails
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyAlbum
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyReader
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyResult
@@ -148,10 +149,16 @@ class ArtistInformationUiTest {
     @Test
     fun biographyAndExpandableDiscographyAreVisible() {
         val visible = mutableStateOf(true)
+        var requests = 0
         val reader = object : ArtistDiscographyReader {
+            override suspend fun albumDetails(releaseGroupId: String): AlbumDetails {
+                requests++
+                return AlbumDetails(12, listOf("Folk"), "A debut recorded live", null)
+            }
+
             override suspend fun discography(artistName: String): ArtistDiscographyResult =
                 ArtistDiscographyResult.Found(
-                    albums = listOf(ArtistDiscographyAlbum("Example album", "2020")),
+                    albums = listOf(ArtistDiscographyAlbum("Example album", "2020", "release")),
                     description = "An example artist biography with a clear description",
                     genres = listOf("Rock"),
                     descriptionSourceUrl = "https://en.wikipedia.org/wiki/Example",
@@ -176,10 +183,19 @@ class ArtistInformationUiTest {
         rule.onNodeWithText("An example artist biography with a clear description").assertIsDisplayed()
         rule.onNodeWithText("Rock").assertIsDisplayed()
         rule.onNodeWithText("Wikipedia · MusicBrainz").assertIsDisplayed()
+        rule.onNodeWithText("About the artist").assertIsDisplayed()
         capture("artist-info-test.png")
         rule.onNodeWithText("Discography").performClick()
         rule.onNodeWithText("Example album").assertIsDisplayed()
         rule.onNodeWithText("2020").assertIsDisplayed()
+        rule.runOnIdle { assertEquals(0, requests) }
+        rule.onNodeWithText("Example album").performClick()
+        rule.onNodeWithText("A debut recorded live").assertExists()
+        rule.onNodeWithText("Example album").performClick()
+        rule.onNodeWithText("A debut recorded live").assertDoesNotExist()
+        rule.onNodeWithText("Example album").performClick()
+        rule.onNodeWithText("A debut recorded live").assertExists()
+        rule.runOnIdle { assertEquals(1, requests) }
         rule.mainClock.autoAdvance = false
         rule.runOnIdle { visible.value = false }
         rule.mainClock.advanceTimeBy(80)

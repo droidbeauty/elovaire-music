@@ -137,7 +137,7 @@ internal object MediaStoreAudioQuery {
         return try {
             resolver.queryCancellable(
                 collectionUri,
-                deltaProjection,
+                projection,
                 "${scopedSelection.selection} AND ($DELTA_SELECTION)",
                 scopedSelection.arguments.withAdditional(generation.toString(), generation.toString()),
                 orderBy,
@@ -171,7 +171,7 @@ internal object MediaStoreAudioQuery {
         return try {
             resolver.queryCancellable(
                 collectionUri,
-                deltaProjection,
+                projection,
                 "${scopedSelection.selection} AND ($clauses)",
                 scopedSelection.arguments.withAdditional(*args),
                 orderBy,
@@ -211,9 +211,6 @@ internal object MediaStoreAudioQuery {
     private val identityProjection: Array<String> = arrayOf(
         MediaStore.Audio.Media._ID,
         MediaStore.MediaColumns.VOLUME_NAME,
-    )
-
-    private val deltaProjection: Array<String> = projection + arrayOf(
         MediaStore.MediaColumns.GENERATION_ADDED,
         MediaStore.MediaColumns.GENERATION_MODIFIED,
     )

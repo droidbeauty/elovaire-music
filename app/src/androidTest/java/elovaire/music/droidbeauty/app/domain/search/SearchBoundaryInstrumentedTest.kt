@@ -25,6 +25,22 @@ class SearchBoundaryInstrumentedTest {
     }
 
     @Test
+    fun previewsPreserveLateMatchesAndReturnEmptyCategoriesForMisses() {
+        val songs = listOf(track, track.copy(id = 2L, title = "Northern Signal"))
+        val index = buildSearchIndex(songs, emptyList())
+        fun preview(raw: String) = buildSearchResults(
+            query = NormalizedSearchQuery.from(raw),
+            sortMode = SearchSortMode.Title,
+            index = index,
+            includeAllSongs = false,
+        )
+
+        assertEquals(SearchResults(), preview("zzzzzz"))
+        assertEquals(SearchResults(matchingSongs = listOf(songs.last()), totalSongMatchCount = 1), preview("signal"))
+        assertEquals(listOf("Clean Bandit"), preview("bandit").matchingArtists.map { it.name })
+    }
+
+    @Test
     fun clearingIndexedQueryRestoresOriginalOrderAndDuplicates() {
         val songs = listOf(track, track.copy(id = 2L, title = "A"), track)
         val index = buildPickerSongSearchIndex(songs)

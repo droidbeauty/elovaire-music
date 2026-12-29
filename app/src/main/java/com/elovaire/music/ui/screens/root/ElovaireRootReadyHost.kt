@@ -119,6 +119,7 @@ internal fun ElovaireRootReadyHost(
                 playlistActions = actionRuntime.playlistActions,
                 updateController = composition.updateController,
                 artistInfoReader = composition.artistImageRepository,
+                libraryAlbums = libraryState.albums,
             )
         },
         playerLayerHost = {

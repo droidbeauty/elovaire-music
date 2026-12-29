@@ -19,8 +19,9 @@ internal object ServerArtworkUri {
     private const val EMBEDDED_SCHEME = "elovaire-network-art"
 
     fun create(source: NetworkLibrarySource, sourceGeneration: Long, credentialGeneration: Long,
-        artworkId: String, inventoryGeneration: Long): Uri = Uri.Builder().scheme(SCHEME).authority(source.id)
-        .appendQueryParameter("scope", serverInventoryScope(source))
+        artworkId: String, inventoryGeneration: Long, sourceScope: String = serverInventoryScope(source)): Uri =
+        Uri.Builder().scheme(SCHEME).authority(source.id)
+        .appendQueryParameter("scope", sourceScope)
         .appendQueryParameter("sourceGeneration", sourceGeneration.toString())
         .appendQueryParameter("credentialGeneration", credentialGeneration.toString())
         .appendQueryParameter("artwork", artworkId)

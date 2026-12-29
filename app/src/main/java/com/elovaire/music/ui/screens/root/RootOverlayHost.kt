@@ -45,6 +45,7 @@ internal fun BoxScope.RootOverlayHost(
     updateState: AppUpdateUiState,
     artistInfoArtist: String?,
     artistInfoReader: ArtistDiscographyReader,
+    libraryAlbums: List<elovaire.music.droidbeauty.app.domain.model.Album> = emptyList(),
     onDismissArtistInfo: () -> Unit,
 ) {
     val motion = rememberMotionSpecs()
@@ -103,6 +104,7 @@ internal fun BoxScope.RootOverlayHost(
     ArtistDiscographyPopup(
         artistName = artistInfoArtist,
         reader = artistInfoReader,
+        libraryAlbums = libraryAlbums,
         visible = artistInfoArtist != null,
         onDismiss = onDismissArtistInfo,
         modifier = Modifier

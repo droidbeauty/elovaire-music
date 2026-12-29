@@ -19,8 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -257,26 +259,26 @@ fun rememberArtworkBitmap(
     }
     val serverArtwork = remember(uri) { uri?.let(ServerArtworkUri::isServerArtwork) == true }
     if (requestKey == null) return rememberUpdatedState(null)
-    // produceState keys restart the producer but retain its last value. Replace the state too,
-    // so even the first committed frame belongs to this request.
     return key(requestKey, resourceTracker, invalidationRevision) {
         val exact = remember { if (serverArtwork) null else ArtworkBitmapCache[requestKey.cacheKey]?.asImageBitmap() }
         if (exact != null) {
             rememberUpdatedState(exact)
         } else {
-            val fallback = remember {
-                if (serverArtwork) null else {
+            val image = remember {
+                val preview = if (serverArtwork) null else {
                     ArtworkBitmapCache.bestForUri(requestKey.uri, requestKey.targetPx, requestKey.purpose)?.asImageBitmap()
                 }
+                mutableStateOf(preview)
             }
-            produceState(fallback) {
+            LaunchedEffect(image) {
                 val loaded = withContext(Dispatchers.IO) {
                     loadArtworkBitmapAwaitingAdmission(context, requestKey, resourceTracker)?.also { bitmap ->
                         bitmap.prepareToDraw()
                     }?.asImageBitmap()
                 }
-                if (loaded != null) value = loaded
+                if (loaded != null) image.value = loaded
             }
+            image
         }
     }
 }

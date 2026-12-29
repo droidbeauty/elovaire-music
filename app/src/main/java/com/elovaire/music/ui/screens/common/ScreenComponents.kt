@@ -195,7 +195,7 @@ internal fun MediaEmptyState(
     ) {
         Icon(
             painterResource(icon), null,
-            Modifier.padding(bottom = 12.dp).size(30.dp),
+            Modifier.padding(bottom = 12.dp).size(20.dp),
             tint = colors.onSurfaceVariant,
         )
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,

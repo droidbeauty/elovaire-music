@@ -2,8 +2,11 @@ package elovaire.music.droidbeauty.app.data.library.db
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -14,6 +17,67 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OfflineDownloadDaoInstrumentedTest {
+    @Test
+    fun duplicateOccurrencesDoNotMultiplyCollectionSql(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val statements = AtomicInteger()
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java)
+            .setQueryCallback(RoomDatabase.QueryCallback { sql, _ ->
+                if (sql.contains("offline_") && (sql.startsWith("INSERT") || sql.startsWith("SELECT") ||
+                        sql.startsWith("UPDATE"))) statements.incrementAndGet()
+            }, Executor { it.run() }).build()
+        try {
+            val dao = database.offlineDownloadDao()
+            dao.media("warmup")
+            val counts = listOf(16, 160, 1_600).map { size ->
+                val items = List(size) { index ->
+                    val id = index % 16
+                    val key = "item-$size-$id"
+                    OfflineCollectionQueueItem(
+                        OfflineMediaEntity(key, "source", "scope", "$key.flac", id.toLong()),
+                        "request-$index",
+                    )
+                }
+                statements.set(0)
+                val start = System.nanoTime()
+                dao.enqueueCollection(items, "playlist", size.toString())
+                val elapsed = System.nanoTime() - start
+                val count = statements.get()
+                android.util.Log.i("OfflineQueryWork", "occurrences=$size distinct=16 sql=$count ns=$elapsed")
+                assertEquals("request-0", dao.download(items.first().media.itemKey)?.requestId)
+                assertEquals(16, dao.observeCollection("playlist", size.toString()).first().pinned)
+                count
+            }
+            assertTrue(counts.first() > 0)
+            assertEquals(List(counts.size) { counts.first() }, counts)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun invalidDuplicateRollsBackTheEntireCollection(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        try {
+            val dao = database.offlineDownloadDao()
+            val first = OfflineMediaEntity("first", "source", "scope", "first.flac", 1)
+            val second = OfflineMediaEntity("second", "source", "scope", "second.flac", 2)
+            val items = listOf(OfflineCollectionQueueItem(first, "a"), OfflineCollectionQueueItem(second, "b"))
+            suspend fun reject(duplicate: OfflineCollectionQueueItem): Throwable? {
+                val failure = runCatching { dao.enqueueCollection(items + duplicate, "playlist", "42") }.exceptionOrNull()
+                assertEquals(null, dao.media(first.itemKey))
+                assertEquals(null, dao.media(second.itemKey))
+                assertEquals(0, dao.observeCollection("playlist", "42").first().pinned)
+                return failure
+            }
+            assertTrue(reject(OfflineCollectionQueueItem(second.copy(songId = 3), "c")) is IllegalStateException)
+            assertTrue(reject(OfflineCollectionQueueItem(second, " ")) is IllegalArgumentException)
+        } finally {
+            database.close()
+        }
+    }
+
     @Test
     fun explicitRetrySurvivesEitherOrderingOfSnapshotInvalidation() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

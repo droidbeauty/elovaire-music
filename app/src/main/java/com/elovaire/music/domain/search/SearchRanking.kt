@@ -49,7 +49,7 @@ internal fun buildSearchResults(
             cancellationCheck = cancellationCheck,
         )
         cancellationCheck()
-        TopMatchingSongs(matches.map { it.value.song }, matches.size)
+        TopMatchingSongs(matches.mapRanked { it.song }, matches.size)
     } else {
         topMatchingSongs(
             songs = index.songs,
@@ -74,7 +74,7 @@ internal fun buildSearchResults(
             )
         },
         cancellationCheck = cancellationCheck,
-    ).map { it.value.album }
+    ).mapRanked { it.album }
 
     cancellationCheck()
     val matchingArtists = topRankedMatches(
@@ -91,11 +91,11 @@ internal fun buildSearchResults(
         },
         cancellationCheck = cancellationCheck,
     )
-        .map { rankedArtist ->
+        .mapRanked { artist ->
             SearchArtistResult(
-                name = rankedArtist.value.displayName,
-                songCount = rankedArtist.value.songCount,
-                artUri = rankedArtist.value.artUri,
+                name = artist.displayName,
+                songCount = artist.songCount,
+                artUri = artist.artUri,
             )
         }
 
@@ -114,7 +114,7 @@ internal fun buildSearchResults(
         },
         cancellationCheck = cancellationCheck,
     )
-        .map { it.value.audiobook }
+        .mapRanked { it.audiobook }
 
     return SearchResults(
         allMatchingSongs = if (includeAllSongs) sortedSongs else emptyList(),
@@ -131,6 +131,9 @@ private data class TopMatchingSongs(
     val matchCount: Int,
 )
 
+private inline fun <T, R> List<RankedResult<T>>.mapRanked(transform: (T) -> R): List<R> =
+    if (isEmpty()) emptyList() else map { transform(it.value) }
+
 private inline fun <T> topRankedMatches(
     items: List<T>,
     limit: Int,
@@ -141,15 +144,17 @@ private inline fun <T> topRankedMatches(
     if (limit <= 0 || items.isEmpty()) return emptyList()
     // A stable sort already preserves source order for ties when every item fits.
     if (items.size <= limit) {
-        val matches = ArrayList<RankedResult<T>>(minOf(items.size, SONG_PREVIEW_LIMIT))
+        var matches: ArrayList<RankedResult<T>>? = null
         for (index in items.indices) {
             if (index and SEARCH_CANCELLATION_CHECK_MASK == 0) cancellationCheck()
             val item = items[index]
-            score(item)?.let { matches.add(RankedResult(item, it, sourceIndex = index)) }
+            val matchScore = score(item) ?: continue
+            if (matches == null) matches = ArrayList(minOf(items.size, SONG_PREVIEW_LIMIT))
+            matches.add(RankedResult(item, matchScore, sourceIndex = index))
         }
         cancellationCheck()
-        matches.sortWith(rankedComparator)
-        return matches
+        matches?.sortWith(rankedComparator)
+        return matches.orEmpty()
     }
     val stableBestFirst = rankedComparator.thenComparator { left, right ->
         left.sourceIndex.compareTo(right.sourceIndex)
@@ -207,7 +212,7 @@ private fun topMatchingSongs(
     }
     cancellationCheck()
     return TopMatchingSongs(
-        songs = heap.sortedWith(bestFirst).map { it.value.song },
+        songs = heap.sortedWith(bestFirst).mapRanked { it.song },
         matchCount = matchCount,
     )
 }

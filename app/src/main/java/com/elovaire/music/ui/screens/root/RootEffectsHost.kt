@@ -77,7 +77,7 @@ internal fun RootEffectsHost(
                     if (ui.canFindMusic()) {
                         if (ui.routeObservation.route != SEARCH_ROUTE) ui.navigateShortcut(SEARCH_ROUTE)
                         if (ui.navigationState.navController.currentDestination?.route == SEARCH_ROUTE) {
-                            currentComposition.searchViewModel.onShowAllSongResultsChange(false)
+                            currentComposition.searchViewModel.value.onShowAllSongResultsChange(false)
                             ui.navigationState.focusSearchField = true
                         }
                     }

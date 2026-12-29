@@ -47,7 +47,7 @@ internal object EnglishTranslations {
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Unlike song"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("List", "Compact list", "Grid", "Dense grid")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edit tags", "Album not found", "Album tags", "Album title", "Album artist", "Release year", "Genre", "Change album cover", "Songs", "Track", "Song title", "Song artist", "Track number", "Disc number")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artist information", "Discography", "Loading discography…", "Discography is unavailable", "Release date")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artist information", "Discography", "Loading discography…", "Discography is unavailable", "Release date", "About the artist")
     const val artistInfo_closeArtistInfoLabel_1 = "Close artist information"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Edit audiobook tags", "Audiobook not found", "Book information", "Book title", "Author", "Description", "Release year", "Genre", "Change cover", "Parts", "Part title", "Part artist", "Part number", "Disc number", "Save")
     val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiobooks", "Continue listening", "All audiobooks", "Author", "Resume", "Play", "Play again", "Start over", "Chapters", "Completed", "Not started", "Listening", "Speed", "Parts", "Rewind 15 seconds", "Forward 15 seconds", "Edit audiobook tags")

@@ -18,6 +18,7 @@ import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.Reader
+import java.io.Writer
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Locale
@@ -269,7 +270,7 @@ internal class LibrarySnapshotStore(
         )
         val output = atomicFile.startWrite()
         try {
-            val writer = JsonWriter(output.bufferedWriter(StandardCharsets.UTF_8))
+            val writer = JsonWriter(SnapshotWriter(output.writer(StandardCharsets.UTF_8)))
             writer.beginObject()
             writer.name("version").value(SNAPSHOT_VERSION.toLong())
             writer.name("songCount").value(signature.songCount.toLong())
@@ -453,6 +454,41 @@ private fun ByteArray.toHexString(): String {
 
 private val VALUE_SEPARATOR = byteArrayOf(FIELD_SEPARATOR.code.toByte())
 private val NULL_VALUE = byteArrayOf(NULL_MARKER.code.toByte())
+
+// JsonWriter emits strings one character at a time. This buffer belongs to one save
+// under snapshotLock, so only complete chunks need to enter the synchronized encoder.
+private class SnapshotWriter(private val encoder: Writer) : Writer() {
+    private val buffer = CharArray(DEFAULT_BUFFER_SIZE)
+    private var size = 0
+
+    override fun write(c: Int) {
+        if (size == buffer.size) drain()
+        buffer[size++] = c.toChar()
+    }
+
+    override fun write(str: String, off: Int, len: Int) {
+        for (index in off until off + len) write(str[index].code)
+    }
+
+    override fun write(chars: CharArray, off: Int, len: Int) {
+        for (index in off until off + len) write(chars[index].code)
+    }
+
+    private fun drain() {
+        encoder.write(buffer, 0, size)
+        size = 0
+    }
+
+    override fun flush() {
+        drain()
+        encoder.flush()
+    }
+
+    override fun close() {
+        drain()
+        encoder.close()
+    }
+}
 
 private fun JsonWriter.writeSnapshotSong(song: Song) {
     // Omit values that decodeSnapshotSong already supplies for absent fields.

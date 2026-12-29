@@ -32,8 +32,9 @@ internal class ServerLibraryScanner(
                 NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
             } else {
                 val generation = inventory.serverLibrary.generation(source)
+                val identityScope = serverSongIdentityScope(source)
                 NetworkLibrarySourceScanResult(inventory.serverLibrary.load(source).map {
-                    it.toServerSong(source, sourceGeneration, credentialGeneration, generation)
+                    it.toServerSong(source, identityScope, sourceGeneration, credentialGeneration, generation)
                 },
                     complete && isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration))
             }
@@ -253,9 +254,8 @@ private fun idHash(ids: List<String>): String {
     return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
-private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource, sourceGeneration: Long,
+private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource, identityScope: String, sourceGeneration: Long,
     credentialGeneration: Long, inventoryGeneration: Long): Song {
-    val identityScope = serverSongIdentityScope(source)
     val albumIdentity = albumItemId ?: networkFingerprint(listOf(artist, album).joinToString("") { "${it.length}:$it" })
     return Song(
         id = NetworkSourceIdentity.songId(identityScope, "", "server-track:$itemId"),
@@ -274,7 +274,9 @@ private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource, 
         discNumber = discNumber ?: 1,
         dateAddedSeconds = 0L,
         uri = NetworkResourceUri.createItem(source.id, itemId),
-        artUri = artworkId?.let { ServerArtworkUri.create(source, sourceGeneration, credentialGeneration, it, inventoryGeneration) },
+        artUri = artworkId?.let {
+            ServerArtworkUri.create(source, sourceGeneration, credentialGeneration, it, inventoryGeneration, sourceScope)
+        },
         metadataResolved = true,
         albumArtist = albumArtist,
     )

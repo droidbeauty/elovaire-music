@@ -91,10 +91,13 @@ class BackdropBlurRenderingTest {
             ))
         }
         val sharp = energy()
+        captureParity(composeRule, "sharp")
         composeRule.runOnIdle { covered.value = true }
         assertTrue(energy() < sharp * 0.72)
+        captureParity(composeRule, "covered")
         composeRule.runOnIdle { covered.value = false }
         assertEquals(sharp, energy(), 0.01)
+        captureParity(composeRule, "uncovered")
     }
 
     @Test

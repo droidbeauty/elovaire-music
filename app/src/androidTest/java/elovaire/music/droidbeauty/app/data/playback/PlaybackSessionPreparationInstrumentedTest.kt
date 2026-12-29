@@ -1,6 +1,9 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
+import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -27,6 +30,45 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PlaybackSessionPreparationInstrumentedTest {
+    @Test
+    @UnstableApi
+    fun notificationActionsAreOnlyPreparedForAnAttachedSession() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        var notificationLookups = 0
+        val context = object : ContextWrapper(target) {
+            override fun getApplicationContext(): Context = this
+
+            override fun getSystemService(name: String): Any? {
+                if (name == Context.NOTIFICATION_SERVICE) notificationLookups++
+                return super.getSystemService(name)
+            }
+        }
+        withContext(Dispatchers.Main) {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            val manager = PlaybackManager(target, scope)
+            val language = MutableStateFlow(AppLanguage.English)
+            val controller = PlaybackNotificationController(context, manager, scope, language)
+            try {
+                controller.setNotificationsEnabled(true)
+                language.value = AppLanguage.Polish
+                controller.setNotificationsEnabled(false)
+                assertEquals(0, notificationLookups)
+
+                manager.restoreSession(listOf(song(1L)), 0, session(1L))
+                controller.setNotificationsEnabled(true)
+                assertTrue(notificationLookups > 0)
+                val attachedLookups = notificationLookups
+                controller.setNotificationsEnabled(false)
+                controller.setNotificationsEnabled(true)
+                assertEquals(attachedLookups, notificationLookups)
+            } finally {
+                controller.setNotificationsEnabled(false)
+                manager.release()
+                scope.cancel()
+            }
+        }
+    }
+
     @Test
     fun restoredQueuesReconcileAgainstLaterAuthoritativeLibraryUpdates() = runBlocking {
         for (fromLibrary in listOf(false, true)) {

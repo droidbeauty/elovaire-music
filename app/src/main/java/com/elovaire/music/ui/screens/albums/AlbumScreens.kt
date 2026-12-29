@@ -920,13 +920,25 @@ internal fun AddSongsToPlaylistOverlay(
             )
         }
     }
-    val filteredAlbums = remember(albums, normalizedQuery) {
-        if (albums.isEmpty() || normalizedQuery.value.isBlank()) albums
-        else searchIndexedAlbumsForPicker(albumSearchIndex.value, normalizedQuery)
+    val selectedAlbum = remember(selectedAlbumId, albums) {
+        selectedAlbumId?.let { id -> albums.firstOrNull { it.id == id } }
     }
-    val filteredArtists = remember(artists, normalizedQuery) {
-        if (artists.isEmpty() || normalizedQuery.value.isBlank()) artists
-        else searchIndexedArtistsForPicker(artistSearchIndex.value, normalizedQuery) { it.first.name }
+    val selectedArtistSongs = remember(selectedArtistName, artists) {
+        selectedArtistName?.let { name -> artists.firstOrNull { it.first.name == name }?.second }.orEmpty()
+    }
+    val filteredAlbums = remember(albums, normalizedQuery, selectedAlbum != null) {
+        when {
+            selectedAlbum != null -> emptyList()
+            albums.isEmpty() || normalizedQuery.value.isBlank() -> albums
+            else -> searchIndexedAlbumsForPicker(albumSearchIndex.value, normalizedQuery)
+        }
+    }
+    val filteredArtists = remember(artists, normalizedQuery, selectedArtistName != null) {
+        when {
+            selectedArtistName != null -> emptyList()
+            artists.isEmpty() || normalizedQuery.value.isBlank() -> artists
+            else -> searchIndexedArtistsForPicker(artistSearchIndex.value, normalizedQuery) { it.first.name }
+        }
     }
     val filteredSongs = remember(candidateSongs, normalizedQuery, selectedTab) {
         when {
@@ -934,12 +946,6 @@ internal fun AddSongsToPlaylistOverlay(
             normalizedQuery.value.isBlank() -> candidateSongs
             else -> searchIndexedSongsForPicker(songSearchIndex.value, normalizedQuery)
         }
-    }
-    val selectedAlbum = remember(selectedAlbumId, albums) {
-        albums.firstOrNull { it.id == selectedAlbumId }
-    }
-    val selectedArtistSongs = remember(selectedArtistName, artists) {
-        artists.firstOrNull { it.first.name == selectedArtistName }?.second.orEmpty()
     }
     val filteredAlbumSongs = remember(selectedAlbum, normalizedQuery) {
         searchSongsForPicker(

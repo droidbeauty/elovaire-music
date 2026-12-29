@@ -48,6 +48,22 @@ class FocusedInteractionBenchmark : BenchmarkFixtureOwner() {
         }
     }
 
+    @Test
+    fun homeScrollAndRest() {
+        assumeMacrobenchmarksEnabled()
+        benchmarkRule.measureRepeated(
+            packageName = TARGET_PACKAGE,
+            metrics = metrics(),
+            compilationMode = CompilationMode.None(),
+            startupMode = StartupMode.WARM,
+            iterations = benchmarkIterations(defaultValue = 3),
+            setupBlock = { prepareApp() },
+        ) {
+            homeJourney()
+            device.waitForIdle()
+        }
+    }
+
     private fun androidx.benchmark.macro.MacrobenchmarkScope.prepareApp() {
         grantMediaPermission()
         pressHome()

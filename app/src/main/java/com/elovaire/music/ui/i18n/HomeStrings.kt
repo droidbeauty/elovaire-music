@@ -376,6 +376,53 @@ internal data class HomeUiCopy(
     val noFavoriteAlbumsMessage: String,
 )
 
+internal data class LastPlayedTitles(val album: String, val playlist: String, val audiobook: String)
+
+internal fun lastPlayedTitles(language: AppLanguage): LastPlayedTitles = lastPlayedByLanguage.getValue(language)
+
+private val lastPlayedByLanguage = mapOf(
+    AppLanguage.Albanian to LastPlayedTitles("Albumi i fundit", "Lista e fundit", "Audiolibri i fundit"),
+    AppLanguage.Bosnian to LastPlayedTitles("Posljednji album", "Posljednja plejlista", "Posljednja audioknjiga"),
+    AppLanguage.Bulgarian to LastPlayedTitles("Последно слушан албум", "Последно слушан плейлист", "Последно слушана аудиокнига"),
+    AppLanguage.Catalan to LastPlayedTitles("Últim àlbum escoltat", "Última llista escoltada", "Últim audiollibre escoltat"),
+    AppLanguage.Finnish to LastPlayedTitles("Viimeksi kuunneltu albumi", "Viimeksi kuunneltu soittolista", "Viimeksi kuunneltu äänikirja"),
+    AppLanguage.Romanian to LastPlayedTitles("Ultimul album ascultat", "Ultima listă ascultată", "Ultima carte audio ascultată"),
+    AppLanguage.Slovenian to LastPlayedTitles("Nazadnje predvajani album", "Nazadnje predvajani seznam", "Nazadnje predvajana zvočna knjiga"),
+    AppLanguage.Indonesian to LastPlayedTitles("Album terakhir diputar", "Playlist terakhir diputar", "Buku audio terakhir diputar"),
+    AppLanguage.Punjabi to LastPlayedTitles("ਪਿਛਲੀ ਸੁਣੀ ਐਲਬਮ", "ਪਿਛਲੀ ਸੁਣੀ ਪਲੇਲਿਸਟ", "ਪਿਛਲੀ ਸੁਣੀ ਆਡੀਓਬੁੱਕ"),
+    AppLanguage.English to LastPlayedTitles("Last played album", "Last played playlist", "Last played audiobook"),
+    AppLanguage.ChineseSimplified to LastPlayedTitles("上次播放的专辑", "上次播放的歌单", "上次播放的有声书"),
+    AppLanguage.Croatian to LastPlayedTitles("Zadnji slušani album", "Zadnja slušana playlista", "Zadnja slušana audioknjiga"),
+    AppLanguage.Czech to LastPlayedTitles("Naposledy přehrané album", "Naposledy přehrávaný playlist", "Naposledy přehrávaná audiokniha"),
+    AppLanguage.Danish to LastPlayedTitles("Sidst afspillede album", "Sidst afspillede playliste", "Sidst afspillede lydbog"),
+    AppLanguage.Dutch to LastPlayedTitles("Laatst afgespeeld album", "Laatst afgespeelde afspeellijst", "Laatst afgespeeld luisterboek"),
+    AppLanguage.Bengali to LastPlayedTitles("সর্বশেষ শোনা অ্যালবাম", "সর্বশেষ শোনা প্লেলিস্ট", "সর্বশেষ শোনা অডিওবুক"),
+    AppLanguage.Estonian to LastPlayedTitles("Viimati kuulatud album", "Viimati kuulatud esitusloend", "Viimati kuulatud heliraamat"),
+    AppLanguage.French to LastPlayedTitles("Dernier album écouté", "Dernière playlist écoutée", "Dernier livre audio écouté"),
+    AppLanguage.German to LastPlayedTitles("Zuletzt gehörtes Album", "Zuletzt gehörte Playlist", "Zuletzt gehörtes Hörbuch"),
+    AppLanguage.Greek to LastPlayedTitles("Τελευταίο άλμπουμ που ακούσατε", "Τελευταία λίστα που ακούσατε", "Τελευταίο ηχητικό βιβλίο που ακούσατε"),
+    AppLanguage.Hindi to LastPlayedTitles("पिछला सुना एल्बम", "पिछली सुनी प्लेलिस्ट", "पिछली सुनी ऑडियोबुक"),
+    AppLanguage.Hungarian to LastPlayedTitles("Legutóbb hallgatott album", "Legutóbb hallgatott lejátszási lista", "Legutóbb hallgatott hangoskönyv"),
+    AppLanguage.Italian to LastPlayedTitles("Ultimo album ascoltato", "Ultima playlist ascoltata", "Ultimo audiolibro ascoltato"),
+    AppLanguage.Japanese to LastPlayedTitles("最後に再生したアルバム", "最後に再生したプレイリスト", "最後に再生したオーディオブック"),
+    AppLanguage.Korean to LastPlayedTitles("마지막으로 재생한 앨범", "마지막으로 재생한 재생목록", "마지막으로 재생한 오디오북"),
+    AppLanguage.Latvian to LastPlayedTitles("Pēdējais klausītais albums", "Pēdējais klausītais atskaņošanas saraksts", "Pēdējā klausītā audiogrāmata"),
+    AppLanguage.Lithuanian to LastPlayedTitles("Paskutinis klausytas albumas", "Paskutinis klausytas grojaraštis", "Paskutinė klausyta garsinė knyga"),
+    AppLanguage.Malay to LastPlayedTitles("Album terakhir dimainkan", "Senarai main terakhir dimainkan", "Buku audio terakhir dimainkan"),
+    AppLanguage.Macedonian to LastPlayedTitles("Последен слушан албум", "Последна слушана плејлиста", "Последна слушана аудиокнига"),
+    AppLanguage.Norwegian to LastPlayedTitles("Sist spilte album", "Sist spilte spilleliste", "Sist spilte lydbok"),
+    AppLanguage.Polish to LastPlayedTitles("Ostatnio odtwarzany album", "Ostatnio odtwarzana playlista", "Ostatnio odtwarzany audiobook"),
+    AppLanguage.Portuguese to LastPlayedTitles("Último álbum reproduzido", "Última playlist reproduzida", "Último audiolivro reproduzido"),
+    AppLanguage.Russian to LastPlayedTitles("Последний прослушанный альбом", "Последний прослушанный плейлист", "Последняя прослушанная аудиокнига"),
+    AppLanguage.Slovak to LastPlayedTitles("Naposledy prehrávaný album", "Naposledy prehrávaný zoznam", "Naposledy prehrávaná audiokniha"),
+    AppLanguage.Serbian to LastPlayedTitles("Последњи слушани албум", "Последња слушана плејлиста", "Последња слушана аудио-књига"),
+    AppLanguage.Spanish to LastPlayedTitles("Último álbum escuchado", "Última lista escuchada", "Último audiolibro escuchado"),
+    AppLanguage.Swedish to LastPlayedTitles("Senast spelade album", "Senast spelade spellista", "Senast spelade ljudbok"),
+    AppLanguage.Thai to LastPlayedTitles("อัลบั้มที่เล่นล่าสุด", "เพลย์ลิสต์ที่เล่นล่าสุด", "หนังสือเสียงที่เล่นล่าสุด"),
+    AppLanguage.Ukrainian to LastPlayedTitles("Останній прослуханий альбом", "Останній прослуханий плейліст", "Остання прослухана аудіокнига"),
+    AppLanguage.Urdu to LastPlayedTitles("آخری بار سنا گیا البم", "آخری بار سنی گئی پلے لسٹ", "آخری بار سنی گئی آڈیو بک"),
+)
+
 internal fun albumOfDayTitle(language: AppLanguage): String = when (language) {
     AppLanguage.Bulgarian -> BulgarianTranslations.home_albumOfDayTitle_1
     AppLanguage.Catalan -> CatalanTranslations.home_albumOfDayTitle_1

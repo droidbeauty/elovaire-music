@@ -28,6 +28,14 @@ import org.json.JSONObject
 internal data class ArtistDiscographyAlbum(
     val title: String,
     val firstReleaseDate: String?,
+    val releaseGroupId: String? = null,
+)
+
+internal data class AlbumDetails(
+    val songCount: Int?,
+    val genres: List<String>,
+    val description: String?,
+    val sourceUrl: String?,
 )
 
 internal data class MusicBrainzReleaseGroup(
@@ -35,6 +43,7 @@ internal data class MusicBrainzReleaseGroup(
     val primaryType: String?,
     val firstReleaseDate: String?,
     val artistNames: List<String>,
+    val releaseGroupId: String? = null,
 )
 
 internal sealed interface ArtistDiscographyResult {
@@ -49,6 +58,7 @@ internal sealed interface ArtistDiscographyResult {
 }
 
 internal interface ArtistDiscographyReader {
+    suspend fun albumDetails(releaseGroupId: String): AlbumDetails? = null
     suspend fun discography(artistName: String): ArtistDiscographyResult
 }
 
@@ -62,6 +72,7 @@ internal class CachedArtistDiscographyReader(
     private data class CacheEntry(
         val result: ArtistDiscographyResult,
         val expiresAtMs: Long,
+        val needsReleaseIds: Boolean = false,
     )
 
     private val cacheDirectory by lazy { context?.cacheDir?.resolve(CACHE_DIRECTORY) }
@@ -80,10 +91,22 @@ internal class CachedArtistDiscographyReader(
         if (safeArtistName.isBlank()) return ArtistDiscographyResult.NotFound
         if (safeArtistName.length > MAX_ARTIST_NAME_LENGTH) return ArtistDiscographyResult.Unavailable
         val normalizedArtist = normalizeArtistName(safeArtistName)
-        cachedResult(normalizedArtist)?.let { return it }
+        cachedResult(normalizedArtist)?.takeUnless { it.needsReleaseIds }?.let { return it.result }
 
         return requestMutex.withLock {
-            cachedResult(normalizedArtist)?.let { return@withLock it }
+            val cached = cachedResult(normalizedArtist)
+            if (cached != null) {
+                val previous = cached.result
+                if (!cached.needsReleaseIds || !onlineServicesEnabled() || previous !is ArtistDiscographyResult.Found) {
+                    return@withLock previous
+                }
+                // Older entries hold the biography and dates, but no public IDs for album details.
+                val refreshed = withContext(ioDispatcher) { client.lookupAlbums(safeArtistName) }
+                if (!onlineServicesEnabled() || refreshed.isNullOrEmpty()) return@withLock previous
+                val updated = previous.copy(albums = refreshed)
+                cacheResult(normalizedArtist, updated)
+                return@withLock updated
+            }
             if (!onlineServicesEnabled()) return@withLock ArtistDiscographyResult.Unavailable
             val result = withContext(ioDispatcher) { client.lookup(safeArtistName) }
             if (!onlineServicesEnabled()) return@withLock ArtistDiscographyResult.Unavailable
@@ -98,6 +121,11 @@ internal class CachedArtistDiscographyReader(
         }
     }
 
+    override suspend fun albumDetails(releaseGroupId: String): AlbumDetails? = requestMutex.withLock {
+        if (!onlineServicesEnabled()) return@withLock null
+        withContext(ioDispatcher) { client.albumDetails(releaseGroupId) }.takeIf { onlineServicesEnabled() }
+    }
+
     private suspend fun waitForMusicBrainzSlot() {
         lastRequestStartedAtMs?.let { lastRequestAt ->
             val minimumDelayMs = MIN_REQUEST_INTERVAL_MS -
@@ -107,11 +135,11 @@ internal class CachedArtistDiscographyReader(
         lastRequestStartedAtMs = clock.elapsedTimeMs()
     }
 
-    private suspend fun cachedResult(artistName: String): ArtistDiscographyResult? {
+    private suspend fun cachedResult(artistName: String): CacheEntry? {
         val now = clock.wallTimeMs()
         synchronized(cacheLock) {
             val cached = memoryCache[artistName]
-            if (cached != null && cached.expiresAtMs > now) return cached.result
+            if (cached != null && cached.expiresAtMs > now) return cached
             memoryCache.remove(artistName)
         }
         val cachedFromDisk = withContext(ioDispatcher) { readCacheFile(artistName, now) } ?: return null
@@ -126,7 +154,7 @@ internal class CachedArtistDiscographyReader(
                 }
             }
         }
-        return cachedFromDisk.result
+        return cachedFromDisk
     }
 
     private suspend fun cacheResult(artistName: String, result: ArtistDiscographyResult) {
@@ -173,7 +201,11 @@ internal class CachedArtistDiscographyReader(
                 else -> return null
             }
             if (ageMs > ttlMs) return null
-            CacheEntry(result, nowMs + (ttlMs - ageMs))
+            CacheEntry(
+                result,
+                nowMs + (ttlMs - ageMs),
+                needsReleaseIds = !payload.has("releaseIds") && result is ArtistDiscographyResult.Found && result.albums.isNotEmpty(),
+            )
         } catch (_: IOException) {
             null
         } catch (_: JSONException) {
@@ -196,6 +228,7 @@ internal class CachedArtistDiscographyReader(
                 if (result is ArtistDiscographyResult.Found) "found" else "not_found",
             )
         if (result is ArtistDiscographyResult.Found) {
+            payload.put("releaseIds", true)
             payload.put("description", result.description)
             payload.put("description_source_url", result.descriptionSourceUrl)
             payload.put("genres", JSONArray(result.genres))
@@ -206,7 +239,8 @@ internal class CachedArtistDiscographyReader(
                         put(
                             JSONObject()
                                 .put("title", album.title)
-                                .put("date", album.firstReleaseDate),
+                                .put("date", album.firstReleaseDate)
+                                .put("group", album.releaseGroupId),
                         )
                     }
                 },
@@ -320,6 +354,40 @@ internal class MusicBrainzArtistDiscographyClient(
         val payload = musicBrainzJson(
             "https://musicbrainz.org/ws/2/artist/$artistId?inc=genres+url-rels&fmt=json",
         ) ?: return null
+        return metadata(payload)
+    }
+
+    suspend fun albumDetails(releaseGroupId: String): AlbumDetails? {
+        if (!MUSICBRAINZ_ID_REGEX.matches(releaseGroupId)) return null
+        val payload = musicBrainzJson(
+            "https://musicbrainz.org/ws/2/release-group/$releaseGroupId?inc=genres+url-rels+releases+media&fmt=json",
+        ) ?: return null
+        val metadata = metadata(payload)
+        val article = metadata.wikipediaUrl ?: metadata.wikidataId?.let { lookupWikidataWikipediaUrl(it) }
+        val summary = article?.let { lookupWikipediaSummary(it) }
+        return AlbumDetails(
+            songCount = firstEditionTrackCount(payload),
+            genres = metadata.genres,
+            description = summary?.description,
+            sourceUrl = summary?.sourceUrl,
+        )
+    }
+
+    private fun firstEditionTrackCount(group: JSONObject): Int? {
+        val releases = group.optJSONArray("releases") ?: return null
+        val firstDate = group.optString("first-release-date").takeIf(RELEASE_DATE_REGEX::matches) ?: return null
+        val counts = (0 until releases.length()).mapNotNull { index ->
+            val release = releases.optJSONObject(index) ?: return@mapNotNull null
+            if (release.optString("date") != firstDate) return@mapNotNull null
+            val media = release.optJSONArray("media") ?: return@mapNotNull null
+            (0 until media.length()).sumOf { disc ->
+                media.optJSONObject(disc)?.optInt("track-count")?.takeIf { it > 0 } ?: return@mapNotNull null
+            }.takeIf { it > 0 }
+        }
+        return counts.distinct().singleOrNull()
+    }
+
+    private fun metadata(payload: JSONObject): ArtistMetadata {
         val genres = payload.optJSONArray("genres")?.toStringList().orEmpty()
             .distinctBy { it.lowercase(Locale.ROOT) }
         val relations = payload.optJSONArray("relations")
@@ -414,7 +482,7 @@ internal class MusicBrainzArtistDiscographyClient(
         return lookupWikipediaSummary("https://en.wikipedia.org/wiki/${pageKey.encodeQuery()}")
     }
 
-    private suspend fun lookupAlbums(artistName: String): List<ArtistDiscographyAlbum>? {
+    suspend fun lookupAlbums(artistName: String): List<ArtistDiscographyAlbum>? {
         val query = "artistname:\"${artistName.escapeLucenePhrase()}\" AND primarytype:album"
         val payload = musicBrainzJson(
             "https://musicbrainz.org/ws/2/release-group/?query=${query.encodeQuery()}&fmt=json&limit=100",
@@ -534,6 +602,7 @@ private fun parseMusicBrainzArtistDiscography(
                     primaryType = group.optString("primary-type"),
                     firstReleaseDate = group.optString("first-release-date"),
                     artistNames = artistNames,
+                    releaseGroupId = group.optString("id").takeIf(MUSICBRAINZ_ID_REGEX::matches),
                 ),
             )
         }
@@ -555,7 +624,7 @@ internal fun selectMusicBrainzArtistDiscography(
             ?.takeIf { it.isNotBlank() && it != "null" && RELEASE_DATE_REGEX.matches(it) }
         albums.putIfAbsent(
             normalizeArtistName(title) + "|" + date.orEmpty(),
-            ArtistDiscographyAlbum(title, date),
+            ArtistDiscographyAlbum(title, date, group.releaseGroupId),
         )
     }
     return albums.values.sortedWith(
@@ -571,7 +640,7 @@ private fun JSONArray.toArtistAlbums(): List<ArtistDiscographyAlbum> = buildList
         val title = album.optString("title").trim().takeIf(String::isNotEmpty) ?: continue
         val date = album.optString("date")
             .takeIf { it.isNotBlank() && it != "null" && RELEASE_DATE_REGEX.matches(it) }
-        add(ArtistDiscographyAlbum(title, date))
+        add(ArtistDiscographyAlbum(title, date, album.optString("group").takeIf(MUSICBRAINZ_ID_REGEX::matches)))
     }
 }
 

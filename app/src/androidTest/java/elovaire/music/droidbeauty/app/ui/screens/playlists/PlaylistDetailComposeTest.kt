@@ -2,6 +2,8 @@ package elovaire.music.droidbeauty.app.ui.screens.playlists
 
 import android.net.Uri
 import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.Parcel
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.SideEffect
@@ -40,6 +42,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -59,6 +63,62 @@ import org.junit.runner.RunWith
 class PlaylistDetailComposeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun duplicatePlaylistActivityStateAcrossSizes() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val songs = listOf(testSong(1L), testSong(2L))
+        val byId = songs.associateBy(Song::id)
+        val readOnlyBytes = mutableListOf<Int>()
+        for (size in listOf(10, 1_000, 10_000)) {
+            val playlist = Playlist(42L, "Repeated", List(size) { songs[it % 2].id })
+            for (editing in listOf(false, true)) {
+                ActivityScenario.launch(PlaylistTestActivity::class.java).use { scenario ->
+                    scenario.onActivity { activity ->
+                        activity.setContent {
+                            MaterialTheme {
+                                PlaylistDetailScreen(
+                                    playlist = playlist, librarySongs = songs, songsById = byId,
+                                    favoriteSongIds = emptySet(), currentSongId = null, isCurrentSongPlaying = false,
+                                    bottomPadding = 0.dp, onBack = {}, onPlayPlaylist = { _, _ -> },
+                                    onShufflePlaylist = { _, _ -> }, onSongSelected = { _, _, _ -> },
+                                    onUpdateSongOrder = { error("Unexpected save") },
+                                    onRenamePlaylist = { _, _ -> error("Unexpected rename") },
+                                    onToggleFavorite = {},
+                                )
+                            }
+                        }
+                    }
+                    val edit = composeRule.onNodeWithContentDescription("Edit playlist").assertIsDisplayed()
+                    if (editing) {
+                        edit.performClick()
+                        composeRule.onNodeWithContentDescription("Save playlist changes").assertIsDisplayed()
+                    }
+                    composeRule.waitForIdle()
+                    scenario.onActivity { activity ->
+                        val state = Bundle()
+                        instrumentation.callActivityOnSaveInstanceState(activity, state)
+                        repeat(5) { sample ->
+                            val parcel = Parcel.obtain()
+                            try {
+                                val start = System.nanoTime()
+                                parcel.writeBundle(state)
+                                val elapsed = System.nanoTime() - start
+                                assertTrue(parcel.dataSize() > 0)
+                                if (!editing && sample == 0) readOnlyBytes += parcel.dataSize()
+                                android.util.Log.i("PlaylistStateScale", "size=$size editing=$editing sample=$sample " +
+                                    "bytes=${parcel.dataSize()} marshalNs=$elapsed")
+                            } finally {
+                                parcel.recycle()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Even one additional byte per occurrence would exceed this growth limit.
+        assertTrue(readOnlyBytes.last() - readOnlyBytes.first() < 10_000 - 10)
+    }
 
     @Test
     fun rearrangingCollageMovesExistingArtworkRequests() {

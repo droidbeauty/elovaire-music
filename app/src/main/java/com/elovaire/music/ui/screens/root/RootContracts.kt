@@ -172,18 +172,28 @@ internal val lazyGridPositionCache = BoundedStateCache<Pair<Int, Int>>()
 internal class BoundedStateCache<T>(
     private val maxEntries: Int = MAX_SAVED_SCROLL_POSITIONS,
 ) {
-    private val entries = object : LinkedHashMap<String, T>(maxEntries.coerceAtLeast(1), 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean {
+    private val entries = object : LinkedHashMap<String, () -> T>(maxEntries.coerceAtLeast(1), 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, () -> T>?): Boolean {
             return size > maxEntries
         }
     }
 
     @Synchronized
-    operator fun get(key: String): T? = entries[key]
+    operator fun get(key: String): T? = entries[key]?.invoke()
 
     @Synchronized
     operator fun set(key: String, value: T) {
-        entries[key] = value
+        entries[key] = { value }
+    }
+
+    @Synchronized
+    fun attach(key: String, position: () -> T) {
+        entries[key] = position
+    }
+
+    @Synchronized
+    fun release(key: String, position: () -> T) {
+        if (entries[key] === position) this[key] = position()
     }
 
     @Synchronized

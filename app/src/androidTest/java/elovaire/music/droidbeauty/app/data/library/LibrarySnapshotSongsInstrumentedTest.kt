@@ -23,6 +23,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LibrarySnapshotSongsInstrumentedTest {
     @Test
+    fun snapshotPreservesEscapesAndSurrogatePairsAcrossBufferBoundaries() {
+        withStore { store, _ ->
+            // Shift by one character so a buffer boundary splits a pair in one of the two runs.
+            val run = "🎵".repeat(DEFAULT_BUFFER_SIZE)
+            val songs = listOf(song(1L).copy(description = "${run}x$run\"\\\n\u0001\u2028\u2029"))
+            store.save(LibrarySnapshot(songs, emptyList()), "test")
+            assertEquals(songs, store.loadSongs())
+        }
+    }
+
+    @Test
     fun songOnlyLoadMatchesFullSnapshotIncludingAlbumIdCollisions() {
         withStore { store, _ ->
             val songs = (1L..1_000L).map(::song)

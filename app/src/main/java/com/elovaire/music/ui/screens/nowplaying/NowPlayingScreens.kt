@@ -188,6 +188,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -1562,7 +1563,7 @@ internal fun NowPlayingScreen(
                                             )
                                         } else {
                                             PlayerTransportButton(
-                                                iconResId = R.drawable.ic_lucide_skip_back,
+                                                iconResId = R.drawable.ic_elovaire_backward_filled,
                                                 contentDescription = playbackNavigation.previous,
                                                 tint = contentColor,
                                                 iconSize = 26.dp,
@@ -1592,7 +1593,7 @@ internal fun NowPlayingScreen(
                                             )
                                         } else {
                                             PlayerTransportButton(
-                                                iconResId = R.drawable.ic_lucide_skip_forward,
+                                                iconResId = R.drawable.ic_elovaire_forward_filled,
                                                 contentDescription = playbackNavigation.next,
                                                 tint = contentColor,
                                                 iconSize = 26.dp,
@@ -4087,8 +4088,7 @@ internal fun LyricsOverlay(
     }
     val hideButtonArea = 112.dp
     val lyricsBottomBlurArea = 92.dp
-    val lyricsTopSoftEdgeHeight = 20.dp
-    val lyricsDividerBottomGap = 14.dp
+    val lyricsTopSoftEdgeHeight = 50.dp
     val lyricsButtonArea = 72.dp
     val navigationBarInset = navigationBarInsetDp()
     val bottomBlurSurfaceHeight = lyricsBottomBlurArea + navigationBarInset
@@ -4109,6 +4109,7 @@ internal fun LyricsOverlay(
         )
     }
     var isEditingLyrics by lyricsEditState.first
+    val lyricsDividerBottomGap = if (!isEditingLyrics && currentLyricsState is LyricsUiState.Ready) 0.dp else 14.dp
     var lyricsDraft by lyricsEditState.second
     var observedSaveRevision by lyricsEditState.third
     val canSubmitLyricsEdit = !lyricsEditorUiState.isSaving &&
@@ -4406,7 +4407,7 @@ internal fun LyricsOverlay(
             with(density) { lyricsDividerBottomGap.toPx() }
         val lyricsTopEdgeOffset = with(density) { lyricsTopEdgeOffsetPx.toDp() }
         ElovaireAnimatedVisibility(
-            visible = isActive && !isEditingLyrics && lyricsTopEdgeOffsetPx > 0f,
+            visible = isActive && !isEditingLyrics && currentLyricsState is LyricsUiState.Ready && lyricsTopEdgeOffsetPx > 0f,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = lyricsTopEdgeOffset)
@@ -4418,34 +4419,27 @@ internal fun LyricsOverlay(
             label = "lyrics_top_soft_edge_visibility",
         ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val edgeMask = rememberSoftEdgeBlurMask(
-                    startIntensity = 1f,
-                    endIntensity = 0f,
-                )
+                val opacity = rememberSoftEdgeBlurMask(startIntensity = 1f, endIntensity = 0.5f)
+                val diffusion = remember {
+                    HazeProgressive.verticalGradient(
+                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        startIntensity = 1f,
+                        endIntensity = 0f,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                         .hazeBlur(
                             input = HazeInput.Sources(lyricsHazeState),
                             style = HazeBlurStyle {
-                                blurRadius(34.dp)
-                                backgroundColor(surface.copy(alpha = 0.42f))
-                                colorEffects(listOf(
-                                    HazeColorEffect.tint(surface.copy(alpha = 0.12f)),
-                                    HazeColorEffect.tint(tintColor.copy(alpha = 0.025f)),
-                                ))
-                                noiseFactor(0.012f)
+                                blurRadius(18.dp)
+                                progressive(diffusion)
+                                mask(opacity)
+                                noiseFactor(0f)
                             },
                             performanceMode = HazePerformanceMode.Balanced,
-                        )
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = edgeMask,
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
+                        ),
                 )
             } else {
                 Box(
@@ -4454,8 +4448,8 @@ internal fun LyricsOverlay(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    surface.copy(alpha = 0.7f),
-                                    surface.copy(alpha = 0.18f),
+                                    surface,
+                                    surface.copy(alpha = 0.5f),
                                     Color.Transparent,
                                 ),
                             ),
@@ -4793,7 +4787,7 @@ internal fun LyricsSkipControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_skip_back),
+                                painter = painterResource(id = R.drawable.ic_elovaire_backward_filled),
                                 contentDescription = navigationCopy.previous,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -4819,7 +4813,7 @@ internal fun LyricsSkipControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_lucide_skip_forward),
+                                painter = painterResource(id = R.drawable.ic_elovaire_forward_filled),
                                 contentDescription = navigationCopy.next,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -5011,8 +5005,6 @@ private fun LyricsReadyContent(
     onSeekTo: (Long) -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    val density = LocalDensity.current
-    val autoScrollTopInsetPx = with(density) { topSoftEdgeHeight.roundToPx() }
     val latestActiveLineIndex = rememberUpdatedState(activeLyricLineIndex)
     val latestOnSeekTo by rememberUpdatedState(onSeekTo)
     var pendingSeekIndex by remember(songKey, payload) { mutableStateOf<Int?>(null) }
@@ -5021,7 +5013,7 @@ private fun LyricsReadyContent(
         if (activeLyricLineIndex != target) delay(1_600L)
         if (pendingSeekIndex == target) pendingSeekIndex = null
     }
-    LaunchedEffect(songKey, payload, listState, autoScrollTopInsetPx, autoScrollHeld, pendingSeekIndex) {
+    LaunchedEffect(songKey, payload, listState, autoScrollHeld, pendingSeekIndex) {
         if (autoScrollHeld || pendingSeekIndex != null || !payload.isSynced) return@LaunchedEffect
         snapshotFlow { latestActiveLineIndex.value }
             .distinctUntilChanged()
@@ -5039,8 +5031,8 @@ private fun LyricsReadyContent(
                 }.distinctUntilChanged().collect { action ->
                     when (action) {
                         LyricsFollowAction.None -> Unit
-                        LyricsFollowAction.Jump -> listState.scrollToItem(index, -autoScrollTopInsetPx)
-                        LyricsFollowAction.Animate -> listState.animateScrollToItem(index, -autoScrollTopInsetPx)
+                        LyricsFollowAction.Jump -> listState.scrollToItem(index)
+                        LyricsFollowAction.Animate -> listState.animateScrollToItem(index)
                     }
                 }
             }
@@ -5076,7 +5068,7 @@ private fun LyricsReadyContent(
             .nestedScroll(lyricsScrollObserver)
             .ensureSingleItemRubberBand(listState),
         contentPadding = PaddingValues(
-            top = 12.dp,
+            top = topSoftEdgeHeight,
             bottom = hideButtonArea + lyricsBottomBlurArea,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),

@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library
 
 import android.content.Context
+import android.database.Cursor
 import android.provider.MediaStore
 import android.os.Build
 import android.os.ext.SdkExtensions
@@ -175,90 +176,50 @@ internal class MediaStoreScanner(
 
         val progressEmitter = ScannerProgressEmitter(onProgress)
 
-        suspend fun queryPlanForCurrentProvider(useDelta: Boolean): MediaStoreQueryPlan {
+        suspend fun queryPlanForCurrentProvider(): MediaStoreQueryPlan {
             return ElovaireTrace.section("library_mediastore_scan") {
-                val queryRelativeRoots = scanRoots.mediaStoreQueryRelativeRoots()
-                val deltaQuery = if (
-                    useDelta &&
-                    (mediaStoreGenerationFloor != null || mediaStoreGenerationFloors.isNotEmpty()) &&
-                    refreshMediaPaths.isEmpty() &&
-                    !refreshMediaIndex &&
-                    baseMediaStoreSongs.isNotEmpty()
+                val roots = scanRoots.mediaStoreQueryRelativeRoots()
+                val canUseDelta = if (mediaStoreGenerationFloors.isEmpty()) {
+                    mediaStoreGenerationFloor != null && mediaStoreGenerationFloor >= 0L
+                } else {
+                    hasValidMediaStoreGenerationFloors(mediaStoreGenerationFloors)
+                }
+                val index = if (canUseDelta && refreshMediaPaths.isEmpty() &&
+                    !refreshMediaIndex && baseMediaStoreSongs.isNotEmpty()
                 ) {
-                    ElovaireTrace.section("mediastore_discovery") {
-                        ElovaireTrace.section("mediastore_query_delta") {
-                            if (mediaStoreGenerationFloors.isNotEmpty()) {
-                                MediaStoreAudioQuery.queryDelta(
-                                    context.contentResolver,
-                                    mediaStoreGenerationFloors,
-                                    queryRelativeRoots,
-                                )
-                            } else {
-                                MediaStoreAudioQuery.queryDelta(
-                                    context.contentResolver,
-                                    requireNotNull(mediaStoreGenerationFloor),
-                                    queryRelativeRoots,
-                                )
+                    mediaStoreDeltaIdentityOrFallback {
+                        ElovaireTrace.section("mediastore_delta_identity") {
+                            MediaStoreAudioQuery.queryIdentity(context.contentResolver, roots)?.use { cursor ->
+                                cursor.readDeltaIndex(mediaStoreGenerationFloor, mediaStoreGenerationFloors)
                             }
                         }
                     }
                 } else {
                     null
                 }
-                var deltaConsumed = false
-                try {
-                    val deltaIdentityKeys = if (deltaQuery != null) {
-                        mediaStoreDeltaIdentityOrFallback {
-                            val scanContext = currentCoroutineContext()
-                            ElovaireTrace.section("mediastore_delta_identity") {
-                                MediaStoreAudioQuery.queryIdentity(
-                                    context.contentResolver,
-                                    queryRelativeRoots,
-                                )?.use { cursor ->
-                                    val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                                    val volumeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
-                                    if (volumeIndex < 0) {
-                                        null
-                                    } else {
-                                        var hasInvalidIdentity = false
-                                        buildSet<String> {
-                                            while (cursor.moveToNext()) {
-                                                scanContext.ensureActive()
-                                                val volume = cursor.getString(volumeIndex)
-                                                val identity = MediaIdentityResolver.mediaStore(
-                                                    volume,
-                                                    cursor.getLong(idIndex),
-                                                )
-                                                if (identity == null) hasInvalidIdentity = true
-                                                identity?.stableKey?.let(::add)
-                                            }
-                                        }
-                                            .takeUnless { hasInvalidIdentity }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        null
-                    }
-                    val queryResult = if (deltaIdentityKeys != null) {
-                        deltaConsumed = true
-                        requireNotNull(deltaQuery)
-                    } else {
-                        ElovaireTrace.section("mediastore_discovery") {
-                            ElovaireTrace.section(
-                                if (refreshMediaPaths.isEmpty()) "mediastore_query_full" else "mediastore_query_delta",
-                            ) {
-                                MediaStoreAudioQuery.query(context.contentResolver, queryRelativeRoots)
-                            }
+                // A volume generation can advance for changes outside the selected audio roots.
+                // The identity pass still accounts for removals even when no rows need loading.
+                if (index != null && !index.hasChanges) {
+                    return@section MediaStoreQueryPlan(null, index.keys)
+                }
+                ElovaireTrace.section("mediastore_discovery") {
+                    val delta = if (index == null) null else ElovaireTrace.section("mediastore_query_delta") {
+                        if (mediaStoreGenerationFloors.isNotEmpty()) {
+                            MediaStoreAudioQuery.queryDelta(context.contentResolver, mediaStoreGenerationFloors, roots)
+                        } else {
+                            MediaStoreAudioQuery.queryDelta(context.contentResolver, requireNotNull(mediaStoreGenerationFloor), roots)
                         }
                     }
-                    MediaStoreQueryPlan(
-                        queryResult = queryResult,
-                        deltaIdentityKeys = deltaIdentityKeys,
-                    )
-                } finally {
-                    if (!deltaConsumed) deltaQuery?.cursor?.close()
+                    if (delta != null) {
+                        MediaStoreQueryPlan(delta, index?.keys)
+                    } else {
+                        val query = ElovaireTrace.section(
+                            if (refreshMediaPaths.isEmpty()) "mediastore_query_full" else "mediastore_query_delta",
+                        ) {
+                            MediaStoreAudioQuery.query(context.contentResolver, roots)
+                        }
+                        MediaStoreQueryPlan(query, null)
+                    }
                 }
             }
         }
@@ -272,7 +233,7 @@ internal class MediaStoreScanner(
             val rowIdentityKeys = mutableSetOf<String>()
             var totalRows = 0
             ElovaireTrace.section("library_mediastore_rows") {
-                val queryResult = queryPlan.queryResult
+                val queryResult = queryPlan.queryResult ?: return@section
                 decisionMap.recordProjection(queryResult.projectionKind.name)
                 val cursor = queryResult.cursor
                 cursor.use {
@@ -297,8 +258,6 @@ internal class MediaStoreScanner(
                         enrichMetadata = enrichMetadata,
                         decisionMap = decisionMap,
                     )
-                    val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                    val volumeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
                     var processedRows = 0
                     while (cursor.moveToNext()) {
                         currentCoroutineContext().ensureActive()
@@ -306,11 +265,8 @@ internal class MediaStoreScanner(
                         try {
                             val row = rowMapper.row(cursor)
                             val processedSong = rowProcessor.process(row)
-                            if (volumeIndex >= 0) {
-                                MediaIdentityResolver.mediaStore(
-                                    cursor.getString(volumeIndex),
-                                    cursor.getLong(idIndex),
-                                )?.stableKey?.let(rowIdentityKeys::add)
+                            if (queryPlan.deltaIdentityKeys != null && row.volumeName != null) {
+                                MediaIdentityResolver.mediaStore(row.volumeName, row.id)?.stableKey?.let(rowIdentityKeys::add)
                             }
                             processedSong?.let { song ->
                                 scannedMetadataUris += song.identityKey
@@ -340,12 +296,12 @@ internal class MediaStoreScanner(
 
         val indexRefreshResult = indexRefreshJob?.await()
         indexRefreshResult?.let(decisionMap::recordIndexRefresh)
-        val queryPlan = queryPlanForCurrentProvider(useDelta = true)
+        val queryPlan = queryPlanForCurrentProvider()
         val queryRead = readQuery(queryPlan, reportProgress = true)
 
         val totalRows = queryRead.totalRows
         val songs = queryRead.songs
-        val scannedMetadataUris = queryRead.scannedMetadataUris.toMutableSet()
+        val scannedMetadataUris = queryRead.scannedMetadataUris
         val deltaIdentityKeys = queryPlan.deltaIdentityKeys
         val usingDelta = deltaIdentityKeys != null
 
@@ -491,14 +447,36 @@ internal class MediaStoreQueryUnavailableException(cause: Throwable? = null) : I
     cause,
 )
 
+private data class MediaStoreDeltaIndex(val keys: Set<String>, val hasChanges: Boolean)
+
+private suspend fun Cursor.readDeltaIndex(floor: Long?, floors: Map<String, Long>): MediaStoreDeltaIndex? {
+    val idIndex = getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+    val volumeIndex = getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME)
+    val addedIndex = getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_ADDED)
+    val modifiedIndex = getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)
+    val scanContext = currentCoroutineContext()
+    val keys = hashSetOf<String>()
+    var hasChanges = false
+    while (moveToNext()) {
+        scanContext.ensureActive()
+        val volume = getString(volumeIndex)
+        val identity = MediaIdentityResolver.mediaStore(volume, getLong(idIndex)) ?: return null
+        keys += identity.stableKey
+        val generation = if (floors.isEmpty()) floor else floors[volume]
+        if (generation == null || isNull(addedIndex) || isNull(modifiedIndex)) return null
+        hasChanges = hasChanges || getLong(addedIndex) > generation || getLong(modifiedIndex) > generation
+    }
+    return MediaStoreDeltaIndex(keys, hasChanges)
+}
+
 private data class MediaStoreQueryPlan(
-    val queryResult: MediaStoreAudioQuery.QueryResult,
+    val queryResult: MediaStoreAudioQuery.QueryResult?,
     val deltaIdentityKeys: Set<String>?,
 )
 
 private data class MediaStoreQueryRead(
     val songs: List<Song>,
-    val scannedMetadataUris: Set<String>,
+    val scannedMetadataUris: MutableSet<String>,
     val rowIdentityKeys: Set<String>,
     val totalRows: Int,
 )

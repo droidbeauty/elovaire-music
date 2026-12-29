@@ -53,10 +53,15 @@ class AlbumCanonicalizationInstrumentedTest {
         assertSame(first, resolved.first())
         assertNotEquals(first.albumId, resolved.last().albumId)
 
-        val negative = listOf(first.copy(albumId = -1L), songs.last().copy(albumId = -1L))
-        val split = LibrarySnapshotAssembler.canonicalizeAlbumIds(negative)
-        assertNotEquals(split.first().albumId, split.last().albumId)
-        assertEquals(split, LibrarySnapshotAssembler.canonicalizeAlbumIds(negative.reversed()).reversed())
+        val negative = first.copy(albumId = -1L, albumArtist = "  ÄRTIST ")
+        val equivalent = songs[1].copy(albumId = -1L, albumArtist = "ärtist", artist = " artist ", album = " ALBUM 0 ")
+        val distinct = songs[2].copy(albumId = -1L, albumArtist = "Other")
+        val mixed = songs.drop(3) + listOf(negative, equivalent, distinct)
+        val split = LibrarySnapshotAssembler.canonicalizeAlbumIds(mixed)
+        assertSame(mixed.first(), split.first())
+        assertEquals(split[97].albumId, split[98].albumId)
+        assertNotEquals(split[97].albumId, split.last().albumId)
+        assertEquals(split, LibrarySnapshotAssembler.canonicalizeAlbumIds(mixed.reversed()).reversed())
     }
 
     @Test
@@ -73,7 +78,8 @@ class AlbumCanonicalizationInstrumentedTest {
         )) {
             val uri = Uri.parse(raw)
             val source = MediaIdentityResolver.resolve(first.copy(uri = uri))
-            assertEquals(raw, (source as? MediaSourceIdentity.MediaStoreItem)?.volumeName, MediaIdentityResolver.mediaStoreVolume(uri))
+            val expected = (source as? MediaSourceIdentity.MediaStoreItem)?.volumeName
+            assertEquals(raw, expected, MediaIdentityResolver.mediaStoreVolume(uri))
         }
     }
 

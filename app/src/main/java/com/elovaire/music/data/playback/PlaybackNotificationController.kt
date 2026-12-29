@@ -56,7 +56,11 @@ internal class PlaybackNotificationController(
     private val notificationJobs = mutableListOf<Job>()
     private val artworkLoader = NotificationArtworkLoader(context, scope, resourceTracker)
 
-    private val notificationManager = PlayerNotificationManager.Builder(
+    // Media3 creates all action PendingIntents in the builder. A session without a
+    // song has no notification to attach or invalidate.
+    private var notificationManager: PlayerNotificationManager? = null
+
+    private fun createNotificationManager(): PlayerNotificationManager = PlayerNotificationManager.Builder(
         context,
         NOTIFICATION_ID,
         NOTIFICATION_CHANNEL_ID,
@@ -111,7 +115,6 @@ internal class PlaybackNotificationController(
             setUseNextAction(true)
             setUseChronometer(false)
             setPriority(NotificationCompat.PRIORITY_HIGH)
-            setPlayer(null)
         }
 
     private var notificationsEnabled = false
@@ -124,7 +127,7 @@ internal class PlaybackNotificationController(
         if (notificationJobs.any { it.isActive }) return
         notificationJobs += scope.launch {
             language.collect {
-                if (notificationsEnabled) notificationManager.invalidate()
+                if (notificationsEnabled) notificationManager?.invalidate()
             }
         }
         notificationJobs += scope.launch {
@@ -163,7 +166,7 @@ internal class PlaybackNotificationController(
                         mediaUri = renderState.mediaUri,
                         fallbackArtUri = renderState.artUri,
                     )
-                    notificationManager.invalidate()
+                    notificationManager?.invalidate()
                     when {
                         state.currentSong == null -> {
                             pauseHideJob?.cancel()
@@ -238,8 +241,9 @@ internal class PlaybackNotificationController(
 
     private fun updateNotificationPlayer(player: Player?) {
         if (attachedPlayer === player) return
+        val manager = notificationManager ?: createNotificationManager().also { notificationManager = it }
         attachedPlayer = player
-        notificationManager.setPlayer(player)
+        manager.setPlayer(player)
     }
 
     private inner class NotificationDescriptionAdapter : PlayerNotificationManager.MediaDescriptionAdapter {

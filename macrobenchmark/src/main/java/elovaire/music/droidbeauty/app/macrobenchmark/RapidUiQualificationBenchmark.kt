@@ -52,6 +52,22 @@ class RapidUiQualificationBenchmark : BenchmarkFixtureOwner() {
         }
     }
 
+    @Test
+    fun scrollAfterRouteReturn() {
+        assumeMacrobenchmarksEnabled()
+        benchmarkRule.measureRepeated(
+            packageName = TARGET_PACKAGE,
+            metrics = rapidMetrics(),
+            compilationMode = CompilationMode.None(),
+            startupMode = StartupMode.WARM,
+            iterations = benchmarkIterations(defaultValue = 3),
+            setupBlock = { prepareApp() },
+        ) {
+            topLevelNavigationJourney()
+            homeJourney()
+        }
+    }
+
     private fun androidx.benchmark.macro.MacrobenchmarkScope.prepareApp() {
         grantMediaPermission()
         pressHome()
