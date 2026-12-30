@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
@@ -292,4 +293,13 @@ internal fun replaceFileContents(
         )
     }
     output.truncate(expected)
+}
+
+// Cache and download reserves must not count space reclaimed by evicting other apps' caches.
+@WorkerThread
+internal fun File.availableStorageBytes(): Long = try {
+    StatFs(path).availableBytes
+} catch (_: IllegalArgumentException) {
+    // Match File.getUsableSpace when the directory is missing or inaccessible.
+    0L
 }

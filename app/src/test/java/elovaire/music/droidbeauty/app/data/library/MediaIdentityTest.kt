@@ -64,18 +64,6 @@ class MediaIdentityTest {
     }
 
     @Test
-    fun logicalTrackIdStaysStableWhenSourceRevisionChanges() {
-        val original = song(modifiedSeconds = 10L)
-        val edited = song(modifiedSeconds = 11L)
-
-        assertEquals(
-            MediaIdentityResolver.logicalTrackId(original),
-            MediaIdentityResolver.logicalTrackId(edited),
-        )
-        assertEquals(1L, MediaIdentityResolver.logicalTrackId(original)?.value)
-    }
-
-    @Test
     fun portableRevisionPreservesWhitespaceAndBufferBoundaries() {
         val original = song(1L).copy(title = "AB ".repeat(600) + "É 🎵")
         val equivalent = original.copy(title = " ab\t  ".repeat(600) + "é 🎵 ")

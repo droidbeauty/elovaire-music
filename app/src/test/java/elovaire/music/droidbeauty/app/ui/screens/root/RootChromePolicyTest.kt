@@ -122,13 +122,12 @@ class RootChromePolicyTest {
 
         assertEquals(RootWindowWidthClass.Medium, window.width)
         assertEquals(RootWindowWidthClass.Compact, pane.width)
-        assertEquals(2, adaptiveGridColumnCount(2, pane.width))
         assertEquals(RootWindowWidthClass.Medium, rootContentPaneSizeClass(600.dp, 900.dp).width)
         assertEquals(RootWindowWidthClass.Compact, rootContentPaneSizeClass((-1).dp, 900.dp).width)
     }
 
     @Test
-    fun windowSizeClassesKeepPhoneGridsUnchangedAndExpandTabletGrids() {
+    fun phoneAndTabletUseDistinctWindowSizeClasses() {
         val phone = rootWindowSizeClass(412.dp, 915.dp)
         val tablet = rootWindowSizeClass(1280.dp, 800.dp)
 
@@ -138,10 +137,6 @@ class RootChromePolicyTest {
         assertEquals(RootWindowHeightClass.Medium, tablet.height)
         assertTrue(tablet.isLandscape)
         assertFalse(phone.isLandscape)
-        assertEquals(2, adaptiveGridColumnCount(2, phone.width))
-        assertEquals(5, adaptiveGridColumnCount(2, tablet.width))
-        assertEquals(3, adaptiveGridColumnCount(3, phone.width))
-        assertEquals(6, adaptiveGridColumnCount(3, tablet.width))
     }
 
     @Test
@@ -156,18 +151,14 @@ class RootChromePolicyTest {
         }
     }
     @Test
-    fun upscalerIsRegisteredAsASettingsDetailScreen() {
-        assertTrue(UPSCALER_ROUTE in RootRouteRegistry.registeredPatterns)
-        assertEquals(1, ElovaireNavigationTransitions.depthOf(UPSCALER_ROUTE))
+    fun upscalerUsesSettingsDetailChrome() {
         assertEquals("upscaler", rootPerformanceRouteLabel(UPSCALER_ROUTE))
         val visibility = rootChromeVisibility(UPSCALER_ROUTE, false, false, true, PlayerLayerState.Compact)
         assertFalse(visibility.showGlobalNowPlaying)
     }
 
     @Test
-    fun serverSettingsIsRegisteredAsASettingsDetailScreen() {
-        assertTrue(SERVER_SETTINGS_ROUTE in RootRouteRegistry.registeredPatterns)
-        assertEquals(1, ElovaireNavigationTransitions.depthOf(SERVER_SETTINGS_ROUTE))
+    fun serverSettingsUsesSettingsDetailChrome() {
         assertEquals("server_settings", rootPerformanceRouteLabel(SERVER_SETTINGS_ROUTE))
         val visibility = rootChromeVisibility(SERVER_SETTINGS_ROUTE, false, false, true, PlayerLayerState.Compact)
         assertFalse(visibility.showGlobalNowPlaying)

@@ -35,7 +35,7 @@ internal class AudiobookTagEditorViewModel(
     private val remapProgressKey: suspend (String, String) -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val operationIdGenerator: OperationIdGenerator = UuidOperationIdGenerator,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(), TagWriteResults {
     private val bookKey = MutableStateFlow<String?>(savedStateHandle[KEY_BOOK_KEY])
     private val _uiState = MutableStateFlow(AudiobookTagEditorUiState())

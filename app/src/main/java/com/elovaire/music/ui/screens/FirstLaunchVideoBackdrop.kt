@@ -1,7 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import android.net.Uri
 import android.view.LayoutInflater
+import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -18,7 +18,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,6 +42,7 @@ internal fun FirstLaunchVideoBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val applicationContext = LocalContext.current.applicationContext
+    val host = LocalView.current as? ViewGroup
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var retryWithSoftware by remember { mutableStateOf(false) }
     val exoPlayer = remember(applicationContext, retryWithSoftware) {
@@ -49,7 +52,7 @@ internal fun FirstLaunchVideoBackdrop(
         ExoPlayer.Builder(applicationContext, renderers).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 0f
-            setMediaItem(MediaItem.fromUri(Uri.parse("asset:///first_launch_montage.mp4")))
+            setMediaItem(MediaItem.fromUri("asset:///first_launch_montage.mp4".toUri()))
             prepare()
         }
     }
@@ -94,7 +97,7 @@ internal fun FirstLaunchVideoBackdrop(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
                 (LayoutInflater.from(viewContext)
-                    .inflate(R.layout.first_launch_video_player, null) as PlayerView).apply {
+                    .inflate(R.layout.first_launch_video_player, host, false) as PlayerView).apply {
                     player = exoPlayer
                 }
             },

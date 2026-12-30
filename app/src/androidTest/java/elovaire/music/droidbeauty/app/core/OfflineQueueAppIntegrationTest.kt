@@ -83,8 +83,8 @@ class OfflineQueueAppIntegrationTest {
             observer?.cancel()
             statuses.close()
             key?.let { item ->
-                dao.removePin(item, "track", "explicit")
-                dao.removePin(item, "playlist", "fixture")
+                dao.removePinWithResult(item, "track", "explicit")
+                dao.removePinWithResult(item, "playlist", "fixture")
                 dao.deleteUnpinned(item)
             }
             library.removeNetworkSource(source)

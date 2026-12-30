@@ -36,7 +36,7 @@ class GuardrailSourceTextTest {
             AppContainer.create()
         """.trimIndent()
 
-        val sanitized = stripCommentsAndStringLiterals(source)
+        val sanitized = stripStringLiterals(stripCommentsPreservingLiterals(source))
 
         assertTrue("AppContainer.create()" in sanitized)
         assertTrue("MediaStore.createWriteRequest" !in sanitized)

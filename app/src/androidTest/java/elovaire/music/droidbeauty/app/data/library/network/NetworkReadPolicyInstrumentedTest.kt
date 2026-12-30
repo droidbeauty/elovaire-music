@@ -131,13 +131,13 @@ class NetworkReadPolicyInstrumentedTest {
         val source = NetworkLibrarySource("id", "NAS", NetworkLibraryProtocol.WebDav,
             "https://nas.example", "", "user", "key")
         val filesystem = WebDavNetworkFileSystem()
-        val valid = """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/song.mp3</D:href><D:propstat><D:prop><D:getcontentlength>10</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>"""
-        assertEquals("song.mp3", filesystem.parseMultiStatus(valid.toByteArray(), source, "").single().path)
+        val valid = """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/song.mp3</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>10</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>"""
+        assertEquals("song.mp3", filesystem.parseMultiStatus(valid.byteInputStream(), source, "").single().path)
         assertThrows(java.io.IOException::class.java) {
-            filesystem.parseMultiStatus(valid.removeSuffix("</D:multistatus>").toByteArray(), source, "")
+            filesystem.parseMultiStatus(valid.removeSuffix("</D:multistatus>").byteInputStream(), source, "")
         }
         assertThrows(java.io.IOException::class.java) {
-            filesystem.parseMultiStatus("<!DOCTYPE multistatus [<!ENTITY x 'bad'>]><multistatus/>".toByteArray(), source, "")
+            filesystem.parseMultiStatus("<!DOCTYPE multistatus [<!ENTITY x 'bad'>]><multistatus/>".byteInputStream(), source, "")
         }
     }
 

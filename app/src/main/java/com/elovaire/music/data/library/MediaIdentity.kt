@@ -58,9 +58,6 @@ internal data class MediaRevision(
     ).joinToString(":")
 }
 
-@JvmInline
-internal value class LogicalTrackId(val value: Long)
-
 /**
  * Portable identity for user-owned references. It deliberately contains no MediaStore/SAF
  * locator, because those identifiers are allowed to change when storage is rebuilt or moved.
@@ -147,10 +144,6 @@ internal object MediaIdentityResolver {
         resolveContentUri(song.uri)?.let { return it }
         if (song.uri.scheme.equals("content", ignoreCase = true)) return null
         return directFile(song.libraryPath ?: song.uri.path)
-    }
-
-    fun logicalTrackId(song: Song): LogicalTrackId? {
-        return song.id.takeIf { it != 0L }?.let(::LogicalTrackId)
     }
 
     fun trackMatchIdentity(

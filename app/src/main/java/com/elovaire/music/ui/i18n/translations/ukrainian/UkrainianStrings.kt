@@ -45,17 +45,17 @@ internal object UkrainianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Попередній", "Наступний", "Перемотати назад", "Перемотати вперед")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Згорнути", "Скинути таймер", "Звук вимкнено", "Максимальна гучність")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Підтвердити додані пісні", "Змінити порядок пісні")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Закрити вибір мови", "Менший текст", "Більший текст")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Закрити вибір мови")
     const val accessibility_showAllSongResultsLabel_1 = "Показати всі знайдені пісні"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Перемішати плейлист", "Перемішати пісні виконавця")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Додати пісню до улюблених"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Вилучити пісню з улюблених"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Список", "Компактний список", "Сітка", "Щільна сітка")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Редагувати теги", "Альбом не знайдено", "Теги альбому", "Назва альбому", "Виконавець альбому", "Рік випуску", "Жанр", "Натисніть, щоб вибрати нову обкладинку", "Пісні", "Трек", "Назва пісні", "Виконавець пісні", "Номер треку", "Номер диска")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Інформація про виконавця", "Дискографія", "Завантаження дискографії…", "Дискографія недоступна", "Дата випуску")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Інформація про виконавця", "Дискографія", "Завантаження дискографії…", "Дискографія недоступна")
     const val artistInfo_closeArtistInfoLabel_1 = "Закрити інформацію про виконавця"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Редагувати аудіокнигу", "Аудіокнигу не знайдено", "Інформація про книгу", "Назва книги", "Автор", "Опис", "Рік випуску", "Жанр", "Натисніть обкладинку, щоб змінити її", "Частини", "Назва частини", "Виконавець частини", "Номер частини", "Номер диска", "Зберегти")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Аудіокниги", "Продовжити слухати", "Усі аудіокниги", "Автор", "Продовжити", "Відтворити", "Відтворити знову", "Почати спочатку", "Розділи", "Завершено", "Не розпочато", "Слухається", "Швидкість", "Частини", "Назад на 15 секунд", "Вперед на 15 секунд", "Редагувати теги аудіокниги")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Аудіокниги", "Продовжити слухати", "Усі аудіокниги", "Автор", "Продовжити", "Відтворити", "Відтворити знову", "Почати спочатку", "Розділи", "Завершено", "Не розпочато", "Слухається", "Редагувати теги аудіокниги")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Про цю книгу", "Завантаження опису…", "Опис відсутній", "БІЛЬШЕ", "Закрити опис")
     const val audiobook_audiobookFinishedLabel_1 = "Завершено"
     const val audiobook_audiobookPartsCount_variant_1 = "частина"
@@ -68,7 +68,6 @@ internal object UkrainianTranslations {
     const val equalizer_preampLabel_1 = "Попереднє підсилення"
     const val externalAudio_externalAudioLabel_1 = "Зовнішній аудіофайл"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Утримуйте розділ і перетягніть його, щоб змінити порядок", "Востаннє відтворено", "Фіксована позиція", "Перемістити вгору", "Перемістити вниз", "Змінити порядок")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Налаштуйте вигляд головного екрана"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Розташування головного екрана"
     const val home_albumOfDayTitle_1 = "Альбом дня"
     const val home_availableReleasesLabel_plural_1 = "доступний реліз"
@@ -82,12 +81,9 @@ internal object UkrainianTranslations {
         indexingMessage = "Пісні та альбоми з’являться після завершення індексації",
         emptyLibraryTitle = "Музику не знайдено",
         emptyLibraryMessage = "Пісні та альбоми з’являться тут, коли ви додасте музику до стандартної папки Music на пристрої",
-        noRecentAdditionsTitle = "Поки немає нещодавніх додавань",
-        noRecentAdditionsMessage = "Додайте альбоми до папки Music на пристрої, і найновіші автоматично з’являться тут",
         recentlyPlayedSongsTitle = "Нещодавно відтворене",
         recentlyPlayedSongsEmpty = "Увімкніть пісню, і вона з’явиться в історії прослуховувань",
         favoriteAlbumsTitle = "Улюблені альбоми",
-        favoriteAlbumsSubtitle = "Музика, до якої ви часто повертаєтесь",
         noFavoriteAlbumsTitle = "Ще не було відкрито жодного альбому",
         noFavoriteAlbumsMessage = "Відкрийте альбом, щоб побачити тут його обкладинку",
     )
@@ -123,11 +119,11 @@ internal object UkrainianTranslations {
     const val home_localizedCountLabel_plural_9 = "виконавець"
     val home_localizedPlaylistCountLabel_1 get() = Triple("плейлист", "плейлисти", "плейлистів")
     val home_repeatModeLabel_1 get() = Triple("Порядок", "Повторити трек", "Повторити все")
-    val home_rootUiCopy_1 get() = RootUiCopy("Потрібен доступ до сховища", "Застосунок шукає музику в папці Music", "Дозволити доступ", "Elovaire", "Усі альбоми", "За абеткою виконавця та назви альбому", "Перейменувати плейлист", "Зберегти", "Новий плейлист", "Зображення-заповнювач обкладинки плейлиста", "Створити плейлист", "Натисніть, щоб створити плейлист", "Назва плейлиста", "Очистити назву", "У плейлисті ще немає пісень", "Пошук у бібліотеці", "Додати пісні", "Завантаження тексту…", "Текст пісні недоступний", "Приховати текст", "Гаразд", "Альбом не знайдено", "Плейлист не знайдено", "Найчастіше прослуховувані пісні", "доступних видань", "Відтворити альбом", "Перемішати альбом", "Редагувати теги", "Зберегти зміни", "Редагувати плейлист")
+    val home_rootUiCopy_1 get() = RootUiCopy("Потрібен доступ до сховища", "Застосунок шукає музику в папці Music", "Дозволити доступ", "Elovaire", "Усі альбоми", "За абеткою виконавця та назви альбому", "Перейменувати плейлист", "Зберегти", "Новий плейлист", "Зображення-заповнювач обкладинки плейлиста", "Створити плейлист", "Назва плейлиста", "Очистити назву", "У плейлисті ще немає пісень", "Пошук у бібліотеці", "Додати пісні", "Завантаження тексту…", "Текст пісні недоступний", "Приховати текст", "Гаразд", "Альбом не знайдено", "Плейлист не знайдено", "Найчастіше прослуховувані пісні", "доступних видань", "Відтворити альбом", "Перемішати альбом", "Редагувати теги", "Зберегти зміни", "Редагувати плейлист")
     const val library_albumName_1 = "альбом"
     const val library_artistName_1 = "виконавець"
     const val library_autoUpdatingLabel_1 = "Оновлюється автоматично"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Головна", "Бібліотека", "Плейлисти", "Пошук", "Пісні", "Альбоми", "Виконавці", "Жанри", "Світла", "Темна", "Система", "знайдено", "Ваша музика, відточена до елегантного досвіду")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Головна", "Бібліотека", "Плейлисти", "Пошук", "Пісні", "Альбоми", "Виконавці", "Жанри", "Світла", "Темна", "Система")
     const val library_dateAddedName_1 = "дата додавання"
     const val library_durationName_1 = "тривалість"
     const val library_genreName_1 = "жанр"
@@ -174,7 +170,7 @@ internal object UkrainianTranslations {
     const val playback_playingFromPrefix_1 = "Відтворення з"
     const val playback_privacyPolicySettingsSubtitle_1 = "Як Elovaire обробляє файли, дозволи, мережеві запити й дані застосунку"
     const val playback_queueTitle_1 = "Черга"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Таймер сну", "Вимкнено", "Кінець пісні", "Підтвердити", "Закрити таймер сну", " хв")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Таймер сну", "Кінець пісні", "Підтвердити", "Закрити таймер сну", " хв")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Черга операцій із даними користувача заповнена"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Операція з базою даних завершилася помилкою"
     const val playlistFeedback_playlistMutationNoResult_1 = "Зміна не повернула результату"
@@ -204,30 +200,29 @@ internal object UkrainianTranslations {
             privacyPolicySection("Оновлення GitHub", "Оновлювач, що використовує лише GitHub, перевіряє публічні випуски та завантажує APK і контрольну суму, коли ви перевіряєте оновлення або настає час автоматичної перевірки на передньому плані. GitHub отримує звичайні дані запиту, наприклад вашу IP-адресу. Elovaire перевіряє контрольну суму, назву пакета, версію та сертифікат підпису, перш ніж попросити Android встановити оновлення."),
             privacyPolicySection("Поширення, зберігання та видалення", "Elovaire не продає й не поширює ваші локальні музичні дані. Локальні дані залишаються, доки ви не очистите дані застосунку, не видалите їх функцією застосунку або не видалите застосунок. Тимчасові файли оновлень очищуються, коли більше не потрібні. Вихідний код і APK випусків опубліковані на github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мережеві джерела", "Доступно", "Перевірка…", "Увійти", "Дозволити локальну мережу", "Додати джерело", "Закрити вибір джерела", "Виберіть папку на цьому пристрої", "NAS або WebDAV", "Підключіться до мережевого музичного джерела", "Видалити мережеве джерело?", "Джерело буде видалено лише з бібліотеки. Файли в мережі не буде видалено", "Видалити", "Мережеве джерело", "Зберегти мережеве джерело", "Назва", "Сервер", "HTTPS-сервер", "Спільний ресурс / шлях", "Шлях", "Ім’я користувача", "Домен / робоча група (необов’язково)", "Пароль", "З’єднання доступне", "Дозвольте доступ до локальної мережі в налаштуваннях Android", "Потрібна автентифікація", "Вузол недоступний", "Перевірте сервер і шлях", "Мережеве джерело недоступне", "Перевірка з’єднання…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Мережеві джерела", "Доступно", "Перевірка…", "Увійти", "Дозволити локальну мережу", "Додати джерело", "Закрити вибір джерела", "Виберіть папку на цьому пристрої", "Підключіться до мережевого музичного джерела", "Видалити мережеве джерело?", "Джерело буде видалено лише з бібліотеки. Файли в мережі не буде видалено", "Видалити", "Мережеве джерело", "Назва", "Сервер", "HTTPS-сервер", "Спільний ресурс / шлях", "Шлях", "Ім’я користувача", "Домен / робоча група (необов’язково)", "Пароль", "З’єднання доступне", "Дозвольте доступ до локальної мережі в налаштуваннях Android", "Потрібна автентифікація", "Вузол недоступний", "Перевірте сервер і шлях", "Мережеве джерело недоступне", "Перевірка з’єднання…")
     const val privacy_privacyPolicyCopy_1 = "Політика конфіденційності"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Стиль панелі відтворення", "Налаштуйте модуль відтворення", "Плаваючий", "Компактний")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Стиль панелі відтворення", "Плаваючий", "Компактний")
     const val search_nowPlayingStyleDescription_variant_1 = "Програвач на всю ширину безпосередньо над панеллю навігації"
     const val search_nowPlayingStyleDescription_variant_2 = "Плаваючий програвач над панеллю навігації"
     const val search_recentAdditionsEmptyMessage_1 = "Додайте музику на пристрій, щоб вона з’явилася тут"
-    val search_searchCopy_1 get() = SearchUiCopy("Виконавці, альбоми тощо", "Очистити пошук", "Поки нічого не шукали", "Більше результатів з’явиться під час пошуку пісень і альбомів", "Запропоновані альбоми", "Можливо, варто повернутися до них", "Нещодавні пошуки", "Очистити історію", "Немає результатів", "В офлайн-бібліотеці поки немає результатів для", "", "відповідних виконавців", "відповідних альбомів", "відповідних пісень")
+    val search_searchCopy_1 get() = SearchUiCopy("Виконавці, альбоми тощо", "Очистити пошук", "Поки нічого не шукали", "Більше результатів з’явиться під час пошуку пісень і альбомів", "Запропоновані альбоми", "Нещодавні пошуки", "Очистити історію", "Немає результатів", "В офлайн-бібліотеці поки немає результатів для", "", "відповідних виконавців", "відповідних альбомів", "відповідних пісень")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Швидкість відтворення", "Налаштуйте швидкість озвучення аудіокниги", "Перемотувати під час продовження", "При продовженні перемотувати на заданий час")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Відтворення"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Налаштування аудіокниг", "Налаштуйте відтворення аудіокниг", "Назад", "Вперед", "с", "Відновлювати відтворення аудіокниг", "Продовжувати з останньої збереженої позиції")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Налаштування аудіокниг", "Назад", "Вперед", "с", "Відновлювати відтворення аудіокниг", "Продовжувати з останньої збереженої позиції")
     const val settingsFeature_smartPlaylistDescription_1 = "Пісні, нещодавно додані до вашої бібліотеки"
     const val settingsFeature_smartPlaylistDescription_2 = "Пісні, які ви слухаєте найчастіше"
     const val settingsFeature_smartPlaylistDescription_3 = "Пісні, які ви позначили як улюблені"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Розумні плейлисти", "Налаштуйте роботу розумних плейлистів", "Доступні мікси", "Довжина плейлиста", "Виберіть, скільки треків може показувати кожен розумний мікс")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration с кросфейду · Поріг тиші $silence дБ"
-    const val settingsScreen_languageFlag_1 = "🇺🇦"
     const val settingsScreen_updateActionLabel_1 = "Перевірити"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Тривалість кросфейду", "Визначає, як довго треки накладаються під час переходу", "Поріг тиші", "На початку й наприкінці композиції звук нижче цього рівня вважається тишею")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Сканування", "Готово")
     val settings_playlistManagementCopy_1 get() = listOf("Імпортувати", "Експортувати все", "У вас немає плейлистів", "Створіть хоча б один плейлист, щоб експортувати його", "Експортувати")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Налаштування", "Вигляд", "Тема", "Розмір тексту", "Мова", "Звук", "Підсилення басів", "Просторовість", "Еквалайзер", "Інші налаштування", "Сканувати бібліотеку", "Оновлює індекс для нових медіа", "Сканувати", "Зміни")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Налаштування", "Вигляд", "Тема", "Мова", "Звук", "Просторовість", "Еквалайзер", "Інші налаштування", "Сканувати бібліотеку", "Оновлює індекс для нових медіа", "Сканувати", "Зміни")
     const val settings_volumeNormalizationSubtitle_1 = "Зменшує різницю гучності між піснями, якщо це підтримують метадані файла"
     const val settings_volumeNormalizationTitle_1 = "Нормалізація гучності"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Кросфейд", "Налаштуйте перехід між треками", "Керування плейлистами", "Імпортуйте та експортуйте свої плейлисти", "Тексти пісень онлайн", "Отримуйте тексти пісень із LRCLIB", "Перевірити оновлення", "Перевірте, чи доступна новіша версія")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Кросфейд", "Керування плейлистами", "Імпортуйте та експортуйте свої плейлисти", "Тексти пісень онлайн", "Отримуйте тексти пісень із LRCLIB", "Перевірити оновлення", "Перевірте, чи доступна новіша версія")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Перемішати розумний плейлист", "Видалити розумний плейлист")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Видалити розумний плейлист?", "Буде видалено лише збережені правила")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Редагувати правила"
@@ -303,7 +298,7 @@ internal object UkrainianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Не вдалося зберегти теги"
     const val tagFeedback_unsupportedArtworkError_1 = "Обкладинку неможливо безпечно вбудувати в цей аудіоформат"
     const val tagFeedback_unsupportedTagUriError_1 = "Адреса файлу не підтримується"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Підвищення частоти дискретизації", "Увімкнути підвищення частоти", "Фільтроване перетворення частоти дискретизації під час відтворення", "Вимкнено", "Коефіцієнт підвищення", "Високоточний фільтр", "Точніший фільтр споживає більше заряду. Коли його вимкнено, використовується збалансований фільтр", "Запас рівня", "Зменште вихідний рівень, щоб залишити запас для піків, створених інтерполяцією", "Підвищення частоти зберігає висоту звуку, тривалість і аудіоканали. Воно не відновлює деталі, втрачені під час стиснення; використовується найбільший підтримуваний коефіцієнт до 384 кГц, інакше зберігається початкова частота; Android може повторно перетворити вихідний сигнал, а функція використовує програмну обробку замість прямого чи апаратно розвантаженого відтворення")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Підвищення частоти дискретизації", "Увімкнути підвищення частоти", "Фільтроване перетворення частоти дискретизації під час відтворення", "Коефіцієнт підвищення", "Високоточний фільтр", "Точніший фільтр споживає більше заряду. Коли його вимкнено, використовується збалансований фільтр", "Запас рівня", "Зменште вихідний рівень, щоб залишити запас для піків, створених інтерполяцією", "Підвищення частоти зберігає висоту звуку, тривалість і аудіоканали. Воно не відновлює деталі, втрачені під час стиснення; використовується найбільший підтримуваний коефіцієнт до 384 кГц, інакше зберігається початкова частота; Android може повторно перетворити вихідний сигнал, а функція використовує програмну обробку замість прямого чи апаратно розвантаженого відтворення")
     const val upscaler_upscalerSetToDefault_1 = "Відновити типові налаштування"
     val widgetCopy_widgetCopy_1 get() = listOf("Попередній трек", "Наступний трек")
 }

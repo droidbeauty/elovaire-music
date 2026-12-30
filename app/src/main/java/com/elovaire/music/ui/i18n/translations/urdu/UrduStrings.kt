@@ -45,17 +45,17 @@ internal object UrduTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("پچھلا", "اگلا", "پیچھے جائیں", "آگے جائیں")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("چھوٹا کریں", "ٹائمر ری سیٹ کریں", "آواز بند", "زیادہ سے زیادہ آواز")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("شامل کردہ گانوں کی تصدیق کریں", "گانے کی ترتیب بدلیں")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("زبان کا انتخاب بند کریں", "چھوٹا متن", "بڑا متن")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("زبان کا انتخاب بند کریں")
     const val accessibility_showAllSongResultsLabel_1 = "گانوں کے تمام نتائج دکھائیں"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("پلے لسٹ شفل کریں", "فنکار کے گانے شفل کریں")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "گانا پسندیدہ فہرست میں شامل کریں"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "گانا پسندیدہ فہرست سے ہٹائیں"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("فہرست", "مختصر فہرست", "گرڈ", "گھنا گرڈ")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ٹیگز میں ترمیم کریں", "البم نہیں ملا", "البم ٹیگز", "البم کا عنوان", "البم آرٹسٹ", "اجرا کا سال", "صنف", "نیا البم آرٹ منتخب کرنے کے لیے ٹیپ کریں", "گانے", "ٹریک", "گانے کا عنوان", "گانے کا آرٹسٹ", "ٹریک نمبر", "ڈسک نمبر")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("فنکار کی معلومات", "ڈسکوگرافی", "ڈسکوگرافی لوڈ ہو رہی ہے…", "ڈسکوگرافی دستیاب نہیں", "اجرا کی تاریخ")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("فنکار کی معلومات", "ڈسکوگرافی", "ڈسکوگرافی لوڈ ہو رہی ہے…", "ڈسکوگرافی دستیاب نہیں")
     const val artistInfo_closeArtistInfoLabel_1 = "فنکار کی معلومات بند کریں"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("آڈیو بک ٹیگز میں ترمیم کریں", "آڈیو بک نہیں ملی", "کتاب کی معلومات", "کتاب کا عنوان", "مصنف", "تفصیل", "اجرا کا سال", "صنف", "تبدیل کرنے کے لیے کور پر ٹیپ کریں", "حصے", "حصے کا عنوان", "حصے کا مصنف", "حصے کا نمبر", "ڈسک نمبر", "محفوظ کریں")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("آڈیو بکس", "سننا جاری رکھیں", "تمام آڈیو بکس", "مصنف", "جاری رکھیں", "چلائیں", "دوبارہ چلائیں", "شروع سے چلائیں", "ابواب", "مکمل", "شروع نہیں کی", "سن رہے ہیں", "رفتار", "حصے", "15 سیکنڈ پیچھے", "15 سیکنڈ آگے", "آڈیو بک ٹیگز میں ترمیم کریں")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("آڈیو بکس", "سننا جاری رکھیں", "تمام آڈیو بکس", "مصنف", "جاری رکھیں", "چلائیں", "دوبارہ چلائیں", "شروع سے چلائیں", "ابواب", "مکمل", "شروع نہیں کی", "سن رہے ہیں", "آڈیو بک ٹیگز میں ترمیم کریں")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("اس کتاب کے بارے میں", "تفصیل لوڈ ہو رہی ہے…", "کوئی تفصیل نہیں", "مزید", "تفصیل بند کریں")
     const val audiobook_audiobookFinishedLabel_1 = "مکمل"
     const val audiobook_audiobookPartsCount_variant_1 = "حصہ"
@@ -67,7 +67,6 @@ internal object UrduTranslations {
     const val equalizer_preampLabel_1 = "پری ایمپ"
     const val externalAudio_externalAudioLabel_1 = "بیرونی آڈیو"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("ترتیب بدلنے کے لیے حصے کو دبائے رکھیں اور کھینچیں", "آخری بار چلایا گیا", "مقررہ جگہ", "اوپر لے جائیں", "نیچے لے جائیں", "ترتیب بدلیں")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "مرکزی اسکرین کی شکل حسبِ ضرورت بنائیں"
     const val homeLayoutScreen_homeLayoutTitle_1 = "ہوم صفحے کی ترتیب"
     const val home_albumOfDayTitle_1 = "آج کا البم"
     const val home_firstLaunchPermissionButton_1 = "اسٹوریج تک رسائی دیں"
@@ -78,12 +77,9 @@ internal object UrduTranslations {
         indexingMessage = "فہرست سازی مکمل ہونے پر گانے اور البمز یہاں دکھائی دیں گے",
         emptyLibraryTitle = "کوئی موسیقی نہیں ملی",
         emptyLibraryMessage = "جب آپ آلے کے طے شدہ Music فولڈر میں موسیقی شامل کریں گے تو گانے اور البمز یہاں دکھائی دیں گے",
-        noRecentAdditionsTitle = "ابھی تک حالیہ اضافہ نہیں ہوا",
-        noRecentAdditionsMessage = "آلے کے Music فولڈر میں البمز شامل کریں، تازہ ترین خود بخود یہاں ظاہر ہوں گے",
         recentlyPlayedSongsTitle = "حال ہی میں چلائے گئے",
         recentlyPlayedSongsEmpty = "سننے کی سرگزشت شروع کرنے کے لیے کوئی گانا چلائیں",
         favoriteAlbumsTitle = "پسندیدہ البمز",
-        favoriteAlbumsSubtitle = "وہ موسیقی جس کی طرف آپ بار بار لوٹتے ہیں",
         noFavoriteAlbumsTitle = "ابھی تک کوئی البم نہیں کھولا گیا",
         noFavoriteAlbumsMessage = "یہاں سرورق دیکھنے کے لیے کوئی البم کھولیں",
     )
@@ -113,7 +109,6 @@ internal object UrduTranslations {
         newPlaylist = "نئی پلے لسٹ",
         playlistArtworkPlaceholder = "پلے لسٹ آرٹ ورک پلیس ہولڈر",
         createPlaylistButton = "پلے لسٹ بنائیں",
-        tapToCreateNewPlaylist = "نئی پلے لسٹ بنانے کے لیے ٹیپ کریں",
         playlistNamePlaceholder = "پلے لسٹ کا نام",
         clearPlaylistName = "پلے لسٹ کا نام صاف کریں",
         noSongsInPlaylistYet = "اس پلے لسٹ میں ابھی کوئی گانا نہیں ہے",
@@ -136,7 +131,7 @@ internal object UrduTranslations {
     const val library_albumName_1 = "البم"
     const val library_artistName_1 = "آرٹسٹ"
     const val library_autoUpdatingLabel_1 = "خودکار طور پر اپ ڈیٹ ہوتا ہے"
-    val library_commonUiCopy_1 get() = CommonUiCopy("ہوم", "لائبریری", "پلے لسٹس", "تلاش", "گانے", "البمز", "آرٹسٹس", "اصناف", "ہلکا", "گہرا", "سسٹم", "ملے", "آپ کی موسیقی، ایک نفیس تجربے میں ڈھلی ہوئی")
+    val library_commonUiCopy_1 get() = CommonUiCopy("ہوم", "لائبریری", "پلے لسٹس", "تلاش", "گانے", "البمز", "آرٹسٹس", "اصناف", "ہلکا", "گہرا", "سسٹم")
     const val library_dateAddedName_1 = "شامل کرنے کی تاریخ"
     const val library_durationName_1 = "دورانیہ"
     const val library_genreName_1 = "صنف"
@@ -185,7 +180,7 @@ internal object UrduTranslations {
     fun playback_playingFromText_dynamic_1(source: String) = "$source سے چل رہا ہے"
     const val playback_privacyPolicySettingsSubtitle_1 = "Elovaire فائلوں، اجازتوں، نیٹ ورک درخواستوں اور ایپ ڈیٹا کو کیسے سنبھالتا ہے"
     const val playback_queueTitle_1 = "قطار"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("سلیپ ٹائمر", "بند", "گانے کے اختتام پر", "تصدیق کریں", "سلیپ ٹائمر بند کریں", " منٹ")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("سلیپ ٹائمر", "گانے کے اختتام پر", "تصدیق کریں", "سلیپ ٹائمر بند کریں", " منٹ")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "صارف کے ڈیٹا کی کارروائیوں کی قطار بھر گئی ہے"
     const val playlistFeedback_playlistDatabaseFailure_1 = "ڈیٹابیس کی کارروائی ناکام ہو گئی"
     const val playlistFeedback_playlistMutationNoResult_1 = "تبدیلی کا کوئی نتیجہ موصول نہیں ہوا"
@@ -216,31 +211,30 @@ internal object UrduTranslations {
             privacyPolicySection("GitHub اپ ڈیٹس", "جب آپ اپ ڈیٹ تلاش کرتے ہیں یا ایپ کھلی ہونے کے دوران خودکار جانچ ہوتی ہے تو Elovaire GitHub پر دستیاب نسخے دیکھتا ہے اور APK اور چیک سم ڈاؤن لوڈ کرتا ہے۔ GitHub کو آپ کا IP پتہ، درخواست کا وقت اور ایپ کا ورژن ملتا ہے۔ Elovaire چیک سم، پیکیج کے نام، ورژن اور دستخطی سرٹیفکیٹ کی تصدیق کرتا ہے۔ تنصیب کے لیے آپ کی منظوری اور Android کی اجازت ضروری ہے"),
             privacyPolicySection("اشتراک، برقرار رکھنا اور حذف کرنا", "Elovaire آپ کا مقامی موسیقی ڈیٹا فروخت یا شیئر نہیں کرتا۔ مقامی ڈیٹا اس وقت تک رہتا ہے جب تک آپ ایپ ڈیٹا صاف نہ کریں، ایپ کی کسی سہولت سے اسے حذف نہ کریں یا ایپ ان انسٹال نہ کریں۔ عارضی اپ ڈیٹ فائلیں ضرورت ختم ہونے پر صاف کر دی جاتی ہیں۔ سورس کوڈ اور ریلیز APK github.com/droidbeauty/elovaire-music پر شائع ہیں۔"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("نیٹ ورک ذرائع", "دستیاب", "جانچ جاری ہے…", "سائن اِن", "مقامی نیٹ ورک کی اجازت دیں", "ذریعہ شامل کریں", "ذریعہ منتخب کرنے والا بند کریں", "اس ڈیوائس پر فولڈر منتخب کریں", "NAS یا WebDAV", "نیٹ ورک موسیقی کے ذریعے سے جڑیں", "نیٹ ورک ذریعہ ہٹائیں؟", "یہ ذریعہ صرف لائبریری سے ہٹائے گا۔ نیٹ ورک پر موجود فائلیں حذف نہیں ہوں گی", "ہٹائیں", "نیٹ ورک ذریعہ", "نیٹ ورک ذریعہ محفوظ کریں", "نام", "سرور", "HTTPS سرور", "شیئر / راستہ", "راستہ", "صارف نام", "ڈومین / ورک گروپ (اختیاری)", "پاس ورڈ", "کنکشن دستیاب ہے", "Android ترتیبات میں مقامی نیٹ ورک تک رسائی کی اجازت دیں", "تصدیق درکار ہے", "ہوسٹ تک رسائی ممکن نہیں", "سرور اور راستہ چیک کریں", "نیٹ ورک ذریعہ دستیاب نہیں", "کنکشن کی جانچ جاری ہے…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("نیٹ ورک ذرائع", "دستیاب", "جانچ جاری ہے…", "سائن اِن", "مقامی نیٹ ورک کی اجازت دیں", "ذریعہ شامل کریں", "ذریعہ منتخب کرنے والا بند کریں", "اس ڈیوائس پر فولڈر منتخب کریں", "نیٹ ورک موسیقی کے ذریعے سے جڑیں", "نیٹ ورک ذریعہ ہٹائیں؟", "یہ ذریعہ صرف لائبریری سے ہٹائے گا۔ نیٹ ورک پر موجود فائلیں حذف نہیں ہوں گی", "ہٹائیں", "نیٹ ورک ذریعہ", "نام", "سرور", "HTTPS سرور", "شیئر / راستہ", "راستہ", "صارف نام", "ڈومین / ورک گروپ (اختیاری)", "پاس ورڈ", "کنکشن دستیاب ہے", "Android ترتیبات میں مقامی نیٹ ورک تک رسائی کی اجازت دیں", "تصدیق درکار ہے", "ہوسٹ تک رسائی ممکن نہیں", "سرور اور راستہ چیک کریں", "نیٹ ورک ذریعہ دستیاب نہیں", "کنکشن کی جانچ جاری ہے…")
     const val privacy_privacyPolicyCopy_1 = "رازداری کی پالیسی"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("اب چلنے والی بار کا انداز", "اب چلنے والے ماڈیول کو حسبِ ضرورت بنائیں", "فلوٹنگ", "کمپیکٹ")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("اب چلنے والی بار کا انداز", "فلوٹنگ", "کمپیکٹ")
     const val search_nowPlayingStyleDescription_variant_1 = "نیویگیشن بار کے بالکل اوپر کنارے سے کنارے تک پلیئر"
     const val search_nowPlayingStyleDescription_variant_2 = "نیویگیشن بار کے اوپر تیرتا ہوا پلیئر"
     const val search_recentAdditionsEmptyMessage_1 = "یہاں موسیقی دیکھنے کے لیے اپنے آلے میں گانے شامل کریں"
-    val search_searchCopy_1 get() = SearchUiCopy("آرٹسٹس، البمز اور مزید", "تلاش صاف کریں", "ابھی تک کچھ تلاش نہیں کیا گیا", "گانے اور البمز تلاش کرتے وقت مزید نتائج یہاں دکھائی دیں گے", "تجویز کردہ البمز", "شاید آپ دوبارہ انہیں سننا چاہیں", "حالیہ تلاشیں", "تاریخ صاف کریں", "کوئی نتیجہ نہیں", "آف لائن لائبریری میں اس تلاش کا کوئی نتیجہ نہیں:", "", "مطابق آرٹسٹس", "مطابق البمز", "مطابق گانے")
+    val search_searchCopy_1 get() = SearchUiCopy("آرٹسٹس، البمز اور مزید", "تلاش صاف کریں", "ابھی تک کچھ تلاش نہیں کیا گیا", "گانے اور البمز تلاش کرتے وقت مزید نتائج یہاں دکھائی دیں گے", "تجویز کردہ البمز", "حالیہ تلاشیں", "تاریخ صاف کریں", "کوئی نتیجہ نہیں", "آف لائن لائبریری میں اس تلاش کا کوئی نتیجہ نہیں:", "", "مطابق آرٹسٹس", "مطابق البمز", "مطابق گانے")
     const val search_southAsianMatchingCount_1 = "نتائج"
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("پلے بیک کی رفتار", "آڈیو بک کی قرأت کی رفتار بدلیں", "دوبارہ شروع کرتے وقت پیچھے جائیں", "کتاب جاری کرتے وقت مقررہ دورانیے تک پیچھے جائیں")
     const val settingsFeature_audiobookPlaybackCategory_1 = "پلے بیک"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("آڈیو بکس کی ترتیبات", "آڈیو بکس کا پلے بیک حسبِ پسند بنائیں", "پیچھے جانے کا دورانیہ", "آگے جانے کا دورانیہ", "سیکنڈ", "آڈیو بک جاری رکھیں", "آخری محفوظ مقام سے جاری رکھیں")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("آڈیو بکس کی ترتیبات", "پیچھے جانے کا دورانیہ", "آگے جانے کا دورانیہ", "سیکنڈ", "آڈیو بک جاری رکھیں", "آخری محفوظ مقام سے جاری رکھیں")
     const val settingsFeature_smartPlaylistDescription_1 = "آپ کی لائبریری میں حال ہی میں شامل کیے گئے گانے"
     const val settingsFeature_smartPlaylistDescription_2 = "وہ گانے جنہیں آپ سب سے زیادہ سنتے ہیں"
     const val settingsFeature_smartPlaylistDescription_3 = "وہ گانے جنہیں آپ نے پسندیدہ کے طور پر نشان زد کیا ہے"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("اسمارٹ پلے لسٹس", "اسمارٹ پلے لسٹس کا رویہ تبدیل کریں", "دستیاب مکس", "پلے لسٹ کی لمبائی", "منتخب کریں کہ ہر اسمارٹ مکس میں کتنے گانے دکھائے جائیں")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "کراس فیڈ $formattedDuration سیکنڈ · خاموشی کی حد $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇵🇰"
     const val settingsScreen_updateActionLabel_1 = "چیک کریں"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("کراس فیڈ کی مدت", "منتقلی کے دوران گانے کتنی دیر تک ایک دوسرے پر چلیں گے یہ طے کرتا ہے", "خاموشی کی حد", "گانے کے آغاز اور اختتام پر اس سطح سے دھیمی آواز کو خاموشی سمجھا جاتا ہے")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("اسکین جاری ہے", "مکمل")
     val settings_playlistManagementCopy_1 get() = listOf("درآمد", "سب برآمد کریں", "آپ کے پاس کوئی پلے لسٹ نہیں", "برآمد کرنے کے لیے کم از کم ایک پلے لسٹ بنائیں", "برآمد کریں")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("سیٹنگز", "ظاہری شکل", "تھیم", "متن کا سائز", "زبان", "آواز", "باس بوسٹ", "کشادگی", "ایکوالائزر", "دیگر سیٹنگز", "لائبریری اسکین کریں", "نئے میڈیا کے لیے انڈیکس تازہ کرتا ہے", "اسکین", "تبدیلیاں")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("سیٹنگز", "ظاہری شکل", "تھیم", "زبان", "آواز", "کشادگی", "ایکوالائزر", "دیگر سیٹنگز", "لائبریری اسکین کریں", "نئے میڈیا کے لیے انڈیکس تازہ کرتا ہے", "اسکین", "تبدیلیاں")
     const val settings_volumeNormalizationSubtitle_1 = "جب فائل کا میٹا ڈیٹا معاون ہو تو گانوں کی آواز کے فرق کو کم کرتا ہے"
     const val settings_volumeNormalizationTitle_1 = "آواز کی نارملائزیشن"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("کراس فیڈ", "گانوں کے درمیان منتقلی کو ایڈجسٹ کریں", "پلے لسٹس کا انتظام", "اپنی پلے لسٹس درآمد اور برآمد کریں", "آن لائن گانے کے بول", "LRCLIB سے گانے کے بول حاصل کریں", "اپ ڈیٹس چیک کریں", "چیک کریں کہ نیا ورژن دستیاب ہے یا نہیں")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("کراس فیڈ", "پلے لسٹس کا انتظام", "اپنی پلے لسٹس درآمد اور برآمد کریں", "آن لائن گانے کے بول", "LRCLIB سے گانے کے بول حاصل کریں", "اپ ڈیٹس چیک کریں", "چیک کریں کہ نیا ورژن دستیاب ہے یا نہیں")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("اسمارٹ پلے لسٹ بے ترتیب چلائیں", "اسمارٹ پلے لسٹ حذف کریں")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("اسمارٹ پلے لسٹ حذف کریں؟", "اس سے صرف محفوظ کردہ اصول ہٹیں گے")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "اصولوں میں ترمیم کریں"
@@ -316,7 +310,7 @@ internal object UrduTranslations {
     const val tagFeedback_unableToSaveTags_1 = "ٹیگز محفوظ نہیں کیے جا سکے"
     const val tagFeedback_unsupportedArtworkError_1 = "اس آڈیو فارمیٹ میں کور محفوظ طریقے سے شامل نہیں کیا جا سکتا"
     const val tagFeedback_unsupportedTagUriError_1 = "فائل کا پتہ معاون نہیں ہے"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("آڈیو اپ سیمپلنگ", "اپ سیمپلنگ آن کریں", "پلے بیک کے دوران فلٹر شدہ سیمپل ریٹ کی تبدیلی", "بند", "اپ سیمپلنگ کا گنا", "زیادہ درست فلٹر", "زیادہ درست فلٹر زیادہ بیٹری استعمال کرتا ہے۔ بند ہونے پر متوازن فلٹر استعمال ہوتا ہے", "ہیڈ روم", "انٹرپولیشن سے بننے والی بلند سطحوں کے لیے جگہ چھوڑنے کو آؤٹ پٹ کی سطح کم کریں", "اپ سیمپلنگ آواز کی سر، دورانیہ اور آڈیو چینلز برقرار رکھتی ہے۔ یہ کمپریشن میں کھوئی ہوئی تفصیل واپس نہیں لا سکتی؛ زیادہ سے زیادہ معاون گنا 384 kHz تک استعمال ہوتا ہے، ورنہ اصل ریٹ برقرار رہتا ہے؛ Android آؤٹ پٹ کو دوبارہ تبدیل کر سکتا ہے اور یہ فیچر براہِ راست یا آف لوڈڈ پلے بیک کی جگہ سافٹ ویئر پراسیسنگ استعمال کرتا ہے")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("آڈیو اپ سیمپلنگ", "اپ سیمپلنگ آن کریں", "پلے بیک کے دوران فلٹر شدہ سیمپل ریٹ کی تبدیلی", "اپ سیمپلنگ کا گنا", "زیادہ درست فلٹر", "زیادہ درست فلٹر زیادہ بیٹری استعمال کرتا ہے۔ بند ہونے پر متوازن فلٹر استعمال ہوتا ہے", "ہیڈ روم", "انٹرپولیشن سے بننے والی بلند سطحوں کے لیے جگہ چھوڑنے کو آؤٹ پٹ کی سطح کم کریں", "اپ سیمپلنگ آواز کی سر، دورانیہ اور آڈیو چینلز برقرار رکھتی ہے۔ یہ کمپریشن میں کھوئی ہوئی تفصیل واپس نہیں لا سکتی؛ زیادہ سے زیادہ معاون گنا 384 kHz تک استعمال ہوتا ہے، ورنہ اصل ریٹ برقرار رہتا ہے؛ Android آؤٹ پٹ کو دوبارہ تبدیل کر سکتا ہے اور یہ فیچر براہِ راست یا آف لوڈڈ پلے بیک کی جگہ سافٹ ویئر پراسیسنگ استعمال کرتا ہے")
     const val upscaler_upscalerSetToDefault_1 = "ڈیفالٹ ترتیبات بحال کریں"
     val widgetCopy_widgetCopy_1 get() = listOf("پچھلا گانا", "اگلا گانا")
 }

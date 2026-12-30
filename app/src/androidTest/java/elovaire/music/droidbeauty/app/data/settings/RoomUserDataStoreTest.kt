@@ -220,7 +220,7 @@ class RoomUserDataStoreTest : RoomUserDataFixture() {
     fun provenMediaRelocationPreservesAllSongReferences() = runBlocking {
         database.userDataDao().insertPlaylist(UserPlaylistEntity(41L, "Saved", false))
         database.userDataDao().insertPlaylistEntries(listOf(UserPlaylistEntryEntity(41L, 11L, 0)))
-        database.userDataDao().insertFavorite(FavoriteSongEntity(11L, 0))
+        database.userDataDao().insertFavorites(listOf(FavoriteSongEntity(11L, 0)))
         database.userDataDao().insertSongPlayCounts(listOf(SongPlayCountEntity(11L, 4)))
         database.userDataDao().replaceRecentPlayback(
             entries = listOf(RecentPlaybackEntity("song", 11L, 0)),
@@ -289,7 +289,7 @@ class RoomUserDataStoreTest : RoomUserDataFixture() {
             UserPlaylistEntryEntity(42L, 1_001L, 0),
             UserPlaylistEntryEntity(42L, 1_301L, 1),
         ))
-        listOf(1L, 1_001L, 1_300L).forEachIndexed { index, id -> dao.insertFavorite(FavoriteSongEntity(id, index)) }
+        dao.insertFavorites(listOf(1L, 1_001L, 1_300L).mapIndexed { index, id -> FavoriteSongEntity(id, index) })
 
         dao.removeSongReferences((1L..1_200L).toSet())
 

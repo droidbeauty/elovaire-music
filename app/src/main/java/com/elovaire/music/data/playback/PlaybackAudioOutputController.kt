@@ -24,7 +24,7 @@ internal class PlaybackAudioOutputController(
     var outputCapabilities: AudioOutputCapabilitySnapshot = AudioOutputCapabilitySnapshot.Unknown
     var audioRouteGeneration: Long = 0L
     var audioRouteIdentity: List<AudioRouteDeviceIdentity> = emptyList()
-    var currentAudioRouteSnapshot = AudioOutputRouteSnapshot(0L, emptyList(), null, emptyList())
+    var currentAudioRouteSnapshot = AudioOutputRouteSnapshot(0L, emptyList())
 
     fun usesFixedVolumeOutput(): Boolean {
         return runCatching { audioManager?.isVolumeFixed == true }.getOrDefault(false)

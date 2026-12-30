@@ -37,6 +37,7 @@ class SearchViewModelTest {
             searchHistory = settings,
             playbackReader = FakePlaybackReader(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
+            savedStateHandle = SavedStateHandle(),
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
@@ -109,6 +110,7 @@ class SearchViewModelTest {
             searchHistory = settings,
             playbackReader = FakePlaybackReader(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
+            savedStateHandle = SavedStateHandle(),
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()

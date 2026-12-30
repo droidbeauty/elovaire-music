@@ -40,17 +40,17 @@ internal object EnglishTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Previous", "Next", "Rewind", "Forward")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimize", "Reset timer", "Muted volume", "Maximum volume")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Confirm added songs", "Reorder song")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Close language selector", "Smaller text", "Larger text")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Close language selector")
     const val accessibility_showAllSongResultsLabel_1 = "Show all song results"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Shuffle playlist", "Shuffle artist")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Like song"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Unlike song"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("List", "Compact list", "Grid", "Dense grid")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edit tags", "Album not found", "Album tags", "Album title", "Album artist", "Release year", "Genre", "Change album cover", "Songs", "Track", "Song title", "Song artist", "Track number", "Disc number")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artist information", "Discography", "Loading discography…", "Discography is unavailable", "Release date", "About the artist")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artist information", "Discography", "Loading discography…", "Discography is unavailable", "About the artist")
     const val artistInfo_closeArtistInfoLabel_1 = "Close artist information"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Edit audiobook tags", "Audiobook not found", "Book information", "Book title", "Author", "Description", "Release year", "Genre", "Change cover", "Parts", "Part title", "Part artist", "Part number", "Disc number", "Save")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiobooks", "Continue listening", "All audiobooks", "Author", "Resume", "Play", "Play again", "Start over", "Chapters", "Completed", "Not started", "Listening", "Speed", "Parts", "Rewind 15 seconds", "Forward 15 seconds", "Edit audiobook tags")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiobooks", "Continue listening", "All audiobooks", "Author", "Resume", "Play", "Play again", "Start over", "Chapters", "Completed", "Not started", "Listening", "Edit audiobook tags")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("About this book", "Loading description…", "No description available", "MORE", "Close description")
     const val audiobook_audiobookFinishedLabel_1 = "Finished"
     const val audiobook_audiobookPartsCount_variant_1 = "part"
@@ -62,7 +62,6 @@ internal object EnglishTranslations {
     const val equalizer_preampLabel_1 = "Preamp"
     const val externalAudio_externalAudioLabel_1 = "External audio"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Touch and hold a section, then drag to reorder it", "Last played", "Fixed position", "Move up", "Move down", "Reorder")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Adjust how the main screen looks"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Home page layout"
     const val home_albumOfDayTitle_1 = "Album of the day"
     const val home_availableReleasesLabel_variant_1 = "available release"
@@ -75,12 +74,9 @@ internal object EnglishTranslations {
         indexingMessage = "Songs and albums will appear as the scan finishes",
         emptyLibraryTitle = "No music found",
         emptyLibraryMessage = "Add audio files to your Music folder or choose a folder in Settings",
-        noRecentAdditionsTitle = "No recent additions yet",
-        noRecentAdditionsMessage = "Add an album to your Music folder to see it here",
         recentlyPlayedSongsTitle = "Recently played",
         recentlyPlayedSongsEmpty = "Play a song to start your listening history",
         favoriteAlbumsTitle = "Favorite albums",
-        favoriteAlbumsSubtitle = "Music you come back to frequently",
         noFavoriteAlbumsTitle = "No albums opened yet",
         noFavoriteAlbumsMessage = "Open an album to see its cover here",
     )
@@ -110,7 +106,6 @@ internal object EnglishTranslations {
         newPlaylist = "New playlist",
         playlistArtworkPlaceholder = "Playlist artwork placeholder",
         createPlaylistButton = "Create playlist",
-        tapToCreateNewPlaylist = "Create a playlist",
         playlistNamePlaceholder = "Playlist name",
         clearPlaylistName = "Clear playlist name",
         noSongsInPlaylistYet = "No songs in this playlist yet",
@@ -133,7 +128,7 @@ internal object EnglishTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Auto-updating"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Library", "Playlists", "Search", "Songs", "Albums", "Artists", "Genres", "Light", "Dark", "System", "found", "Your music, refined into an elegant experience")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Library", "Playlists", "Search", "Songs", "Albums", "Artists", "Genres", "Light", "Dark", "System")
     const val library_dateAddedName_1 = "date added"
     const val library_durationName_1 = "duration"
     const val library_genreName_1 = "genre"
@@ -202,7 +197,7 @@ internal object EnglishTranslations {
     const val playback_playingFromPrefix_1 = "Playing from"
     const val playback_privacyPolicySettingsSubtitle_1 = "How Elovaire handles files, permissions, network requests, and app data"
     const val playback_queueTitle_1 = "Queue"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Sleep timer", "Off", "End of song", "Confirm", "Close sleep timer")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Sleep timer", "End of song", "Confirm", "Close sleep timer")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "The user-data operation queue is full"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Database operation failed"
     const val playlistFeedback_playlistMutationNoResult_1 = "The change did not produce a result"
@@ -232,30 +227,29 @@ internal object EnglishTranslations {
             privacyPolicySection("GitHub updates", "The updater checks public releases and downloads an APK and checksum when you check for an update or an automatic foreground check is due; GitHub receives ordinary request information such as your IP address, request time, and Elovaire app version from its User-Agent. Elovaire checks the expected release and asset, checksum, package name, version, and signing certificate lineage before asking Android to install the update; installation requires your approval and Android's unknown-app installation permission for Elovaire"),
             privacyPolicySection("Sharing, retention, and deletion", "Droid Beauty does not sell personal information; the app has no account, advertising, analytics, or app-operated cloud service. If you export a playlist, its contents are saved or shared through the destination you choose; cached provider results and temporary update or staged-audio files are stored locally and removed by app cleanup or when you clear app data, while removing the app cannot undo edits already written into your music files; the source code and release APKs are published at github.com/droidbeauty/elovaire-music"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Network sources", "Available", "Testing…", "Sign in", "Allow local network", "Add source", "Close source picker", "Choose a folder on this device", "NAS or WebDAV", "Connect to a network music source", "Remove network source?", "This removes the source from the library. Files on the network are not deleted", "Remove", "Network source", "Save network source", "Name", "Server", "HTTPS server", "Share / path", "Path", "Username", "Domain / workgroup (optional)", "Password", "Connection available", "Allow local network access in Android settings", "Authentication required", "Host is unreachable", "Check the server and path", "Network source is unavailable", "Testing connection…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Network sources", "Available", "Testing…", "Sign in", "Allow local network", "Add source", "Close source picker", "Choose a folder on this device", "Connect to a network music source", "Remove network source?", "This removes the source from the library. Files on the network are not deleted", "Remove", "Network source", "Name", "Server", "HTTPS server", "Share / path", "Path", "Username", "Domain / workgroup (optional)", "Password", "Connection available", "Allow local network access in Android settings", "Authentication required", "Host is unreachable", "Check the server and path", "Network source is unavailable", "Testing connection…")
     const val privacy_privacyPolicyCopy_1 = "Privacy policy"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Player bar style", "Customize the now playing module", "Floating", "Compact")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Player bar style", "Floating", "Compact")
     const val search_nowPlayingStyleDescription_variant_1 = "An edge-to-edge player directly above the navigation bar"
     const val search_nowPlayingStyleDescription_variant_2 = "A floating player above the navigation bar"
     const val search_recentAdditionsEmptyMessage_1 = "Add music to your library to see it here"
-    val search_searchCopy_1 get() = SearchUiCopy("Artists, albums & more", "Clear search", "No recent searches", "Search by artist, album or song", "Suggested albums", "You might enjoy listening to these again", "Recent searches", "Clear history", "No results", "No matches in your library for", "", "matching artists", "matching album results", "matching song results")
+    val search_searchCopy_1 get() = SearchUiCopy("Artists, albums & more", "Clear search", "No recent searches", "Search by artist, album or song", "Suggested albums", "Recent searches", "Clear history", "No results", "No matches in your library for", "", "matching artists", "matching album results", "matching song results")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Playback speed", "Adjust audiobook narration speed", "Rewind when resuming", "Go back by the rewind amount when continuing a book")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Playback"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Audiobook settings", "Customize audiobook playback", "Rewind amount", "Forward amount", "s", "Resume audiobook playback", "Continue from the last saved position")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Audiobook settings", "Rewind amount", "Forward amount", "s", "Resume audiobook playback", "Continue from the last saved position")
     const val settingsFeature_smartPlaylistDescription_1 = "Songs added to your library recently"
     const val settingsFeature_smartPlaylistDescription_2 = "Songs you return to most often"
     const val settingsFeature_smartPlaylistDescription_3 = "Songs you have marked as favorites"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smart playlists", "Adjust how smart playlists behave", "Available mixes", "Playlist length", "Choose how many songs each smart mix can show")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s fade · Silence threshold $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇬🇧"
     const val settingsScreen_updateActionLabel_1 = "Check"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Fade length", "Controls how long songs overlap during the transition", "Silence threshold", "Audio below this level counts as silence at the start and end of a song")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Scanning", "Done")
     val settings_playlistManagementCopy_1 get() = listOf("Import", "Export all", "You have no playlists", "Create at least one playlist to be able to export it", "Export")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Settings", "Appearance", "Theme", "Text size", "Language", "Sound", "Bass boost", "Spaciousness", "Equalizer", "Other settings", "Scan library", "Find new music and audiobooks", "Scan", "Changelog")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Settings", "Appearance", "Theme", "Language", "Sound", "Spaciousness", "Equalizer", "Other settings", "Scan library", "Find new music and audiobooks", "Scan", "Changelog")
     const val settings_volumeNormalizationSubtitle_1 = "Match song volume when loudness tags are available"
     const val settings_volumeNormalizationTitle_1 = "Volume normalization"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Adjust the transition between songs", "Manage playlists", "Import and export your playlists", "Online lyrics", "Fetch lyrics from LRCLIB", "Check for updates", "Check whether a newer version is available")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Manage playlists", "Import and export your playlists", "Online lyrics", "Fetch lyrics from LRCLIB", "Check for updates", "Check whether a newer version is available")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Shuffle smart playlist", "Delete smart playlist")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Delete smart playlist?", "This removes only the saved rules")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Edit rules"

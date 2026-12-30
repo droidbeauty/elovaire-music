@@ -93,7 +93,6 @@ internal fun audiobookExtraCopy(language: AppLanguage): AudiobookExtraCopy = whe
 
 internal data class AudiobookSettingsCopy(
     val title: String,
-    val subtitle: String,
     val rewindAmount: String,
     val forwardAmount: String,
     val seconds: String,

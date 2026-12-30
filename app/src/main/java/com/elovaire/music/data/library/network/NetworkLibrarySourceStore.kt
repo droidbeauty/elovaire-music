@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -140,15 +141,15 @@ internal class NetworkLibrarySourceStore(
                     .put("serverLibraryId", source.serverLibraryId),
             )
         }
-        check(preferences.edit()
-            .putString(
+        check(preferences.edit().commitChanges {
+            putString(
                 KEY_SOURCES,
                 JSONObject()
                     .put("version", STORAGE_VERSION)
                     .put("sources", array)
                     .toString(),
             )
-            .commit()) { "Unable to persist network library sources" }
+        }) { "Unable to persist network library sources" }
     }
 
     private companion object {

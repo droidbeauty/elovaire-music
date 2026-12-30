@@ -144,7 +144,7 @@ class PlaybackCrossfadeEnvelopeTest {
             CrossfadeLevelWindow(300L, 400L, 0f),
         )
 
-        assertEquals(300L to 100L, CrossfadeCueAlgorithm.trailingCue(windows, 400L))
+        assertEquals(CrossfadeCueDecision(300L, 100L, CrossfadeCueEvidence.Audible), CrossfadeCueAlgorithm.trailingCueDecision(windows, 400L))
     }
 
     @Test
@@ -152,16 +152,10 @@ class PlaybackCrossfadeEnvelopeTest {
         val shortSilence = listOf(CrossfadeLevelWindow(0L, 20L, 0.2f), CrossfadeLevelWindow(20L, 80L, 0f))
         val emptyAudio = listOf(CrossfadeLevelWindow(0L, 80L, 0f))
 
-        assertEquals(80L to 0L, CrossfadeCueAlgorithm.trailingCue(shortSilence, 80L))
-        assertEquals(0L to 80L, CrossfadeCueAlgorithm.trailingCue(emptyAudio, 80L))
+        assertEquals(CrossfadeCueDecision(80L, 0L, CrossfadeCueEvidence.Audible), CrossfadeCueAlgorithm.trailingCueDecision(shortSilence, 80L))
         assertEquals(
-            CrossfadeCueEvidence.AllSilent,
-            CrossfadeCueAlgorithm.trailingCueDecision(
-                windows = emptyAudio,
-                durationMs = 80L,
-                analyzedStartMs = 0L,
-                analyzedEndMs = 80L,
-            ).evidence,
+            CrossfadeCueDecision(0L, 80L, CrossfadeCueEvidence.AllSilent),
+            CrossfadeCueAlgorithm.trailingCueDecision(emptyAudio, 80L),
         )
         assertEquals(
             CrossfadeCueEvidence.NoUsableWindows,
@@ -176,11 +170,12 @@ class PlaybackCrossfadeEnvelopeTest {
             CrossfadeLevelWindow(120L, 140L, 0.2f),
         )
 
-        assertEquals(120L to 120L, CrossfadeCueAlgorithm.leadingCue(windows))
+        assertEquals(CrossfadeCueDecision(120L, 120L, CrossfadeCueEvidence.Audible), CrossfadeCueAlgorithm.leadingCueDecision(windows, analyzedEndMs = 140L))
         assertEquals(
-            0L to 0L,
-            CrossfadeCueAlgorithm.leadingCue(
+            CrossfadeCueDecision(0L, 0L, CrossfadeCueEvidence.Audible),
+            CrossfadeCueAlgorithm.leadingCueDecision(
                 windows = listOf(CrossfadeLevelWindow(0L, 80L, 0f), CrossfadeLevelWindow(80L, 100L, 0.2f)),
+                analyzedEndMs = 100L,
             ),
         )
     }
@@ -380,13 +375,13 @@ class PlaybackCrossfadeEnvelopeTest {
         val aboveFloor = CrossfadeLevelWindow(20L, 40L, 4f / 32_768f)
 
         assertEquals(
-            0L to 20L,
-            CrossfadeCueAlgorithm.trailingCue(
+            CrossfadeCueDecision(0L, 20L, CrossfadeCueEvidence.AllSilent),
+            CrossfadeCueAlgorithm.trailingCueDecision(
                 windows = listOf(belowFloor),
                 durationMs = 20L,
             ),
         )
-        assertEquals(40L to 0L, CrossfadeCueAlgorithm.trailingCue(listOf(belowFloor, aboveFloor), 40L))
+        assertEquals(CrossfadeCueDecision(40L, 0L, CrossfadeCueEvidence.Audible), CrossfadeCueAlgorithm.trailingCueDecision(listOf(belowFloor, aboveFloor), 40L))
     }
 
     @Test

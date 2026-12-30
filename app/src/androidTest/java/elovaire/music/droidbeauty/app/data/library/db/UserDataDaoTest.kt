@@ -48,9 +48,7 @@ class UserDataDaoTest {
     fun removingSongsPreservesPlaylistAndFavoriteOrdering() = runBlocking {
         dao.insertPlaylist(UserPlaylistEntity(1L, "Test", false))
         dao.replacePlaylistEntries(1L, listOf(10L, 20L, 30L))
-        listOf(10L, 20L, 30L).forEachIndexed { position, songId ->
-            dao.insertFavorite(FavoriteSongEntity(songId, position))
-        }
+        dao.insertFavorites(listOf(10L, 20L, 30L).mapIndexed { position, songId -> FavoriteSongEntity(songId, position) })
 
         dao.removeSongReferences(setOf(20L))
 

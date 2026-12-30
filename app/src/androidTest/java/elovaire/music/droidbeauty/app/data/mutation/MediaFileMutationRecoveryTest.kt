@@ -71,6 +71,7 @@ class MediaFileMutationRecoveryTest {
         val reopened = journal()
         val localRecovery = reopened.recoverIncomplete() as MediaMutationRecoveryResult.Success
         assertEquals(0, localRecovery.remainingCount)
+        assertEquals(id, database.mediaMutationDao().recoverableNetworkMutations(1).single().mutationId)
         assertEquals("Music/.elovaire-edit.tmp", database.mediaMutationDao().mutation(id)?.recoveryNetworkTemporaryPath)
         reopened.resolveNetworkTemporary(id, "Music/.elovaire-edit.tmp")
         reopened.clearBackup(id, backup)
@@ -78,6 +79,7 @@ class MediaFileMutationRecoveryTest {
         assertNull(cleared.recoveryBackupPath)
         assertNull(cleared.recoveryReplacementPath)
         assertNull(cleared.recoveryNetworkSourceFingerprint)
+        assertTrue(database.mediaMutationDao().recoverableNetworkMutations(1).isEmpty())
     }
 
     @Test
@@ -103,7 +105,7 @@ class MediaFileMutationRecoveryTest {
                 )
             }
         }
-        val pending = database.mediaMutationDao().recoverableMutations(10).single()
+        val pending = database.mediaMutationDao().recoverableLocalMutations(10).single()
         val backup = File(checkNotNull(pending.recoveryBackupPath)).also(backups::add)
         assertEquals(MediaMutationStatus.TempVerified.name, pending.status)
         assertArrayEquals(original, backup.readBytes())
@@ -125,7 +127,7 @@ class MediaFileMutationRecoveryTest {
         // A failed rollback is terminal for the edit, but its recovery material must stay discoverable.
         database.mediaMutationDao().upsertMutation(pending.copy(status = MediaMutationStatus.Failed.name, updatedAtMs = 0))
         assertEquals(0, database.persistenceMaintenanceDao().deleteTerminalMutationsBefore(Long.MAX_VALUE))
-        assertEquals(1, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(1, database.mediaMutationDao().recoverableLocalMutationCount())
         val recovery = journal()
         assertEquals(1, (recovery.recoverIncomplete() as MediaMutationRecoveryResult.Success).recoveredCount)
         assertArrayEquals(original, read(song.uri))
@@ -174,7 +176,7 @@ class MediaFileMutationRecoveryTest {
         val id = (result as VerifiedMediaFileMutationResult.Success).mutationId!!
         assertEquals(MediaMutationStatus.Completed.name, database.mediaMutationDao().mutation(id)?.status)
         assertNull(database.mediaMutationDao().mutation(id)?.recoveryBackupPath)
-        assertEquals(0, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(0, database.mediaMutationDao().recoverableLocalMutationCount())
     }
 
     @Test
@@ -241,7 +243,7 @@ class MediaFileMutationRecoveryTest {
         assertTrue(result is VerifiedMediaFileMutationResult.Failure)
         assertFalse((result as VerifiedMediaFileMutationResult.Failure).rollbackFailed)
         assertArrayEquals(original, read(song.uri))
-        assertEquals(0, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(0, database.mediaMutationDao().recoverableLocalMutationCount())
     }
 
     @Test
@@ -291,7 +293,7 @@ class MediaFileMutationRecoveryTest {
         assertTrue(result is VerifiedMediaFileMutationResult.Success)
         assertArrayEquals(original, read(song.uri))
         assertFalse(backup.exists())
-        assertEquals(0, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(0, database.mediaMutationDao().recoverableLocalMutationCount())
     }
 
     @Test
@@ -309,7 +311,7 @@ class MediaFileMutationRecoveryTest {
             if (phase == MediaMutationTransactionPhase.OriginalOverwrite) throw SecurityException("Write access expired")
         })
         assertEquals(1, (recovery.recoverIncomplete() as MediaMutationRecoveryResult.Success).recoveredCount)
-        assertEquals(0, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(0, database.mediaMutationDao().recoverableLocalMutationCount())
         assertFalse(backup.exists())
     }
 
@@ -323,7 +325,7 @@ class MediaFileMutationRecoveryTest {
             verifyWorkingCopy = { resolver.openOutputStream(song.uri, "rwt")!!.use { it.write(changed) } })
         assertTrue(result is VerifiedMediaFileMutationResult.Failure)
         assertArrayEquals(changed, read(song.uri))
-        assertEquals(0, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(0, database.mediaMutationDao().recoverableLocalMutationCount())
     }
 
     @Test
@@ -365,7 +367,7 @@ class MediaFileMutationRecoveryTest {
         val recovery = journal()
         assertTrue(recovery.recoverIncomplete() is MediaMutationRecoveryResult.Failure)
         assertArrayEquals(original, read(healthy.uri))
-        assertEquals(1, database.mediaMutationDao().recoverableMutationCount())
+        assertEquals(1, database.mediaMutationDao().recoverableLocalMutationCount())
         inaccessible.writeBytes(saved)
         assertEquals(1, (recovery.recoverIncomplete() as MediaMutationRecoveryResult.Success).recoveredCount)
     }

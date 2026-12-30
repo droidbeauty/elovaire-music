@@ -83,15 +83,6 @@ internal interface MediaLibraryBrowser {
     fun search(query: String, limit: Int = 50): List<MediaItem>
 
     fun rankedSearch(query: String, scope: BrowserSearchScope? = null): RankedSearch
-
-    fun searchPage(query: String, offset: Int, limit: Int): List<MediaItem> {
-        if (offset < 0 || limit <= 0 || offset.toLong() + limit > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) {
-            return emptyList()
-        }
-        return rankedSearch(query).page(offset, limit)
-    }
-
-    fun searchCount(query: String): Int = rankedSearch(query).count
 }
 
 internal interface MediaLibraryCommandResolver {

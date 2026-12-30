@@ -11,7 +11,6 @@ internal data class SearchUiCopy(
     val nothingSearchedTitle: String,
     val nothingSearchedMessage: String,
     val suggestedAlbumsTitle: String,
-    val suggestedAlbumsSubtitle: String,
     val recentlySearched: String,
     val clearHistory: String,
     val noResultsTitle: String,
@@ -281,10 +280,8 @@ internal data class SettingsLanguageCopy(
     val settings: String,
     val appearance: String,
     val theme: String,
-    val textSize: String,
     val language: String,
     val sound: String,
-    val bassBoost: String,
     val spaciousness: String,
     val equalizer: String,
     val otherSettings: String,
@@ -295,7 +292,6 @@ internal data class SettingsLanguageCopy(
     val volumeNormalization: String = "Volume normalization",
     val volumeNormalizationSubtitle: String = "Reduce loudness differences between songs when supported by file metadata",
     val crossfadeTitle: String = "Crossfade",
-    val crossfadeSubtitle: String = "Adjust the transition between songs",
     val managePlaylistsTitle: String = "Manage playlists",
     val managePlaylistsSubtitle: String = "Import and export your playlists",
     val onlineLyricsTitle: String = "Online lyrics",
@@ -306,7 +302,6 @@ internal data class SettingsLanguageCopy(
 
 internal data class NowPlayingBarStyleCopy(
     val title: String,
-    val subtitle: String,
     val floating: String,
     val compact: String,
 )

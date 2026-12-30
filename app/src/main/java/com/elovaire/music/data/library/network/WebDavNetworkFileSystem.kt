@@ -427,10 +427,7 @@ internal class WebDavNetworkFileSystem(
     private fun parsePropFindResponse(response: Response, source: NetworkLibrarySource, path: String): List<NetworkFileEntry> {
         if (response.code !in 200..299) throw WebDavHttpException(response.code)
         val body = response.body ?: throw IOException("WebDAV response has no body")
-        return parseMultiStatusStream(
-            WebDavBoundedInputStream(body.byteStream(), MAX_PROPFIND_BYTES),
-            source, path, requireComplete = true,
-        )
+        return parseMultiStatus(body.byteStream(), source, path)
     }
 
     private fun openConnection(url: URL, credentials: NetworkCredentials, sourceId: String): HttpURLConnection {
@@ -498,22 +495,12 @@ internal class WebDavNetworkFileSystem(
     }
 
     internal fun parseMultiStatus(
-        body: ByteArray,
-        source: NetworkLibrarySource,
-        requestedPath: String,
-        requireComplete: Boolean = false,
-    ): List<NetworkFileEntry> = parseMultiStatusStream(
-        WebDavBoundedInputStream(ByteArrayInputStream(body), MAX_PROPFIND_BYTES), source, requestedPath, requireComplete,
-    )
-
-    private fun parseMultiStatusStream(
         input: InputStream,
         source: NetworkLibrarySource,
         requestedPath: String,
-        requireComplete: Boolean,
-    ): List<NetworkFileEntry> = WebDavMultistatusReader(requestedPath, requireComplete) { href ->
+    ): List<NetworkFileEntry> = WebDavMultistatusReader(requestedPath) { href ->
         hrefToPath(href, source, requestedPath)
-    }.read(input)
+    }.read(WebDavBoundedInputStream(input, MAX_PROPFIND_BYTES))
 
     internal fun hrefToPath(href: String, source: NetworkLibrarySource, requestedPath: String): String? {
         val requestUrl = NetworkPathPolicy.webDavResourceUrl(source.server, requestedPath) ?: return null

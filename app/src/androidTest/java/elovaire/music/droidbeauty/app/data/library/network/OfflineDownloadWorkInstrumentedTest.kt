@@ -51,7 +51,7 @@ class OfflineDownloadWorkInstrumentedTest {
             assertEquals(WorkInfo.State.FAILED, work.single().state)
             assertEquals("Failed", dao.download(key)?.state)
             assertEquals("SourceRemoved", dao.download(key)?.failureKind)
-            assertTrue(dao.removePin(key, "track", "test"))
+            assertEquals(request, dao.removePinWithResult(key, "track", "test").cleanupRequestId)
             assertEquals(1, dao.deleteUnpinned(key))
         } finally {
             workManager.cancelUniqueWork(uniqueName).result.get()
@@ -89,7 +89,7 @@ class OfflineDownloadWorkInstrumentedTest {
             assertEquals(1, dao.attachStage(removalKey, removalRequest, stage, "revision", 3))
             assertEquals(1, dao.checkpoint(removalKey, removalRequest, stage, 3))
             assertTrue(dao.publish(removalKey, removalRequest, stage, "revision", stored.name, 3, digest).published)
-            assertEquals(removalRequest, dao.removePinAndGetRequest(removalKey, "track", "test"))
+            assertEquals(removalRequest, dao.removePinWithResult(removalKey, "track", "test").cleanupRequestId)
             val orphanName = files.createStage()
             withContext(Dispatchers.Main) { (context as ElovaireApp).container.start() }
             withTimeout(60_000) {
@@ -98,7 +98,7 @@ class OfflineDownloadWorkInstrumentedTest {
             }
             assertTrue(!context.filesDir.resolve("remote-offline-v1").resolve(stored.name).exists())
             assertEquals("SourceRemoved", dao.download(key)?.failureKind)
-            assertTrue(dao.removePin(key, "track", "test"))
+            assertEquals(request, dao.removePinWithResult(key, "track", "test").cleanupRequestId)
             assertEquals(1, dao.deleteUnpinned(key))
         } finally {
             workManager.cancelUniqueWork(uniqueName).result.get()

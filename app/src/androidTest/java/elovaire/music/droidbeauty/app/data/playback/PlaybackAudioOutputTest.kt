@@ -16,13 +16,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 @RunWith(AndroidJUnit4::class)
-class UsbDacHardwareVolumeManagerTest {
+class PlaybackAudioOutputTest {
     @Test
     fun capabilitiesFollowOnlyTheSuppliedRouteIncludingRouteLoss() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val audio = context.getSystemService(AudioManager::class.java)
         val output = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).first { it.isSink }
-        val route = AudioOutputRouteSnapshot(1L, listOf(output, output), null, emptyList())
+        val route = AudioOutputRouteSnapshot(1L, listOf(output, output))
         val active = AudioOutputCapabilityReader.fromRoute(route, 33)
         assertEquals(AudioOutputCapabilitySource.ActiveRoute, active.source)
         assertEquals(output.id, active.devices.single().id)
@@ -33,7 +33,7 @@ class UsbDacHardwareVolumeManagerTest {
     }
 
     @Test
-    fun usbSliderAndSystemVolumeStayInSync() {
+    fun sliderAndSystemVolumeStayInSync() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val audioManager = context.getSystemService(AudioManager::class.java)
@@ -47,10 +47,6 @@ class UsbDacHardwareVolumeManagerTest {
         instrumentation.runOnMainSync {
             val manager = PlaybackManager(context, scope)
             try {
-                val controller = PlaybackManager::class.java.getDeclaredField("audioOutputController")
-                    .apply { isAccessible = true }.get(manager) as PlaybackAudioOutputController
-                controller.currentAudioRouteSnapshot = AudioOutputRouteSnapshot(1L, emptyList(),
-                    UsbAudioDeviceDescriptor(1, AudioDeviceInfo.TYPE_USB_DEVICE, true), emptyList())
                 val sliderStep = 1
                 manager.setVolume(sliderStep.toFloat() / maximum)
                 assertEquals(sliderStep, audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
@@ -75,30 +71,5 @@ class UsbDacHardwareVolumeManagerTest {
         assertTrue(requestedAudioProcessing(false, true,
             elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata(trackGainDb = -6f)).requiresProcessing)
         assertFalse(requestedAudioProcessing(false, false, null).requiresProcessing)
-    }
-
-    @Test
-    fun unsupportedUsbHostAndReleasedManagerRejectRouteWork() {
-        val manager = UsbDacHardwareVolumeManager(
-            context = InstrumentationRegistry.getInstrumentation().targetContext,
-            audioManager = null,
-            usbManager = null,
-            usbHostSupported = false,
-            scope = CoroutineScope(Dispatchers.Default),
-        )
-        val initial = manager.status.value
-
-        manager.updateAudioOutputDevice(
-            UsbAudioDeviceDescriptor(
-                id = 1,
-                type = AudioDeviceInfo.TYPE_USB_DEVICE,
-                isSink = true,
-            ),
-        )
-        manager.release()
-        manager.release()
-
-        assertEquals(initial, manager.status.value)
-        assertFalse(manager.setHardwareVolume(0.5f))
     }
 }

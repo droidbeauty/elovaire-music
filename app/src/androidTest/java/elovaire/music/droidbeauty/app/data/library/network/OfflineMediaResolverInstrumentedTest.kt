@@ -64,7 +64,7 @@ class OfflineMediaResolverInstrumentedTest {
             var lookups = 0
             val revokingDao = object : OfflineDownloadDao by dao {
                 override suspend fun playableMedia(itemKey: String): OfflineMediaEntity? {
-                    if (++lookups == 2) dao.removePin(key, "track", "explicit")
+                    if (++lookups == 2) dao.removePinWithResult(key, "track", "explicit")
                     return dao.playableMedia(itemKey)
                 }
             }
@@ -110,7 +110,7 @@ class OfflineMediaResolverInstrumentedTest {
             credentialChange.close()
             assertNull(resolver.open(id, "song.flac", 0, -1))
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "secret"))
-            assertTrue(dao.removePin(key, "track", "explicit"))
+            assertEquals("request-repin", dao.removePinWithResult(key, "track", "explicit").cleanupRequestId)
             assertNull(resolver.open(id, "song.flac", 0, -1))
             assertThrows(DataSourceException::class.java) { dataSource.open(DataSpec(uri)) }
             dataSource.close()

@@ -47,17 +47,17 @@ internal object RomanianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Anterior", "Următor", "Derulează înapoi", "Derulează înainte")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimizează", "Resetează temporizatorul", "Sunet oprit", "Volum maxim")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Confirmă melodiile adăugate", "Schimbă ordinea melodiei")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Închide selectarea limbii", "Text mai mic", "Text mai mare")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Închide selectarea limbii")
     const val accessibility_showAllSongResultsLabel_1 = "Afișează toate rezultatele pentru melodii"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Amestecă lista", "Amestecă melodiile artistului")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Adaugă melodia la favorite"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Elimină melodia din favorite"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Listă", "Listă compactă", "Grilă", "Grilă densă")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Editează etichetele", "Albumul nu a fost găsit", "Etichetele albumului", "Titlul albumului", "Artistul albumului", "Anul lansării", "Gen", "Atinge pentru a alege o copertă nouă", "Melodii", "Piesă", "Titlul melodiei", "Artistul melodiei", "Numărul piesei", "Numărul discului")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informații despre artist", "Discografie", "Se încarcă discografia…", "Discografia nu este disponibilă", "Data lansării")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informații despre artist", "Discografie", "Se încarcă discografia…", "Discografia nu este disponibilă")
     const val artistInfo_closeArtistInfoLabel_1 = "Închide informațiile despre artist"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Editează audiocartea", "Audiocartea nu a fost găsită", "Informații despre carte", "Titlul cărții", "Autor", "Descriere", "Anul lansării", "Gen", "Atinge coperta pentru a o schimba", "Părți", "Titlul părții", "Artistul părții", "Numărul părții", "Numărul discului", "Salvează")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiocărți", "Continuă ascultarea", "Toate audiocărțile", "Autor", "Continuă", "Redă", "Redă din nou", "Începe de la capăt", "Capitole", "Finalizată", "Neîncepută", "În ascultare", "Viteză", "Părți", "Înapoi 15 secunde", "Înainte 15 secunde", "Editează etichetele audiocărții")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiocărți", "Continuă ascultarea", "Toate audiocărțile", "Autor", "Continuă", "Redă", "Redă din nou", "Începe de la capăt", "Capitole", "Finalizată", "Neîncepută", "În ascultare", "Editează etichetele audiocărții")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Despre această carte", "Se încarcă descrierea…", "Nu există descriere", "MAI MULT", "Închide descrierea")
     const val audiobook_audiobookFinishedLabel_1 = "Finalizat"
     const val audiobook_audiobookPartsCount_variant_1 = "parte"
@@ -70,7 +70,6 @@ internal object RomanianTranslations {
     const val equalizer_preampLabel_1 = "Preamplificare"
     const val externalAudio_externalAudioLabel_1 = "Audio extern"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Ține apăsată o secțiune și trage-o pentru a o muta", "Redat ultima dată", "Poziție fixă", "Mută în sus", "Mută în jos", "Reordonează")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Personalizează aspectul ecranului principal"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Aspectul paginii principale"
     const val home_albumOfDayTitle_1 = "Albumul zilei"
     const val home_availableReleasesLabel_plural_1 = "lansare disponibilă"
@@ -79,7 +78,7 @@ internal object RomanianTranslations {
     const val home_firstLaunchPermissionButton_1 = "Permite accesul"
     const val home_firstLaunchPermissionMessage_1 = "Aplicația caută în mod implicit muzică în folderul Music al dispozitivului"
     const val home_firstLaunchPermissionTitle_1 = "Bun venit la Elovaire"
-    val home_homeCopy_1 get() = HomeUiCopy("Se indexează biblioteca", "Melodiile și albumele vor apărea după încheierea indexării", "Nu a fost găsită muzică", "Melodiile și albumele vor apărea aici când adaugi muzică în folderul implicit Music al dispozitivului", "Nu există încă adăugări recente", "Adaugă albume în folderul Music al dispozitivului, iar cele mai noi vor apărea aici automat", "Redate recent", "Redă o melodie pentru a începe istoricul de ascultare", "Albume preferate", "Muzica la care revii des", "Nu ai deschis încă niciun album", "Deschide un album pentru a-i vedea coperta aici")
+    val home_homeCopy_1 get() = HomeUiCopy("Se indexează biblioteca", "Melodiile și albumele vor apărea după încheierea indexării", "Nu a fost găsită muzică", "Melodiile și albumele vor apărea aici când adaugi muzică în folderul implicit Music al dispozitivului", "Redate recent", "Redă o melodie pentru a începe istoricul de ascultare", "Albume preferate", "Nu ai deschis încă niciun album", "Deschide un album pentru a-i vedea coperta aici")
     const val home_localizedCountLabel_plural_1 = "melodie"
     const val home_localizedCountLabel_plural_10 = "genuri"
     const val home_localizedCountLabel_plural_2 = "melodii"
@@ -92,11 +91,11 @@ internal object RomanianTranslations {
     const val home_localizedCountLabel_plural_9 = "gen"
     val home_localizedPlaylistCountLabel_1 get() = Triple("listă", "liste", "liste")
     val home_repeatModeLabel_1 get() = Triple("Ordine", "Repetă una", "Repetă toate")
-    val home_rootUiCopy_1 get() = RootUiCopy("Este necesar accesul la stocare", "Aplicația caută muzică în dosarul Music", "Permite accesul", "Elovaire", "Toate albumele", "În ordine alfabetică după artistul albumului, apoi după titlul albumului", "Redenumește lista", "Salvează", "Listă nouă", "Imagine substituentă pentru coperta listei", "Creează o listă", "Atinge pentru a crea o listă", "Numele listei", "Șterge numele", "Lista nu conține încă melodii", "Caută în bibliotecă", "Adaugă melodii", "Se încarcă versurile…", "Versuri indisponibile", "Ascunde versurile", "OK", "Albumul nu a fost găsit", "Lista nu a fost găsită", "Cele mai ascultate melodii", "lansări disponibile", "Redă albumul", "Amestecă albumul", "Editează etichetele", "Salvează modificările", "Editează lista")
+    val home_rootUiCopy_1 get() = RootUiCopy("Este necesar accesul la stocare", "Aplicația caută muzică în dosarul Music", "Permite accesul", "Elovaire", "Toate albumele", "În ordine alfabetică după artistul albumului, apoi după titlul albumului", "Redenumește lista", "Salvează", "Listă nouă", "Imagine substituentă pentru coperta listei", "Creează o listă", "Numele listei", "Șterge numele", "Lista nu conține încă melodii", "Caută în bibliotecă", "Adaugă melodii", "Se încarcă versurile…", "Versuri indisponibile", "Ascunde versurile", "OK", "Albumul nu a fost găsit", "Lista nu a fost găsită", "Cele mai ascultate melodii", "lansări disponibile", "Redă albumul", "Amestecă albumul", "Editează etichetele", "Salvează modificările", "Editează lista")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Se actualizează automat"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Acasă", "Bibliotecă", "Liste", "Caută", "Melodii", "Albume", "Artiști", "Genuri", "Luminos", "Întunecat", "Sistem", "găsite", "Muzica ta într-o experiență elegantă")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Acasă", "Bibliotecă", "Liste", "Caută", "Melodii", "Albume", "Artiști", "Genuri", "Luminos", "Întunecat", "Sistem")
     const val library_dateAddedName_1 = "data adăugării"
     const val library_durationName_1 = "durată"
     const val library_genreName_1 = "gen"
@@ -143,7 +142,7 @@ internal object RomanianTranslations {
     const val playback_playingFromPrefix_1 = "Se redă din"
     const val playback_privacyPolicySettingsSubtitle_1 = "Cum gestionează Elovaire fișierele, permisiunile, solicitările de rețea și datele aplicației"
     const val playback_queueTitle_1 = "Coadă"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Temporizator de somn", "Oprit", "Sfârșitul melodiei", "Confirmă", "Închide temporizatorul")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Temporizator de somn", "Sfârșitul melodiei", "Confirmă", "Închide temporizatorul")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Coada operațiunilor cu datele utilizatorului este plină"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Operațiunea bazei de date a eșuat"
     const val playlistFeedback_playlistMutationNoResult_1 = "Modificarea nu a produs un rezultat"
@@ -171,30 +170,29 @@ internal object RomanianTranslations {
             privacyPolicySection("Actualizări GitHub", "Sistemul de actualizare verifică numai versiunile publice GitHub și descarcă un APK și suma sa de control când verifici actualizările sau este programată o verificare automată în prim-plan. GitHub primește informații obișnuite ale solicitării, precum adresa IP; Elovaire verifică suma, numele pachetului, versiunea și certificatul de semnare înainte de a cere instalarea prin Android"),
             privacyPolicySection("Partajare, păstrare și ștergere", "Elovaire nu vinde și nu partajează datele tale muzicale locale. Datele rămân până când le ștergi din aplicație, ștergi datele aplicației sau o dezinstalezi; fișierele temporare de actualizare sunt eliminate când nu mai sunt necesare, iar codul sursă și APK-urile sunt disponibile la github.com/droidbeauty/elovaire-music"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Surse de rețea", "Disponibil", "Se verifică…", "Autentifică-te", "Permite rețeaua locală", "Adaugă sursă", "Închide selectorul de surse", "Alege un dosar de pe acest dispozitiv", "NAS sau WebDAV", "Conectează-te la o sursă de muzică din rețea", "Elimini sursa de rețea?", "Sursa este eliminată doar din bibliotecă. Fișierele din rețea nu sunt șterse", "Elimină", "Sursă de rețea", "Salvează sursa de rețea", "Nume", "Server", "Server HTTPS", "Partajare / cale", "Cale", "Nume de utilizator", "Domeniu / grup de lucru (opțional)", "Parolă", "Conexiunea este disponibilă", "Permite accesul la rețeaua locală în setările Android", "Este necesară autentificarea", "Gazda nu poate fi accesată", "Verifică serverul și calea", "Sursa de rețea nu este disponibilă", "Se testează conexiunea…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Surse de rețea", "Disponibil", "Se verifică…", "Autentifică-te", "Permite rețeaua locală", "Adaugă sursă", "Închide selectorul de surse", "Alege un dosar de pe acest dispozitiv", "Conectează-te la o sursă de muzică din rețea", "Elimini sursa de rețea?", "Sursa este eliminată doar din bibliotecă. Fișierele din rețea nu sunt șterse", "Elimină", "Sursă de rețea", "Nume", "Server", "Server HTTPS", "Partajare / cale", "Cale", "Nume de utilizator", "Domeniu / grup de lucru (opțional)", "Parolă", "Conexiunea este disponibilă", "Permite accesul la rețeaua locală în setările Android", "Este necesară autentificarea", "Gazda nu poate fi accesată", "Verifică serverul și calea", "Sursa de rețea nu este disponibilă", "Se testează conexiunea…")
     const val privacy_privacyPolicyCopy_1 = "Politica de confidențialitate"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stilul barei de redare", "Personalizează playerul", "Plutitor", "Compact")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stilul barei de redare", "Plutitor", "Compact")
     const val search_nowPlayingStyleDescription_variant_1 = "Player pe toată lățimea deasupra barei de navigare"
     const val search_nowPlayingStyleDescription_variant_2 = "Player plutitor deasupra barei de navigare"
     const val search_recentAdditionsEmptyMessage_1 = "Adaugă muzică pe dispozitiv pentru a o vedea aici"
-    val search_searchCopy_1 get() = SearchUiCopy("Artiști, albume și altele", "Șterge căutarea", "Nu ai căutat nimic încă", "Mai multe rezultate vor apărea aici când cauți melodii și albume", "Albume sugerate", "Poate dorești să le reasculți", "Căutări recente", "Șterge istoricul", "Niciun rezultat", "Nu există încă rezultate în biblioteca offline actuală pentru", "", "artiști găsiți", "albume găsite", "melodii găsite")
+    val search_searchCopy_1 get() = SearchUiCopy("Artiști, albume și altele", "Șterge căutarea", "Nu ai căutat nimic încă", "Mai multe rezultate vor apărea aici când cauți melodii și albume", "Albume sugerate", "Căutări recente", "Șterge istoricul", "Niciun rezultat", "Nu există încă rezultate în biblioteca offline actuală pentru", "", "artiști găsiți", "albume găsite", "melodii găsite")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Viteza de redare", "Ajustează viteza narațiunii cărții audio", "Derulează înapoi la reluare", "Revino cu durata aleasă când reiei cartea")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Redare"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Setări pentru audiocărți", "Personalizează redarea audiocărților", "Salt înapoi", "Salt înainte", "s", "Reia audiocartea", "Continuă de la ultima poziție salvată")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Setări pentru audiocărți", "Salt înapoi", "Salt înainte", "s", "Reia audiocartea", "Continuă de la ultima poziție salvată")
     const val settingsFeature_smartPlaylistDescription_1 = "Melodii adăugate recent în bibliotecă"
     const val settingsFeature_smartPlaylistDescription_2 = "Melodiile pe care le asculți cel mai des"
     const val settingsFeature_smartPlaylistDescription_3 = "Melodiile marcate ca favorite"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Liste inteligente", "Configurează comportamentul listelor inteligente", "Mixuri disponibile", "Lungimea listei de redare", "Alege câte melodii poate afișa fiecare mix")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "Tranziție de $formattedDuration s · Prag de liniște $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇷🇴"
     const val settingsScreen_updateActionLabel_1 = "Verifică"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Durata tranziției", "Stabilește cât timp se suprapun melodiile în timpul tranziției", "Prag de liniște", "La începutul și la sfârșitul melodiei, sunetele sub acest nivel sunt considerate liniște")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Se scanează", "Gata")
     val settings_playlistManagementCopy_1 get() = listOf("Importă", "Exportă toate", "Nu ai liste de redare", "Creează cel puțin o listă pentru a o exporta", "Exportă")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Setări", "Aspect", "Temă", "Dimensiunea textului", "Limbă", "Sunet", "Amplificare bas", "Spațialitate", "Egalizator", "Alte setări", "Scanează biblioteca", "Actualizează indexul pentru conținut nou", "Scanează", "Noutăți")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Setări", "Aspect", "Temă", "Limbă", "Sunet", "Spațialitate", "Egalizator", "Alte setări", "Scanează biblioteca", "Actualizează indexul pentru conținut nou", "Scanează", "Noutăți")
     const val settings_volumeNormalizationSubtitle_1 = "Reduce diferențele de volum dintre melodii când metadatele fișierului permit acest lucru"
     const val settings_volumeNormalizationTitle_1 = "Normalizarea volumului"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Tranziție între melodii", "Ajustează tranziția dintre melodii", "Gestionează listele", "Importă și exportă listele", "Versuri online", "Obține versuri de la LRCLIB", "Verifică actualizările", "Verifică dacă este disponibilă o versiune nouă")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Tranziție între melodii", "Gestionează listele", "Importă și exportă listele", "Versuri online", "Obține versuri de la LRCLIB", "Verifică actualizările", "Verifică dacă este disponibilă o versiune nouă")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Redă aleatoriu lista inteligentă", "Șterge lista inteligentă")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Ștergi lista inteligentă?", "Aceasta elimină doar regulile salvate")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Editează regulile"
@@ -270,7 +268,7 @@ internal object RomanianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Etichetele nu pot fi salvate"
     const val tagFeedback_unsupportedArtworkError_1 = "Coperta nu poate fi încorporată în siguranță în acest format audio"
     const val tagFeedback_unsupportedTagUriError_1 = "Adresa fișierului nu este acceptată"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Supraeșantionare audio", "Activează supraeșantionarea", "Conversie filtrată a ratei de eșantionare în timpul redării", "Oprit", "Factor de supraeșantionare", "Filtru de înaltă precizie", "Un filtru mai precis consumă mai multă baterie. Când este oprit, se folosește filtrarea echilibrată", "Rezervă de nivel", "Redu nivelul de ieșire pentru a lăsa loc vârfurilor create prin interpolare", "Supraeșantionarea păstrează înălțimea, durata și canalele audio. Nu poate recupera detaliile pierdute prin compresie; se folosește cel mai mare factor acceptat, până la 384 kHz, sau rata originală dacă nu este posibil; Android poate reeșantiona ieșirea, iar activarea folosește procesare software în locul redării directe sau delegate hardware-ului")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Supraeșantionare audio", "Activează supraeșantionarea", "Conversie filtrată a ratei de eșantionare în timpul redării", "Factor de supraeșantionare", "Filtru de înaltă precizie", "Un filtru mai precis consumă mai multă baterie. Când este oprit, se folosește filtrarea echilibrată", "Rezervă de nivel", "Redu nivelul de ieșire pentru a lăsa loc vârfurilor create prin interpolare", "Supraeșantionarea păstrează înălțimea, durata și canalele audio. Nu poate recupera detaliile pierdute prin compresie; se folosește cel mai mare factor acceptat, până la 384 kHz, sau rata originală dacă nu este posibil; Android poate reeșantiona ieșirea, iar activarea folosește procesare software în locul redării directe sau delegate hardware-ului")
     const val upscaler_upscalerSetToDefault_1 = "Restabilește valorile implicite"
     val widgetCopy_widgetCopy_1 get() = listOf("Piesa anterioară", "Piesa următoare")
 }

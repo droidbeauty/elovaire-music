@@ -240,11 +240,11 @@ internal fun AlbumRouteHost(
 
 @Composable
 internal fun rememberRoutedAlbum(albumId: Long?, albums: List<Album>, albumsById: Map<Long, Album>): Album? {
-    var routedSongIds by rememberSaveable(albumId) { mutableStateOf(arrayListOf<Long>()) }
+    var routedSongIds by rememberSaveable(albumId) { mutableStateOf(emptyList<Long>()) }
     val routedIdSet = remember(routedSongIds) { routedSongIds.toSet() }
     val album = resolveRoutedAlbum(albumId, albums, albumsById, routedIdSet)
     LaunchedEffect(album?.id, album?.songs) {
-        album?.songs?.mapTo(ArrayList(), Song::id)?.let { ids ->
+        album?.songs?.map(Song::id)?.let { ids ->
             if (routedSongIds != ids) routedSongIds = ids
         }
     }

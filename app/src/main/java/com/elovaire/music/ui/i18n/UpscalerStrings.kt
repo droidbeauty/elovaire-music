@@ -6,7 +6,6 @@ internal data class UpscalerCopy(
     val title: String = "Audio upscaler",
     val enabled: String = "Enable upscaling",
     val subtitle: String = "Filtered sample-rate conversion during playback",
-    val off: String = "Off",
     val multiplier: String = "Upsampling factor",
     val precision: String = "High precision filter",
     val precisionSubtitle: String = "A sharper filter with higher battery use. Balanced filtering is used when off",

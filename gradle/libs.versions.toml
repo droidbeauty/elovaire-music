@@ -1,17 +1,17 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
-activityCompose = "1.13.0"
-androidxCore = "1.19.1"
+activityCompose = "1.13.1"
+androidxCore = "1.20.0"
 composeFoundation = "1.13.1"
 composeMaterial3 = "1.5.0"
 lifecycle = "2.11.1"
-media3 = "1.11.1"
+media3 = "1.11.2"
 metricsPerformance = "1.0.0"
 navigation = "2.10.2"
 profileInstaller = "1.4.1"
 palette = "1.1.0"
-haze = "2.2.0"
+haze = "2.3.0"
 jaudiotagger = "3.0.1"
 junit = "4.13.2"
 androidxTestJunit = "1.3.0"
@@ -20,13 +20,13 @@ androidxTestRunner = "1.7.0"
 androidxTestOrchestrator = "1.6.1"
 androidxBenchmark = "1.5.0"
 androidxTestUiautomator = "2.4.1"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.8"
 dependencyAnalysis = "3.21.0"
 leakcanary = "2.14"
 room = "2.8.5"
 datastore = "1.3.0"
 work = "2.12.0"
-ksp = "2.3.15"
+ksp = "2.3.16"
 tracing = "2.0.5"
 coroutines = "1.11.0"
 serializationCore = "1.13.0"
@@ -48,6 +48,7 @@ composeMultiplatform = "1.13.0"
 savedstateMultiplatform = "1.4.0"
 navigationevent = "1.2.0"
 autofill = "1.3.0"
+graphicsShapes = "1.1.0"
 graphicsPath = "1.1.0"
 emoji = "1.7.0"
 customview = "1.2.0"
@@ -59,7 +60,7 @@ failureaccess = "1.0.3"
 recyclerview = "1.4.0"
 mediaCompat = "1.8.0"
 sqlite = "2.7.1"
-okio = "3.18.2"
+okio = "3.19.0"
 atomicfu = "0.33.0"
 slf4j = "2.0.20"
 
@@ -127,10 +128,12 @@ androidx-startup = { group = "androidx.startup", name = "startup-runtime", versi
 androidx-versionedparcelable = { group = "androidx.versionedparcelable", name = "versionedparcelable", version.ref = "versionedparcelable" }
 compose-multiplatform-ui = { group = "org.jetbrains.compose.ui", name = "ui", version.ref = "composeMultiplatform" }
 compose-multiplatform-animation = { group = "org.jetbrains.compose.animation", name = "animation-core", version.ref = "composeMultiplatform" }
+savedstate-compose-multiplatform = { group = "org.jetbrains.androidx.savedstate", name = "savedstate-compose", version.ref = "savedstateMultiplatform" }
 savedstate-multiplatform = { group = "org.jetbrains.androidx.savedstate", name = "savedstate", version.ref = "savedstateMultiplatform" }
 androidx-navigationevent = { group = "androidx.navigationevent", name = "navigationevent", version.ref = "navigationevent" }
 androidx-navigationevent-compose = { group = "androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent" }
 androidx-autofill = { group = "androidx.autofill", name = "autofill", version.ref = "autofill" }
+androidx-graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphicsShapes" }
 androidx-graphics-path = { group = "androidx.graphics", name = "graphics-path", version.ref = "graphicsPath" }
 androidx-emoji = { group = "androidx.emoji2", name = "emoji2", version.ref = "emoji" }
 androidx-customview = { group = "androidx.customview", name = "customview", version.ref = "customview" }
@@ -160,10 +163,12 @@ runtime-upgrades = [
     "androidx-versionedparcelable",
     "compose-multiplatform-ui",
     "compose-multiplatform-animation",
+    "savedstate-compose-multiplatform",
     "savedstate-multiplatform",
     "androidx-navigationevent",
     "androidx-navigationevent-compose",
     "androidx-autofill",
+    "androidx-graphics-shapes",
     "androidx-graphics-path",
     "androidx-emoji",
     "androidx-customview",

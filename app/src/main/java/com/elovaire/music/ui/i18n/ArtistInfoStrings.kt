@@ -50,7 +50,6 @@ internal data class ArtistInfoCopy(
     val discography: String,
     val loading: String,
     val unavailable: String,
-    val releaseDate: String,
     val about: String = buttonDescription,
 )
 

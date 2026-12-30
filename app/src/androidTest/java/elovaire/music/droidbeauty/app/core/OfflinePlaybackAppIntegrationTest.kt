@@ -103,7 +103,7 @@ class OfflinePlaybackAppIntegrationTest {
             } finally {
                 val cleanup = ElovaireDatabase.create(context)
                 try {
-                    cleanup.offlineDownloadDao().removePin(key, "track", "explicit")
+                    cleanup.offlineDownloadDao().removePinWithResult(key, "track", "explicit")
                     cleanup.offlineDownloadDao().deleteUnpinned(key)
                 } finally { cleanup.close() }
                 File(directory, stored.name).delete()

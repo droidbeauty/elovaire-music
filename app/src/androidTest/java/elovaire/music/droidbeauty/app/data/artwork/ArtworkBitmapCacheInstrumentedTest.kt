@@ -185,7 +185,7 @@ class ArtworkBitmapCacheInstrumentedTest {
                 val used = if (useBestSize) {
                     ArtworkBitmapCache.bestForUri(uris[0], 768, ArtworkPurpose.UiLarge)
                 } else {
-                    ArtworkBitmapCache.sameSizeForEquivalentPurpose(uris[0], 512, ArtworkPurpose.UiLarge)
+                    ArtworkBitmapCache[keys[0].cacheKey]
                 }
                 assertSame(first, used)
                 val incoming = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
@@ -622,18 +622,10 @@ class ArtworkBitmapCacheInstrumentedTest {
 
             assertSame(
                 bitmap,
-                ArtworkBitmapCache.sameSizeForEquivalentPurpose(
-                    uri,
-                    key.targetPx,
-                    ArtworkPurpose.Notification,
-                ),
+                ArtworkBitmapCache[ArtworkRequestKey(uri, key.targetPx, ArtworkPurpose.Notification).cacheKey],
             )
             assertNull(
-                ArtworkBitmapCache.sameSizeForEquivalentPurpose(
-                    uri,
-                    key.targetPx,
-                    ArtworkPurpose.UiGrid,
-                ),
+                ArtworkBitmapCache[ArtworkRequestKey(uri, key.targetPx, ArtworkPurpose.UiGrid).cacheKey],
             )
         } finally {
             ArtworkBitmapCache.removeAllMatchingUris(listOf(uri.toString()))
@@ -648,8 +640,8 @@ class ArtworkBitmapCacheInstrumentedTest {
         val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         try {
             ArtworkBitmapCache.put(key.cacheKey, bitmap)
-            assertNull(ArtworkBitmapCache.sameSizeForEquivalentPurpose(uri, 512, ArtworkPurpose.Notification))
-            assertSame(bitmap, ArtworkBitmapCache.sameSizeForEquivalentPurpose(uri, 512, ArtworkPurpose.TagEditorPreview))
+            assertNull(ArtworkBitmapCache[ArtworkRequestKey(uri, 512, ArtworkPurpose.Notification).cacheKey])
+            assertSame(bitmap, ArtworkBitmapCache[ArtworkRequestKey(uri, 512, ArtworkPurpose.TagEditorPreview).cacheKey])
         } finally {
             ArtworkBitmapCache.removeAllMatchingUris(listOf(uri.toString()))
             bitmap.recycle()

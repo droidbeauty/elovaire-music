@@ -141,8 +141,8 @@ class OfflineTrackStatusInstrumentedTest {
             assertFalse(awaitStatus { it.snapshot == OfflineSnapshotAvailability.AuthorizationUnavailable }.isAvailableOffline)
         } finally {
             observer.cancel()
-            dao.removePin(key, "track", "explicit")
-            dao.removePin(key, "album", "7")
+            dao.removePinWithResult(key, "track", "explicit")
+            dao.removePinWithResult(key, "album", "7")
             dao.deleteUnpinned(key)
             sources.remove(id)
             credentials.remove(source.credentialKey)

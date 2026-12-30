@@ -133,49 +133,6 @@ internal fun homeLayoutTitle(language: AppLanguage): String = when (language) {
     AppLanguage.English -> EnglishTranslations.homeLayoutScreen_homeLayoutTitle_1
 }
 
-internal fun homeLayoutSubtitle(language: AppLanguage): String = when (language) {
-    AppLanguage.Bulgarian -> BulgarianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Catalan -> CatalanTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Finnish -> FinnishTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Romanian -> RomanianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Slovenian -> SlovenianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Bosnian -> BosnianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Indonesian -> IndonesianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Punjabi -> PunjabiTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Albanian -> AlbanianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.ChineseSimplified -> ChineseSimplifiedTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Croatian -> CroatianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Czech -> CzechTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Danish -> DanishTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Dutch -> DutchTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Bengali -> BengaliTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Estonian -> EstonianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Polish -> PolishTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.German -> GermanTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.French -> FrenchTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Spanish -> SpanishTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Greek -> GreekTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Hindi -> HindiTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Hungarian -> HungarianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Italian -> ItalianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Japanese -> JapaneseTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Korean -> KoreanTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Latvian -> LatvianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Lithuanian -> LithuanianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Malay -> MalayTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Macedonian -> MacedonianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Norwegian -> NorwegianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Portuguese -> PortugueseTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Russian -> RussianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Slovak -> SlovakTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Serbian -> SerbianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Swedish -> SwedishTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Thai -> ThaiTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Ukrainian -> UkrainianTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.Urdu -> UrduTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-    AppLanguage.English -> EnglishTranslations.homeLayoutScreen_homeLayoutSubtitle_1
-}
-
 internal data class HomeLayoutEditorCopy(val hint: String, val lastPlayed: String, val fixed: String, val up: String, val down: String, val reorder: String)
 
 internal fun homeLayoutEditorCopy(language: AppLanguage): HomeLayoutEditorCopy = when (language) {

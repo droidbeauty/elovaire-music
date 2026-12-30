@@ -7,11 +7,11 @@ import org.junit.Test
 
 class AudioFormatPolicyTest {
     @Test
-    fun failedDetectionAndUnknownFilesDoNotClaimPlaybackOrFingerprintSupport() {
+    fun failedDetectionAndUnknownFilesDoNotClaimPlaybackSupport() {
         val format = detected(AudioContainerFormat.Mp3, "audio/mpeg")
         assertEquals(PlaybackSupport.Unsupported, AudioFormatPolicy.playbackSupport(format.copy(detectionSucceeded = false)))
-        assertFalse(AudioFormatPolicy.canFingerprint("unknown.bin"))
-        assertTrue(AudioFormatPolicy.canFingerprint("track.mp3"))
+        assertEquals(null, AudioFormatPolicy.capabilityForFileName("unknown.bin"))
+        assertEquals(PlaybackSupport.Supported, AudioFormatPolicy.capabilityForFileName("track.mp3")?.playbackSupport)
     }
 
     @Test
@@ -83,13 +83,9 @@ class AudioFormatPolicyTest {
         val derivedValidationExtensions = AudioFormatPolicy.capabilities
             .filter { it.requiresContainerValidation }
             .flatMapTo(linkedSetOf()) { it.extensions }
-        val derivedTaggableExtensions = AudioFormatPolicy.capabilities
-            .filter { it.tagWriteSupport == TagWriteSupport.Safe }
-            .flatMapTo(linkedSetOf()) { it.extensions }
 
         assertEquals(derivedScannerExtensions, AudioFormatPolicy.scannerExtensions)
         assertEquals(derivedValidationExtensions, AudioFormatPolicy.validationRequiredExtensions)
-        assertEquals(derivedTaggableExtensions, AudioFormatPolicy.safelyTaggableExtensions)
     }
 
     @Test
@@ -122,6 +118,7 @@ class AudioFormatPolicyTest {
         )
 
         assertEquals(PlaybackSupport.Unsupported, AudioFormatPolicy.playbackSupport(detected))
+        assertFalse(AudioFormatPolicy.canEmbedArtwork(detected, "clip.mp4"))
     }
 
     @Test
@@ -129,7 +126,6 @@ class AudioFormatPolicyTest {
         val detected = detected(AudioContainerFormat.Mp4Audio, "audio/mp4a-latm").copy(isProtected = true)
 
         assertEquals(PlaybackSupport.Unsupported, AudioFormatPolicy.playbackSupport(detected))
-        assertTrue(AudioFormatPolicy.eligibility(detected) is FormatEligibility.Unsupported)
     }
 
     @Test
@@ -191,7 +187,29 @@ class AudioFormatPolicyTest {
 
     @Test
     fun registry_hasNoAmbiguousOrIncompleteClaims() {
-        assertEquals(emptyList<String>(), AudioFormatPolicy.registryViolations())
+        val capabilities = AudioFormatPolicy.capabilities
+        assertEquals(capabilities.size, capabilities.distinctBy { it.format }.size)
+        capabilities.forEach { capability ->
+            assertTrue(capability.extensions.isNotEmpty())
+            if (capability.playbackSupport != PlaybackSupport.Unsupported) {
+                assertTrue(capability.allowedCodecMimeTypes.isNotEmpty())
+            }
+            if (capability.tagWriteSupport == TagWriteSupport.Safe) {
+                assertTrue(capability.format in setOf(AudioContainerFormat.Mp3, AudioContainerFormat.Mp4Audio, AudioContainerFormat.Flac))
+            }
+        }
+        capabilities.flatMap { entry -> entry.extensions.map { it to entry } }
+            .groupBy({ it.first }, { it.second })
+            .filterValues { it.size > 1 }
+            .forEach { (extension, entries) ->
+                assertTrue(extension, entries.all(AudioFormatCapability::requiresContainerValidation))
+            }
+        capabilities.flatMap { entry -> entry.mimeTypes.map { it to entry } }
+            .groupBy({ it.first }, { it.second })
+            .filterValues { it.size > 1 }
+            .forEach { (mime, entries) ->
+                assertTrue(mime, entries.any(AudioFormatCapability::requiresContainerValidation))
+            }
     }
 
     @Test
@@ -202,10 +220,11 @@ class AudioFormatPolicyTest {
             AudioContainerFormat.OggFlac,
             AudioContainerFormat.Wav,
         ).forEach { format ->
-            val mutation = requireNotNull(AudioFormatPolicy.capabilityFor(format)).mutation
-            assertEquals(CapabilityLevel.Unsupported, mutation.textFields)
-            assertEquals(CapabilityLevel.Unsupported, mutation.artwork)
-            assertEquals(CapabilityLevel.Unsupported, mutation.unsyncedLyrics)
+            val capability = requireNotNull(AudioFormatPolicy.capabilityFor(format))
+            assertEquals(TagWriteSupport.Partial, capability.tagWriteSupport)
+            assertFalse(capability.canEmbedArtwork)
+            assertEquals(CapabilityLevel.Unsupported, capability.lyricsWrite.unsynced)
+            assertEquals(CapabilityLevel.Unsupported, capability.lyricsWrite.synced)
         }
     }
 
@@ -250,30 +269,15 @@ class AudioFormatPolicyTest {
     }
 
     @Test
-    fun writeSupport_rejectsUnsafeContainers() {
-        assertEquals(
-            TagWriteSupport.Unsupported,
-            AudioFormatPolicy.embeddedLyricsWriteSupport(detected(AudioContainerFormat.OggOpus, "audio/opus"), "song.oga"),
-        )
-        assertEquals(
-            TagWriteSupport.Unsupported,
-            AudioFormatPolicy.embeddedLyricsWriteSupport(detected(AudioContainerFormat.Amr, "audio/amr"), "voice.amr"),
-        )
-        assertEquals(
-            TagWriteSupport.Unsupported,
-            AudioFormatPolicy.embeddedLyricsWriteSupport(detected(AudioContainerFormat.MatroskaAudio, "audio/flac"), "song.mka"),
-        )
-    }
-
-    @Test
-    fun embeddedLyricsWriteSupport_allowsVerifiedMp4LyricsAtom() {
-        assertEquals(
-            TagWriteSupport.Safe,
-            AudioFormatPolicy.embeddedLyricsWriteSupport(
-                detected(AudioContainerFormat.Mp4Audio, "audio/mp4a-latm"),
-                "song.m4a",
-            ),
-        )
+    fun lyricsWriteCapability_rejectsUnsafeContainers() {
+        val unsupported = LyricsWriteCapability(CapabilityLevel.Unsupported, CapabilityLevel.Unsupported)
+        listOf(
+            detected(AudioContainerFormat.OggOpus, "audio/opus") to "song.oga",
+            detected(AudioContainerFormat.Amr, "audio/amr") to "voice.amr",
+            detected(AudioContainerFormat.MatroskaAudio, "audio/flac") to "song.mka",
+        ).forEach { (format, fileName) ->
+            assertEquals(unsupported, AudioFormatPolicy.lyricsWriteCapability(format, fileName))
+        }
     }
 
     @Test
@@ -283,22 +287,27 @@ class AudioFormatPolicyTest {
     }
 
     @Test
-    fun resolvedCapabilitiesKeepPlaybackAndMutationDimensionsSeparate() {
-        val mp4 = requireNotNull(AudioFormatPolicy.resolvedCapability(AudioContainerFormat.Mp4Audio))
-
-        assertEquals(CapabilityLevel.Strong, mp4.playback.extractorSupport)
-        assertEquals(CapabilityLevel.Strong, mp4.metadata.textWrite)
-        assertEquals(CapabilityLevel.Strong, mp4.metadata.lyricsWrite.unsynced)
-        assertEquals(CapabilityLevel.Unsupported, mp4.metadata.lyricsWrite.synced)
+    fun mp4WritesOnlyUnsyncedLyricsWhileMp3SupportsBoth() {
+        val mp4 = detected(AudioContainerFormat.Mp4Audio, "audio/mp4a-latm")
+        val mp3 = detected(AudioContainerFormat.Mp3, "audio/mpeg")
+        assertEquals(
+            LyricsWriteCapability(CapabilityLevel.Strong, CapabilityLevel.Unsupported),
+            AudioFormatPolicy.lyricsWriteCapability(mp4, "song.m4a"),
+        )
+        assertEquals(
+            LyricsWriteCapability(CapabilityLevel.Strong, CapabilityLevel.Strong),
+            AudioFormatPolicy.lyricsWriteCapability(mp3, "song.mp3"),
+        )
+        assertEquals(TagWriteSupport.Safe, AudioFormatPolicy.tagWriteSupport(mp3, "song.mp3"))
+        assertTrue(AudioFormatPolicy.canEmbedArtwork(mp3, "song.mp3"))
     }
 
     @Test
-    fun eligibilityRejectsVideoAndMissingDeviceDecoder() {
-        val audio = detected(AudioContainerFormat.Mp4Audio, "audio/mp4a-latm")
-
-        assertTrue(AudioFormatPolicy.eligibility(audio.copy(hasVideoTrack = true)) is FormatEligibility.Unsupported)
-        assertTrue(AudioFormatPolicy.eligibility(audio.copy(decoderAvailable = false)) is FormatEligibility.Unsupported)
-        assertTrue(AudioFormatPolicy.eligibility(audio) is FormatEligibility.Supported)
+    fun playbackSupport_dependsOnDeviceForMatroskaAndAmr() {
+        val audio = detected(AudioContainerFormat.MatroskaAudio, "audio/opus")
+        assertEquals(PlaybackSupport.PlatformDependent, AudioFormatPolicy.playbackSupport(audio))
+        assertEquals(PlaybackSupport.Unsupported, AudioFormatPolicy.playbackSupport(audio.copy(decoderAvailable = false)))
+        assertEquals(PlaybackSupport.PlatformDependent, AudioFormatPolicy.capabilityForFileName("voice.amr")?.playbackSupport)
     }
 
     private fun detected(

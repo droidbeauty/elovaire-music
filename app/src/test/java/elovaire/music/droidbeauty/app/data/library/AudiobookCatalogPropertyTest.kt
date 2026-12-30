@@ -27,7 +27,7 @@ class AudiobookCatalogPropertyTest {
     }
 
     @Test
-    fun stableBookKeysAndIdsKeepTheirExistingSha256Encoding() {
+    fun stableBookKeysKeepTheirExistingSha256Encoding() {
         val songs = listOf(
             song(2L, "Book", "Author", "/books/book/part-2.m4b", 2),
             song(1L, "Book", "Author", "/books/book/part-1.m4b", 1),
@@ -39,7 +39,6 @@ class AudiobookCatalogPropertyTest {
         val anchor = songs.minOf(MediaIdentityResolver::stableKey)
 
         assertEquals("book:${digest(anchor)}", book.stableKey)
-        assertEquals(digest(book.stableKey), AudiobookCatalog.stableId(book))
     }
     @Test
     fun groupingSeparatesSourcesAuthorsAndDuplicatePhysicalIds() {

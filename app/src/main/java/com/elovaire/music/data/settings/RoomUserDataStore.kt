@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.database.SQLException
 import android.util.Log
+import androidx.core.content.edit
 import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
@@ -296,27 +297,6 @@ internal class RoomUserDataStore(
                 ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
             dao.insertPlaylistAndVerify(result.createdPlaylist.toEntity())
             publishPlaylists(result.playlists)
-            PlaylistMutationResult.Success(result.createdPlaylist.id)
-        }
-    }
-
-    override fun createPlaylistWithSongs(
-        name: String,
-        songIds: List<Long>,
-    ): Deferred<PlaylistMutationResult> {
-        return enqueueMutation("playlist.create_with_songs") {
-            val id = newId()
-            val result = createPlaylistEntries(_userPlaylists.value, name, id)
-                ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
-            val normalizedSongIds = normalizePlaylistSongIds(songIds)
-            dao.insertPlaylistWithEntries(result.createdPlaylist.toEntity(), normalizedSongIds)
-            publishPlaylists(result.playlists.map { playlist ->
-                if (playlist.id == result.createdPlaylist.id) {
-                    playlist.copy(songIds = normalizedSongIds)
-                } else {
-                    playlist
-                }
-            })
             PlaylistMutationResult.Success(result.createdPlaylist.id)
         }
     }
@@ -1177,7 +1157,7 @@ internal class RoomUserDataStore(
     }
 
     private fun persistLegacyUserDataRevision(next: Long) {
-        check(preferences.edit().putLong(USER_DATA_REVISION_KEY, next).commit()) {
+        check(preferences.edit().commitChanges { putLong(USER_DATA_REVISION_KEY, next) }) {
             "Unable to persist user-data revision"
         }
     }
@@ -1319,9 +1299,9 @@ private fun readLegacyUserData(preferences: SharedPreferences): UserDataSnapshot
 }
 
 private fun clearLegacyUserData(preferences: SharedPreferences) {
-    preferences.edit().apply {
+    preferences.edit {
         LegacyUserDataKeys.ALL.forEach(::remove)
-    }.apply()
+    }
 }
 
 private object LegacyUserDataKeys {

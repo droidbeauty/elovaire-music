@@ -323,16 +323,4 @@ internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQu
         val lastPinRemoved = markRemovingIfUnpinned(itemKey) == 1
         return OfflinePinRemovalResult(true, if (lastPinRemoved) checkNotNull(download(itemKey)).requestId else null)
     }
-
-    @Transaction
-    suspend fun removePinAndGetRequest(itemKey: String, ownerKind: String, ownerId: String): String? {
-        if (!removePin(itemKey, ownerKind, ownerId)) return null
-        return checkNotNull(download(itemKey)).requestId
-    }
-
-    @Transaction
-    suspend fun removePin(itemKey: String, ownerKind: String, ownerId: String): Boolean {
-        if (deletePin(itemKey, ownerKind, ownerId) == 0) return false
-        return markRemovingIfUnpinned(itemKey) == 1
-    }
 }

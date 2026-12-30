@@ -117,7 +117,7 @@ class NetworkCacheAppIntegrationTest {
             } finally {
                 NetworkLibrarySourceStore(context).remove(id)
                 credentials.remove(source.credentialKey)
-                dao.removePin(offlineKey, "track", "test")
+                dao.removePinWithResult(offlineKey, "track", "test")
                 OfflineRemovalEngine(dao, offlineFiles).remove(offlineKey, offlineRequest)
                 database.close()
                 scope.cancel()

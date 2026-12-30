@@ -100,7 +100,7 @@ internal class SearchViewModel(
     private val searchHistory: SearchHistoryStore,
     playbackReader: PlaybackReader,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val searchUiConfig = MutableStateFlow(
         SearchInteractionConfig(

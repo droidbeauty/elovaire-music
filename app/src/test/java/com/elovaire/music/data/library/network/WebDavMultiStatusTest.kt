@@ -19,7 +19,7 @@ class WebDavMultiStatusTest {
             "<!DOCTYPE multistatus [<!ENTITY x 'bad'>]><multistatus/>",
         ).forEach { body ->
             assertThrows(java.io.IOException::class.java) {
-                filesystem.parseMultiStatus(body.toByteArray(), source, "")
+                filesystem.parseMultiStatus(body.byteInputStream(), source, "")
             }
         }
     }
@@ -38,7 +38,7 @@ class WebDavMultiStatusTest {
             response("/music/song.mp3").replace("</response>", "<status>invalid</status></response>"),
         ).forEach { responses ->
             assertThrows(java.io.IOException::class.java) {
-                fs.parseMultiStatus("<multistatus>$responses</multistatus>".toByteArray(), source, "music", requireComplete = true)
+                fs.parseMultiStatus("<multistatus>$responses</multistatus>".byteInputStream(), source, "music")
             }
         }
         assertEquals(true, isWebDavDirectChildOrSelf("music", "music/song.mp3"))
@@ -60,7 +60,7 @@ class WebDavMultiStatusTest {
             append("</multistatus>")
         }.toByteArray()
         assertEquals(true, body.size > 512 * 1024)
-        assertEquals(4000, WebDavNetworkFileSystem().parseMultiStatus(body, source, "music", requireComplete = true).size)
+        assertEquals(4000, WebDavNetworkFileSystem().parseMultiStatus(body.inputStream(), source, "music").size)
     }
 
     @Test
@@ -79,7 +79,7 @@ class WebDavMultiStatusTest {
               <response>
                 <href>https://nas.example/song.mp3</href>
                 <propstat>
-                  <prop><getcontentlength>10</getcontentlength></prop>
+                  <prop><resourcetype/><getcontentlength>10</getcontentlength></prop>
                   <status>HTTP/1.1 200 OK</status>
                 </propstat>
                 <propstat>
@@ -92,7 +92,7 @@ class WebDavMultiStatusTest {
 
         val filesystem = WebDavNetworkFileSystem()
         assertEquals("song.mp3", filesystem.hrefToPath("https://nas.example/song.mp3", source, ""))
-        val entries = filesystem.parseMultiStatus(body, source, "")
+        val entries = filesystem.parseMultiStatus(body.inputStream(), source, "")
 
         assertEquals(1, entries.size)
         assertEquals("song.mp3", entries.single().path)
@@ -101,7 +101,7 @@ class WebDavMultiStatusTest {
     }
 
     @Test
-    fun resourceWithOnlyFailedPropstatsIsNotListedAsAFile() {
+    fun resourceWithOnlyFailedPropstatsInvalidatesTheListing() {
         val source = NetworkLibrarySource(
             id = "dav",
             name = "Library",
@@ -123,7 +123,9 @@ class WebDavMultiStatusTest {
             </multistatus>
         """.trimIndent().toByteArray()
 
-        assertEquals(emptyList<NetworkFileEntry>(), WebDavNetworkFileSystem().parseMultiStatus(body, source, ""))
+        assertThrows(java.io.IOException::class.java) {
+            WebDavNetworkFileSystem().parseMultiStatus(body.inputStream(), source, "")
+        }
     }
 
     @Test

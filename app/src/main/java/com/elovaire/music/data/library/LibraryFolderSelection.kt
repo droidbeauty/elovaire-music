@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -149,7 +150,7 @@ object LibraryFolderSelectionResolver {
 
     private fun normalizedUriIdentity(value: String): String {
         return runCatching {
-            val parsed = Uri.parse(value)
+            val parsed = value.toUri()
             buildString {
                 parsed.scheme?.lowercase(Locale.ROOT)?.let {
                     append(it)

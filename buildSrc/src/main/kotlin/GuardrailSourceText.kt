@@ -102,10 +102,6 @@ internal fun stripCommentsPreservingLiterals(source: String): String {
     return result.toString()
 }
 
-internal fun stripCommentsAndStringLiterals(source: String): String {
-    return stripStringLiterals(stripCommentsPreservingLiterals(source))
-}
-
 internal fun stripStringLiterals(withoutComments: String): String {
     val result = StringBuilder(withoutComments.length)
     var quoted = false

@@ -54,7 +54,8 @@ class PlaylistWorkTest {
 
     @Test
     fun tailRemovalDoesNotReinsertThePrefix() = runBlocking {
-        dao.insertPlaylistWithEntries(UserPlaylistEntity(1L, "Test", false), listOf(2L, 2L, 3L))
+        dao.insertPlaylistAndVerify(UserPlaylistEntity(1L, "Test", false))
+        dao.replacePlaylistEntriesAndVerify(1L, listOf(2L, 2L, 3L))
         statements.clear()
         dao.removeSongReferences(setOf(3L))
         assertEquals(0, statements.count { it.startsWith("INSERT") && it.contains("user_playlist_entries") })
@@ -63,7 +64,8 @@ class PlaylistWorkTest {
 
     @Test
     fun relocationDoesNotDeleteAndRecreatePlaylists() = runBlocking {
-        dao.insertPlaylistWithEntries(UserPlaylistEntity(1L, "Test", false), listOf(2L, 3L, 2L, 4L))
+        dao.insertPlaylistAndVerify(UserPlaylistEntity(1L, "Test", false))
+        dao.replacePlaylistEntriesAndVerify(1L, listOf(2L, 3L, 2L, 4L))
         statements.clear()
         dao.relocateSongReferences(mapOf(2L to 3L, 3L to 5L))
         assertEquals(0, statements.count { it.startsWith("DELETE FROM user_playlist_entries") })

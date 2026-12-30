@@ -47,17 +47,17 @@ internal object BengaliTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("আগেরটি", "পরেরটি", "পিছিয়ে যান", "এগিয়ে যান")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("ছোট করুন", "টাইমার রিসেট করুন", "শব্দ বন্ধ", "সর্বোচ্চ শব্দ")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("যোগ করা গান নিশ্চিত করুন", "গানের ক্রম বদলান")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("ভাষা নির্বাচন বন্ধ করুন", "ছোট লেখা", "বড় লেখা")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("ভাষা নির্বাচন বন্ধ করুন")
     const val accessibility_showAllSongResultsLabel_1 = "গানের সব ফল দেখুন"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("প্লেলিস্ট শাফল করুন", "শিল্পীর গান শাফল করুন")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "গানটি পছন্দের তালিকায় যোগ করুন"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "গানটি পছন্দের তালিকা থেকে সরান"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("তালিকা", "সংক্ষিপ্ত তালিকা", "গ্রিড", "ঘন গ্রিড")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("ট্যাগ সম্পাদনা", "অ্যালবাম পাওয়া যায়নি", "অ্যালবাম ট্যাগ", "অ্যালবামের শিরোনাম", "অ্যালবাম শিল্পী", "প্রকাশের বছর", "ধরন", "নতুন অ্যালবাম আর্ট বেছে নিতে ট্যাপ করুন", "গান", "ট্র্যাক", "গানের শিরোনাম", "গানের শিল্পী", "ট্র্যাক নম্বর", "ডিস্ক নম্বর")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("শিল্পীর তথ্য", "ডিসকোগ্রাফি", "ডিসকোগ্রাফি লোড হচ্ছে…", "ডিসকোগ্রাফি পাওয়া যায়নি", "প্রকাশের তারিখ")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("শিল্পীর তথ্য", "ডিসকোগ্রাফি", "ডিসকোগ্রাফি লোড হচ্ছে…", "ডিসকোগ্রাফি পাওয়া যায়নি")
     const val artistInfo_closeArtistInfoLabel_1 = "শিল্পীর তথ্য বন্ধ করুন"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("অডিওবুক ট্যাগ সম্পাদনা", "অডিওবুক পাওয়া যায়নি", "বইয়ের তথ্য", "বইয়ের শিরোনাম", "লেখক", "বিবরণ", "প্রকাশের বছর", "ধরন", "পরিবর্তন করতে কভারে ট্যাপ করুন", "অংশ", "অংশের শিরোনাম", "অংশের লেখক", "অংশের নম্বর", "ডিস্ক নম্বর", "সংরক্ষণ করুন")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("অডিওবুক", "শোনা চালিয়ে যান", "সব অডিওবুক", "লেখক", "চালিয়ে যান", "চালান", "আবার চালান", "শুরু থেকে চালান", "অধ্যায়", "সম্পন্ন", "শুরু হয়নি", "শোনা হচ্ছে", "গতি", "অংশ", "১৫ সেকেন্ড পিছিয়ে যান", "১৫ সেকেন্ড এগিয়ে যান", "অডিওবুকের ট্যাগ সম্পাদনা করুন")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("অডিওবুক", "শোনা চালিয়ে যান", "সব অডিওবুক", "লেখক", "চালিয়ে যান", "চালান", "আবার চালান", "শুরু থেকে চালান", "অধ্যায়", "সম্পন্ন", "শুরু হয়নি", "শোনা হচ্ছে", "অডিওবুকের ট্যাগ সম্পাদনা করুন")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("এই বই সম্পর্কে", "বিবরণ লোড হচ্ছে…", "কোনও বিবরণ নেই", "আরও", "বিবরণ বন্ধ করুন")
     const val audiobook_audiobookFinishedLabel_1 = "সম্পন্ন"
     fun audiobook_audiobookPartsCount_dynamic_1(count: Int) = "${count}টি অংশ"
@@ -68,7 +68,6 @@ internal object BengaliTranslations {
     const val equalizer_preampLabel_1 = "প্রিঅ্যাম্প"
     const val externalAudio_externalAudioLabel_1 = "বাহ্যিক অডিও"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("ক্রম বদলাতে একটি অংশ চেপে ধরে টেনে নিন", "সর্বশেষ চালানো", "স্থির অবস্থান", "উপরে সরান", "নিচে সরান", "ক্রম বদলান")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "মূল পর্দার চেহারা সাজান"
     const val homeLayoutScreen_homeLayoutTitle_1 = "হোম পৃষ্ঠার বিন্যাস"
     const val home_albumOfDayTitle_1 = "আজকের অ্যালবাম"
     const val home_firstLaunchPermissionButton_1 = "স্টোরেজ অ্যাক্সেস দিন"
@@ -79,12 +78,9 @@ internal object BengaliTranslations {
         indexingMessage = "ইনডেক্সিং শেষ হলে গান ও অ্যালবাম এখানে দেখা যাবে",
         emptyLibraryTitle = "কোনো সঙ্গীত পাওয়া যায়নি",
         emptyLibraryMessage = "আপনি ডিভাইসের ডিফল্ট Music ফোল্ডারে সঙ্গীত যোগ করলে গান ও অ্যালবাম এখানে দেখা যাবে",
-        noRecentAdditionsTitle = "এখনও সাম্প্রতিক কিছু যোগ হয়নি",
-        noRecentAdditionsMessage = "ডিভাইসের Music ফোল্ডারে অ্যালবাম যোগ করুন, নতুনগুলো এখানে স্বয়ংক্রিয়ভাবে দেখাবে",
         recentlyPlayedSongsTitle = "সম্প্রতি শোনা",
         recentlyPlayedSongsEmpty = "শোনার ইতিহাস শুরু করতে একটি গান চালান",
         favoriteAlbumsTitle = "প্রিয় অ্যালবাম",
-        favoriteAlbumsSubtitle = "যে সঙ্গীতে আপনি বারবার ফিরে আসেন",
         noFavoriteAlbumsTitle = "এখনও কোনো অ্যালবাম খোলা হয়নি",
         noFavoriteAlbumsMessage = "এখানে প্রচ্ছদ দেখতে একটি অ্যালবাম খুলুন",
     )
@@ -114,7 +110,6 @@ internal object BengaliTranslations {
         newPlaylist = "নতুন প্লেলিস্ট",
         playlistArtworkPlaceholder = "প্লেলিস্ট কভার প্লেসহোল্ডার",
         createPlaylistButton = "প্লেলিস্ট তৈরি করুন",
-        tapToCreateNewPlaylist = "ট্যাপ করে নতুন প্লেলিস্ট তৈরি করুন",
         playlistNamePlaceholder = "প্লেলিস্টের নাম",
         clearPlaylistName = "প্লেলিস্টের নাম মুছুন",
         noSongsInPlaylistYet = "এই প্লেলিস্টে এখনো কোনো গান নেই",
@@ -137,7 +132,7 @@ internal object BengaliTranslations {
     const val library_albumName_1 = "অ্যালবাম"
     const val library_artistName_1 = "শিল্পী"
     const val library_autoUpdatingLabel_1 = "স্বয়ংক্রিয়ভাবে আপডেট হয়"
-    val library_commonUiCopy_1 get() = CommonUiCopy("হোম", "লাইব্রেরি", "প্লেলিস্ট", "সার্চ", "গান", "অ্যালবাম", "শিল্পী", "ধরন", "হালকা", "গাঢ়", "সিস্টেম", "পাওয়া গেছে", "আপনার সঙ্গীত, একে পরিণত করা হয়েছে এক মার্জিত অভিজ্ঞতায়")
+    val library_commonUiCopy_1 get() = CommonUiCopy("হোম", "লাইব্রেরি", "প্লেলিস্ট", "সার্চ", "গান", "অ্যালবাম", "শিল্পী", "ধরন", "হালকা", "গাঢ়", "সিস্টেম")
     const val library_dateAddedName_1 = "যোগ করার তারিখ"
     const val library_durationName_1 = "সময়কাল"
     const val library_genreName_1 = "ধরন"
@@ -186,7 +181,7 @@ internal object BengaliTranslations {
     fun playback_playingFromText_dynamic_1(source: String) = "$source থেকে চলছে"
     const val playback_privacyPolicySettingsSubtitle_1 = "Elovaire কীভাবে ফাইল, অনুমতি, নেটওয়ার্ক অনুরোধ ও অ্যাপ ডেটা পরিচালনা করে"
     const val playback_queueTitle_1 = "কিউ"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("স্লিপ টাইমার", "বন্ধ", "গানের শেষে", "নিশ্চিত করুন", "স্লিপ টাইমার বন্ধ করুন", " মিনিট")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("স্লিপ টাইমার", "গানের শেষে", "নিশ্চিত করুন", "স্লিপ টাইমার বন্ধ করুন", " মিনিট")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "ব্যবহারকারীর তথ্যের কাজের সারি পূর্ণ"
     const val playlistFeedback_playlistDatabaseFailure_1 = "ডেটাবেসের কাজ ব্যর্থ হয়েছে"
     const val playlistFeedback_playlistMutationNoResult_1 = "পরিবর্তনের কাজ থেকে কোনো ফলাফল পাওয়া যায়নি"
@@ -216,30 +211,29 @@ internal object BengaliTranslations {
             privacyPolicySection("GitHub আপডেট", "আপনি আপডেট খুঁজলে বা অ্যাপ খোলা থাকাকালীন স্বয়ংক্রিয়ভাবে আপডেট খোঁজা হলে Elovaire GitHub-এ প্রকাশিত সংস্করণ দেখে APK ও চেকসাম ডাউনলোড করে। GitHub আপনার IP ঠিকানা, অনুরোধের সময় ও অ্যাপের সংস্করণ জানতে পারে। Elovaire চেকসাম, প্যাকেজের নাম, সংস্করণ ও স্বাক্ষরের শংসাপত্র যাচাই করে। ইনস্টল করতে আপনার সম্মতি ও Android-এর অনুমতি লাগে"),
             privacyPolicySection("শেয়ার, সংরক্ষণ ও মুছে ফেলা", "Elovaire আপনার স্থানীয় মিউজিক ডেটা বিক্রি বা শেয়ার করে না। অ্যাপের ডেটা মুছে ফেলা, অ্যাপের কোনও সুবিধা দিয়ে অপসারণ বা অ্যাপ আনইনস্টল না করা পর্যন্ত স্থানীয় ডেটা থাকে। অস্থায়ী আপডেট ফাইল আর প্রয়োজন না হলে মুছে ফেলা হয়। সোর্স কোড ও প্রকাশিত APK github.com/droidbeauty/elovaire-music-এ প্রকাশিত হয়।"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("নেটওয়ার্ক সোর্স", "উপলভ্য", "পরীক্ষা চলছে…", "সাইন ইন", "স্থানীয় নেটওয়ার্কের অনুমতি দিন", "সোর্স যোগ করুন", "সোর্স বাছাই বন্ধ করুন", "এই ডিভাইসে একটি ফোল্ডার বেছে নিন", "NAS বা WebDAV", "একটি নেটওয়ার্ক মিউজিক সোর্সে সংযোগ করুন", "নেটওয়ার্ক সোর্স সরাবেন?", "এটি শুধু লাইব্রেরি থেকে সোর্সটি সরাবে। নেটওয়ার্কের ফাইল মুছে যাবে না", "সরান", "নেটওয়ার্ক সোর্স", "নেটওয়ার্ক সোর্স সংরক্ষণ করুন", "নাম", "সার্ভার", "HTTPS সার্ভার", "শেয়ার / পাথ", "পাথ", "ব্যবহারকারীর নাম", "ডোমেইন / ওয়ার্কগ্রুপ (ঐচ্ছিক)", "পাসওয়ার্ড", "সংযোগ উপলভ্য", "Android সেটিংসে স্থানীয় নেটওয়ার্ক অ্যাক্সেসের অনুমতি দিন", "প্রমাণীকরণ প্রয়োজন", "হোস্টে পৌঁছানো যাচ্ছে না", "সার্ভার ও পাথ পরীক্ষা করুন", "নেটওয়ার্ক সোর্স উপলভ্য নয়", "সংযোগ পরীক্ষা চলছে…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("নেটওয়ার্ক সোর্স", "উপলভ্য", "পরীক্ষা চলছে…", "সাইন ইন", "স্থানীয় নেটওয়ার্কের অনুমতি দিন", "সোর্স যোগ করুন", "সোর্স বাছাই বন্ধ করুন", "এই ডিভাইসে একটি ফোল্ডার বেছে নিন", "একটি নেটওয়ার্ক মিউজিক সোর্সে সংযোগ করুন", "নেটওয়ার্ক সোর্স সরাবেন?", "এটি শুধু লাইব্রেরি থেকে সোর্সটি সরাবে। নেটওয়ার্কের ফাইল মুছে যাবে না", "সরান", "নেটওয়ার্ক সোর্স", "নাম", "সার্ভার", "HTTPS সার্ভার", "শেয়ার / পাথ", "পাথ", "ব্যবহারকারীর নাম", "ডোমেইন / ওয়ার্কগ্রুপ (ঐচ্ছিক)", "পাসওয়ার্ড", "সংযোগ উপলভ্য", "Android সেটিংসে স্থানীয় নেটওয়ার্ক অ্যাক্সেসের অনুমতি দিন", "প্রমাণীকরণ প্রয়োজন", "হোস্টে পৌঁছানো যাচ্ছে না", "সার্ভার ও পাথ পরীক্ষা করুন", "নেটওয়ার্ক সোর্স উপলভ্য নয়", "সংযোগ পরীক্ষা চলছে…")
     const val privacy_privacyPolicyCopy_1 = "গোপনীয়তা নীতি"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("এখন বাজছে বারের স্টাইল", "এখন বাজছে মডিউলটি কাস্টমাইজ করুন", "ভাসমান", "কমপ্যাক্ট")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("এখন বাজছে বারের স্টাইল", "ভাসমান", "কমপ্যাক্ট")
     const val search_nowPlayingStyleDescription_variant_1 = "নেভিগেশন বারের ঠিক উপরে প্রান্ত-থেকে-প্রান্ত প্লেয়ার"
     const val search_nowPlayingStyleDescription_variant_2 = "নেভিগেশন বারের উপরে ভাসমান প্লেয়ার"
     const val search_recentAdditionsEmptyMessage_1 = "এখানে কিছু দেখতে ডিভাইসে গান যোগ করুন"
-    val search_searchCopy_1 get() = SearchUiCopy("শিল্পী, অ্যালবাম এবং আরও", "সার্চ মুছুন", "এখনও কিছু খোঁজা হয়নি", "গান ও অ্যালবাম খুঁজলে আরও ফল এখানে দেখা যাবে", "প্রস্তাবিত অ্যালবাম", "সম্ভবত এগুলোতে আবার ফিরতে চাইবেন", "সাম্প্রতিক অনুসন্ধান", "ইতিহাস মুছুন", "কোনো ফল নেই", "অফলাইন লাইব্রেরিতে এই অনুসন্ধানের কোনো ফল নেই:", "", "মিল থাকা শিল্পী", "মিল থাকা অ্যালবাম", "মিল থাকা গান")
+    val search_searchCopy_1 get() = SearchUiCopy("শিল্পী, অ্যালবাম এবং আরও", "সার্চ মুছুন", "এখনও কিছু খোঁজা হয়নি", "গান ও অ্যালবাম খুঁজলে আরও ফল এখানে দেখা যাবে", "প্রস্তাবিত অ্যালবাম", "সাম্প্রতিক অনুসন্ধান", "ইতিহাস মুছুন", "কোনো ফল নেই", "অফলাইন লাইব্রেরিতে এই অনুসন্ধানের কোনো ফল নেই:", "", "মিল থাকা শিল্পী", "মিল থাকা অ্যালবাম", "মিল থাকা গান")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("প্লেব্যাকের গতি", "অডিওবুকের বর্ণনার গতি বদলান", "আবার শুরু করার সময় পিছিয়ে যান", "বই চালু করলে নির্ধারিত সময় পিছিয়ে যান")
     const val settingsFeature_audiobookPlaybackCategory_1 = "প্লেব্যাক"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("অডিওবুকের সেটিংস", "অডিওবুকের প্লেব্যাক সাজান", "পিছিয়ে যাওয়ার সময়", "এগিয়ে যাওয়ার সময়", "সে", "অডিওবুক চালানো চালিয়ে যান", "সর্বশেষ সংরক্ষিত স্থান থেকে চালিয়ে যান")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("অডিওবুকের সেটিংস", "পিছিয়ে যাওয়ার সময়", "এগিয়ে যাওয়ার সময়", "সে", "অডিওবুক চালানো চালিয়ে যান", "সর্বশেষ সংরক্ষিত স্থান থেকে চালিয়ে যান")
     const val settingsFeature_smartPlaylistDescription_1 = "তোমার লাইব্রেরিতে সম্প্রতি যোগ করা গান"
     const val settingsFeature_smartPlaylistDescription_2 = "যে গানগুলো তুমি সবচেয়ে বেশি শোনো"
     const val settingsFeature_smartPlaylistDescription_3 = "তোমার পছন্দের হিসেবে চিহ্নিত গানগুলো"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("স্মার্ট প্লেলিস্ট", "স্মার্ট প্লেলিস্টের আচরণ বদলান", "উপলব্ধ মিক্স", "প্লেলিস্টের দৈর্ঘ্য", "প্রতিটি স্মার্ট মিক্সে কত গান দেখাবে তা বেছে নিন")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "ক্রসফেড $formattedDuration সেকেন্ড · নীরবতার সীমা $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇧🇩"
     const val settingsScreen_updateActionLabel_1 = "পরীক্ষা করুন"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("ক্রসফেডের দৈর্ঘ্য", "ট্রানজিশনের সময় গানগুলো কতক্ষণ একসঙ্গে বাজবে তা নিয়ন্ত্রণ করে", "নীরবতার সীমা", "গানের শুরু ও শেষে এই মাত্রার নিচের শব্দকে নীরবতা হিসেবে ধরা হয়")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("স্ক্যান চলছে", "সম্পন্ন")
     val settings_playlistManagementCopy_1 get() = listOf("ইমপোর্ট", "সব এক্সপোর্ট করুন", "আপনার কোনো প্লেলিস্ট নেই", "এক্সপোর্ট করতে অন্তত একটি প্লেলিস্ট তৈরি করুন", "এক্সপোর্ট")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("সেটিংস", "চেহারা", "থিম", "টেক্সটের আকার", "ভাষা", "শব্দ", "বেস বুস্ট", "স্পেসিয়াসনেস", "ইকুয়ালাইজার", "অন্যান্য সেটিংস", "লাইব্রেরি স্ক্যান করুন", "নতুন মিডিয়ার জন্য ইনডেক্স রিফ্রেশ করে", "স্ক্যান", "পরিবর্তনপঞ্জি")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("সেটিংস", "চেহারা", "থিম", "ভাষা", "শব্দ", "স্পেসিয়াসনেস", "ইকুয়ালাইজার", "অন্যান্য সেটিংস", "লাইব্রেরি স্ক্যান করুন", "নতুন মিডিয়ার জন্য ইনডেক্স রিফ্রেশ করে", "স্ক্যান", "পরিবর্তনপঞ্জি")
     const val settings_volumeNormalizationSubtitle_1 = "ফাইল মেটাডেটা সমর্থন করলে গানগুলোর মধ্যে ভলিউমের পার্থক্য কমায়"
     const val settings_volumeNormalizationTitle_1 = "ভলিউম স্বাভাবিকীকরণ"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("ক্রসফেড", "গানের মধ্যবর্তী পরিবর্তন সামঞ্জস্য করুন", "প্লেলিস্ট পরিচালনা", "আপনার প্লেলিস্ট ইমপোর্ট ও এক্সপোর্ট করুন", "অনলাইন গানের কথা", "LRCLIB থেকে গানের কথা আনুন", "আপডেট খুঁজুন", "নতুন সংস্করণ আছে কি না দেখুন")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("ক্রসফেড", "প্লেলিস্ট পরিচালনা", "আপনার প্লেলিস্ট ইমপোর্ট ও এক্সপোর্ট করুন", "অনলাইন গানের কথা", "LRCLIB থেকে গানের কথা আনুন", "আপডেট খুঁজুন", "নতুন সংস্করণ আছে কি না দেখুন")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("স্মার্ট প্লেলিস্ট এলোমেলোভাবে চালান", "স্মার্ট প্লেলিস্ট মুছুন")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("স্মার্ট প্লেলিস্ট মুছবেন?", "এতে শুধু সংরক্ষিত নিয়মগুলি সরানো হবে")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "নিয়ম সম্পাদনা করুন"
@@ -315,7 +309,7 @@ internal object BengaliTranslations {
     const val tagFeedback_unableToSaveTags_1 = "ট্যাগ সংরক্ষণ করা যায়নি"
     const val tagFeedback_unsupportedArtworkError_1 = "এই অডিও ফরম্যাটে কভার নিরাপদে সংযুক্ত করা যায় না"
     const val tagFeedback_unsupportedTagUriError_1 = "ফাইলের ঠিকানাটি সমর্থিত নয়"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("অডিও আপস্যাম্পলিং", "আপস্যাম্পলিং চালু করুন", "প্লেব্যাকের সময় ফিল্টার করা স্যাম্পল রেট রূপান্তর", "বন্ধ", "আপস্যাম্পলিং গুণক", "উচ্চ নির্ভুলতার ফিল্টার", "আরও নির্ভুল ফিল্টারে বেশি ব্যাটারি লাগে। বন্ধ থাকলে ভারসাম্যপূর্ণ ফিল্টার ব্যবহার হয়", "হেডরুম", "ইন্টারপোলেশনে তৈরি শিখরের জন্য জায়গা রাখতে আউটপুটের মাত্রা কমান", "আপস্যাম্পলিং স্বরের উচ্চতা, সময়কাল ও অডিও চ্যানেল বজায় রাখে। কম্প্রেশনে হারানো বিবরণ এটি ফিরিয়ে আনতে পারে না; সর্বোচ্চ সমর্থিত গুণক ৩৮৪ kHz পর্যন্ত ব্যবহার হয়, নইলে মূল রেট বজায় থাকে; Android আবার আউটপুট রূপান্তর করতে পারে এবং এটি সরাসরি বা অফলোডেড প্লেব্যাকের বদলে সফটওয়্যার প্রক্রিয়াকরণ ব্যবহার করে")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("অডিও আপস্যাম্পলিং", "আপস্যাম্পলিং চালু করুন", "প্লেব্যাকের সময় ফিল্টার করা স্যাম্পল রেট রূপান্তর", "আপস্যাম্পলিং গুণক", "উচ্চ নির্ভুলতার ফিল্টার", "আরও নির্ভুল ফিল্টারে বেশি ব্যাটারি লাগে। বন্ধ থাকলে ভারসাম্যপূর্ণ ফিল্টার ব্যবহার হয়", "হেডরুম", "ইন্টারপোলেশনে তৈরি শিখরের জন্য জায়গা রাখতে আউটপুটের মাত্রা কমান", "আপস্যাম্পলিং স্বরের উচ্চতা, সময়কাল ও অডিও চ্যানেল বজায় রাখে। কম্প্রেশনে হারানো বিবরণ এটি ফিরিয়ে আনতে পারে না; সর্বোচ্চ সমর্থিত গুণক ৩৮৪ kHz পর্যন্ত ব্যবহার হয়, নইলে মূল রেট বজায় থাকে; Android আবার আউটপুট রূপান্তর করতে পারে এবং এটি সরাসরি বা অফলোডেড প্লেব্যাকের বদলে সফটওয়্যার প্রক্রিয়াকরণ ব্যবহার করে")
     const val upscaler_upscalerSetToDefault_1 = "ডিফল্টে ফিরিয়ে আনুন"
     val widgetCopy_widgetCopy_1 get() = listOf("আগের গান", "পরের গান")
 }

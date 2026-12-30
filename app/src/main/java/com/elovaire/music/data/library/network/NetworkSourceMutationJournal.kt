@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 import java.io.Closeable
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import org.json.JSONArray
@@ -132,7 +133,7 @@ internal class NetworkSourceMutationJournal(context: Context) {
                     .put("phase", marker.phase.wireValue),
             )
         }
-        check(preferences.edit().putString(KEY_MARKERS, array.toString()).commit()) {
+        check(preferences.edit().commitChanges { putString(KEY_MARKERS, array.toString()) }) {
             "Unable to persist network source mutation marker"
         }
     }

@@ -125,8 +125,6 @@ internal data class CommonUiCopy(
     val light: String,
     val dark: String,
     val system: String,
-    val found: String,
-    val refinedFooter: String,
 )
 
 internal fun localizedAudioFormat(format: String, language: AppLanguage): String {

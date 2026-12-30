@@ -1,7 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playback
 
-import android.graphics.Bitmap
 import android.net.Uri
+import androidx.core.graphics.scale
 import androidx.media3.common.Format
 import androidx.media3.common.Metadata
 import androidx.media3.common.MimeTypes
@@ -97,7 +97,7 @@ private fun Format.withPlaybackArtwork(): Format {
         val edge = maxOf(sampled.width, sampled.height)
         val width = if (edge <= 512) sampled.width else maxOf(1, sampled.width * 512 / edge)
         val height = if (edge <= 512) sampled.height else maxOf(1, sampled.height * 512 / edge)
-        val bitmap = Bitmap.createScaledBitmap(sampled, width, height, true)
+        val bitmap = sampled.scale(width, height)
         if (bitmap !== sampled) sampled.recycle()
         val jpeg = try {
             encodeArtworkForMediaSession(bitmap)

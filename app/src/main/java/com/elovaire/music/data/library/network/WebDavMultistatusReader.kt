@@ -14,7 +14,6 @@ import org.xml.sax.ext.DefaultHandler2
 /** Parses bounded DAV responses without retaining the XML document in memory. */
 internal class WebDavMultistatusReader(
     private val requestedPath: String,
-    private val requireComplete: Boolean,
     private val resolvePath: (String) -> String?,
 ) : DefaultHandler2() {
     private val stack = ArrayList<String>()
@@ -114,19 +113,17 @@ internal class WebDavMultistatusReader(
         val path = item.href?.let(resolvePath)
         val valid = !item.invalid && path != null && (item.status == null || item.status in 200..299) &&
             (item.status != null || successful.isNotEmpty())
-        if (requireComplete && (!valid || successful.none { it.hasType } ||
-                !isWebDavDirectChildOrSelf(requestedPath, path) || entries.containsKey(path))) {
+        if (!valid || successful.none { it.hasType } ||
+                !isWebDavDirectChildOrSelf(requestedPath, path) || entries.containsKey(path)) {
             throw SAXException("Incomplete or ambiguous WebDAV response")
         }
-        if (!valid) return
-        val good = successful
         val entry = NetworkFileEntry(
             path = path,
-            isDirectory = good.any { it.directory },
-            sizeBytes = good.asReversed().firstNotNullOfOrNull { it.size },
-            modifiedAtMs = good.asReversed().firstNotNullOfOrNull { it.modified },
-            contentType = good.asReversed().firstNotNullOfOrNull { it.contentType },
-            etag = good.asReversed().firstNotNullOfOrNull { it.etag },
+            isDirectory = successful.any { it.directory },
+            sizeBytes = successful.asReversed().firstNotNullOfOrNull { it.size },
+            modifiedAtMs = successful.asReversed().firstNotNullOfOrNull { it.modified },
+            contentType = successful.asReversed().firstNotNullOfOrNull { it.contentType },
+            etag = successful.asReversed().firstNotNullOfOrNull { it.etag },
         )
         entries.putIfAbsent(path, entry)
     }

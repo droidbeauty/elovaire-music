@@ -339,6 +339,21 @@ configurations.configureEach {
     }
 }
 
+// SFTP needs the PEM and PKCS parsers, but never EST certificate enrollment.
+// Omit the EST package (including its trust-all manager) from every APK.
+val pkixInput = configurations.create("pkixInput") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val sftpPkix = tasks.register<Zip>("sftpPkix") {
+    archiveFileName.set("bcpkix-sftp-${libs.versions.bouncycastle.get()}.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("intermediates/sftpPkix"))
+    val pkix = zipTree(pkixInput.elements.map { it.single().asFile })
+    // Keep the original signed manifest first for streaming JAR readers.
+    from(pkix) { include("META-INF/MANIFEST.MF") }
+    from(pkix) { exclude("META-INF/MANIFEST.MF", "org/bouncycastle/est/**") }
+}
+
 dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
@@ -375,7 +390,9 @@ dependencies {
     implementation(libs.smbj)
     implementation(libs.sshj)
     implementation(libs.bouncycastle)
-    implementation(libs.bcpkix)
+    add(pkixInput.name, libs.bcpkix)
+    implementation(files(sftpPkix))
+    implementation(libs.bcutil)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
     constraints {
@@ -386,12 +403,6 @@ dependencies {
         }
         implementation(libs.bouncycastle) {
             because("Keep the SMB cryptography provider on its current stable security release.")
-        }
-        implementation(libs.bcpkix) {
-            because("Keep SSH cryptography modules aligned with the Bouncy Castle provider.")
-        }
-        implementation(libs.bcutil) {
-            because("Keep SSH cryptography modules aligned with the Bouncy Castle provider.")
         }
     }
     ksp(libs.androidx.room.compiler)

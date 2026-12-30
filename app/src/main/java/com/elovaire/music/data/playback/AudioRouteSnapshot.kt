@@ -5,8 +5,6 @@ import android.media.AudioDeviceInfo
 internal data class AudioOutputRouteSnapshot(
     val generation: Long,
     val routedDevices: List<AudioDeviceInfo>,
-    val usbOutput: UsbAudioDeviceDescriptor?,
-    val identity: List<AudioRouteDeviceIdentity>,
 )
 
 internal data class AudioRouteDeviceIdentity(

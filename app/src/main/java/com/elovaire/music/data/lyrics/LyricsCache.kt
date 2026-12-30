@@ -298,9 +298,6 @@ internal fun trimLyricsCacheEntries(
     return changed
 }
 
-internal fun isLyricsCacheSnapshotWithinLimit(sizeBytes: Int, maxBytes: Int): Boolean =
-    sizeBytes in 1..maxBytes
-
 internal fun <T> retainRecentLyricsCacheEntriesWithinLimit(
     entriesNewestFirst: Iterable<T>,
     emptySnapshotBytes: Int,

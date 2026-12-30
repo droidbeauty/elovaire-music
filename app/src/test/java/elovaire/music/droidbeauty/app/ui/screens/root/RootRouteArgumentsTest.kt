@@ -7,7 +7,39 @@ import org.junit.Test
 class RootRouteArgumentsTest {
     @Test
     fun normalizationPreservesPatternsAndLegacyEditorIdentity() {
-        RootRouteRegistry.registeredPatterns.forEach { pattern ->
+        listOf(
+            RootRouteRegistry.HOME,
+            RootRouteRegistry.ALBUMS,
+            RootRouteRegistry.RECENTLY_ADDED,
+            RootRouteRegistry.AUDIOBOOKS,
+            RootRouteRegistry.AUDIOBOOK,
+            RootRouteRegistry.AUDIOBOOK_TAG_EDITOR,
+            RootRouteRegistry.PLAYLISTS,
+            RootRouteRegistry.SEARCH,
+            RootRouteRegistry.PLAYLIST,
+            RootRouteRegistry.SMART_PLAYLIST,
+            RootRouteRegistry.SMART_PLAYLIST_EDITOR,
+            RootRouteRegistry.SMART_PLAYLIST_EDITOR_EXISTING,
+            RootRouteRegistry.ALBUM,
+            RootRouteRegistry.ALBUM_TAG_EDITOR,
+            RootRouteRegistry.LIBRARY_COLLECTION,
+            RootRouteRegistry.GENRE,
+            RootRouteRegistry.ARTIST,
+            RootRouteRegistry.EQUALIZER,
+            RootRouteRegistry.CROSSFADE,
+            RootRouteRegistry.UPSCALER,
+            RootRouteRegistry.AUDIOBOOK_SETTINGS,
+            RootRouteRegistry.SETTINGS,
+            RootRouteRegistry.MANAGE_PLAYLISTS,
+            RootRouteRegistry.LIBRARY_FOLDERS,
+            RootRouteRegistry.SERVER_SETTINGS,
+            RootRouteRegistry.NOW_PLAYING_BAR_STYLE,
+            RootRouteRegistry.HOME_LAYOUT,
+            RootRouteRegistry.SMART_PLAYLIST_SETTINGS,
+            RootRouteRegistry.CHANGELOG,
+            RootRouteRegistry.ABOUT,
+            RootRouteRegistry.PRIVACY_POLICY,
+        ).forEach { pattern ->
             assertEquals(pattern, pattern.normalizedNavigationRoute())
             if ('{' in pattern) {
                 for (value in listOf("-23", "0", "A%2FB", "", "invalid/value")) {

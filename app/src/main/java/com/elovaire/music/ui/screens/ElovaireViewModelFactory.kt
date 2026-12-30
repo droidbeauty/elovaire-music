@@ -12,11 +12,6 @@ import elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorViewMode
 internal class ElovaireViewModelFactory(
     private val dependencies: ElovaireViewModelDependencies,
 ) : ViewModelProvider.Factory {
-    @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return createModel(modelClass, SavedStateHandle())
-    }
-
     override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
         return createModel(modelClass, extras.createSavedStateHandle())
     }

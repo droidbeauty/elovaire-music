@@ -47,17 +47,17 @@ internal object EstonianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Eelmine", "Järgmine", "Keri tagasi", "Keri edasi")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimeeri", "Lähtesta taimer", "Heli vaigistatud", "Suurim helitugevus")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Kinnita lisatud lood", "Muuda loo järjekorda")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Sulge keelevalik", "Väiksem tekst", "Suurem tekst")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Sulge keelevalik")
     const val accessibility_showAllSongResultsLabel_1 = "Kuva kõik leitud lood"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Esita esitusloend juhuslikult", "Esita esitaja lood juhuslikult")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Lisa lugu lemmikutesse"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Eemalda lugu lemmikutest"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Loend", "Kompaktne loend", "Ruudustik", "Tihe ruudustik")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Muuda silte", "Albumit ei leitud", "Albumi sildid", "Albumi pealkiri", "Albumi esitaja", "Ilmumisaasta", "Žanr", "Uue kaanepildi valimiseks puuduta", "Lood", "Lugu", "Loo pealkiri", "Loo esitaja", "Loo number", "Plaadi number")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Esitaja teave", "Diskograafia", "Diskograafia laadimine…", "Diskograafia pole saadaval", "Avaldamiskuupäev")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Esitaja teave", "Diskograafia", "Diskograafia laadimine…", "Diskograafia pole saadaval")
     const val artistInfo_closeArtistInfoLabel_1 = "Sulge esitaja teave"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Muuda audioraamatut", "Audioraamatut ei leitud", "Raamatu teave", "Raamatu pealkiri", "Autor", "Kirjeldus", "Ilmumisaasta", "Žanr", "Kaanepildi muutmiseks puuduta seda", "Osad", "Osa pealkiri", "Osa esitaja", "Osa number", "Plaadi number", "Salvesta")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audioraamatud", "Jätka kuulamist", "Kõik audioraamatud", "Autor", "Jätka", "Esita", "Esita uuesti", "Alusta algusest", "Peatükid", "Lõpetatud", "Alustamata", "Kuulamisel", "Kiirus", "Osad", "15 sekundit tagasi", "15 sekundit edasi", "Muuda audioraamatu silte")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audioraamatud", "Jätka kuulamist", "Kõik audioraamatud", "Autor", "Jätka", "Esita", "Esita uuesti", "Alusta algusest", "Peatükid", "Lõpetatud", "Alustamata", "Kuulamisel", "Muuda audioraamatu silte")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Sellest raamatust", "Kirjelduse laadimine…", "Kirjeldus puudub", "ROHKEM", "Sulge kirjeldus")
     const val audiobook_audiobookFinishedLabel_1 = "Lõpetatud"
     const val audiobook_audiobookPartsCount_1 = "osa"
@@ -68,7 +68,6 @@ internal object EstonianTranslations {
     const val equalizer_preampLabel_1 = "Eelvõimendus"
     const val externalAudio_externalAudioLabel_1 = "Väline heli"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Hoia jaotist all ja lohista selle järjestuse muutmiseks", "Viimati esitatud", "Fikseeritud asukoht", "Liiguta üles", "Liiguta alla", "Muuda järjestust")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Kohanda põhikuva välimust"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Avalehe paigutus"
     const val home_albumOfDayTitle_1 = "Päeva album"
     const val home_availableReleasesLabel_variant_1 = "väljaanne saadaval"
@@ -81,12 +80,9 @@ internal object EstonianTranslations {
         indexingMessage = "Lood ja albumid kuvatakse pärast indekseerimise lõppu",
         emptyLibraryTitle = "Muusikat ei leitud",
         emptyLibraryMessage = "Lood ja albumid ilmuvad siia, kui lisate muusikat seadme vaikimisi Music kausta",
-        noRecentAdditionsTitle = "Hiljutisi lisamisi veel pole",
-        noRecentAdditionsMessage = "Lisage albumid seadme Music kausta ja uusimad ilmuvad siia automaatselt",
         recentlyPlayedSongsTitle = "Hiljuti esitatud",
         recentlyPlayedSongsEmpty = "Kuulamisajaloo alustamiseks esita mõni lugu",
         favoriteAlbumsTitle = "Lemmikalbumid",
-        favoriteAlbumsSubtitle = "Muusika, mille juurde tihti tagasi pöördud",
         noFavoriteAlbumsTitle = "Ühtegi albumit pole veel avatud",
         noFavoriteAlbumsMessage = "Ava album, et näha siin selle kaanepilti",
     )
@@ -104,11 +100,11 @@ internal object EstonianTranslations {
     const val home_localizedCountLabel_plural_9 = "artist"
     val home_localizedPlaylistCountLabel_1 get() = Triple("esitusloend", "esitusloendit", "esitusloendit")
     val home_repeatModeLabel_1 get() = Triple("Järjekord", "Korda üht", "Korda kõiki")
-    val home_rootUiCopy_1 get() = RootUiCopy("Vajalik on juurdepääs salvestusruumile", "Rakendus otsib muusikat Music-kaustast", "Luba juurdepääs", "Elovaire", "Kõik albumid", "Tähestiku järgi albumi esitaja ja pealkirja põhjal", "Nimeta esitusloend ümber", "Salvesta", "Uus esitusloend", "Esitusloendi kaanepildi asenduskujutis", "Loo esitusloend", "Esitusloendi loomiseks puuduta", "Esitusloendi nimi", "Tühjenda nimi", "Esitusloendis pole veel lugusid", "Otsi teegist", "Lisa lugusid", "Laulusõnade laadimine…", "Laulusõnad pole saadaval", "Peida laulusõnad", "OK", "Albumit ei leitud", "Esitusloendit ei leitud", "Enim esitatud lood", "väljaannet saadaval", "Esita album", "Esita album juhuslikult", "Muuda silte", "Salvesta muudatused", "Muuda esitusloendit")
+    val home_rootUiCopy_1 get() = RootUiCopy("Vajalik on juurdepääs salvestusruumile", "Rakendus otsib muusikat Music-kaustast", "Luba juurdepääs", "Elovaire", "Kõik albumid", "Tähestiku järgi albumi esitaja ja pealkirja põhjal", "Nimeta esitusloend ümber", "Salvesta", "Uus esitusloend", "Esitusloendi kaanepildi asenduskujutis", "Loo esitusloend", "Esitusloendi nimi", "Tühjenda nimi", "Esitusloendis pole veel lugusid", "Otsi teegist", "Lisa lugusid", "Laulusõnade laadimine…", "Laulusõnad pole saadaval", "Peida laulusõnad", "OK", "Albumit ei leitud", "Esitusloendit ei leitud", "Enim esitatud lood", "väljaannet saadaval", "Esita album", "Esita album juhuslikult", "Muuda silte", "Salvesta muudatused", "Muuda esitusloendit")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "esitaja"
     const val library_autoUpdatingLabel_1 = "Uueneb automaatselt"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Avaleht", "Teek", "Esitusloendid", "Otsi", "Lood", "Albumid", "Artistid", "Žanrid", "Hele", "Tume", "Süsteem", "leitud", "Sinu muusika, viimistletud elegantseks elamuseks")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Avaleht", "Teek", "Esitusloendid", "Otsi", "Lood", "Albumid", "Artistid", "Žanrid", "Hele", "Tume", "Süsteem")
     const val library_dateAddedName_1 = "lisamiskuupäev"
     const val library_durationName_1 = "kestus"
     const val library_genreName_1 = "žanr"
@@ -154,7 +150,7 @@ internal object EstonianTranslations {
     const val playback_playingFromPrefix_1 = "Esitamine allikast"
     const val playback_privacyPolicySettingsSubtitle_1 = "Kuidas Elovaire käsitleb faile, õigusi, võrgupäringuid ja rakenduse andmeid"
     const val playback_queueTitle_1 = "Järjekord"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Unetaimer", "Väljas", "Loo lõpus", "Kinnita", "Sulge unetaimer")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Unetaimer", "Loo lõpus", "Kinnita", "Sulge unetaimer")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Kasutajaandmete toimingute järjekord on täis"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Andmebaasi toiming nurjus"
     const val playlistFeedback_playlistMutationNoResult_1 = "Muudatus ei andnud tulemust"
@@ -182,30 +178,29 @@ internal object EstonianTranslations {
             privacyPolicySection("GitHubi uuendused", "Ainult GitHubi kasutav uuendaja kontrollib avalikke väljalaskeid ning laadib APK ja kontrollsumma alla, kui kontrollid uuendusi või saabub automaatse esiplaanil kontrollimise aeg. GitHub saab tavalist päringuinfot, näiteks sinu IP-aadressi. Enne Androidile paigaldamistaotluse esitamist kontrollib Elovaire kontrollsummat, paketi nime, versiooni ja allkirjasertifikaati."),
             privacyPolicySection("Jagamine, säilitamine ja kustutamine", "Elovaire ei müü ega jaga sinu kohalikke muusikaandmeid. Kohalikud andmed säilivad, kuni kustutad rakenduse andmed, eemaldad need rakenduse funktsiooniga või desinstallid rakenduse. Ajutised uuendusfailid puhastatakse, kui neid enam vaja pole. Lähtekood ja väljalaske APK-d on aadressil github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Võrguallikad", "Saadaval", "Testimine…", "Logi sisse", "Luba kohalik võrk", "Lisa allikas", "Sulge allikavalija", "Vali selles seadmes kaust", "NAS või WebDAV", "Ühenda võrgu muusikaallikaga", "Kas eemaldada võrguallikas?", "See eemaldab allika ainult teegist. Võrgus olevaid faile ei kustutata", "Eemalda", "Võrguallikas", "Salvesta võrguallikas", "Nimi", "Server", "HTTPS-server", "Jaga / tee", "Tee", "Kasutajanimi", "Domeen / töörühm (valikuline)", "Parool", "Ühendus on saadaval", "Luba Androidi seadetes juurdepääs kohalikule võrgule", "Nõutav on autentimine", "Hosti ei saa kätte", "Kontrolli serverit ja teed", "Võrguallikas pole saadaval", "Ühenduse testimine…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Võrguallikad", "Saadaval", "Testimine…", "Logi sisse", "Luba kohalik võrk", "Lisa allikas", "Sulge allikavalija", "Vali selles seadmes kaust", "Ühenda võrgu muusikaallikaga", "Kas eemaldada võrguallikas?", "See eemaldab allika ainult teegist. Võrgus olevaid faile ei kustutata", "Eemalda", "Võrguallikas", "Nimi", "Server", "HTTPS-server", "Jaga / tee", "Tee", "Kasutajanimi", "Domeen / töörühm (valikuline)", "Parool", "Ühendus on saadaval", "Luba Androidi seadetes juurdepääs kohalikule võrgule", "Nõutav on autentimine", "Hosti ei saa kätte", "Kontrolli serverit ja teed", "Võrguallikas pole saadaval", "Ühenduse testimine…")
     const val privacy_privacyPolicyCopy_1 = "Privaatsuspoliitika"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Esitusriba stiil", "Kohanda esituse moodulit", "Hõljuv", "Kompaktne")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Esitusriba stiil", "Hõljuv", "Kompaktne")
     const val search_nowPlayingStyleDescription_variant_1 = "Servast servani mängija otse navigeerimisriba kohal"
     const val search_nowPlayingStyleDescription_variant_2 = "Hõljuv mängija navigeerimisriba kohal"
     const val search_recentAdditionsEmptyMessage_1 = "Lisa seadmesse muusikat, et seda siin näha"
-    val search_searchCopy_1 get() = SearchUiCopy("Esitajad, albumid ja muu", "Tühjenda otsing", "Otsinguid veel pole", "Lugude ja albumite otsimisel ilmuvad tulemused siia", "Soovitatud albumid", "Võib-olla soovid neid uuesti kuulata", "Viimased otsingud", "Tühjenda ajalugu", "Tulemusi pole", "Teegist ei leitud vasteid päringule", "", "sobivat esitajat", "sobivat albumit", "sobivat lugu")
+    val search_searchCopy_1 get() = SearchUiCopy("Esitajad, albumid ja muu", "Tühjenda otsing", "Otsinguid veel pole", "Lugude ja albumite otsimisel ilmuvad tulemused siia", "Soovitatud albumid", "Viimased otsingud", "Tühjenda ajalugu", "Tulemusi pole", "Teegist ei leitud vasteid päringule", "", "sobivat esitajat", "sobivat albumit", "sobivat lugu")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Esituskiirus", "Muuda audioraamatu ettelugemise kiirust", "Keri jätkamisel tagasi", "Raamatu jätkamisel mine valitud aja võrra tagasi")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Esitamine"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Audioraamatute seaded", "Kohanda audioraamatute esitamist", "Tagasikerimise aeg", "Edasikerimise aeg", "s", "Jätka audioraamatu esitamist", "Jätka viimati salvestatud kohast")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Audioraamatute seaded", "Tagasikerimise aeg", "Edasikerimise aeg", "s", "Jätka audioraamatu esitamist", "Jätka viimati salvestatud kohast")
     const val settingsFeature_smartPlaylistDescription_1 = "Hiljuti sinu teeki lisatud laulud"
     const val settingsFeature_smartPlaylistDescription_2 = "Laulud, mida sa kõige sagedamini kuulad"
     const val settingsFeature_smartPlaylistDescription_3 = "Laulud, mille oled lemmikuteks märkinud"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Nutikad esitusloendid", "Kohanda nutikate esitusloendite käitumist", "Saadaolevad miksid", "Esitusloendi pikkus", "Vali, mitu lugu iga nutikas miks võib näidata")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s sujuvat üleminekut · Vaikuse lävi $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇪🇪"
     const val settingsScreen_updateActionLabel_1 = "Kontrolli"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Ülemineku pikkus", "Määrab, kui kaua lood ülemineku ajal kattuvad", "Vaikuse lävi", "Loo alguses ja lõpus loetakse sellest tasemest vaiksem heli vaikuseks")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skannimine", "Valmis")
     val settings_playlistManagementCopy_1 get() = listOf("Impordi", "Ekspordi kõik", "Sul pole esitusloendeid", "Ekspordi võimaldamiseks loo vähemalt üks esitusloend", "Ekspordi")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Seaded", "Välimus", "Teema", "Teksti suurus", "Keel", "Heli", "Bassi võimendus", "Ruumilisus", "Ekvalaiser", "Muud seaded", "Skanni teeki", "Värskendab indeksit uue meedia leidmiseks", "Skanni", "Muudatused")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Seaded", "Välimus", "Teema", "Keel", "Heli", "Ruumilisus", "Ekvalaiser", "Muud seaded", "Skanni teeki", "Värskendab indeksit uue meedia leidmiseks", "Skanni", "Muudatused")
     const val settings_volumeNormalizationSubtitle_1 = "Vähendab lugude helitugevuse erinevusi, kui faili metaandmed seda toetavad"
     const val settings_volumeNormalizationTitle_1 = "Helitugevuse normaliseerimine"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Lugude sujuv üleminek", "Reguleeri lugude vahelist üleminekut", "Esitusloendite haldamine", "Impordi ja ekspordi esitusloendeid", "Veebipõhised laulusõnad", "Hangi laulusõnad LRCLIB-st", "Kontrolli värskendusi", "Kontrolli, kas saadaval on uuem versioon")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Lugude sujuv üleminek", "Esitusloendite haldamine", "Impordi ja ekspordi esitusloendeid", "Veebipõhised laulusõnad", "Hangi laulusõnad LRCLIB-st", "Kontrolli värskendusi", "Kontrolli, kas saadaval on uuem versioon")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Esita nutikat esitusloendit juhuslikult", "Kustuta nutikas esitusloend")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Kas kustutada nutikas esitusloend?", "See eemaldab ainult salvestatud reeglid")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Muuda reegleid"
@@ -281,7 +276,7 @@ internal object EstonianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Silte ei saa salvestada"
     const val tagFeedback_unsupportedArtworkError_1 = "Kaanepilti ei saa sellesse helivormingusse turvaliselt manustada"
     const val tagFeedback_unsupportedTagUriError_1 = "Faili aadressi ei toetata"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Heli ülesdiskreetimine", "Lülita ülesdiskreetimine sisse", "Diskreetimissageduse filtreeritud teisendus esitamise ajal", "Väljas", "Ülesdiskreetimise kordaja", "Suure täpsusega filter", "Täpsem filter kasutab rohkem akut. Väljalülitatult kasutatakse tasakaalustatud filtrit", "Tasemevaru", "Vähenda väljundtaset, et jätta ruumi interpoleerimisel tekkivatele tippudele", "Ülesdiskreetimine säilitab helikõrguse, kestuse ja helikanalid. See ei taasta pakkimisel kadunud üksikasju; kasutatakse suurimat toetatud kordajat kuni 384 kHz-ni, muidu säilib algne sagedus; Android võib väljundit uuesti teisendada ning funktsioon kasutab otsese või riistvarale suunatud esituse asemel tarkvaratöötlust")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Heli ülesdiskreetimine", "Lülita ülesdiskreetimine sisse", "Diskreetimissageduse filtreeritud teisendus esitamise ajal", "Ülesdiskreetimise kordaja", "Suure täpsusega filter", "Täpsem filter kasutab rohkem akut. Väljalülitatult kasutatakse tasakaalustatud filtrit", "Tasemevaru", "Vähenda väljundtaset, et jätta ruumi interpoleerimisel tekkivatele tippudele", "Ülesdiskreetimine säilitab helikõrguse, kestuse ja helikanalid. See ei taasta pakkimisel kadunud üksikasju; kasutatakse suurimat toetatud kordajat kuni 384 kHz-ni, muidu säilib algne sagedus; Android võib väljundit uuesti teisendada ning funktsioon kasutab otsese või riistvarale suunatud esituse asemel tarkvaratöötlust")
     const val upscaler_upscalerSetToDefault_1 = "Taasta vaikeseaded"
     val widgetCopy_widgetCopy_1 get() = listOf("Eelmine lugu", "Järgmine lugu")
 }

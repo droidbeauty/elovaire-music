@@ -66,10 +66,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private fun fixtureWindow(short: Boolean, mediumFlat: Boolean) = when {
-    short -> Modifier.width(700.dp).height(300.dp)
-    mediumFlat -> Modifier.width(700.dp)
-    else -> Modifier
+private fun Modifier.fixtureWindow(short: Boolean, mediumFlat: Boolean) = when {
+    short -> width(700.dp).height(300.dp)
+    mediumFlat -> width(700.dp)
+    else -> this
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -201,7 +201,7 @@ class PlayerFoldLayoutInstrumentedTest {
                         tabletopHinge = if (book) null else hinge, bookHinge = if (book && (!wide || narrow)) hinge else null,
                         bookHingeSeparating = !nonSeparating,
                         windowLayoutReady = windowHinges.ready,
-                        modifier = fixtureWindow(short, mediumFlat),
+                        modifier = Modifier.fixtureWindow(short, mediumFlat),
                     )
                 }
             }

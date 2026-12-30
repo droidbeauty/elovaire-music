@@ -195,21 +195,6 @@ internal object CrossfadeCueAlgorithm {
         }
     }
 
-    fun trailingCue(
-        windows: List<CrossfadeLevelWindow>,
-        durationMs: Long,
-        silenceFloor: Float = CrossfadeSilencePolicy.BASE_AMPLITUDE_THRESHOLD,
-        minimumSilenceMs: Long = CrossfadeCuePolicy.MIN_TRAILING_SILENCE_MS,
-    ): Pair<Long, Long> {
-        val decision = trailingCueDecision(
-            windows = windows,
-            durationMs = durationMs,
-            silenceFloor = silenceFloor,
-            minimumSilenceMs = minimumSilenceMs,
-        )
-        return decision.cueMs to decision.silenceMs
-    }
-
     fun leadingCueDecision(
         windows: List<CrossfadeLevelWindow>,
         analyzedStartMs: Long = 0L,
@@ -257,20 +242,6 @@ internal object CrossfadeCueAlgorithm {
                 evidence = CrossfadeCueEvidence.Audible,
             )
         }
-    }
-
-    fun leadingCue(
-        windows: List<CrossfadeLevelWindow>,
-        silenceFloor: Float = CrossfadeSilencePolicy.BASE_AMPLITUDE_THRESHOLD,
-        minimumSilenceMs: Long = CrossfadeCuePolicy.MIN_TRAILING_SILENCE_MS,
-    ): Pair<Long, Long> {
-        val decision = leadingCueDecision(
-            windows = windows,
-            analyzedEndMs = windows.maxOfOrNull(CrossfadeLevelWindow::endMs) ?: 0L,
-            silenceFloor = silenceFloor,
-            minimumSilenceMs = minimumSilenceMs,
-        )
-        return decision.cueMs to decision.silenceMs
     }
 
     private fun isUsableWindow(window: CrossfadeLevelWindow): Boolean {

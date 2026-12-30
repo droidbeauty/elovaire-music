@@ -79,7 +79,6 @@
     <ID>CyclomaticComplexMethod:ExternalAudioStrings.kt:internal fun externalAudioLabel: String</ID>
     <ID>CyclomaticComplexMethod:HomeLayoutScreen.kt:@Composable internal fun HomeLayoutScreen</ID>
     <ID>CyclomaticComplexMethod:HomeLayoutScreen.kt:internal fun homeLayoutEditorCopy: HomeLayoutEditorCopy</ID>
-    <ID>CyclomaticComplexMethod:HomeLayoutScreen.kt:internal fun homeLayoutSubtitle: String</ID>
     <ID>CyclomaticComplexMethod:HomeLayoutScreen.kt:internal fun homeLayoutTitle: String</ID>
     <ID>CyclomaticComplexMethod:HomeStrings.kt:internal fun albumOfDayTitle: String</ID>
     <ID>CyclomaticComplexMethod:HomeStrings.kt:internal fun availableReleasesLabel: String</ID>
@@ -155,7 +154,6 @@
     <ID>CyclomaticComplexMethod:SettingsFeatureStrings.kt:internal fun audiobookSettingsCopy: AudiobookSettingsCopy</ID>
     <ID>CyclomaticComplexMethod:SettingsFeatureStrings.kt:internal fun smartPlaylistSettingsCopy: SmartPlaylistSettingsCopy</ID>
     <ID>CyclomaticComplexMethod:SettingsScreen.kt:private fun crossfadeSummary: String</ID>
-    <ID>CyclomaticComplexMethod:SettingsScreen.kt:private fun languageFlag: String</ID>
     <ID>CyclomaticComplexMethod:SettingsStrings.kt:internal fun SettingsLanguageCopy.withLocalizedSettingsEntries: SettingsLanguageCopy</ID>
     <ID>CyclomaticComplexMethod:SettingsStrings.kt:internal fun libraryScanStatusCopy: LibraryScanStatusCopy</ID>
     <ID>CyclomaticComplexMethod:SettingsStrings.kt:internal fun settingsCopy: SettingsLanguageCopy</ID>
@@ -243,12 +241,10 @@
     <ID>LargeClass:EqualizerAudioProcessor.kt:EqualizerAudioProcessor : BaseAudioProcessor</ID>
     <ID>LargeClass:PreferenceStore.kt:PreferenceStore : AppearanceSettingsStoreAppearanceSettingsWriterLibrarySettingsWriterPlaybackSettingsWriterEqualizerSettingsStoreNowPlayingSettingsStoreUpdatePreferencesStorePlaybackIntegrationSettings</ID>
     <ID>LargeClass:RoomUserDataStore.kt:RoomUserDataStore : CollectionSettingsStoreMediaLibraryUserDataReaderPlaylistStoreFavoritesStorePlaybackHistoryStoreSearchHistoryStoreAudiobookProgressRepository</ID>
-    <ID>LargeClass:UsbDacHardwareVolumeManager.kt:UsbDacHardwareVolumeManager</ID>
     <ID>LongMethod:AboutScreens.kt:@Composable internal fun ChangelogBottomSheetOverlay</ID>
     <ID>LongMethod:AlbumScreens.kt:@Composable internal fun AddSongsToPlaylistOverlay</ID>
     <ID>LongMethod:AlbumScreens.kt:@Composable internal fun AlbumScreen</ID>
     <ID>LongMethod:AlbumScreens.kt:@Composable private fun AlbumSongRow</ID>
-    <ID>LongMethod:AlbumTagEditorRouteHost.kt:@Composable private fun AlbumTagWriteEffects</ID>
     <ID>LongMethod:AlbumTagEditorScreen.kt:@Composable internal fun AlbumTagEditorScreen</ID>
     <ID>LongMethod:AlbumTagEditorScreen.kt:@Composable private fun EditableTrackCard</ID>
     <ID>LongMethod:AlbumTagEditorViewModel.kt:AlbumTagEditorViewModel$private suspend fun performSave</ID>
@@ -360,7 +356,6 @@
     <ID>TooManyFunctions:SettingsContracts.kt:PlaybackSettingsWriter</ID>
     <ID>TooManyFunctions:TagFeedbackStrings.kt:elovaire.music.droidbeauty.app.ui.i18n.TagFeedbackStrings.kt</ID>
     <ID>TooManyFunctions:TestUri.kt:TestUri : Uri</ID>
-    <ID>TooManyFunctions:UsbDacHardwareVolumeManager.kt:UsbDacHardwareVolumeManager</ID>
     <ID>TooManyFunctions:WebDavNetworkFileSystem.kt:WebDavNetworkFileSystem : NetworkFileSystem</ID>
   </CurrentIssues>
 </SmellBaseline>

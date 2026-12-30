@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import elovaire.music.droidbeauty.app.data.playback.EqValuePolicy
-import elovaire.music.droidbeauty.app.data.playback.EqualizerDspModel
 import elovaire.music.droidbeauty.app.data.playback.normalizeReverbDurationMs
 import elovaire.music.droidbeauty.app.data.settings.EqualizerSettingsStore
 import elovaire.music.droidbeauty.app.domain.model.EqCustomPreset
@@ -21,20 +20,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlin.math.roundToInt
-
-@Immutable
-internal data class EqBandUiState(
-    val id: String,
-    val frequencyHz: Int,
-    val label: String,
-    val gainDb: Float,
-)
 
 @Immutable
 internal data class EqualizerUiState(
     val enabled: Boolean = false,
-    val bands: List<EqBandUiState> = defaultEqBandUiStates(),
+    val bandGainsDb: List<Float>,
     val preampDb: Float = 0f,
     val bassBoost: Float = 0f,
     val midrange: Float = 0f,
@@ -47,11 +37,10 @@ internal data class EqualizerUiState(
     val harmonicAmount: Float = 0.5f,
     val presetName: String? = null,
     val isDirty: Boolean = false,
-    val isBitPerfectBlocked: Boolean = false,
 ) {
     fun toEqSettings(): EqSettings = EqValuePolicy.sanitize(
         EqSettings(
-            bands = bands.map { EqValuePolicy.dbToNormalized(it.gainDb) },
+            bands = bandGainsDb.map(EqValuePolicy::dbToNormalized),
             preampDb = preampDb,
             bass = bassBoost,
             midrange = midrange,
@@ -99,13 +88,13 @@ internal class EqualizerViewModel(
     }
 
     fun updateBand(index: Int, normalizedValue: Float) {
-        val band = _uiState.value.bands.getOrNull(index) ?: return
+        val previousGainDb = _uiState.value.bandGainsDb.getOrNull(index) ?: return
         val gainDb = EqValuePolicy.normalizedToDb(EqValuePolicy.clampBandNormalized(normalizedValue))
-        if (band.gainDb == gainDb) return
+        if (previousGainDb == gainDb) return
         updateState { state ->
-            val bands = state.bands.toMutableList()
-            bands[index] = band.copy(gainDb = gainDb)
-            state.copy(bands = bands)
+            val bands = state.bandGainsDb.toMutableList()
+            bands[index] = gainDb
+            state.copy(bandGainsDb = bands)
         }
     }
 
@@ -193,24 +182,12 @@ internal class EqualizerViewModel(
 
     private fun publish(state: EqualizerUiState, settings: EqSettings = state.toEqSettings()) {
         val active = EqValuePolicy.hasSignalAlteringEffects(settings)
-        _uiState.value = state.copy(enabled = active, isBitPerfectBlocked = active)
+        _uiState.value = state.copy(enabled = active)
         pendingSettings.tryEmit(settings)
     }
 
     override fun onCleared() {
         if (_uiState.value.isDirty) preferenceStore.setEqSettings(_uiState.value.toEqSettings())
-    }
-}
-
-private fun defaultEqBandUiStates(): List<EqBandUiState> {
-    return List(EqualizerDspModel.BAND_COUNT) { index ->
-        val frequency = EqualizerDspModel.bandDefinition(index).frequencyHz.roundToInt()
-        EqBandUiState(
-            id = "eq_$frequency",
-            frequencyHz = frequency,
-            label = if (frequency >= 1_000) "${frequency / 1_000f}k" else frequency.toString(),
-            gainDb = 0f,
-        )
     }
 }
 
@@ -222,9 +199,7 @@ private fun EqSettings.toEqualizerUiState(
     val effectsActive = EqValuePolicy.hasSignalAlteringEffects(sanitized)
     return EqualizerUiState(
         enabled = effectsActive,
-        bands = defaultEqBandUiStates().mapIndexed { index, band ->
-            band.copy(gainDb = EqValuePolicy.normalizedToDb(sanitized.bands[index]))
-        },
+        bandGainsDb = sanitized.bands.map(EqValuePolicy::normalizedToDb),
         preampDb = sanitized.preampDb,
         bassBoost = sanitized.bass,
         midrange = sanitized.midrange,
@@ -237,6 +212,5 @@ private fun EqSettings.toEqualizerUiState(
         harmonicAmount = sanitized.harmonicAmount,
         presetName = presetName,
         isDirty = isDirty,
-        isBitPerfectBlocked = effectsActive,
     )
 }

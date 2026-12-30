@@ -91,21 +91,6 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     suspend fun insertPlaylist(playlist: UserPlaylistEntity)
 
     @Transaction
-    suspend fun insertPlaylistWithEntries(
-        playlist: UserPlaylistEntity,
-        songIds: List<Long>,
-    ) {
-        insertPlaylist(playlist)
-        replacePlaylistEntries(playlist.playlistId, songIds)
-        check(this.playlist(playlist.playlistId) == playlist) {
-            "Playlist create readback failed for ${playlist.playlistId}."
-        }
-        check(songIdsForPlaylist(playlist.playlistId) == songIds) {
-            "Playlist entry create readback failed for ${playlist.playlistId}."
-        }
-    }
-
-    @Transaction
     suspend fun insertPlaylistAndVerify(playlist: UserPlaylistEntity) {
         insertPlaylist(playlist)
         check(this.playlist(playlist.playlistId) == playlist) {
@@ -196,9 +181,6 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
             }
         }
     }
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertFavorite(favorite: FavoriteSongEntity): Long
 
     @Query("DELETE FROM favorite_songs WHERE songId IN (:songIds)")
     suspend fun deleteFavorites(songIds: Set<Long>)

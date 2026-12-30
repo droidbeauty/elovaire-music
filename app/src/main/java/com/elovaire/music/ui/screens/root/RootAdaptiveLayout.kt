@@ -217,14 +217,3 @@ internal fun useNavigationRail(
 // This shelf is capped at four albums; a three-column grid would orphan its final tile.
 internal fun recentAlbumColumnCount(width: RootWindowWidthClass, albumCount: Int): Int =
     if (width == RootWindowWidthClass.Compact) 2 else albumCount.coerceIn(3, 4)
-
-internal fun adaptiveGridColumnCount(
-    phoneColumns: Int,
-    widthClass: RootWindowWidthClass,
-): Int = phoneColumns + when (widthClass) {
-    RootWindowWidthClass.Compact -> 0
-    RootWindowWidthClass.Medium -> 1
-    RootWindowWidthClass.Expanded -> 2
-    RootWindowWidthClass.Large -> 3
-    RootWindowWidthClass.ExtraLarge -> 4
-}

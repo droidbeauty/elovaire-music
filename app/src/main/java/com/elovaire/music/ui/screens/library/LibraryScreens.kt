@@ -1341,9 +1341,9 @@ private fun AlbumCollectionActionButton(
     @DrawableRes iconResId: Int,
     label: String,
     tint: Color,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
     Box(
@@ -3087,12 +3087,12 @@ internal fun ExplicitTitleText(
 internal fun HomeRecentSongRow(
     song: Song,
     isFavorite: Boolean,
+    modifier: Modifier = Modifier,
     isCurrentSong: Boolean = false,
     isPlaybackActive: Boolean = false,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     showDivider: Boolean,
-    modifier: Modifier = Modifier,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val menu = remember(song.id) { mutableStateOf(false) }

@@ -45,17 +45,17 @@ internal object HungarianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Előző", "Következő", "Visszatekerés", "Előretekerés")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Kis méret", "Időzítő visszaállítása", "Némított hangerő", "Maximális hangerő")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Hozzáadott dalok megerősítése", "Dal átrendezése")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Nyelvválasztó bezárása", "Kisebb szöveg", "Nagyobb szöveg")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Nyelvválasztó bezárása")
     const val accessibility_showAllSongResultsLabel_1 = "Összes találat megjelenítése a dalok között"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Lejátszási lista keverése", "Előadó dalainak keverése")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Dal hozzáadása a kedvencekhez"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Dal eltávolítása a kedvencekből"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Lista", "Tömör lista", "Rács", "Sűrű rács")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Címkék szerkesztése", "Az album nem található", "Albumcímkék", "Album címe", "Album előadója", "Megjelenés éve", "Műfaj", "Koppints új borító kiválasztásához", "Dalok", "Szám", "Dal címe", "Dal előadója", "Szám sorszáma", "Lemez száma")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Előadói információk", "Diszkográfia", "Diszkográfia betöltése…", "A diszkográfia nem érhető el", "Megjelenés dátuma")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Előadói információk", "Diszkográfia", "Diszkográfia betöltése…", "A diszkográfia nem érhető el")
     const val artistInfo_closeArtistInfoLabel_1 = "Előadó adatainak bezárása"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Hangoskönyv szerkesztése", "A hangoskönyv nem található", "Könyv adatai", "Könyv címe", "Szerző", "Leírás", "Megjelenés éve", "Műfaj", "Koppints a borítóra a módosításhoz", "Részek", "Rész címe", "Rész előadója", "Rész száma", "Lemez száma", "Mentés")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Hangoskönyvek", "Hallgatás folytatása", "Összes hangoskönyv", "Szerző", "Folytatás", "Lejátszás", "Újra lejátszás", "Kezdés elölről", "Fejezetek", "Befejezve", "Nem kezdődött el", "Hallgatás alatt", "Sebesség", "Részek", "15 másodperc vissza", "15 másodperc előre", "Hangoskönyv címkéinek szerkesztése")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Hangoskönyvek", "Hallgatás folytatása", "Összes hangoskönyv", "Szerző", "Folytatás", "Lejátszás", "Újra lejátszás", "Kezdés elölről", "Fejezetek", "Befejezve", "Nem kezdődött el", "Hallgatás alatt", "Hangoskönyv címkéinek szerkesztése")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("A könyvről", "Leírás betöltése…", "Nincs leírás", "TÖBB", "Leírás bezárása")
     const val audiobook_audiobookFinishedLabel_1 = "Befejezve"
     const val audiobook_audiobookPartsCount_1 = "rész"
@@ -66,7 +66,6 @@ internal object HungarianTranslations {
     const val equalizer_preampLabel_1 = "Előerősítés"
     const val externalAudio_externalAudioLabel_1 = "Külső hangfájl"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Tarts lenyomva egy szakaszt, majd húzd a kívánt helyre", "Legutóbb lejátszott", "Rögzített hely", "Mozgatás fel", "Mozgatás le", "Sorrend módosítása")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "A főképernyő megjelenésének testreszabása"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Kezdőlap elrendezése"
     const val home_albumOfDayTitle_1 = "A nap albuma"
     const val home_firstLaunchPermissionButton_1 = "Tárhely-hozzáférés engedélyezése"
@@ -77,12 +76,9 @@ internal object HungarianTranslations {
         indexingMessage = "A dalok és albumok az indexelés befejezése után jelennek meg",
         emptyLibraryTitle = "Nem található zene",
         emptyLibraryMessage = "A dalok és albumok itt jelennek meg, amikor zenét ad hozzá az eszköz alapértelmezett Music mappájához",
-        noRecentAdditionsTitle = "Még nincsenek friss hozzáadások",
-        noRecentAdditionsMessage = "Adjon albumokat az eszköz Music mappájához, és a legújabbak automatikusan itt jelennek meg",
         recentlyPlayedSongsTitle = "Nemrég lejátszott",
         recentlyPlayedSongsEmpty = "Játsszon le egy dalt a hallgatási előzmények rögzítéséhez",
         favoriteAlbumsTitle = "Kedvenc albumok",
-        favoriteAlbumsSubtitle = "Zene, amelyhez gyakran visszatér",
         noFavoriteAlbumsTitle = "Még nem nyitott meg albumot",
         noFavoriteAlbumsMessage = "Nyisson meg egy albumot, és itt megjelenik a borítója",
     )
@@ -100,11 +96,11 @@ internal object HungarianTranslations {
     const val home_localizedCountLabel_plural_9 = "előadó"
     val home_localizedPlaylistCountLabel_1 get() = Triple("lejátszási lista", "lejátszási lista", "lejátszási lista")
     val home_repeatModeLabel_1 get() = Triple("Sorrend", "Egy ismétlése", "Összes ismétlése")
-    val home_rootUiCopy_1 get() = RootUiCopy("Tárhelyhozzáférés szükséges", "Az alkalmazás a Music mappában keresi a zenéket", "Hozzáférés engedélyezése", "Elovaire", "Összes album", "Ábécérendben az album előadója és címe szerint", "Lejátszási lista átnevezése", "Mentés", "Új lejátszási lista", "A lejátszási lista borítójának helyőrző képe", "Lejátszási lista létrehozása", "Koppints egy lista létrehozásához", "A lista neve", "Név törlése", "Még nincsenek dalok a listán", "Keresés a könyvtárban", "Dalok hozzáadása", "Dalszöveg betöltése…", "A dalszöveg nem érhető el", "Dalszöveg elrejtése", "OK", "Az album nem található", "A lista nem található", "Legtöbbet játszott dalok", "elérhető kiadvány", "Album lejátszása", "Album véletlenszerű lejátszása", "Címkék szerkesztése", "Módosítások mentése", "Lista szerkesztése")
+    val home_rootUiCopy_1 get() = RootUiCopy("Tárhelyhozzáférés szükséges", "Az alkalmazás a Music mappában keresi a zenéket", "Hozzáférés engedélyezése", "Elovaire", "Összes album", "Ábécérendben az album előadója és címe szerint", "Lejátszási lista átnevezése", "Mentés", "Új lejátszási lista", "A lejátszási lista borítójának helyőrző képe", "Lejátszási lista létrehozása", "A lista neve", "Név törlése", "Még nincsenek dalok a listán", "Keresés a könyvtárban", "Dalok hozzáadása", "Dalszöveg betöltése…", "A dalszöveg nem érhető el", "Dalszöveg elrejtése", "OK", "Az album nem található", "A lista nem található", "Legtöbbet játszott dalok", "elérhető kiadvány", "Album lejátszása", "Album véletlenszerű lejátszása", "Címkék szerkesztése", "Módosítások mentése", "Lista szerkesztése")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "előadó"
     const val library_autoUpdatingLabel_1 = "Automatikusan frissül"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Kezdőlap", "Könyvtár", "Lejátszási listák", "Keresés", "Dalok", "Albumok", "Előadók", "Műfajok", "Világos", "Sötét", "Rendszer", "találat", "A zenéd, kifinomítva elegáns élménnyé")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Kezdőlap", "Könyvtár", "Lejátszási listák", "Keresés", "Dalok", "Albumok", "Előadók", "Műfajok", "Világos", "Sötét", "Rendszer")
     const val library_dateAddedName_1 = "hozzáadás dátuma"
     const val library_durationName_1 = "időtartam"
     const val library_genreName_1 = "műfaj"
@@ -150,7 +146,7 @@ internal object HungarianTranslations {
     const val playback_playingFromPrefix_1 = "Lejátszás innen:"
     const val playback_privacyPolicySettingsSubtitle_1 = "Hogyan kezeli az Elovaire a fájlokat, engedélyeket, hálózati kéréseket és alkalmazásadatokat"
     const val playback_queueTitle_1 = "Sor"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Elalvás-időzítő", "Ki", "Dal végén", "Megerősítés", "Időzítő bezárása")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Elalvás-időzítő", "Dal végén", "Megerősítés", "Időzítő bezárása")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "A felhasználói adatok műveleti sora megtelt"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Az adatbázis-művelet sikertelen"
     const val playlistFeedback_playlistMutationNoResult_1 = "A módosítás nem adott eredményt"
@@ -178,31 +174,30 @@ internal object HungarianTranslations {
             privacyPolicySection("GitHub-frissítések", "A kizárólag GitHubot használó frissítő ellenőrzi a nyilvános kiadásokat, és APK-t valamint ellenőrző összeget tölt le, amikor frissítést keresel vagy esedékes az automatikus előtérben végzett ellenőrzés. A GitHub normál kérésadatokat, például az IP-címedet kapja meg. Az Elovaire ellenőrzi az összeget, a csomagnevet, a verziót és az aláíró tanúsítványt, mielőtt az Android telepítését kéri."),
             privacyPolicySection("Megosztás, megőrzés és törlés", "Az Elovaire nem értékesíti és nem osztja meg a helyi zenei adataidat. A helyi adatok addig maradnak meg, amíg nem törlöd az alkalmazás adatait, nem távolítod el őket az alkalmazás egyik funkciójával, vagy nem távolítod el az alkalmazást. Az ideiglenes frissítési fájlokat a szükség megszűnésekor töröljük. A forráskód és a kiadott APK-k a github.com/droidbeauty/elovaire-music oldalon érhetők el."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Hálózati források", "Elérhető", "Tesztelés…", "Bejelentkezés", "Helyi hálózat engedélyezése", "Forrás hozzáadása", "Forrásválasztó bezárása", "Válassz mappát ezen az eszközön", "NAS vagy WebDAV", "Kapcsolódj hálózati zenei forráshoz", "Eltávolítod a hálózati forrást?", "A forrás csak a könyvtárból lesz eltávolítva. A hálózaton lévő fájlok nem törlődnek", "Eltávolítás", "Hálózati forrás", "Hálózati forrás mentése", "Név", "Szerver", "HTTPS-szerver", "Megosztás / elérési út", "Elérési út", "Felhasználónév", "Tartomány / munkacsoport (nem kötelező)", "Jelszó", "A kapcsolat elérhető", "Engedélyezd a helyi hálózati hozzáférést az Android beállításaiban", "Hitelesítés szükséges", "A gazdagép nem érhető el", "Ellenőrizd a szervert és az elérési utat", "A hálózati forrás nem érhető el", "Kapcsolat tesztelése…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Hálózati források", "Elérhető", "Tesztelés…", "Bejelentkezés", "Helyi hálózat engedélyezése", "Forrás hozzáadása", "Forrásválasztó bezárása", "Válassz mappát ezen az eszközön", "Kapcsolódj hálózati zenei forráshoz", "Eltávolítod a hálózati forrást?", "A forrás csak a könyvtárból lesz eltávolítva. A hálózaton lévő fájlok nem törlődnek", "Eltávolítás", "Hálózati forrás", "Név", "Szerver", "HTTPS-szerver", "Megosztás / elérési út", "Elérési út", "Felhasználónév", "Tartomány / munkacsoport (nem kötelező)", "Jelszó", "A kapcsolat elérhető", "Engedélyezd a helyi hálózati hozzáférést az Android beállításaiban", "Hitelesítés szükséges", "A gazdagép nem érhető el", "Ellenőrizd a szervert és az elérési utat", "A hálózati forrás nem érhető el", "Kapcsolat tesztelése…")
     const val privacy_privacyPolicyCopy_1 = "Adatvédelmi szabályzat"
     const val search_labeledMatchingCount_1 = "Találatok"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Lejátszósáv stílusa", "A lejátszási modul testreszabása", "Lebegő", "Kompakt")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Lejátszósáv stílusa", "Lebegő", "Kompakt")
     const val search_nowPlayingStyleDescription_variant_1 = "Teljes szélességű lejátszó közvetlenül a navigációs sáv felett"
     const val search_nowPlayingStyleDescription_variant_2 = "Lebegő lejátszó a navigációs sáv felett"
     const val search_recentAdditionsEmptyMessage_1 = "Adj zenét az eszközödhöz, hogy itt megjelenjen"
-    val search_searchCopy_1 get() = SearchUiCopy("Előadók, albumok és mások", "Keresés törlése", "Még nem kerestél semmit", "A dalok és albumok keresésekor itt jelennek meg a találatok", "Ajánlott albumok", "Talán szívesen meghallgatnád őket újra", "Legutóbbi keresések", "Előzmények törlése", "Nincs találat", "A könyvtárban nincs találat erre:", "", "egyező előadó", "egyező album", "egyező dal")
+    val search_searchCopy_1 get() = SearchUiCopy("Előadók, albumok és mások", "Keresés törlése", "Még nem kerestél semmit", "A dalok és albumok keresésekor itt jelennek meg a találatok", "Ajánlott albumok", "Legutóbbi keresések", "Előzmények törlése", "Nincs találat", "A könyvtárban nincs találat erre:", "", "egyező előadó", "egyező album", "egyező dal")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Lejátszási sebesség", "Állítsd be a hangoskönyv narrációjának sebességét", "Visszatekerés folytatáskor", "A könyv folytatásakor lépj vissza a beállított idővel")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Lejátszás"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Hangoskönyv-beállítások", "Szabd testre a hangoskönyvek lejátszását", "Visszaugrás ideje", "Előreugrás ideje", "mp", "Hangoskönyv folytatása", "Folytatás az utoljára mentett helyről")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Hangoskönyv-beállítások", "Visszaugrás ideje", "Előreugrás ideje", "mp", "Hangoskönyv folytatása", "Folytatás az utoljára mentett helyről")
     const val settingsFeature_smartPlaylistDescription_1 = "A nemrég hozzáadott dalok a könyvtáradban"
     const val settingsFeature_smartPlaylistDescription_2 = "A leggyakrabban hallgatott dalaid"
     const val settingsFeature_smartPlaylistDescription_3 = "A kedvencként megjelölt dalaid"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Intelligens lejátszási listák", "Állítsd be az intelligens listák működését", "Elérhető mixek", "Lejátszási lista hossza", "Válaszd ki, hány dalt jeleníthet meg egy intelligens mix")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration mp átkeverés · Csendküszöb $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇭🇺"
     const val settingsScreen_updateActionLabel_1 = "Ellenőrzés"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Átkeverés hossza", "Meghatározza, mennyi ideig fedik át egymást a dalok az átmenet során", "Csendküszöb", "A szám elején és végén az ennél halkabb hangok csendnek számítanak")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Vizsgálat folyamatban", "Kész")
     val settings_playlistManagementCopy_1 get() = listOf("Importálás", "Összes exportálása", "Nincsenek lejátszási listáid", "Hozz létre legalább egy lejátszási listát, hogy exportálhasd", "Exportálás")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Beállítások", "Megjelenés", "Téma", "Szövegméret", "Nyelv", "Hang", "Basszuskiemelés", "Térhatás", "Hangszínszabályzó", "Egyéb beállítások", "Könyvtár beolvasása", "Frissítsd az indexet az új médiafájlok kereséséhez", "Beolvasás", "Változások")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Beállítások", "Megjelenés", "Téma", "Nyelv", "Hang", "Térhatás", "Hangszínszabályzó", "Egyéb beállítások", "Könyvtár beolvasása", "Frissítsd az indexet az új médiafájlok kereséséhez", "Beolvasás", "Változások")
     const val settings_volumeNormalizationSubtitle_1 = "Csökkenti a dalok közti hangerőkülönbségeket, ha a fájl metaadatai támogatják"
     const val settings_volumeNormalizationTitle_1 = "Hangerő-normalizálás"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Átkeverés", "A dalok közötti átmenet beállítása", "Lejátszási listák kezelése", "Lejátszási listák importálása és exportálása", "Online dalszövegek", "Dalszövegek lekérése az LRCLIB-ből", "Frissítések keresése", "Ellenőrizze, elérhető-e újabb verzió")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Átkeverés", "Lejátszási listák kezelése", "Lejátszási listák importálása és exportálása", "Online dalszövegek", "Dalszövegek lekérése az LRCLIB-ből", "Frissítések keresése", "Ellenőrizze, elérhető-e újabb verzió")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Intelligens lejátszási lista véletlen lejátszása", "Intelligens lejátszási lista törlése")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Törlöd az intelligens lejátszási listát?", "Ez csak a mentett szabályokat távolítja el")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Szabályok szerkesztése"
@@ -278,7 +273,7 @@ internal object HungarianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "A címkék nem menthetők"
     const val tagFeedback_unsupportedArtworkError_1 = "A borító nem ágyazható be biztonságosan ebbe a hangformátumba"
     const val tagFeedback_unsupportedTagUriError_1 = "A fájl címe nem támogatott"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Hang-felmintavételezés", "Felmintavételezés bekapcsolása", "Szűrt mintavételi frekvenciaátalakítás lejátszás közben", "Ki", "Felmintavételezési szorzó", "Nagy pontosságú szűrő", "A pontosabb szűrő több akkumulátort használ. Kikapcsolva kiegyensúlyozott szűrés működik", "Kivezérlési tartalék", "Csökkentsd a kimeneti szintet az interpolációval keletkező csúcsok számára", "A felmintavételezés megőrzi a hangmagasságot, az időtartamot és a hangcsatornákat. A tömörítés miatt elveszett részleteket nem állítja vissza; a legnagyobb támogatott szorzót használja 384 kHz-ig, különben az eredeti frekvencia marad; az Android újra átalakíthatja a kimenetet, és a funkció közvetlen vagy hardverre átadott lejátszás helyett szoftveres feldolgozást használ")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Hang-felmintavételezés", "Felmintavételezés bekapcsolása", "Szűrt mintavételi frekvenciaátalakítás lejátszás közben", "Felmintavételezési szorzó", "Nagy pontosságú szűrő", "A pontosabb szűrő több akkumulátort használ. Kikapcsolva kiegyensúlyozott szűrés működik", "Kivezérlési tartalék", "Csökkentsd a kimeneti szintet az interpolációval keletkező csúcsok számára", "A felmintavételezés megőrzi a hangmagasságot, az időtartamot és a hangcsatornákat. A tömörítés miatt elveszett részleteket nem állítja vissza; a legnagyobb támogatott szorzót használja 384 kHz-ig, különben az eredeti frekvencia marad; az Android újra átalakíthatja a kimenetet, és a funkció közvetlen vagy hardverre átadott lejátszás helyett szoftveres feldolgozást használ")
     const val upscaler_upscalerSetToDefault_1 = "Alapbeállítások visszaállítása"
     val widgetCopy_widgetCopy_1 get() = listOf("Előző szám", "Következő szám")
 }

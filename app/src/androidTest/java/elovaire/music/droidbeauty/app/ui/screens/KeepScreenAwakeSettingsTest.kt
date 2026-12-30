@@ -39,7 +39,6 @@ class KeepScreenAwakeSettingsTest {
     @Test fun toggleIsVisibleAndOperableOnSettingsPage() {
         var enabled by mutableStateOf(false)
         showSettings(enabled = { enabled }, onEnabled = { enabled = it })
-        rule.onNodeWithText(settingsCopy(AppLanguage.English).textSize).assertDoesNotExist()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Always on"))
         val lyrics = rule.onNodeWithText(settingsCopy(AppLanguage.English).onlineLyricsTitle)
         val keepScreenOn = rule.onNodeWithText("Always on")

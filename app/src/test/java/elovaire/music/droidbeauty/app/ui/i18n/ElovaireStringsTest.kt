@@ -12,7 +12,6 @@ import elovaire.music.droidbeauty.app.ui.screens.formatCrossfadeSeconds
 import elovaire.music.droidbeauty.app.ui.screens.formatAudiobookSpeed
 import elovaire.music.droidbeauty.app.ui.screens.homeLayoutEditorCopy
 import elovaire.music.droidbeauty.app.ui.screens.homeLayoutTitle
-import elovaire.music.droidbeauty.app.ui.screens.homeLayoutSubtitle
 import elovaire.music.droidbeauty.app.ui.screens.localizedAboutDescription
 import elovaire.music.droidbeauty.app.ui.screens.localizedAboutTitle
 import elovaire.music.droidbeauty.app.ui.screens.localizedAboutLinkLabel
@@ -332,12 +331,9 @@ class ElovaireStringsTest {
     fun homeLayoutEntryIsTranslatedInEverySupportedLanguage() {
         AppLanguage.entries.forEach { language ->
             val title = homeLayoutTitle(language)
-            val subtitle = homeLayoutSubtitle(language)
             assertTrue(title.isNotBlank())
-            assertTrue(subtitle.isNotBlank())
             if (language != AppLanguage.English) {
                 assertFalse(title == homeLayoutTitle(AppLanguage.English))
-                assertFalse(subtitle == homeLayoutSubtitle(AppLanguage.English))
             }
         }
     }
@@ -469,9 +465,6 @@ class ElovaireStringsTest {
 
     @Test
     fun searchEmptyResultsPutTheQueryInANaturalPosition() {
-        assertEquals("You might enjoy listening to these again", searchCopy(AppLanguage.English).suggestedAlbumsSubtitle)
-        assertEquals("Vous aimerez peut-être les réécouter", searchCopy(AppLanguage.French).suggestedAlbumsSubtitle)
-        assertEquals("Vielleicht möchtest du sie noch einmal hören", searchCopy(AppLanguage.German).suggestedAlbumsSubtitle)
         assertEquals("W bieżącej bibliotece offline nie znaleziono jeszcze wyników dla \"jazz\"", searchCopy(AppLanguage.Polish).noResultsMessage("jazz"))
         assertEquals("当前离线媒体库中没有以下搜索的匹配结果： \"jazz\"", searchCopy(AppLanguage.ChineseSimplified).noResultsMessage("jazz"))
         assertEquals("현재 오프라인 라이브러리에 다음 검색 결과가 없습니다: \"jazz\"", searchCopy(AppLanguage.Korean).noResultsMessage("jazz"))
@@ -1950,7 +1943,6 @@ class ElovaireStringsTest {
             localizedTagSaveStatus("There is not enough temporary storage to edit this song safely.", 1, AppLanguage.English),
             localizedUpdateError("Update download is too large", AppLanguage.English),
             homeLayoutTitle(AppLanguage.English),
-            homeLayoutSubtitle(AppLanguage.English),
             droidBeautyDescription(AppLanguage.English),
         )
         val sentenceBoundary = Regex("(?<!\\.)\\.(?!\\.)\\s+(?=[A-Z])")
@@ -1985,8 +1977,7 @@ class ElovaireStringsTest {
             listOf(options.queueSong, options.album, options.song).forEach { assertFalse(it.isBlank()) }
             val controls = playerControlAccessibilityCopy(language)
             listOf(controls.minimize, controls.resetTimer, controls.mutedVolume, controls.maximumVolume).forEach { assertFalse(it.isBlank()) }
-            val settings = settingsAccessibilityCopy(language)
-            listOf(settings.closeLanguage, settings.smallerText, settings.largerText).forEach { assertFalse(it.isBlank()) }
+            assertTrue(settingsAccessibilityCopy(language).closeLanguage.isNotBlank())
             val playlist = playlistAccessibilityCopy(language)
             listOf(playlist.confirmSongs, playlist.reorderSong).forEach { assertFalse(it.isBlank()) }
             if (language != AppLanguage.English) assertFalse(copy.back == "Back")
@@ -2228,12 +2219,6 @@ class ElovaireStringsTest {
     }
 
     @Test
-    fun settingsFooterUsesNaturalPolishAndItalian() {
-        assertEquals("Twoja muzyka w dopracowanej, eleganckiej odsłonie", commonUiCopy(AppLanguage.Polish).refinedFooter)
-        assertEquals("La tua musica in un’esperienza curata ed elegante", commonUiCopy(AppLanguage.Italian).refinedFooter)
-    }
-
-    @Test
     fun hungarianPlaylistExportEmptyStateUsesConsistentWording() {
         val copy = playlistManagementCopy(AppLanguage.Hungarian)
         assertEquals("Nincsenek lejátszási listáid", copy.emptyTitle)
@@ -2458,7 +2443,6 @@ class ElovaireStringsTest {
             val copy = settingsCopy(language)
             listOf(
                 copy.crossfadeTitle,
-                copy.crossfadeSubtitle,
                 copy.managePlaylistsTitle,
                 copy.managePlaylistsSubtitle,
                 copy.onlineLyricsTitle,
@@ -2554,7 +2538,6 @@ class ElovaireStringsTest {
 
     @Test
     fun homeEmptyStatesRetainMusicFolderAndOpenedAlbumContext() {
-        assertEquals("Nie dodano ostatnio żadnych albumów", homeCopy(AppLanguage.Polish).noRecentAdditionsTitle)
         assertEquals("Favorite albums", homeCopy(AppLanguage.English).favoriteAlbumsTitle)
         assertEquals("Любими албуми", homeCopy(AppLanguage.Bulgarian).favoriteAlbumsTitle)
         assertEquals("Àlbums preferits", homeCopy(AppLanguage.Catalan).favoriteAlbumsTitle)
@@ -2567,7 +2550,6 @@ class ElovaireStringsTest {
         albumOpenTerms.forEach { (language, term) ->
             val copy = homeCopy(language)
             assertTrue("Missing default Music folder for $language", copy.emptyLibraryMessage.contains("Music"))
-            assertTrue("Missing Music folder for recent albums in $language", copy.noRecentAdditionsMessage.contains("Music"))
             assertTrue("Missing opened-album context for $language", copy.noFavoriteAlbumsTitle.contains(term, ignoreCase = true))
         }
         val artworkTerms = mapOf(
@@ -2588,13 +2570,6 @@ class ElovaireStringsTest {
         indexingTerms.forEach { (language, term) ->
             assertTrue("Missing indexing context for $language", homeCopy(language).indexingMessage.contains(term, ignoreCase = true))
         }
-        val repeatListeningTerms = mapOf(
-            AppLanguage.Catalan to "tornes", AppLanguage.Romanian to "revii",
-            AppLanguage.Indonesian to "kembali", AppLanguage.Punjabi to "ਮੁੜ",
-        )
-        repeatListeningTerms.forEach { (language, term) ->
-            assertTrue("Missing returning-listener context for $language", homeCopy(language).favoriteAlbumsSubtitle.contains(term, ignoreCase = true))
-        }
     }
 
     @Test
@@ -2604,7 +2579,6 @@ class ElovaireStringsTest {
             val copy = homeCopy(language)
             assertFalse("English indexing message for $language", copy.indexingMessage == english.indexingMessage)
             assertFalse("English empty-library message for $language", copy.emptyLibraryMessage == english.emptyLibraryMessage)
-            assertFalse("English recent-additions message for $language", copy.noRecentAdditionsMessage == english.noRecentAdditionsMessage)
             assertFalse("English album empty message for $language", copy.noFavoriteAlbumsMessage == english.noFavoriteAlbumsMessage)
         }
     }
@@ -2685,7 +2659,7 @@ class ElovaireStringsTest {
             val home = homeCopy(language)
             val messages = listOf(
                 root.firstLaunchPermissionMessage, root.albumNotFound, root.playlistNotFound,
-                home.indexingMessage, home.emptyLibraryMessage, home.noRecentAdditionsMessage,
+                home.indexingMessage, home.emptyLibraryMessage,
                 home.noFavoriteAlbumsMessage, home.recentlyPlayedSongsEmpty,
                 folders.noFoldersMessage, folders.removalSafety, networkSourcesCopy(language).removeMessage,
                 searchCopy(language).nothingSearchedMessage,
@@ -2718,13 +2692,11 @@ class ElovaireStringsTest {
                 copy.addSource,
                 copy.closeSourcePicker,
                 copy.chooseFolderSubtitle,
-                copy.nasTitle,
                 copy.nasSubtitle,
                 copy.removeTitle,
                 copy.removeMessage,
                 copy.remove,
                 copy.editorTitle,
-                copy.saveEditor,
                 copy.name,
                 copy.server,
                 copy.httpsServer,

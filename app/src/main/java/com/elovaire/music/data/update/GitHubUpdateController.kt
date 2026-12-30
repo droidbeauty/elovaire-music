@@ -1,5 +1,8 @@
 package elovaire.music.droidbeauty.app.data.update
 
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 import elovaire.music.droidbeauty.app.platform.readWithProgress
 
 import android.content.Context
@@ -7,7 +10,6 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.net.TrafficStats
-import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import elovaire.music.droidbeauty.app.BuildConfig
@@ -409,7 +411,7 @@ internal class GitHubUpdateController(
             )
         }
         val opened = runCatching {
-            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
+            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${appContext.packageName}".toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(intent)
             true
@@ -436,12 +438,12 @@ internal class GitHubUpdateController(
             timestampMs = clock.wallTimeMs(),
         )
         val persisted = withContext(Dispatchers.IO) {
-            handoffPreferences.edit()
-                .putString(KEY_HANDOFF_FILE_NAME, handoff.fileName)
-                .putString(KEY_HANDOFF_VERSION, handoff.expectedVersion)
-                .putLong(KEY_HANDOFF_SIZE, handoff.expectedSizeBytes ?: -1L)
-                .putLong(KEY_HANDOFF_TIMESTAMP, handoff.timestampMs)
-                .commit()
+            handoffPreferences.edit().commitChanges {
+                putString(KEY_HANDOFF_FILE_NAME, handoff.fileName)
+                putString(KEY_HANDOFF_VERSION, handoff.expectedVersion)
+                putLong(KEY_HANDOFF_SIZE, handoff.expectedSizeBytes ?: -1L)
+                putLong(KEY_HANDOFF_TIMESTAMP, handoff.timestampMs)
+            }
         }
         if (!persisted) {
             reportFailure(IllegalStateException("Unable to persist update installer handoff"), "Unable to persist update installer handoff")
@@ -565,12 +567,12 @@ internal class GitHubUpdateController(
     }
 
     private fun clearPersistedHandoff() {
-        handoffPreferences.edit()
-            .remove(KEY_HANDOFF_FILE_NAME)
-            .remove(KEY_HANDOFF_VERSION)
-            .remove(KEY_HANDOFF_SIZE)
-            .remove(KEY_HANDOFF_TIMESTAMP)
-            .apply()
+        handoffPreferences.edit {
+            remove(KEY_HANDOFF_FILE_NAME)
+            remove(KEY_HANDOFF_VERSION)
+            remove(KEY_HANDOFF_SIZE)
+            remove(KEY_HANDOFF_TIMESTAMP)
+        }
     }
 
     private fun reportFailure(failure: Throwable, fallback: String) {

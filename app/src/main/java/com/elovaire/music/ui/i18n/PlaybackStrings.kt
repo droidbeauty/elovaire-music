@@ -666,7 +666,6 @@ internal fun queueTitle(language: AppLanguage): String = when (language) {
 
 internal data class SleepTimerCopy(
     val title: String,
-    val off: String,
     val endOfSong: String,
     val confirm: String,
     val close: String,

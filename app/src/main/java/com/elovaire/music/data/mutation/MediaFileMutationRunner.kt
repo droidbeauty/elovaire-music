@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.mutation
 
+import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.platform.readWithProgress
 
 import android.content.ContentResolver
@@ -163,7 +164,7 @@ internal class MediaFileMutationRunner(
             )
         ) {
             check(backup.isFile && backup.length() > 0L) { "The media recovery backup is unavailable." }
-            val uri = Uri.parse(checkNotNull(mutation.uri))
+            val uri = checkNotNull(mutation.uri).toUri()
             if (!originalMatchesBackup(uri, backup)) {
                 overwriteOriginal(uri, backup)
                 verifyOriginalBytes(uri, backup)
@@ -183,7 +184,7 @@ internal class MediaFileMutationRunner(
     }
 
     fun cleanupNetworkTemporary(mutation: LibraryMutationEntity, expectedFiles: List<File>) {
-        val uri = Uri.parse(checkNotNull(mutation.uri))
+        val uri = checkNotNull(mutation.uri).toUri()
         check(NetworkResourceUri.isNetworkUri(uri)) { "The network recovery target is invalid." }
         val registry = checkNotNull(networkRegistryProvider) { "Network file access is unavailable." }.invoke()
         registry.cleanupTemporaryBlocking(

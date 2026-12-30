@@ -45,17 +45,17 @@ internal object ChineseSimplifiedTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("上一首", "下一首", "后退", "前进")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("最小化", "重置计时器", "静音", "最大音量")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("确认添加的歌曲", "调整歌曲顺序")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("关闭语言选择", "较小文字", "较大文字")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("关闭语言选择")
     const val accessibility_showAllSongResultsLabel_1 = "显示所有歌曲搜索结果"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("随机播放列表", "随机播放艺人的歌曲")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "收藏这首歌"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "取消收藏这首歌"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("列表", "紧凑列表", "网格", "密集网格")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("编辑标签", "找不到专辑", "专辑标签", "专辑名称", "专辑艺人", "发行年份", "流派", "点击选择新的专辑封面", "歌曲", "曲目", "歌曲名称", "歌曲艺人", "曲目编号", "唱片编号")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("艺人信息", "作品目录", "正在加载作品目录…", "暂无作品目录信息", "发行日期")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("艺人信息", "作品目录", "正在加载作品目录…", "暂无作品目录信息")
     const val artistInfo_closeArtistInfoLabel_1 = "关闭艺人信息"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("编辑有声书", "找不到有声书", "图书信息", "书名", "作者", "简介", "发行年份", "流派", "点击封面进行更换", "部分", "部分标题", "部分艺人", "部分编号", "唱片编号", "保存")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("有声书", "继续收听", "所有有声书", "作者", "继续", "播放", "再次播放", "从头开始", "章节", "已完成", "尚未开始", "正在收听", "速度", "部分", "后退15秒", "前进15秒", "编辑有声书标签")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("有声书", "继续收听", "所有有声书", "作者", "继续", "播放", "再次播放", "从头开始", "章节", "已完成", "尚未开始", "正在收听", "编辑有声书标签")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("关于本书", "正在加载简介…", "没有简介", "更多", "关闭简介")
     const val audiobook_audiobookFinishedLabel_1 = "已完成"
     fun audiobook_audiobookPartsCount_dynamic_1(count: Int) = "${count}个部分"
@@ -66,7 +66,6 @@ internal object ChineseSimplifiedTranslations {
     const val equalizer_preampLabel_1 = "前级增益"
     const val externalAudio_externalAudioLabel_1 = "外部音频"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("长按并拖动模块以调整顺序", "上次播放", "固定位置", "上移", "下移", "调整顺序")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "自定义主屏幕的外观"
     const val homeLayoutScreen_homeLayoutTitle_1 = "首页布局"
     const val home_albumOfDayTitle_1 = "每日专辑"
     const val home_firstLaunchPermissionButton_1 = "允许存储访问"
@@ -77,12 +76,9 @@ internal object ChineseSimplifiedTranslations {
         indexingMessage = "索引完成后，这里会显示歌曲和专辑",
         emptyLibraryTitle = "未找到音乐",
         emptyLibraryMessage = "当你将音乐添加到设备默认的 Music 文件夹后，这里会显示歌曲和专辑",
-        noRecentAdditionsTitle = "还没有最近添加内容",
-        noRecentAdditionsMessage = "将专辑添加到设备的 Music 文件夹后，最新内容会自动显示在这里",
         recentlyPlayedSongsTitle = "最近播放",
         recentlyPlayedSongsEmpty = "播放一首歌，开始记录收听历史",
         favoriteAlbumsTitle = "喜爱的专辑",
-        favoriteAlbumsSubtitle = "你会经常回听的音乐",
         noFavoriteAlbumsTitle = "还没有打开过任何专辑",
         noFavoriteAlbumsMessage = "打开专辑后，就能在这里看到专辑封面",
     )
@@ -98,11 +94,11 @@ internal object ChineseSimplifiedTranslations {
     const val home_localizedCountLabel_plural_9 = "种曲风"
     val home_localizedPlaylistCountLabel_1 get() = Triple("个播放列表", "个播放列表", "个播放列表")
     val home_repeatModeLabel_1 get() = Triple("顺序播放", "单曲循环", "全部循环")
-    val home_rootUiCopy_1 get() = RootUiCopy("需要存储访问权限", "应用会在 Music 文件夹中查找音乐", "允许访问", "Elovaire", "所有专辑", "按专辑艺人和专辑名称的字母顺序排列", "重命名播放列表", "保存", "新建播放列表", "播放列表封面占位图", "创建播放列表", "点击创建播放列表", "播放列表名称", "清除名称", "播放列表中还没有歌曲", "搜索音乐库", "添加歌曲", "正在加载歌词…", "暂无歌词", "隐藏歌词", "确定", "找不到专辑", "找不到播放列表", "播放最多的歌曲", "张可用专辑", "播放专辑", "随机播放专辑", "编辑标签", "保存更改", "编辑播放列表")
+    val home_rootUiCopy_1 get() = RootUiCopy("需要存储访问权限", "应用会在 Music 文件夹中查找音乐", "允许访问", "Elovaire", "所有专辑", "按专辑艺人和专辑名称的字母顺序排列", "重命名播放列表", "保存", "新建播放列表", "播放列表封面占位图", "创建播放列表", "播放列表名称", "清除名称", "播放列表中还没有歌曲", "搜索音乐库", "添加歌曲", "正在加载歌词…", "暂无歌词", "隐藏歌词", "确定", "找不到专辑", "找不到播放列表", "播放最多的歌曲", "张可用专辑", "播放专辑", "随机播放专辑", "编辑标签", "保存更改", "编辑播放列表")
     const val library_albumName_1 = "专辑"
     const val library_artistName_1 = "艺人"
     const val library_autoUpdatingLabel_1 = "自动更新"
-    val library_commonUiCopy_1 get() = CommonUiCopy("主页", "媒体库", "播放列表", "搜索", "歌曲", "专辑", "艺人", "流派", "浅色", "深色", "跟随系统", "已找到", "你的音乐，被雕琢成优雅的体验")
+    val library_commonUiCopy_1 get() = CommonUiCopy("主页", "媒体库", "播放列表", "搜索", "歌曲", "专辑", "艺人", "流派", "浅色", "深色", "跟随系统")
     const val library_dateAddedName_1 = "添加日期"
     const val library_durationName_1 = "时长"
     const val library_genreName_1 = "流派"
@@ -149,7 +145,7 @@ internal object ChineseSimplifiedTranslations {
     const val playback_playingFromPrefix_1 = "播放来源"
     const val playback_privacyPolicySettingsSubtitle_1 = "Elovaire 如何处理文件、权限、网络请求和应用数据"
     const val playback_queueTitle_1 = "队列"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("睡眠定时器", "关闭", "歌曲结束时", "确认", "关闭睡眠定时器", " 分钟")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("睡眠定时器", "歌曲结束时", "确认", "关闭睡眠定时器", " 分钟")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "用户数据操作队列已满"
     const val playlistFeedback_playlistDatabaseFailure_1 = "数据库操作失败"
     const val playlistFeedback_playlistMutationNoResult_1 = "更改操作未返回结果"
@@ -179,31 +175,30 @@ internal object ChineseSimplifiedTranslations {
             privacyPolicySection("GitHub 更新", "仅使用 GitHub 的更新器会检查公开发布内容，并在您检查更新或前台自动检查到期时下载 APK 和校验和。GitHub 会收到 IP 地址等正常请求信息。将更新交给 Android 安装前，Elovaire 会验证校验和、包名、版本和签名证书。"),
             privacyPolicySection("共享、保留和删除", "Elovaire 不会出售或共享您的本地音乐数据。除非您清除应用数据、通过应用功能删除数据或卸载应用，本地数据会一直保留。不再需要时会清理临时更新文件。源代码和发布的 APK 位于 github.com/droidbeauty/elovaire-music。"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("网络来源", "可用", "正在测试…", "登录", "允许访问本地网络", "添加来源", "关闭来源选择器", "选择此设备上的文件夹", "NAS 或 WebDAV", "连接到网络音乐来源", "要移除网络来源吗？", "这只会将来源从媒体库中移除，不会删除网络上的文件", "移除", "网络来源", "保存网络来源", "名称", "服务器", "HTTPS 服务器", "共享 / 路径", "路径", "用户名", "域 / 工作组（可选）", "密码", "连接可用", "在 Android 设置中允许访问本地网络", "需要身份验证", "无法访问主机", "检查服务器和路径", "网络来源不可用", "正在测试连接…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("网络来源", "可用", "正在测试…", "登录", "允许访问本地网络", "添加来源", "关闭来源选择器", "选择此设备上的文件夹", "连接到网络音乐来源", "要移除网络来源吗？", "这只会将来源从媒体库中移除，不会删除网络上的文件", "移除", "网络来源", "名称", "服务器", "HTTPS 服务器", "共享 / 路径", "路径", "用户名", "域 / 工作组（可选）", "密码", "连接可用", "在 Android 设置中允许访问本地网络", "需要身份验证", "无法访问主机", "检查服务器和路径", "网络来源不可用", "正在测试连接…")
     const val privacy_privacyPolicyCopy_1 = "隐私政策"
     const val search_localizedSearchCount_1 = "搜索结果"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("正在播放栏样式", "自定义正在播放模块", "浮动", "紧凑")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("正在播放栏样式", "浮动", "紧凑")
     const val search_nowPlayingStyleDescription_variant_1 = "紧贴导航栏上方的全宽播放器"
     const val search_nowPlayingStyleDescription_variant_2 = "位于导航栏上方的浮动播放器"
     const val search_recentAdditionsEmptyMessage_1 = "向设备添加音乐后即可在此查看"
-    val search_searchCopy_1 get() = SearchUiCopy("艺人、专辑等", "清除搜索", "还没有搜索", "搜索歌曲和专辑时会显示更多结果", "推荐专辑", "你可能会想再听听", "最近搜索", "清除历史", "没有结果", "当前离线媒体库中没有以下搜索的匹配结果：", "", "个匹配艺人", "个匹配专辑", "个匹配歌曲")
+    val search_searchCopy_1 get() = SearchUiCopy("艺人、专辑等", "清除搜索", "还没有搜索", "搜索歌曲和专辑时会显示更多结果", "推荐专辑", "最近搜索", "清除历史", "没有结果", "当前离线媒体库中没有以下搜索的匹配结果：", "", "个匹配艺人", "个匹配专辑", "个匹配歌曲")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("播放速度", "调整有声书的朗读速度", "继续播放时后退", "继续收听时按设定时长后退")
     const val settingsFeature_audiobookPlaybackCategory_1 = "播放"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("有声书设置", "自定义有声书播放", "后退时长", "前进时长", "秒", "继续播放有声书", "从上次保存的位置继续")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("有声书设置", "后退时长", "前进时长", "秒", "继续播放有声书", "从上次保存的位置继续")
     const val settingsFeature_smartPlaylistDescription_1 = "最近添加到媒体库的歌曲"
     const val settingsFeature_smartPlaylistDescription_2 = "你最常播放的歌曲"
     const val settingsFeature_smartPlaylistDescription_3 = "你标记为收藏的歌曲"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("智能播放列表", "调整智能播放列表的行为", "可用混音", "播放列表长度", "选择每个智能混音可显示的歌曲数量")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "交叉淡化 $formattedDuration 秒 · 静音阈值 $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇨🇳"
     const val settingsScreen_updateActionLabel_1 = "检查"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("淡化时长", "控制歌曲过渡时重叠播放的时间", "静音阈值", "歌曲开头和结尾低于此电平的声音会被视为静音")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("正在扫描", "完成")
     val settings_playlistManagementCopy_1 get() = listOf("导入", "全部导出", "你还没有播放列表", "请至少创建一个播放列表后再导出", "导出")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("设置", "外观", "主题", "文字大小", "语言", "声音", "低音增强", "空间感", "均衡器", "其他设置", "扫描媒体库", "刷新索引以查找新媒体", "扫描", "更新日志")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("设置", "外观", "主题", "语言", "声音", "空间感", "均衡器", "其他设置", "扫描媒体库", "刷新索引以查找新媒体", "扫描", "更新日志")
     const val settings_volumeNormalizationSubtitle_1 = "在文件元数据支持时减少歌曲之间的响度差异"
     const val settings_volumeNormalizationTitle_1 = "音量标准化"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("交叉淡化", "调整歌曲之间的过渡", "管理播放列表", "导入和导出播放列表", "在线歌词", "从 LRCLIB 获取歌词", "检查更新", "检查是否有新版本")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("交叉淡化", "管理播放列表", "导入和导出播放列表", "在线歌词", "从 LRCLIB 获取歌词", "检查更新", "检查是否有新版本")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("随机播放智能播放列表", "删除智能播放列表")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("删除智能播放列表？", "这只会移除已保存的规则")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "编辑规则"
@@ -279,7 +274,7 @@ internal object ChineseSimplifiedTranslations {
     const val tagFeedback_unableToSaveTags_1 = "无法保存标签"
     const val tagFeedback_unsupportedArtworkError_1 = "无法将封面安全地嵌入此音频格式"
     const val tagFeedback_unsupportedTagUriError_1 = "不支持此文件地址"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("音频升采样", "启用升采样", "播放时进行滤波采样率转换", "关闭", "升采样倍数", "高精度滤波器", "更精确的滤波器会消耗更多电量。关闭时使用均衡滤波", "余量", "降低输出电平，为插值产生的峰值留出空间", "升采样会保留音高、时长和音频声道。它无法恢复压缩时丢失的细节；应用使用最高支持倍数，上限为384 kHz，否则保留原始采样率；Android 可能再次转换输出采样率，启用后将使用软件处理而非直接或卸载播放")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("音频升采样", "启用升采样", "播放时进行滤波采样率转换", "升采样倍数", "高精度滤波器", "更精确的滤波器会消耗更多电量。关闭时使用均衡滤波", "余量", "降低输出电平，为插值产生的峰值留出空间", "升采样会保留音高、时长和音频声道。它无法恢复压缩时丢失的细节；应用使用最高支持倍数，上限为384 kHz，否则保留原始采样率；Android 可能再次转换输出采样率，启用后将使用软件处理而非直接或卸载播放")
     const val upscaler_upscalerSetToDefault_1 = "恢复默认设置"
     val widgetCopy_widgetCopy_1 get() = listOf("上一首", "下一首")
 }

@@ -270,11 +270,12 @@ class ElovaireMediaTreeSearchInstrumentedTest {
         val expected = tree.search("lights", limit = MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS)
             .map { it.mediaId }
 
+        val ranking = tree.rankedSearch("lights")
         assertEquals(
             expected.drop(1).take(3),
-            tree.searchPage("lights", offset = 1, limit = 3).map { it.mediaId },
+            ranking.page(offset = 1, limit = 3).map { it.mediaId },
         )
-        assertEquals(expected.size, tree.searchCount("lights"))
+        assertEquals(expected.size, ranking.count)
     }
 
     @Test
@@ -306,13 +307,12 @@ class ElovaireMediaTreeSearchInstrumentedTest {
                 val query = "Artist ${sample + 10}"
                 val expected = tree.search(query, MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS).map { it.mediaId }
                 val start = android.os.Debug.threadCpuTimeNanos()
-                val count = tree.searchCount(query)
-                val pages = List(4) { tree.searchPage(query, it * 20, 20) }
+                val ranked = tree.rankedSearch(query)
+                val pages = List(4) { ranked.page(it * 20, 20) }
                 val elapsed = android.os.Debug.threadCpuTimeNanos() - start
                 android.util.Log.i("BrowserProjection", "$size $sample $elapsed")
-                val ranked = tree.rankedSearch(query)
                 assertTrue(ranked === tree.rankedSearch("  ${query.uppercase(java.util.Locale.ROOT)}  "))
-                assertEquals(expected.size, count)
+                assertEquals(expected.size, ranked.count)
                 assertEquals(expected.take(80), pages.flatten().map { it.mediaId })
             }
         }

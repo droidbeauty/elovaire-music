@@ -314,12 +314,12 @@ internal fun NowPlayingScreen(
     onSleepTimerSelected: (SleepTimerOption) -> Unit,
     onVolumeChanged: (Float) -> Unit,
     transitionSnapshot: NowPlayingTransitionSnapshot?,
+    modifier: Modifier = Modifier,
     presentationGeneration: Long = 0L,
     tabletopHinge: androidx.compose.ui.geometry.Rect? = null,
     bookHinge: androidx.compose.ui.geometry.Rect? = null,
     bookHingeSeparating: Boolean = true,
     windowLayoutReady: Boolean = true,
-    modifier: Modifier = Modifier,
 ) {
     val liveCurrentSong = playerUiState.currentSong
     var playerHasRenderedSong by rememberSaveable { mutableStateOf(liveCurrentSong != null) }

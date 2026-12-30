@@ -45,17 +45,17 @@ internal object NorwegianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Forrige", "Neste", "Spol tilbake", "Spol frem")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimer", "Nullstill tidtaker", "Lyden er dempet", "Maksimalt volum")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Bekreft tilføyde sanger", "Endre rekkefølgen på sangen")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Lukk språkvalg", "Mindre tekst", "Større tekst")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Lukk språkvalg")
     const val accessibility_showAllSongResultsLabel_1 = "Vis alle sangene som ble funnet"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Bland spillelisten", "Bland artistens sanger")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Legg sangen til i favoritter"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Fjern sangen fra favoritter"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Liste", "Kompakt liste", "Rutenett", "Tett rutenett")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Rediger tagger", "Albumet ble ikke funnet", "Albumtagger", "Albumtittel", "Albumartist", "Utgivelsesår", "Sjanger", "Trykk for å velge et nytt albumomslag", "Sanger", "Spor", "Sangtittel", "Sangens artist", "Spornummer", "Platenummer")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artistinformasjon", "Diskografi", "Laster inn diskografi…", "Diskografi er ikke tilgjengelig", "Utgivelsesdato")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artistinformasjon", "Diskografi", "Laster inn diskografi…", "Diskografi er ikke tilgjengelig")
     const val artistInfo_closeArtistInfoLabel_1 = "Lukk artistinformasjon"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Rediger lydbok", "Lydboken ble ikke funnet", "Bokinformasjon", "Boktittel", "Forfatter", "Beskrivelse", "Utgivelsesår", "Sjanger", "Trykk på omslaget for å endre det", "Deler", "Delens tittel", "Delens artist", "Delnummer", "Platenummer", "Lagre")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Lydbøker", "Fortsett å lytte", "Alle lydbøker", "Forfatter", "Fortsett", "Spill av", "Spill av på nytt", "Start på nytt", "Kapitler", "Fullført", "Ikke startet", "Lytter", "Hastighet", "Deler", "15 sekunder tilbake", "15 sekunder frem", "Rediger lydbokens tagger")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Lydbøker", "Fortsett å lytte", "Alle lydbøker", "Forfatter", "Fortsett", "Spill av", "Spill av på nytt", "Start på nytt", "Kapitler", "Fullført", "Ikke startet", "Lytter", "Rediger lydbokens tagger")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Om denne boken", "Laster inn beskrivelse…", "Ingen beskrivelse", "MER", "Lukk beskrivelse")
     const val audiobook_audiobookFinishedLabel_1 = "Fullført"
     const val audiobook_audiobookPartsCount_variant_1 = "del"
@@ -67,7 +67,6 @@ internal object NorwegianTranslations {
     const val equalizer_preampLabel_1 = "Forforsterkning"
     const val externalAudio_externalAudioLabel_1 = "Ekstern lyd"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Hold på en seksjon og dra den for å endre rekkefølgen", "Sist spilt", "Fast plassering", "Flytt opp", "Flytt ned", "Endre rekkefølge")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Tilpass utseendet på hovedskjermen"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Oppsett av startsiden"
     const val home_albumOfDayTitle_1 = "Dagens album"
     const val home_availableReleasesLabel_variant_1 = "utgivelse tilgjengelig"
@@ -80,12 +79,9 @@ internal object NorwegianTranslations {
         indexingMessage = "Sanger og album vises når indekseringen er ferdig",
         emptyLibraryTitle = "Ingen musikk funnet",
         emptyLibraryMessage = "Sanger og album vises her når du legger til musikk i enhetens standardmappe Music",
-        noRecentAdditionsTitle = "Ingen nylige tillegg ennå",
-        noRecentAdditionsMessage = "Legg til album i enhetens Music-mappe, så vises de nyeste automatisk her",
         recentlyPlayedSongsTitle = "Nylig spilt",
         recentlyPlayedSongsEmpty = "Spill av en sang for å starte lyttehistorikken din",
         favoriteAlbumsTitle = "Favorittalbum",
-        favoriteAlbumsSubtitle = "Musikk du ofte vender tilbake til",
         noFavoriteAlbumsTitle = "Ingen album er åpnet ennå",
         noFavoriteAlbumsMessage = "Åpne et album for å se omslaget her",
     )
@@ -103,11 +99,11 @@ internal object NorwegianTranslations {
     const val home_localizedCountLabel_plural_9 = "artist"
     val home_localizedPlaylistCountLabel_1 get() = Triple("spilleliste", "spillelister", "spillelister")
     val home_repeatModeLabel_1 get() = Triple("Rekkefølge", "Gjenta én", "Gjenta alle")
-    val home_rootUiCopy_1 get() = RootUiCopy("Tilgang til lagring kreves", "Appen leter etter musikk i Music-mappen", "Tillat tilgang", "Elovaire", "Alle album", "Alfabetisk etter albumartist og albumtittel", "Gi spillelisten nytt navn", "Lagre", "Ny spilleliste", "Plassholderbilde for spillelistens omslag", "Opprett spilleliste", "Trykk for å opprette en spilleliste", "Navn på spilleliste", "Tøm navn", "Det er ingen sanger i spillelisten ennå", "Søk i biblioteket", "Legg til sanger", "Laster sangtekst…", "Sangtekst er ikke tilgjengelig", "Skjul sangtekst", "OK", "Albumet ble ikke funnet", "Spillelisten ble ikke funnet", "Mest spilte sanger", "utgivelser tilgjengelig", "Spill av album", "Spill av album i tilfeldig rekkefølge", "Rediger tagger", "Lagre endringer", "Rediger spilleliste")
+    val home_rootUiCopy_1 get() = RootUiCopy("Tilgang til lagring kreves", "Appen leter etter musikk i Music-mappen", "Tillat tilgang", "Elovaire", "Alle album", "Alfabetisk etter albumartist og albumtittel", "Gi spillelisten nytt navn", "Lagre", "Ny spilleliste", "Plassholderbilde for spillelistens omslag", "Opprett spilleliste", "Navn på spilleliste", "Tøm navn", "Det er ingen sanger i spillelisten ennå", "Søk i biblioteket", "Legg til sanger", "Laster sangtekst…", "Sangtekst er ikke tilgjengelig", "Skjul sangtekst", "OK", "Albumet ble ikke funnet", "Spillelisten ble ikke funnet", "Mest spilte sanger", "utgivelser tilgjengelig", "Spill av album", "Spill av album i tilfeldig rekkefølge", "Rediger tagger", "Lagre endringer", "Rediger spilleliste")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artist"
     const val library_autoUpdatingLabel_1 = "Oppdateres automatisk"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Hjem", "Bibliotek", "Spillelister", "Søk", "Sanger", "Album", "Artister", "Sjangre", "Lys", "Mørk", "System", "funnet", "Musikken din, raffinert til en elegant opplevelse")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Hjem", "Bibliotek", "Spillelister", "Søk", "Sanger", "Album", "Artister", "Sjangre", "Lys", "Mørk", "System")
     const val library_dateAddedName_1 = "dato lagt til"
     const val library_durationName_1 = "varighet"
     const val library_genreName_1 = "sjanger"
@@ -153,7 +149,7 @@ internal object NorwegianTranslations {
     const val playback_playingFromPrefix_1 = "Spiller fra"
     const val playback_privacyPolicySettingsSubtitle_1 = "Hvordan Elovaire håndterer filer, tillatelser, nettverksforespørsler og appdata"
     const val playback_queueTitle_1 = "Kø"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Innsovningstimer", "Av", "Slutten av sangen", "Bekreft", "Lukk innsovningstimer")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Innsovningstimer", "Slutten av sangen", "Bekreft", "Lukk innsovningstimer")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Køen for brukerdatoperasjoner er full"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Databaseoperasjonen mislyktes"
     const val playlistFeedback_playlistMutationNoResult_1 = "Endringen ga ikke noe resultat"
@@ -181,30 +177,29 @@ internal object NorwegianTranslations {
             privacyPolicySection("GitHub-oppdateringer", "Oppdatereren bruker bare GitHub til å sjekke offentlige utgivelser og laste ned en APK og kontrollsum når du søker etter oppdateringer eller en automatisk kontroll i forgrunnen skal utføres. GitHub mottar vanlig forespørselsinformasjon, som IP-adressen din. Elovaire kontrollerer kontrollsum, pakkenavn, versjon og signatursertifikat før Android blir bedt om å installere oppdateringen."),
             privacyPolicySection("Deling, lagring og sletting", "Elovaire selger eller deler ikke lokale musikkdata. Lokale data blir værende til du sletter appdata, fjerner dem gjennom en appfunksjon eller avinstallerer appen. Midlertidige oppdateringsfiler ryddes når de ikke lenger trengs. Kildekoden og utgitte APK-er er publisert på github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Nettverkskilder", "Tilgjengelig", "Tester…", "Logg inn", "Tillat lokalt nettverk", "Legg til kilde", "Lukk kildevelger", "Velg en mappe på denne enheten", "NAS eller WebDAV", "Koble til en nettverkskilde for musikk", "Fjerne nettverkskilden?", "Dette fjerner bare kilden fra biblioteket. Filer på nettverket slettes ikke", "Fjern", "Nettverkskilde", "Lagre nettverkskilde", "Navn", "Server", "HTTPS-server", "Deling / bane", "Bane", "Brukernavn", "Domene / arbeidsgruppe (valgfritt)", "Passord", "Tilkoblingen er tilgjengelig", "Tillat tilgang til lokalt nettverk i Android-innstillingene", "Autentisering kreves", "Verten kan ikke nås", "Kontroller server og bane", "Nettverkskilden er ikke tilgjengelig", "Tester tilkoblingen…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Nettverkskilder", "Tilgjengelig", "Tester…", "Logg inn", "Tillat lokalt nettverk", "Legg til kilde", "Lukk kildevelger", "Velg en mappe på denne enheten", "Koble til en nettverkskilde for musikk", "Fjerne nettverkskilden?", "Dette fjerner bare kilden fra biblioteket. Filer på nettverket slettes ikke", "Fjern", "Nettverkskilde", "Navn", "Server", "HTTPS-server", "Deling / bane", "Bane", "Brukernavn", "Domene / arbeidsgruppe (valgfritt)", "Passord", "Tilkoblingen er tilgjengelig", "Tillat tilgang til lokalt nettverk i Android-innstillingene", "Autentisering kreves", "Verten kan ikke nås", "Kontroller server og bane", "Nettverkskilden er ikke tilgjengelig", "Tester tilkoblingen…")
     const val privacy_privacyPolicyCopy_1 = "Personvern"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil for avspillingslinje", "Tilpass avspillingsmodulen", "Flytende", "Kompakt")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil for avspillingslinje", "Flytende", "Kompakt")
     const val search_nowPlayingStyleDescription_variant_1 = "Kant-til-kant-spiller rett over navigasjonslinjen"
     const val search_nowPlayingStyleDescription_variant_2 = "Flytende spiller over navigasjonslinjen"
     const val search_recentAdditionsEmptyMessage_1 = "Legg til musikk på enheten for å se den her"
-    val search_searchCopy_1 get() = SearchUiCopy("Artister, album og mer", "Tøm søk", "Ingen søk ennå", "Resultater vises her når du søker etter sanger og album", "Foreslåtte album", "Kanskje du vil høre på disse igjen", "Nylige søk", "Tøm historikk", "Ingen resultater", "Ingen resultater i biblioteket for", "", "treff på artister", "treff på album", "treff på sanger")
+    val search_searchCopy_1 get() = SearchUiCopy("Artister, album og mer", "Tøm søk", "Ingen søk ennå", "Resultater vises her når du søker etter sanger og album", "Foreslåtte album", "Nylige søk", "Tøm historikk", "Ingen resultater", "Ingen resultater i biblioteket for", "", "treff på artister", "treff på album", "treff på sanger")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Avspillingshastighet", "Juster fortellerhastigheten i lydboken", "Spol tilbake ved fortsettelse", "Gå tilbake den innstilte tiden når du fortsetter")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Avspilling"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Innstillinger for lydbøker", "Tilpass avspilling av lydbøker", "Tilbake", "Frem", "s", "Fortsett avspilling av lydbøker", "Fortsett fra sist lagrede posisjon")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Innstillinger for lydbøker", "Tilbake", "Frem", "s", "Fortsett avspilling av lydbøker", "Fortsett fra sist lagrede posisjon")
     const val settingsFeature_smartPlaylistDescription_1 = "Sanger som nylig ble lagt til i biblioteket ditt"
     const val settingsFeature_smartPlaylistDescription_2 = "Sanger du hører på oftest"
     const val settingsFeature_smartPlaylistDescription_3 = "Sanger du har merket som favoritter"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Smarte spillelister", "Tilpass hvordan smarte spillelister fungerer", "Tilgjengelige mikser", "Spillelistens lengde", "Velg hvor mange sanger hver smart miks kan vise")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s kryssfade · Stillhetsterskel $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇳🇴"
     const val settingsScreen_updateActionLabel_1 = "Sjekk"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kryssfade-lengde", "Bestemmer hvor lenge sanger overlapper under overgangen", "Stillhetsterskel", "Lyd under dette nivået i starten og slutten av en sang regnes som stillhet")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skanner", "Ferdig")
     val settings_playlistManagementCopy_1 get() = listOf("Importer", "Eksporter alle", "Du har ingen spillelister", "Opprett minst én spilleliste for å kunne eksportere den", "Eksporter")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Innstillinger", "Utseende", "Tema", "Tekststørrelse", "Språk", "Lyd", "Bassforsterkning", "Romfølelse", "Equalizer", "Andre innstillinger", "Skann bibliotek", "Oppdaterer indeksen for nye medier", "Skann", "Endringslogg")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Innstillinger", "Utseende", "Tema", "Språk", "Lyd", "Romfølelse", "Equalizer", "Andre innstillinger", "Skann bibliotek", "Oppdaterer indeksen for nye medier", "Skann", "Endringslogg")
     const val settings_volumeNormalizationSubtitle_1 = "Reduserer lydstyrkeforskjeller mellom sanger når filmetadata støtter det"
     const val settings_volumeNormalizationTitle_1 = "Volumnormalisering"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Kryssfade", "Juster overgangen mellom sanger", "Administrer spillelister", "Importer og eksporter spillelistene dine", "Sangtekster på nett", "Hent sangtekster fra LRCLIB", "Se etter oppdateringer", "Sjekk om en nyere versjon er tilgjengelig")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Kryssfade", "Administrer spillelister", "Importer og eksporter spillelistene dine", "Sangtekster på nett", "Hent sangtekster fra LRCLIB", "Se etter oppdateringer", "Sjekk om en nyere versjon er tilgjengelig")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Spill smart spilleliste i tilfeldig rekkefølge", "Slett smart spilleliste")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Slette smart spilleliste?", "Dette fjerner bare de lagrede reglene")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Rediger regler"
@@ -280,7 +275,7 @@ internal object NorwegianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Tagger kan ikke lagres"
     const val tagFeedback_unsupportedArtworkError_1 = "Omslagsbildet kan ikke bygges trygt inn i dette lydformatet"
     const val tagFeedback_unsupportedTagUriError_1 = "Filadressen støttes ikke"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Lydoppsampling", "Aktiver oppsampling", "Filtrert endring av samplingsfrekvens under avspilling", "Av", "Oppsamplingsfaktor", "Filter med høy presisjon", "Et mer presist filter bruker mer batteri. Når det er av, brukes et balansert filter", "Nivåmargin", "Senk utgangsnivået for å gi plass til topper som skapes av interpolering", "Oppsampling bevarer tonehøyde, varighet og lydkanaler. Den gjenoppretter ikke detaljer som er tapt ved komprimering; høyeste støttede faktor opptil 384 kHz brukes, ellers beholdes opprinnelig frekvens; Android kan konvertere utgangen på nytt og funksjonen bruker programvarebehandling i stedet for direkte eller avlastet avspilling")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Lydoppsampling", "Aktiver oppsampling", "Filtrert endring av samplingsfrekvens under avspilling", "Oppsamplingsfaktor", "Filter med høy presisjon", "Et mer presist filter bruker mer batteri. Når det er av, brukes et balansert filter", "Nivåmargin", "Senk utgangsnivået for å gi plass til topper som skapes av interpolering", "Oppsampling bevarer tonehøyde, varighet og lydkanaler. Den gjenoppretter ikke detaljer som er tapt ved komprimering; høyeste støttede faktor opptil 384 kHz brukes, ellers beholdes opprinnelig frekvens; Android kan konvertere utgangen på nytt og funksjonen bruker programvarebehandling i stedet for direkte eller avlastet avspilling")
     const val upscaler_upscalerSetToDefault_1 = "Gjenopprett standardinnstillinger"
     val widgetCopy_widgetCopy_1 get() = listOf("Forrige spor", "Neste spor")
 }

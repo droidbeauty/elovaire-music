@@ -28,7 +28,7 @@ internal class AlbumTagEditorViewModel(
     private val libraryTagUpdates: LibraryTagUpdateWriter,
     private val tagEditorService: AlbumTagEditor,
     private val operationIdGenerator: OperationIdGenerator = UuidOperationIdGenerator,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(), TagWriteResults {
     private val albumId = MutableStateFlow<Long?>(savedStateHandle[KEY_ALBUM_ID])
     private val _uiState = MutableStateFlow(AlbumTagEditorUiState())

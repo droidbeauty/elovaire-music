@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import androidx.core.content.edit
 import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnostics
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticContext
@@ -134,7 +135,7 @@ internal class AppExitDiagnostics(
         if (!force && payload == lastBreadcrumbPayload) return
         if (!lastBreadcrumbWriteMs.compareAndSet(previous, now)) return
         lastBreadcrumbPayload = payload
-        runCatching { preferences.edit().putString(KEY_BREADCRUMB, payload).apply() }
+        runCatching { preferences.edit { putString(KEY_BREADCRUMB, payload) } }
     }
 
     fun release() {
@@ -179,17 +180,17 @@ internal class AppExitDiagnostics(
         }
         val serialized = array.toString()
         if (preferences.getString(KEY_RECORDS, null) == serialized) return
-        preferences.edit().putString(KEY_RECORDS, serialized).apply()
+        preferences.edit { putString(KEY_RECORDS, serialized) }
     }
 
     private fun readBreadcrumb(): PreviousProcessBreadcrumb? {
         val encoded = runCatching { preferences.getString(KEY_BREADCRUMB, null) }.getOrNull() ?: return null
         val breadcrumb = decodePreviousProcessBreadcrumb(encoded) ?: run {
-            preferences.edit().remove(KEY_BREADCRUMB).apply()
+            preferences.edit { remove(KEY_BREADCRUMB) }
             return null
         }
         if (!isUsablePreviousProcessBreadcrumb(breadcrumb, clock.wallTimeMs(), BuildConfig.VERSION_CODE)) {
-            preferences.edit().remove(KEY_BREADCRUMB).apply()
+            preferences.edit { remove(KEY_BREADCRUMB) }
             return null
         }
         return breadcrumb

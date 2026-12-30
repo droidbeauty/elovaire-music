@@ -188,7 +188,6 @@ abstract class ArchitectureBoundaryCheckTask : DefaultTask() {
             "/data/playback/PlaybackSessionStore.kt",
             "/data/playback/NetworkCacheCleanupJournal.kt",
             "/data/playback/AudiobookProgressStore.kt",
-            "/data/playback/UsbDacHardwareVolumeManager.kt",
             "/data/settings/PortableSettingsBackup.kt",
             "/data/settings/SettingsDataStore.kt",
             "/data/settings/PreferenceStorage.kt",

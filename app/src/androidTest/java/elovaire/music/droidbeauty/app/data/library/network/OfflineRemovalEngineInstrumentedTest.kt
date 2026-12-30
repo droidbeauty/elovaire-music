@@ -63,7 +63,7 @@ class OfflineRemovalEngineInstrumentedTest {
             assertTrue(retainedRemoval.removed)
             assertNull(retainedRemoval.cleanupRequestId)
             assertNotNull(dao.playableMedia(key))
-            assertEquals("request-1", dao.removePinAndGetRequest(key, "playlist", "second"))
+            assertEquals("request-1", dao.removePinWithResult(key, "playlist", "second").cleanupRequestId)
             assertFalse(removal.remove(key, "request-1"))
             assertTrue(directory.resolve(stored.name).isFile)
             assertArrayEquals(bytes, active.input.readBytes())
@@ -71,7 +71,7 @@ class OfflineRemovalEngineInstrumentedTest {
             OfflineItemCoordination.withOwnership(key) { dao.enqueue(media, first, "request-2") }
             assertTrue(removal.remove(key, "request-1"))
             assertNotNull(dao.playableMedia(key))
-            assertEquals("request-2", dao.removePinAndGetRequest(key, "track", "first"))
+            assertEquals("request-2", dao.removePinWithResult(key, "track", "first").cleanupRequestId)
             assertFalse(removal.remove(key, "request-2"))
             active.close()
             assertTrue(removal.remove(key, "request-2"))
@@ -106,7 +106,7 @@ class OfflineRemovalEngineInstrumentedTest {
             files.append(stage, 0, 3, ByteArrayInputStream(bytes))
             assertEquals(1, dao.checkpoint(key, "request-1", stage, 3))
             val renamed = files.commit(stage, 3)
-            assertEquals("request-1", dao.removePinAndGetRequest(key, "track", "first"))
+            assertEquals("request-1", dao.removePinWithResult(key, "track", "first").cleanupRequestId)
             val removal = OfflineRemovalEngine(dao, files)
             assertTrue(removal.remove(key, "request-1"))
             assertFalse(directory.resolve(renamed.name).exists())
@@ -143,7 +143,7 @@ class OfflineRemovalEngineInstrumentedTest {
                 }
             }
             held.await()
-            assertEquals("request-1", dao.removePinAndGetRequest(key, "track", "first"))
+            assertEquals("request-1", dao.removePinWithResult(key, "track", "first").cleanupRequestId)
             val removal = async(start = CoroutineStart.UNDISPATCHED) { OfflineRemovalEngine(dao, files).remove(key, "request-1") }
             assertFalse(removal.isCompleted)
             assertTrue(directory.resolve(stage).exists())

@@ -45,17 +45,17 @@ internal object CroatianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Prethodno", "Sljedeće", "Premotaj natrag", "Premotaj naprijed")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Smanji prikaz", "Poništi mjerač vremena", "Zvuk je isključen", "Najveća glasnoća")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Potvrdi dodane pjesme", "Promijeni redoslijed pjesme")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Zatvori odabir jezika", "Manji tekst", "Veći tekst")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Zatvori odabir jezika")
     const val accessibility_showAllSongResultsLabel_1 = "Prikaži sve rezultate pjesama"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Nasumično reproduciraj playlistu", "Nasumično reproduciraj izvođača")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Označi pjesmu kao omiljenu"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Ukloni pjesmu iz omiljenih"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Popis", "Kompaktni popis", "Mreža", "Gusta mreža")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Uredi tagove", "Album nije pronađen", "Tagovi albuma", "Naslov albuma", "Izvođač albuma", "Godina izdanja", "Žanr", "Dodirnite za odabir novog omota albuma", "Pjesme", "Pjesma", "Naslov pjesme", "Izvođač pjesme", "Broj pjesme", "Broj diska")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informacije o izvođaču", "Diskografija", "Učitavanje diskografije…", "Diskografija nije dostupna", "Datum izdanja")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informacije o izvođaču", "Diskografija", "Učitavanje diskografije…", "Diskografija nije dostupna")
     const val artistInfo_closeArtistInfoLabel_1 = "Zatvori informacije o izvođaču"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Uredi audioknjigu", "Audioknjiga nije pronađena", "Podaci o knjizi", "Naslov knjige", "Autor", "Opis", "Godina izdanja", "Žanr", "Dodirnite omot za promjenu", "Dijelovi", "Naslov dijela", "Autor dijela", "Broj dijela", "Broj diska", "Spremi")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audioknjige", "Nastavi slušati", "Sve audioknjige", "Autor", "Nastavi", "Reproduciraj", "Reproduciraj ponovno", "Počni ispočetka", "Poglavlja", "Dovršeno", "Nije započeto", "Slušanje", "Brzina", "Dijelovi", "Natrag 15 sekundi", "Naprijed 15 sekundi", "Uredi oznake audioknjige")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audioknjige", "Nastavi slušati", "Sve audioknjige", "Autor", "Nastavi", "Reproduciraj", "Reproduciraj ponovno", "Počni ispočetka", "Poglavlja", "Dovršeno", "Nije započeto", "Slušanje", "Uredi oznake audioknjige")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("O ovoj knjizi", "Učitavanje opisa…", "Opis nije dostupan", "VIŠE", "Zatvori opis")
     const val audiobook_audiobookFinishedLabel_1 = "Dovršeno"
     val audiobook_audiobookUnavailableCopy_1 get() = AudiobookUnavailableCopy("Audioknjiga nije dostupna", "Ova audioknjiga više nije dostupna", "Osvježite biblioteku i pokušajte ponovno")
@@ -65,7 +65,6 @@ internal object CroatianTranslations {
     const val equalizer_preampLabel_1 = "Pretpojačalo"
     const val externalAudio_externalAudioLabel_1 = "Vanjski zvuk"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Pritisnite i zadržite odjeljak pa ga povucite na novo mjesto", "Posljednje reproducirano", "Fiksni položaj", "Premjesti gore", "Premjesti dolje", "Promijeni redoslijed")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Prilagodite izgled glavnog zaslona"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Raspored početne stranice"
     const val home_albumOfDayTitle_1 = "Album dana"
     const val home_firstLaunchPermissionButton_1 = "Dopusti pristup pohrani"
@@ -76,12 +75,9 @@ internal object CroatianTranslations {
         indexingMessage = "Pjesme i albumi pojavit će se kada indeksiranje završi",
         emptyLibraryTitle = "Nije pronađena glazba",
         emptyLibraryMessage = "Pjesme i albumi pojavit će se ovdje kada dodate glazbu u zadanu mapu Music na uređaju",
-        noRecentAdditionsTitle = "Nema nedavnih dodataka",
-        noRecentAdditionsMessage = "Dodajte albume u mapu Music na uređaju i najnoviji će se ovdje automatski pojaviti",
         recentlyPlayedSongsTitle = "Nedavno reproducirano",
         recentlyPlayedSongsEmpty = "Pustite pjesmu i pojavit će se u povijesti slušanja",
         favoriteAlbumsTitle = "Omiljeni albumi",
-        favoriteAlbumsSubtitle = "Glazba kojoj se često vraćate",
         noFavoriteAlbumsTitle = "Još nijedan album nije otvoren",
         noFavoriteAlbumsMessage = "Otvorite album da biste ovdje vidjeli njegovu naslovnicu",
     )
@@ -112,11 +108,11 @@ internal object CroatianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanr"
     val home_localizedPlaylistCountLabel_1 get() = Triple("playlista", "playliste", "playlista")
     val home_repeatModeLabel_1 get() = Triple("Redoslijed", "Ponovi pjesmu", "Ponovi sve")
-    val home_rootUiCopy_1 get() = RootUiCopy("Potreban je pristup pohrani", "Aplikacija traži glazbu u mapi Music", "Dopusti pristup", "Elovaire", "Svi albumi", "Abecedno prema izvođaču i naslovu albuma", "Preimenuj playlistu", "Spremi", "Nova playlista", "Zamjenska slika omota playliste", "Izradi playlistu", "Dodirnite za izradu playliste", "Naziv playliste", "Očisti naziv", "Na playlisti još nema pjesama", "Pretraži biblioteku", "Dodaj pjesme", "Učitavanje teksta…", "Tekst pjesme nije dostupan", "Sakrij tekst", "U redu", "Album nije pronađen", "Playlista nije pronađena", "Najslušanije pjesme", "dostupnih izdanja", "Reproduciraj album", "Nasumično reproduciraj album", "Uredi oznake", "Spremi promjene", "Uredi playlistu")
+    val home_rootUiCopy_1 get() = RootUiCopy("Potreban je pristup pohrani", "Aplikacija traži glazbu u mapi Music", "Dopusti pristup", "Elovaire", "Svi albumi", "Abecedno prema izvođaču i naslovu albuma", "Preimenuj playlistu", "Spremi", "Nova playlista", "Zamjenska slika omota playliste", "Izradi playlistu", "Naziv playliste", "Očisti naziv", "Na playlisti još nema pjesama", "Pretraži biblioteku", "Dodaj pjesme", "Učitavanje teksta…", "Tekst pjesme nije dostupan", "Sakrij tekst", "U redu", "Album nije pronađen", "Playlista nije pronađena", "Najslušanije pjesme", "dostupnih izdanja", "Reproduciraj album", "Nasumično reproduciraj album", "Uredi oznake", "Spremi promjene", "Uredi playlistu")
     const val library_albumName_1 = "albumu"
     const val library_artistName_1 = "izvođaču"
     const val library_autoUpdatingLabel_1 = "Automatski se ažurira"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Početna", "Biblioteka", "Playliste", "Pretraži", "Pjesme", "Albumi", "Izvođači", "Žanrovi", "Svijetlo", "Tamno", "Sustav", "pronađeno", "Tvoja glazba, profinjena u elegantno iskustvo")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Početna", "Biblioteka", "Playliste", "Pretraži", "Pjesme", "Albumi", "Izvođači", "Žanrovi", "Svijetlo", "Tamno", "Sustav")
     const val library_dateAddedName_1 = "datumu dodavanja"
     const val library_durationName_1 = "trajanju"
     const val library_genreName_1 = "žanru"
@@ -162,7 +158,7 @@ internal object CroatianTranslations {
     const val playback_playingFromPrefix_1 = "Reprodukcija iz"
     const val playback_privacyPolicySettingsSubtitle_1 = "Kako Elovaire upravlja datotekama, dozvolama, mrežnim zahtjevima i podacima aplikacije"
     const val playback_queueTitle_1 = "Red"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Mjerač vremena za spavanje", "Isključeno", "Kraj pjesme", "Potvrdi", "Zatvori mjerač vremena")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Mjerač vremena za spavanje", "Kraj pjesme", "Potvrdi", "Zatvori mjerač vremena")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Red operacija korisničkih podataka je pun"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Operacija baze podataka nije uspjela"
     const val playlistFeedback_playlistMutationNoResult_1 = "Izmjena nije dala rezultat"
@@ -190,30 +186,29 @@ internal object CroatianTranslations {
             privacyPolicySection("GitHub ažuriranja", "Ažurirač koji koristi samo GitHub provjerava javna izdanja i preuzima APK i kontrolni zbroj kad provjerite ima li ažuriranja ili dospije automatska provjera u prvom planu. GitHub prima uobičajene podatke zahtjeva, poput vaše IP adrese. Elovaire prije predaje ažuriranja Androidu provjerava kontrolni zbroj, naziv paketa, verziju i certifikat potpisa."),
             privacyPolicySection("Dijeljenje, čuvanje i brisanje", "Elovaire ne prodaje niti dijeli vaše lokalne glazbene podatke. Lokalni podaci ostaju dok ne izbrišete podatke aplikacije, ne uklonite ih značajkom u aplikaciji ili ne deinstalirate aplikaciju. Privremene datoteke ažuriranja brišu se kad više nisu potrebne. Izvorni kod i APK-ovi izdanja objavljeni su na github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Mrežni izvori", "Dostupno", "Testiranje…", "Prijava", "Dopusti lokalnu mrežu", "Dodaj izvor", "Zatvori birač izvora", "Odaberite mapu na ovom uređaju", "NAS ili WebDAV", "Povežite se s mrežnim izvorom glazbe", "Ukloniti mrežni izvor?", "Ovo uklanja izvor samo iz biblioteke. Datoteke na mreži neće biti izbrisane", "Ukloni", "Mrežni izvor", "Spremi mrežni izvor", "Naziv", "Poslužitelj", "HTTPS poslužitelj", "Dijeljenje / putanja", "Putanja", "Korisničko ime", "Domena / radna grupa (neobavezno)", "Lozinka", "Veza je dostupna", "Dopustite lokalni mrežni pristup u postavkama Androida", "Potrebna je provjera autentičnosti", "Domaćin nije dostupan", "Provjerite poslužitelj i putanju", "Mrežni izvor nije dostupan", "Testiranje veze…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Mrežni izvori", "Dostupno", "Testiranje…", "Prijava", "Dopusti lokalnu mrežu", "Dodaj izvor", "Zatvori birač izvora", "Odaberite mapu na ovom uređaju", "Povežite se s mrežnim izvorom glazbe", "Ukloniti mrežni izvor?", "Ovo uklanja izvor samo iz biblioteke. Datoteke na mreži neće biti izbrisane", "Ukloni", "Mrežni izvor", "Naziv", "Poslužitelj", "HTTPS poslužitelj", "Dijeljenje / putanja", "Putanja", "Korisničko ime", "Domena / radna grupa (neobavezno)", "Lozinka", "Veza je dostupna", "Dopustite lokalni mrežni pristup u postavkama Androida", "Potrebna je provjera autentičnosti", "Domaćin nije dostupan", "Provjerite poslužitelj i putanju", "Mrežni izvor nije dostupan", "Testiranje veze…")
     const val privacy_privacyPolicyCopy_1 = "Pravila privatnosti"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil trake reprodukcije", "Prilagodite modul reprodukcije", "Plutajući", "Kompaktni")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stil trake reprodukcije", "Plutajući", "Kompaktni")
     const val search_nowPlayingStyleDescription_variant_1 = "Player od ruba do ruba izravno iznad navigacijske trake"
     const val search_nowPlayingStyleDescription_variant_2 = "Plutajući player iznad navigacijske trake"
     const val search_recentAdditionsEmptyMessage_1 = "Dodajte glazbu na uređaj da biste je vidjeli ovdje"
-    val search_searchCopy_1 get() = SearchUiCopy("Izvođači, albumi i više", "Očisti pretragu", "Još nema pretraga", "Rezultati će se pojaviti kada tražite pjesme i albume", "Predloženi albumi", "Možda ih poželite ponovno poslušati", "Nedavne pretrage", "Očisti povijest", "Nema rezultata", "Nema rezultata u biblioteci za", "", "pronađenih izvođača", "pronađenih albuma", "pronađenih pjesama")
+    val search_searchCopy_1 get() = SearchUiCopy("Izvođači, albumi i više", "Očisti pretragu", "Još nema pretraga", "Rezultati će se pojaviti kada tražite pjesme i albume", "Predloženi albumi", "Nedavne pretrage", "Očisti povijest", "Nema rezultata", "Nema rezultata u biblioteci za", "", "pronađenih izvođača", "pronađenih albuma", "pronađenih pjesama")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Brzina reprodukcije", "Prilagodite brzinu pripovijedanja audioknjige", "Premotaj pri nastavku", "Pri nastavku knjige vratite se za odabrano vrijeme")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Reprodukcija"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Postavke audioknjiga", "Prilagodite reprodukciju audioknjiga", "Premotavanje unatrag", "Premotavanje unaprijed", "s", "Nastavi reprodukciju audioknjige", "Nastavite od posljednjeg spremljenog mjesta")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Postavke audioknjiga", "Premotavanje unatrag", "Premotavanje unaprijed", "s", "Nastavi reprodukciju audioknjige", "Nastavite od posljednjeg spremljenog mjesta")
     const val settingsFeature_smartPlaylistDescription_1 = "Pjesme nedavno dodane u tvoju biblioteku"
     const val settingsFeature_smartPlaylistDescription_2 = "Pjesme koje najčešće slušaš"
     const val settingsFeature_smartPlaylistDescription_3 = "Pjesme koje si označio kao omiljene"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Pametne playliste", "Prilagodite rad pametnih playlista", "Dostupni miksevi", "Duljina popisa za reprodukciju", "Odaberite koliko pjesama svaki pametni miks može prikazati")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s pretapanja · Prag tišine $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇭🇷"
     const val settingsScreen_updateActionLabel_1 = "Provjeri"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Duljina pretapanja", "Određuje koliko se dugo pjesme preklapaju tijekom prijelaza", "Prag tišine", "Zvuk ispod ove razine na početku i kraju pjesme smatra se tišinom")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skeniranje", "Gotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Uvezi", "Izvezi sve", "Nemate playlista", "Izradite barem jednu playlistu da biste je mogli izvesti", "Izvezi")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Postavke", "Izgled", "Tema", "Veličina teksta", "Jezik", "Zvuk", "Pojačanje basa", "Prostornost", "Ekvilizator", "Ostale postavke", "Skeniraj biblioteku", "Osvježava indeks za nove medije", "Skeniraj", "Promjene")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Postavke", "Izgled", "Tema", "Jezik", "Zvuk", "Prostornost", "Ekvilizator", "Ostale postavke", "Skeniraj biblioteku", "Osvježava indeks za nove medije", "Skeniraj", "Promjene")
     const val settings_volumeNormalizationSubtitle_1 = "Smanjuje razlike u glasnoći između pjesama kada to podržavaju metapodaci datoteke"
     const val settings_volumeNormalizationTitle_1 = "Normalizacija glasnoće"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Pretapanje", "Podesite prijelaz između pjesama", "Upravljanje playlistama", "Uvezite i izvezite svoje playliste", "Tekstovi pjesama na internetu", "Dohvati tekstove pjesama s usluge LRCLIB", "Provjeri ima li ažuriranja", "Provjeri je li dostupna novija verzija")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Pretapanje", "Upravljanje playlistama", "Uvezite i izvezite svoje playliste", "Tekstovi pjesama na internetu", "Dohvati tekstove pjesama s usluge LRCLIB", "Provjeri ima li ažuriranja", "Provjeri je li dostupna novija verzija")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Nasumično reproduciraj pametnu playlistu", "Izbriši pametnu playlistu")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Izbrisati pametnu playlistu?", "Time se uklanjaju samo spremljena pravila")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Uredi pravila"
@@ -289,7 +284,7 @@ internal object CroatianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Oznake nije moguće spremiti"
     const val tagFeedback_unsupportedArtworkError_1 = "Omot se ne može sigurno ugraditi u ovaj audioformat"
     const val tagFeedback_unsupportedTagUriError_1 = "Adresa datoteke nije podržana"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Povećanje frekvencije uzorkovanja", "Uključi povećanje frekvencije", "Filtrirana promjena frekvencije uzorkovanja tijekom reprodukcije", "Isključeno", "Faktor povećanja", "Visokoprecizni filtar", "Precizniji filtar troši više baterije. Kad je isključen, koristi se uravnoteženi filtar", "Rezerva razine", "Smanjite izlaznu razinu kako bi ostalo mjesta za vrhove nastale interpolacijom", "Povećanje frekvencije čuva visinu tona, trajanje i zvučne kanale. Ne može vratiti detalje izgubljene kompresijom; koristi se najveći podržani faktor do 384 kHz, inače ostaje izvorna frekvencija; Android može ponovno promijeniti uzorkovanje izlaza, a funkcija koristi softversku obradu umjesto izravne ili hardverski rasterećene reprodukcije")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Povećanje frekvencije uzorkovanja", "Uključi povećanje frekvencije", "Filtrirana promjena frekvencije uzorkovanja tijekom reprodukcije", "Faktor povećanja", "Visokoprecizni filtar", "Precizniji filtar troši više baterije. Kad je isključen, koristi se uravnoteženi filtar", "Rezerva razine", "Smanjite izlaznu razinu kako bi ostalo mjesta za vrhove nastale interpolacijom", "Povećanje frekvencije čuva visinu tona, trajanje i zvučne kanale. Ne može vratiti detalje izgubljene kompresijom; koristi se najveći podržani faktor do 384 kHz, inače ostaje izvorna frekvencija; Android može ponovno promijeniti uzorkovanje izlaza, a funkcija koristi softversku obradu umjesto izravne ili hardverski rasterećene reprodukcije")
     const val upscaler_upscalerSetToDefault_1 = "Vrati zadane postavke"
     val widgetCopy_widgetCopy_1 get() = listOf("Prethodna pjesma", "Sljedeća pjesma")
 }

@@ -83,8 +83,8 @@ internal fun BoxScope.FastScrollbar(
     state: LazyListState,
     topInset: Dp,
     bottomInset: Dp,
-    trackGesturesEnabled: Boolean = true,
     modifier: Modifier = Modifier,
+    trackGesturesEnabled: Boolean = true,
 ) {
     val estimator = remember(state) { LazyItemSizeEstimator() }
     val metrics by remember(state, estimator) {
@@ -159,8 +159,11 @@ internal fun BoxScope.FastScrollbar(
         val scrollableContentHeightPx = state.maxValue.toFloat()
         if (scrollableContentHeightPx <= 0f) return@BoxWithConstraints
         val estimatedContentHeightPx = viewportHeightPx + scrollableContentHeightPx
+        val scrollFraction by remember(state, scrollableContentHeightPx) {
+            derivedStateOf { (state.value / scrollableContentHeightPx).coerceIn(0f, 1f) }
+        }
         FastScrollbarTrack(
-            scrollFraction = (state.value / scrollableContentHeightPx).coerceIn(0f, 1f),
+            scrollFraction = scrollFraction,
             viewportFraction = (viewportHeightPx / estimatedContentHeightPx).coerceIn(0f, 1f),
             totalItems = 2,
             topInset = topInset,
@@ -258,7 +261,7 @@ internal fun BoxScope.FastScrollbar(
     )
 }
 
-private fun fastScrollbarGestureModifier(
+private fun Modifier.fastScrollbarGestureModifier(
     totalItems: Int,
     layout: ScrollbarLayout,
     trackGesturesEnabled: Boolean,
@@ -268,8 +271,8 @@ private fun fastScrollbarGestureModifier(
     onDragStart: () -> Unit,
     onDragEnd: () -> Unit,
 ): Modifier {
-    if (!trackGesturesEnabled || (!visible && !isDragging)) return Modifier
-    return Modifier
+    if (!trackGesturesEnabled || (!visible && !isDragging)) return this
+    return this
         .pointerInput(totalItems, layout.thumbLengthPx, layout.thumbTravelPx) {
             detectTapGestures { offset ->
                 jumpToPointer(offset.y, layout.thumbLengthPx / 2f)
@@ -309,8 +312,8 @@ private fun BoxScope.FastScrollbarTrack(
     bottomInset: Dp,
     isScrollInProgress: Boolean,
     onJumpToFraction: suspend (Float) -> Unit,
-    trackGesturesEnabled: Boolean = true,
     modifier: Modifier = Modifier,
+    trackGesturesEnabled: Boolean = true,
 ) {
     val motionSpecs = rememberMotionSpecs()
     val targetFractions = remember { Channel<Float>(Channel.CONFLATED) }
@@ -372,7 +375,7 @@ private fun BoxScope.FastScrollbarTrack(
             dragFraction = fraction
             targetFractions.trySend(fraction)
         }
-        val scrollbarGestureModifier = fastScrollbarGestureModifier(
+        val scrollbarGestureModifier = Modifier.fastScrollbarGestureModifier(
             totalItems = totalItems,
             layout = layout,
             trackGesturesEnabled = trackGesturesEnabled,

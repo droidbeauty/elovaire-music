@@ -24,6 +24,7 @@ import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
+import elovaire.music.droidbeauty.app.platform.availableStorageBytes
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -40,7 +41,7 @@ internal class NetworkMetadataReader(
     private val failureRegistry: MediaFailureRegistry = MediaFailureRegistry(),
     private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
     private val retrieverAdmission: MediaMetadataRetrieverAdmission = MediaMetadataRetrieverAdmission(),
-    private val availableSpace: (File) -> Long = { it.usableSpace },
+    private val availableSpace: (File) -> Long = File::availableStorageBytes,
 ) {
     private val cacheDir = context.applicationContext.cacheDir
     private val embeddedReader = EmbeddedTagMetadataReader(context)

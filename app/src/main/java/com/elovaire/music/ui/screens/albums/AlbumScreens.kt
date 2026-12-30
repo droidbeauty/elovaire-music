@@ -639,8 +639,8 @@ private fun DiscSectionHeader(
 @Composable
 internal fun AnimatedAudioLinesIcon(
     tint: Color,
-    animate: Boolean = true,
     modifier: Modifier = Modifier,
+    animate: Boolean = true,
 ) {
     val motionRuntime = LocalMotionRuntime.current
     val motionSpecs = rememberMotionSpecs()

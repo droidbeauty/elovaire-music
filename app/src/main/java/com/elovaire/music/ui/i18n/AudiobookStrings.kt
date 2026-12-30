@@ -152,10 +152,6 @@ internal data class AudiobookUiCopy(
     val completed: String,
     val notStarted: String,
     val listening: String,
-    val speed: String,
-    val parts: String,
-    val rewind15: String,
-    val forward15: String,
     val editTags: String,
 )
 

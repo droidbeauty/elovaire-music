@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.mutation
 
 import android.net.Uri
+import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.data.library.db.MediaMutationDao
 import elovaire.music.droidbeauty.app.data.library.db.LibraryMutationEntity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkPathPolicy
@@ -167,7 +168,7 @@ internal class MediaMutationJournal(
         }
         if (networkReplacement != null || networkSourceFingerprint != null) {
             check(networkReplacement != null && !networkSourceFingerprint.isNullOrBlank() &&
-                NetworkResourceUri.isNetworkUri(Uri.parse(current.uri)) &&
+                NetworkResourceUri.isNetworkUri(current.uri.toUri()) &&
                 networkReplacement.canonicalFile.parentFile == backup.canonicalFile.parentFile &&
                 networkReplacement.isFile && networkReplacement.length() > 0L
             ) { "The network replacement recovery state is invalid." }
@@ -381,7 +382,7 @@ internal class MediaMutationJournal(
         var current = mutation
         val replacement: File?
         val backup = if (mutation.recoveryNetworkSourceFingerprint != null) {
-            val uri = Uri.parse(checkNotNull(mutation.uri))
+            val uri = checkNotNull(mutation.uri).toUri()
             val fingerprint = mutation.recoveryNetworkSourceFingerprint
             check(runner.networkSourceFingerprint(uri) == fingerprint) { "The network recovery source changed." }
             val files = runner.networkRecoveryFiles(mutation)

@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.settings
 
 import android.net.Uri
+import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.data.library.LibraryFolderSelection
 import elovaire.music.droidbeauty.app.data.library.isValidMediaId
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
@@ -112,7 +113,7 @@ internal object PreferenceCollectionCodec {
 
     private fun parseStoredFolderUri(raw: String): Uri? {
         if (raw.length > MAX_SERIALIZED_FIELD_CHARS || raw.any(Char::isWhitespace)) return null
-        return runCatching { Uri.parse(raw) }
+        return runCatching { raw.toUri() }
             .getOrNull()
             ?.takeIf { it.scheme.equals("content", ignoreCase = true) && !it.authority.isNullOrBlank() }
     }

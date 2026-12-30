@@ -3,7 +3,6 @@ package elovaire.music.droidbeauty.app.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -11,6 +10,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -69,7 +69,7 @@ private suspend fun loadWidgetArtwork(context: Context, snapshot: WidgetPlayback
     withTimeoutOrNull(5_000L) {
         listOfNotNull(snapshot?.artworkUri, snapshot?.mediaUri).distinct()
             .firstNotNullOfOrNull { source ->
-                loadArtworkBitmapAwaitingAdmission(context, Uri.parse(source), 384, ArtworkPurpose.UiGrid)
+                loadArtworkBitmapAwaitingAdmission(context, source.toUri(), 384, ArtworkPurpose.UiGrid)
             }
     }
 

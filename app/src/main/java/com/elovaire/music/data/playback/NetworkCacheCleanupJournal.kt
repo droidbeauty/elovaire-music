@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.playback
 
 import android.content.Context
 import android.content.SharedPreferences
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -36,7 +37,7 @@ internal class NetworkCacheCleanupJournal(
         check(entries.size <= MAX_ENTRIES) { "Cache cleanup journal is full" }
         val value = JSONObject()
         entries.forEach { (sourceId, token) -> value.put(sourceId, token) }
-        check(preferences.edit().putString(KEY, value.toString()).commit()) {
+        check(preferences.edit().commitChanges { putString(KEY, value.toString()) }) {
             "Unable to persist cache cleanup marker"
         }
     }

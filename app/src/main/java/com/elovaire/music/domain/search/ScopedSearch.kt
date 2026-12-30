@@ -140,20 +140,6 @@ internal fun searchIndexedPlaylists(
         .map { it.value.playlist }
 }
 
-internal fun <T> searchArtistsForPicker(
-    artists: List<T>,
-    query: NormalizedSearchQuery,
-    name: (T) -> String,
-    songs: (T) -> List<Song>,
-    songCount: (T) -> Int,
-): List<T> {
-    if (query.value.isBlank()) return artists
-
-    return searchIndexedArtistsForPicker(
-        buildPickerArtistSearchIndex(artists, name, songs, songCount), query, name,
-    )
-}
-
 internal fun <T> buildPickerArtistSearchIndex(
     artists: List<T>,
     name: (T) -> String,

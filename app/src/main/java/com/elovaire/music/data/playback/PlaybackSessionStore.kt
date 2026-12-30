@@ -5,6 +5,7 @@ import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.data.library.isValidMediaId
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 
 internal data class PersistedPlaybackSession(
     val queueSongIds: List<Long>,
@@ -140,27 +141,26 @@ internal class PlaybackSessionStore(
             committedPreferences.getLong(KEY_GENERATION, 0L) + 1L,
             1L,
         )
-        val editor = committedPreferences.edit()
-            .putInt(KEY_FORMAT_VERSION, CURRENT_FORMAT_VERSION)
-            .putLong(KEY_GENERATION, nextGeneration)
-        if (saveStructure) {
-            editor
-                .putString(KEY_QUEUE_IDS, normalized.queueSongIds.joinToString(","))
-                .putString(KEY_NETWORK_SOURCE_SCOPES, normalized.networkSourceScopes.entries.joinToString(",") { "${it.key}:${it.value}" })
-                .putString(KEY_REPEAT_MODE, normalized.repeatMode.name)
-                .putBoolean(KEY_SHUFFLE, normalized.shuffleEnabled)
-                .putBoolean(KEY_SOURCE_PLAYLIST_PRESENT, normalized.sourcePlaylistId != null)
-                .putLong(KEY_SOURCE_PLAYLIST_ID, normalized.sourcePlaylistId ?: -1L)
+        val persisted = committedPreferences.edit().commitChanges {
+            putInt(KEY_FORMAT_VERSION, CURRENT_FORMAT_VERSION)
+            putLong(KEY_GENERATION, nextGeneration)
+            if (saveStructure) {
+                putString(KEY_QUEUE_IDS, normalized.queueSongIds.joinToString(","))
+                putString(KEY_NETWORK_SOURCE_SCOPES, normalized.networkSourceScopes.entries.joinToString(",") { "${it.key}:${it.value}" })
+                putString(KEY_REPEAT_MODE, normalized.repeatMode.name)
+                putBoolean(KEY_SHUFFLE, normalized.shuffleEnabled)
+                putBoolean(KEY_SOURCE_PLAYLIST_PRESENT, normalized.sourcePlaylistId != null)
+                putLong(KEY_SOURCE_PLAYLIST_ID, normalized.sourcePlaylistId ?: -1L)
+            }
+            if (plan.saveRecovery || saveStructure) {
+                putLong(KEY_CURRENT_SONG_ID, normalized.currentSongId ?: -1L)
+                putInt(KEY_CURRENT_INDEX, normalized.currentIndex)
+                putLong(KEY_POSITION_MS, normalized.positionMs)
+                putBoolean(KEY_WAS_PLAYING, normalized.wasPlaying)
+                putLong(KEY_SAVED_AT, clock.wallTimeMs())
+            }
         }
-        if (plan.saveRecovery || saveStructure) {
-            editor
-                .putLong(KEY_CURRENT_SONG_ID, normalized.currentSongId ?: -1L)
-                .putInt(KEY_CURRENT_INDEX, normalized.currentIndex)
-                .putLong(KEY_POSITION_MS, normalized.positionMs)
-                .putBoolean(KEY_WAS_PLAYING, normalized.wasPlaying)
-                .putLong(KEY_SAVED_AT, clock.wallTimeMs())
-        }
-        check(editor.commit()) { "Unable to persist playback session." }
+        check(persisted) { "Unable to persist playback session." }
         lastSavedSession = comparable
         clearObsoletePreferencesIfNeeded()
     }
@@ -183,7 +183,7 @@ internal class PlaybackSessionStore(
         listOf(committedPreferences, structurePreferences, recoveryPreferences)
             .filter { it.all.isNotEmpty() }
             .forEach { preferences ->
-                check(preferences.edit().clear().commit()) {
+                check(preferences.edit().commitChanges { clear() }) {
                     "Unable to clear playback session state."
                 }
             }
@@ -196,7 +196,7 @@ internal class PlaybackSessionStore(
         listOf(structurePreferences, recoveryPreferences, legacyPreferences)
             .filter { it.all.isNotEmpty() }
             .forEach { preferences ->
-                check(preferences.edit().clear().commit()) {
+                check(preferences.edit().commitChanges { clear() }) {
                     "Unable to clear obsolete playback session state."
                 }
             }

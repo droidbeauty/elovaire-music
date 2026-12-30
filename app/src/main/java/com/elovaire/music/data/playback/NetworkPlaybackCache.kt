@@ -18,6 +18,7 @@ import elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind
 import elovaire.music.droidbeauty.app.data.library.network.networkSourceChangedFailure
 import elovaire.music.droidbeauty.app.core.releaseBestEffort
 import java.io.Closeable
+import elovaire.music.droidbeauty.app.platform.availableStorageBytes
 import java.io.File
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -107,7 +108,7 @@ internal class NetworkPlaybackCache(
             val committed = Math.addExact(occupied, Math.addExact(reservedSnapshotBytes, writerHeadroom))
             if (committed > maximumBytes) return null
             val availableBudget = maximumBytes - committed
-            val usableSpace = directory.parentFile?.usableSpace ?: return null
+            val usableSpace = directory.parentFile?.availableStorageBytes() ?: return null
             if (availableBudget < size || usableSpace <= freeSpaceReserveBytes ||
                 Math.addExact(size, writerHeadroom) > usableSpace - freeSpaceReserveBytes
             ) return null
@@ -334,7 +335,7 @@ internal class NetworkPlaybackCache(
     }
 
     private fun canWriteCache(): Boolean = cacheEnabled() &&
-        directory.parentFile?.usableSpace?.let { it > freeSpaceReserveBytes } == true
+        directory.parentFile?.availableStorageBytes()?.let { it > freeSpaceReserveBytes } == true
 
     private fun canWriteOrdinaryCache(): Boolean = !snapshotWritesBlocked && canWriteCache()
 

@@ -35,13 +35,15 @@ class RootActionsTest {
             favoritesStore = favorites,
         )
 
-        val result = actions.createPlaylistAndAddSongs("Road", listOf(7L, 9L)).await()
+        val created = actions.createPlaylist("Road").await()
+        assertEquals(PlaylistMutationResult.Success(42L), created)
+        val result = actions.addSongsToPlaylist(42L, listOf(7L, 9L)).await()
         actions.toggleFavorite(7L)
         actions.setSongsFavorite(listOf(7L, 9L), true)
 
         assertEquals(PlaylistMutationResult.Success(42L), result)
         assertEquals("Road", store.createdName)
-        assertEquals(42L to listOf(7L, 9L), store.createdSongs)
+        assertEquals(42L to listOf(7L, 9L), store.addedSongs)
         assertEquals(7L, favorites.toggledSongId)
         assertEquals(listOf(7L, 9L) to true, favorites.favoriteBatch)
     }
@@ -95,17 +97,17 @@ class RootActionsTest {
 
 private class FakePlaylistStore : PlaylistStore {
     var createdName: String? = null
-    var createdSongs: Pair<Long, List<Long>>? = null
+    var addedSongs: Pair<Long, List<Long>>? = null
 
-    override fun createPlaylist(name: String) = CompletableDeferred<PlaylistMutationResult>(PlaylistMutationResult.Success(42L))
-
-    override fun createPlaylistWithSongs(name: String, songIds: List<Long>) = CompletableDeferred<PlaylistMutationResult>().also {
+    override fun createPlaylist(name: String): CompletableDeferred<PlaylistMutationResult> {
         createdName = name
-        createdSongs = 42L to songIds
-        it.complete(PlaylistMutationResult.Success(42L))
+        return CompletableDeferred(PlaylistMutationResult.Success(42L))
     }
 
-    override fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) = CompletableDeferred<PlaylistMutationResult>(PlaylistMutationResult.Success(playlistId))
+    override fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>): CompletableDeferred<PlaylistMutationResult> {
+        addedSongs = playlistId to songIds
+        return CompletableDeferred(PlaylistMutationResult.Success(playlistId))
+    }
 
     override fun renamePlaylist(playlistId: Long, name: String) = CompletableDeferred<PlaylistMutationResult>(PlaylistMutationResult.Success(playlistId))
     override fun updatePlaylistSongIds(playlistId: Long, songIds: List<Long>) = CompletableDeferred<PlaylistMutationResult>(PlaylistMutationResult.Success(playlistId))

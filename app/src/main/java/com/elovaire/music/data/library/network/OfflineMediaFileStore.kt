@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import android.system.Os
 import android.system.OsConstants
+import elovaire.music.droidbeauty.app.platform.availableStorageBytes
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -77,7 +78,7 @@ internal class OfflineMediaFileStore(private val directory: File) {
 
     private fun leaseKey(name: String): String = resolve(name, MEDIA_SUFFIX).absoluteFile.normalize().path
 
-    fun availableBytes(): Long = directory.usableSpace
+    fun availableBytes(): Long = directory.availableStorageBytes()
 
     fun newAppendBuffer() = ByteArray(BUFFER_SIZE)
 

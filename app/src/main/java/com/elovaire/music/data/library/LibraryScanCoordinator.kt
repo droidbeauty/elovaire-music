@@ -424,11 +424,7 @@ private fun assembleFinalLibrarySnapshot(
     }
 }
 
-internal fun sortLibrarySongs(songs: List<Song>): List<Song> {
-    return songs.toMutableList().apply(::sortLibrarySongsInPlace)
-}
-
-private fun sortLibrarySongsInPlace(songs: MutableList<Song>) {
+internal fun sortLibrarySongsInPlace(songs: MutableList<Song>) {
     songs.sortWith(
         compareByDescending<Song> { it.dateAddedSeconds }
             .thenBy { MediaIdentityResolver.stableKey(it) },

@@ -47,17 +47,17 @@ internal object DutchTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Vorige", "Volgende", "Terugspoelen", "Vooruitspoelen")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimaliseren", "Timer resetten", "Geluid gedempt", "Maximaal volume")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Toegevoegde nummers bevestigen", "Volgorde van nummer wijzigen")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Taalkeuze sluiten", "Kleinere tekst", "Grotere tekst")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Taalkeuze sluiten")
     const val accessibility_showAllSongResultsLabel_1 = "Alle gevonden nummers tonen"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Afspeellijst in willekeurige volgorde afspelen", "Nummers van artiest in willekeurige volgorde afspelen")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Nummer toevoegen aan favorieten"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Nummer verwijderen uit favorieten"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Lijst", "Compacte lijst", "Raster", "Dicht raster")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Tags bewerken", "Album niet gevonden", "Albumtags", "Albumtitel", "Albumartiest", "Jaar van uitgave", "Genre", "Tik om een nieuwe albumhoes te kiezen", "Nummers", "Track", "Titel van nummer", "Artiest van nummer", "Tracknummer", "Schijfnummer")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artiestinformatie", "Discografie", "Discografie laden…", "Discografie is niet beschikbaar", "Releasedatum")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Artiestinformatie", "Discografie", "Discografie laden…", "Discografie is niet beschikbaar")
     const val artistInfo_closeArtistInfoLabel_1 = "Artiestinformatie sluiten"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Luisterboek bewerken", "Luisterboek niet gevonden", "Boekinformatie", "Boektitel", "Auteur", "Beschrijving", "Jaar van uitgave", "Genre", "Tik op de omslag om deze te wijzigen", "Delen", "Titel van deel", "Artiest van deel", "Deelnummer", "Schijfnummer", "Opslaan")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Luisterboeken", "Verder luisteren", "Alle luisterboeken", "Auteur", "Hervatten", "Afspelen", "Opnieuw afspelen", "Opnieuw beginnen", "Hoofdstukken", "Voltooid", "Niet gestart", "Bezig met luisteren", "Snelheid", "Delen", "15 seconden terug", "15 seconden vooruit", "Tags van luisterboek bewerken")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Luisterboeken", "Verder luisteren", "Alle luisterboeken", "Auteur", "Hervatten", "Afspelen", "Opnieuw afspelen", "Opnieuw beginnen", "Hoofdstukken", "Voltooid", "Niet gestart", "Bezig met luisteren", "Tags van luisterboek bewerken")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Over dit boek", "Beschrijving laden…", "Geen beschrijving", "MEER", "Beschrijving sluiten")
     const val audiobook_audiobookFinishedLabel_1 = "Voltooid"
     const val audiobook_audiobookPartsCount_variant_1 = "deel"
@@ -69,7 +69,6 @@ internal object DutchTranslations {
     const val equalizer_preampLabel_1 = "Voorversterking"
     const val externalAudio_externalAudioLabel_1 = "Externe audio"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Houd een onderdeel vast en sleep om de volgorde te wijzigen", "Laatst afgespeeld", "Vaste positie", "Omhoog", "Omlaag", "Volgorde wijzigen")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Pas de weergave van het hoofdscherm aan"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Indeling van startpagina"
     const val home_albumOfDayTitle_1 = "Album van de dag"
     const val home_availableReleasesLabel_variant_1 = "uitgave beschikbaar"
@@ -82,12 +81,9 @@ internal object DutchTranslations {
         indexingMessage = "Nummers en albums verschijnen zodra het indexeren klaar is",
         emptyLibraryTitle = "Geen muziek gevonden",
         emptyLibraryMessage = "Nummers en albums verschijnen hier zodra je muziek toevoegt aan de standaardmap Music op je apparaat",
-        noRecentAdditionsTitle = "Nog geen recente toevoegingen",
-        noRecentAdditionsMessage = "Voeg albums toe aan de Music-map van je apparaat en de nieuwste verschijnen hier automatisch",
         recentlyPlayedSongsTitle = "Recent afgespeeld",
         recentlyPlayedSongsEmpty = "Speel een nummer af om je luistergeschiedenis te starten",
         favoriteAlbumsTitle = "Favoriete albums",
-        favoriteAlbumsSubtitle = "Muziek waar je vaak naar terugkeert",
         noFavoriteAlbumsTitle = "Er zijn nog geen albums geopend",
         noFavoriteAlbumsMessage = "Open een album om de hoes hier te zien",
     )
@@ -105,11 +101,11 @@ internal object DutchTranslations {
     const val home_localizedCountLabel_plural_9 = "artiest"
     val home_localizedPlaylistCountLabel_1 get() = Triple("afspeellijst", "afspeellijsten", "afspeellijsten")
     val home_repeatModeLabel_1 get() = Triple("Volgorde", "Herhaal één", "Herhaal alles")
-    val home_rootUiCopy_1 get() = RootUiCopy("Opslagtoegang vereist", "De app zoekt muziek in de map Music", "Toegang toestaan", "Elovaire", "Alle albums", "Alfabetisch op albumartiest en albumtitel", "Afspeellijst hernoemen", "Opslaan", "Nieuwe afspeellijst", "Tijdelijke afbeelding voor de omslag van de afspeellijst", "Afspeellijst maken", "Tik om een afspeellijst te maken", "Naam van afspeellijst", "Naam wissen", "Deze afspeellijst bevat nog geen nummers", "Zoeken in bibliotheek", "Nummers toevoegen", "Songtekst laden…", "Geen songtekst beschikbaar", "Songtekst verbergen", "OK", "Album niet gevonden", "Afspeellijst niet gevonden", "Meest afgespeelde nummers", "uitgaven beschikbaar", "Album afspelen", "Album in willekeurige volgorde afspelen", "Tags bewerken", "Wijzigingen opslaan", "Afspeellijst bewerken")
+    val home_rootUiCopy_1 get() = RootUiCopy("Opslagtoegang vereist", "De app zoekt muziek in de map Music", "Toegang toestaan", "Elovaire", "Alle albums", "Alfabetisch op albumartiest en albumtitel", "Afspeellijst hernoemen", "Opslaan", "Nieuwe afspeellijst", "Tijdelijke afbeelding voor de omslag van de afspeellijst", "Afspeellijst maken", "Naam van afspeellijst", "Naam wissen", "Deze afspeellijst bevat nog geen nummers", "Zoeken in bibliotheek", "Nummers toevoegen", "Songtekst laden…", "Geen songtekst beschikbaar", "Songtekst verbergen", "OK", "Album niet gevonden", "Afspeellijst niet gevonden", "Meest afgespeelde nummers", "uitgaven beschikbaar", "Album afspelen", "Album in willekeurige volgorde afspelen", "Tags bewerken", "Wijzigingen opslaan", "Afspeellijst bewerken")
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artiest"
     const val library_autoUpdatingLabel_1 = "Wordt automatisch bijgewerkt"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Bibliotheek", "Afspeellijsten", "Zoeken", "Nummers", "Albums", "Artiesten", "Genres", "Licht", "Donker", "Systeem", "gevonden", "Jouw muziek, verfijnd tot een elegante ervaring")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Home", "Bibliotheek", "Afspeellijsten", "Zoeken", "Nummers", "Albums", "Artiesten", "Genres", "Licht", "Donker", "Systeem")
     const val library_dateAddedName_1 = "toevoegdatum"
     const val library_durationName_1 = "duur"
     const val library_genreName_1 = "genre"
@@ -155,7 +151,7 @@ internal object DutchTranslations {
     const val playback_playingFromPrefix_1 = "Afspelen vanuit"
     const val playback_privacyPolicySettingsSubtitle_1 = "Hoe Elovaire bestanden, machtigingen, netwerkverzoeken en appgegevens verwerkt"
     const val playback_queueTitle_1 = "Wachtrij"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Slaaptimer", "Uit", "Einde van nummer", "Bevestigen", "Slaaptimer sluiten")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Slaaptimer", "Einde van nummer", "Bevestigen", "Slaaptimer sluiten")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "De wachtrij voor gebruikersgegevensbewerkingen is vol"
     const val playlistFeedback_playlistDatabaseFailure_1 = "De databasebewerking is mislukt"
     const val playlistFeedback_playlistMutationNoResult_1 = "De wijziging leverde geen resultaat op"
@@ -183,30 +179,29 @@ internal object DutchTranslations {
             privacyPolicySection("GitHub-updates", "De updater gebruikt alleen GitHub om openbare releases te controleren en een APK met controlesom te downloaden wanneer je naar updates zoekt of een automatische controle op de voorgrond moet worden uitgevoerd. GitHub ontvangt normale verzoekinformatie, zoals je IP-adres. Elovaire controleert de controlesom, pakketnaam, versie en handtekeningcertificaat voordat Android wordt gevraagd een update te installeren."),
             privacyPolicySection("Delen, bewaren en verwijderen", "Elovaire verkoopt of deelt je lokale muziekgegevens niet. Lokale gegevens blijven staan totdat je appgegevens wist, ze via een appfunctie verwijdert of de app verwijdert. Tijdelijke updatebestanden worden opgeruimd zodra ze niet meer nodig zijn. De broncode en release-APK's staan op github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Netwerkbronnen", "Beschikbaar", "Testen…", "Inloggen", "Lokaal netwerk toestaan", "Bron toevoegen", "Bronkiezer sluiten", "Kies een map op dit apparaat", "NAS of WebDAV", "Verbind met een netwerkbron voor muziek", "Netwerkbron verwijderen?", "Hiermee wordt de bron alleen uit de bibliotheek verwijderd. Bestanden op het netwerk worden niet verwijderd", "Verwijderen", "Netwerkbron", "Netwerkbron opslaan", "Naam", "Server", "HTTPS-server", "Gedeelde map / pad", "Pad", "Gebruikersnaam", "Domein / werkgroep (optioneel)", "Wachtwoord", "Verbinding beschikbaar", "Sta lokale netwerktoegang toe in de Android-instellingen", "Authenticatie vereist", "Host is onbereikbaar", "Controleer de server en het pad", "Netwerkbron is niet beschikbaar", "Verbinding testen…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Netwerkbronnen", "Beschikbaar", "Testen…", "Inloggen", "Lokaal netwerk toestaan", "Bron toevoegen", "Bronkiezer sluiten", "Kies een map op dit apparaat", "Verbind met een netwerkbron voor muziek", "Netwerkbron verwijderen?", "Hiermee wordt de bron alleen uit de bibliotheek verwijderd. Bestanden op het netwerk worden niet verwijderd", "Verwijderen", "Netwerkbron", "Naam", "Server", "HTTPS-server", "Gedeelde map / pad", "Pad", "Gebruikersnaam", "Domein / werkgroep (optioneel)", "Wachtwoord", "Verbinding beschikbaar", "Sta lokale netwerktoegang toe in de Android-instellingen", "Authenticatie vereist", "Host is onbereikbaar", "Controleer de server en het pad", "Netwerkbron is niet beschikbaar", "Verbinding testen…")
     const val privacy_privacyPolicyCopy_1 = "Privacybeleid"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stijl van de afspeelbalk", "Pas de afspeelmodule aan", "Zwevend", "Compact")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stijl van de afspeelbalk", "Zwevend", "Compact")
     const val search_nowPlayingStyleDescription_variant_1 = "Rand-tot-randspeler direct boven de navigatiebalk"
     const val search_nowPlayingStyleDescription_variant_2 = "Zwevende speler boven de navigatiebalk"
     const val search_recentAdditionsEmptyMessage_1 = "Voeg muziek toe aan je apparaat om die hier te zien"
-    val search_searchCopy_1 get() = SearchUiCopy("Artiesten, albums en meer", "Zoekopdracht wissen", "Nog niets gezocht", "Resultaten verschijnen hier wanneer je naar nummers en albums zoekt", "Voorgestelde albums", "Misschien wil je deze opnieuw beluisteren", "Recente zoekopdrachten", "Geschiedenis wissen", "Geen resultaten", "Geen resultaten in de bibliotheek voor", "", "overeenkomende artiesten", "overeenkomende albums", "overeenkomende nummers")
+    val search_searchCopy_1 get() = SearchUiCopy("Artiesten, albums en meer", "Zoekopdracht wissen", "Nog niets gezocht", "Resultaten verschijnen hier wanneer je naar nummers en albums zoekt", "Voorgestelde albums", "Recente zoekopdrachten", "Geschiedenis wissen", "Geen resultaten", "Geen resultaten in de bibliotheek voor", "", "overeenkomende artiesten", "overeenkomende albums", "overeenkomende nummers")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Afspeelsnelheid", "Pas de vertelsnelheid van het luisterboek aan", "Terugspoelen bij hervatten", "Ga bij hervatten de ingestelde tijd terug")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Afspelen"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Instellingen voor luisterboeken", "Pas het afspelen van luisterboeken aan", "Terug", "Vooruit", "s", "Afspelen van luisterboeken hervatten", "Ga verder vanaf de laatst opgeslagen positie")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Instellingen voor luisterboeken", "Terug", "Vooruit", "s", "Afspelen van luisterboeken hervatten", "Ga verder vanaf de laatst opgeslagen positie")
     const val settingsFeature_smartPlaylistDescription_1 = "Nummers die onlangs aan je bibliotheek zijn toegevoegd"
     const val settingsFeature_smartPlaylistDescription_2 = "De nummers waar je het vaakst naar luistert"
     const val settingsFeature_smartPlaylistDescription_3 = "Nummers die je als favoriet hebt gemarkeerd"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Slimme afspeellijsten", "Pas het gedrag van slimme afspeellijsten aan", "Beschikbare mixen", "Lengte van afspeellijst", "Kies hoeveel nummers elke slimme mix mag tonen")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · Stiltedrempel $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇳🇱"
     const val settingsScreen_updateActionLabel_1 = "Controleren"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Crossfade-duur", "Bepaalt hoelang nummers overlappen tijdens de overgang", "Stiltedrempel", "Geluid onder dit niveau aan het begin en einde van een nummer geldt als stilte")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Scannen", "Gereed")
     val settings_playlistManagementCopy_1 get() = listOf("Importeren", "Alles exporteren", "Je hebt geen afspeellijsten", "Maak minstens één afspeellijst om deze te kunnen exporteren", "Exporteren")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Instellingen", "Weergave", "Thema", "Tekstgrootte", "Taal", "Geluid", "Basversterking", "Ruimtelijkheid", "Equalizer", "Andere instellingen", "Bibliotheek scannen", "Vernieuw de index om nieuwe media te vinden", "Scannen", "Wijzigingen")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Instellingen", "Weergave", "Thema", "Taal", "Geluid", "Ruimtelijkheid", "Equalizer", "Andere instellingen", "Bibliotheek scannen", "Vernieuw de index om nieuwe media te vinden", "Scannen", "Wijzigingen")
     const val settings_volumeNormalizationSubtitle_1 = "Vermindert volumeverschillen tussen nummers wanneer bestandsmetadata dit ondersteunen"
     const val settings_volumeNormalizationTitle_1 = "Volumenormalisatie"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfaden", "Pas de overgang tussen nummers aan", "Afspeellijsten beheren", "Importeer en exporteer je afspeellijsten", "Online songteksten", "Haal songteksten op van LRCLIB", "Controleren op updates", "Controleer of er een nieuwere versie beschikbaar is")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfaden", "Afspeellijsten beheren", "Importeer en exporteer je afspeellijsten", "Online songteksten", "Haal songteksten op van LRCLIB", "Controleren op updates", "Controleer of er een nieuwere versie beschikbaar is")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Slimme afspeellijst in willekeurige volgorde afspelen", "Slimme afspeellijst verwijderen")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Slimme afspeellijst verwijderen?", "Hiermee verwijder je alleen de opgeslagen regels")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Regels bewerken"
@@ -282,7 +277,7 @@ internal object DutchTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Tags kunnen niet worden opgeslagen"
     const val tagFeedback_unsupportedArtworkError_1 = "De hoes kan niet veilig in dit audioformaat worden ingesloten"
     const val tagFeedback_unsupportedTagUriError_1 = "Het bestandsadres wordt niet ondersteund"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Audio-upsampling", "Upsampling inschakelen", "Gefilterde omzetting van de samplefrequentie tijdens het afspelen", "Uit", "Upsamplingfactor", "Filter met hoge precisie", "Een nauwkeuriger filter dat meer batterij verbruikt. Uitgeschakeld wordt een gebalanceerd filter gebruikt", "Niveauruimte", "Verlaag het uitgangsniveau om ruimte te laten voor pieken door interpolatie", "Upsampling behoudt toonhoogte, duur en audiokanalen. Details die door compressie verloren zijn gegaan worden niet hersteld; de hoogste ondersteunde factor tot 384 kHz wordt gebruikt, anders blijft de oorspronkelijke frequentie behouden; Android kan de uitvoer opnieuw omzetten en deze functie gebruikt softwareverwerking in plaats van directe of uitbestede weergave")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Audio-upsampling", "Upsampling inschakelen", "Gefilterde omzetting van de samplefrequentie tijdens het afspelen", "Upsamplingfactor", "Filter met hoge precisie", "Een nauwkeuriger filter dat meer batterij verbruikt. Uitgeschakeld wordt een gebalanceerd filter gebruikt", "Niveauruimte", "Verlaag het uitgangsniveau om ruimte te laten voor pieken door interpolatie", "Upsampling behoudt toonhoogte, duur en audiokanalen. Details die door compressie verloren zijn gegaan worden niet hersteld; de hoogste ondersteunde factor tot 384 kHz wordt gebruikt, anders blijft de oorspronkelijke frequentie behouden; Android kan de uitvoer opnieuw omzetten en deze functie gebruikt softwareverwerking in plaats van directe of uitbestede weergave")
     const val upscaler_upscalerSetToDefault_1 = "Standaardinstellingen herstellen"
     val widgetCopy_widgetCopy_1 get() = listOf("Vorig nummer", "Volgend nummer")
 }

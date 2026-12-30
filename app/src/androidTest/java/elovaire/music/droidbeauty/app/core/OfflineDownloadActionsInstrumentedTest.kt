@@ -87,7 +87,7 @@ class OfflineDownloadActionsInstrumentedTest {
             withTimeout(20_000) { while (dao.download(key)?.state != "Failed") delay(100) }
             assertEquals("SourceRemoved", dao.download(key)?.failureKind)
         } finally {
-            dao.removePin(key, "track", "explicit")
+            dao.removePinWithResult(key, "track", "explicit")
             dao.deleteUnpinned(key)
             database.close()
         }

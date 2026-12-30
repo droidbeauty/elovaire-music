@@ -45,17 +45,17 @@ internal object AlbanianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("E mëparshmja", "Tjetra", "Kthehu pas", "Kalo përpara")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimizo", "Rivendos kohëmatësin", "Zëri i heshtur", "Volumi maksimal")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Konfirmo këngët e shtuara", "Rendit këngën")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Mbyll zgjedhjen e gjuhës", "Tekst më i vogël", "Tekst më i madh")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Mbyll zgjedhjen e gjuhës")
     const val accessibility_showAllSongResultsLabel_1 = "Shfaq të gjitha rezultatet e këngëve"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Përziej listën", "Përziej këngët e artistit")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Shtoje këngën te të preferuarat"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Hiqe këngën nga të preferuarat"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Listë", "Listë kompakte", "Rrjetë", "Rrjetë e dendur")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Redakto etiketat", "Albumi nuk u gjet", "Etiketat e albumit", "Titulli i albumit", "Artisti i albumit", "Viti i publikimit", "Zhanri", "Prek për të zgjedhur një kopertinë të re", "Këngët", "Pista", "Titulli i këngës", "Artisti i këngës", "Numri i pistës", "Numri i diskut")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informacion për artistin", "Diskografia", "Po ngarkohet diskografia…", "Diskografia nuk është e disponueshme", "Data e publikimit")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informacion për artistin", "Diskografia", "Po ngarkohet diskografia…", "Diskografia nuk është e disponueshme")
     const val artistInfo_closeArtistInfoLabel_1 = "Mbyll informacionin për artistin"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Redakto librin audio", "Libri audio nuk u gjet", "Informacion mbi librin", "Titulli i librit", "Autori", "Përshkrimi", "Viti i publikimit", "Zhanri", "Prek kopertinën për ta ndryshuar", "Pjesët", "Titulli i pjesës", "Artisti i pjesës", "Numri i pjesës", "Numri i diskut", "Ruaj")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Libra audio", "Vazhdo dëgjimin", "Të gjithë librat audio", "Autori", "Vazhdo", "Luaj", "Luaj përsëri", "Fillo nga e para", "Kapitujt", "Përfunduar", "Nuk ka filluar", "Duke dëgjuar", "Shpejtësia", "Pjesë", "Kthehu 15 sekonda", "Kalo 15 sekonda përpara", "Redakto etiketat e librit audio")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Libra audio", "Vazhdo dëgjimin", "Të gjithë librat audio", "Autori", "Vazhdo", "Luaj", "Luaj përsëri", "Fillo nga e para", "Kapitujt", "Përfunduar", "Nuk ka filluar", "Duke dëgjuar", "Redakto etiketat e librit audio")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Rreth këtij libri", "Po ngarkohet përshkrimi…", "Nuk ka përshkrim", "MË SHUMË", "Mbyll përshkrimin")
     const val audiobook_audiobookFinishedLabel_1 = "Përfunduar"
     const val audiobook_audiobookPartsCount_1 = "pjesë"
@@ -66,7 +66,6 @@ internal object AlbanianTranslations {
     const val equalizer_preampLabel_1 = "Parapërforcimi"
     const val externalAudio_externalAudioLabel_1 = "Audio e jashtme"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Mbaje shtypur një seksion dhe tërhiqe për ta zhvendosur", "Dëgjuar së fundi", "Pozicion i fiksuar", "Zhvendos lart", "Zhvendos poshtë", "Rendit")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Përshtat pamjen e ekranit kryesor"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Pamja e faqes kryesore"
     const val home_albumOfDayTitle_1 = "Albumi i ditës"
     const val home_availableReleasesLabel_variant_1 = "publikim i disponueshëm"
@@ -79,12 +78,9 @@ internal object AlbanianTranslations {
         indexingMessage = "Këngët dhe albumet do të shfaqen pasi të përfundojë indeksimi",
         emptyLibraryTitle = "Nuk u gjet muzikë",
         emptyLibraryMessage = "Këngët dhe albumet do të shfaqen këtu pasi të shtoni muzikë në dosjen e parazgjedhur Music të pajisjes",
-        noRecentAdditionsTitle = "Ende s’ka shtesa të fundit",
-        noRecentAdditionsMessage = "Shtoni albume në dosjen Music të pajisjes dhe më të rejat do të shfaqen këtu automatikisht",
         recentlyPlayedSongsTitle = "Luajtur së fundi",
         recentlyPlayedSongsEmpty = "Luani një këngë për të nisur historikun e dëgjimit",
         favoriteAlbumsTitle = "Albumet e preferuara",
-        favoriteAlbumsSubtitle = "Muzikë tek e cila ktheheni shpesh",
         noFavoriteAlbumsTitle = "Ende nuk është hapur asnjë album",
         noFavoriteAlbumsMessage = "Hapni një album për të parë këtu kopertinën e tij",
     )
@@ -109,8 +105,7 @@ internal object AlbanianTranslations {
         appName = "Elovaire", allAlbumsTitle = "Të gjitha albumet",
         allAlbumsSubtitle = "Sipas emrit të artistit dhe më pas titullit të albumit",
         renamePlaylistTitle = "Riemërto listën e dëgjimit", save = "Ruaj", newPlaylist = "Listë e re dëgjimi",
-        playlistArtworkPlaceholder = "Imazh zëvendësues i kopertinës së listës së dëgjimit", createPlaylistButton = "Krijo listë dëgjimi",
-        tapToCreateNewPlaylist = "Prek për të krijuar një listë dëgjimi", playlistNamePlaceholder = "Emri i listës së dëgjimit",
+        playlistArtworkPlaceholder = "Imazh zëvendësues i kopertinës së listës së dëgjimit", createPlaylistButton = "Krijo listë dëgjimi", playlistNamePlaceholder = "Emri i listës së dëgjimit",
         clearPlaylistName = "Pastro emrin e listës", noSongsInPlaylistYet = "Nuk ka ende këngë në këtë listë",
         searchLibrary = "Kërko në bibliotekë", addSongsTitle = "Shto këngë", loadingLyrics = "Po ngarkohen tekstet…",
         noLyrics = "Teksti nuk disponohet", hideLyrics = "Fshih tekstin", ok = "OK",
@@ -122,7 +117,7 @@ internal object AlbanianTranslations {
     const val library_albumName_1 = "albumit"
     const val library_artistName_1 = "artistit"
     const val library_autoUpdatingLabel_1 = "Përditësohet automatikisht"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Kreu", "Biblioteka", "Listat", "Kërko", "Këngë", "Albume", "Artistë", "Zhanre", "E çelët", "E errët", "Sistemi", "u gjetën", "Muzika jote, e rafinuar në një përvojë elegante")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Kreu", "Biblioteka", "Listat", "Kërko", "Këngë", "Albume", "Artistë", "Zhanre", "E çelët", "E errët", "Sistemi")
     const val library_dateAddedName_1 = "datës së shtimit"
     const val library_durationName_1 = "kohëzgjatjes"
     const val library_genreName_1 = "zhanrit"
@@ -168,7 +163,7 @@ internal object AlbanianTranslations {
     const val playback_playingFromPrefix_1 = "Duke luajtur nga"
     const val playback_privacyPolicySettingsSubtitle_1 = "Si i trajton Elovaire skedarët, lejet, kërkesat e rrjetit dhe të dhënat e aplikacionit"
     const val playback_queueTitle_1 = "Radha"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Kohëmatësi i gjumit", "Fikur", "Fundi i këngës", "Konfirmo", "Mbyll kohëmatësin")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Kohëmatësi i gjumit", "Fundi i këngës", "Konfirmo", "Mbyll kohëmatësin")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Radha e veprimeve të të dhënave është plot"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Veprimi në bazën e të dhënave dështoi"
     const val playlistFeedback_playlistMutationNoResult_1 = "Veprimi nuk dha rezultat"
@@ -196,31 +191,30 @@ internal object AlbanianTranslations {
             privacyPolicySection("Përditësimet nga GitHub", "Përditësuesi kontrollon vetëm publikimet në GitHub dhe shkarkon një APK dhe shumën e tij të kontrollit kur kërkoni një përditësim ose kur vjen koha për një kontroll automatik në plan të parë. GitHub merr informacionin e zakonshëm të kërkesës, si adresa juaj IP. Elovaire verifikon shumën e kontrollit, emrin e paketës, versionin dhe certifikatën e nënshkrimit përpara se t'i kërkojë Android-it të instalojë përditësimin."),
             privacyPolicySection("Ndarja, ruajtja dhe fshirja", "Elovaire nuk shet ose ndan të dhënat tuaja lokale muzikore. Të dhënat lokale qëndrojnë derisa të pastroni të dhënat e aplikacionit, t'i hiqni përmes një veçorie të aplikacionit ose ta çinstaloni atë. Skedarët e përkohshëm të përditësimit pastrohen kur nuk nevojiten më. Kodi burimor dhe APK-të e publikimit gjenden në github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Burimet e rrjetit", "E disponueshme", "Po testohet…", "Hyr", "Lejo rrjetin lokal", "Shto burim", "Mbyll zgjedhësin e burimit", "Zgjidh një dosje në këtë pajisje", "NAS ose WebDAV", "Lidhu me një burim muzikor në rrjet", "Të hiqet burimi i rrjetit?", "Kjo e heq burimin nga biblioteka. Skedarët në rrjet nuk fshihen", "Hiq", "Burim rrjeti", "Ruaj burimin e rrjetit", "Emri", "Serveri", "Serveri HTTPS", "Shtegu i ndarjes", "Shtegu", "Emri i përdoruesit", "Domeni / grupi i punës (opsional)", "Fjalëkalimi", "Lidhja është e disponueshme", "Lejo qasjen në rrjetin lokal te cilësimet e Android", "Kërkohet vërtetimi", "Hosti nuk arrihet", "Kontrollo serverin dhe shtegun", "Burimi i rrjetit nuk është i disponueshëm", "Po testohet lidhja…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Burimet e rrjetit", "E disponueshme", "Po testohet…", "Hyr", "Lejo rrjetin lokal", "Shto burim", "Mbyll zgjedhësin e burimit", "Zgjidh një dosje në këtë pajisje", "Lidhu me një burim muzikor në rrjet", "Të hiqet burimi i rrjetit?", "Kjo e heq burimin nga biblioteka. Skedarët në rrjet nuk fshihen", "Hiq", "Burim rrjeti", "Emri", "Serveri", "Serveri HTTPS", "Shtegu i ndarjes", "Shtegu", "Emri i përdoruesit", "Domeni / grupi i punës (opsional)", "Fjalëkalimi", "Lidhja është e disponueshme", "Lejo qasjen në rrjetin lokal te cilësimet e Android", "Kërkohet vërtetimi", "Hosti nuk arrihet", "Kontrollo serverin dhe shtegun", "Burimi i rrjetit nuk është i disponueshëm", "Po testohet lidhja…")
     const val privacy_privacyPolicyCopy_1 = "Politika e privatësisë"
     const val search_labeledMatchingCount_1 = "Rezultate"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stili i shiritit të riprodhimit", "Personalizo modulin e riprodhimit", "Lundrues", "Kompakt")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Stili i shiritit të riprodhimit", "Lundrues", "Kompakt")
     const val search_nowPlayingStyleDescription_variant_1 = "Luajtës nga skaji në skaj direkt mbi shiritin e navigimit"
     const val search_nowPlayingStyleDescription_variant_2 = "Luajtës lundrues mbi shiritin e navigimit"
     const val search_recentAdditionsEmptyMessage_1 = "Shto muzikë në pajisjen tënde për të parë diçka këtu"
-    val search_searchCopy_1 get() = SearchUiCopy("Artistë, albume dhe më shumë", "Pastro kërkimin", "Ende asnjë kërkim", "Më shumë rezultate do të shfaqen këtu kur të kërkosh këngë dhe albume", "Albume të sugjeruara", "Mund të dëshirosh t’i dëgjosh përsëri", "Kërkimet e fundit", "Pastro historikun", "Nuk u gjet asnjë rezultat", "Ende nuk ka përputhje në bibliotekën aktuale jashtë linje për", "", "artistë të gjetur", "albume të gjetura", "këngë të gjetura")
+    val search_searchCopy_1 get() = SearchUiCopy("Artistë, albume dhe më shumë", "Pastro kërkimin", "Ende asnjë kërkim", "Më shumë rezultate do të shfaqen këtu kur të kërkosh këngë dhe albume", "Albume të sugjeruara", "Kërkimet e fundit", "Pastro historikun", "Nuk u gjet asnjë rezultat", "Ende nuk ka përputhje në bibliotekën aktuale jashtë linje për", "", "artistë të gjetur", "albume të gjetura", "këngë të gjetura")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Shpejtësia e riprodhimit", "Rregullo shpejtësinë e rrëfimit të librit audio", "Kthehu pas kur rifillon", "Kur rifillon librin, kthehu pas sipas kohës së zgjedhur")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Riprodhimi"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Cilësimet e librave audio", "Personalizo riprodhimin e librave audio", "Koha e kthimit pas", "Koha e kalimit përpara", "s", "Rifillo librin audio", "Vazhdo nga pozicioni i fundit i ruajtur")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Cilësimet e librave audio", "Koha e kthimit pas", "Koha e kalimit përpara", "s", "Rifillo librin audio", "Vazhdo nga pozicioni i fundit i ruajtur")
     const val settingsFeature_smartPlaylistDescription_1 = "Këngët e shtuara së fundmi në bibliotekën tënde"
     const val settingsFeature_smartPlaylistDescription_2 = "Këngët që i dëgjon më shpesh"
     const val settingsFeature_smartPlaylistDescription_3 = "Këngët që i ke shënuar si të preferuara"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Lista inteligjente", "Përshtat sjelljen e listave inteligjente", "Përzierjet e disponueshme", "Gjatësia e listës së luajtjes", "Zgjidh sa këngë mund të shfaqë çdo përzierje inteligjente")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "Kalim gradual $formattedDuration s · Pragu i heshtjes $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇦🇱"
     const val settingsScreen_updateActionLabel_1 = "Kontrollo"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Kohëzgjatja e kalimit", "Përcakton sa gjatë mbivendosen këngët gjatë kalimit", "Pragu i heshtjes", "Tingujt nën këtë nivel trajtohen si heshtje në fillim dhe në fund të këngës")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Po skanohet", "U krye")
     val settings_playlistManagementCopy_1 get() = listOf("Importo", "Eksporto të gjitha", "Nuk ke lista dëgjimi", "Krijo të paktën një listë dëgjimi që të mund ta eksportosh", "Eksporto")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Cilësimet", "Pamja", "Tema", "Madhësia e tekstit", "Gjuha", "Tingulli", "Përforcim basi", "Hapësirë", "Ekualizuesi", "Cilësime të tjera", "Skano bibliotekën", "Rifreskon indeksimin për media të reja", "Skano", "Ndryshimet")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Cilësimet", "Pamja", "Tema", "Gjuha", "Tingulli", "Hapësirë", "Ekualizuesi", "Cilësime të tjera", "Skano bibliotekën", "Rifreskon indeksimin për media të reja", "Skano", "Ndryshimet")
     const val settings_volumeNormalizationSubtitle_1 = "Zvogëlon dallimet e volumit mes këngëve kur metadatat e skedarit e mbështesin"
     const val settings_volumeNormalizationTitle_1 = "Normalizimi i volumit"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Kalimi gradual", "Rregullo kalimin midis këngëve", "Menaxho listat e dëgjimit", "Importo dhe eksporto listat e tua të dëgjimit", "Tekste këngësh online", "Merr tekstet e këngëve nga LRCLIB", "Kontrollo për përditësime", "Kontrollo nëse disponohet një version më i ri")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Kalimi gradual", "Menaxho listat e dëgjimit", "Importo dhe eksporto listat e tua të dëgjimit", "Tekste këngësh online", "Merr tekstet e këngëve nga LRCLIB", "Kontrollo për përditësime", "Kontrollo nëse disponohet një version më i ri")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Përziej listën inteligjente", "Fshi listën inteligjente")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Të fshihet lista inteligjente?", "Kjo heq vetëm rregullat e ruajtura")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Ndrysho rregullat"
@@ -296,7 +290,7 @@ internal object AlbanianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Etiketat nuk mund të ruhen"
     const val tagFeedback_unsupportedArtworkError_1 = "Kopertina nuk mund të përfshihet në mënyrë të sigurt në këtë format audio"
     const val tagFeedback_unsupportedTagUriError_1 = "Adresa e skedarit nuk mbështetet"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Rritja e frekuencës së audios", "Aktivizo rritjen e frekuencës", "Konvertim i filtruar i frekuencës së mostrimit gjatë riprodhimit", "Fikur", "Faktori i rritjes", "Filtër me saktësi të lartë", "Një filtër më i saktë harxhon më shumë bateri. Kur është i fikur përdoret një filtër i balancuar", "Hapësira e nivelit", "Ul nivelin e daljes për t’u lënë hapësirë kulmeve të krijuara nga interpolimi", "Rritja e frekuencës ruan lartësinë e tingullit, kohëzgjatjen dhe kanalet audio. Ajo nuk rikthen hollësitë e humbura nga kompresimi; përdoret faktori më i lartë i mbështetur deri në 384 kHz, përndryshe ruhet frekuenca origjinale; Android mund ta konvertojë sërish daljen dhe funksioni përdor përpunim me softuer në vend të riprodhimit të drejtpërdrejtë ose të deleguar")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Rritja e frekuencës së audios", "Aktivizo rritjen e frekuencës", "Konvertim i filtruar i frekuencës së mostrimit gjatë riprodhimit", "Faktori i rritjes", "Filtër me saktësi të lartë", "Një filtër më i saktë harxhon më shumë bateri. Kur është i fikur përdoret një filtër i balancuar", "Hapësira e nivelit", "Ul nivelin e daljes për t’u lënë hapësirë kulmeve të krijuara nga interpolimi", "Rritja e frekuencës ruan lartësinë e tingullit, kohëzgjatjen dhe kanalet audio. Ajo nuk rikthen hollësitë e humbura nga kompresimi; përdoret faktori më i lartë i mbështetur deri në 384 kHz, përndryshe ruhet frekuenca origjinale; Android mund ta konvertojë sërish daljen dhe funksioni përdor përpunim me softuer në vend të riprodhimit të drejtpërdrejtë ose të deleguar")
     const val upscaler_upscalerSetToDefault_1 = "Rikthe parazgjedhjet"
     val widgetCopy_widgetCopy_1 get() = listOf("Kënga e mëparshme", "Kënga tjetër")
 }

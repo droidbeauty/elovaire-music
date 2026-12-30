@@ -540,9 +540,9 @@ private fun EqMacroSliderRow(
     valueText: String,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     fullOpacityKnob: Boolean = false,
-    modifier: Modifier = Modifier,
     centerValue: Float? = null,
     visualStepSize: Float? = null,
     accessibilityLabel: String = title,
@@ -1222,11 +1222,11 @@ private fun SpaciousnessModeMenu(
 private fun EqPresetPill(
     label: String,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     emphasized: Boolean = false,
     emphasisAlpha: Float = 1f,
     useSubtleIdleBackground: Boolean = false,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val targetBackgroundColor = if (emphasized) {
@@ -1725,12 +1725,12 @@ internal fun ThinContinuousSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
     centerValue: Float? = null,
     stepSize: Float? = null,
     visualStepSize: Float? = null,
     lineThickness: Dp = 2.dp,
     knobSize: Dp = 20.dp,
-    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     fullOpacityKnob: Boolean = false,
 ) {

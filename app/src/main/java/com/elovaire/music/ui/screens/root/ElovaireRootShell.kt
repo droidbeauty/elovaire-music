@@ -43,7 +43,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 internal val LocalPlayerOverlayVisible = compositionLocalOf<() -> Boolean> { { false } }
 
 internal data class RootChromeLayout(
-    val topBarHeight: Dp,
     val sharedTopBarHeight: Dp,
     val bottomNavHeight: Dp,
     val navigationRailWidth: Dp,
@@ -96,7 +95,6 @@ internal fun ElovaireRootShell(
                 .clipToBounds(),
         ) {
             val fullWindowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
-            val safeHeight = tabletopContentBounds(rootBounds, hinges.tabletop, density)
             val railWidth = if (useNavigationRail(chromeVisibility.showBottomNavigation, maxWidth, fullWindowSizeClass)) 80.dp else 0.dp
             val singleFoldPane = narrowSeparatingFoldPane(
                 bounds = rootBounds,
@@ -106,9 +104,10 @@ internal fun ElovaireRootShell(
                 isRtl = isRtl,
                 leadingInsetPx = with(density) { railWidth.toPx() },
             )
+            val safeBounds = Modifier.fillMaxSize().tabletopContentBounds(rootBounds, hinges.tabletop, density)
             CompositionLocalProvider(LocalRootWindowSizeClass provides fullWindowSizeClass) {
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().then(safeHeight).singleFoldWidth(singleFoldPane),
+                modifier = safeBounds.singleFoldWidth(singleFoldPane),
             ) {
             val windowSizeClass = rootWindowSizeClass(maxWidth, maxHeight)
             val windowHeight = maxHeight
@@ -185,18 +184,18 @@ private fun Modifier.singleFoldWidth(pane: Pair<Float, Float>?): Modifier {
 }
 
 // Keep forms above the tabletop crease, away from the keyboard. The player remains full-window.
-private fun tabletopContentBounds(area: Rect?, tabletop: Rect?, density: androidx.compose.ui.unit.Density): Modifier {
-    if (area == null || tabletop == null) return Modifier
+private fun Modifier.tabletopContentBounds(area: Rect?, tabletop: Rect?, density: androidx.compose.ui.unit.Density): Modifier {
+    if (area == null || tabletop == null) return this
     if (tabletop.left >= area.right || tabletop.right <= area.left ||
         tabletop.top <= area.top || tabletop.bottom >= area.bottom
-    ) return Modifier
+    ) return this
     val upper = tabletop.top - area.top
     val lower = area.bottom - tabletop.bottom
     return with(density) {
         if (upper >= lower || upper >= 320.dp.toPx()) {
-            Modifier.padding(bottom = (area.bottom - tabletop.top).toDp() + 1.dp)
+            padding(bottom = (area.bottom - tabletop.top).toDp() + 1.dp)
         } else {
-            Modifier.padding(top = (tabletop.bottom - area.top).toDp() + 1.dp)
+            padding(top = (tabletop.bottom - area.top).toDp() + 1.dp)
         }
     }.recalculateWindowInsets().clipToBounds()
 }
@@ -224,7 +223,6 @@ internal fun rootChromeLayout(
     val contentPaneWidth = availableContentWidth.coerceAtMost(1200.dp)
     val contentPaneStart = navigationRailWidth + (availableContentWidth - contentPaneWidth) / 2
     return RootChromeLayout(
-        topBarHeight = topBarHeight,
         sharedTopBarHeight = sharedTopBarOccupiedHeight(),
         bottomNavHeight = bottomNavHeight,
         navigationRailWidth = navigationRailWidth,

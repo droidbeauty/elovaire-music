@@ -9,9 +9,10 @@ class LibrarySongOrderingTest {
     fun equalDateAddedSongsUseStableIdentityAsTieBreaker() {
         val first = testSong(id = 1L)
         val second = testSong(id = 2L)
-        val original = listOf(second, first)
+        val songs = mutableListOf(second, first)
 
-        assertEquals(listOf(first, second), sortLibrarySongs(original))
-        assertEquals(listOf(second, first), original)
+        sortLibrarySongsInPlace(songs)
+
+        assertEquals(listOf(first, second), songs)
     }
 }

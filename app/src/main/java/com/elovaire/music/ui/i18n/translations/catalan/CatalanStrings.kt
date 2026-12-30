@@ -47,17 +47,17 @@ internal object CatalanTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Anterior", "Següent", "Recula", "Avança")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimitza", "Restableix el temporitzador", "Volum silenciat", "Volum màxim")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Confirma les cançons afegides", "Canvia l’ordre de la cançó")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Tanca la selecció d’idioma", "Text més petit", "Text més gran")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Tanca la selecció d’idioma")
     const val accessibility_showAllSongResultsLabel_1 = "Mostra tots els resultats de cançons"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Barreja la llista", "Barreja les cançons de l’artista")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Afegeix la cançó a preferides"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Treu la cançó de preferides"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Llista", "Llista compacta", "Graella", "Graella densa")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edita les etiquetes", "No s’ha trobat l’àlbum", "Etiquetes de l’àlbum", "Títol de l’àlbum", "Artista de l’àlbum", "Any de publicació", "Gènere", "Toca per triar una portada nova", "Cançons", "Pista", "Títol de la cançó", "Artista de la cançó", "Número de pista", "Número de disc")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informació de l’artista", "Discografia", "S’està carregant la discografia…", "La discografia no està disponible", "Data de publicació")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informació de l’artista", "Discografia", "S’està carregant la discografia…", "La discografia no està disponible")
     const val artistInfo_closeArtistInfoLabel_1 = "Tanca la informació de l’artista"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Edita l’audiollibre", "No s’ha trobat l’audiollibre", "Informació del llibre", "Títol del llibre", "Autor", "Descripció", "Any de publicació", "Gènere", "Toca la portada per canviar-la", "Parts", "Títol de la part", "Artista de la part", "Número de part", "Número de disc", "Desa")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiollibres", "Continua escoltant", "Tots els audiollibres", "Autor", "Continua", "Reprodueix", "Torna a reproduir", "Comença de nou", "Capítols", "Completat", "Sense començar", "Escoltant", "Velocitat", "Parts", "Recula 15 segons", "Avança 15 segons", "Edita les etiquetes de l’audiollibre")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiollibres", "Continua escoltant", "Tots els audiollibres", "Autor", "Continua", "Reprodueix", "Torna a reproduir", "Comença de nou", "Capítols", "Completat", "Sense començar", "Escoltant", "Edita les etiquetes de l’audiollibre")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Sobre aquest llibre", "S’està carregant la descripció…", "No hi ha cap descripció", "MÉS", "Tanca la descripció")
     const val audiobook_audiobookFinishedLabel_1 = "Acabat"
     const val audiobook_audiobookPartsCount_variant_1 = "part"
@@ -69,7 +69,6 @@ internal object CatalanTranslations {
     const val equalizer_preampLabel_1 = "Preamplificació"
     const val externalAudio_externalAudioLabel_1 = "Àudio extern"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Mantén premuda una secció i arrossega-la per reordenar-la", "Última reproducció", "Posició fixa", "Mou amunt", "Mou avall", "Reordena")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Personalitza l’aspecte de la pantalla principal"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Disseny de la pàgina inicial"
     const val home_albumOfDayTitle_1 = "Àlbum del dia"
     const val home_availableReleasesLabel_variant_1 = "publicació disponible"
@@ -77,7 +76,7 @@ internal object CatalanTranslations {
     const val home_firstLaunchPermissionButton_1 = "Permet l’accés"
     const val home_firstLaunchPermissionMessage_1 = "L’aplicació cerca música per defecte a la carpeta Music del dispositiu"
     const val home_firstLaunchPermissionTitle_1 = "Et donem la benvinguda a Elovaire"
-    val home_homeCopy_1 get() = HomeUiCopy("S’està indexant la biblioteca", "Les cançons i els àlbums apareixeran quan acabi la indexació", "No s’ha trobat música", "Les cançons i els àlbums apareixeran aquí quan afegeixis música a la carpeta Music predeterminada del dispositiu", "Encara no hi ha novetats", "Afegeix àlbums a la carpeta Music del dispositiu i els més nous apareixeran aquí automàticament", "Escoltades recentment", "Reprodueix una cançó per iniciar l’historial d’escolta", "Àlbums preferits", "La música a la qual tornes sovint", "Encara no has obert cap àlbum", "Obre un àlbum per veure’n la portada aquí")
+    val home_homeCopy_1 get() = HomeUiCopy("S’està indexant la biblioteca", "Les cançons i els àlbums apareixeran quan acabi la indexació", "No s’ha trobat música", "Les cançons i els àlbums apareixeran aquí quan afegeixis música a la carpeta Music predeterminada del dispositiu", "Escoltades recentment", "Reprodueix una cançó per iniciar l’historial d’escolta", "Àlbums preferits", "Encara no has obert cap àlbum", "Obre un àlbum per veure’n la portada aquí")
     const val home_localizedCountLabel_plural_1 = "cançó"
     const val home_localizedCountLabel_plural_10 = "gèneres"
     const val home_localizedCountLabel_plural_2 = "cançons"
@@ -90,11 +89,11 @@ internal object CatalanTranslations {
     const val home_localizedCountLabel_plural_9 = "gènere"
     val home_localizedPlaylistCountLabel_1 get() = Triple("llista", "llistes", "llistes")
     val home_repeatModeLabel_1 get() = Triple("Ordre", "Repeteix-ne una", "Repeteix-les totes")
-    val home_rootUiCopy_1 get() = RootUiCopy("Cal accedir a l’emmagatzematge", "L’aplicació cerca música a la carpeta Music", "Permet l’accés", "Elovaire", "Tots els àlbums", "Alfabèticament per artista de l’àlbum i després per títol", "Canvia el nom de la llista", "Desa", "Llista nova", "Imatge de substitució de la portada de la llista", "Crea una llista", "Toca per crear una llista", "Nom de la llista", "Esborra el nom", "Encara no hi ha cançons en aquesta llista", "Cerca a la biblioteca", "Afegeix cançons", "S’està carregant la lletra…", "Lletra no disponible", "Amaga la lletra", "D’acord", "No s’ha trobat l’àlbum", "No s’ha trobat la llista", "Cançons més escoltades", "edicions disponibles", "Reprodueix l’àlbum", "Barreja l’àlbum", "Edita les etiquetes", "Desa els canvis", "Edita la llista")
+    val home_rootUiCopy_1 get() = RootUiCopy("Cal accedir a l’emmagatzematge", "L’aplicació cerca música a la carpeta Music", "Permet l’accés", "Elovaire", "Tots els àlbums", "Alfabèticament per artista de l’àlbum i després per títol", "Canvia el nom de la llista", "Desa", "Llista nova", "Imatge de substitució de la portada de la llista", "Crea una llista", "Nom de la llista", "Esborra el nom", "Encara no hi ha cançons en aquesta llista", "Cerca a la biblioteca", "Afegeix cançons", "S’està carregant la lletra…", "Lletra no disponible", "Amaga la lletra", "D’acord", "No s’ha trobat l’àlbum", "No s’ha trobat la llista", "Cançons més escoltades", "edicions disponibles", "Reprodueix l’àlbum", "Barreja l’àlbum", "Edita les etiquetes", "Desa els canvis", "Edita la llista")
     const val library_albumName_1 = "àlbum"
     const val library_artistName_1 = "artista"
     const val library_autoUpdatingLabel_1 = "S’actualitza automàticament"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Inici", "Biblioteca", "Llistes", "Cerca", "Cançons", "Àlbums", "Artistes", "Gèneres", "Clar", "Fosc", "Sistema", "trobats", "La teva música en una experiència elegant")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Inici", "Biblioteca", "Llistes", "Cerca", "Cançons", "Àlbums", "Artistes", "Gèneres", "Clar", "Fosc", "Sistema")
     const val library_dateAddedName_1 = "data d’addició"
     const val library_durationName_1 = "durada"
     const val library_genreName_1 = "gènere"
@@ -140,7 +139,7 @@ internal object CatalanTranslations {
     const val playback_playingFromPrefix_1 = "Reproduint des de"
     const val playback_privacyPolicySettingsSubtitle_1 = "Com Elovaire gestiona fitxers, permisos, sol·licituds de xarxa i dades de l’aplicació"
     const val playback_queueTitle_1 = "Cua"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Temporitzador de son", "Desactivat", "Final de la cançó", "Confirma", "Tanca el temporitzador")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Temporitzador de son", "Final de la cançó", "Confirma", "Tanca el temporitzador")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "La cua d’operacions de dades d’usuari és plena"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Ha fallat l’operació de la base de dades"
     const val playlistFeedback_playlistMutationNoResult_1 = "La modificació no ha produït cap resultat"
@@ -168,30 +167,29 @@ internal object CatalanTranslations {
             privacyPolicySection("Actualitzacions de GitHub", "L’actualitzador només consulta les versions públiques de GitHub i descarrega un APK i la seva suma de comprovació quan cerques una actualització o toca una comprovació automàtica en primer pla. GitHub rep informació habitual de la sol·licitud, com ara l’adreça IP; Elovaire verifica la suma, el nom del paquet, la versió i el certificat de signatura abans de demanar-ne la instal·lació a Android"),
             privacyPolicySection("Compartició, conservació i eliminació", "Elovaire no ven ni comparteix les teves dades musicals locals. Les dades es conserven fins que les esborres, les elimines amb una funció de l’aplicació o desinstal·les l’aplicació; els fitxers temporals s’esborren quan ja no calen, i el codi font i els APK són a github.com/droidbeauty/elovaire-music"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Fonts de xarxa", "Disponible", "S’està comprovant…", "Inicia la sessió", "Permet la xarxa local", "Afegeix una font", "Tanca el selector de fonts", "Tria una carpeta d’aquest dispositiu", "NAS o WebDAV", "Connecta’t a una font de música de xarxa", "Vols treure la font de xarxa?", "Això només treu la font de la biblioteca. Els fitxers de la xarxa no se suprimiran", "Treu", "Font de xarxa", "Desa la font de xarxa", "Nom", "Servidor", "Servidor HTTPS", "Recurs compartit / camí", "Camí", "Nom d’usuari", "Domini / grup de treball (opcional)", "Contrasenya", "Connexió disponible", "Permet l’accés a la xarxa local a la configuració d’Android", "Cal autenticació", "No es pot accedir a l’amfitrió", "Comprova el servidor i el camí", "La font de xarxa no està disponible", "S’està comprovant la connexió…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Fonts de xarxa", "Disponible", "S’està comprovant…", "Inicia la sessió", "Permet la xarxa local", "Afegeix una font", "Tanca el selector de fonts", "Tria una carpeta d’aquest dispositiu", "Connecta’t a una font de música de xarxa", "Vols treure la font de xarxa?", "Això només treu la font de la biblioteca. Els fitxers de la xarxa no se suprimiran", "Treu", "Font de xarxa", "Nom", "Servidor", "Servidor HTTPS", "Recurs compartit / camí", "Camí", "Nom d’usuari", "Domini / grup de treball (opcional)", "Contrasenya", "Connexió disponible", "Permet l’accés a la xarxa local a la configuració d’Android", "Cal autenticació", "No es pot accedir a l’amfitrió", "Comprova el servidor i el camí", "La font de xarxa no està disponible", "S’està comprovant la connexió…")
     const val privacy_privacyPolicyCopy_1 = "Política de privadesa"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Estil de la barra de reproducció", "Personalitza el reproductor", "Flotant", "Compacte")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Estil de la barra de reproducció", "Flotant", "Compacte")
     const val search_nowPlayingStyleDescription_variant_1 = "Reproductor d’amplada completa sobre la barra de navegació"
     const val search_nowPlayingStyleDescription_variant_2 = "Reproductor flotant sobre la barra de navegació"
     const val search_recentAdditionsEmptyMessage_1 = "Afegeix música al dispositiu perquè aparegui aquí"
-    val search_searchCopy_1 get() = SearchUiCopy("Artistes, àlbums i més", "Esborra la cerca", "Encara no has cercat res", "Aquí apareixeran més resultats quan cerquis cançons i àlbums", "Àlbums suggerits", "Potser els vols tornar a escoltar", "Cerques recents", "Esborra l’historial", "Cap resultat", "Encara no hi ha resultats a la biblioteca fora de línia actual per a", "", "artistes trobats", "àlbums trobats", "cançons trobades")
+    val search_searchCopy_1 get() = SearchUiCopy("Artistes, àlbums i més", "Esborra la cerca", "Encara no has cercat res", "Aquí apareixeran més resultats quan cerquis cançons i àlbums", "Àlbums suggerits", "Cerques recents", "Esborra l’historial", "Cap resultat", "Encara no hi ha resultats a la biblioteca fora de línia actual per a", "", "artistes trobats", "àlbums trobats", "cançons trobades")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Velocitat de reproducció", "Ajusta la velocitat de narració de l’audiollibre", "Recula en reprendre", "En reprendre el llibre, recula el temps seleccionat")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Reproducció"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Configuració dels audiollibres", "Personalitza la reproducció dels audiollibres", "Temps de retrocés", "Temps d’avanç", "s", "Reprèn l’audiollibre", "Continua des de l’última posició desada")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Configuració dels audiollibres", "Temps de retrocés", "Temps d’avanç", "s", "Reprèn l’audiollibre", "Continua des de l’última posició desada")
     const val settingsFeature_smartPlaylistDescription_1 = "Cançons afegides recentment a la biblioteca"
     const val settingsFeature_smartPlaylistDescription_2 = "Les cançons que escoltes més sovint"
     const val settingsFeature_smartPlaylistDescription_3 = "Les cançons que has marcat com a preferides"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Llistes intel·ligents", "Ajusta el comportament de les llistes intel·ligents", "Mescles disponibles", "Longitud de la llista de reproducció", "Tria quantes cançons pot mostrar cada mescla")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s de transició · Llindar de silenci $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇦🇩"
     const val settingsScreen_updateActionLabel_1 = "Comprova"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Durada de la transició", "Controla quant de temps se superposen les cançons", "Llindar de silenci", "El so per sota d’aquest nivell al principi i al final de la cançó es considera silenci")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("S’està escanejant", "Fet")
     val settings_playlistManagementCopy_1 get() = listOf("Importa", "Exporta-ho tot", "No tens cap llista", "Crea almenys una llista per poder-la exportar", "Exporta")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Configuració", "Aparença", "Tema", "Mida del text", "Idioma", "So", "Reforç de greus", "Espacialitat", "Equalitzador", "Altres opcions", "Escaneja la biblioteca", "Actualitza l’índex per trobar contingut nou", "Escaneja", "Novetats")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Configuració", "Aparença", "Tema", "Idioma", "So", "Espacialitat", "Equalitzador", "Altres opcions", "Escaneja la biblioteca", "Actualitza l’índex per trobar contingut nou", "Escaneja", "Novetats")
     const val settings_volumeNormalizationSubtitle_1 = "Redueix les diferències de volum entre cançons quan les metadades del fitxer ho permeten"
     const val settings_volumeNormalizationTitle_1 = "Normalització del volum"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Transició entre cançons", "Ajusta la transició entre cançons", "Gestiona les llistes", "Importa i exporta les llistes", "Lletres en línia", "Obtén lletres de LRCLIB", "Comprova les actualitzacions", "Comprova si hi ha una versió més recent")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Transició entre cançons", "Gestiona les llistes", "Importa i exporta les llistes", "Lletres en línia", "Obtén lletres de LRCLIB", "Comprova les actualitzacions", "Comprova si hi ha una versió més recent")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Reprodueix aleatòriament la llista intel·ligent", "Suprimeix la llista intel·ligent")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Vols suprimir la llista intel·ligent?", "Això només elimina les regles desades")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Edita les regles"
@@ -267,7 +265,7 @@ internal object CatalanTranslations {
     const val tagFeedback_unableToSaveTags_1 = "No es poden desar les etiquetes"
     const val tagFeedback_unsupportedArtworkError_1 = "La portada no es pot incrustar amb seguretat en aquest format d’àudio"
     const val tagFeedback_unsupportedTagUriError_1 = "L’adreça del fitxer no és compatible"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Sobremostreig d’àudio", "Activa el sobremostreig", "Conversió filtrada de la freqüència de mostreig durant la reproducció", "Desactivat", "Factor de sobremostreig", "Filtre d’alta precisió", "Un filtre més precís que consumeix més bateria. Quan està desactivat s’utilitza un filtre equilibrat", "Marge de nivell", "Redueix el nivell de sortida per deixar espai als pics creats per la interpolació", "El sobremostreig conserva el to, la durada i els canals d’àudio. No pot recuperar detalls perduts per compressió; s’utilitza el factor admès més alt fins a 384 kHz o, si no és possible, es conserva la freqüència original; Android pot tornar a mostrejar la sortida i aquesta funció utilitza processament per programari en lloc de reproducció directa o delegada")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Sobremostreig d’àudio", "Activa el sobremostreig", "Conversió filtrada de la freqüència de mostreig durant la reproducció", "Factor de sobremostreig", "Filtre d’alta precisió", "Un filtre més precís que consumeix més bateria. Quan està desactivat s’utilitza un filtre equilibrat", "Marge de nivell", "Redueix el nivell de sortida per deixar espai als pics creats per la interpolació", "El sobremostreig conserva el to, la durada i els canals d’àudio. No pot recuperar detalls perduts per compressió; s’utilitza el factor admès més alt fins a 384 kHz o, si no és possible, es conserva la freqüència original; Android pot tornar a mostrejar la sortida i aquesta funció utilitza processament per programari en lloc de reproducció directa o delegada")
     const val upscaler_upscalerSetToDefault_1 = "Restableix els valors predeterminats"
     val widgetCopy_widgetCopy_1 get() = listOf("Cançó anterior", "Cançó següent")
 }

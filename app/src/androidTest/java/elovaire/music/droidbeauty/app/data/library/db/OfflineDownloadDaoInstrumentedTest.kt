@@ -189,7 +189,7 @@ class OfflineDownloadDaoInstrumentedTest {
             assertEquals(1, dao.checkpoint("item", "request-1", stage1, 6))
             assertFalse(dao.publish("item", "request-1", stage1, "wrong", file1, 6, hash1).published)
             assertTrue(dao.publish("item", "request-1", stage1, "revision-1", file1, 6, hash1).published)
-            assertFalse(dao.removePin("item", "album", "album-1"))
+            assertEquals(OfflinePinRemovalResult(true, null), dao.removePinWithResult("item", "album", "album-1"))
             assertEquals(1, dao.pinCount("item"))
 
             assertEquals(0, dao.queueRefresh("item", "request-1"))
@@ -204,7 +204,7 @@ class OfflineDownloadDaoInstrumentedTest {
             assertTrue(result.published)
             assertEquals(0, dao.markSnapshotUnavailable("item", file1, 6, hash1, "revision-1"))
             assertEquals(file1, result.previousFileName)
-            assertTrue(dao.removePin("item", "playlist", "playlist-1"))
+            assertEquals("request-2", dao.removePinWithResult("item", "playlist", "playlist-1").cleanupRequestId)
             assertEquals(OfflineDownloadState.Removing.name, dao.download("item")?.state)
             dao.enqueue(media, album, "request-3")
             assertEquals(OfflineDownloadState.Queued.name, dao.download("item")?.state)
@@ -217,7 +217,7 @@ class OfflineDownloadDaoInstrumentedTest {
             assertEquals(1, dao.claim("other", "old-request"))
             assertEquals(1, dao.attachStage("other", "old-request", stage1, "revision-1", 6))
             assertEquals(1, dao.checkpoint("other", "old-request", stage1, 6))
-            assertTrue(dao.removePin("other", "track", "explicit"))
+            assertEquals("old-request", dao.removePinWithResult("other", "track", "explicit").cleanupRequestId)
             assertFalse(dao.publish("other", "old-request", stage1, "revision-1", file1, 6, hash1).published)
             assertEquals(null, dao.media("other")?.fileName)
 

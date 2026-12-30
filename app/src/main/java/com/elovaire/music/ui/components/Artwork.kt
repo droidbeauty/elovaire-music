@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.components
 
+import androidx.core.graphics.get
 import elovaire.music.droidbeauty.app.ui.theme.FrostOpacity
 import android.os.Build
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
@@ -414,7 +415,7 @@ private fun paletteFromBitmap(
 
     for (x in 0 until bitmap.width step stepX) {
         for (y in 0 until bitmap.height step stepY) {
-            val color = bitmap.getPixel(x, y)
+            val color = bitmap[x, y]
             red += android.graphics.Color.red(color)
             green += android.graphics.Color.green(color)
             blue += android.graphics.Color.blue(color)

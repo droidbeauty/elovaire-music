@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.edit
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -441,9 +442,9 @@ class PreferenceStore internal constructor(
         publishState(_playbackVolume, nextSettings.loadPlaybackVolume(), settingsRevision)
         publishState(_audiobookPlaybackSpeed, nextSettings.loadAudiobookPlaybackSpeed(), settingsRevision)
         if (nextSettings.contains(KEY_AUDIOBOOK_PLAYBACK_SPEED)) {
-            legacyAudiobookPreferences.edit()
-                .remove(AudiobookProgressStore.LEGACY_SPEED_KEY)
-                .apply()
+            legacyAudiobookPreferences.edit {
+                remove(AudiobookProgressStore.LEGACY_SPEED_KEY)
+            }
         }
         settingsPublication.publish(settingsRevision) { _crossfadeEnabled.value = loadCrossfadeEnabled() }
         publishState(_crossfadeDurationMs, nextSettings.loadCrossfadeDurationMs(), settingsRevision)
@@ -597,10 +598,10 @@ class PreferenceStore internal constructor(
                 }
             }
             check(
-                legacyPreferences.edit()
-                    .remove(KEY_DISMISSED_UPDATE_VERSION)
-                    .remove(KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS)
-                    .commit(),
+                legacyPreferences.edit().commitChanges {
+                    remove(KEY_DISMISSED_UPDATE_VERSION)
+                    remove(KEY_LAST_AUTOMATIC_UPDATE_CHECK_AT_MS)
+                },
             ) { "Unable to retire legacy update preferences." }
         }
     }

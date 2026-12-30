@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.artist
 
 import android.net.Uri
+import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
@@ -70,7 +71,7 @@ internal class YouTubeMusicArtistImageClient(
             findArtistThumbnail(JSONObject(response.body.toString(Charsets.UTF_8)), query)
         }.fold(
             onSuccess = { image ->
-                image?.let { ArtistImageLookup.Found(Uri.parse(it)) } ?: ArtistImageLookup.NotFound
+                image?.let { ArtistImageLookup.Found(it.toUri()) } ?: ArtistImageLookup.NotFound
             },
             onFailure = { ArtistImageLookup.Failed },
         )

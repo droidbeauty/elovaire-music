@@ -10,9 +10,7 @@ import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import elovaire.music.droidbeauty.app.data.library.LibraryUiState
 
 internal data class RootRouteObservation(
-    val backStackEntry: NavBackStackEntry?,
     val route: String?,
-    val concreteRoute: String?,
     val activeBottomRoute: String,
     val currentAlbumRouteId: Long?,
 )
@@ -47,9 +45,7 @@ internal fun rememberRootRouteObservation(
         navigationState.syncRouteOwnership(backStackEntry, route)
     }
     return RootRouteObservation(
-        backStackEntry = backStackEntry,
         route = route,
-        concreteRoute = concreteRoute,
         activeBottomRoute = navigationState.activeBottomRoute(concreteRoute, route),
         currentAlbumRouteId = remember(backStackEntry) { backStackEntry?.currentAlbumRouteId() },
     )

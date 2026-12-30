@@ -50,12 +50,10 @@ class WidgetPersistenceAndLaunchTest {
     }
 
     @Test
-    fun launchIntentsTargetMainActivityAndShareNowPlayingContract() {
+    fun widgetLaunchTargetsMainActivityWithNowPlayingContract() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val appIntent = WidgetLaunchIntentFactory.openApp(context)
         val playerIntent = WidgetLaunchIntentFactory.openNowPlaying(context)
 
-        assertEquals(MainActivity::class.java.name, appIntent.component?.className)
         assertEquals(MainActivity::class.java.name, playerIntent.component?.className)
         assertTrue(playerIntent.getBooleanExtra(EXTRA_OPEN_PLAYER_FROM_NOTIFICATION, false))
         assertTrue(playerIntent.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK != 0)

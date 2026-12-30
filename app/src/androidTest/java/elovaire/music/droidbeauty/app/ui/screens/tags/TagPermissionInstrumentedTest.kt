@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.library.LibraryContentState
@@ -61,11 +62,11 @@ class TagPermissionInstrumentedTest {
         val albums = AlbumTagEditorViewModel(library, updates, object : AlbumTagEditor {
             override suspend fun applyEdits(request: AlbumTagEditRequest, writeConsentGranted: Boolean) =
                 record(request.songs.single(), writeConsentGranted)
-        })
+        }, savedStateHandle = SavedStateHandle())
         val books = AudiobookTagEditorViewModel(library, updates, object : AudiobookTagEditor {
             override suspend fun applyEdits(request: AudiobookTagEditRequest, writeConsentGranted: Boolean) =
                 record(request.songs.single(), writeConsentGranted)
-        }, { _, _ -> })
+        }, { _, _ -> }, savedStateHandle = SavedStateHandle())
         try {
             withTimeout(5_000) {
                 albums.loadAlbum(album.id)

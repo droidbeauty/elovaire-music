@@ -46,8 +46,6 @@ potential-bugs:
     active: true
   Deprecation:
     active: false
-  DontDowncastCollectionTypes:
-    active: true
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
   EqualsWithHashCodeExist:
@@ -55,6 +53,11 @@ potential-bugs:
   UnsafeCallOnNullableType:
     active: true
   UnsafeCast:
+    active: true
+
+standard-library:
+  active: true
+  DontDowncastCollectionTypes:
     active: true
 
 style:

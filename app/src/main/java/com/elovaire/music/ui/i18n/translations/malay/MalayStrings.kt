@@ -45,17 +45,17 @@ internal object MalayTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Sebelumnya", "Seterusnya", "Undur", "Maju")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimumkan", "Tetapkan semula pemasa", "Bunyi diredamkan", "Kelantangan maksimum")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Sahkan lagu yang ditambah", "Susun semula lagu")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Tutup pilihan bahasa", "Teks lebih kecil", "Teks lebih besar")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Tutup pilihan bahasa")
     const val accessibility_showAllSongResultsLabel_1 = "Tunjukkan semua hasil lagu"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Rombak senarai main", "Rombak lagu artis")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Tambah lagu ke kegemaran"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Alih keluar lagu daripada kegemaran"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Senarai", "Senarai padat", "Paparan grid", "Grid rapat")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Edit tag", "Album tidak ditemui", "Tag album", "Tajuk album", "Artis album", "Tahun keluaran", "Genre", "Ketik untuk memilih karya seni album baharu", "Lagu", "Runut", "Tajuk lagu", "Artis lagu", "Nombor runut", "Nombor cakera")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Maklumat artis", "Diskografi", "Memuatkan diskografi…", "Diskografi tidak tersedia", "Tarikh keluaran")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Maklumat artis", "Diskografi", "Memuatkan diskografi…", "Diskografi tidak tersedia")
     const val artistInfo_closeArtistInfoLabel_1 = "Tutup maklumat artis"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Edit tag audiobook", "Buku audio tidak ditemui", "Maklumat buku", "Tajuk buku", "Pengarang", "Penerangan", "Tahun keluaran", "Genre", "Ketik kulit untuk menukar", "Bahagian", "Tajuk bahagian", "Pengarang bahagian", "Nombor bahagian", "Nombor cakera", "Simpan")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Buku audio", "Teruskan mendengar", "Semua buku audio", "Pengarang", "Sambung", "Mainkan", "Mainkan semula", "Mula semula", "Bab", "Selesai", "Belum bermula", "Sedang mendengar", "Kelajuan", "Bahagian", "Undur 15 saat", "Maju 15 saat", "Edit tag buku audio")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Buku audio", "Teruskan mendengar", "Semua buku audio", "Pengarang", "Sambung", "Mainkan", "Mainkan semula", "Mula semula", "Bab", "Selesai", "Belum bermula", "Sedang mendengar", "Edit tag buku audio")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Tentang buku ini", "Memuatkan penerangan…", "Tiada penerangan", "LAGI", "Tutup penerangan")
     const val audiobook_audiobookFinishedLabel_1 = "Selesai"
     const val audiobook_audiobookPartsCount_1 = "bahagian"
@@ -66,7 +66,6 @@ internal object MalayTranslations {
     const val equalizer_preampLabel_1 = "Prapenguat"
     const val externalAudio_externalAudioLabel_1 = "Audio luaran"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Sentuh dan tahan bahagian, kemudian seret untuk mengubah susunan", "Terakhir dimainkan", "Kedudukan tetap", "Alih ke atas", "Alih ke bawah", "Susun semula")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Sesuaikan rupa skrin utama"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Susun atur halaman utama"
     const val home_albumOfDayTitle_1 = "Album hari ini"
     const val home_firstLaunchPermissionButton_1 = "Benarkan akses storan"
@@ -77,12 +76,9 @@ internal object MalayTranslations {
         indexingMessage = "Lagu dan album akan muncul apabila pengindeksan selesai",
         emptyLibraryTitle = "Tiada muzik ditemui",
         emptyLibraryMessage = "Lagu dan album akan muncul di sini apabila anda menambah muzik ke folder Music lalai pada peranti",
-        noRecentAdditionsTitle = "Belum ada penambahan terkini",
-        noRecentAdditionsMessage = "Tambah album ke folder Music pada peranti dan yang terbaharu akan muncul di sini secara automatik",
         recentlyPlayedSongsTitle = "Baru dimainkan",
         recentlyPlayedSongsEmpty = "Mainkan lagu untuk melihatnya dalam sejarah main balik",
         favoriteAlbumsTitle = "Album kegemaran",
-        favoriteAlbumsSubtitle = "Muzik yang anda kerap kembali dengar",
         noFavoriteAlbumsTitle = "Belum ada album yang dibuka",
         noFavoriteAlbumsMessage = "Buka album untuk melihat kulit albumnya di sini",
     )
@@ -112,7 +108,6 @@ internal object MalayTranslations {
         newPlaylist = "Senarai main baharu",
         playlistArtworkPlaceholder = "Pemegang tempat karya seni senarai main",
         createPlaylistButton = "Cipta senarai main",
-        tapToCreateNewPlaylist = "Ketik untuk mencipta senarai main baharu",
         playlistNamePlaceholder = "Nama senarai main",
         clearPlaylistName = "Kosongkan nama senarai main",
         noSongsInPlaylistYet = "Belum ada lagu dalam senarai main ini",
@@ -135,7 +130,7 @@ internal object MalayTranslations {
     const val library_albumName_1 = "album"
     const val library_artistName_1 = "artis"
     const val library_autoUpdatingLabel_1 = "Dikemas kini automatik"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Laman utama", "Pustaka", "Senarai main", "Cari", "Lagu", "Album", "Artis", "Genre", "Cerah", "Gelap", "Sistem", "ditemui", "Muzik anda, diperhalus menjadi pengalaman yang elegan")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Laman utama", "Pustaka", "Senarai main", "Cari", "Lagu", "Album", "Artis", "Genre", "Cerah", "Gelap", "Sistem")
     const val library_dateAddedName_1 = "tarikh ditambah"
     const val library_durationName_1 = "tempoh"
     const val library_genreName_1 = "genre"
@@ -181,7 +176,7 @@ internal object MalayTranslations {
     const val playback_playingFromPrefix_1 = "Dimainkan dari"
     const val playback_privacyPolicySettingsSubtitle_1 = "Cara Elovaire mengendalikan fail, kebenaran, permintaan rangkaian dan data aplikasi"
     const val playback_queueTitle_1 = "Barisan"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Pemasa tidur", "Mati", "Akhir lagu", "Sahkan", "Tutup pemasa tidur")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Pemasa tidur", "Akhir lagu", "Sahkan", "Tutup pemasa tidur")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Baris gilir operasi data pengguna penuh"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Operasi pangkalan data gagal"
     const val playlistFeedback_playlistMutationNoResult_1 = "Perubahan tidak menghasilkan keputusan"
@@ -209,30 +204,29 @@ internal object MalayTranslations {
             privacyPolicySection("Kemas kini GitHub", "Pengemas kini yang hanya menggunakan GitHub memeriksa keluaran awam dan memuat turun APK serta checksum apabila anda menyemak kemas kini atau pemeriksaan automatik latar hadapan perlu dijalankan. GitHub menerima maklumat permintaan biasa seperti alamat IP anda. Elovaire mengesahkan checksum, nama pakej, versi dan sijil tandatangan sebelum meminta Android memasang kemas kini."),
             privacyPolicySection("Perkongsian, penyimpanan dan pemadaman", "Elovaire tidak menjual atau berkongsi data muzik tempatan anda. Data tempatan kekal sehingga anda mengosongkan data aplikasi, membuangnya melalui fungsi aplikasi atau menyahpasang aplikasi. Fail kemas kini sementara dibersihkan apabila tidak lagi diperlukan. Kod sumber dan APK keluaran diterbitkan di github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sumber rangkaian", "Tersedia", "Sedang diuji…", "Log masuk", "Benarkan rangkaian tempatan", "Tambah sumber", "Tutup pemilih sumber", "Pilih folder pada peranti ini", "NAS atau WebDAV", "Sambung kepada sumber muzik rangkaian", "Alih keluar sumber rangkaian?", "Ini hanya mengalih keluar sumber daripada pustaka. Fail pada rangkaian tidak dipadamkan", "Alih keluar", "Sumber rangkaian", "Simpan sumber rangkaian", "Nama", "Pelayan", "Pelayan HTTPS", "Kongsi / laluan", "Laluan", "Nama pengguna", "Domain / kumpulan kerja (pilihan)", "Kata laluan", "Sambungan tersedia", "Benarkan akses rangkaian tempatan dalam tetapan Android", "Pengesahan diperlukan", "Hos tidak dapat dicapai", "Semak pelayan dan laluan", "Sumber rangkaian tidak tersedia", "Sedang menguji sambungan…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Sumber rangkaian", "Tersedia", "Sedang diuji…", "Log masuk", "Benarkan rangkaian tempatan", "Tambah sumber", "Tutup pemilih sumber", "Pilih folder pada peranti ini", "Sambung kepada sumber muzik rangkaian", "Alih keluar sumber rangkaian?", "Ini hanya mengalih keluar sumber daripada pustaka. Fail pada rangkaian tidak dipadamkan", "Alih keluar", "Sumber rangkaian", "Nama", "Pelayan", "Pelayan HTTPS", "Kongsi / laluan", "Laluan", "Nama pengguna", "Domain / kumpulan kerja (pilihan)", "Kata laluan", "Sambungan tersedia", "Benarkan akses rangkaian tempatan dalam tetapan Android", "Pengesahan diperlukan", "Hos tidak dapat dicapai", "Semak pelayan dan laluan", "Sumber rangkaian tidak tersedia", "Sedang menguji sambungan…")
     const val privacy_privacyPolicyCopy_1 = "Dasar privasi"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Gaya bar sedang dimainkan", "Sesuaikan modul sedang dimainkan", "Terapung", "Kompak")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Gaya bar sedang dimainkan", "Terapung", "Kompak")
     const val search_nowPlayingStyleDescription_variant_1 = "Pemain dari hujung ke hujung terus di atas bar navigasi"
     const val search_nowPlayingStyleDescription_variant_2 = "Pemain terapung di atas bar navigasi"
     const val search_recentAdditionsEmptyMessage_1 = "Tambah muzik pada peranti anda untuk melihatnya di sini"
-    val search_searchCopy_1 get() = SearchUiCopy("Artis, album dan banyak lagi", "Kosongkan carian", "Belum ada carian", "Lebih banyak hasil akan muncul di sini apabila anda mencari lagu dan album", "Album disyorkan", "Anda mungkin mahu kembali mendengarnya", "Carian terkini", "Kosongkan sejarah", "Tiada hasil", "Tiada hasil dalam pustaka luar talian untuk", "", "artis sepadan", "album sepadan", "lagu sepadan")
+    val search_searchCopy_1 get() = SearchUiCopy("Artis, album dan banyak lagi", "Kosongkan carian", "Belum ada carian", "Lebih banyak hasil akan muncul di sini apabila anda mencari lagu dan album", "Album disyorkan", "Carian terkini", "Kosongkan sejarah", "Tiada hasil", "Tiada hasil dalam pustaka luar talian untuk", "", "artis sepadan", "album sepadan", "lagu sepadan")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Kelajuan main balik", "Laraskan kelajuan narasi buku audio", "Undur apabila menyambung", "Undur mengikut tempoh yang ditetapkan apabila menyambung buku")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Main semula"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Tetapan buku audio", "Sesuaikan main balik buku audio", "Tempoh undur", "Tempoh maju", "s", "Sambung main buku audio", "Teruskan dari kedudukan terakhir yang disimpan")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Tetapan buku audio", "Tempoh undur", "Tempoh maju", "s", "Sambung main buku audio", "Teruskan dari kedudukan terakhir yang disimpan")
     const val settingsFeature_smartPlaylistDescription_1 = "Lagu yang baru ditambahkan ke pustaka anda"
     const val settingsFeature_smartPlaylistDescription_2 = "Lagu yang paling kerap anda dengar"
     const val settingsFeature_smartPlaylistDescription_3 = "Lagu yang anda tandakan sebagai kegemaran"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Senarai main pintar", "Laraskan cara senarai main pintar berfungsi", "Campuran tersedia", "Panjang senarai main", "Pilih bilangan lagu yang boleh dipaparkan oleh setiap campuran pintar")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s crossfade · Ambang senyap $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇲🇾"
     const val settingsScreen_updateActionLabel_1 = "Semak"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Tempoh crossfade", "Menentukan berapa lama lagu bertindih semasa peralihan", "Ambang senyap", "Bunyi di bawah aras ini pada awal dan akhir lagu dianggap senyap")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Mengimbas", "Selesai")
     val settings_playlistManagementCopy_1 get() = listOf("Import", "Eksport semua", "Anda tiada senarai main", "Cipta sekurang-kurangnya satu senarai main untuk mengeksportnya", "Eksport")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Tetapan", "Penampilan", "Tema", "Saiz teks", "Bahasa", "Bunyi", "Penguat bass", "Keluasan", "Penyama", "Tetapan lain", "Imbas pustaka", "Segarkan pengindeksan untuk media baharu", "Imbas", "Log perubahan")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Tetapan", "Penampilan", "Tema", "Bahasa", "Bunyi", "Keluasan", "Penyama", "Tetapan lain", "Imbas pustaka", "Segarkan pengindeksan untuk media baharu", "Imbas", "Log perubahan")
     const val settings_volumeNormalizationSubtitle_1 = "Mengurangkan perbezaan kelantangan antara lagu apabila metadata fail menyokongnya"
     const val settings_volumeNormalizationTitle_1 = "Penormalan kelantangan"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Laraskan peralihan antara lagu", "Urus senarai main", "Import dan eksport senarai main anda", "Lirik dalam talian", "Dapatkan lirik daripada LRCLIB", "Semak kemas kini", "Semak sama ada versi yang lebih baharu tersedia")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Crossfade", "Urus senarai main", "Import dan eksport senarai main anda", "Lirik dalam talian", "Dapatkan lirik daripada LRCLIB", "Semak kemas kini", "Semak sama ada versi yang lebih baharu tersedia")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Rombak senarai main pintar", "Padam senarai main pintar")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Padam senarai main pintar?", "Ini hanya membuang peraturan yang disimpan")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Edit peraturan"
@@ -308,7 +302,7 @@ internal object MalayTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Tag tidak dapat disimpan"
     const val tagFeedback_unsupportedArtworkError_1 = "Kulit tidak boleh dibenamkan dengan selamat dalam format audio ini"
     const val tagFeedback_unsupportedTagUriError_1 = "Alamat fail tidak disokong"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Pensampelan naik audio", "Hidupkan pensampelan naik", "Penukaran kadar sampel bertapis semasa main balik", "Mati", "Faktor pensampelan naik", "Penapis ketepatan tinggi", "Penapis lebih tepat menggunakan lebih banyak bateri. Apabila dimatikan, penapis seimbang digunakan", "Ruang aras", "Kurangkan aras output untuk memberi ruang kepada puncak yang terhasil daripada interpolasi", "Pensampelan naik mengekalkan pic, tempoh dan saluran audio. Ia tidak memulihkan butiran yang hilang akibat pemampatan; faktor tertinggi yang disokong digunakan sehingga 384 kHz, jika tidak kadar asal dikekalkan; Android mungkin menukar output sekali lagi dan fungsi ini menggunakan pemprosesan perisian dan bukannya main balik langsung atau terlaras perkakasan")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Pensampelan naik audio", "Hidupkan pensampelan naik", "Penukaran kadar sampel bertapis semasa main balik", "Faktor pensampelan naik", "Penapis ketepatan tinggi", "Penapis lebih tepat menggunakan lebih banyak bateri. Apabila dimatikan, penapis seimbang digunakan", "Ruang aras", "Kurangkan aras output untuk memberi ruang kepada puncak yang terhasil daripada interpolasi", "Pensampelan naik mengekalkan pic, tempoh dan saluran audio. Ia tidak memulihkan butiran yang hilang akibat pemampatan; faktor tertinggi yang disokong digunakan sehingga 384 kHz, jika tidak kadar asal dikekalkan; Android mungkin menukar output sekali lagi dan fungsi ini menggunakan pemprosesan perisian dan bukannya main balik langsung atau terlaras perkakasan")
     const val upscaler_upscalerSetToDefault_1 = "Kembalikan kepada lalai"
     val widgetCopy_widgetCopy_1 get() = listOf("Lagu sebelumnya", "Lagu seterusnya")
 }

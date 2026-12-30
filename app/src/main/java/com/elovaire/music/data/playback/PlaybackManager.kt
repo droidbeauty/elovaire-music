@@ -2810,7 +2810,7 @@ internal class PlaybackManager internal constructor(
 
     private fun resolveAudioRouteSnapshot(): AudioOutputRouteSnapshot {
         val manager = audioManager
-            ?: return AudioOutputRouteSnapshot(0L, emptyList(), null, emptyList())
+            ?: return AudioOutputRouteSnapshot(0L, emptyList())
         val routedDevices = if (AndroidCapabilities.supportsDirectPlaybackQuery(Build.VERSION.SDK_INT)) {
             manager.safeActiveRoutedOutputDevicesForAttributes(platformPlaybackAudioAttributes)
         } else {
@@ -2834,10 +2834,7 @@ internal class PlaybackManager internal constructor(
             audioRouteIdentity = identity
             audioRouteGeneration = if (audioRouteGeneration == Long.MAX_VALUE) 1L else audioRouteGeneration + 1L
         }
-        val usbOutput = routedDevices.firstOrNull { device ->
-            runCatching { device.isSink && device.type in USB_AUDIO_OUTPUT_DEVICE_TYPES }.getOrDefault(false)
-        }?.toUsbAudioDeviceDescriptor()
-        return AudioOutputRouteSnapshot(audioRouteGeneration, routedDevices.toList(), usbOutput, identity)
+        return AudioOutputRouteSnapshot(audioRouteGeneration, routedDevices.toList())
     }
 
     private fun resolveCurrentQueueIndex(existingState: PlaybackUiState): Int {
@@ -3002,20 +2999,6 @@ internal data class PreferredAudioDeviceKey(
     val type: Int,
 )
 
-private fun AudioDeviceInfo.toUsbAudioDeviceDescriptor(): UsbAudioDeviceDescriptor {
-    return UsbAudioDeviceDescriptor(
-        id = runCatching { id }.getOrDefault(-1),
-        type = runCatching { type }.getOrDefault(-1),
-        isSink = runCatching { isSink }.getOrDefault(false),
-        productName = runCatching { productName?.toString() }.getOrNull(),
-        address = runCatching { address.takeIf { it.isNotBlank() } }.getOrNull(),
-        sampleRates = runCatching { sampleRates.copyOf() }.getOrDefault(intArrayOf()),
-        encodings = runCatching { encodings.copyOf() }.getOrDefault(intArrayOf()),
-        channelCounts = runCatching { channelCounts.copyOf() }.getOrDefault(intArrayOf()),
-        channelMasks = runCatching { channelMasks.copyOf() }.getOrDefault(intArrayOf()),
-    )
-}
-
 internal fun Int.toPlaybackRepeatMode(): PlaybackRepeatMode {
     return when (this) {
         Player.REPEAT_MODE_ONE -> PlaybackRepeatMode.One
@@ -3031,9 +3014,3 @@ internal fun PlaybackRepeatMode.toPlayerRepeatMode(): Int {
         PlaybackRepeatMode.All -> Player.REPEAT_MODE_ALL
     }
 }
-
-private val USB_AUDIO_OUTPUT_DEVICE_TYPES = setOf(
-    AudioDeviceInfo.TYPE_USB_DEVICE,
-    AudioDeviceInfo.TYPE_USB_HEADSET,
-    AudioDeviceInfo.TYPE_USB_ACCESSORY,
-)

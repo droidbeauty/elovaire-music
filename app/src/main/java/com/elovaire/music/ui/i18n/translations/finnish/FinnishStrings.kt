@@ -47,17 +47,17 @@ internal object FinnishTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Edellinen", "Seuraava", "Kelaa taaksepäin", "Kelaa eteenpäin")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Pienennä", "Nollaa ajastin", "Ääni mykistetty", "Suurin äänenvoimakkuus")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Vahvista lisätyt kappaleet", "Muuta kappaleen järjestystä")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Sulje kielivalinta", "Pienempi teksti", "Suurempi teksti")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Sulje kielivalinta")
     const val accessibility_showAllSongResultsLabel_1 = "Näytä kaikki löydetyt kappaleet"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Sekoita soittolista", "Sekoita esittäjän kappaleet")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Lisää kappale suosikkeihin"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Poista kappale suosikeista"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Luettelo", "Tiivis luettelo", "Ruudukko", "Tiheä ruudukko")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Muokkaa tunnisteita", "Albumia ei löytynyt", "Albumin tunnisteet", "Albumin nimi", "Albumin esittäjä", "Julkaisuvuosi", "Tyylilaji", "Valitse uusi kansikuva napauttamalla", "Kappaleet", "Kappale", "Kappaleen nimi", "Kappaleen esittäjä", "Kappaleen numero", "Levyn numero")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Esittäjän tiedot", "Diskografia", "Ladataan diskografiaa…", "Diskografia ei ole saatavilla", "Julkaisupäivä")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Esittäjän tiedot", "Diskografia", "Ladataan diskografiaa…", "Diskografia ei ole saatavilla")
     const val artistInfo_closeArtistInfoLabel_1 = "Sulje esittäjän tiedot"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Muokkaa äänikirjaa", "Äänikirjaa ei löytynyt", "Kirjan tiedot", "Kirjan nimi", "Kirjailija", "Kuvaus", "Julkaisuvuosi", "Tyylilaji", "Vaihda kansikuvaa napauttamalla", "Osat", "Osan nimi", "Osan esittäjä", "Osan numero", "Levyn numero", "Tallenna")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Äänikirjat", "Jatka kuuntelua", "Kaikki äänikirjat", "Kirjailija", "Jatka", "Toista", "Toista uudelleen", "Aloita alusta", "Luvut", "Valmis", "Ei aloitettu", "Kuunnellaan", "Nopeus", "Osat", "Kelaa 15 sekuntia taaksepäin", "Kelaa 15 sekuntia eteenpäin", "Muokkaa äänikirjan tunnisteita")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Äänikirjat", "Jatka kuuntelua", "Kaikki äänikirjat", "Kirjailija", "Jatka", "Toista", "Toista uudelleen", "Aloita alusta", "Luvut", "Valmis", "Ei aloitettu", "Kuunnellaan", "Muokkaa äänikirjan tunnisteita")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Tietoa kirjasta", "Ladataan kuvausta…", "Kuvausta ei ole saatavilla", "LISÄÄ", "Sulje kuvaus")
     const val audiobook_audiobookFinishedLabel_1 = "Valmis"
     const val audiobook_audiobookPartsCount_variant_1 = "osa"
@@ -69,7 +69,6 @@ internal object FinnishTranslations {
     const val equalizer_preampLabel_1 = "Esivahvistus"
     const val externalAudio_externalAudioLabel_1 = "Ulkoinen äänitiedosto"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Pidä osiota painettuna ja järjestä se vetämällä", "Viimeksi soitettu", "Kiinteä sijainti", "Siirrä ylös", "Siirrä alas", "Järjestä")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Mukauta aloitusnäytön ulkoasua"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Etusivun asettelu"
     const val home_albumOfDayTitle_1 = "Päivän albumi"
     const val home_availableReleasesLabel_variant_1 = "julkaisu saatavilla"
@@ -77,7 +76,7 @@ internal object FinnishTranslations {
     const val home_firstLaunchPermissionButton_1 = "Salli käyttöoikeus"
     const val home_firstLaunchPermissionMessage_1 = "Sovellus etsii oletusarvoisesti musiikkia laitteen Music-kansiosta"
     const val home_firstLaunchPermissionTitle_1 = "Tervetuloa Elovaireen"
-    val home_homeCopy_1 get() = HomeUiCopy("Indeksoidaan kirjastoa", "Kappaleet ja albumit näkyvät, kun indeksointi on valmis", "Musiikkia ei löytynyt", "Kappaleet ja albumit näkyvät tässä, kun lisäät musiikkia laitteen oletusarvoiseen Music-kansioon", "Ei vielä uusia lisäyksiä", "Lisää albumeita laitteen Music-kansioon, niin uusimmat näkyvät tässä automaattisesti", "Äskettäin soitetut", "Soita kappale, niin se näkyy kuunteluhistoriassa", "Suosikkialbumit", "Musiikkia, johon palaat usein", "Yhtään albumia ei ole vielä avattu", "Avaa albumi, niin sen kansikuva näkyy tässä")
+    val home_homeCopy_1 get() = HomeUiCopy("Indeksoidaan kirjastoa", "Kappaleet ja albumit näkyvät, kun indeksointi on valmis", "Musiikkia ei löytynyt", "Kappaleet ja albumit näkyvät tässä, kun lisäät musiikkia laitteen oletusarvoiseen Music-kansioon", "Äskettäin soitetut", "Soita kappale, niin se näkyy kuunteluhistoriassa", "Suosikkialbumit", "Yhtään albumia ei ole vielä avattu", "Avaa albumi, niin sen kansikuva näkyy tässä")
     const val home_localizedCountLabel_plural_1 = "kappale"
     const val home_localizedCountLabel_plural_10 = "tyylilajia"
     const val home_localizedCountLabel_plural_2 = "kappaletta"
@@ -90,11 +89,11 @@ internal object FinnishTranslations {
     const val home_localizedCountLabel_plural_9 = "tyylilaji"
     val home_localizedPlaylistCountLabel_1 get() = Triple("soittolista", "soittolistaa", "soittolistaa")
     val home_repeatModeLabel_1 get() = Triple("Järjestys", "Toista yksi", "Toista kaikki")
-    val home_rootUiCopy_1 get() = RootUiCopy("Tallennustilan käyttöoikeus tarvitaan", "Sovellus etsii musiikkia Music-kansiosta", "Salli käyttöoikeus", "Elovaire", "Kaikki albumit", "Aakkosjärjestyksessä albumin esittäjän ja sitten albumin nimen mukaan", "Nimeä soittolista uudelleen", "Tallenna", "Uusi soittolista", "Soittolistan kansikuvan paikkamerkki", "Luo soittolista", "Luo soittolista napauttamalla", "Soittolistan nimi", "Tyhjennä nimi", "Soittolistalla ei ole vielä kappaleita", "Hae kirjastosta", "Lisää kappaleita", "Ladataan sanoituksia…", "Sanoituksia ei ole saatavilla", "Piilota sanoitukset", "OK", "Albumia ei löytynyt", "Soittolistaa ei löytynyt", "Eniten soitetut kappaleet", "julkaisua saatavilla", "Toista albumi", "Sekoita albumi", "Muokkaa tunnisteita", "Tallenna muutokset", "Muokkaa soittolistaa")
+    val home_rootUiCopy_1 get() = RootUiCopy("Tallennustilan käyttöoikeus tarvitaan", "Sovellus etsii musiikkia Music-kansiosta", "Salli käyttöoikeus", "Elovaire", "Kaikki albumit", "Aakkosjärjestyksessä albumin esittäjän ja sitten albumin nimen mukaan", "Nimeä soittolista uudelleen", "Tallenna", "Uusi soittolista", "Soittolistan kansikuvan paikkamerkki", "Luo soittolista", "Soittolistan nimi", "Tyhjennä nimi", "Soittolistalla ei ole vielä kappaleita", "Hae kirjastosta", "Lisää kappaleita", "Ladataan sanoituksia…", "Sanoituksia ei ole saatavilla", "Piilota sanoitukset", "OK", "Albumia ei löytynyt", "Soittolistaa ei löytynyt", "Eniten soitetut kappaleet", "julkaisua saatavilla", "Toista albumi", "Sekoita albumi", "Muokkaa tunnisteita", "Tallenna muutokset", "Muokkaa soittolistaa")
     const val library_albumName_1 = "albumi"
     const val library_artistName_1 = "esittäjä"
     const val library_autoUpdatingLabel_1 = "Päivittyy automaattisesti"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Koti", "Kirjasto", "Soittolistat", "Haku", "Kappaleet", "Albumit", "Esittäjät", "Tyylilajit", "Vaalea", "Tumma", "Järjestelmä", "löytyi", "Musiikkisi tyylikkäänä elämyksenä")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Koti", "Kirjasto", "Soittolistat", "Haku", "Kappaleet", "Albumit", "Esittäjät", "Tyylilajit", "Vaalea", "Tumma", "Järjestelmä")
     const val library_dateAddedName_1 = "lisäyspäivä"
     const val library_durationName_1 = "kesto"
     const val library_genreName_1 = "tyylilaji"
@@ -140,7 +139,7 @@ internal object FinnishTranslations {
     const val playback_playingFromPrefix_1 = "Toistetaan lähteestä"
     const val playback_privacyPolicySettingsSubtitle_1 = "Miten Elovaire käsittelee tiedostoja, käyttöoikeuksia, verkkopyyntöjä ja sovellustietoja"
     const val playback_queueTitle_1 = "Toistojono"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Uniajastin", "Pois", "Kappaleen lopussa", "Vahvista", "Sulje uniajastin")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Uniajastin", "Kappaleen lopussa", "Vahvista", "Sulje uniajastin")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Käyttäjätietotoimintojen jono on täynnä"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Tietokantatoiminto epäonnistui"
     const val playlistFeedback_playlistMutationNoResult_1 = "Muutos ei tuottanut tulosta"
@@ -170,30 +169,29 @@ internal object FinnishTranslations {
             privacyPolicySection("GitHub-päivitykset", "Vain GitHubia käyttävä päivitystoiminto tarkistaa julkiset julkaisut ja lataa APK:n sekä tarkistussumman, kun tarkistat päivitykset tai automaattisen etualan tarkistuksen aika koittaa. GitHub saa tavanomaiset pyyntötiedot kuten IP-osoitteen; Elovaire tarkistaa tarkistussumman, paketin nimen, version ja allekirjoitusvarmenteen ennen asennuspyyntöä Androidille"),
             privacyPolicySection("Jakaminen, säilytys ja poistaminen", "Elovaire ei myy tai jaa paikallisia musiikkitietojasi. Tiedot säilyvät, kunnes tyhjennät sovellustiedot, poistat ne sovelluksen toiminnolla tai poistat sovelluksen; väliaikaiset päivitystiedostot siivotaan tarpeettomina ja lähdekoodi sekä julkaistut APK:t ovat osoitteessa github.com/droidbeauty/elovaire-music"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Verkkolähteet", "Saatavilla", "Testataan…", "Kirjaudu sisään", "Salli paikallisverkko", "Lisää lähde", "Sulje lähteen valinta", "Valitse kansio tältä laitteelta", "NAS tai WebDAV", "Yhdistä verkon musiikkilähteeseen", "Poistetaanko verkkolähde?", "Tämä poistaa lähteen vain kirjastosta. Verkon tiedostoja ei poisteta", "Poista", "Verkkolähde", "Tallenna verkkolähde", "Nimi", "Palvelin", "HTTPS-palvelin", "Jako / polku", "Polku", "Käyttäjänimi", "Toimialue / työryhmä (valinnainen)", "Salasana", "Yhteys on käytettävissä", "Salli paikallisverkon käyttö Androidin asetuksissa", "Todennus vaaditaan", "Palvelimeen ei saada yhteyttä", "Tarkista palvelin ja polku", "Verkkolähde ei ole käytettävissä", "Testataan yhteyttä…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Verkkolähteet", "Saatavilla", "Testataan…", "Kirjaudu sisään", "Salli paikallisverkko", "Lisää lähde", "Sulje lähteen valinta", "Valitse kansio tältä laitteelta", "Yhdistä verkon musiikkilähteeseen", "Poistetaanko verkkolähde?", "Tämä poistaa lähteen vain kirjastosta. Verkon tiedostoja ei poisteta", "Poista", "Verkkolähde", "Nimi", "Palvelin", "HTTPS-palvelin", "Jako / polku", "Polku", "Käyttäjänimi", "Toimialue / työryhmä (valinnainen)", "Salasana", "Yhteys on käytettävissä", "Salli paikallisverkon käyttö Androidin asetuksissa", "Todennus vaaditaan", "Palvelimeen ei saada yhteyttä", "Tarkista palvelin ja polku", "Verkkolähde ei ole käytettävissä", "Testataan yhteyttä…")
     const val privacy_privacyPolicyCopy_1 = "Tietosuojakäytäntö"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Toistopalkin tyyli", "Mukauta toistopalkkia", "Kelluva", "Tiivis")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Toistopalkin tyyli", "Kelluva", "Tiivis")
     const val search_nowPlayingStyleDescription_variant_1 = "Koko näytön levyinen soitin navigointipalkin yläpuolella"
     const val search_nowPlayingStyleDescription_variant_2 = "Kelluva soitin navigointipalkin yläpuolella"
     const val search_recentAdditionsEmptyMessage_1 = "Lisää musiikkia laitteellesi nähdäksesi sen täällä"
-    val search_searchCopy_1 get() = SearchUiCopy("Esittäjät, albumit ja muut", "Tyhjennä haku", "Ei vielä hakuja", "Lisää tuloksia näkyy tässä, kun haet kappaleita ja albumeita", "Suositellut albumit", "Voisit kuunnella nämä uudelleen", "Viimeisimmät haut", "Tyhjennä historia", "Ei tuloksia", "Nykyisestä offline-kirjastosta ei vielä löydy tuloksia haulle", "", "vastaavaa esittäjää", "vastaavaa albumia", "vastaavaa kappaletta")
+    val search_searchCopy_1 get() = SearchUiCopy("Esittäjät, albumit ja muut", "Tyhjennä haku", "Ei vielä hakuja", "Lisää tuloksia näkyy tässä, kun haet kappaleita ja albumeita", "Suositellut albumit", "Viimeisimmät haut", "Tyhjennä historia", "Ei tuloksia", "Nykyisestä offline-kirjastosta ei vielä löydy tuloksia haulle", "", "vastaavaa esittäjää", "vastaavaa albumia", "vastaavaa kappaletta")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Toistonopeus", "Säädä äänikirjan kerrontanopeutta", "Kelaa taaksepäin jatkettaessa", "Palaa valitun ajan verran taaksepäin kirjaa jatkettaessa")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Toisto"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Äänikirja-asetukset", "Mukauta äänikirjojen toistoa", "Taaksepäin siirtyminen", "Eteenpäin siirtyminen", "s", "Jatka äänikirjan toistoa", "Jatka viimeksi tallennetusta kohdasta")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Äänikirja-asetukset", "Taaksepäin siirtyminen", "Eteenpäin siirtyminen", "s", "Jatka äänikirjan toistoa", "Jatka viimeksi tallennetusta kohdasta")
     const val settingsFeature_smartPlaylistDescription_1 = "Äskettäin kirjastoon lisätyt kappaleet"
     const val settingsFeature_smartPlaylistDescription_2 = "Useimmin kuuntelemasi kappaleet"
     const val settingsFeature_smartPlaylistDescription_3 = "Suosikeiksi merkitsemäsi kappaleet"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Älykkäät soittolistat", "Mukauta älykkäiden soittolistojen toimintaa", "Saatavilla olevat miksaukset", "Soittolistan pituus", "Valitse kuinka monta kappaletta kukin miksaus voi näyttää")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s ristiinhäivytys · Hiljaisuuden raja $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇫🇮"
     const val settingsScreen_updateActionLabel_1 = "Tarkista"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Häivytyksen pituus", "Määrittää kuinka kauan kappaleet soivat päällekkäin", "Hiljaisuuden raja", "Kappaleen alussa ja lopussa tätä tasoa hiljaisempi ääni tulkitaan hiljaisuudeksi")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skannataan", "Valmis")
     val settings_playlistManagementCopy_1 get() = listOf("Tuo", "Vie kaikki", "Sinulla ei ole soittolistoja", "Luo vähintään yksi soittolista, jotta voit viedä sen", "Vie")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Asetukset", "Ulkoasu", "Teema", "Tekstin koko", "Kieli", "Ääni", "Basson korostus", "Tilavaikutelma", "Taajuuskorjain", "Muut asetukset", "Skannaa kirjasto", "Päivitä indeksi uuden median löytämiseksi", "Skannaa", "Muutosloki")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Asetukset", "Ulkoasu", "Teema", "Kieli", "Ääni", "Tilavaikutelma", "Taajuuskorjain", "Muut asetukset", "Skannaa kirjasto", "Päivitä indeksi uuden median löytämiseksi", "Skannaa", "Muutosloki")
     const val settings_volumeNormalizationSubtitle_1 = "Tasaa kappaleiden äänenvoimakkuutta tiedoston metatietojen salliessa"
     const val settings_volumeNormalizationTitle_1 = "Äänenvoimakkuuden tasaus"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Ristiinhäivytys", "Säädä kappaleiden välistä siirtymää", "Hallitse soittolistoja", "Tuo ja vie soittolistoja", "Sanoitukset verkosta", "Hae sanoitukset LRCLIB-palvelusta", "Tarkista päivitykset", "Tarkista onko uusi versio saatavilla")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Ristiinhäivytys", "Hallitse soittolistoja", "Tuo ja vie soittolistoja", "Sanoitukset verkosta", "Hae sanoitukset LRCLIB-palvelusta", "Tarkista päivitykset", "Tarkista onko uusi versio saatavilla")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Sekoita älykäs soittolista", "Poista älykäs soittolista")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Poistetaanko älykäs soittolista?", "Tämä poistaa vain tallennetut säännöt")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Muokkaa sääntöjä"
@@ -269,7 +267,7 @@ internal object FinnishTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Tunnisteita ei voi tallentaa"
     const val tagFeedback_unsupportedArtworkError_1 = "Kansikuvaa ei voi upottaa turvallisesti tähän äänimuotoon"
     const val tagFeedback_unsupportedTagUriError_1 = "Tiedoston osoitetta ei tueta"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Äänen ylinäytteistys", "Ota ylinäytteistys käyttöön", "Suodatettu näytteenottotaajuuden muunnos toiston aikana", "Pois", "Ylinäytteistyskerroin", "Tarkan suodatuksen tila", "Tarkempi suodatin kuluttaa enemmän akkua. Kun asetus on pois päältä, käytetään tasapainoista suodatusta", "Päävara", "Laske lähtötasoa, jotta interpoloinnin tuottamille huipuille jää tilaa", "Ylinäytteistys säilyttää sävelkorkeuden, keston ja äänikanavat. Se ei palauta pakkauksessa kadonneita yksityiskohtia; käytössä on suurin tuettu kerroin enintään 384 kHz:iin tai alkuperäinen taajuus, jos muunnos ei ole mahdollinen; Android voi muuntaa lähtöä uudelleen ja toiminto käyttää ohjelmistokäsittelyä suoran tai laitteistolle siirretyn toiston sijaan")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Äänen ylinäytteistys", "Ota ylinäytteistys käyttöön", "Suodatettu näytteenottotaajuuden muunnos toiston aikana", "Ylinäytteistyskerroin", "Tarkan suodatuksen tila", "Tarkempi suodatin kuluttaa enemmän akkua. Kun asetus on pois päältä, käytetään tasapainoista suodatusta", "Päävara", "Laske lähtötasoa, jotta interpoloinnin tuottamille huipuille jää tilaa", "Ylinäytteistys säilyttää sävelkorkeuden, keston ja äänikanavat. Se ei palauta pakkauksessa kadonneita yksityiskohtia; käytössä on suurin tuettu kerroin enintään 384 kHz:iin tai alkuperäinen taajuus, jos muunnos ei ole mahdollinen; Android voi muuntaa lähtöä uudelleen ja toiminto käyttää ohjelmistokäsittelyä suoran tai laitteistolle siirretyn toiston sijaan")
     const val upscaler_upscalerSetToDefault_1 = "Palauta oletusasetukset"
     val widgetCopy_widgetCopy_1 get() = listOf("Edellinen kappale", "Seuraava kappale")
 }

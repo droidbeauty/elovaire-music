@@ -110,7 +110,7 @@ class AlbumTagEditorViewModelTest {
             )
             val updates = FakeLibraryTagUpdateWriter()
             val editor = FakeAlbumTagEditor()
-            val viewModel = AlbumTagEditorViewModel(library, updates, editor)
+            val viewModel = AlbumTagEditorViewModel(library, updates, editor, savedStateHandle = SavedStateHandle())
             viewModel.loadAlbum(1L)
             advanceUntilIdle()
             viewModel.onAlbumTitleChange("Edited album")
@@ -146,7 +146,7 @@ class AlbumTagEditorViewModelTest {
             albums = listOf(testAlbum(songs = listOf(first, second))),
         ))
         val editor = FakeAlbumTagEditor()
-        val viewModel = AlbumTagEditorViewModel(library, FakeLibraryTagUpdateWriter(), editor)
+        val viewModel = AlbumTagEditorViewModel(library, FakeLibraryTagUpdateWriter(), editor, savedStateHandle = SavedStateHandle())
         viewModel.loadAlbum(1L)
         advanceUntilIdle()
         viewModel.onAlbumTitleChange("New album")
@@ -179,7 +179,7 @@ class AlbumTagEditorViewModelTest {
             ),
         )
         val editor = FakeAlbumTagEditor()
-        val viewModel = AlbumTagEditorViewModel(library, FakeLibraryTagUpdateWriter(), editor)
+        val viewModel = AlbumTagEditorViewModel(library, FakeLibraryTagUpdateWriter(), editor, savedStateHandle = SavedStateHandle())
         viewModel.loadAlbum(1L)
         advanceUntilIdle()
         viewModel.onAlbumTitleChange("Edited album")
@@ -212,7 +212,7 @@ class AlbumTagEditorViewModelTest {
                 albums = listOf(testAlbum(songs = listOf(song))),
             ),
         )
-        val viewModel = AlbumTagEditorViewModel(library, FakeLibraryTagUpdateWriter(), FakeAlbumTagEditor())
+        val viewModel = AlbumTagEditorViewModel(library, FakeLibraryTagUpdateWriter(), FakeAlbumTagEditor(), savedStateHandle = SavedStateHandle())
         viewModel.loadAlbum(1L)
         advanceUntilIdle()
         viewModel.onAlbumTitleChange("Edited album")

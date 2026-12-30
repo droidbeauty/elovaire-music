@@ -195,7 +195,3 @@ internal fun releasePersistableTreePermission(
         resolver.releasePersistableUriPermission(uri, flags)
     }.isSuccess
 }
-
-internal fun Uri.isContentUri(): Boolean {
-    return scheme == "content"
-}

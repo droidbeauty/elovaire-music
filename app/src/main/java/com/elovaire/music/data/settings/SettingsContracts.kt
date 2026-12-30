@@ -145,7 +145,6 @@ internal interface InitialConfigurationSettings {
 
 internal interface PlaylistStore {
     fun createPlaylist(name: String): Deferred<PlaylistMutationResult>
-    fun createPlaylistWithSongs(name: String, songIds: List<Long>): Deferred<PlaylistMutationResult>
     fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>): Deferred<PlaylistMutationResult>
     fun renamePlaylist(playlistId: Long, name: String): Deferred<PlaylistMutationResult>
     fun updatePlaylistSongIds(playlistId: Long, songIds: List<Long>): Deferred<PlaylistMutationResult>

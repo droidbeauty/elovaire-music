@@ -29,7 +29,7 @@ class MediaMutationRecoveryBatchTest {
     }
 
     @Test
-    fun recoveryBatchReturnsAtMostTheRequestedRecordsAndTheTotalCount() = runBlocking {
+    fun localRecoveryBatchReturnsAtMostTheRequestedRecordsAndTheTotalCount() = runBlocking {
         repeat(3) { index ->
             database.mediaMutationDao().upsertMutation(
                 LibraryMutationEntity(
@@ -48,7 +48,7 @@ class MediaMutationRecoveryBatchTest {
             )
         }
 
-        val batch = database.mediaMutationDao().recoverableMutationBatch(limit = 1)
+        val batch = database.mediaMutationDao().recoverableLocalMutationBatch(limit = 1)
 
         assertEquals(3, batch.totalCount)
         assertEquals(listOf("mutation-0"), batch.mutations.map(LibraryMutationEntity::mutationId))

@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
 import android.util.Base64
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.util.HashMap
@@ -42,9 +43,9 @@ internal class NetworkCredentialStore(context: Context) {
             val ciphertext = cipher.doFinal(plaintext)
             val value = NetworkCredentialEnvelope.encode(cipher.iv, ciphertext)
             check(
-                preferences.edit()
-                    .putString(key, Base64.encodeToString(value, Base64.NO_WRAP))
-                    .commit(),
+                preferences.edit().commitChanges {
+                    putString(key, Base64.encodeToString(value, Base64.NO_WRAP))
+                },
             ) { "Unable to persist network credentials" }
             generationSequence += 1L
             generations[key] = generationSequence
@@ -165,9 +166,9 @@ internal class NetworkCredentialStore(context: Context) {
                 keyMaterial = secretKey(createIfMissing = true),
             )
             check(
-                preferences.edit()
-                    .putString(key, Base64.encodeToString(migrated, Base64.NO_WRAP))
-                    .commit(),
+                preferences.edit().commitChanges {
+                    putString(key, Base64.encodeToString(migrated, Base64.NO_WRAP))
+                },
             ) { "Unable to persist migrated network credentials" }
             return true
         }
@@ -176,7 +177,7 @@ internal class NetworkCredentialStore(context: Context) {
     fun remove(key: String) {
         require(key.isNotBlank() && key.length <= MAX_KEY_LENGTH)
         synchronized(lock) {
-            check(preferences.edit().remove(key).commit()) { "Unable to remove network credentials" }
+            check(preferences.edit().commitChanges { remove(key) }) { "Unable to remove network credentials" }
             generationSequence += 1L
             generations.remove(key)
             _changes.value = generationSequence

@@ -36,9 +36,7 @@ import kotlinx.coroutines.launch
 internal data class RootPermissionState(
     val hasAudioPermission: Boolean,
     val hasLocalNetworkPermission: Boolean,
-    val firstLaunchPermissionExperienceActive: Boolean,
     val configurationStep: InitialConfigurationStep,
-    val onlineServicesChoiceMade: Boolean,
     val playFirstLaunchHomeReveal: Boolean,
     val showFirstLaunchPermissionOverlay: Boolean,
 )
@@ -200,18 +198,14 @@ internal fun rememberRootPermissionController(
     val state = remember(
         hasPermission,
         hasLocalPermission,
-        firstLaunchPermissionExperienceActive,
         configurationStep,
-        onlineServicesChoiceMade,
         playFirstLaunchHomeReveal,
         showFirstLaunchPermissionOverlay,
     ) {
         RootPermissionState(
             hasAudioPermission = hasPermission,
             hasLocalNetworkPermission = hasLocalPermission,
-            firstLaunchPermissionExperienceActive = firstLaunchPermissionExperienceActive,
             configurationStep = configurationStep,
-            onlineServicesChoiceMade = onlineServicesChoiceMade,
             playFirstLaunchHomeReveal = playFirstLaunchHomeReveal,
             showFirstLaunchPermissionOverlay = showFirstLaunchPermissionOverlay,
         )

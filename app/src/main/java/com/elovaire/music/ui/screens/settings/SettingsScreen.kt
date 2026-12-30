@@ -858,9 +858,9 @@ internal fun SettingActionRow(
     title: String,
     subtitle: String,
     actionLabel: String,
+    modifier: Modifier = Modifier,
     @DrawableRes actionIconResId: Int? = null,
     onAction: () -> Unit,
-    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     filled: Boolean = false,
 ) {
@@ -874,7 +874,13 @@ internal fun SettingActionRow(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         SettingLabels(title, subtitle, Modifier.weight(1f).widthIn(min = minLabelWidth).padding(vertical = 10.dp))
-        SettingActionButton(actionLabel, onAction, enabled, actionIconResId, filled = filled)
+        SettingActionButton(
+            actionLabel = actionLabel,
+            onAction = onAction,
+            enabled = enabled,
+            actionIconResId = actionIconResId,
+            filled = filled,
+        )
     }
 }
 
@@ -882,9 +888,9 @@ internal fun SettingActionRow(
 internal fun SettingActionButton(
     actionLabel: String,
     onAction: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     @DrawableRes actionIconResId: Int? = null,
-    modifier: Modifier = Modifier,
     filled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }

@@ -88,40 +88,6 @@ internal object RootRouteRegistry {
     const val CHANGELOG = CHANGELOG_ROUTE
     const val ABOUT = ABOUT_ROUTE
     const val PRIVACY_POLICY = PRIVACY_POLICY_ROUTE
-
-    val registeredPatterns: List<String> = listOf(
-        HOME,
-        ALBUMS,
-        RECENTLY_ADDED,
-        AUDIOBOOKS,
-        AUDIOBOOK,
-        AUDIOBOOK_TAG_EDITOR,
-        PLAYLISTS,
-        SEARCH,
-        PLAYLIST,
-        SMART_PLAYLIST,
-        SMART_PLAYLIST_EDITOR,
-        SMART_PLAYLIST_EDITOR_EXISTING,
-        ALBUM,
-        ALBUM_TAG_EDITOR,
-        LIBRARY_COLLECTION,
-        GENRE,
-        ARTIST,
-        EQUALIZER,
-        CROSSFADE,
-        UPSCALER,
-        AUDIOBOOK_SETTINGS,
-        SETTINGS,
-        MANAGE_PLAYLISTS,
-        LIBRARY_FOLDERS,
-        SERVER_SETTINGS,
-        NOW_PLAYING_BAR_STYLE,
-        HOME_LAYOUT,
-        SMART_PLAYLIST_SETTINGS,
-        CHANGELOG,
-        ABOUT,
-        PRIVACY_POLICY,
-    )
 }
 
 internal object Routes {
@@ -315,29 +281,6 @@ internal enum class DetailRouteTransitionMode {
 }
 
 internal object ElovaireNavigationTransitions {
-    fun depthOf(route: String?): Int {
-        return when (route.normalizedNavigationRoute()) {
-            HOME_ROUTE,
-            ALBUMS_ROUTE,
-            PLAYLISTS_ROUTE,
-            SEARCH_ROUTE,
-            PLAYER_ROUTE,
-            null,
-            -> 0
-
-            RootRouteRegistry.PLAYLIST,
-            RootRouteRegistry.SMART_PLAYLIST,
-            SMART_PLAYLIST_EDITOR_ROUTE,
-            RootRouteRegistry.SMART_PLAYLIST_EDITOR_EXISTING,
-            RootRouteRegistry.ALBUM,
-            RootRouteRegistry.ALBUM_TAG_EDITOR,
-            RootRouteRegistry.AUDIOBOOK_TAG_EDITOR,
-            -> 2
-
-            else -> 1
-        }
-    }
-
     fun usesTileExpand(
         route: String?,
         mode: DetailRouteTransitionMode,
@@ -457,12 +400,10 @@ internal enum class AudiobookSortMode {
     NeverListened,
 }
 
-internal enum class SongSortMode(
-    val label: String,
-) {
-    Title("Song name"),
-    Artist("Artist name"),
-    Album("Album"),
+internal enum class SongSortMode {
+    Title,
+    Artist,
+    Album,
 }
 
 internal enum class SearchSongSortMode {
@@ -492,13 +433,11 @@ internal fun PlaylistPickerTab.label(language: AppLanguage): String = commonUiCo
     }
 }
 
-internal enum class AlbumSortMode(
-    val label: String,
-) {
-    Artist("Artist name"),
-    Album("Album name"),
-    ReleaseYear("Release year"),
-    DateAdded("Date added"),
+internal enum class AlbumSortMode {
+    Artist,
+    Album,
+    ReleaseYear,
+    DateAdded,
 }
 
 internal fun String.toAlbumSortMode(): AlbumSortMode {

@@ -109,11 +109,11 @@ import java.util.Locale
 @Composable
 internal fun AudiobookMiniGallery(
     books: List<Audiobook>,
+    modifier: Modifier = Modifier,
     progressForBook: (String) -> AudiobookProgress? = { null },
     currentSongId: Long? = null,
     onOpenCollection: () -> Unit,
     onBookSelected: (Audiobook) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     if (books.isEmpty()) return
     val copy = audiobookCopy(LocalAppLanguage.current)

@@ -76,10 +76,6 @@ internal fun MacrobenchmarkScope.grantMediaPermission() {
     }
 }
 
-internal fun MacrobenchmarkScope.clickDescription(description: String) {
-    clickIfAvailable(By.desc(description))
-}
-
 internal fun MacrobenchmarkScope.requireClickDescription(description: String) {
     requireClick(By.desc(description), "contentDescription=$description")
 }

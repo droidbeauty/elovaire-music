@@ -24,13 +24,6 @@ internal enum class PlaybackSupport {
     Unsupported,
 }
 
-internal enum class MetadataReadSupport {
-    Strong,
-    Partial,
-    Weak,
-    Unsupported,
-}
-
 internal enum class TagWriteSupport {
     Safe,
     Partial,
@@ -39,81 +32,15 @@ internal enum class TagWriteSupport {
 
 internal enum class CapabilityLevel {
     Strong,
-    Partial,
-    Weak,
     Unsupported,
 }
-
-internal enum class DecoderRequirement {
-    Platform,
-    None,
-}
-
-internal enum class TagFamily {
-    Id3,
-    Mp4Atoms,
-    VorbisComments,
-    OpusTags,
-    Riff,
-    None,
-}
-
-internal enum class SeekSupport {
-    Indexed,
-    ConstantBitrateFallback,
-    ExtractorDependent,
-}
-
-internal data class TagMutationCapabilities(
-    val textFields: CapabilityLevel,
-    val trackDiscNumbers: CapabilityLevel,
-    val artwork: CapabilityLevel,
-    val unsyncedLyrics: CapabilityLevel,
-    val syncedLyrics: CapabilityLevel,
-    val replayGain: CapabilityLevel,
-    val preservesUnknownFields: CapabilityLevel,
-    val canCreateTag: CapabilityLevel,
-    val canModifyExistingTag: CapabilityLevel,
-)
-
-internal data class ContainerCapability(
-    val container: AudioContainerFormat,
-    val extensions: Set<String>,
-    val mimeTypes: Set<String>,
-    val requiresInspection: Boolean,
-)
-
-internal data class PlaybackCapability(
-    val extractorSupport: CapabilityLevel,
-    val decoderRequirement: DecoderRequirement,
-    val platformDependent: Boolean,
-    val supportedCodecMimeTypes: Set<String>,
-)
-
-internal data class MetadataCapability(
-    val read: CapabilityLevel,
-    val textWrite: CapabilityLevel,
-    val artworkWrite: CapabilityLevel,
-    val lyricsWrite: LyricsWriteCapability,
-)
 
 internal data class LyricsWriteCapability(
     val unsynced: CapabilityLevel,
     val synced: CapabilityLevel,
 )
 
-internal data class ResolvedFormatCapability(
-    val container: ContainerCapability,
-    val playback: PlaybackCapability,
-    val metadata: MetadataCapability,
-)
-
-internal sealed interface FormatEligibility {
-    data class Supported(val capability: ResolvedFormatCapability) : FormatEligibility
-    data class PlatformDependent(val reason: String) : FormatEligibility
-    data class Unsupported(val reason: String) : FormatEligibility
-    data class Malformed(val cause: Throwable?) : FormatEligibility
-}
+private val UnsupportedLyrics = LyricsWriteCapability(CapabilityLevel.Unsupported, CapabilityLevel.Unsupported)
 
 internal data class AudioFormatCapability(
     val format: AudioContainerFormat,
@@ -124,39 +51,12 @@ internal data class AudioFormatCapability(
     val allowedCodecMimeTypes: Set<String>,
     val requiresContainerValidation: Boolean,
     val playbackSupport: PlaybackSupport,
-    val metadataReadSupport: MetadataReadSupport,
     val tagWriteSupport: TagWriteSupport,
     val canEmbedArtwork: Boolean,
-    val tagFamily: TagFamily,
-    val mutation: TagMutationCapabilities,
-    val seekSupport: SeekSupport,
+    val lyricsWrite: LyricsWriteCapability = UnsupportedLyrics,
     val losslessCodecMimeTypes: Set<String> = emptySet(),
     val voiceOrSpokenWord: Boolean = false,
     val notes: String,
-)
-
-private val UnsupportedMutation = TagMutationCapabilities(
-    textFields = CapabilityLevel.Unsupported,
-    trackDiscNumbers = CapabilityLevel.Unsupported,
-    artwork = CapabilityLevel.Unsupported,
-    unsyncedLyrics = CapabilityLevel.Unsupported,
-    syncedLyrics = CapabilityLevel.Unsupported,
-    replayGain = CapabilityLevel.Unsupported,
-    preservesUnknownFields = CapabilityLevel.Unsupported,
-    canCreateTag = CapabilityLevel.Unsupported,
-    canModifyExistingTag = CapabilityLevel.Unsupported,
-)
-
-private fun safeMutation(syncedLyrics: Boolean) = TagMutationCapabilities(
-    textFields = CapabilityLevel.Strong,
-    trackDiscNumbers = CapabilityLevel.Strong,
-    artwork = CapabilityLevel.Strong,
-    unsyncedLyrics = CapabilityLevel.Strong,
-    syncedLyrics = if (syncedLyrics) CapabilityLevel.Strong else CapabilityLevel.Unsupported,
-    replayGain = CapabilityLevel.Unsupported,
-    preservesUnknownFields = CapabilityLevel.Partial,
-    canCreateTag = CapabilityLevel.Partial,
-    canModifyExistingTag = CapabilityLevel.Strong,
 )
 
 internal object AudioFormatPolicy {
@@ -170,12 +70,9 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/mpeg"),
             requiresContainerValidation = false,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Strong,
             tagWriteSupport = TagWriteSupport.Safe,
             canEmbedArtwork = true,
-            tagFamily = TagFamily.Id3,
-            mutation = safeMutation(syncedLyrics = true),
-            seekSupport = SeekSupport.ConstantBitrateFallback,
+            lyricsWrite = LyricsWriteCapability(CapabilityLevel.Strong, CapabilityLevel.Strong),
             notes = "ID3 metadata and artwork are supported.",
         ),
         AudioFormatCapability(
@@ -190,12 +87,9 @@ internal object AudioFormatPolicy {
             ),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Strong,
             tagWriteSupport = TagWriteSupport.Safe,
             canEmbedArtwork = true,
-            tagFamily = TagFamily.Mp4Atoms,
-            mutation = safeMutation(syncedLyrics = false),
-            seekSupport = SeekSupport.Indexed,
+            lyricsWrite = LyricsWriteCapability(CapabilityLevel.Strong, CapabilityLevel.Unsupported),
             losslessCodecMimeTypes = setOf("audio/alac"),
             notes = "MP4 files must contain audio and no video track.",
         ),
@@ -208,12 +102,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/aac", "audio/mp4a-latm"),
             requiresContainerValidation = false,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Weak,
             tagWriteSupport = TagWriteSupport.Unsupported,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.None,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.ConstantBitrateFallback,
             notes = "ADTS metadata writes are unsafe.",
         ),
         AudioFormatCapability(
@@ -225,12 +115,9 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/flac", "audio/raw"),
             requiresContainerValidation = false,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Strong,
             tagWriteSupport = TagWriteSupport.Safe,
             canEmbedArtwork = true,
-            tagFamily = TagFamily.VorbisComments,
-            mutation = safeMutation(syncedLyrics = true),
-            seekSupport = SeekSupport.Indexed,
+            lyricsWrite = LyricsWriteCapability(CapabilityLevel.Strong, CapabilityLevel.Strong),
             losslessCodecMimeTypes = setOf("audio/flac"),
             notes = "Vorbis comments and artwork are supported.",
         ),
@@ -243,12 +130,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/raw", "audio/g711-alaw", "audio/g711-mlaw"),
             requiresContainerValidation = false,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Partial,
             tagWriteSupport = TagWriteSupport.Partial,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.Riff,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.Indexed,
             notes = "WAV metadata layouts are inconsistent.",
         ),
         AudioFormatCapability(
@@ -260,12 +143,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/vorbis", "audio/ogg"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Partial,
             tagWriteSupport = TagWriteSupport.Partial,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.VorbisComments,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.Indexed,
             notes = "Codec is detected before playback; writes remain disabled.",
         ),
         AudioFormatCapability(
@@ -277,12 +156,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/opus"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Partial,
             tagWriteSupport = TagWriteSupport.Partial,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.OpusTags,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.Indexed,
             notes = "Codec is detected before playback; writes remain disabled.",
         ),
         AudioFormatCapability(
@@ -294,12 +169,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/flac", "audio/raw"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Partial,
             tagWriteSupport = TagWriteSupport.Partial,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.VorbisComments,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.Indexed,
             losslessCodecMimeTypes = setOf("audio/flac"),
             notes = "Codec is detected before playback; writes remain disabled.",
         ),
@@ -312,12 +183,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/opus"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.Supported,
-            metadataReadSupport = MetadataReadSupport.Partial,
             tagWriteSupport = TagWriteSupport.Partial,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.OpusTags,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.Indexed,
             notes = "The .opus extension is an Ogg Opus mapping and is inspected before playback; writes remain disabled.",
         ),
         AudioFormatCapability(
@@ -329,12 +196,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/3gpp", "audio/amr-wb", "audio/amr"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.PlatformDependent,
-            metadataReadSupport = MetadataReadSupport.Weak,
             tagWriteSupport = TagWriteSupport.Unsupported,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.None,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.ConstantBitrateFallback,
             voiceOrSpokenWord = true,
             notes = "Usually voice content and device-decoder dependent.",
         ),
@@ -347,12 +210,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/3gpp", "audio/amr-wb", "audio/mp4a-latm", "audio/aac"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.PlatformDependent,
-            metadataReadSupport = MetadataReadSupport.Weak,
             tagWriteSupport = TagWriteSupport.Unsupported,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.None,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.ExtractorDependent,
             voiceOrSpokenWord = true,
             notes = "Only audio-only files with a device decoder are eligible.",
         ),
@@ -365,12 +224,8 @@ internal object AudioFormatPolicy {
             allowedCodecMimeTypes = setOf("audio/opus", "audio/vorbis", "audio/flac", "audio/mpeg", "audio/mp4a-latm"),
             requiresContainerValidation = true,
             playbackSupport = PlaybackSupport.PlatformDependent,
-            metadataReadSupport = MetadataReadSupport.Weak,
             tagWriteSupport = TagWriteSupport.Unsupported,
             canEmbedArtwork = false,
-            tagFamily = TagFamily.None,
-            mutation = UnsupportedMutation,
-            seekSupport = SeekSupport.ExtractorDependent,
             notes = "Codec playback depends on the device decoder.",
         ),
     )
@@ -401,10 +256,6 @@ internal object AudioFormatPolicy {
 
     val scannerExtensions: Set<String> = capabilities
         .filter { it.playbackSupport != PlaybackSupport.Unsupported }
-        .flatMapTo(linkedSetOf()) { it.extensions }
-
-    val safelyTaggableExtensions: Set<String> = capabilities
-        .filter { it.tagWriteSupport == TagWriteSupport.Safe }
         .flatMapTo(linkedSetOf()) { it.extensions }
 
     val validationRequiredExtensions: Set<String> = capabilities
@@ -511,57 +362,6 @@ internal object AudioFormatPolicy {
         return capabilityFor(detected.container)?.playbackSupport ?: PlaybackSupport.Unsupported
     }
 
-    fun resolvedCapability(format: AudioContainerFormat): ResolvedFormatCapability? {
-        val capability = capabilityFor(format) ?: return null
-        return ResolvedFormatCapability(
-            container = ContainerCapability(
-                container = capability.format,
-                extensions = capability.extensions,
-                mimeTypes = capability.mimeTypes,
-                requiresInspection = capability.requiresContainerValidation,
-            ),
-            playback = PlaybackCapability(
-                extractorSupport = when (capability.playbackSupport) {
-                    PlaybackSupport.Supported -> CapabilityLevel.Strong
-                    PlaybackSupport.PlatformDependent -> CapabilityLevel.Partial
-                    PlaybackSupport.Unsupported -> CapabilityLevel.Unsupported
-                },
-                decoderRequirement = DecoderRequirement.Platform,
-                platformDependent = capability.playbackSupport == PlaybackSupport.PlatformDependent,
-                supportedCodecMimeTypes = capability.allowedCodecMimeTypes,
-            ),
-            metadata = MetadataCapability(
-                read = capability.metadataReadSupport.toCapabilityLevel(),
-                textWrite = capability.mutation.textFields,
-                artworkWrite = capability.mutation.artwork,
-                lyricsWrite = LyricsWriteCapability(
-                    unsynced = capability.mutation.unsyncedLyrics,
-                    synced = capability.mutation.syncedLyrics,
-                ),
-            ),
-        )
-    }
-
-    fun eligibility(detected: DetectedAudioFormat): FormatEligibility {
-        if (!detected.detectionSucceeded) return FormatEligibility.Malformed(null)
-        if (!detected.hasAudioTrack || detected.hasVideoTrack) {
-            return FormatEligibility.Unsupported("The file is not audio-only.")
-        }
-        if (detected.isProtected) return FormatEligibility.Unsupported("Protected audio is unsupported.")
-        val capability = resolvedCapability(detected.container)
-            ?: return FormatEligibility.Unsupported("The audio container is unsupported.")
-        if (!isCodecAllowed(detected.container, detected.codecMimeType)) {
-            return FormatEligibility.Unsupported("The audio codec is unsupported in this container.")
-        }
-        if (detected.decoderAvailable == false) {
-            return FormatEligibility.Unsupported("No decoder is available on this device.")
-        }
-        if (capability.playback.platformDependent || detected.decoderAvailable == null) {
-            return FormatEligibility.PlatformDependent("Playback depends on this device's decoder.")
-        }
-        return FormatEligibility.Supported(capability)
-    }
-
     fun tagWriteSupport(
         detected: DetectedAudioFormat?,
         fileName: String,
@@ -595,17 +395,6 @@ internal object AudioFormatPolicy {
         }
     }
 
-    fun embeddedLyricsWriteSupport(
-        detected: DetectedAudioFormat?,
-        fileName: String,
-    ): TagWriteSupport {
-        return if (lyricsWriteCapability(detected, fileName).unsynced == CapabilityLevel.Strong) {
-            TagWriteSupport.Safe
-        } else {
-            TagWriteSupport.Unsupported
-        }
-    }
-
     fun lyricsWriteCapability(
         detected: DetectedAudioFormat?,
         fileName: String,
@@ -614,11 +403,11 @@ internal object AudioFormatPolicy {
             extension = fileName.substringAfterLast('.', ""),
             mediaStoreMimeType = null,
             codecMimeType = null,
-        )) ?: return LyricsWriteCapability(CapabilityLevel.Unsupported, CapabilityLevel.Unsupported)
+        )) ?: return UnsupportedLyrics
         if (tagWriteSupport(detected, fileName) != TagWriteSupport.Safe) {
-            return LyricsWriteCapability(CapabilityLevel.Unsupported, CapabilityLevel.Unsupported)
+            return UnsupportedLyrics
         }
-        return LyricsWriteCapability(capability.mutation.unsyncedLyrics, capability.mutation.syncedLyrics)
+        return capability.lyricsWrite
     }
 
     fun canEmbedArtwork(
@@ -635,12 +424,7 @@ internal object AudioFormatPolicy {
         }
         val codec = codecMimeType.orEmpty().lowercase(Locale.ROOT)
         if (codec.isBlank()) return false
-        return codec in capabilityFor(container).orEmptyAllowedCodecs()
-    }
-
-    fun canFingerprint(fileName: String): Boolean {
-        val capability = capabilityForFileName(fileName) ?: return false
-        return capability.playbackSupport != PlaybackSupport.Unsupported
+        return codec in capabilityFor(container)?.allowedCodecMimeTypes.orEmpty()
     }
 
     fun playbackMimeType(fileName: String): String? {
@@ -653,42 +437,6 @@ internal object AudioFormatPolicy {
         return codec == "audio/raw" || codec in capabilityFor(container)?.losslessCodecMimeTypes.orEmpty()
     }
 
-    fun registryViolations(): List<String> {
-        val violations = mutableListOf<String>()
-        capabilities.groupBy(AudioFormatCapability::format)
-            .filterValues { it.size > 1 }
-            .keys
-            .forEach { violations += "Duplicate format descriptor: $it" }
-        capabilities.forEach { capability ->
-            if (capability.extensions.isEmpty()) violations += "${capability.format} has no extension"
-            if (capability.playbackSupport != PlaybackSupport.Unsupported && capability.allowedCodecMimeTypes.isEmpty()) {
-                violations += "${capability.format} has no codec policy"
-            }
-            if (capability.tagWriteSupport == TagWriteSupport.Safe &&
-                capability.mutation.textFields != CapabilityLevel.Strong
-            ) {
-                violations += "${capability.format} claims safe writes without strong text mutation"
-            }
-        }
-        capabilities.flatMap { capability -> capability.extensions.map { it to capability } }
-            .groupBy({ it.first }, { it.second })
-            .filterValues { entries -> entries.size > 1 }
-            .forEach { (extension, entries) ->
-                if (entries.any { !it.requiresContainerValidation }) {
-                    violations += "Ambiguous extension without inspection: $extension"
-                }
-            }
-        capabilities.flatMap { capability -> capability.mimeTypes.map { it to capability } }
-            .groupBy({ it.first }, { it.second })
-            .filterValues { entries -> entries.size > 1 }
-            .forEach { (mimeType, entries) ->
-                if (entries.none(AudioFormatCapability::requiresContainerValidation)) {
-                    violations += "Ambiguous MIME type without inspection: $mimeType"
-                }
-            }
-        return violations
-    }
-
     private fun isOggExtension(extension: String): Boolean {
         return extension == "ogg" || extension == "oga"
     }
@@ -696,22 +444,5 @@ internal object AudioFormatPolicy {
     fun capabilityForMimeType(mimeType: String?): AudioFormatCapability? {
         val normalized = mimeType.orEmpty().lowercase(Locale.ROOT)
         return capabilityByMimeType[normalized]
-    }
-
-    private fun AudioFormatCapability?.orEmptyAllowedCodecs(): Set<String> {
-        return this?.allowedCodecMimeTypes.orEmpty()
-    }
-
-    private fun MetadataReadSupport.toCapabilityLevel(): CapabilityLevel = when (this) {
-        MetadataReadSupport.Strong -> CapabilityLevel.Strong
-        MetadataReadSupport.Partial -> CapabilityLevel.Partial
-        MetadataReadSupport.Weak -> CapabilityLevel.Weak
-        MetadataReadSupport.Unsupported -> CapabilityLevel.Unsupported
-    }
-
-    private fun TagWriteSupport.toCapabilityLevel(): CapabilityLevel = when (this) {
-        TagWriteSupport.Safe -> CapabilityLevel.Strong
-        TagWriteSupport.Partial -> CapabilityLevel.Partial
-        TagWriteSupport.Unsupported -> CapabilityLevel.Unsupported
     }
 }

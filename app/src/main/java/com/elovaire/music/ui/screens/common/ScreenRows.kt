@@ -60,9 +60,9 @@ internal fun DetailListTopBar(
     title: String,
     subtitle: String?,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
     actions: List<TopBarActionSpec> = emptyList(),
     sharedTopBarPriority: Int = 0,
-    modifier: Modifier = Modifier,
     showBack: Boolean = true,
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f

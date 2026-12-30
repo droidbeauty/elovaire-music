@@ -45,17 +45,17 @@ internal object KoreanTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("이전", "다음", "되감기", "빨리 감기")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("최소화", "타이머 초기화", "음소거", "최대 음량")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("추가한 노래 확인", "노래 순서 변경")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("언어 선택 닫기", "작은 글씨", "큰 글씨")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("언어 선택 닫기")
     const val accessibility_showAllSongResultsLabel_1 = "모든 곡 검색 결과 표시"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("플레이리스트 무작위 재생", "아티스트 곡 무작위 재생")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "노래를 즐겨찾기에 추가"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "노래를 즐겨찾기에서 제거"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("목록", "간단한 목록", "격자", "촘촘한 격자")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("태그 편집", "앨범을 찾을 수 없습니다", "앨범 태그", "앨범 제목", "앨범 아티스트", "발매 연도", "장르", "탭하여 새 앨범 아트를 선택하세요", "곡", "트랙", "곡 제목", "곡 아티스트", "트랙 번호", "디스크 번호")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("아티스트 정보", "디스코그래피", "디스코그래피를 불러오는 중…", "디스코그래피를 사용할 수 없습니다", "발매일")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("아티스트 정보", "디스코그래피", "디스코그래피를 불러오는 중…", "디스코그래피를 사용할 수 없습니다")
     const val artistInfo_closeArtistInfoLabel_1 = "아티스트 정보 닫기"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("오디오북 태그 편집", "오디오북을 찾을 수 없습니다", "도서 정보", "도서 제목", "저자", "설명", "발매 연도", "장르", "커버를 탭하여 변경", "부분", "부분 제목", "부분 저자", "부분 번호", "디스크 번호", "저장")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("오디오북", "이어 듣기", "모든 오디오북", "저자", "계속", "재생", "다시 재생", "처음부터 재생", "챕터", "완료", "시작하지 않음", "듣는 중", "속도", "부분", "15초 뒤로", "15초 앞으로", "오디오북 태그 편집")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("오디오북", "이어 듣기", "모든 오디오북", "저자", "계속", "재생", "다시 재생", "처음부터 재생", "챕터", "완료", "시작하지 않음", "듣는 중", "오디오북 태그 편집")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("이 책 정보", "설명 로드 중…", "설명이 없습니다", "더 보기", "설명 닫기")
     const val audiobook_audiobookFinishedLabel_1 = "완료됨"
     fun audiobook_audiobookPartsCount_dynamic_1(count: Int) = "부분 ${count}개"
@@ -66,7 +66,6 @@ internal object KoreanTranslations {
     const val equalizer_preampLabel_1 = "프리앰프"
     const val externalAudio_externalAudioLabel_1 = "외부 오디오"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("항목을 길게 누른 뒤 드래그하여 순서를 바꾸세요", "최근 재생", "고정 위치", "위로 이동", "아래로 이동", "순서 변경")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "메인 화면의 모습을 설정합니다"
     const val homeLayoutScreen_homeLayoutTitle_1 = "홈 화면 레이아웃"
     const val home_albumOfDayTitle_1 = "오늘의 앨범"
     const val home_firstLaunchPermissionButton_1 = "저장소 접근 허용"
@@ -77,12 +76,9 @@ internal object KoreanTranslations {
         indexingMessage = "인덱싱이 끝나면 곡과 앨범이 여기에 표시됩니다",
         emptyLibraryTitle = "음악을 찾을 수 없습니다",
         emptyLibraryMessage = "기기의 기본 Music 폴더에 음악을 추가하면 곡과 앨범이 여기에 표시됩니다",
-        noRecentAdditionsTitle = "최근 추가된 항목이 아직 없습니다",
-        noRecentAdditionsMessage = "기기의 Music 폴더에 앨범을 추가하면 최신 항목이 여기에 자동으로 표시됩니다",
         recentlyPlayedSongsTitle = "최근 재생",
         recentlyPlayedSongsEmpty = "곡을 재생하면 여기에 감상 기록이 표시됩니다",
         favoriteAlbumsTitle = "즐겨찾는 앨범",
-        favoriteAlbumsSubtitle = "자주 다시 찾게 되는 음악",
         noFavoriteAlbumsTitle = "아직 연 앨범이 없습니다",
         noFavoriteAlbumsMessage = "앨범을 열면 여기에 앨범 커버가 표시됩니다",
     )
@@ -110,7 +106,6 @@ internal object KoreanTranslations {
         newPlaylist = "새 플레이리스트",
         playlistArtworkPlaceholder = "플레이리스트 아트워크 자리표시자",
         createPlaylistButton = "플레이리스트 만들기",
-        tapToCreateNewPlaylist = "탭하여 새 플레이리스트 만들기",
         playlistNamePlaceholder = "플레이리스트 이름",
         clearPlaylistName = "플레이리스트 이름 지우기",
         noSongsInPlaylistYet = "이 플레이리스트에는 아직 곡이 없습니다",
@@ -133,7 +128,7 @@ internal object KoreanTranslations {
     const val library_albumName_1 = "앨범"
     const val library_artistName_1 = "아티스트"
     const val library_autoUpdatingLabel_1 = "자동 업데이트"
-    val library_commonUiCopy_1 get() = CommonUiCopy("홈", "라이브러리", "플레이리스트", "검색", "곡", "앨범", "아티스트", "장르", "라이트", "다크", "시스템", "찾음", "당신의 음악을 우아한 경험으로 다듬었습니다")
+    val library_commonUiCopy_1 get() = CommonUiCopy("홈", "라이브러리", "플레이리스트", "검색", "곡", "앨범", "아티스트", "장르", "라이트", "다크", "시스템")
     const val library_dateAddedName_1 = "추가 날짜"
     const val library_durationName_1 = "길이"
     const val library_genreName_1 = "장르"
@@ -180,7 +175,7 @@ internal object KoreanTranslations {
     const val playback_playingFromPrefix_1 = "재생 위치"
     const val playback_privacyPolicySettingsSubtitle_1 = "Elovaire가 파일, 권한, 네트워크 요청 및 앱 데이터를 처리하는 방법"
     const val playback_queueTitle_1 = "대기열"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("취침 타이머", "꺼짐", "곡이 끝날 때", "확인", "취침 타이머 닫기", "분")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("취침 타이머", "곡이 끝날 때", "확인", "취침 타이머 닫기", "분")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "사용자 데이터 작업 대기열이 가득 찼습니다"
     const val playlistFeedback_playlistDatabaseFailure_1 = "데이터베이스 작업에 실패했습니다"
     const val playlistFeedback_playlistMutationNoResult_1 = "변경 작업에서 결과가 반환되지 않았습니다"
@@ -210,31 +205,30 @@ internal object KoreanTranslations {
             privacyPolicySection("GitHub 업데이트", "GitHub만 사용하는 업데이트 기능은 공개 릴리스를 확인하고, 업데이트를 확인하거나 자동 포그라운드 확인 시간이 되면 APK와 체크섬을 다운로드합니다. GitHub에는 IP 주소와 같은 일반적인 요청 정보가 전달됩니다. Elovaire는 Android에 설치를 요청하기 전에 체크섬, 패키지 이름, 버전 및 서명 인증서를 확인합니다."),
             privacyPolicySection("공유, 보관 및 삭제", "Elovaire는 로컬 음악 데이터를 판매하거나 공유하지 않습니다. 앱 데이터를 지우거나, 앱 기능으로 삭제하거나, 앱을 제거할 때까지 로컬 데이터가 유지됩니다. 임시 업데이트 파일은 더 이상 필요하지 않을 때 삭제됩니다. 소스 코드와 릴리스 APK는 github.com/droidbeauty/elovaire-music에 공개되어 있습니다."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("네트워크 소스", "사용 가능", "테스트 중…", "로그인", "로컬 네트워크 허용", "소스 추가", "소스 선택기 닫기", "이 기기에서 폴더를 선택하세요", "NAS 또는 WebDAV", "네트워크 음악 소스에 연결", "네트워크 소스를 삭제할까요?", "소스를 라이브러리에서만 삭제합니다. 네트워크의 파일은 삭제되지 않습니다", "삭제", "네트워크 소스", "네트워크 소스 저장", "이름", "서버", "HTTPS 서버", "공유 / 경로", "경로", "사용자 이름", "도메인 / 작업 그룹(선택사항)", "비밀번호", "연결 가능", "Android 설정에서 로컬 네트워크 액세스를 허용하세요", "인증이 필요합니다", "호스트에 연결할 수 없습니다", "서버와 경로를 확인하세요", "네트워크 소스를 사용할 수 없습니다", "연결 테스트 중…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("네트워크 소스", "사용 가능", "테스트 중…", "로그인", "로컬 네트워크 허용", "소스 추가", "소스 선택기 닫기", "이 기기에서 폴더를 선택하세요", "네트워크 음악 소스에 연결", "네트워크 소스를 삭제할까요?", "소스를 라이브러리에서만 삭제합니다. 네트워크의 파일은 삭제되지 않습니다", "삭제", "네트워크 소스", "이름", "서버", "HTTPS 서버", "공유 / 경로", "경로", "사용자 이름", "도메인 / 작업 그룹(선택사항)", "비밀번호", "연결 가능", "Android 설정에서 로컬 네트워크 액세스를 허용하세요", "인증이 필요합니다", "호스트에 연결할 수 없습니다", "서버와 경로를 확인하세요", "네트워크 소스를 사용할 수 없습니다", "연결 테스트 중…")
     const val privacy_privacyPolicyCopy_1 = "개인정보 처리방침"
     const val search_localizedSearchCount_1 = "검색 결과"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("재생 바 스타일", "재생 모듈 맞춤설정", "플로팅", "컴팩트")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("재생 바 스타일", "플로팅", "컴팩트")
     const val search_nowPlayingStyleDescription_variant_1 = "내비게이션 바 바로 위에 표시되는 전체 너비 플레이어"
     const val search_nowPlayingStyleDescription_variant_2 = "내비게이션 바 위에 떠 있는 플레이어"
     const val search_recentAdditionsEmptyMessage_1 = "기기에 음악을 추가하면 여기에 표시됩니다"
-    val search_searchCopy_1 get() = SearchUiCopy("아티스트, 앨범 등", "검색 지우기", "아직 검색한 내용이 없습니다", "곡과 앨범을 검색하면 더 많은 결과가 여기에 표시됩니다", "추천 앨범", "다시 들어보고 싶을지도 모릅니다", "최근 검색", "기록 지우기", "결과 없음", "현재 오프라인 라이브러리에 다음 검색 결과가 없습니다:", "", "개의 일치하는 아티스트", "개의 일치하는 앨범", "개의 일치하는 곡")
+    val search_searchCopy_1 get() = SearchUiCopy("아티스트, 앨범 등", "검색 지우기", "아직 검색한 내용이 없습니다", "곡과 앨범을 검색하면 더 많은 결과가 여기에 표시됩니다", "추천 앨범", "최근 검색", "기록 지우기", "결과 없음", "현재 오프라인 라이브러리에 다음 검색 결과가 없습니다:", "", "개의 일치하는 아티스트", "개의 일치하는 앨범", "개의 일치하는 곡")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("재생 속도", "오디오북 낭독 속도 조절", "이어 들을 때 되감기", "책을 이어 들을 때 설정한 시간만큼 되돌아갑니다")
     const val settingsFeature_audiobookPlaybackCategory_1 = "재생"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("오디오북 설정", "오디오북 재생 맞춤 설정", "뒤로 이동", "앞으로 이동", "초", "오디오북 이어 듣기", "마지막으로 저장된 위치부터 계속 듣기")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("오디오북 설정", "뒤로 이동", "앞으로 이동", "초", "오디오북 이어 듣기", "마지막으로 저장된 위치부터 계속 듣기")
     const val settingsFeature_smartPlaylistDescription_1 = "라이브러리에 최근 추가된 노래"
     const val settingsFeature_smartPlaylistDescription_2 = "가장 자주 다시 듣는 노래"
     const val settingsFeature_smartPlaylistDescription_3 = "즐겨찾기로 표시한 노래"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("스마트 플레이리스트", "스마트 플레이리스트 동작 조정", "사용 가능한 믹스", "재생목록 길이", "각 스마트 믹스에 표시할 곡 수 선택")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "크로스페이드 ${formattedDuration}초 · 무음 기준 $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇰🇷"
     const val settingsScreen_updateActionLabel_1 = "확인"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("크로스페이드 길이", "전환 중 곡이 얼마나 오래 겹칠지 조정합니다", "무음 기준", "곡의 시작과 끝에서 이 수준보다 작은 소리는 무음으로 처리합니다")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("스캔 중", "완료")
     val settings_playlistManagementCopy_1 get() = listOf("가져오기", "모두 내보내기", "플레이리스트가 없습니다", "내보내려면 플레이리스트를 하나 이상 만드세요", "내보내기")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("설정", "모양", "테마", "텍스트 크기", "언어", "사운드", "저음 강화", "공간감", "이퀄라이저", "기타 설정", "라이브러리 스캔", "새 미디어를 찾기 위해 인덱스를 새로 고칩니다", "스캔", "변경 사항")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("설정", "모양", "테마", "언어", "사운드", "공간감", "이퀄라이저", "기타 설정", "라이브러리 스캔", "새 미디어를 찾기 위해 인덱스를 새로 고칩니다", "스캔", "변경 사항")
     const val settings_volumeNormalizationSubtitle_1 = "파일 메타데이터가 지원할 때 곡 사이의 음량 차이를 줄입니다"
     const val settings_volumeNormalizationTitle_1 = "음량 정규화"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("크로스페이드", "곡 사이의 전환을 조정합니다", "플레이리스트 관리", "플레이리스트를 가져오고 내보냅니다", "온라인 가사", "LRCLIB에서 가사를 가져옵니다", "업데이트 확인", "새 버전이 있는지 확인합니다")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("크로스페이드", "플레이리스트 관리", "플레이리스트를 가져오고 내보냅니다", "온라인 가사", "LRCLIB에서 가사를 가져옵니다", "업데이트 확인", "새 버전이 있는지 확인합니다")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("스마트 재생목록 셔플", "스마트 재생목록 삭제")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("스마트 재생목록을 삭제할까요?", "저장된 규칙만 삭제됩니다")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "규칙 수정"
@@ -310,7 +304,7 @@ internal object KoreanTranslations {
     const val tagFeedback_unableToSaveTags_1 = "태그를 저장할 수 없습니다"
     const val tagFeedback_unsupportedArtworkError_1 = "이 오디오 형식에 커버 이미지를 안전하게 삽입할 수 없습니다"
     const val tagFeedback_unsupportedTagUriError_1 = "지원하지 않는 파일 주소입니다"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("오디오 업샘플링", "업샘플링 사용", "재생 중 필터링된 샘플링 주파수 변환", "끔", "업샘플링 배율", "고정밀 필터", "더 정밀한 필터는 배터리를 더 많이 사용합니다. 끄면 균형 잡힌 필터를 사용합니다", "헤드룸", "보간으로 생기는 피크를 위한 여유를 확보하도록 출력 레벨을 낮춥니다", "업샘플링은 음높이, 길이, 오디오 채널을 유지합니다. 압축으로 손실된 세부 정보는 복구할 수 없으며 최대 384 kHz까지 지원되는 가장 높은 배율을 사용하고 지원되지 않으면 원래 주파수를 유지합니다. Android가 출력을 다시 변환할 수 있으며 이 기능을 켜면 직접 재생이나 오프로딩 대신 소프트웨어 처리를 사용합니다")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("오디오 업샘플링", "업샘플링 사용", "재생 중 필터링된 샘플링 주파수 변환", "업샘플링 배율", "고정밀 필터", "더 정밀한 필터는 배터리를 더 많이 사용합니다. 끄면 균형 잡힌 필터를 사용합니다", "헤드룸", "보간으로 생기는 피크를 위한 여유를 확보하도록 출력 레벨을 낮춥니다", "업샘플링은 음높이, 길이, 오디오 채널을 유지합니다. 압축으로 손실된 세부 정보는 복구할 수 없으며 최대 384 kHz까지 지원되는 가장 높은 배율을 사용하고 지원되지 않으면 원래 주파수를 유지합니다. Android가 출력을 다시 변환할 수 있으며 이 기능을 켜면 직접 재생이나 오프로딩 대신 소프트웨어 처리를 사용합니다")
     const val upscaler_upscalerSetToDefault_1 = "기본값으로 복원"
     val widgetCopy_widgetCopy_1 get() = listOf("이전 곡", "다음 곡")
 }

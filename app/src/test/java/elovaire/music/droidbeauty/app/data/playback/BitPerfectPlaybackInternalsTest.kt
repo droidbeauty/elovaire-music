@@ -87,66 +87,6 @@ class BitPerfectPlaybackInternalsTest {
     }
 
     @Test
-    fun hardwareVolumeWriteFailureKeepsCapabilityOwnership() {
-        val controller = UsbDacHardwareVolumeController()
-        controller.onHardwareVolumeSupported(
-            capability = UsbDacHardwareVolumeCapability(
-                identity = UsbDacDeviceIdentity(
-                    vendorId = 1,
-                    productId = 2,
-                    manufacturerName = "Acme",
-                    productName = "DAC",
-                    serialNumber = "123",
-                ),
-                audioClassVersion = UsbAudioClassVersion.Uac2,
-                interfaceNumber = 1,
-                featureUnitId = 2,
-                range = UsbDacHardwareVolumeRange(minRaw = -12800, maxRaw = 0, stepRaw = 100),
-                controlChannels = listOf(0, 1, 2),
-                usesMasterChannel = true,
-                muteSupported = false,
-                canReadCurrent = true,
-                canWriteVolume = true,
-            ),
-            currentRawValue = -6400,
-        )
-
-        controller.onHardwareVolumeWriteFailed("transfer failed")
-
-        assertTrue(controller.status().shouldOwnVolumeControls)
-        assertEquals(UsbDacHardwareVolumeState.HardwareVolumeActive, controller.status().state)
-    }
-
-    @Test
-    fun usbAudioRoutingFingerprintUsesArrayContentsNotIdentity() {
-        val first = UsbAudioDeviceDescriptor(
-            id = 9,
-            type = 11,
-            isSink = true,
-            productName = "DAC",
-            address = "usb:1,2",
-            sampleRates = intArrayOf(48_000, 96_000),
-            encodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_FLOAT),
-            channelCounts = intArrayOf(2, 6),
-            channelMasks = intArrayOf(AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.CHANNEL_OUT_5POINT1),
-        )
-        val second = UsbAudioDeviceDescriptor(
-            id = 9,
-            type = 11,
-            isSink = true,
-            productName = "DAC",
-            address = "usb:1,2",
-            sampleRates = intArrayOf(96_000, 48_000),
-            encodings = intArrayOf(AudioFormat.ENCODING_PCM_FLOAT, AudioFormat.ENCODING_PCM_16BIT),
-            channelCounts = intArrayOf(6, 2),
-            channelMasks = intArrayOf(AudioFormat.CHANNEL_OUT_5POINT1, AudioFormat.CHANNEL_OUT_STEREO),
-        )
-
-        assertNotSame(first.sampleRates, second.sampleRates)
-        assertEquals(first.routingFingerprint(), second.routingFingerprint())
-    }
-
-    @Test
     fun playbackEffectsControllerCreatesIndependentProcessorsForOverlappingPlayers() {
         val controller = PlaybackEffectsController()
 

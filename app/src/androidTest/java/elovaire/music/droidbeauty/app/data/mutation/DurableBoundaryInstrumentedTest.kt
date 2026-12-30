@@ -100,7 +100,7 @@ class DurableBoundaryInstrumentedTest {
             assertTrue(journal.recoverIncomplete() is MediaMutationRecoveryResult.Success)
             val committed = barrier == MediaMutationTransactionPhase.CleanupStarted
             assertArrayEquals(if (committed) original + suffix else original, target.readBytes())
-            assertEquals(0, db.mediaMutationDao().recoverableMutationCount())
+            assertEquals(0, db.mediaMutationDao().recoverableLocalMutationCount())
             assertEquals(0, (journal.recoverIncomplete() as MediaMutationRecoveryResult.Success).recoveredCount)
         } finally {
             journal.close()

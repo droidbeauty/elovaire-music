@@ -45,17 +45,17 @@ internal object HindiTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("पिछला", "अगला", "पीछे जाएँ", "आगे जाएँ")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("छोटा करें", "टाइमर रीसेट करें", "आवाज़ बंद", "अधिकतम आवाज़")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("जोड़े गए गानों की पुष्टि करें", "गाने का क्रम बदलें")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("भाषा चयन बंद करें", "छोटा टेक्स्ट", "बड़ा टेक्स्ट")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("भाषा चयन बंद करें")
     const val accessibility_showAllSongResultsLabel_1 = "गानों के सभी नतीजे दिखाएँ"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("प्लेलिस्ट शफ़ल करें", "कलाकार के गाने शफ़ल करें")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "पसंदीदा गानों में जोड़ें"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "पसंदीदा गानों से हटाएँ"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("सूची", "संक्षिप्त सूची", "ग्रिड", "सघन ग्रिड")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("टैग संपादित करें", "एल्बम नहीं मिला", "एल्बम टैग", "एल्बम का शीर्षक", "एल्बम कलाकार", "रिलीज़ का वर्ष", "शैली", "नया एल्बम कवर चुनने के लिए टैप करें", "गाने", "ट्रैक", "गाने का शीर्षक", "गाने का कलाकार", "ट्रैक नंबर", "डिस्क नंबर")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("कलाकार की जानकारी", "डिस्कोग्राफी", "डिस्कोग्राफी लोड हो रही है…", "डिस्कोग्राफी उपलब्ध नहीं है", "रिलीज़ की तारीख")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("कलाकार की जानकारी", "डिस्कोग्राफी", "डिस्कोग्राफी लोड हो रही है…", "डिस्कोग्राफी उपलब्ध नहीं है")
     const val artistInfo_closeArtistInfoLabel_1 = "कलाकार की जानकारी बंद करें"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("ऑडियोबुक संपादित करें", "ऑडियोबुक नहीं मिली", "पुस्तक की जानकारी", "पुस्तक का शीर्षक", "लेखक", "विवरण", "रिलीज़ का वर्ष", "शैली", "बदलने के लिए कवर पर टैप करें", "भाग", "भाग का शीर्षक", "भाग का कलाकार", "भाग नंबर", "डिस्क नंबर", "सहेजें")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("ऑडियोबुक", "सुनना जारी रखें", "सभी ऑडियोबुक", "लेखक", "जारी रखें", "चलाएँ", "फिर चलाएँ", "शुरू से चलाएँ", "अध्याय", "पूरा हुआ", "शुरू नहीं हुआ", "सुन रहे हैं", "गति", "भाग", "15 सेकंड पीछे जाएँ", "15 सेकंड आगे जाएँ", "ऑडियोबुक टैग संपादित करें")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("ऑडियोबुक", "सुनना जारी रखें", "सभी ऑडियोबुक", "लेखक", "जारी रखें", "चलाएँ", "फिर चलाएँ", "शुरू से चलाएँ", "अध्याय", "पूरा हुआ", "शुरू नहीं हुआ", "सुन रहे हैं", "ऑडियोबुक टैग संपादित करें")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("इस पुस्तक के बारे में", "विवरण लोड हो रहा है…", "कोई विवरण उपलब्ध नहीं", "अधिक", "विवरण बंद करें")
     const val audiobook_audiobookFinishedLabel_1 = "पूरा हुआ"
     const val audiobook_audiobookPartsCount_1 = "भाग"
@@ -66,7 +66,6 @@ internal object HindiTranslations {
     const val equalizer_preampLabel_1 = "प्रीऐम्प"
     const val externalAudio_externalAudioLabel_1 = "बाहरी ऑडियो"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("क्रम बदलने के लिए किसी अनुभाग को दबाकर खींचें", "पिछली बार चलाया गया", "निश्चित स्थान", "ऊपर ले जाएँ", "नीचे ले जाएँ", "क्रम बदलें")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "मुख्य स्क्रीन का रूप बदलें"
     const val homeLayoutScreen_homeLayoutTitle_1 = "होम पेज का लेआउट"
     const val home_albumOfDayTitle_1 = "आज का एल्बम"
     const val home_firstLaunchPermissionButton_1 = "स्टोरेज एक्सेस दें"
@@ -77,12 +76,9 @@ internal object HindiTranslations {
         indexingMessage = "इंडेक्स पूरा होने पर गाने और एल्बम यहाँ दिखेंगे",
         emptyLibraryTitle = "कोई संगीत नहीं मिला",
         emptyLibraryMessage = "जब आप अपने डिवाइस के डिफ़ॉल्ट Music फ़ोल्डर में संगीत जोड़ेंगे, तब गाने और एल्बम यहाँ दिखेंगे",
-        noRecentAdditionsTitle = "अभी तक कोई हालिया जोड़ नहीं",
-        noRecentAdditionsMessage = "डिवाइस के Music फ़ोल्डर में एल्बम जोड़ें और नए एल्बम यहाँ अपने आप दिखेंगे",
         recentlyPlayedSongsTitle = "हाल ही में चलाए गए",
         recentlyPlayedSongsEmpty = "सुनने का इतिहास शुरू करने के लिए कोई गाना चलाएँ",
         favoriteAlbumsTitle = "पसंदीदा एल्बम",
-        favoriteAlbumsSubtitle = "वह संगीत जिसे आप बार-बार सुनते हैं",
         noFavoriteAlbumsTitle = "अभी तक कोई एल्बम नहीं खोला गया",
         noFavoriteAlbumsMessage = "यहाँ कवर देखने के लिए कोई एल्बम खोलें",
     )
@@ -100,11 +96,11 @@ internal object HindiTranslations {
     const val home_localizedCountLabel_plural_9 = "कलाकार"
     val home_localizedPlaylistCountLabel_1 get() = Triple("प्लेलिस्ट", "प्लेलिस्ट", "प्लेलिस्ट")
     val home_repeatModeLabel_1 get() = Triple("क्रम", "एक दोहराएँ", "सभी दोहराएँ")
-    val home_rootUiCopy_1 get() = RootUiCopy("स्टोरेज की अनुमति ज़रूरी है", "ऐप Music फ़ोल्डर में संगीत ढूँढ़ता है", "पहुँच की अनुमति दें", "Elovaire", "सभी एल्बम", "एल्बम कलाकार और फिर शीर्षक के वर्णक्रम में", "प्लेलिस्ट का नाम बदलें", "सहेजें", "नई प्लेलिस्ट", "प्लेलिस्ट कवर के लिए स्थानापन्न चित्र", "प्लेलिस्ट बनाएँ", "प्लेलिस्ट बनाने के लिए टैप करें", "प्लेलिस्ट का नाम", "नाम साफ़ करें", "इस प्लेलिस्ट में अभी कोई गाना नहीं है", "लाइब्रेरी में खोजें", "गाने जोड़ें", "गीत लोड हो रहे हैं…", "गाने के बोल उपलब्ध नहीं हैं", "गीत छिपाएँ", "ठीक है", "एल्बम नहीं मिला", "प्लेलिस्ट नहीं मिली", "सबसे अधिक सुने गए गाने", "उपलब्ध रिलीज़", "एल्बम चलाएँ", "एल्बम शफ़ल करें", "टैग संपादित करें", "बदलाव सहेजें", "प्लेलिस्ट संपादित करें")
+    val home_rootUiCopy_1 get() = RootUiCopy("स्टोरेज की अनुमति ज़रूरी है", "ऐप Music फ़ोल्डर में संगीत ढूँढ़ता है", "पहुँच की अनुमति दें", "Elovaire", "सभी एल्बम", "एल्बम कलाकार और फिर शीर्षक के वर्णक्रम में", "प्लेलिस्ट का नाम बदलें", "सहेजें", "नई प्लेलिस्ट", "प्लेलिस्ट कवर के लिए स्थानापन्न चित्र", "प्लेलिस्ट बनाएँ", "प्लेलिस्ट का नाम", "नाम साफ़ करें", "इस प्लेलिस्ट में अभी कोई गाना नहीं है", "लाइब्रेरी में खोजें", "गाने जोड़ें", "गीत लोड हो रहे हैं…", "गाने के बोल उपलब्ध नहीं हैं", "गीत छिपाएँ", "ठीक है", "एल्बम नहीं मिला", "प्लेलिस्ट नहीं मिली", "सबसे अधिक सुने गए गाने", "उपलब्ध रिलीज़", "एल्बम चलाएँ", "एल्बम शफ़ल करें", "टैग संपादित करें", "बदलाव सहेजें", "प्लेलिस्ट संपादित करें")
     const val library_albumName_1 = "एल्बम"
     const val library_artistName_1 = "कलाकार"
     const val library_autoUpdatingLabel_1 = "अपने आप अपडेट होता है"
-    val library_commonUiCopy_1 get() = CommonUiCopy("होम", "लाइब्रेरी", "प्लेलिस्ट", "खोजें", "गाने", "एल्बम", "कलाकार", "शैलियाँ", "लाइट", "डार्क", "सिस्टम", "मिले", "आपका संगीत, एक सुरुचिपूर्ण अनुभव में निखरा हुआ")
+    val library_commonUiCopy_1 get() = CommonUiCopy("होम", "लाइब्रेरी", "प्लेलिस्ट", "खोजें", "गाने", "एल्बम", "कलाकार", "शैलियाँ", "लाइट", "डार्क", "सिस्टम")
     const val library_dateAddedName_1 = "जोड़े जाने की तारीख"
     const val library_durationName_1 = "अवधि"
     const val library_genreName_1 = "शैली"
@@ -153,7 +149,7 @@ internal object HindiTranslations {
     fun playback_playingFromText_dynamic_1(source: String) = "$source से चल रहा है"
     const val playback_privacyPolicySettingsSubtitle_1 = "Elovaire फ़ाइलों, अनुमतियों, नेटवर्क अनुरोधों और ऐप डेटा को कैसे संभालता है"
     const val playback_queueTitle_1 = "कतार"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("स्लीप टाइमर", "बंद", "गाने के अंत में", "पुष्टि करें", "स्लीप टाइमर बंद करें", " मिनट")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("स्लीप टाइमर", "गाने के अंत में", "पुष्टि करें", "स्लीप टाइमर बंद करें", " मिनट")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "उपयोगकर्ता डेटा की कार्रवाइयों की कतार भरी है"
     const val playlistFeedback_playlistDatabaseFailure_1 = "डेटाबेस कार्रवाई विफल हुई"
     const val playlistFeedback_playlistMutationNoResult_1 = "बदलाव से कोई परिणाम नहीं मिला"
@@ -183,31 +179,30 @@ internal object HindiTranslations {
             privacyPolicySection("GitHub अपडेट", "जब आप अपडेट की जाँच करते हैं या ऐप खुला होने पर अपने आप जाँच होती है, तब Elovaire GitHub पर सार्वजनिक रिलीज़ देखता है और APK व चेकसम डाउनलोड करता है। GitHub को आपका IP पता, अनुरोध का समय और ऐप का संस्करण मिलता है। Elovaire चेकसम, पैकेज का नाम, संस्करण और हस्ताक्षर प्रमाणपत्र की जाँच करता है। इंस्टॉल करने के लिए आपकी मंज़ूरी और Android की अनुमति ज़रूरी है"),
             privacyPolicySection("साझा करना, रखना और हटाना", "Elovaire आपके स्थानीय संगीत डेटा को बेचता या साझा नहीं करता। स्थानीय डेटा तब तक रहता है जब तक आप ऐप डेटा साफ़ न करें, ऐप की सुविधा से उसे न हटाएँ या ऐप अनइंस्टॉल न करें। अस्थायी अपडेट फ़ाइलें आवश्यक न रहने पर साफ़ कर दी जाती हैं। स्रोत कोड और रिलीज़ APK github.com/droidbeauty/elovaire-music पर प्रकाशित हैं।"),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("नेटवर्क स्रोत", "उपलब्ध", "जाँच हो रही है…", "साइन इन करें", "स्थानीय नेटवर्क की अनुमति दें", "स्रोत जोड़ें", "स्रोत चयनकर्ता बंद करें", "इस डिवाइस पर कोई फ़ोल्डर चुनें", "NAS या WebDAV", "नेटवर्क संगीत स्रोत से कनेक्ट करें", "नेटवर्क स्रोत हटाएँ?", "यह स्रोत को केवल लाइब्रेरी से हटाता है। नेटवर्क की फ़ाइलें हटाई नहीं जाएँगी", "हटाएँ", "नेटवर्क स्रोत", "नेटवर्क स्रोत सहेजें", "नाम", "सर्वर", "HTTPS सर्वर", "शेयर / पथ", "पथ", "उपयोगकर्ता नाम", "डोमेन / वर्कग्रुप (वैकल्पिक)", "पासवर्ड", "कनेक्शन उपलब्ध है", "Android सेटिंग्स में स्थानीय नेटवर्क एक्सेस की अनुमति दें", "प्रमाणीकरण आवश्यक है", "होस्ट तक पहुँचा नहीं जा सकता", "सर्वर और पथ जाँचें", "नेटवर्क स्रोत उपलब्ध नहीं है", "कनेक्शन की जाँच हो रही है…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("नेटवर्क स्रोत", "उपलब्ध", "जाँच हो रही है…", "साइन इन करें", "स्थानीय नेटवर्क की अनुमति दें", "स्रोत जोड़ें", "स्रोत चयनकर्ता बंद करें", "इस डिवाइस पर कोई फ़ोल्डर चुनें", "नेटवर्क संगीत स्रोत से कनेक्ट करें", "नेटवर्क स्रोत हटाएँ?", "यह स्रोत को केवल लाइब्रेरी से हटाता है। नेटवर्क की फ़ाइलें हटाई नहीं जाएँगी", "हटाएँ", "नेटवर्क स्रोत", "नाम", "सर्वर", "HTTPS सर्वर", "शेयर / पथ", "पथ", "उपयोगकर्ता नाम", "डोमेन / वर्कग्रुप (वैकल्पिक)", "पासवर्ड", "कनेक्शन उपलब्ध है", "Android सेटिंग्स में स्थानीय नेटवर्क एक्सेस की अनुमति दें", "प्रमाणीकरण आवश्यक है", "होस्ट तक पहुँचा नहीं जा सकता", "सर्वर और पथ जाँचें", "नेटवर्क स्रोत उपलब्ध नहीं है", "कनेक्शन की जाँच हो रही है…")
     const val privacy_privacyPolicyCopy_1 = "गोपनीयता नीति"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("नाउ प्लेइंग बार शैली", "नाउ प्लेइंग मॉड्यूल को कस्टमाइज़ करें", "फ्लोटिंग", "कॉम्पैक्ट")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("नाउ प्लेइंग बार शैली", "फ्लोटिंग", "कॉम्पैक्ट")
     const val search_nowPlayingStyleDescription_variant_1 = "नेविगेशन बार के ठीक ऊपर किनारे से किनारे तक प्लेयर"
     const val search_nowPlayingStyleDescription_variant_2 = "नेविगेशन बार के ऊपर फ्लोटिंग प्लेयर"
     const val search_recentAdditionsEmptyMessage_1 = "यहाँ संगीत देखने के लिए अपने डिवाइस में गाने जोड़ें"
-    val search_searchCopy_1 get() = SearchUiCopy("कलाकार, एल्बम और बहुत कुछ", "खोज साफ़ करें", "अभी तक कुछ नहीं खोजा", "गाने और एल्बम खोजने पर नतीजे यहाँ दिखेंगे", "सुझाए गए एल्बम", "शायद आप इन्हें फिर सुनना चाहें", "हाल की खोजें", "इतिहास साफ़ करें", "कोई नतीजा नहीं", "लाइब्रेरी में इस खोज का कोई नतीजा नहीं मिला:", "", "मिलते कलाकार", "मिलते एल्बम", "मिलते गाने")
+    val search_searchCopy_1 get() = SearchUiCopy("कलाकार, एल्बम और बहुत कुछ", "खोज साफ़ करें", "अभी तक कुछ नहीं खोजा", "गाने और एल्बम खोजने पर नतीजे यहाँ दिखेंगे", "सुझाए गए एल्बम", "हाल की खोजें", "इतिहास साफ़ करें", "कोई नतीजा नहीं", "लाइब्रेरी में इस खोज का कोई नतीजा नहीं मिला:", "", "मिलते कलाकार", "मिलते एल्बम", "मिलते गाने")
     const val search_southAsianMatchingCount_1 = "नतीजे"
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("प्लेबैक गति", "ऑडियोबुक के कथन की गति बदलें", "दोबारा शुरू करते समय पीछे जाएँ", "पुस्तक जारी करते समय तय अवधि तक पीछे जाएँ")
     const val settingsFeature_audiobookPlaybackCategory_1 = "प्लेबैक"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("ऑडियोबुक सेटिंग्स", "ऑडियोबुक प्लेबैक अनुकूलित करें", "पीछे जाने की अवधि", "आगे जाने की अवधि", "से", "ऑडियोबुक जारी रखें", "पिछली सहेजी गई जगह से जारी रखें")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("ऑडियोबुक सेटिंग्स", "पीछे जाने की अवधि", "आगे जाने की अवधि", "से", "ऑडियोबुक जारी रखें", "पिछली सहेजी गई जगह से जारी रखें")
     const val settingsFeature_smartPlaylistDescription_1 = "आपकी लाइब्रेरी में हाल ही में जोड़े गए गाने"
     const val settingsFeature_smartPlaylistDescription_2 = "वे गाने जिन्हें आप सबसे अधिक सुनते हैं"
     const val settingsFeature_smartPlaylistDescription_3 = "वे गाने जिन्हें आपने पसंदीदा के रूप में चिह्नित किया है"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("स्मार्ट प्लेलिस्ट", "स्मार्ट प्लेलिस्ट का व्यवहार बदलें", "उपलब्ध मिक्स", "प्लेलिस्ट की लंबाई", "चुनें कि हर स्मार्ट मिक्स में कितने गाने दिखें")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "क्रॉसफ़ेड $formattedDuration सेकंड · खामोशी की सीमा $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇮🇳"
     const val settingsScreen_updateActionLabel_1 = "जाँचें"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("क्रॉसफ़ेड अवधि", "ट्रांज़िशन के दौरान गाने कितनी देर तक एक साथ बजेंगे यह नियंत्रित करता है", "खामोशी की सीमा", "गाने की शुरुआत और अंत में इस स्तर से धीमी आवाज़ को खामोशी माना जाता है")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("स्कैन हो रहा है", "पूरा हुआ")
     val settings_playlistManagementCopy_1 get() = listOf("आयात", "सभी निर्यात करें", "आपके पास कोई प्लेलिस्ट नहीं है", "निर्यात करने के लिए कम से कम एक प्लेलिस्ट बनाएं", "निर्यात")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("सेटिंग्स", "दिखावट", "थीम", "टेक्स्ट आकार", "भाषा", "ध्वनि", "बास बूस्ट", "स्पेशियसनेस", "इक्वलाइज़र", "अन्य सेटिंग्स", "लाइब्रेरी स्कैन करें", "नई मीडिया के लिए इंडेक्स ताज़ा करें", "स्कैन", "बदलाव")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("सेटिंग्स", "दिखावट", "थीम", "भाषा", "ध्वनि", "स्पेशियसनेस", "इक्वलाइज़र", "अन्य सेटिंग्स", "लाइब्रेरी स्कैन करें", "नई मीडिया के लिए इंडेक्स ताज़ा करें", "स्कैन", "बदलाव")
     const val settings_volumeNormalizationSubtitle_1 = "फ़ाइल मेटाडेटा समर्थित होने पर गानों के बीच लाउडनेस अंतर कम करता है"
     const val settings_volumeNormalizationTitle_1 = "वॉल्यूम नॉर्मलाइज़ेशन"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("क्रॉसफ़ेड", "गानों के बीच ट्रांज़िशन समायोजित करें", "प्लेलिस्ट प्रबंधित करें", "अपनी प्लेलिस्ट आयात और निर्यात करें", "ऑनलाइन गीत", "LRCLIB से गीत प्राप्त करें", "अपडेट की जाँच करें", "देखें कि नया संस्करण उपलब्ध है या नहीं")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("क्रॉसफ़ेड", "प्लेलिस्ट प्रबंधित करें", "अपनी प्लेलिस्ट आयात और निर्यात करें", "ऑनलाइन गीत", "LRCLIB से गीत प्राप्त करें", "अपडेट की जाँच करें", "देखें कि नया संस्करण उपलब्ध है या नहीं")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("स्मार्ट प्लेलिस्ट शफ़ल करें", "स्मार्ट प्लेलिस्ट मिटाएँ")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("स्मार्ट प्लेलिस्ट मिटाएँ?", "इससे केवल सहेजे गए नियम हटेंगे")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "नियम संपादित करें"
@@ -283,7 +278,7 @@ internal object HindiTranslations {
     const val tagFeedback_unableToSaveTags_1 = "टैग सहेजे नहीं जा सके"
     const val tagFeedback_unsupportedArtworkError_1 = "इस ऑडियो फ़ॉर्मैट में कवर सुरक्षित रूप से नहीं जोड़ा जा सकता"
     const val tagFeedback_unsupportedTagUriError_1 = "फ़ाइल का पता समर्थित नहीं है"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("ऑडियो अपसैंपलिंग", "अपसैंपलिंग चालू करें", "प्लेबैक के दौरान फ़िल्टर किया गया सैंपल दर रूपांतरण", "बंद", "अपसैंपलिंग गुणक", "उच्च सटीकता फ़िल्टर", "अधिक सटीक फ़िल्टर ज़्यादा बैटरी उपयोग करता है। बंद होने पर संतुलित फ़िल्टर उपयोग होता है", "हेडरूम", "इंटरपोलेशन से बने शिखरों के लिए जगह छोड़ने हेतु आउटपुट स्तर घटाएँ", "अपसैंपलिंग सुर, अवधि और ऑडियो चैनल बनाए रखती है। यह संपीड़न में खोए विवरण वापस नहीं ला सकती; 384 kHz तक का सर्वोच्च समर्थित गुणक उपयोग होता है, अन्यथा मूल दर बनी रहती है; Android आउटपुट को दोबारा बदल सकता है और यह सुविधा सीधे या ऑफ़लोड किए गए प्लेबैक के बजाय सॉफ़्टवेयर प्रसंस्करण उपयोग करती है")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("ऑडियो अपसैंपलिंग", "अपसैंपलिंग चालू करें", "प्लेबैक के दौरान फ़िल्टर किया गया सैंपल दर रूपांतरण", "अपसैंपलिंग गुणक", "उच्च सटीकता फ़िल्टर", "अधिक सटीक फ़िल्टर ज़्यादा बैटरी उपयोग करता है। बंद होने पर संतुलित फ़िल्टर उपयोग होता है", "हेडरूम", "इंटरपोलेशन से बने शिखरों के लिए जगह छोड़ने हेतु आउटपुट स्तर घटाएँ", "अपसैंपलिंग सुर, अवधि और ऑडियो चैनल बनाए रखती है। यह संपीड़न में खोए विवरण वापस नहीं ला सकती; 384 kHz तक का सर्वोच्च समर्थित गुणक उपयोग होता है, अन्यथा मूल दर बनी रहती है; Android आउटपुट को दोबारा बदल सकता है और यह सुविधा सीधे या ऑफ़लोड किए गए प्लेबैक के बजाय सॉफ़्टवेयर प्रसंस्करण उपयोग करती है")
     const val upscaler_upscalerSetToDefault_1 = "डिफ़ॉल्ट पर लौटाएँ"
     val widgetCopy_widgetCopy_1 get() = listOf("पिछला गीत", "अगला गीत")
 }

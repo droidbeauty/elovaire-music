@@ -47,17 +47,17 @@ internal object LatvianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Iepriekšējais", "Nākamais", "Attīt", "Pārtīt uz priekšu")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimizēt", "Atiestatīt taimeri", "Skaņa izslēgta", "Maksimālais skaļums")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Apstiprināt pievienotās dziesmas", "Mainīt dziesmas secību")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Aizvērt valodas izvēli", "Mazāks teksts", "Lielāks teksts")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Aizvērt valodas izvēli")
     const val accessibility_showAllSongResultsLabel_1 = "Rādīt visus dziesmu rezultātus"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Atskaņot sarakstu jauktā secībā", "Atskaņot izpildītāja dziesmas jauktā secībā")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Pievienot dziesmu izlasei"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Noņemt dziesmu no izlases"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Saraksts", "Kompakts saraksts", "Režģis", "Blīvs režģis")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Rediģēt tagus", "Albums nav atrasts", "Albuma tagi", "Albuma nosaukums", "Albuma izpildītājs", "Izdošanas gads", "Žanrs", "Pieskaries, lai izvēlētos jaunu vāciņu", "Dziesmas", "Celiņš", "Dziesmas nosaukums", "Dziesmas izpildītājs", "Celiņa numurs", "Diska numurs")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informācija par mākslinieku", "Diskogrāfija", "Ielādē diskogrāfiju…", "Diskogrāfija nav pieejama", "Izdošanas datums")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informācija par mākslinieku", "Diskogrāfija", "Ielādē diskogrāfiju…", "Diskogrāfija nav pieejama")
     const val artistInfo_closeArtistInfoLabel_1 = "Aizvērt informāciju par mākslinieku"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Rediģēt audiogrāmatu", "Audiogrāmata nav atrasta", "Informācija par grāmatu", "Grāmatas nosaukums", "Autors", "Apraksts", "Izdošanas gads", "Žanrs", "Pieskaries vāciņam, lai to mainītu", "Daļas", "Daļas nosaukums", "Daļas izpildītājs", "Daļas numurs", "Diska numurs", "Saglabāt")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiogrāmatas", "Turpināt klausīties", "Visas audiogrāmatas", "Autors", "Turpināt", "Atskaņot", "Atskaņot vēlreiz", "Sākt no jauna", "Nodaļas", "Pabeigts", "Nav sākts", "Klausās", "Ātrums", "Daļas", "Atpakaļ 15 sekundes", "Uz priekšu 15 sekundes", "Rediģēt audiogrāmatas tagus")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audiogrāmatas", "Turpināt klausīties", "Visas audiogrāmatas", "Autors", "Turpināt", "Atskaņot", "Atskaņot vēlreiz", "Sākt no jauna", "Nodaļas", "Pabeigts", "Nav sākts", "Klausās", "Rediģēt audiogrāmatas tagus")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Par šo grāmatu", "Notiek apraksta ielāde…", "Apraksts nav pieejams", "VAIRĀK", "Aizvērt aprakstu")
     const val audiobook_audiobookFinishedLabel_1 = "Pabeigts"
     const val audiobook_audiobookPartsCount_variant_1 = "daļu"
@@ -70,7 +70,6 @@ internal object LatvianTranslations {
     const val equalizer_preampLabel_1 = "Priekšpastiprinājums"
     const val externalAudio_externalAudioLabel_1 = "Ārējs audio"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Turi sadaļu un velc to, lai mainītu secību", "Pēdējoreiz atskaņotais", "Fiksēta pozīcija", "Pārvietot augšup", "Pārvietot lejup", "Mainīt secību")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Pielāgojiet galvenā ekrāna izskatu"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Sākumlapas izkārtojums"
     const val home_albumOfDayTitle_1 = "Dienas albums"
     const val home_availableReleasesLabel_plural_1 = "pieejamu izdevumu"
@@ -84,12 +83,9 @@ internal object LatvianTranslations {
         indexingMessage = "Dziesmas un albumi parādīsies, kad indeksēšana būs pabeigta",
         emptyLibraryTitle = "Mūzika netika atrasta",
         emptyLibraryMessage = "Dziesmas un albumi parādīsies šeit, kad pievienosiet mūziku ierīces noklusējuma Music mapei",
-        noRecentAdditionsTitle = "Vēl nav nesenu papildinājumu",
-        noRecentAdditionsMessage = "Pievienojiet albumus ierīces Music mapei, un jaunākie šeit parādīsies automātiski",
         recentlyPlayedSongsTitle = "Nesen atskaņots",
         recentlyPlayedSongsEmpty = "Atskaņojiet dziesmu, lai sāktu veidot klausīšanās vēsturi",
         favoriteAlbumsTitle = "Iecienītie albumi",
-        favoriteAlbumsSubtitle = "Mūzika, pie kuras bieži atgriežaties",
         noFavoriteAlbumsTitle = "Vēl nav atvērts neviens albums",
         noFavoriteAlbumsMessage = "Atveriet albumu, lai šeit redzētu tā vāku",
     )
@@ -123,11 +119,11 @@ internal object LatvianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanrs"
     val home_localizedPlaylistCountLabel_1 get() = Triple("atskaņošanas saraksts", "atskaņošanas saraksti", "atskaņošanas sarakstu")
     val home_repeatModeLabel_1 get() = Triple("Secība", "Atkārtot vienu", "Atkārtot visu")
-    val home_rootUiCopy_1 get() = RootUiCopy("Nepieciešama piekļuve krātuvei", "Lietotne meklē mūziku mapē Music", "Atļaut piekļuvi", "Elovaire", "Visi albumi", "Alfabētiski pēc albuma izpildītāja un nosaukuma", "Pārdēvēt sarakstu", "Saglabāt", "Jauns saraksts", "Saraksta vāciņa aizstājējattēls", "Izveidot sarakstu", "Pieskaries, lai izveidotu sarakstu", "Saraksta nosaukums", "Notīrīt nosaukumu", "Sarakstā vēl nav dziesmu", "Meklēt bibliotēkā", "Pievienot dziesmas", "Notiek dziesmas vārdu ielāde…", "Dziesmas vārdi nav pieejami", "Paslēpt dziesmas vārdus", "Labi", "Albums nav atrasts", "Saraksts nav atrasts", "Visvairāk atskaņotās dziesmas", "pieejamu izdevumu", "Atskaņot albumu", "Atskaņot albumu jauktā secībā", "Rediģēt tagus", "Saglabāt izmaiņas", "Rediģēt sarakstu")
+    val home_rootUiCopy_1 get() = RootUiCopy("Nepieciešama piekļuve krātuvei", "Lietotne meklē mūziku mapē Music", "Atļaut piekļuvi", "Elovaire", "Visi albumi", "Alfabētiski pēc albuma izpildītāja un nosaukuma", "Pārdēvēt sarakstu", "Saglabāt", "Jauns saraksts", "Saraksta vāciņa aizstājējattēls", "Izveidot sarakstu", "Saraksta nosaukums", "Notīrīt nosaukumu", "Sarakstā vēl nav dziesmu", "Meklēt bibliotēkā", "Pievienot dziesmas", "Notiek dziesmas vārdu ielāde…", "Dziesmas vārdi nav pieejami", "Paslēpt dziesmas vārdus", "Labi", "Albums nav atrasts", "Saraksts nav atrasts", "Visvairāk atskaņotās dziesmas", "pieejamu izdevumu", "Atskaņot albumu", "Atskaņot albumu jauktā secībā", "Rediģēt tagus", "Saglabāt izmaiņas", "Rediģēt sarakstu")
     const val library_albumName_1 = "albuma"
     const val library_artistName_1 = "izpildītāja"
     const val library_autoUpdatingLabel_1 = "Atjauninās automātiski"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Sākums", "Bibliotēka", "Atskaņošanas saraksti", "Meklēt", "Dziesmas", "Albumi", "Mākslinieki", "Žanri", "Gaišs", "Tumšs", "Sistēma", "atrasts", "Tava mūzika, izsmalcināta elegantā pieredzē")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Sākums", "Bibliotēka", "Atskaņošanas saraksti", "Meklēt", "Dziesmas", "Albumi", "Mākslinieki", "Žanri", "Gaišs", "Tumšs", "Sistēma")
     const val library_dateAddedName_1 = "pievienošanas datuma"
     const val library_durationName_1 = "ilguma"
     const val library_genreName_1 = "žanra"
@@ -173,7 +169,7 @@ internal object LatvianTranslations {
     const val playback_playingFromPrefix_1 = "Atskaņo no"
     const val playback_privacyPolicySettingsSubtitle_1 = "Kā Elovaire apstrādā failus, atļaujas, tīkla pieprasījumus un lietotnes datus"
     const val playback_queueTitle_1 = "Rinda"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Miega taimeris", "Izslēgts", "Dziesmas beigās", "Apstiprināt", "Aizvērt miega taimeri")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Miega taimeris", "Dziesmas beigās", "Apstiprināt", "Aizvērt miega taimeri")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Lietotāja datu darbību rinda ir pilna"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Datubāzes darbība neizdevās"
     const val playlistFeedback_playlistMutationNoResult_1 = "Izmaiņa nedeva rezultātu"
@@ -201,30 +197,29 @@ internal object LatvianTranslations {
             privacyPolicySection("GitHub atjauninājumi", "Atjauninātājs, kas izmanto tikai GitHub, pārbauda publiskos laidienus un lejupielādē APK un kontrolsummu, kad meklē atjauninājumu vai pienāk automātiskās pārbaudes laiks priekšplānā. GitHub saņem parastu pieprasījuma informāciju, piemēram, tavu IP adresi. Pirms lūguma Android instalēt atjauninājumu Elovaire pārbauda kontrolsummu, pakotnes nosaukumu, versiju un paraksta sertifikātu."),
             privacyPolicySection("Kopīgošana, glabāšana un dzēšana", "Elovaire nepārdod un nekopīgo tavus vietējos mūzikas datus. Vietējie dati paliek, līdz notīri lietotnes datus, noņem tos, izmantojot lietotnes funkciju, vai atinstalē lietotni. Pagaidu atjauninājumu faili tiek iztīrīti, kad vairs nav vajadzīgi. Avota kods un laidienu APK ir publicēti vietnē github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tīkla avoti", "Pieejams", "Notiek pārbaude…", "Pierakstīties", "Atļaut lokālo tīklu", "Pievienot avotu", "Aizvērt avota izvēli", "Izvēlieties mapi šajā ierīcē", "NAS vai WebDAV", "Izveidojiet savienojumu ar tīkla mūzikas avotu", "Noņemt tīkla avotu?", "Avots tiks noņemts tikai no bibliotēkas. Tīklā esošie faili netiks dzēsti", "Noņemt", "Tīkla avots", "Saglabāt tīkla avotu", "Nosaukums", "Serveris", "HTTPS serveris", "Koplietojums / ceļš", "Ceļš", "Lietotājvārds", "Domēns / darba grupa (neobligāti)", "Parole", "Savienojums ir pieejams", "Atļaujiet piekļuvi lokālajam tīklam Android iestatījumos", "Nepieciešama autentifikācija", "Resursdators nav sasniedzams", "Pārbaudiet serveri un ceļu", "Tīkla avots nav pieejams", "Notiek savienojuma pārbaude…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tīkla avoti", "Pieejams", "Notiek pārbaude…", "Pierakstīties", "Atļaut lokālo tīklu", "Pievienot avotu", "Aizvērt avota izvēli", "Izvēlieties mapi šajā ierīcē", "Izveidojiet savienojumu ar tīkla mūzikas avotu", "Noņemt tīkla avotu?", "Avots tiks noņemts tikai no bibliotēkas. Tīklā esošie faili netiks dzēsti", "Noņemt", "Tīkla avots", "Nosaukums", "Serveris", "HTTPS serveris", "Koplietojums / ceļš", "Ceļš", "Lietotājvārds", "Domēns / darba grupa (neobligāti)", "Parole", "Savienojums ir pieejams", "Atļaujiet piekļuvi lokālajam tīklam Android iestatījumos", "Nepieciešama autentifikācija", "Resursdators nav sasniedzams", "Pārbaudiet serveri un ceļu", "Tīkla avots nav pieejams", "Notiek savienojuma pārbaude…")
     const val privacy_privacyPolicyCopy_1 = "Privātuma politika"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Atskaņošanas joslas stils", "Pielāgo atskaņošanas moduli", "Peldošs", "Kompakts")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Atskaņošanas joslas stils", "Peldošs", "Kompakts")
     const val search_nowPlayingStyleDescription_variant_1 = "Visā ekrāna platumā tieši virs navigācijas joslas novietots atskaņotājs"
     const val search_nowPlayingStyleDescription_variant_2 = "Peldošs atskaņotājs virs navigācijas joslas"
     const val search_recentAdditionsEmptyMessage_1 = "Pievieno ierīcei mūziku, lai to šeit redzētu"
-    val search_searchCopy_1 get() = SearchUiCopy("Izpildītāji, albumi un cits", "Notīrīt meklēšanu", "Vēl nekas nav meklēts", "Meklējot dziesmas un albumus, rezultāti parādīsies šeit", "Ieteiktie albumi", "Varbūt vēlies tos noklausīties vēlreiz", "Nesen meklētais", "Notīrīt vēsturi", "Nav rezultātu", "Bibliotēkā nav rezultātu vaicājumam", "", "atbilstoši izpildītāji", "atbilstoši albumi", "atbilstošas dziesmas")
+    val search_searchCopy_1 get() = SearchUiCopy("Izpildītāji, albumi un cits", "Notīrīt meklēšanu", "Vēl nekas nav meklēts", "Meklējot dziesmas un albumus, rezultāti parādīsies šeit", "Ieteiktie albumi", "Nesen meklētais", "Notīrīt vēsturi", "Nav rezultātu", "Bibliotēkā nav rezultātu vaicājumam", "", "atbilstoši izpildītāji", "atbilstoši albumi", "atbilstošas dziesmas")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Atskaņošanas ātrums", "Pielāgo audiogrāmatas lasījuma ātrumu", "Attīt, atsākot klausīšanos", "Atsākot grāmatu, atgriezies par izvēlēto laiku")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Atskaņošana"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Audiogrāmatu iestatījumi", "Pielāgo audiogrāmatu atskaņošanu", "Attīšanas laiks", "Pārtīšanas laiks", "s", "Turpināt audiogrāmatu", "Turpini no pēdējās saglabātās vietas")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Audiogrāmatu iestatījumi", "Attīšanas laiks", "Pārtīšanas laiks", "s", "Turpināt audiogrāmatu", "Turpini no pēdējās saglabātās vietas")
     const val settingsFeature_smartPlaylistDescription_1 = "Dziesmas, kas nesen pievienotas tavai bibliotēkai"
     const val settingsFeature_smartPlaylistDescription_2 = "Dziesmas, kuras tu klausies visbiežāk"
     const val settingsFeature_smartPlaylistDescription_3 = "Dziesmas, kuras atzīmēji kā iecienītās"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Viedie atskaņošanas saraksti", "Pielāgo viedo sarakstu darbību", "Pieejamie miksi", "Atskaņošanas saraksta garums", "Izvēlies, cik dziesmu katrs viedais mikss var rādīt")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "Sapludināšana $formattedDuration s · Klusuma slieksnis $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇱🇻"
     const val settingsScreen_updateActionLabel_1 = "Pārbaudīt"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Sapludināšanas ilgums", "Nosaka, cik ilgi dziesmas pārklājas pārejas laikā", "Klusuma slieksnis", "Dziesmas sākumā un beigās skaņu zem šī līmeņa uzskata par klusumu")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenēšana", "Pabeigts")
     val settings_playlistManagementCopy_1 get() = listOf("Importēt", "Eksportēt visu", "Jums nav atskaņošanas sarakstu", "Izveidojiet vismaz vienu atskaņošanas sarakstu, lai to varētu eksportēt", "Eksportēt")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Iestatījumi", "Izskats", "Tēma", "Teksta izmērs", "Valoda", "Skaņa", "Basa pastiprinājums", "Telpiskums", "Ekvalaizers", "Citi iestatījumi", "Skenēt bibliotēku", "Atjauno indeksu jauniem multivides failiem", "Skenēt", "Izmaiņas")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Iestatījumi", "Izskats", "Tēma", "Valoda", "Skaņa", "Telpiskums", "Ekvalaizers", "Citi iestatījumi", "Skenēt bibliotēku", "Atjauno indeksu jauniem multivides failiem", "Skenēt", "Izmaiņas")
     const val settings_volumeNormalizationSubtitle_1 = "Samazina skaļuma atšķirības starp dziesmām, ja to atbalsta faila metadati"
     const val settings_volumeNormalizationTitle_1 = "Skaļuma normalizēšana"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Dziesmu sapludināšana", "Pielāgo pāreju starp dziesmām", "Pārvaldīt atskaņošanas sarakstus", "Importē un eksportē savus atskaņošanas sarakstus", "Dziesmu teksti tiešsaistē", "Iegūsti dziesmu tekstus no LRCLIB", "Pārbaudīt atjauninājumus", "Pārbaudi, vai pieejama jaunāka versija")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Dziesmu sapludināšana", "Pārvaldīt atskaņošanas sarakstus", "Importē un eksportē savus atskaņošanas sarakstus", "Dziesmu teksti tiešsaistē", "Iegūsti dziesmu tekstus no LRCLIB", "Pārbaudīt atjauninājumus", "Pārbaudi, vai pieejama jaunāka versija")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Atskaņot viedo sarakstu jauktā secībā", "Dzēst viedo atskaņošanas sarakstu")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Dzēst viedo atskaņošanas sarakstu?", "Tiks noņemti tikai saglabātie noteikumi")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Rediģēt noteikumus"
@@ -300,7 +295,7 @@ internal object LatvianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Tagus nevar saglabāt"
     const val tagFeedback_unsupportedArtworkError_1 = "Šajā audioformātā nevar droši iegult vāka attēlu"
     const val tagFeedback_unsupportedTagUriError_1 = "Faila adrese netiek atbalstīta"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Audio pārdiskretizācija", "Ieslēgt pārdiskretizāciju", "Filtrēta diskretizācijas frekvences pārveide atskaņošanas laikā", "Izslēgts", "Pārdiskretizācijas reizinātājs", "Augstas precizitātes filtrs", "Precīzāks filtrs patērē vairāk akumulatora. Ja tas ir izslēgts, izmanto līdzsvarotu filtru", "Līmeņa rezerve", "Samazini izejas līmeni, lai atstātu vietu interpolācijas radītajām virsotnēm", "Pārdiskretizācija saglabā skaņas augstumu, ilgumu un audio kanālus. Tā neatjauno saspiešanas laikā zaudētās detaļas; izmanto lielāko atbalstīto reizinātāju līdz 384 kHz, pretējā gadījumā saglabā sākotnējo frekvenci; Android var vēlreiz pārveidot izvadi, un funkcija izmanto programmatūras apstrādi tiešas vai aparatūrai nodotas atskaņošanas vietā")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Audio pārdiskretizācija", "Ieslēgt pārdiskretizāciju", "Filtrēta diskretizācijas frekvences pārveide atskaņošanas laikā", "Pārdiskretizācijas reizinātājs", "Augstas precizitātes filtrs", "Precīzāks filtrs patērē vairāk akumulatora. Ja tas ir izslēgts, izmanto līdzsvarotu filtru", "Līmeņa rezerve", "Samazini izejas līmeni, lai atstātu vietu interpolācijas radītajām virsotnēm", "Pārdiskretizācija saglabā skaņas augstumu, ilgumu un audio kanālus. Tā neatjauno saspiešanas laikā zaudētās detaļas; izmanto lielāko atbalstīto reizinātāju līdz 384 kHz, pretējā gadījumā saglabā sākotnējo frekvenci; Android var vēlreiz pārveidot izvadi, un funkcija izmanto programmatūras apstrādi tiešas vai aparatūrai nodotas atskaņošanas vietā")
     const val upscaler_upscalerSetToDefault_1 = "Atjaunot noklusējuma iestatījumus"
     val widgetCopy_widgetCopy_1 get() = listOf("Iepriekšējā dziesma", "Nākamā dziesma")
 }

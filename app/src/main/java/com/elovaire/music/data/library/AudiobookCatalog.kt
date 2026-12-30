@@ -84,12 +84,6 @@ internal object AudiobookCatalog {
 
     fun legacyStableKey(book: Audiobook): String? = book.parts.firstOrNull()?.song?.let(::groupKey)
 
-    fun stableId(book: Audiobook): String {
-        return MessageDigest.getInstance("SHA-256")
-            .digest(book.stableKey.toByteArray(StandardCharsets.UTF_8))
-            .toHexString()
-    }
-
     private fun buildBook(parts: List<Song>, digest: MessageDigest): Audiobook {
         val sorted = parts.mapTo(ArrayList(parts.size), ::PartSortKey)
         sorted.sortWith(PART_COMPARATOR)

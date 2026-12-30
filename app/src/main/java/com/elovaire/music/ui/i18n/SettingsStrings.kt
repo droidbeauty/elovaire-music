@@ -304,7 +304,6 @@ internal fun volumeNormalizationSubtitle(language: AppLanguage): String = when (
 
 internal data class SettingsEntryCopy(
     val crossfadeTitle: String,
-    val crossfadeSubtitle: String,
     val managePlaylistsTitle: String,
     val managePlaylistsSubtitle: String,
     val onlineLyricsTitle: String,
@@ -358,7 +357,6 @@ internal fun SettingsLanguageCopy.withLocalizedSettingsEntries(language: AppLang
     }
     return copy(
         crossfadeTitle = entries.crossfadeTitle,
-        crossfadeSubtitle = entries.crossfadeSubtitle,
         managePlaylistsTitle = entries.managePlaylistsTitle,
         managePlaylistsSubtitle = entries.managePlaylistsSubtitle,
         onlineLyricsTitle = entries.onlineLyricsTitle,

@@ -47,17 +47,17 @@ internal object CzechTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Předchozí", "Další", "Přetočit zpět", "Přetočit vpřed")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Minimalizovat", "Resetovat časovač", "Ztlumený zvuk", "Maximální hlasitost")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Potvrdit přidané skladby", "Změnit pořadí skladby")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Zavřít výběr jazyka", "Menší text", "Větší text")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Zavřít výběr jazyka")
     const val accessibility_showAllSongResultsLabel_1 = "Zobrazit všechny nalezené skladby"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Náhodně přehrát playlist", "Náhodně přehrát interpreta")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Přidat skladbu mezi oblíbené"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Odebrat skladbu z oblíbených"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Seznam", "Kompaktní seznam", "Mřížka", "Hustá mřížka")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Upravit značky", "Album nebylo nalezeno", "Značky alba", "Název alba", "Interpret alba", "Rok vydání", "Žánr", "Klepnutím vyberte nový obal alba", "Skladby", "Skladba", "Název skladby", "Interpret skladby", "Číslo skladby", "Číslo disku")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informace o umělci", "Diskografie", "Načítání diskografie…", "Diskografie není k dispozici", "Datum vydání")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Informace o umělci", "Diskografie", "Načítání diskografie…", "Diskografie není k dispozici")
     const val artistInfo_closeArtistInfoLabel_1 = "Zavřít informace o umělci"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Upravit audioknihu", "Audiokniha nebyla nalezena", "Informace o knize", "Název knihy", "Autor", "Popis", "Rok vydání", "Žánr", "Klepnutím na obal jej změníte", "Části", "Název části", "Interpret části", "Číslo části", "Číslo disku", "Uložit")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audioknihy", "Pokračovat v poslechu", "Všechny audioknihy", "Autor", "Pokračovat", "Přehrát", "Přehrát znovu", "Začít znovu", "Kapitoly", "Dokončeno", "Nezahájeno", "Probíhá poslech", "Rychlost", "Části", "Zpět o 15 sekund", "Vpřed o 15 sekund", "Upravit značky audioknihy")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Audioknihy", "Pokračovat v poslechu", "Všechny audioknihy", "Autor", "Pokračovat", "Přehrát", "Přehrát znovu", "Začít znovu", "Kapitoly", "Dokončeno", "Nezahájeno", "Probíhá poslech", "Upravit značky audioknihy")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("O této knize", "Načítání popisu…", "Popis není k dispozici", "VÍCE", "Zavřít popis")
     const val audiobook_audiobookFinishedLabel_1 = "Dokončeno"
     const val audiobook_audiobookPartsCount_variant_1 = "část"
@@ -70,7 +70,6 @@ internal object CzechTranslations {
     const val equalizer_preampLabel_1 = "Předzesílení"
     const val externalAudio_externalAudioLabel_1 = "Externí zvuk"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Podržte část a přetažením změňte její pořadí", "Naposledy přehrané", "Pevná pozice", "Přesunout nahoru", "Přesunout dolů", "Změnit pořadí")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Upravte vzhled hlavní obrazovky"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Rozložení domovské stránky"
     const val home_albumOfDayTitle_1 = "Album dne"
     const val home_availableReleasesLabel_plural_1 = "dostupné vydání"
@@ -84,12 +83,9 @@ internal object CzechTranslations {
         indexingMessage = "Skladby a alba se zobrazí po dokončení indexace",
         emptyLibraryTitle = "Nebyla nalezena žádná hudba",
         emptyLibraryMessage = "Skladby a alba se zde zobrazí, jakmile přidáte hudbu do výchozí složky Music v zařízení",
-        noRecentAdditionsTitle = "Zatím nic nového",
-        noRecentAdditionsMessage = "Přidejte alba do složky Music v zařízení a nejnovější se zde objeví automaticky",
         recentlyPlayedSongsTitle = "Nedávno přehráno",
         recentlyPlayedSongsEmpty = "Přehrajte skladbu a začněte si vytvářet historii poslechu",
         favoriteAlbumsTitle = "Oblíbená alba",
-        favoriteAlbumsSubtitle = "Hudba, ke které se často vracíte",
         noFavoriteAlbumsTitle = "Zatím nebyla otevřena žádná alba",
         noFavoriteAlbumsMessage = "Otevřete album a jeho obal se zobrazí zde",
     )
@@ -120,11 +116,11 @@ internal object CzechTranslations {
     const val home_localizedCountLabel_plural_9 = "žánr"
     val home_localizedPlaylistCountLabel_1 get() = Triple("playlist", "playlisty", "playlistů")
     val home_repeatModeLabel_1 get() = Triple("Pořadí", "Opakovat skladbu", "Opakovat vše")
-    val home_rootUiCopy_1 get() = RootUiCopy("Je nutný přístup k úložišti", "Aplikace hledá hudbu ve složce Music", "Povolit přístup", "Elovaire", "Všechna alba", "Abecedně podle interpreta a názvu alba", "Přejmenovat playlist", "Uložit", "Nový playlist", "Zástupný obrázek obalu playlistu", "Vytvořit playlist", "Klepnutím vytvoříte playlist", "Název playlistu", "Vymazat název", "V playlistu zatím nejsou žádné skladby", "Hledat v knihovně", "Přidat skladby", "Načítání textu…", "Text skladby není k dispozici", "Skrýt text", "OK", "Album nebylo nalezeno", "Playlist nebyl nalezen", "Nejhranější skladby", "dostupných vydání", "Přehrát album", "Náhodně přehrát album", "Upravit značky", "Uložit změny", "Upravit playlist")
+    val home_rootUiCopy_1 get() = RootUiCopy("Je nutný přístup k úložišti", "Aplikace hledá hudbu ve složce Music", "Povolit přístup", "Elovaire", "Všechna alba", "Abecedně podle interpreta a názvu alba", "Přejmenovat playlist", "Uložit", "Nový playlist", "Zástupný obrázek obalu playlistu", "Vytvořit playlist", "Název playlistu", "Vymazat název", "V playlistu zatím nejsou žádné skladby", "Hledat v knihovně", "Přidat skladby", "Načítání textu…", "Text skladby není k dispozici", "Skrýt text", "OK", "Album nebylo nalezeno", "Playlist nebyl nalezen", "Nejhranější skladby", "dostupných vydání", "Přehrát album", "Náhodně přehrát album", "Upravit značky", "Uložit změny", "Upravit playlist")
     const val library_albumName_1 = "alba"
     const val library_artistName_1 = "interpreta"
     const val library_autoUpdatingLabel_1 = "Automaticky se aktualizuje"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Domů", "Knihovna", "Playlisty", "Hledat", "Skladby", "Alba", "Umělci", "Žánry", "Světlý", "Tmavý", "Systém", "nalezeno", "Vaše hudba, vytříbená do elegantního zážitku")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Domů", "Knihovna", "Playlisty", "Hledat", "Skladby", "Alba", "Umělci", "Žánry", "Světlý", "Tmavý", "Systém")
     const val library_dateAddedName_1 = "data přidání"
     const val library_durationName_1 = "délky"
     const val library_genreName_1 = "žánru"
@@ -170,7 +166,7 @@ internal object CzechTranslations {
     const val playback_playingFromPrefix_1 = "Přehrávání z"
     const val playback_privacyPolicySettingsSubtitle_1 = "Jak Elovaire pracuje se soubory, oprávněními, síťovými požadavky a daty aplikace"
     const val playback_queueTitle_1 = "Fronta"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Časovač vypnutí", "Vypnuto", "Konec skladby", "Potvrdit", "Zavřít časovač")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Časovač vypnutí", "Konec skladby", "Potvrdit", "Zavřít časovač")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Fronta operací s uživatelskými daty je plná"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Operace s databází se nezdařila"
     const val playlistFeedback_playlistMutationNoResult_1 = "Změna nevrátila žádný výsledek"
@@ -198,30 +194,29 @@ internal object CzechTranslations {
             privacyPolicySection("Aktualizace z GitHubu", "Aktualizátor používaný pouze pro GitHub kontroluje veřejná vydání a stáhne APK a kontrolní součet, když vyhledáte aktualizaci nebo nastane automatická kontrola v popředí. GitHub obdrží běžné informace o požadavku, například vaši IP adresu. Elovaire před předáním aktualizace Androidu ověří kontrolní součet, název balíčku, verzi a podpisový certifikát."),
             privacyPolicySection("Sdílení, uchování a mazání", "Elovaire vaše místní hudební data neprodává ani nesdílí. Místní data zůstanou, dokud nevymažete data aplikace, neodstraníte je pomocí funkce v aplikaci nebo aplikaci neodinstalujete. Dočasné aktualizační soubory se po skončení potřeby odstraní. Zdrojový kód a vydané APK jsou zveřejněny na github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Síťové zdroje", "Dostupné", "Probíhá test…", "Přihlásit se", "Povolit místní síť", "Přidat zdroj", "Zavřít výběr zdroje", "Vyberte složku v tomto zařízení", "NAS nebo WebDAV", "Připojte se k síťovému zdroji hudby", "Odebrat síťový zdroj?", "Tím se zdroj odebere pouze z knihovny. Soubory v síti nebudou smazány", "Odebrat", "Síťový zdroj", "Uložit síťový zdroj", "Název", "Server", "Server HTTPS", "Sdílení / cesta", "Cesta", "Uživatelské jméno", "Doména / pracovní skupina (volitelné)", "Heslo", "Připojení je dostupné", "Povolte přístup k místní síti v nastavení Androidu", "Je vyžadováno ověření", "Hostitel není dostupný", "Zkontrolujte server a cestu", "Síťový zdroj není dostupný", "Testování připojení…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Síťové zdroje", "Dostupné", "Probíhá test…", "Přihlásit se", "Povolit místní síť", "Přidat zdroj", "Zavřít výběr zdroje", "Vyberte složku v tomto zařízení", "Připojte se k síťovému zdroji hudby", "Odebrat síťový zdroj?", "Tím se zdroj odebere pouze z knihovny. Soubory v síti nebudou smazány", "Odebrat", "Síťový zdroj", "Název", "Server", "Server HTTPS", "Sdílení / cesta", "Cesta", "Uživatelské jméno", "Doména / pracovní skupina (volitelné)", "Heslo", "Připojení je dostupné", "Povolte přístup k místní síti v nastavení Androidu", "Je vyžadováno ověření", "Hostitel není dostupný", "Zkontrolujte server a cestu", "Síťový zdroj není dostupný", "Testování připojení…")
     const val privacy_privacyPolicyCopy_1 = "Zásady ochrany osobních údajů"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Styl lišty přehrávání", "Přizpůsobte modul přehrávání", "Plovoucí", "Kompaktní")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Styl lišty přehrávání", "Plovoucí", "Kompaktní")
     const val search_nowPlayingStyleDescription_variant_1 = "Přehrávač přes celou šířku přímo nad navigační lištou"
     const val search_nowPlayingStyleDescription_variant_2 = "Plovoucí přehrávač nad navigační lištou"
     const val search_recentAdditionsEmptyMessage_1 = "Přidejte do zařízení hudbu, aby se zobrazila zde"
-    val search_searchCopy_1 get() = SearchUiCopy("Umělci, alba a další", "Vymazat hledání", "Zatím nic nehledáno", "Další výsledky se zobrazí při hledání skladeb a alb", "Navržená alba", "Možná se k nim chcete vrátit", "Nedávno hledané", "Vymazat historii", "Žádné výsledky", "V offline knihovně zatím nejsou výsledky pro", "", "odpovídajících umělců", "odpovídajících alb", "odpovídajících skladeb")
+    val search_searchCopy_1 get() = SearchUiCopy("Umělci, alba a další", "Vymazat hledání", "Zatím nic nehledáno", "Další výsledky se zobrazí při hledání skladeb a alb", "Navržená alba", "Nedávno hledané", "Vymazat historii", "Žádné výsledky", "V offline knihovně zatím nejsou výsledky pro", "", "odpovídajících umělců", "odpovídajících alb", "odpovídajících skladeb")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Rychlost přehrávání", "Upravte rychlost vyprávění audioknihy", "Při obnovení převinout zpět", "Při pokračování se vrátit o nastavený čas")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Přehrávání"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Nastavení audioknih", "Přizpůsobte přehrávání audioknih", "Zpět", "Vpřed", "s", "Obnovit přehrávání audioknih", "Pokračovat od poslední uložené pozice")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Nastavení audioknih", "Zpět", "Vpřed", "s", "Obnovit přehrávání audioknih", "Pokračovat od poslední uložené pozice")
     const val settingsFeature_smartPlaylistDescription_1 = "Skladby nedávno přidané do tvé knihovny"
     const val settingsFeature_smartPlaylistDescription_2 = "Skladby, které posloucháš nejčastěji"
     const val settingsFeature_smartPlaylistDescription_3 = "Skladby, které sis označil jako oblíbené"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Chytré playlisty", "Upravte chování chytrých playlistů", "Dostupné mixy", "Délka playlistu", "Zvolte, kolik skladeb může každý chytrý mix zobrazit")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s prolínání · Práh ticha $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇨🇿"
     const val settingsScreen_updateActionLabel_1 = "Zkontrolovat"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Délka prolínání", "Určuje, jak dlouho se skladby při přechodu překrývají", "Práh ticha", "Zvuk pod touto úrovní se na začátku a konci skladby považuje za ticho")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Skenování", "Hotovo")
     val settings_playlistManagementCopy_1 get() = listOf("Importovat", "Exportovat vše", "Nemáte žádné playlisty", "Abyste mohli playlist exportovat, vytvořte alespoň jeden", "Exportovat")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nastavení", "Vzhled", "Motiv", "Velikost textu", "Jazyk", "Zvuk", "Zesílení basů", "Prostorovost", "Ekvalizér", "Další nastavení", "Skenovat knihovnu", "Obnov index a vyhledej nová média", "Skenovat", "Změny")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nastavení", "Vzhled", "Motiv", "Jazyk", "Zvuk", "Prostorovost", "Ekvalizér", "Další nastavení", "Skenovat knihovnu", "Obnov index a vyhledej nová média", "Skenovat", "Změny")
     const val settings_volumeNormalizationSubtitle_1 = "Snižuje rozdíly hlasitosti mezi skladbami, pokud to podporují metadata souboru"
     const val settings_volumeNormalizationTitle_1 = "Normalizace hlasitosti"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Prolínání", "Nastavte přechod mezi skladbami", "Správa playlistů", "Importujte a exportujte své playlisty", "Online texty písní", "Načítejte texty písní z LRCLIB", "Kontrolovat aktualizace", "Zkontrolujte, zda je k dispozici novější verze")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Prolínání", "Správa playlistů", "Importujte a exportujte své playlisty", "Online texty písní", "Načítejte texty písní z LRCLIB", "Kontrolovat aktualizace", "Zkontrolujte, zda je k dispozici novější verze")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Náhodně přehrát chytrý playlist", "Smazat chytrý playlist")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Smazat chytrý playlist?", "Tím odstraníte pouze uložená pravidla")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Upravit pravidla"
@@ -297,7 +292,7 @@ internal object CzechTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Štítky nelze uložit"
     const val tagFeedback_unsupportedArtworkError_1 = "Obal nelze do tohoto zvukového formátu bezpečně vložit"
     const val tagFeedback_unsupportedTagUriError_1 = "Adresa souboru není podporována"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Převzorkování zvuku", "Zapnout převzorkování", "Filtrovaná změna vzorkovací frekvence při přehrávání", "Vypnuto", "Násobek převzorkování", "Vysoce přesný filtr", "Přesnější filtr spotřebuje více baterie. Při vypnutí se používá vyvážený filtr", "Úrovňová rezerva", "Snižte výstupní úroveň, aby zůstal prostor pro špičky vzniklé interpolací", "Převzorkování zachovává výšku tónu, délku i zvukové kanály. Neobnoví detaily ztracené kompresí; použije se nejvyšší podporovaný násobek až do 384 kHz, jinak zůstane původní frekvence; Android může výstup znovu převzorkovat a funkce používá softwarové zpracování místo přímého či hardwarově odlehčeného přehrávání")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Převzorkování zvuku", "Zapnout převzorkování", "Filtrovaná změna vzorkovací frekvence při přehrávání", "Násobek převzorkování", "Vysoce přesný filtr", "Přesnější filtr spotřebuje více baterie. Při vypnutí se používá vyvážený filtr", "Úrovňová rezerva", "Snižte výstupní úroveň, aby zůstal prostor pro špičky vzniklé interpolací", "Převzorkování zachovává výšku tónu, délku i zvukové kanály. Neobnoví detaily ztracené kompresí; použije se nejvyšší podporovaný násobek až do 384 kHz, jinak zůstane původní frekvence; Android může výstup znovu převzorkovat a funkce používá softwarové zpracování místo přímého či hardwarově odlehčeného přehrávání")
     const val upscaler_upscalerSetToDefault_1 = "Obnovit výchozí nastavení"
     val widgetCopy_widgetCopy_1 get() = listOf("Předchozí skladba", "Další skladba")
 }

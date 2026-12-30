@@ -225,7 +225,7 @@ internal fun playlistAccessibilityCopy(language: AppLanguage): PlaylistAccessibi
     AppLanguage.Urdu -> UrduTranslations.accessibility_playlistAccessibilityCopy_1
 }
 
-internal data class SettingsAccessibilityCopy(val closeLanguage: String, val smallerText: String, val largerText: String)
+internal data class SettingsAccessibilityCopy(val closeLanguage: String)
 
 internal fun settingsAccessibilityCopy(language: AppLanguage): SettingsAccessibilityCopy = when (language) {
     AppLanguage.Albanian -> AlbanianTranslations.accessibility_settingsAccessibilityCopy_1

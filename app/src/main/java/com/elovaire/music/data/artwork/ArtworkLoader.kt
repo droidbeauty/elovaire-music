@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
 import android.util.Size
+import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.ElovaireApp
 import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkUri
 import elovaire.music.droidbeauty.app.data.library.network.ServerArtworkDiskCache
@@ -607,15 +608,6 @@ internal object ArtworkBitmapCache {
         return cache.get("$uri|$size|$profile")
     }
 
-    @Synchronized
-    fun sameSizeForEquivalentPurpose(
-        uri: Uri,
-        requestedSize: Int,
-        purpose: ArtworkPurpose,
-    ): Bitmap? {
-        return cache.get("$uri|$requestedSize|${artworkDecodeProfile(uri, purpose)}")
-    }
-
     fun put(key: String, bitmap: Bitmap) {
         synchronized(this) {
             missingUntil.remove(key)
@@ -756,7 +748,7 @@ internal object ArtworkBitmapCache {
     fun removeServerArtwork(sourceId: String?, embeddedOnly: Boolean = false) {
         fun matches(key: String): Boolean {
             val uri = artworkCacheKeyUri(key) ?: return false
-            val reference = ServerArtworkUri.parse(Uri.parse(uri)) ?: return false
+            val reference = ServerArtworkUri.parse(uri.toUri()) ?: return false
             return (!embeddedOnly || reference.embedded) && (sourceId == null || reference.sourceId == sourceId)
         }
         inFlight.forEach { (key, pending) -> if (matches(key)) pending.invalidated = true }
@@ -896,7 +888,7 @@ internal object ArtworkGradientCache {
     @Synchronized
     fun removeServerArtwork(sourceId: String?, embeddedOnly: Boolean = false) {
         fun matches(key: String): Boolean {
-            val reference = ServerArtworkUri.parse(Uri.parse(key.substringBefore('|'))) ?: return false
+            val reference = ServerArtworkUri.parse(key.substringBefore('|').toUri()) ?: return false
             return (!embeddedOnly || reference.embedded) && (sourceId == null || reference.sourceId == sourceId)
         }
         gradients.keys.removeAll(::matches)

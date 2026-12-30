@@ -32,9 +32,9 @@ fun MotionVisibilityHost(
     surfaceId: String,
     enter: EnterTransition,
     exit: ExitTransition,
+    modifier: Modifier = Modifier,
     initialVisible: Boolean = false,
     label: String = surfaceId,
-    modifier: Modifier = Modifier,
     onExitFinished: (() -> Unit)? = null,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {

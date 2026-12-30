@@ -15,19 +15,6 @@ internal class ServerScanChangedException(val checkpoint: ServerScanCheckpointEn
 @Dao
 internal interface MediaMutationDao {
     @Query(
-        "SELECT * FROM media_mutations " +
-            "WHERE recoveryBackupPath IS NOT NULL OR status NOT IN ('Completed', 'Cancelled', 'Failed', 'NeedsRepair') " +
-            "ORDER BY updatedAtMs ASC, mutationId ASC LIMIT :limit",
-    )
-    suspend fun recoverableMutations(limit: Int): List<LibraryMutationEntity>
-
-    @Query(
-        "SELECT COUNT(*) FROM media_mutations " +
-            "WHERE recoveryBackupPath IS NOT NULL OR status NOT IN ('Completed', 'Cancelled', 'Failed', 'NeedsRepair')",
-    )
-    suspend fun recoverableMutationCount(): Int
-
-    @Query(
         "SELECT * FROM media_mutations WHERE recoveryNetworkSourceFingerprint IS NULL AND " +
             "(recoveryBackupPath IS NOT NULL OR status NOT IN ('Completed', 'Cancelled', 'Failed', 'NeedsRepair')) " +
             "ORDER BY updatedAtMs ASC, mutationId ASC LIMIT :limit",
@@ -50,12 +37,6 @@ internal interface MediaMutationDao {
     suspend fun recoverableLocalMutationBatch(limit: Int): RecoverableMutationBatch = RecoverableMutationBatch(
         totalCount = recoverableLocalMutationCount(),
         mutations = recoverableLocalMutations(limit),
-    )
-
-    @Transaction
-    suspend fun recoverableMutationBatch(limit: Int): RecoverableMutationBatch = RecoverableMutationBatch(
-        totalCount = recoverableMutationCount(),
-        mutations = recoverableMutations(limit),
     )
 
     @Query("SELECT * FROM media_mutations WHERE mutationId = :mutationId")

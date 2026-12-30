@@ -1,10 +1,12 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.content.Context
+import androidx.core.content.edit
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.data.library.isValidMediaId
+import elovaire.music.droidbeauty.app.data.settings.commitChanges
 import org.json.JSONException
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
@@ -78,9 +80,9 @@ internal class AudiobookProgressStore(
 
     @Synchronized
     fun clearLegacyRows() {
-        val editor = preferences.edit()
-        preferences.all.keys.filter { it.startsWith(BOOK_KEY_PREFIX) }.forEach(editor::remove)
-        editor.apply()
+        preferences.edit {
+            preferences.all.keys.filter { it.startsWith(BOOK_KEY_PREFIX) }.forEach(::remove)
+        }
     }
 
     @Synchronized
@@ -120,7 +122,7 @@ internal class AudiobookProgressStore(
             .put("updatedAtMs", progress.updatedAtMs.coerceAtLeast(0L))
         progress.bookElapsedMs?.let { json.put("bookElapsedMs", it.coerceAtLeast(0L)) }
         progress.bookDurationMs?.takeIf { it > 0L }?.let { json.put("bookDurationMs", it) }
-        preferences.edit().putString(key(bookKey), json.toString()).apply()
+        preferences.edit { putString(key(bookKey), json.toString()) }
         revision.update { it + 1L }
     }
 
@@ -135,8 +137,8 @@ internal class AudiobookProgressStore(
         val oldRaw = readRaw(oldPreferenceKey) ?: return CompletableDeferred(Unit)
         val newRaw = readRaw(newPreferenceKey)
         val selected = selectNewestCheckpoint(oldRaw, newRaw) ?: return CompletableDeferred(Unit)
-        if (!preferences.edit().putString(newPreferenceKey, selected).commit()) return CompletableDeferred(Unit)
-        preferences.edit().remove(oldPreferenceKey).commit()
+        if (!preferences.edit().commitChanges { putString(newPreferenceKey, selected) }) return CompletableDeferred(Unit)
+        preferences.edit(commit = true) { remove(oldPreferenceKey) }
         revision.update { it + 1L }
         return CompletableDeferred(Unit)
     }

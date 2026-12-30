@@ -178,11 +178,6 @@ internal class RootPlaylistActions internal constructor(
 ) {
     fun createPlaylist(name: String): PlaylistMutationRequest = playlistStore.createPlaylist(name)
 
-    fun createPlaylistAndAddSongs(
-        name: String,
-        songIds: List<Long>,
-    ): PlaylistMutationRequest = playlistStore.createPlaylistWithSongs(name, songIds)
-
     fun addSongsToPlaylist(
         playlistId: Long,
         songIds: List<Long>,

@@ -34,7 +34,7 @@ class AudiobookTagEditorViewModelTest {
         val library = FakeLibraryReader(LibraryContentState(songs = listOf(song), audiobooks = listOf(book)))
         val updates = RecordingUpdates()
         val editor = RecordingEditor(song.copy(album = "Renamed"))
-        val viewModel = AudiobookTagEditorViewModel(library, updates, editor, { _, _ -> }, ioDispatcher = mainDispatcherRule.dispatcher)
+        val viewModel = AudiobookTagEditorViewModel(library, updates, editor, { _, _ -> }, ioDispatcher = mainDispatcherRule.dispatcher, savedStateHandle = SavedStateHandle())
         viewModel.loadBook(book.stableKey)
         advanceUntilIdle()
 
@@ -104,6 +104,7 @@ class AudiobookTagEditorViewModelTest {
             editor,
             { _, _ -> },
             ioDispatcher = mainDispatcherRule.dispatcher,
+            savedStateHandle = SavedStateHandle(),
         )
         viewModel.loadBook(book.stableKey)
         advanceUntilIdle()

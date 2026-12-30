@@ -117,19 +117,14 @@ class ScopedSearchTest {
     }
 
     @Test
-    fun searchArtistsForPicker_matchesArtistAndAlbumTokens() {
+    fun indexedArtistSearch_matchesArtistAndAlbumTokens() {
         val artists = listOf(
             "Miles North" to listOf(song(id = 1L, title = "Blue Meridian", artist = "Miles North", album = "Shades of Blue")),
             "Jonas Reed" to listOf(song(id = 2L, title = "Night Train", artist = "Jonas Reed", album = "Night Lines")),
         )
 
-        val result = searchArtistsForPicker(
-            artists = artists,
-            query = NormalizedSearchQuery.from("miles blue"),
-            name = { it.first },
-            songs = { it.second },
-            songCount = { it.second.size },
-        )
+        val index = buildPickerArtistSearchIndex(artists, { it.first }, { it.second }, { it.second.size })
+        val result = searchIndexedArtistsForPicker(index, NormalizedSearchQuery.from("miles blue")) { it.first }
 
         assertEquals(listOf("Miles North"), result.map { it.first })
     }
@@ -142,11 +137,14 @@ class ScopedSearchTest {
             "Other" to listOf(song(4L, "Four", "Other", "Glass")),
         )
         val index = buildPickerArtistSearchIndex(artists, { it.first }, { it.second }, { it.second.size })
-        listOf("", "aurora", "aurora glass", "glss", "missing").forEach { raw ->
-            val query = NormalizedSearchQuery.from(raw)
-            val expected = searchArtistsForPicker(artists, query, { it.first }, { it.second }, { it.second.size })
-            assertEquals(expected, searchIndexedArtistsForPicker(index, query) { it.first })
-        }
+        fun search(raw: String) = searchIndexedArtistsForPicker(index, NormalizedSearchQuery.from(raw)) { it.first }
+
+        assertEquals(artists, search(""))
+        val bySongCount = listOf(artists[1], artists[0])
+        assertEquals(bySongCount, search("aurora"))
+        assertEquals(bySongCount, search("aurora glass"))
+        assertEquals(bySongCount + artists[2], search("glss"))
+        assertEquals(emptyList<Pair<String, List<Song>>>(), search("missing"))
     }
 
     @Test

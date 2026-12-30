@@ -47,17 +47,17 @@ internal object LithuanianTranslations {
     val accessibility_playbackNavigationAccessibilityCopy_1 get() = PlaybackNavigationAccessibilityCopy("Ankstesnis", "Kitas", "Atsukti", "Prasukti pirmyn")
     val accessibility_playerControlAccessibilityCopy_1 get() = PlayerControlAccessibilityCopy("Sumažinti", "Nustatyti laikmatį iš naujo", "Garsas nutildytas", "Didžiausias garsumas")
     val accessibility_playlistAccessibilityCopy_1 get() = PlaylistAccessibilityCopy("Patvirtinti pridėtas dainas", "Pakeisti dainos vietą")
-    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Uždaryti kalbos pasirinkimą", "Mažesnis tekstas", "Didesnis tekstas")
+    val accessibility_settingsAccessibilityCopy_1 get() = SettingsAccessibilityCopy("Uždaryti kalbos pasirinkimą")
     const val accessibility_showAllSongResultsLabel_1 = "Rodyti visus dainų rezultatus"
     val accessibility_shuffleAccessibilityCopy_1 get() = ShuffleAccessibilityCopy("Maišyti grojaraštį", "Maišyti atlikėjo dainas")
     const val accessibility_songFavoriteAccessibilityLabel_variant_1 = "Pridėti dainą prie mėgstamiausių"
     const val accessibility_songFavoriteAccessibilityLabel_variant_2 = "Pašalinti dainą iš mėgstamiausių"
     val accessibility_viewModeAccessibilityCopy_1 get() = ViewModeAccessibilityCopy("Sąrašas", "Glaustas sąrašas", "Tinklelis", "Tankus tinklelis")
     val albumTagEditorScreen_tagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AlbumTagEditorCopy("Redaguoti žymas", "Albumas nerastas", "Albumo žymos", "Albumo pavadinimas", "Albumo atlikėjas", "Išleidimo metai", "Žanras", "Palieskite, kad pasirinktumėte naują viršelį", "Dainos", "Takelis", "Dainos pavadinimas", "Dainos atlikėjas", "Takelio numeris", "Disko numeris")
-    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Atlikėjo informacija", "Diskografija", "Įkeliama diskografija…", "Diskografija nepasiekiama", "Išleidimo data")
+    val artistInfo_artistInfoCopy_1 get() = ArtistInfoCopy("Atlikėjo informacija", "Diskografija", "Įkeliama diskografija…", "Diskografija nepasiekiama")
     const val artistInfo_closeArtistInfoLabel_1 = "Uždaryti atlikėjo informaciją"
     val audiobookTagEditorScreen_audiobookTagEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.tags.AudiobookTagEditorCopy("Redaguoti garsinę knygą", "Garsinė knyga nerasta", "Knygos informacija", "Knygos pavadinimas", "Autorius", "Aprašas", "Išleidimo metai", "Žanras", "Palieskite viršelį, kad jį pakeistumėte", "Dalys", "Dalies pavadinimas", "Dalies atlikėjas", "Dalies numeris", "Disko numeris", "Išsaugoti")
-    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Garsinės knygos", "Tęsti klausymą", "Visos garsinės knygos", "Autorius", "Tęsti", "Leisti", "Leisti dar kartą", "Pradėti iš naujo", "Skyriai", "Baigta", "Nepradėta", "Klausoma", "Greitis", "Dalys", "Atgal 15 sekundžių", "Pirmyn 15 sekundžių", "Redaguoti garsinės knygos žymas")
+    val audiobook_audiobookCopy_1 get() = AudiobookUiCopy("Garsinės knygos", "Tęsti klausymą", "Visos garsinės knygos", "Autorius", "Tęsti", "Leisti", "Leisti dar kartą", "Pradėti iš naujo", "Skyriai", "Baigta", "Nepradėta", "Klausoma", "Redaguoti garsinės knygos žymas")
     val audiobook_audiobookDescriptionCopy_1 get() = AudiobookDescriptionCopy("Apie šią knygą", "Įkeliamas aprašas…", "Aprašo nėra", "DAUGIAU", "Uždaryti aprašą")
     const val audiobook_audiobookFinishedLabel_1 = "Baigta"
     const val audiobook_audiobookPartsCount_variant_1 = "dalių"
@@ -70,7 +70,6 @@ internal object LithuanianTranslations {
     const val equalizer_preampLabel_1 = "Pirminis stiprinimas"
     const val externalAudio_externalAudioLabel_1 = "Išorinis garso įrašas"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Palaikykite skiltį ir vilkite, kad pakeistumėte jos vietą", "Paskutinį kartą leista", "Fiksuota vieta", "Perkelti aukštyn", "Perkelti žemyn", "Keisti tvarką")
-    const val homeLayoutScreen_homeLayoutSubtitle_1 = "Tinkinkite pagrindinio ekrano išvaizdą"
     const val homeLayoutScreen_homeLayoutTitle_1 = "Pradžios puslapio išdėstymas"
     const val home_albumOfDayTitle_1 = "Dienos albumas"
     const val home_availableReleasesLabel_plural_1 = "galimų leidinių"
@@ -84,12 +83,9 @@ internal object LithuanianTranslations {
         indexingMessage = "Dainos ir albumai čia pasirodys, kai indeksavimas bus baigtas",
         emptyLibraryTitle = "Muzikos nerasta",
         emptyLibraryMessage = "Dainos ir albumai čia pasirodys, kai pridėsite muziką į numatytąjį įrenginio Music aplanką",
-        noRecentAdditionsTitle = "Neseniai pridėtų dar nėra",
-        noRecentAdditionsMessage = "Pridėkite albumų į įrenginio Music aplanką, ir naujausi čia pasirodys automatiškai",
         recentlyPlayedSongsTitle = "Neseniai grota",
         recentlyPlayedSongsEmpty = "Paleiskite dainą, kad pradėtumėte kaupti klausymosi istoriją",
         favoriteAlbumsTitle = "Mėgstami albumai",
-        favoriteAlbumsSubtitle = "Muzika, prie kurios dažnai grįžtate",
         noFavoriteAlbumsTitle = "Dar neatidarytas nė vienas albumas",
         noFavoriteAlbumsMessage = "Atidarykite albumą, kad čia matytumėte jo viršelį",
     )
@@ -123,11 +119,11 @@ internal object LithuanianTranslations {
     const val home_localizedCountLabel_plural_9 = "žanras"
     val home_localizedPlaylistCountLabel_1 get() = Triple("grojaraštis", "grojaraščiai", "grojaraščių")
     val home_repeatModeLabel_1 get() = Triple("Tvarka", "Kartoti vieną", "Kartoti viską")
-    val home_rootUiCopy_1 get() = RootUiCopy("Reikia prieigos prie saugyklos", "Programėlė ieško muzikos Music aplanke", "Leisti prieigą", "Elovaire", "Visi albumai", "Abėcėlės tvarka pagal atlikėją ir albumo pavadinimą", "Pervadinti grojaraštį", "Išsaugoti", "Naujas grojaraštis", "Grojaraščio viršelio pakaitinis paveikslėlis", "Sukurti grojaraštį", "Palieskite, kad sukurtumėte grojaraštį", "Grojaraščio pavadinimas", "Išvalyti pavadinimą", "Grojaraštyje dar nėra dainų", "Ieškoti bibliotekoje", "Pridėti dainų", "Įkeliami dainos žodžiai…", "Dainos žodžiai nepasiekiami", "Slėpti žodžius", "Gerai", "Albumas nerastas", "Grojaraštis nerastas", "Dažniausiai klausomos dainos", "galimų leidinių", "Leisti albumą", "Leisti albumą atsitiktine tvarka", "Redaguoti žymas", "Išsaugoti pakeitimus", "Redaguoti grojaraštį")
+    val home_rootUiCopy_1 get() = RootUiCopy("Reikia prieigos prie saugyklos", "Programėlė ieško muzikos Music aplanke", "Leisti prieigą", "Elovaire", "Visi albumai", "Abėcėlės tvarka pagal atlikėją ir albumo pavadinimą", "Pervadinti grojaraštį", "Išsaugoti", "Naujas grojaraštis", "Grojaraščio viršelio pakaitinis paveikslėlis", "Sukurti grojaraštį", "Grojaraščio pavadinimas", "Išvalyti pavadinimą", "Grojaraštyje dar nėra dainų", "Ieškoti bibliotekoje", "Pridėti dainų", "Įkeliami dainos žodžiai…", "Dainos žodžiai nepasiekiami", "Slėpti žodžius", "Gerai", "Albumas nerastas", "Grojaraštis nerastas", "Dažniausiai klausomos dainos", "galimų leidinių", "Leisti albumą", "Leisti albumą atsitiktine tvarka", "Redaguoti žymas", "Išsaugoti pakeitimus", "Redaguoti grojaraštį")
     const val library_albumName_1 = "albumą"
     const val library_artistName_1 = "atlikėją"
     const val library_autoUpdatingLabel_1 = "Atnaujinama automatiškai"
-    val library_commonUiCopy_1 get() = CommonUiCopy("Pradžia", "Biblioteka", "Grojaraščiai", "Paieška", "Dainos", "Albumai", "Atlikėjai", "Žanrai", "Šviesi", "Tamsi", "Sistema", "rasta", "Tavo muzika, ištobulinta į elegantišką patirtį")
+    val library_commonUiCopy_1 get() = CommonUiCopy("Pradžia", "Biblioteka", "Grojaraščiai", "Paieška", "Dainos", "Albumai", "Atlikėjai", "Žanrai", "Šviesi", "Tamsi", "Sistema")
     const val library_dateAddedName_1 = "pridėjimo datą"
     const val library_durationName_1 = "trukmę"
     const val library_genreName_1 = "žanrą"
@@ -173,7 +169,7 @@ internal object LithuanianTranslations {
     const val playback_playingFromPrefix_1 = "Groja iš"
     const val playback_privacyPolicySettingsSubtitle_1 = "Kaip Elovaire tvarko failus, leidimus, tinklo užklausas ir programos duomenis"
     const val playback_queueTitle_1 = "Eilė"
-    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Miego laikmatis", "Išjungta", "Dainos pabaigoje", "Patvirtinti", "Uždaryti miego laikmatį")
+    val playback_sleepTimerCopy_1 get() = SleepTimerCopy("Miego laikmatis", "Dainos pabaigoje", "Patvirtinti", "Uždaryti miego laikmatį")
     const val playlistFeedback_localizedPlaylistCreateError_1 = "Naudotojo duomenų operacijų eilė pilna"
     const val playlistFeedback_playlistDatabaseFailure_1 = "Duomenų bazės operacija nepavyko"
     const val playlistFeedback_playlistMutationNoResult_1 = "Pakeitimas nepateikė rezultato"
@@ -203,30 +199,29 @@ internal object LithuanianTranslations {
             privacyPolicySection("GitHub naujinimai", "Tik GitHub naudojanti naujinimo programa tikrina viešus leidimus ir atsisiunčia APK bei kontrolinę sumą, kai tikrinate naujinimus arba ateina automatinio patikrinimo pirmame plane laikas. GitHub gauna įprastą užklausos informaciją, pavyzdžiui, jūsų IP adresą. Prieš paprašydama Android įdiegti naujinimą, Elovaire patikrina kontrolinę sumą, paketo pavadinimą, versiją ir pasirašymo sertifikatą."),
             privacyPolicySection("Bendrinimas, saugojimas ir trynimas", "Elovaire neparduoda ir nebendrina jūsų vietinių muzikos duomenų. Vietiniai duomenys išlieka, kol išvalote programėlės duomenis, pašalinate juos programėlės funkcija arba pašalinate programėlę. Laikini naujinimų failai išvalomi, kai jų nebereikia. Šaltinio kodas ir leidimų APK skelbiami github.com/droidbeauty/elovaire-music."),
         )
-    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tinklo šaltiniai", "Pasiekiama", "Tikrinama…", "Prisijungti", "Leisti vietinį tinklą", "Pridėti šaltinį", "Uždaryti šaltinių pasirinkimą", "Pasirinkite aplanką šiame įrenginyje", "NAS arba WebDAV", "Prisijunkite prie tinklo muzikos šaltinio", "Pašalinti tinklo šaltinį?", "Šaltinis bus pašalintas tik iš bibliotekos. Tinkle esantys failai nebus ištrinti", "Pašalinti", "Tinklo šaltinis", "Išsaugoti tinklo šaltinį", "Pavadinimas", "Serveris", "HTTPS serveris", "Bendrinimas / kelias", "Kelias", "Naudotojo vardas", "Domenas / darbo grupė (nebūtina)", "Slaptažodis", "Ryšys pasiekiamas", "Leiskite prieigą prie vietinio tinklo „Android“ nustatymuose", "Reikia autentifikavimo", "Pagrindinis kompiuteris nepasiekiamas", "Patikrinkite serverį ir kelią", "Tinklo šaltinis nepasiekiamas", "Tikrinamas ryšys…")
+    val privacy_networkSourcesCopy_1 get() = NetworkSourcesCopy("Tinklo šaltiniai", "Pasiekiama", "Tikrinama…", "Prisijungti", "Leisti vietinį tinklą", "Pridėti šaltinį", "Uždaryti šaltinių pasirinkimą", "Pasirinkite aplanką šiame įrenginyje", "Prisijunkite prie tinklo muzikos šaltinio", "Pašalinti tinklo šaltinį?", "Šaltinis bus pašalintas tik iš bibliotekos. Tinkle esantys failai nebus ištrinti", "Pašalinti", "Tinklo šaltinis", "Pavadinimas", "Serveris", "HTTPS serveris", "Bendrinimas / kelias", "Kelias", "Naudotojo vardas", "Domenas / darbo grupė (nebūtina)", "Slaptažodis", "Ryšys pasiekiamas", "Leiskite prieigą prie vietinio tinklo „Android“ nustatymuose", "Reikia autentifikavimo", "Pagrindinis kompiuteris nepasiekiamas", "Patikrinkite serverį ir kelią", "Tinklo šaltinis nepasiekiamas", "Tikrinamas ryšys…")
     const val privacy_privacyPolicyCopy_1 = "Privatumo politika"
-    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Atkūrimo juostos stilius", "Pritaikykite atkūrimo modulį", "Slankusis", "Kompaktiškas")
+    val search_nowPlayingBarStyleCopy_1 get() = NowPlayingBarStyleCopy("Atkūrimo juostos stilius", "Slankusis", "Kompaktiškas")
     const val search_nowPlayingStyleDescription_variant_1 = "Per visą plotį iškart virš naršymo juostos"
     const val search_nowPlayingStyleDescription_variant_2 = "Slankusis grotuvas virš naršymo juostos"
     const val search_recentAdditionsEmptyMessage_1 = "Pridėkite muzikos prie įrenginio, kad ji būtų rodoma čia"
-    val search_searchCopy_1 get() = SearchUiCopy("Atlikėjai, albumai ir daugiau", "Išvalyti paiešką", "Dar nieko neieškota", "Ieškant dainų ir albumų rezultatai bus rodomi čia", "Siūlomi albumai", "Galbūt norėsite jų paklausyti dar kartą", "Naujausios paieškos", "Išvalyti istoriją", "Rezultatų nėra", "Bibliotekoje nerasta rezultatų pagal", "", "atitinkančių atlikėjų", "atitinkančių albumų", "atitinkančių dainų")
+    val search_searchCopy_1 get() = SearchUiCopy("Atlikėjai, albumai ir daugiau", "Išvalyti paiešką", "Dar nieko neieškota", "Ieškant dainų ir albumų rezultatai bus rodomi čia", "Siūlomi albumai", "Naujausios paieškos", "Išvalyti istoriją", "Rezultatų nėra", "Bibliotekoje nerasta rezultatų pagal", "", "atitinkančių atlikėjų", "atitinkančių albumų", "atitinkančių dainų")
     val settingsFeature_audiobookExtraCopy_1 get() = AudiobookExtraCopy("Atkūrimo greitis", "Koreguok garsinės knygos skaitymo greitį", "Atsuk tęsiant", "Tęsdamas knygą grįžk pasirinktu laiku atgal")
     const val settingsFeature_audiobookPlaybackCategory_1 = "Atkūrimas"
-    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Garsinių knygų nustatymai", "Tinkink garsinių knygų atkūrimą", "Atsukimo trukmė", "Prasukimo trukmė", "s", "Tęsti garsinę knygą", "Tęsk nuo paskutinės išsaugotos vietos")
+    val settingsFeature_audiobookSettingsCopy_1 get() = AudiobookSettingsCopy("Garsinių knygų nustatymai", "Atsukimo trukmė", "Prasukimo trukmė", "s", "Tęsti garsinę knygą", "Tęsk nuo paskutinės išsaugotos vietos")
     const val settingsFeature_smartPlaylistDescription_1 = "Neseniai į tavo biblioteką įtrauktos dainos"
     const val settingsFeature_smartPlaylistDescription_2 = "Dainos, kurių dažniausiai klausaisi"
     const val settingsFeature_smartPlaylistDescription_3 = "Dainos, kurias pažymėjai kaip mėgstamas"
     val settingsFeature_smartPlaylistSettingsCopy_1 get() = SmartPlaylistSettingsCopy("Išmanieji grojaraščiai", "Pritaikyk išmaniųjų grojaraščių veikimą", "Galimi rinkiniai", "Grojaraščio ilgis", "Pasirink, kiek dainų gali rodyti kiekvienas išmanusis rinkinys")
     fun settingsScreen_crossfadeSummary_dynamic_1(formattedDuration: String, silence: Int) = "$formattedDuration s suliejimo · Tylos slenkstis $silence dB"
-    const val settingsScreen_languageFlag_1 = "🇱🇹"
     const val settingsScreen_updateActionLabel_1 = "Tikrinti"
     val settings_crossfadeCopy_1 get() = CrossfadeCopy("Suliejimo trukmė", "Nustato, kiek laiko dainos persidengia pereinant", "Tylos slenkstis", "Kūrinio pradžioje ir pabaigoje tylesnis nei šis lygis garsas laikomas tyla")
     val settings_libraryScanStatusCopy_1 get() = LibraryScanStatusCopy("Nuskaitoma", "Baigta")
     val settings_playlistManagementCopy_1 get() = listOf("Importuoti", "Eksportuoti viską", "Neturite grojaraščių", "Sukurkite bent vieną grojaraštį, kad galėtumėte jį eksportuoti", "Eksportuoti")
-    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nustatymai", "Išvaizda", "Tema", "Teksto dydis", "Kalba", "Garsas", "Bosų stiprinimas", "Erdviškumas", "Ekvalaizeris", "Kiti nustatymai", "Skenuoti biblioteką", "Atnaujina indeksą ieškant naujos medijos", "Skenuoti", "Pakeitimai")
+    val settings_settingsCopy_1 get() = SettingsLanguageCopy("Nustatymai", "Išvaizda", "Tema", "Kalba", "Garsas", "Erdviškumas", "Ekvalaizeris", "Kiti nustatymai", "Skenuoti biblioteką", "Atnaujina indeksą ieškant naujos medijos", "Skenuoti", "Pakeitimai")
     const val settings_volumeNormalizationSubtitle_1 = "Sumažina garsumo skirtumus tarp dainų, kai tai palaiko failo metaduomenys"
     const val settings_volumeNormalizationTitle_1 = "Garsumo normalizavimas"
-    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Garso takelių suliejimas", "Koreguok perėjimą tarp dainų", "Tvarkyti grojaraščius", "Importuok ir eksportuok savo grojaraščius", "Dainų žodžiai internete", "Gauk dainų žodžius iš LRCLIB", "Tikrinti, ar yra naujinių", "Patikrink, ar yra naujesnė versija")
+    val settings_withLocalizedSettingsEntries_1 get() = SettingsEntryCopy("Garso takelių suliejimas", "Tvarkyti grojaraščius", "Importuok ir eksportuok savo grojaraščius", "Dainų žodžiai internete", "Gauk dainų žodžius iš LRCLIB", "Tikrinti, ar yra naujinių", "Patikrink, ar yra naujesnė versija")
     val smartPlaylistDetail_smartPlaylistActionCopy_1 get() = SmartPlaylistActionCopy("Maišyti išmanųjį grojaraštį", "Ištrinti išmanųjį grojaraštį")
     val smartPlaylistDetail_smartPlaylistDeleteCopy_1 get() = SmartPlaylistDeleteCopy("Ištrinti išmanųjį grojaraštį?", "Bus pašalintos tik išsaugotos taisyklės")
     const val smartPlaylistDetail_smartPlaylistEditRulesLabel_1 = "Redaguoti taisykles"
@@ -302,7 +297,7 @@ internal object LithuanianTranslations {
     const val tagFeedback_unableToSaveTags_1 = "Nepavyko išsaugoti žymų"
     const val tagFeedback_unsupportedArtworkError_1 = "Viršelio negalima saugiai įterpti į šį garso formatą"
     const val tagFeedback_unsupportedTagUriError_1 = "Failo adresas nepalaikomas"
-    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Garso diskretizavimo dažnio didinimas", "Įjungti dažnio didinimą", "Filtruojamas diskretizavimo dažnio keitimas atkuriant", "Išjungta", "Dažnio didinimo daugiklis", "Didelio tikslumo filtras", "Tikslesnis filtras naudoja daugiau baterijos. Jį išjungus naudojamas subalansuotas filtras", "Lygio atsarga", "Sumažinkite išvesties lygį, kad liktų vietos interpoliacijos sukurtiems pikams", "Dažnio didinimas išsaugo tono aukštį, trukmę ir garso kanalus. Jis neatkuria glaudinant prarastų detalių; naudojamas didžiausias palaikomas daugiklis iki 384 kHz, o kitu atveju paliekamas pradinis dažnis; Android gali dar kartą pakeisti išvesties dažnį, o funkcija naudoja programinį apdorojimą vietoj tiesioginio ar aparatūrai perduoto atkūrimo")
+    val upscaler_upscalerCopy_1 get() = UpscalerCopy("Garso diskretizavimo dažnio didinimas", "Įjungti dažnio didinimą", "Filtruojamas diskretizavimo dažnio keitimas atkuriant", "Dažnio didinimo daugiklis", "Didelio tikslumo filtras", "Tikslesnis filtras naudoja daugiau baterijos. Jį išjungus naudojamas subalansuotas filtras", "Lygio atsarga", "Sumažinkite išvesties lygį, kad liktų vietos interpoliacijos sukurtiems pikams", "Dažnio didinimas išsaugo tono aukštį, trukmę ir garso kanalus. Jis neatkuria glaudinant prarastų detalių; naudojamas didžiausias palaikomas daugiklis iki 384 kHz, o kitu atveju paliekamas pradinis dažnis; Android gali dar kartą pakeisti išvesties dažnį, o funkcija naudoja programinį apdorojimą vietoj tiesioginio ar aparatūrai perduoto atkūrimo")
     const val upscaler_upscalerSetToDefault_1 = "Atkurti numatytuosius nustatymus"
     val widgetCopy_widgetCopy_1 get() = listOf("Ankstesnis kūrinys", "Kitas kūrinys")
 }
