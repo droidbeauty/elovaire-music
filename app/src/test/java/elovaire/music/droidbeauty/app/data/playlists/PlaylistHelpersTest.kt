@@ -8,6 +8,17 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun deletingTracksPreservesUnaffectedListsAndRemainingDuplicates() {
+        val unaffected = Playlist(1L, "A", listOf(4L, 4L))
+        val affected = Playlist(2L, "B", listOf(2L, 4L, 2L, 4L, 3L))
+        val lists = listOf(unaffected, affected)
+        assertNull(removeSongReferencesFromPlaylists(lists, setOf(7L)))
+        val result = requireNotNull(removeSongReferencesFromPlaylists(lists, setOf(2L)))
+        assertTrue(result.first() === unaffected)
+        assertEquals(listOf(4L, 4L, 3L), result.last().songIds)
+    }
+
+    @Test
     fun importedPlaylistKeysIgnoreZerosButPreserveOrderAndRepetitions() {
         val saved = Playlist(1L, "  A  Mix ", listOf(0L, -2L, 3L))
         val same = Playlist(2L, "A Mix", listOf(-2L, 0L, 3L))

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -22,7 +23,7 @@ import elovaire.music.droidbeauty.app.data.update.AppUpdateUiState
 import elovaire.music.droidbeauty.app.data.update.UpdateController
 import elovaire.music.droidbeauty.app.domain.model.*
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
-import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
+import elovaire.music.droidbeauty.app.ui.i18n.sleepTimerCopy
 import elovaire.music.droidbeauty.app.ui.i18n.settingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.settingsAccessibilityCopy
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireTheme
@@ -66,9 +67,16 @@ class KeepScreenAwakeSettingsTest {
         var selected = AppLanguage.English
         showSettings(languageSelected = { selected = it })
         openLanguageSheet()
-        awaitLanguageChoice().performClick()
+        val albanian = awaitLanguageChoice()
+        val english = rule.onNode(hasText("English") and isSelected()).assertIsDisplayed()
+        assertTrue(english.getUnclippedBoundsInRoot().bottom <= albanian.getUnclippedBoundsInRoot().top)
+        val confirm = rule.onNodeWithText("Confirm").assertIsDisplayed().getUnclippedBoundsInRoot()
+        with(rule.density) { assertTrue((confirm.bottom - confirm.top).roundToPx() >= 52.dp.roundToPx()) }
+        val device = androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
+        assertTrue(device.takeScreenshot(rule.activity.cacheDir.resolve("language-picker.png")))
+        albanian.performClick()
         rule.runOnIdle { assertTrue(selected == AppLanguage.English) }
-        rule.onNodeWithText(rootUiCopy(AppLanguage.English).ok).performClick()
+        rule.onNodeWithText(sleepTimerCopy(AppLanguage.English).confirm).performClick()
         rule.runOnIdle { assertTrue(selected == AppLanguage.Albanian) }
     }
 
@@ -85,7 +93,7 @@ class KeepScreenAwakeSettingsTest {
         rule.onNodeWithText(AppLanguage.Albanian.nativeName).assertDoesNotExist()
         openLanguageSheet()
         awaitLanguageChoice().assertIsNotSelected()
-        rule.onNodeWithText(rootUiCopy(language).ok).performClick()
+        rule.onNodeWithText(sleepTimerCopy(language).confirm).performClick()
         rule.runOnIdle { assertTrue(confirmed == language) }
     }
 

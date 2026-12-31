@@ -20,6 +20,18 @@ import org.junit.rules.TemporaryFolder
 
 class NetworkLibraryScannerTest {
     @Test
+    fun directoryArtWinsOverCachedArtworkAndMissingDirectoryArtKeepsTheCachedCover() {
+        val source = NetworkLibrarySource("nas", "Music", NetworkLibraryProtocol.WebDav,
+            "https://example.test", "", "listener", "key")
+        val cached = TestUri("file:///old.jpg")
+        val fresh = TestUri("file:///new.jpg")
+        val original = inventory("Album/song.mp3", 1L)
+        val previous = original.copy(song = original.song.copy(artUri = cached))
+        assertEquals(fresh, networkEntryArtwork(source, previous.entry, previous, mapOf("Album" to fresh)))
+        assertEquals(cached, networkEntryArtwork(source, previous.entry, previous, emptyMap()))
+    }
+
+    @Test
     fun traversalPreservesProtocolSpecificBudgetAndFailureBoundaries() {
         val folder = NetworkDirectoryChild(NetworkFileEntry("root/a", true), true)
         val song = NetworkDirectoryChild(NetworkFileEntry("root/song", false), false)

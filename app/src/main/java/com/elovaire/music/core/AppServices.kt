@@ -17,6 +17,7 @@ import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryScanner
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentialStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkFileSystemRegistry
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibrarySourceStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkLibraryProtocol
 import elovaire.music.droidbeauty.app.data.library.network.NetworkCredentials
@@ -330,13 +331,6 @@ internal class AppServices(
     }
     val playbackSessionStore = PlaybackSessionStore(applicationContext)
     private val librarySnapshotStore = LibrarySnapshotStore(applicationContext)
-    val playbackResumptionGateway = DefaultPlaybackResumptionGateway(
-        hasAudioReadPermission = { applicationContext.hasAudioReadPermission() },
-        persistedSessionReader = playbackSessionStore::load,
-        progress = userDataStore,
-        librarySongsReader = { librarySnapshotStore.loadSongs().orEmpty() },
-        ioDispatcher = appDispatchers.io,
-    )
     val libraryRepository = LibraryRepository(
         appContext = applicationContext,
         scanner = LibraryScanCoordinator(
@@ -376,6 +370,19 @@ internal class AppServices(
     ).also {
         it.setLibraryFolders(preferenceStore.libraryFolders.value)
     }
+    val playbackResumptionGateway = DefaultPlaybackResumptionGateway(
+        hasAudioReadPermission = { applicationContext.hasAudioReadPermission() },
+        persistedSessionReader = playbackSessionStore::load,
+        progress = userDataStore,
+        networkScopes = {
+            val blocked = libraryRepository.contentState.value.playbackEvidence.blockedNetworkSourceIds
+            networkSourceStore.sources.value.asSequence()
+                .filter { it.enabled && it.id !in blocked }
+                .associate { it.id to OfflineMediaIdentity.sourceScope(it) }
+        },
+        librarySongsReader = { librarySnapshotStore.loadSongs().orEmpty() },
+        ioDispatcher = appDispatchers.io,
+    )
     private val networkBackend = NetworkLibraryBackend(
         optionalScope = optionalScope,
         sourceStore = networkSourceStore,

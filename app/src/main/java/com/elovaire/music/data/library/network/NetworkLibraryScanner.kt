@@ -638,6 +638,19 @@ internal class NetworkLibraryScanner(
 
 private const val MAX_CONCURRENT_METADATA_READS = 2
 
+internal fun networkEntryArtwork(
+    source: NetworkLibrarySource,
+    entry: NetworkFileEntry,
+    previous: NetworkInventoryEntry?,
+    artworkByDirectory: Map<String, Uri?>,
+): Uri {
+    artworkByDirectory[entry.path.substringBeforeLast('/', "")]?.let { return it }
+    previous?.song?.artUri?.takeUnless { ServerArtworkUri.parse(it)?.embedded == true }?.let { return it }
+    val revision = networkFingerprint(listOf(entry.path, entry.sizeBytes, entry.modifiedAtMs, entry.etag)
+        .joinToString("") { value -> value.toString().let { "${it.length}:$it" } }).take(15).toLong(16)
+    return ServerArtworkUri.createEmbedded(source, 0L, 0L, entry.path, entry.sizeBytes, revision)
+}
+
 private class NetworkInventoryEntryBuilder(private val metadataReader: NetworkMetadataReader) {
     suspend fun build(
         source: NetworkLibrarySource,
@@ -657,12 +670,7 @@ private class NetworkInventoryEntryBuilder(private val metadataReader: NetworkMe
             if (!isCurrent()) throw NetworkScanSupersededException()
             val previous = cachedByPath[entry.path]
                 ?: relocations[entry.path]
-            val revision = networkFingerprint(listOf(entry.path, entry.sizeBytes, entry.modifiedAtMs, entry.etag)
-                .joinToString("") { value -> value.toString().let { "${it.length}:$it" } }).take(15).toLong(16)
-            val embeddedArt = ServerArtworkUri.createEmbedded(source, 0L, 0L, entry.path, entry.sizeBytes, revision)
-            val artwork = artworkByDirectory[entry.path.substringBeforeLast('/', "")]
-                ?: previous?.song?.artUri?.takeUnless { ServerArtworkUri.parse(it)?.embedded == true }
-                ?: embeddedArt
+            val artwork = networkEntryArtwork(source, entry, previous, artworkByDirectory)
             if (
                 previous != null &&
                     previous.hasSameRevision(entry) &&
@@ -1044,15 +1052,32 @@ internal fun safeNetworkRelocationCandidates(
     previousById: Map<String, NetworkInventoryEntry>,
     completeListing: Boolean,
 ): Map<String, NetworkInventoryEntry> {
-    if (!completeListing) return emptyMap()
-    val currentPaths = current.mapTo(HashSet()) { it.path }
-    val idCounts = current.mapNotNull { it.sourceEntryId?.takeIf(String::isNotBlank) }
-        .groupingBy { it }.eachCount()
-    return current.mapNotNull { entry ->
-        val id = entry.sourceEntryId ?: return@mapNotNull null
-        if (idCounts[id] != 1) return@mapNotNull null
-        val previous = previousById[id] ?: return@mapNotNull null
-        if (previous.entry.path in currentPaths || !previous.hasSameRevision(entry)) return@mapNotNull null
-        entry.path to previous
-    }.toMap()
+    if (!completeListing || previousById.isEmpty()) return emptyMap()
+    // Only changed paths need uniqueness checks, but even unchanged rows can disqualify a move.
+    val candidates = ArrayList<NetworkFileEntry>()
+    val missingPaths = HashSet<String>()
+    val counts = HashMap<String, Int>()
+    for (entry in current) {
+        val id = entry.sourceEntryId ?: continue
+        val previous = previousById[id] ?: continue
+        if (entry.path == previous.entry.path || id.isBlank() || !previous.hasSameRevision(entry)) continue
+        candidates.add(entry)
+        missingPaths.add(previous.entry.path)
+        counts[id] = 0
+    }
+    if (candidates.isEmpty()) return emptyMap()
+    for (entry in current) {
+        missingPaths.remove(entry.path)
+        val id = entry.sourceEntryId ?: continue
+        val count = counts[id] ?: continue
+        counts[id] = count + 1
+    }
+    return buildMap {
+        for (entry in candidates) {
+            val id = checkNotNull(entry.sourceEntryId)
+            if (counts[id] != 1) continue
+            val previous = previousById.getValue(id)
+            if (previous.entry.path in missingPaths) put(entry.path, previous)
+        }
+    }
 }

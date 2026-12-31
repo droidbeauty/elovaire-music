@@ -230,7 +230,7 @@ private fun PreviewBar(
             .clip(shape)
             .background(surface),
     ) {
-        Box(
+        if (!rounded) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
@@ -246,7 +246,7 @@ private fun PreviewBar(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(if (rounded) ElovaireRadii.artworkSmall else ElovaireRadii.compactArtwork))
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
             )
             Column(
@@ -268,12 +268,15 @@ private fun PreviewBar(
                         .background(textColor.copy(alpha = 0.38f)),
                 )
             }
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_play),
-                contentDescription = null,
-                tint = textColor,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                if (rounded) PlaybackProgressRing(textColor) { 0.35f }
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_lucide_play),
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

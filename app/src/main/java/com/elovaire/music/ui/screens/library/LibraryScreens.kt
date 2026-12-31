@@ -3364,7 +3364,7 @@ internal fun CompactAlbumRow(
                         albumId = album.id,
                         sourceToken = sharedSourceToken,
                     ),
-                cornerRadius = ElovaireRadii.artworkSmall,
+                cornerRadius = ElovaireRadii.compactArtwork,
                 placeholderIconSize = 20.dp,
             )
             Column(

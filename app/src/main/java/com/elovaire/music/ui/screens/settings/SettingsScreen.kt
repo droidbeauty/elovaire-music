@@ -17,6 +17,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -100,7 +101,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.libraryScanStatusCopy
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.privacyPolicyCopy
 import elovaire.music.droidbeauty.app.ui.i18n.privacyPolicySettingsSubtitle
-import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.i18n.settingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.nowPlayingBarStyleCopy
 import elovaire.music.droidbeauty.app.ui.i18n.audiobookSettingsCopy
@@ -536,9 +536,9 @@ private fun LanguageSelectionDialog(
     onConfirm: (AppLanguage) -> Unit,
 ) {
     val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
-    val copy = remember(selectedLanguage) { rootUiCopy(selectedLanguage) }
+    val confirm = remember(selectedLanguage) { sleepTimerCopy(selectedLanguage).confirm }
     val languages = remember {
-        AppLanguage.entries.sortedBy { it.englishName }
+        AppLanguage.entries.sortedWith(compareBy({ it != AppLanguage.English }, { it.englishName }))
     }
     val rowSpacing = 2.dp
     var mounted by remember { mutableStateOf(false) }
@@ -563,7 +563,7 @@ private fun LanguageSelectionDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(if (compact) 1f else 0.5f)
-                .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 18.dp, end = 16.dp, bottom = 18.dp),
+                .padding(horizontal = ElovaireSpacing.screenHorizontalPadding, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -622,28 +622,25 @@ private fun LanguageSelectionDialog(
                     modifier = Modifier.padding(end = 2.dp),
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val confirmInteractionSource = rememberElovaireInteractionSource()
-                Surface(
-                    modifier = Modifier.elovaireActionBump(
-                        interactionSource = confirmInteractionSource,
-                        label = "language_confirm_bump",
-                    ),
-                    onClick = { onConfirm(pendingLanguage) },
+            val confirmInteractionSource = rememberElovaireInteractionSource()
+            Surface(
+                modifier = Modifier.fillMaxWidth().elovaireActionBump(
                     interactionSource = confirmInteractionSource,
-                    shape = RoundedCornerShape(ElovaireRadii.pill),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    label = "language_confirm_bump",
+                ),
+                onClick = { onConfirm(pendingLanguage) },
+                interactionSource = confirmInteractionSource,
+                shape = RoundedCornerShape(ElovaireRadii.module),
+                color = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.background,
+            ) {
+                Row(
+                    modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = copy.ok,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    )
+                    Icon(painterResource(R.drawable.ic_lucide_check), null, Modifier.size(18.dp))
+                    Text(confirm, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -672,8 +669,7 @@ private fun LanguagePickerOptionRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .padding(end = 16.dp)
+            .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(ElovaireRadii.tile))
             .drawBehind { drawRect(highlightColor) }
             .semantics { this.selected = selected }
@@ -685,10 +681,16 @@ private fun LanguagePickerOptionRow(
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Image(
+                painter = painterResource(language.flagResource),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp).clip(CircleShape)
+                    .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f), CircleShape),
+            )
             Text(
                 text = language.nativeName,
                 style = MaterialTheme.typography.bodyLarge.copy(
@@ -696,8 +698,6 @@ private fun LanguagePickerOptionRow(
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             SelectionIndicatorIcon(selected = selected)
         }

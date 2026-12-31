@@ -338,7 +338,7 @@ internal fun AlbumScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .albumSharedArtwork(albumId = album.id, destination = true),
-                                cornerRadius = ElovaireRadii.artwork,
+                                cornerRadius = ElovaireRadii.albumPreview,
                             )
                         }
                     }
@@ -1357,7 +1357,7 @@ private fun SelectableAlbumPickerRow(
                 uri = rememberAlbumArtworkUri(album),
                 title = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                 modifier = Modifier.size(62.dp),
-                cornerRadius = ElovaireRadii.artworkSmall,
+                cornerRadius = ElovaireRadii.compactArtwork,
             )
             Column(
                 modifier = Modifier.weight(1f),

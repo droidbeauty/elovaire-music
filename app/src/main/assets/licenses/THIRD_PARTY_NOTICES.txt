@@ -17,6 +17,12 @@ Licensed under the SIL Open Font License, Version 1.1.
 The full license is included as GEIST_LICENSE.txt.
 Source: https://github.com/vercel/geist-font
 
+Circle Flags (adapted as Android vector drawables)
+Copyright (c) 2026 HatScripts
+Licensed under the MIT License.
+The full license is included as CIRCLE_FLAGS_LICENSE.txt.
+Source: https://github.com/HatScripts/circle-flags
+
 Lucide icons
 Copyright (c) 2026 Lucide Icons and Contributors
 Licensed under the ISC License. Some Lucide icons derived from Feather Icons

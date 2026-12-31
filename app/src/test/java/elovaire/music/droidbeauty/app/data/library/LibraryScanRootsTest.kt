@@ -10,6 +10,15 @@ import org.junit.Test
 
 class LibraryScanRootsTest {
     @Test
+    fun ancestorFilteringPreservesSiblingPrefixesAndIndependentTreeGrants() {
+        val parent = LibraryFolderSelection(null, "/Audio", "Audio")
+        val sibling = parent.copy(path = "/AudioBooks")
+        val grant = parent.copy(uri = TestUri("content://tree/one"), path = "/Audio/Selected")
+        val roots = listOf(parent.copy(path = "/Audio/Live/Track"), sibling, grant, parent, parent)
+        assertEquals(listOf(sibling, grant, parent), LibraryFolderSelectionResolver.normalize(roots))
+    }
+
+    @Test
     fun libraryPathNormalizationIsSharedAcrossScanCode() {
         assertEquals("/Storage/Music", normalizeLibraryAbsolutePath(" \\Storage\\Music\\ "))
         assertEquals("Music/Live", normalizeLibraryRelativePath(" /Music/Live/ "))

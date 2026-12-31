@@ -123,7 +123,7 @@ internal fun ArtistReleaseRow(
                 title = album.title,
                 requestedSizePx = 192,
                 modifier = Modifier.size(56.dp),
-                cornerRadius = ElovaireRadii.artworkSmall,
+                cornerRadius = ElovaireRadii.compactArtwork,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(album.title, style = type.mediaTitle, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)

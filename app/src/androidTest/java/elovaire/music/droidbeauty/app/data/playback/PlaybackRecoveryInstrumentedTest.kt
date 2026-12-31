@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.playback
 import android.graphics.Bitmap
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,6 +33,51 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PlaybackRecoveryInstrumentedTest {
+    @Test
+    fun failedQueueReplacementForcesAFullRewriteOnTheNextCheckpoint() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = "failed_queue_${System.nanoTime()}_"
+        var failNext = false
+        val context = object : ContextWrapper(target) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+                val prefs = super.getSharedPreferences(prefix + name, mode)
+                if (name != "playback_session_committed") return prefs
+                return object : SharedPreferences by prefs {
+                    override fun edit(): SharedPreferences.Editor {
+                        val editor = prefs.edit()
+                        return object : SharedPreferences.Editor by editor {
+                            override fun commit(): Boolean {
+                                // Simulate the visible preference mutation even when persistence reports failure.
+                                val committed = editor.commit()
+                                if (!failNext) return committed
+                                failNext = false
+                                return false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val original = PersistedPlaybackSession(
+            listOf(1L, 2L), 1L, 0, 100L, PlaybackRepeatMode.Off, false, null, false, 1L,
+        )
+        try {
+            val store = PlaybackSessionStore(context)
+            store.save(original)
+            failNext = true
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                store.save(original.copy(queueSongIds = listOf(3L), currentSongId = 3L))
+            }
+            store.save(original.copy(positionMs = 700L))
+            val restored = checkNotNull(PlaybackSessionStore(context).load())
+            assertEquals(original.queueSongIds, restored.queueSongIds)
+            assertEquals(700L, restored.positionMs)
+        } finally {
+            target.deleteSharedPreferences(prefix + "playback_session_committed")
+        }
+    }
+
     @Test
     fun scopedNetworkQueueSurvivesAStoreRecreation() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext

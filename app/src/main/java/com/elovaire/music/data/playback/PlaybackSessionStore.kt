@@ -141,6 +141,9 @@ internal class PlaybackSessionStore(
             committedPreferences.getLong(KEY_GENERATION, 0L) + 1L,
             1L,
         )
+        // A failed commit can still replace the in-memory preferences. The next save
+        // must rewrite the whole queue, even when returning to the last durable session.
+        lastSavedSession = null
         val persisted = committedPreferences.edit().commitChanges {
             putInt(KEY_FORMAT_VERSION, CURRENT_FORMAT_VERSION)
             putLong(KEY_GENERATION, nextGeneration)

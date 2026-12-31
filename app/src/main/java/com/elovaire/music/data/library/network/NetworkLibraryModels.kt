@@ -52,7 +52,10 @@ internal data class NetworkLibrarySource(
     val sftpHostKeyFingerprint: String? = null,
     val sftpTrustEndpoint: String? = null,
     val serverLibraryId: String? = null,
-)
+) {
+    // Every copy owns a fresh scope, including account and endpoint changes.
+    val offlineScope: String by lazy { OfflineMediaIdentity.computeSourceScope(this) }
+}
 
 internal data class NetworkCredentials(
     val username: String,

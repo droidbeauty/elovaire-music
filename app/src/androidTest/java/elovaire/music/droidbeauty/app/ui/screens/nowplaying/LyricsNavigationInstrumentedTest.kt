@@ -2,7 +2,9 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import android.net.Uri
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ActivityScenario
@@ -24,6 +26,7 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackSleepTimerState
 import elovaire.music.droidbeauty.app.data.playback.PlaybackTransportState
 import elovaire.music.droidbeauty.app.data.playback.PlaybackVolumeState
 import elovaire.music.droidbeauty.app.data.settings.NowPlayingSettingsStore
+import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
@@ -43,6 +46,22 @@ import org.junit.runner.RunWith
 class LyricsNavigationInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
+
+    @Test
+    fun bothDockStylesTogglePlaybackWithoutOpeningThePlayer() {
+        for (style in NowPlayingBarStyle.entries) {
+            val fixture = Fixture()
+            fixture.open(style).use {
+                tap("Play")
+                assertTrue(device.wait(Until.gone(By.desc("Play")), 4_000L))
+                tap("Pause")
+                assertTrue(device.wait(Until.gone(By.desc("Pause")), 4_000L))
+                assertTrue(device.wait(Until.hasObject(By.desc("Play")), 4_000L))
+                assertEquals(0, fixture.playerOpens)
+                assertTrue(device.takeScreenshot(instrumentation.targetContext.cacheDir.resolve("dock-$style.png")))
+            }
+        }
+    }
 
     @Test
     fun firstEntryShowsLoadingUntilLyricsArrive() {
@@ -191,6 +210,8 @@ class LyricsNavigationInstrumentedTest {
             fileName = "$id.mp3", albumId = 1L, durationMs = 180_000L, trackNumber = id.toInt(),
             discNumber = 1, dateAddedSeconds = 1L, uri = Uri.parse("content://lyrics-navigation/$id"), artUri = null,
         ) }
+        val playing = MutableStateFlow(false)
+        var playerOpens = 0
         val nowPlaying = MutableStateFlow(PlaybackNowPlayingState(songs.first()))
         val requests = ConcurrentLinkedQueue<Long>()
         val seeks = ConcurrentLinkedQueue<Long>()
@@ -210,6 +231,7 @@ class LyricsNavigationInstrumentedTest {
                 "getVolumeState" -> MutableStateFlow(PlaybackVolumeState())
                 "getSleepTimerState" -> MutableStateFlow(PlaybackSleepTimerState())
                 "setProgressConsumerActive" -> Unit
+                "togglePlayback" -> { playing.value = !playing.value }
                 "skipNext", "skipPrevious" -> {
                     val index = songs.indexOfFirst { it.id == nowPlaying.value.currentSong?.id }
                     val next = (index + if (method.name == "skipNext") 1 else -1).coerceIn(songs.indices)
@@ -226,11 +248,28 @@ class LyricsNavigationInstrumentedTest {
             )
         }
 
-        fun open(): ActivityScenario<PlaylistTestActivity> {
+        fun open(style: NowPlayingBarStyle? = null): ActivityScenario<PlaylistTestActivity> {
             val scenario = ActivityScenario.launch(PlaylistTestActivity::class.java)
             scenario.onActivity { activity ->
                 val model = NowPlayingViewModel(playback, this, this, this)
                 activity.viewModelStore.put("lyrics", model)
+                if (style != null) {
+                    activity.setContent {
+                        val showsPause by playing.collectAsStateWithLifecycle()
+                        ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                            CompactNowPlayingDockHost(
+                                viewModel = model,
+                                song = songs.first(),
+                                style = style,
+                                modifier = Modifier.statusBarsPadding(),
+                                transportShowsPause = showsPause,
+                                chromeVisibility = rootChromeVisibility(HOME_ROUTE, false, false, true, PlayerLayerState.Compact),
+                                onOpenPlayer = { playerOpens++ },
+                            )
+                        }
+                    }
+                    return@onActivity
+                }
                 model.setLyricsVisible(true)
                 activity.setContent {
                     val track by nowPlaying.collectAsStateWithLifecycle()

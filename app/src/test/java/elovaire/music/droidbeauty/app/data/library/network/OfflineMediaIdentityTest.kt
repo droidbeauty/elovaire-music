@@ -8,6 +8,16 @@ import org.junit.Test
 
 class OfflineMediaIdentityTest {
     @Test
+    fun copiedSourcesRecomputeOnlyIdentityBearingFields() {
+        val source = NetworkLibrarySource("server", "Music", NetworkLibraryProtocol.WebDav,
+            "https://example.test/music", "tracks", "listener", "key")
+        val key = OfflineMediaIdentity.itemKey(source, "album/song.flac")
+        assertEquals(key, OfflineMediaIdentity.itemKey(source.copy(name = "New name"), "album/song.flac"))
+        assertNotEquals(key, OfflineMediaIdentity.itemKey(source.copy(username = "other"), "album/song.flac"))
+        assertNotEquals(key, OfflineMediaIdentity.itemKey(source.copy(shareOrPath = "other"), "album/song.flac"))
+    }
+
+    @Test
     fun scopesAndRevisionsAreStableAcrossProcessGenerationsAndIsolateAccounts() {
         val source = NetworkLibrarySource("source", "NAS", NetworkLibraryProtocol.WebDav,
             "https://example.test/music", "", "listener", "credential-key")

@@ -27,6 +27,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.down
+import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.up
 import androidx.compose.ui.test.cancel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -165,6 +167,32 @@ class PlaybackProgressAccessibilityTest {
         checkFill(false, true)
         rule.runOnIdle { volume = 1f }
         checkFill(true, true)
+    }
+
+    @Test
+    fun volumeDragExpandsTrackResistsMotionAndReachesBothEnds() {
+        var volume by mutableFloatStateOf(0.25f)
+        rule.setContent {
+            Box(Modifier.width(300.dp).background(Color.Black)) {
+                VolumeControlBar(volume = volume, contentColor = Color.White, onVolumeChanged = { volume = it })
+            }
+        }
+        val slider = rule.onNodeWithTag("player_volume_control")
+        fun fillHeight(): Int {
+            val pixels = slider.captureToImage().toPixelMap()
+            return (0 until pixels.height).count { pixels[pixels.width / 8, it].red > 0.6f }
+        }
+        val rest = fillHeight()
+        slider.performTouchInput { down(Offset(width * 0.25f, center.y)) }
+        assertTrue(fillHeight() > rest)
+        slider.performTouchInput { moveTo(Offset(width * 0.75f, center.y)) }
+        rule.runOnIdle { assertEquals(0.25f + 0.5f / 1.05f, volume, 0.002f) }
+        slider.performTouchInput { moveTo(Offset(width.toFloat(), center.y)) }
+        rule.runOnIdle { assertEquals(1f, volume, 0.001f) }
+        slider.performTouchInput { moveTo(Offset(0f, center.y)) }
+        rule.runOnIdle { assertEquals(0f, volume, 0.001f) }
+        slider.performTouchInput { moveTo(center); up() }
+        assertEquals(rest, fillHeight())
     }
 
     @Test

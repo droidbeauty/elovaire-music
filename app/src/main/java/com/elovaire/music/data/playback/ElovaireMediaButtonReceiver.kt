@@ -11,10 +11,15 @@ import elovaire.music.droidbeauty.app.core.getParcelableExtraCompat
 import elovaire.music.droidbeauty.app.core.security.IntegrityDecision
 import elovaire.music.droidbeauty.app.data.playback.library.ResolvedPlayableQueue
 import elovaire.music.droidbeauty.app.data.library.AudiobookCatalog
+import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,13 +40,14 @@ internal class DefaultPlaybackResumptionGateway(
     private val librarySongsReader: () -> List<Song>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val progress: AudiobookProgressRepository? = null,
+    private val networkScopes: () -> Map<String, String> = { emptyMap() },
 ) : PlaybackResumptionGateway {
     override suspend fun resolve(): MediaButtonPlaybackResumption? = withContext(ioDispatcher) {
         if (!hasAudioReadPermission()) return@withContext null
         val persisted = persistedSessionReader() ?: return@withContext null
         val currentSongId = persisted.currentSongId ?: return@withContext null
         if (currentSongId !in persisted.queueSongIds) return@withContext null
-        val resolved = resolveMediaButtonResumption(persisted, librarySongsReader()) ?: return@withContext null
+        val resolved = resolveMediaButtonResumption(persisted, librarySongsReader(), networkScopes) ?: return@withContext null
         val book = resolved.queue.audiobookContext ?: return@withContext resolved
         progress?.awaitProgressLoaded()
         val position = persisted.restorePositionMs(currentSongId, progress?.load(book.bookKey))
@@ -90,17 +96,23 @@ internal fun clearPendingMediaButtonResumption() = pendingMediaButtonResumption.
 internal fun resolveMediaButtonResumption(
     persisted: PersistedPlaybackSession?,
     songs: List<Song>,
+    networkScopes: () -> Map<String, String> = { emptyMap() },
 ): MediaButtonPlaybackResumption? {
     persisted ?: return null
     if (songs.isEmpty() || persisted.queueSongIds.isEmpty() || persisted.currentSongId == null) return null
-    val songsById = if (persisted.queueSongIds.size >= songs.size / 2) {
-        songs.associateBy(Song::id)
-    } else {
-        val requestedIds = persisted.queueSongIds.toHashSet()
-        HashMap<Long, Song>(requestedIds.size).also { matches ->
-            songs.forEach { song ->
-                if (song.id in requestedIds) matches[song.id] = song
-            }
+    val requestedIds = persisted.queueSongIds.toHashSet()
+    val songsById = HashMap<Long, Song>(requestedIds.size)
+    val scopes by lazy(LazyThreadSafetyMode.NONE, networkScopes)
+    for (song in songs) {
+        if (song.id !in requestedIds) continue
+        val previous = songsById.put(song.id, song)
+        if (previous != null && previous.uri != song.uri) return null
+        val savedScope = persisted.networkSourceScopes[song.id]
+        if (NetworkResourceUri.isNetworkUri(song.uri)) {
+            val source = NetworkResourceUri.sourceId(song.uri) ?: return null
+            if (savedScope == null || savedScope != scopes[source]) return null
+        } else if (savedScope != null) {
+            return null
         }
     }
     val queue = persisted.queueSongIds.map { songsById[it] ?: return null }
@@ -151,34 +163,47 @@ class ElovaireMediaButtonReceiver : MediaButtonReceiver() {
             pendingResult.finish()
             return
         }
-        app.integrityScope.launch {
-            try {
-                if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
-                    !app.integrityCoordinator.allowsAccess()
-                ) return@launch
-                val generation = app.integrityCoordinator.accessGeneration() ?: return@launch
-                val gateway = app.integrityCoordinator.ifAllowed { app.container.playbackResumptionGateway }
-                    ?: return@launch
-                val resumption = gateway.resolve()
-                if (resumption == null) {
-                    pendingMediaButtonResumption.clear(generation)
-                    return@launch
-                }
-                if (app.integrityCoordinator.accessGeneration() != generation) return@launch
-                pendingMediaButtonResumption.store(generation, resumption)
-                withContext(Dispatchers.Main.immediate) {
-                    if (app.integrityCoordinator.accessGeneration() == generation) {
-                        handleIntentAndMaybeStartTheService(applicationContext, serviceIntent)
-                    } else {
-                        pendingMediaButtonResumption.clear(generation)
-                    }
-                }
-            } finally {
+        app.integrityScope.launchMediaButtonBroadcast(
+            finish = {
                 mediaButtonResumptionInFlight.set(false)
                 pendingResult.finish()
+            },
+        ) {
+            if (app.integrityCoordinator.ensureEvaluated() != IntegrityDecision.Allowed ||
+                !app.integrityCoordinator.allowsAccess()
+            ) return@launchMediaButtonBroadcast
+            val generation = app.integrityCoordinator.accessGeneration() ?: return@launchMediaButtonBroadcast
+            val gateway = app.integrityCoordinator.ifAllowed { app.container.playbackResumptionGateway }
+                ?: return@launchMediaButtonBroadcast
+            val resumption = gateway.resolve()
+            currentCoroutineContext().ensureActive()
+            if (resumption == null) {
+                pendingMediaButtonResumption.clear(generation)
+                return@launchMediaButtonBroadcast
+            }
+            if (app.integrityCoordinator.accessGeneration() != generation) return@launchMediaButtonBroadcast
+            pendingMediaButtonResumption.store(generation, resumption)
+            withContext(Dispatchers.Main.immediate) {
+                if (app.integrityCoordinator.accessGeneration() == generation) {
+                    handleIntentAndMaybeStartTheService(applicationContext, serviceIntent)
+                } else {
+                    pendingMediaButtonResumption.clear(generation)
+                }
             }
         }
     }
+}
+
+// Leave time for broadcast delivery and cleanup even if a provider blocks in synchronous I/O.
+internal fun CoroutineScope.launchMediaButtonBroadcast(finish: () -> Unit, work: suspend () -> Unit) {
+    val request = launch { work() }
+    val deadline = launch {
+        delay(8_000L)
+        request.cancel()
+    }
+    request.invokeOnCompletion { deadline.cancel() }
+    // Completion also runs when the scope was already cancelled before either body started.
+    deadline.invokeOnCompletion { finish() }
 }
 
 private fun Intent?.isPlaybackStartRequest(): Boolean {

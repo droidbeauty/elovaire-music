@@ -16,6 +16,8 @@ object ElovaireRadii {
     val artwork: Dp = 10.dp
     val gridArtwork: Dp = 6.dp
     val artworkSmall: Dp = 5.dp
+    val compactArtwork = artworkSmall - 2.dp
+    val albumPreview = artwork - 2.dp
     val input: Dp = 12.dp
     val dialog: Dp = 22.dp
     val pill: Dp = 999.dp

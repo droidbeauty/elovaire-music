@@ -4,7 +4,9 @@ import elovaire.music.droidbeauty.app.data.library.db.OfflineMediaEntity
 
 /** Durable opaque keys exclude source generations, passwords, validators, URLs and remote paths. */
 internal object OfflineMediaIdentity {
-    fun sourceScope(source: NetworkLibrarySource): String = fingerprint(
+    fun sourceScope(source: NetworkLibrarySource): String = source.offlineScope
+
+    internal fun computeSourceScope(source: NetworkLibrarySource): String = fingerprint(
         "offline-source-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
         source.username, source.credentialKey,
     )
@@ -60,5 +62,7 @@ internal object OfflineMediaIdentity {
     } ?: throw IllegalArgumentException("Invalid offline server item")
 
     private fun fingerprint(vararg fields: String): String =
-        networkFingerprint(fields.joinToString("") { "${it.length}:$it" })
+        networkFingerprint(buildString {
+            for (field in fields) append(field.length).append(':').append(field)
+        })
 }

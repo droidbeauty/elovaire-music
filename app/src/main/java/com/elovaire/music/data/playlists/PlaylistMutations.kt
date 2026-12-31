@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playlists
 
 import elovaire.music.droidbeauty.app.domain.model.Playlist
+import java.util.Collections
 
 private val PlaylistWhitespaceRegex = Regex("\\s+")
 
@@ -145,12 +146,11 @@ internal fun removeSongReferencesFromPlaylists(
     if (validSongIds.isEmpty()) return null
     var changed = false
     val updated = playlists.map { playlist ->
-        val filteredSongIds = playlist.songIds.filterNot { it in validSongIds }
-        if (filteredSongIds == playlist.songIds) {
+        if (Collections.disjoint(validSongIds, playlist.songIds)) {
             playlist
         } else {
             changed = true
-            playlist.copy(songIds = filteredSongIds)
+            playlist.copy(songIds = playlist.songIds.filterNot { it in validSongIds })
         }
     }
     return updated.takeIf { changed }

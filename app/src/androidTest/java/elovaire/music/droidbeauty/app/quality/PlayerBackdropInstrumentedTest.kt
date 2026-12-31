@@ -527,6 +527,8 @@ class PlayerBackdropInstrumentedTest {
         capture("player-lyrics-blur.png")
         val viewport = composeRule.onNodeWithTag("lyrics_content_viewport", useUnmergedTree = true)
         val header = composeRule.onNodeWithTag("lyrics_header_backdrop", useUnmergedTree = true)
+        val firstLine = composeRule.onNodeWithText("Backdrop lyric line 0").getUnclippedBoundsInRoot()
+        assertEquals(16f, (firstLine.top - viewport.getUnclippedBoundsInRoot().top).value, 1f)
         val backdrop = header.getUnclippedBoundsInRoot()
         assertEquals(0f, backdrop.top.value, 1f)
         assertEquals(50f, (backdrop.bottom - viewport.getUnclippedBoundsInRoot().top).value, 1f)

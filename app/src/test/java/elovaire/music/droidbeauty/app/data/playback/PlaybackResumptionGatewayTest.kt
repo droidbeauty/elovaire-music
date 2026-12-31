@@ -1,6 +1,14 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import android.net.TestUri
 import elovaire.music.droidbeauty.app.testing.MainDispatcherRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withContext
 import elovaire.music.droidbeauty.app.testing.testSong
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -14,6 +22,50 @@ import org.junit.Test
 class PlaybackResumptionGatewayTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun resumptionRequiresAnUnambiguousTrackAndTheOriginalNetworkAccount() {
+        val song = testSong(-7L).copy(uri = TestUri("elovaire-network://nas?path=a"))
+        val scope = "a".repeat(64)
+        val session = PersistedPlaybackSession(
+            listOf(-7L, -7L), -7L, 1, 200L, PlaybackRepeatMode.Off, false, null, false, 1L,
+            mapOf(-7L to scope),
+        )
+        val songs = listOf(song)
+        assertNull(resolveMediaButtonResumption(session, songs))
+        assertNull(resolveMediaButtonResumption(session, songs) { mapOf("nas" to "b".repeat(64)) })
+        assertNull(resolveMediaButtonResumption(session.copy(networkSourceScopes = emptyMap()), songs) {
+            mapOf("nas" to scope)
+        })
+        assertNull(resolveMediaButtonResumption(session, songs + song.copy(uri = TestUri("elovaire-network://nas?path=b"))) {
+            mapOf("nas" to scope)
+        })
+        val restored = resolveMediaButtonResumption(session, songs) { mapOf("nas" to scope) }
+        assertEquals(1, restored?.persisted?.currentIndex)
+        assertEquals(listOf(song, song), restored?.queue?.queue)
+    }
+
+    @Test
+    fun broadcastFinishesOnceEvenIfIoOutlivesTheDeadline() = runTest(mainDispatcherRule.scheduler) {
+        var completions = 0
+        launchMediaButtonBroadcast({ completions++ }) {
+            withContext(NonCancellable) { delay(20_000L) }
+        }
+        advanceTimeBy(9_000L)
+        assertEquals(1, completions)
+        advanceTimeBy(12_000L)
+        assertEquals(1, completions)
+    }
+
+    @Test
+    fun completedAndAlreadyCancelledBroadcastsReleaseImmediately() = runTest(mainDispatcherRule.scheduler) {
+        var completions = 0
+        launchMediaButtonBroadcast({ completions++ }) {}
+        val stopped = CoroutineScope(mainDispatcherRule.dispatcher + Job().apply { cancel() })
+        stopped.launchMediaButtonBroadcast({ completions++ }) { error("Cancelled request started") }
+        runCurrent()
+        assertEquals(2, completions)
+    }
 
     @Test
     fun deniedPermissionDoesNotReadPlaybackOrLibraryState() = runTest(mainDispatcherRule.scheduler) {

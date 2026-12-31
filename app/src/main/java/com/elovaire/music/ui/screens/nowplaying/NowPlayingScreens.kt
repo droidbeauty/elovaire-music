@@ -128,6 +128,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -692,6 +693,7 @@ internal fun NowPlayingScreen(
             }
         }
         val compactArtworkLayout = compactQueueLayout || compactLandscape
+        val artworkRadius = if (compactQueueLayout) ElovaireRadii.albumPreview else ElovaireRadii.artwork
         val screenWidthPx = with(density) { maxWidth.toPx() }
         val screenHeightPx = with(density) { maxHeight.toPx() }
         val textScale = LocalTextScale.current
@@ -917,7 +919,7 @@ internal fun NowPlayingScreen(
                 label = "queue_progress_transition",
             )
             val animatedArtworkCornerRadius by animateDpAsState(
-                targetValue = if (compactQueueLayout) ElovaireRadii.artwork else ElovaireRadii.card,
+                targetValue = artworkRadius,
                 animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.SoftOut),
                 label = "queue_artwork_corner_radius",
             )
@@ -1723,8 +1725,7 @@ internal fun NowPlayingScreen(
                         scaleX = bounds.width / size.width
                         scaleY = bounds.height / size.height
                         clip = true
-                        val targetCorner = if (compactQueueLayout) ElovaireRadii.artwork else ElovaireRadii.card
-                        val corner = lerpFloat(ElovaireRadii.artworkSmall.toPx(), targetCorner.toPx(), progress)
+                        val corner = lerpFloat(activeTransitionSnapshot.artworkRadius.toPx(), artworkRadius.toPx(), progress)
                         shape = RoundedCornerShape(corner / scaleX)
                     }
                     .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -4042,6 +4043,7 @@ private fun SongContextMenuItem(
 
 @Composable
 private fun BoxScope.LyricsHeaderBackdrop(
+    listState: LazyListState,
     visible: Boolean,
     hazeState: HazeState,
     surface: Color,
@@ -4060,7 +4062,14 @@ private fun BoxScope.LyricsHeaderBackdrop(
         exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
         label = "lyrics_top_soft_edge_visibility",
     ) {
-        LyricsEdgeBlur(hazeState, surface, top = true)
+        LyricsEdgeBlur(
+            hazeState, surface, top = true,
+            modifier = Modifier.drawWithContent {
+                val depth = edgeHeight.toPx()
+                val bottom = size.height - depth * (1f - listState.lyricsEdgeFraction(depth))
+                clipRect(bottom = bottom) { this@drawWithContent.drawContent() }
+            },
+        )
     }
 }
 
@@ -4278,6 +4287,7 @@ internal fun LyricsOverlay(
             ) {
                 Box(Modifier.fillMaxWidth().zIndex(1f)) {
                     LyricsHeaderBackdrop(
+                        listState = listState,
                         visible = isActive && !isEditingLyrics && currentLyricsState is LyricsUiState.Ready,
                         hazeState = lyricsHazeState,
                         surface = tintColor.copy(alpha = 1f),
@@ -4523,34 +4533,18 @@ internal fun LyricsOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (showPlaybackControls) {
-                        LyricsControlButton(
-                            modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
-                            lyricsHazeState = lyricsHazeState,
+                        val progress by playbackManager.progressState.collectAsStateWithLifecycle()
+                        PlaybackRingButton(
+                            playing = isPlaying,
                             contentColor = contentColor,
+                            hazeState = lyricsHazeState,
                             onClick = onTogglePlayback,
                             label = "lyrics_play_pause",
-                        ) {
-                            LyricsPlaybackProgressRing(playbackManager, contentColor)
-                            AnimatedContent(
-                                targetState = isPlaying,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.Fast)) togetherWith
-                                        fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick))
-                                },
-                                contentAlignment = Alignment.Center,
-                                label = "lyrics_play_pause_icon",
-                            ) { playing ->
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (playing) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play,
-                                    ),
-                                    contentDescription = if (playing) pauseLabel(language) else playLabel(language),
-                                    tint = contentColor,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
+                            progress = {
+                                val current = progress
+                                if (current.durationMs > 0L) current.displayPositionMs.toFloat() / current.durationMs else 0f
+                            },
+                        )
                         LyricsSkipControl(
                             lyricsHazeState = lyricsHazeState,
                             contentColor = contentColor,
@@ -4801,10 +4795,11 @@ internal fun LyricsSkipControl(
 internal fun LyricsControlButton(
     modifier: Modifier,
     shape: Shape,
-    lyricsHazeState: HazeState,
+    lyricsHazeState: HazeState?,
     contentColor: Color,
     onClick: () -> Unit,
     label: String,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
@@ -4818,10 +4813,12 @@ internal fun LyricsControlButton(
         ) {
             Surface(
                 onClick = onClick,
+                enabled = enabled,
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .fillMaxSize()
                     .elovaireActionBump(
+                        enabled = enabled,
                         interactionSource = interactionSource,
                         label = label,
                     ),
@@ -4841,11 +4838,53 @@ internal fun LyricsControlButton(
 }
 
 @Composable
-private fun LyricsPlaybackProgressRing(
-    playbackManager: NowPlayingPlayback,
+internal fun PlaybackRingButton(
+    playing: Boolean,
     contentColor: Color,
+    onClick: () -> Unit,
+    label: String,
+    enabled: Boolean = true,
+    hazeState: HazeState? = null,
+    progress: () -> Float,
 ) {
-    val progress by playbackManager.progressState.collectAsStateWithLifecycle()
+    LyricsControlButton(
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        lyricsHazeState = hazeState,
+        contentColor = contentColor,
+        onClick = onClick,
+        label = label,
+        enabled = enabled,
+    ) {
+        PlaybackProgressRing(contentColor, progress)
+        PlaybackToggleIcon(playing, contentColor)
+    }
+}
+
+@Composable
+internal fun PlaybackToggleIcon(playing: Boolean, tint: Color) {
+    val motion = rememberMotionSpecs()
+    val language = LocalAppLanguage.current
+    AnimatedContent(
+        targetState = playing,
+        transitionSpec = {
+            fadeIn(animationSpec = motion.fadeIn(MotionDuration.Fast)) togetherWith
+                fadeOut(animationSpec = motion.fadeOut(MotionDuration.Quick))
+        },
+        contentAlignment = Alignment.Center,
+        label = "play_pause_icon",
+    ) { pause ->
+        Icon(
+            painter = painterResource(if (pause) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play),
+            contentDescription = if (pause) pauseLabel(language) else playLabel(language),
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+internal fun PlaybackProgressRing(contentColor: Color, progress: () -> Float) {
     Spacer(
         Modifier.fillMaxSize().drawWithCache {
             val strokeWidth = size.minDimension * 0.1f
@@ -4855,12 +4894,7 @@ private fun LyricsPlaybackProgressRing(
             val arcSize = Size(size.width - 2f * inset, size.height - 2f * inset)
             val track = contentColor.copy(alpha = 0.18f)
             onDrawBehind {
-                val current = progress
-                val fraction = if (current.durationMs > 0L) {
-                    (current.displayPositionMs.toFloat() / current.durationMs.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
+                val fraction = progress().coerceIn(0f, 1f)
                 drawArc(track, -90f, 360f, false, origin, arcSize, style = stroke)
                 drawArc(contentColor, -90f, 360f * fraction, false, origin, arcSize, style = stroke)
             }
@@ -4950,6 +4984,9 @@ private fun LyricsTextEditor(
     }
 }
 
+private fun LazyListState.lyricsEdgeFraction(depth: Float): Float =
+    if (firstVisibleItemIndex > 0) 1f else (firstVisibleItemScrollOffset / depth).coerceIn(0f, 1f)
+
 private enum class LyricsFollowAction { None, Jump, Animate }
 
 @Composable
@@ -4979,7 +5016,9 @@ private fun LyricsReadyContent(
         if (activeLyricLineIndex != target) delay(1_600L)
         if (pendingSeekIndex == target) pendingSeekIndex = null
     }
-    LaunchedEffect(songKey, payload, listState, autoScrollHeld, pendingSeekIndex) {
+    val topPadding = ElovaireSpacing.detailListTopGap
+    val followOffset = with(LocalDensity.current) { (topPadding - topSoftEdgeHeight).roundToPx() }
+    LaunchedEffect(songKey, payload, listState, autoScrollHeld, pendingSeekIndex, followOffset) {
         if (autoScrollHeld || pendingSeekIndex != null || !payload.isSynced) return@LaunchedEffect
         snapshotFlow { latestActiveLineIndex.value }
             .distinctUntilChanged()
@@ -4997,8 +5036,8 @@ private fun LyricsReadyContent(
                 }.distinctUntilChanged().collect { action ->
                     when (action) {
                         LyricsFollowAction.None -> Unit
-                        LyricsFollowAction.Jump -> listState.scrollToItem(index)
-                        LyricsFollowAction.Animate -> listState.animateScrollToItem(index)
+                        LyricsFollowAction.Jump -> listState.scrollToItem(index, followOffset)
+                        LyricsFollowAction.Animate -> listState.animateScrollToItem(index, followOffset)
                     }
                 }
             }
@@ -5027,7 +5066,8 @@ private fun LyricsReadyContent(
                 )
                 onDrawWithContent {
                     drawContent()
-                    drawRect(brush = topMask, blendMode = BlendMode.DstOut)
+                    val fade = listState.lyricsEdgeFraction(topSoftEdgeHeight.toPx())
+                    if (fade > 0f) drawRect(brush = topMask, alpha = fade, blendMode = BlendMode.DstOut)
                     drawRect(
                         brush = bottomMask,
                         topLeft = Offset(0f, maskStartY),
@@ -5039,7 +5079,7 @@ private fun LyricsReadyContent(
             .nestedScroll(lyricsScrollObserver)
             .ensureSingleItemRubberBand(listState),
         contentPadding = PaddingValues(
-            top = topSoftEdgeHeight,
+            top = topPadding,
             bottom = hideButtonArea + lyricsBottomBlurArea,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -5148,6 +5188,7 @@ private fun PlayerSecondaryActionButton(
     close: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val iconLift = 5.dp
     val interaction = rememberElovaireInteractionSource()
     val motion = rememberMotionSpecs()
     val highlight = animateFloatAsState(
@@ -5160,12 +5201,16 @@ private fun PlayerSecondaryActionButton(
             .elovairePressScale(interactionSource = interaction, label = "player_action_press",
                 animationSpec = motion.pressDown())
             .drawBehind {
+                val buttonCenter = Offset(center.x, center.y - iconLift.toPx())
+                val radius = 18.dp.toPx()
                 drawCircle(
+                    center = buttonCenter,
                     color = tint.copy(alpha = if (close) 0.13f else 0.16f * highlight.value),
-                    radius = 18.dp.toPx(),
+                    radius = radius,
                 )
                 if (highlight.value > 0f) {
-                    drawCircle(tint, 1.5.dp.toPx() * highlight.value, Offset(center.x, center.y + 21.dp.toPx()))
+                    val dotRadius = 1.5.dp.toPx() * highlight.value
+                    drawCircle(tint, dotRadius, Offset(center.x, buttonCenter.y + radius + 8.dp.toPx() + dotRadius))
                 }
             }
             .semantics { if (showBackground != null) selected = showBackground }
@@ -5176,7 +5221,7 @@ private fun PlayerSecondaryActionButton(
             painterResource(iconResId),
             contentDescription = contentDescription,
             tint = tint.copy(alpha = 0.94f),
-            modifier = Modifier.size(if (close) 17.dp else 20.dp),
+            modifier = Modifier.offset(y = -iconLift).size(if (close) 17.dp else 20.dp),
         )
     }
 }
@@ -5189,6 +5234,16 @@ private fun KeyEvent.seekStepMs(): Float? {
         Key.DirectionRight -> step
         else -> null
     }
+}
+
+@Composable
+private fun trackEmphasis(isInteracting: Boolean, isFocused: Boolean): State<Float> {
+    val motion = rememberMotionSpecs()
+    return animateFloatAsState(
+        targetValue = if (isInteracting || isFocused) 1f else 0f,
+        animationSpec = if (isInteracting) motion.pressDown() else motion.chromeRelease(),
+        label = "playback_track_emphasis",
+    )
 }
 
 @Composable
@@ -5212,12 +5267,7 @@ internal fun PlaybackProgressBar(
     val latestOnScrubFinished by rememberUpdatedState(onScrubFinished)
     val sliderWidth = remember { mutableIntStateOf(0) }
     var isFocused by remember { mutableStateOf(false) }
-    val motion = rememberMotionSpecs()
-    val scrubEmphasis = animateFloatAsState(
-        targetValue = if (isInteracting || isFocused) 1f else 0f,
-        animationSpec = if (isInteracting) motion.pressDown() else motion.chromeRelease(),
-        label = "playback_track_emphasis",
-    )
+    val scrubEmphasis = trackEmphasis(isInteracting, isFocused)
     val clampedProgress = progress.coerceIn(0f, 1f)
     fun seekToFraction(requested: Float): Boolean {
         if (durationMs <= 0L || !requested.isFinite()) return false
@@ -5412,64 +5462,65 @@ private fun DrawScope.drawPlaybackProgress(
     segmentGapPx: Float,
     emphasis: Float,
 ) {
-    val barHeight = (if (chapters.isEmpty()) 5.dp else 6.dp).toPx() + 4.dp.toPx() * emphasis
+    if (durationMs <= 0L || chapters.isEmpty()) {
+        drawPlayerTrack(contentColor, progress, emphasis, showThumb = durationMs > 0L)
+        return
+    }
+    val barHeight = 6.dp.toPx() + 4.dp.toPx() * emphasis
     val top = (size.height - barHeight) / 2f
     val cornerRadius = CornerRadius(barHeight / 2f)
-    if (durationMs > 0L && chapters.isNotEmpty()) {
-        chapters.forEachIndexed { index, chapter ->
-            val chapterStart = (chapter.startMs.toFloat() / durationMs.toFloat())
-                .coerceIn(0f, 1f) * size.width
-            val chapterEnd = (chapter.endMs.toFloat() / durationMs.toFloat())
-                .coerceIn(0f, 1f) * size.width
-            val inset = if (index == 0 || chapterStart <= 0f) 0f else segmentGapPx / 2f
-            val endInset = if (index == chapters.lastIndex || chapterEnd >= size.width) {
-                0f
-            } else {
-                segmentGapPx / 2f
-            }
-            val segmentLeft = chapterStart + inset
-            val segmentRight = (chapterEnd - endInset).coerceAtLeast(segmentLeft)
-            val segmentWidth = segmentRight - segmentLeft
-            if (segmentWidth <= 0f) return@forEachIndexed
-            drawRoundRect(
-                color = contentColor.copy(alpha = 0.22f),
-                topLeft = Offset(segmentLeft, top),
-                size = Size(segmentWidth, barHeight),
-                cornerRadius = cornerRadius,
-            )
-            val filledWidth = ((size.width * progress) - segmentLeft)
-                .coerceIn(0f, segmentWidth)
-            if (filledWidth > 0f) {
-                drawRoundRect(
-                    color = contentColor,
-                    topLeft = Offset(segmentLeft, top),
-                    size = Size(filledWidth, barHeight),
-                    cornerRadius = cornerRadius,
-                )
-            }
+    chapters.forEachIndexed { index, chapter ->
+        val chapterStart = (chapter.startMs.toFloat() / durationMs.toFloat())
+            .coerceIn(0f, 1f) * size.width
+        val chapterEnd = (chapter.endMs.toFloat() / durationMs.toFloat())
+            .coerceIn(0f, 1f) * size.width
+        val inset = if (index == 0 || chapterStart <= 0f) 0f else segmentGapPx / 2f
+        val endInset = if (index == chapters.lastIndex || chapterEnd >= size.width) {
+            0f
+        } else {
+            segmentGapPx / 2f
         }
-    } else {
+        val segmentLeft = chapterStart + inset
+        val segmentRight = (chapterEnd - endInset).coerceAtLeast(segmentLeft)
+        val segmentWidth = segmentRight - segmentLeft
+        if (segmentWidth <= 0f) return@forEachIndexed
         drawRoundRect(
             color = contentColor.copy(alpha = 0.22f),
-            topLeft = Offset(0f, top),
-            size = Size(size.width, barHeight),
+            topLeft = Offset(segmentLeft, top),
+            size = Size(segmentWidth, barHeight),
             cornerRadius = cornerRadius,
         )
-        val position = size.width * progress
-        drawRoundRect(
-            color = contentColor,
-            topLeft = Offset(0f, top),
-            size = Size(position, barHeight),
-            cornerRadius = cornerRadius,
-        )
-        if (durationMs > 0L && emphasis > 0f) {
-            val radius = (barHeight / 2f + 2.dp.toPx() * emphasis).coerceIn(0f, size.width / 2f)
-            drawCircle(
+        val filledWidth = ((size.width * progress) - segmentLeft)
+            .coerceIn(0f, segmentWidth)
+        if (filledWidth > 0f) {
+            drawRoundRect(
                 color = contentColor,
-                radius = radius,
-                center = Offset(position.coerceIn(radius, size.width - radius), center.y),
+                topLeft = Offset(segmentLeft, top),
+                size = Size(filledWidth, barHeight),
+                cornerRadius = cornerRadius,
             )
         }
+    }
+}
+
+private fun DrawScope.drawPlayerTrack(
+    contentColor: Color,
+    progress: Float,
+    emphasis: Float,
+    showThumb: Boolean = true,
+    isRtl: Boolean = false,
+) {
+    val barHeight = 5.dp.toPx() + 4.dp.toPx() * emphasis
+    val top = (size.height - barHeight) / 2f
+    val cornerRadius = CornerRadius(barHeight / 2f)
+    val width = size.width * progress
+    val left = if (isRtl) size.width - width else 0f
+    drawRoundRect(contentColor.copy(alpha = 0.22f), Offset(0f, top), Size(size.width, barHeight), cornerRadius)
+    drawRoundRect(contentColor, Offset(left, top), Size(width, barHeight), cornerRadius)
+    if (showThumb && emphasis > 0f) {
+        val radius = (barHeight / 2f + 2.dp.toPx() * emphasis).coerceIn(0f, size.width / 2f)
+        val position = if (isRtl) left else width
+        drawCircle(contentColor, radius, Offset(position.coerceIn(radius, size.width - radius), center.y))
     }
 }
 
@@ -5482,9 +5533,10 @@ internal fun VolumeControlBar(
 ) {
     val motionSpecs = rememberMotionSpecs()
     var isDragging by remember { mutableStateOf(false) }
+    var dragVolume by remember { mutableFloatStateOf(0f) }
     val animatedVolume by animateFloatAsState(
-        targetValue = volume.coerceIn(0f, 1f),
-        animationSpec = motionSpecs.spring(
+        targetValue = if (isDragging) dragVolume else volume.coerceIn(0f, 1f),
+        animationSpec = if (isDragging) snap() else motionSpecs.spring(
             dampingRatio = 1f,
             stiffness = 480f,
         ),
@@ -5494,6 +5546,7 @@ internal fun VolumeControlBar(
     val accessibilityCopy = playerControlAccessibilityCopy(LocalAppLanguage.current)
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     var isFocused by remember { mutableStateOf(false) }
+    val emphasis = trackEmphasis(isDragging, isFocused)
     fun changeVolume(requested: Float): Boolean {
         if (!requested.isFinite()) return false
         val next = requested.coerceIn(0f, 1f)
@@ -5532,7 +5585,7 @@ internal fun VolumeControlBar(
                 }
                 .focusable(),
         ) {
-            Box(
+            Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(32.dp)
@@ -5542,17 +5595,23 @@ internal fun VolumeControlBar(
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val maxWidthPx = size.width.toFloat()
                             if (maxWidthPx <= 0f) return@awaitEachGesture
+                            val start = volumeFraction(down.position.x, maxWidthPx, isRtl)
+                            dragVolume = start
                             isDragging = true
                             try {
-                                var latestFraction = volumeFraction(down.position.x, maxWidthPx, isRtl)
-                                latestOnVolumeChanged(latestFraction)
-
+                                latestOnVolumeChanged(start)
                                 while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull() ?: break
-                                    if (!change.pressed) break
-                                    latestFraction = volumeFraction(change.position.x, maxWidthPx, isRtl)
-                                    latestOnVolumeChanged(latestFraction)
+                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed || change.isConsumed || size.width.toFloat() != maxWidthPx) break
+                                    val position = volumeFraction(change.position.x, maxWidthPx, isRtl)
+                                    // Ease out the extra drag resistance near the ends so mute and full remain reachable.
+                                    val edge = minOf(position, 1f - position)
+                                    val resistance = 1f + 0.05f * (edge / 0.1f).coerceAtMost(1f)
+                                    val next = start + (position - start) / resistance
+                                    if (next != dragVolume) {
+                                        dragVolume = next
+                                        latestOnVolumeChanged(next)
+                                    }
                                     change.consume()
                                 }
                             } finally {
@@ -5561,9 +5620,10 @@ internal fun VolumeControlBar(
                         }
                     },
             ) {
-                VolumeTrack(contentColor) {
-                    if (isDragging) volume.coerceIn(0f, 1f) else animatedVolume
-                }
+                drawPlayerTrack(
+                    contentColor, if (isDragging) dragVolume else animatedVolume.coerceIn(0f, 1f),
+                    emphasis.value, isRtl = isRtl,
+                )
             }
         }
         Icon(
@@ -5573,25 +5633,6 @@ internal fun VolumeControlBar(
             modifier = Modifier.size(14.dp),
         )
     }
-}
-
-@Composable
-private fun BoxScope.VolumeTrack(contentColor: Color, displayedVolume: () -> Float) {
-    Spacer(
-        Modifier
-            .fillMaxWidth()
-            .height(5.dp)
-            .align(Alignment.CenterStart)
-            .drawBehind {
-                val radius = CornerRadius(size.height / 2f)
-                drawRoundRect(contentColor.copy(alpha = 0.22f), cornerRadius = radius)
-                val width = (size.width * displayedVolume().coerceIn(0f, 1f)).roundToInt().toFloat()
-                if (width > 0f) {
-                    val left = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - width else 0f
-                    drawRoundRect(contentColor, Offset(left, 0f), Size(width, size.height), radius)
-                }
-            },
-    )
 }
 
 private fun volumeKeyDirection(key: Key, isRtl: Boolean): Float = when (key) {

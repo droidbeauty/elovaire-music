@@ -9,7 +9,9 @@ import elovaire.music.droidbeauty.app.ui.interaction.CompactBarPull
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.R
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsPayload
 import elovaire.music.droidbeauty.app.data.lyrics.LyricsResult
@@ -494,6 +496,7 @@ internal data class NowPlayingTransitionSnapshot(
     val barBounds: Rect,
     val artworkBounds: Rect,
     val pull: CompactBarPull? = null,
+    val artworkRadius: Dp = ElovaireRadii.artworkSmall,
 )
 
 internal enum class PlayerOverlayTransitionState {

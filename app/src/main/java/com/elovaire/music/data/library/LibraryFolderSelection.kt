@@ -78,15 +78,22 @@ object LibraryFolderSelectionResolver {
                 displayName = selection.displayName.trim().ifBlank { path.substringAfterLast('/').ifBlank { "Music" } },
             )
         }
+        if (seenPaths.size < 2) return distinctSelections
+        // Check only actual ancestor boundaries. A SAF grant never subsumes a file root.
+        val roots = distinctSelections.asSequence()
+            .filter { it.uri == null }
+            .groupingBy { normalizedPathKey(it.path) }
+            .eachCount()
         return distinctSelections.filterNot { candidate ->
             if (candidate.uri != null) return@filterNot false
-            val candidatePath = candidate.path.takeUnless(::isUriBackedPath) ?: return@filterNot false
-            distinctSelections.any { possibleParent ->
-                possibleParent !== candidate &&
-                    possibleParent.uri == null &&
-                    (possibleParent.path.takeUnless(::isUriBackedPath)
-                        ?.let { parentPath -> isSameOrChildPath(candidatePath, parentPath) } == true)
+            val path = normalizedPathKey(candidate.path)
+            if (roots.getValue(path) > 1) return@filterNot true
+            var slash = path.lastIndexOf('/')
+            while (slash >= 0) {
+                if (path.substring(0, slash) in roots) return@filterNot true
+                slash = path.lastIndexOf('/', slash - 1)
             }
+            false
         }
     }
 

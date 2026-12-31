@@ -2,8 +2,6 @@ package elovaire.music.droidbeauty.app.ui.screens
 import androidx.compose.ui.unit.Dp
 import elovaire.music.droidbeauty.app.ui.components.FrostedArtwork
 import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
-import elovaire.music.droidbeauty.app.ui.i18n.pauseLabel
-import elovaire.music.droidbeauty.app.ui.i18n.playLabel
 import elovaire.music.droidbeauty.app.ui.i18n.localizedArtistName
 
 import androidx.compose.animation.AnimatedContent
@@ -32,7 +30,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +55,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -155,9 +150,10 @@ private fun dockSnapshot(
     bar: androidx.compose.ui.geometry.Rect?,
     artwork: androidx.compose.ui.geometry.Rect?,
     pull: CompactBarPull?,
+    artworkRadius: Dp,
 ): NowPlayingTransitionSnapshot? {
     if (bar == null || artwork == null || !bar.isValidTransitionBounds || !artwork.isValidTransitionBounds) return null
-    return NowPlayingTransitionSnapshot(songId, bar, artwork, pull)
+    return NowPlayingTransitionSnapshot(songId, bar, artwork, pull, artworkRadius)
 }
 
 @Composable
@@ -246,7 +242,7 @@ private fun CompactNowPlayingBar(
     var barBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var artworkBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     fun openPlayer(pull: CompactBarPull?) {
-        val snapshot = dockSnapshot(song.id, barBounds, artworkBounds, pull)
+        val snapshot = dockSnapshot(song.id, barBounds, artworkBounds, pull, ElovaireRadii.compactArtwork)
         if (snapshot != null || pull == null) onOpenPlayer(snapshot)
     }
     val motionTransitions = rememberMotionTransitions()
@@ -322,7 +318,7 @@ private fun CompactNowPlayingBar(
                             .onGloballyPositioned { artworkBounds = it.boundsInRoot() }
                             .background(
                                 MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(ElovaireRadii.artworkSmall),
+                                RoundedCornerShape(ElovaireRadii.compactArtwork),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -375,7 +371,7 @@ private fun CompactNowPlayingBar(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .align(Alignment.Center)
-                                            .clip(RoundedCornerShape(ElovaireRadii.artworkSmall)),
+                                            .clip(RoundedCornerShape(ElovaireRadii.compactArtwork)),
                                     )
                                 }
                             } else {
@@ -431,37 +427,7 @@ private fun CompactNowPlayingBar(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AnimatedContent(
-                            targetState = isPlaying,
-                            transitionSpec = {
-                                (
-                                    fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                                        scaleIn(
-                                            initialScale = 0.98f,
-                                            animationSpec = motionSpecs.spring(
-                                                dampingRatio = 0.82f,
-                                                stiffness = 560f,
-                                            ),
-                                        )
-                                    ) togetherWith (
-                                    fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                                        scaleOut(
-                                            targetScale = 1.015f,
-                                            animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
-                                        )
-                                    )
-                            },
-                            label = "compact_mini_player_play_pause_icon",
-                        ) { playing ->
-                            Icon(
-                                painter = painterResource(
-                                    id = if (playing) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play,
-                                ),
-                                contentDescription = if (playing) pauseLabel(LocalAppLanguage.current) else playLabel(LocalAppLanguage.current),
-                                tint = contentColor,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
+                        PlaybackToggleIcon(isPlaying, contentColor)
                     }
                 }
             }
@@ -500,8 +466,6 @@ private fun NowPlayingBar(
     val controlIconTint = MaterialTheme.colorScheme.onSurface
     val resolvedPrimaryTextColor = controlIconTint
     val resolvedSecondaryTextColor = controlIconTint.copy(alpha = 0.84f)
-    val compactControlBackground = controlIconTint.copy(alpha = 0.04f)
-    val interactionSource = rememberElovaireInteractionSource()
     val dragLimit = with(LocalDensity.current) { 12.dp.toPx() }
     var dragOffsetX by remember(song.id) { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
@@ -515,7 +479,7 @@ private fun NowPlayingBar(
     var barBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var artworkBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     fun openPlayer(pull: CompactBarPull?) {
-        val snapshot = dockSnapshot(song.id, barBounds, artworkBounds, pull)
+        val snapshot = dockSnapshot(song.id, barBounds, artworkBounds, pull, ElovaireRadii.artworkSmall)
         if (snapshot != null || pull == null) onOpenPlayer(snapshot)
     }
     Box(
@@ -676,85 +640,14 @@ private fun NowPlayingBar(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .elovairePressScale(
-                        enabled = visible,
-
-                        animationSpec = motionSpecs.chromeRelease(),
-                        interactionSource = interactionSource,
-                        label = "MiniPlayerPlayButtonScale",
-                    )
-                    .clip(CircleShape)
-                    .background(compactControlBackground)
-                    .clickable(
-                        enabled = visible,
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onTogglePlayback,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(
-                    modifier = Modifier.matchParentSize(),
-                ) {
-                    val strokeWidth = 1.5.dp.toPx()
-                    val arcInset = strokeWidth / 2f + 3.dp.toPx()
-                    val arcStart = -90f
-                    val arcSweep = 360f
-                    drawArc(
-                        color = controlIconTint.copy(alpha = 0.18f),
-                        startAngle = arcStart,
-                        sweepAngle = arcSweep,
-                        useCenter = false,
-                        topLeft = Offset(arcInset, arcInset),
-                        size = Size(size.width - (arcInset * 2f), size.height - (arcInset * 2f)),
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                    drawArc(
-                        color = controlIconTint,
-                        startAngle = arcStart,
-                        sweepAngle = arcSweep * progressState.floatValue.coerceIn(0f, 1f),
-                        useCenter = false,
-                        topLeft = Offset(arcInset, arcInset),
-                        size = Size(size.width - (arcInset * 2f), size.height - (arcInset * 2f)),
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                }
-                AnimatedContent(
-                    targetState = isPlaying,
-                    transitionSpec = {
-                        (
-                            fadeIn(animationSpec = motionSpecs.fadeIn(MotionDuration.ScreenFade)) +
-                                scaleIn(
-                                    initialScale = 0.98f,
-                                    animationSpec = motionSpecs.spring(
-                                        dampingRatio = 0.82f,
-                                        stiffness = 560f,
-                                    ),
-                                )
-                            ) togetherWith
-                            (
-                                fadeOut(animationSpec = motionSpecs.fadeOut(MotionDuration.Quick)) +
-                                    scaleOut(
-                                        targetScale = 1.015f,
-                                        animationSpec = motionSpecs.fadeOut(MotionDuration.Quick),
-                                    )
-                                )
-                    },
-                    label = "mini_player_play_pause_icon",
-                ) { playing ->
-                    Icon(
-                        painter = painterResource(
-                            id = if (playing) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_play,
-                        ),
-                        contentDescription = if (playing) pauseLabel(LocalAppLanguage.current) else playLabel(LocalAppLanguage.current),
-                        tint = controlIconTint,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+            PlaybackRingButton(
+                playing = isPlaying,
+                contentColor = controlIconTint,
+                onClick = onTogglePlayback,
+                enabled = visible,
+                label = "MiniPlayerPlayButtonScale",
+                progress = { progressState.floatValue },
+            )
         }
     }
 }
