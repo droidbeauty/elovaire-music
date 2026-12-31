@@ -13,6 +13,22 @@ import org.junit.Test
 
 class MediaTreeSnapshotCacheTest {
     @Test
+    fun songAndAlbumBucketsRetainFullListOrderingForTiedTitles() {
+        val songs = listOf("another", "Alpha", "alpha", "Alpha", "Beta").mapIndexed { index, title ->
+            testSong(10L - index).copy(title = title)
+        }
+        val albums = songs.map { Album(it.id, it.title, it.artist, null, 1, 1L, listOf(it)) }
+        val snapshot = MediaTreeSnapshotCache().snapshot(
+            true, songs, albums, emptyList(), emptyList(), emptyList(), null, null,
+        )
+        val expected = listOf(7L, 9L, 8L, 10L)
+        assertEquals(expected, snapshot.songsForBucket("A").map(Song::id))
+        assertEquals(expected, snapshot.albumsForBucket("A").map(Album::id))
+        assertEquals(expected + 6L, snapshot.songsByTitle().map(Song::id))
+        assertSame(snapshot.albumsForBucket("A"), snapshot.albumsForBucket("A"))
+    }
+
+    @Test
     fun contextGroupsKeepAlbumOrderAndReuseOnlyRequestedRows() {
         val songs = listOf(
             testSong(1L).copy(albumArtist = "Artist", album = "Z", genre = "Rock", trackNumber = 1),

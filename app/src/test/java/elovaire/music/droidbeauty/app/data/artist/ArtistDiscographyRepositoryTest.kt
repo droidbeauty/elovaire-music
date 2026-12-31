@@ -8,6 +8,17 @@ import org.junit.Test
 
 class ArtistDiscographyRepositoryTest {
     @Test
+    fun exactAndNormalizedCreditsKeepTheFirstEquivalentRelease() {
+        val first = MusicBrainzReleaseGroup("One Album", "Album", "2020", listOf("Example Artist"))
+        val duplicate = first.copy(title = "one  album", artistNames = listOf("example\tartist"))
+        val second = first.copy(title = "Été", artistNames = listOf(" EXAMPLE   ARTIST "))
+        assertEquals(
+            listOf(ArtistDiscographyAlbum("One Album", "2020"), ArtistDiscographyAlbum("Été", "2020")),
+            selectMusicBrainzArtistDiscography("Example Artist", listOf(first, duplicate, second)),
+        )
+    }
+
+    @Test
     fun disabledOnlineServicesDoNotStartAnArtistMetadataRequest() = runBlocking {
         var connectionAttempts = 0
         val transport = BoundedHttpTransport(openConnection = { url ->

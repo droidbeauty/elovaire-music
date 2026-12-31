@@ -10,6 +10,22 @@ class SmartPlaylistEngineTest {
     private val engine = SmartPlaylistEngine
 
     @Test
+    fun repeatedMetadataKeepsTheSameMatchingRulesAcrossFields() {
+        val first = song(1L, "B", "Jazz").copy(artist = "Band", album = "Live  Set")
+        val second = first.copy(id = 2L, title = "A", artist = "Guest", albumArtist = "Band")
+        val definition = SmartPlaylist(
+            id = 1L, name = "Live", createdAtMs = 0L, updatedAtMs = 0L,
+            rules = listOf(
+                SmartPlaylistRule.ArtistContains("band"),
+                SmartPlaylistRule.AlbumContains("live set"),
+                SmartPlaylistRule.GenreMatches("JAZZ", TextRuleMode.Is),
+            ),
+        )
+        val songs = listOf(first, second, first.copy(id = 3L, genre = "Other"))
+        assertEquals(listOf(second, first), engine.resolve(definition, songs, emptySet(), emptyMap()).songs)
+    }
+
+    @Test
     fun limitedResultsMatchFullStableSortForEveryFieldAndDirection() {
         val songs = List(120) { index ->
             song((index % 17 + 1).toLong(), "Title ${index % 5}", "Genre ${index % 3}").copy(

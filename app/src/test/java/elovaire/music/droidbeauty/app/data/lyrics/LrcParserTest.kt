@@ -8,6 +8,15 @@ import org.junit.Test
 
 class LrcParserTest {
     @Test
+    fun mixedMarkupAndPlainLinesKeepMetadataFilteringAndOffsets() {
+        val payload = requireNotNull(parseLrcOrPlain(
+            "[00:01]<b>A</b> &amp; B\n[00:02]ar：artist\n[00:03]Plain\n[OFFSET:-100]",
+        ))
+        assertEquals(listOf("A & B", "Plain"), payload.lines.map { it.text })
+        assertEquals(listOf(900L, 2900L), payload.lines.map { it.startTimeMs })
+    }
+
+    @Test
     fun parsesMultipleTimestampPrecisionsAndAppliesGlobalOffset() {
         val payload = requireNotNull(
             parseLrcOrPlain(

@@ -12,6 +12,18 @@ import org.junit.Test
 
 class AudiobookProgressPolicyTest {
     @Test
+    fun libraryProgressMatchesCachedPrefixDurationsAtEveryPart() {
+        val book = book(12)
+        val prefixes = audiobookPartPrefixDurations(book.parts)
+        for (part in book.parts) {
+            val saved = AudiobookProgress(part.song.id, 500L, false, 1L)
+            val expected = resolveAudiobookProgress(book, saved, null, 0L, prefixes)
+            assertEquals(expected, resolveAudiobookProgress(book, saved, null, 0L))
+            assertEquals(expected, resolveAudiobookProgress(book, saved, null, 0L, longArrayOf()))
+        }
+    }
+
+    @Test
     fun storageKeysRemainCompatibleWithExistingSha256Keys() {
         val keys = listOf("", "book", "Zażółć gęślą jaźń", "📚/作者") +
             (0 until 100).map { "book-$it" }

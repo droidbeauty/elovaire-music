@@ -15,6 +15,14 @@ import java.time.ZoneOffset
 
 class ScreenFormattersTest {
     @Test
+    fun songSortKeysKeepWhitespaceAndFallBackFromBlankAlbumArtists() {
+        val song = song(1L, 1L, 1000L).copy(artist = "Été", albumArtist = "  ", album = "A  B")
+        val entries = songCollectionSortEntries(listOf(song, song.copy(id = 2L, albumArtist = "A  B")))
+        assertEquals(listOf("été", "a  b"), entries.map { it.artistKey })
+        assertEquals(listOf("a  b", "a  b"), entries.map { it.albumKey })
+    }
+
+    @Test
     fun durationFormattingMatchesLocalizedFormatterAcrossBoundaries() {
         val original = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)
         val locales = java.util.Locale.getAvailableLocales().toList() +

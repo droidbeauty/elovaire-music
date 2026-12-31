@@ -243,12 +243,21 @@ internal fun albumCollectionDisplayItems(
 internal data class SongCollectionSortEntry(
     val song: Song,
     val titleKey: String = song.title.lowercase(),
-    val artistKey: String = (song.albumArtist?.takeIf { it.isNotBlank() } ?: song.artist).lowercase(),
-    val albumKey: String = song.album.lowercase(),
+    val artistKey: String,
+    val albumKey: String,
 )
 
-internal fun songCollectionSortEntries(songs: List<Song>): List<SongCollectionSortEntry> =
-    songs.map(::SongCollectionSortEntry)
+internal fun songCollectionSortEntries(songs: List<Song>): List<SongCollectionSortEntry> {
+    val keys = HashMap<String, String>()
+    fun key(value: String) = keys.getOrPut(value) { value.lowercase() }
+    return songs.map { song ->
+        SongCollectionSortEntry(
+            song = song,
+            artistKey = key(song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist),
+            albumKey = key(song.album),
+        )
+    }
+}
 
 internal fun sortSongCollection(
     entries: List<SongCollectionSortEntry>,

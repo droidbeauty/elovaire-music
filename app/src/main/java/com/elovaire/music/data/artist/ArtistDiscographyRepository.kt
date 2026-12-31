@@ -618,7 +618,7 @@ internal fun selectMusicBrainzArtistDiscography(
     val albums = LinkedHashMap<String, ArtistDiscographyAlbum>()
     groups.forEach { group ->
         if (!group.primaryType.equals("Album", ignoreCase = true)) return@forEach
-        if (group.artistNames.none { normalizeArtistName(it) == expectedArtist }) return@forEach
+        if (group.artistNames.none { it == artistName || normalizeArtistName(it) == expectedArtist }) return@forEach
         val title = group.title.trim().takeIf(String::isNotEmpty) ?: return@forEach
         val date = group.firstReleaseDate
             ?.takeIf { it.isNotBlank() && it != "null" && RELEASE_DATE_REGEX.matches(it) }
@@ -644,8 +644,11 @@ private fun JSONArray.toArtistAlbums(): List<ArtistDiscographyAlbum> = buildList
     }
 }
 
-private fun normalizeArtistName(value: String): String =
-    value.trim().lowercase(Locale.ROOT).replace(ARTIST_WHITESPACE, " ")
+private fun normalizeArtistName(value: String): String {
+    val text = value.trim().lowercase(Locale.ROOT)
+    if ("  " !in text && text.all { it in ' '..'~' }) return text
+    return text.replace(ARTIST_WHITESPACE, " ")
+}
 
 private fun String.escapeLucenePhrase(): String = replace("\\", "\\\\").replace("\"", "\\\"")
 

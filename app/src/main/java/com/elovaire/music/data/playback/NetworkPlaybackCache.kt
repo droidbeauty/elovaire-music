@@ -15,6 +15,7 @@ import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaFileStore
 import elovaire.music.droidbeauty.app.data.library.network.NetworkRemoteIoException
 import elovaire.music.droidbeauty.app.data.library.network.NetworkReadHandle
 import elovaire.music.droidbeauty.app.data.library.network.RemoteIoFailureKind
+import elovaire.music.droidbeauty.app.data.library.network.networkFingerprint
 import elovaire.music.droidbeauty.app.data.library.network.networkSourceChangedFailure
 import elovaire.music.droidbeauty.app.core.releaseBestEffort
 import java.io.Closeable
@@ -477,13 +478,7 @@ internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, path: String
     }
     val fields = listOf("remote-original-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
         source.username, source.credentialKey, path) + revision
-    val digest = MessageDigest.getInstance("SHA-256")
-    fields.forEach { field ->
-        val bytes = field.toByteArray(Charsets.UTF_8)
-        digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
-        digest.update(bytes)
-    }
-    return networkCacheSourcePrefix(source.id) + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    return networkCacheKey(source.id, fields)
 }
 
 internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, resource: NetworkResourceReference): String = when (resource) {
@@ -495,17 +490,20 @@ internal fun networkPlaybackCacheKey(identity: NetworkReadIdentity, resource: Ne
         val source = identity.source
         val fields = listOf("remote-server-original-v1", source.id, NetworkSourceIdentity.locationFingerprint(source),
             source.username, source.credentialKey, resource.itemId, revision.representation, revision.etag, revision.totalLength.toString())
-        val digest = MessageDigest.getInstance("SHA-256")
-        fields.forEach { field ->
-            val bytes = field.toByteArray(Charsets.UTF_8)
-            digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
-            digest.update(bytes)
-        }
-        networkCacheSourcePrefix(source.id) + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        networkCacheKey(source.id, fields)
     }
 }
 
-internal fun networkCacheSourcePrefix(sourceId: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(sourceId.toByteArray(Charsets.UTF_8))
-    return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) } + "."
+private fun networkCacheKey(sourceId: String, fields: List<String>): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val length = ByteBuffer.allocate(Int.SIZE_BYTES)
+    for (field in fields) {
+        val bytes = field.toByteArray(Charsets.UTF_8)
+        length.putInt(0, bytes.size)
+        digest.update(length.array())
+        digest.update(bytes)
+    }
+    return networkCacheSourcePrefix(sourceId) + digest.digest().toHexString()
 }
+
+internal fun networkCacheSourcePrefix(sourceId: String): String = networkFingerprint(sourceId) + "."

@@ -9,6 +9,15 @@ import org.junit.Test
 
 class PreferenceCollectionCodecTest {
     @Test
+    fun playCountsPreserveOrderAndSignedIdentifiers() {
+        val counts = linkedMapOf(9L to 0, -23L to Int.MAX_VALUE)
+        val encoded = PreferenceCollectionCodec.serializePlayCounts(counts)
+        assertEquals("9:0,-23:2147483647", encoded)
+        assertEquals(counts, PreferenceCollectionCodec.deserializePlayCounts(encoded))
+        assertEquals("", PreferenceCollectionCodec.serializePlayCounts(emptyMap()))
+    }
+
+    @Test
     fun corruptPlayCountsAreDiscardedWithoutLosingValidEntries() {
         val decoded = PreferenceCollectionCodec.deserializePlayCounts("1:3,broken,2:-4,-1:9,0:7,3:x")
 

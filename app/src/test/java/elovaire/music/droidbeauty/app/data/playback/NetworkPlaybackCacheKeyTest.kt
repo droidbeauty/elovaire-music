@@ -22,6 +22,11 @@ class NetworkPlaybackCacheKeyTest {
     @Test
     fun isolatesAccountLocationResourceAndRevisionWithoutPersistingTheirText() {
         val key = networkPlaybackCacheKey(identity, "Music/song.mp3")
+        assertEquals(
+            "41cf6794ba4200b839c53531555f0f3998df4cbb01a4d5cb0b94e3ca5e23947d." +
+                "c5bac5b1a488d79fa4ea9ceb08b8e4f1674550bda789333d246c669235a1d264",
+            key,
+        )
         assertEquals(129, key.length)
         assertTrue(key.matches(Regex("[0-9a-f]{64}\\.[0-9a-f]{64}")))
         assertEquals(key, networkPlaybackCacheKey(identity.copy(sourceGeneration = 9, credentialGeneration = 7), "Music/song.mp3"))

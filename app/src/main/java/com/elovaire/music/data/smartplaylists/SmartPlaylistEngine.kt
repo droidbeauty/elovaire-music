@@ -119,9 +119,13 @@ internal object SmartPlaylistEngine {
             // but preserve early termination for previews with a result limit.
             if ((!countOnly || definitions.single().limit == null) && (normalized == null || required != needs)) {
                 normalized = buildList {
+                    val metadata = HashMap<String, String>()
                     songs.forEachIndexed { index, song ->
                         if (index and 127 == 0) checkActive()
-                        if (song.mediaKind == AudioMediaKind.Music) add(NormalizedSong.create(song, required))
+                        if (song.mediaKind != AudioMediaKind.Music) return@forEachIndexed
+                        add(NormalizedSong.create(song, required) { value ->
+                            metadata.getOrPut(value) { value.normalizeSmartText() }
+                        })
                     }
                 }
                 needs = required
@@ -274,17 +278,20 @@ private class NormalizedSong(
     val normalizedLibraryPath: String,
 ) {
     companion object {
-        fun create(song: Song, needs: NormalizationNeeds): NormalizedSong {
+        inline fun create(
+            song: Song,
+            needs: NormalizationNeeds,
+            normalizeMetadata: (String) -> String = String::normalizeSmartText,
+        ): NormalizedSong {
             val hasFileFormat = needs.fileFormat
             return NormalizedSong(
                 song = song,
                 normalizedTitle = song.title.takeIf { needs.title }?.normalizeSmartText().orEmpty(),
-                normalizedArtist = (song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist)
-                    .takeIf { needs.artist }
-                    ?.normalizeSmartText()
-                    .orEmpty(),
-                normalizedAlbum = song.album.takeIf { needs.album }?.normalizeSmartText().orEmpty(),
-                normalizedGenre = song.genre.takeIf { needs.genre }?.normalizeSmartText().orEmpty(),
+                normalizedArtist = if (needs.artist) {
+                    normalizeMetadata(song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist)
+                } else "",
+                normalizedAlbum = if (needs.album) normalizeMetadata(song.album) else "",
+                normalizedGenre = if (needs.genre) normalizeMetadata(song.genre) else "",
                 normalizedAudioFormat = song.audioFormat.takeIf { hasFileFormat }?.lowercase(Locale.ROOT).orEmpty(),
                 normalizedFileExtension = song.fileName
                     .takeIf { hasFileFormat }

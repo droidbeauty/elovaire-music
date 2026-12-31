@@ -57,26 +57,21 @@ internal class PlaybackQueueMetadataRefresher {
     ): PlaybackQueueReconciliation? {
         if (queue.isEmpty()) return null
 
-        val filterToQueue = queue.size < librarySongs.size / 2
-        val queuedIdentities = if (filterToQueue) queue.mapTo(HashSet(queue.size), MediaIdentityResolver::stableKey) else null
-        val queuedPaths = if (filterToQueue) queue.mapNotNullTo(HashSet()) {
-            LibrarySongDuplicateResolver.normalizedRealPath(it.libraryPath)
-        } else null
-        val songsByIdentity = HashMap<String, Song>(minOf(queue.size, librarySongs.size))
-        val ambiguousIdentities = HashSet<String>()
-        val songsByPath = HashMap<String, Song>(queuedPaths?.size ?: librarySongs.size)
-        val ambiguousPaths = HashSet<String>()
-        librarySongs.forEachIndexed { index, song ->
-            if (index and 127 == 0) checkCancellation()
-            val identity = MediaIdentityResolver.stableKey(song)
-            if (queuedIdentities == null || identity in queuedIdentities) {
-                songsByIdentity.putUnique(identity, song, ambiguousIdentities)
+        fun uniqueSongsBy(key: (Song) -> String?): Map<String, Song> {
+            val wanted = if (queue.size < librarySongs.size / 2) queue.mapNotNullTo(HashSet(), key) else null
+            val matches = HashMap<String, Song>(minOf(queue.size, librarySongs.size))
+            val ambiguous = HashSet<String>()
+            librarySongs.forEachIndexed { index, song ->
+                if (index and 127 == 0) checkCancellation()
+                val value = key(song) ?: return@forEachIndexed
+                if (wanted == null || value in wanted) matches.putUnique(value, song, ambiguous)
             }
-            if (queuedPaths == null || queuedPaths.isNotEmpty()) {
-                LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let { path ->
-                    if (queuedPaths == null || path in queuedPaths) songsByPath.putUnique(path, song, ambiguousPaths)
-                }
-            }
+            return matches
+        }
+
+        val songsByIdentity = uniqueSongsBy(MediaIdentityResolver::stableKey)
+        val songsByPath by lazy(LazyThreadSafetyMode.NONE) {
+            uniqueSongsBy { LibrarySongDuplicateResolver.normalizedRealPath(it.libraryPath) }
         }
         val trackMatcher by lazy { MediaIdentityResolver.prepareTrackMatcher(librarySongs, checkCancellation) }
 
@@ -88,7 +83,7 @@ internal class PlaybackQueueMetadataRefresher {
             if (index and 127 == 0) checkCancellation()
             val match = songsByIdentity[MediaIdentityResolver.stableKey(queuedSong)]
                 ?: LibrarySongDuplicateResolver.normalizedRealPath(queuedSong.libraryPath)
-                    ?.let(songsByPath::get)
+                    ?.let { songsByPath[it] }
                 ?: if (NetworkResourceUri.isNetworkUri(queuedSong.uri)) null else trackMatcher.resolve(
                     MediaIdentityResolver.trackMatchIdentity(queuedSong, includeSourceStableKey = false),
                 ).takeIf { it.confidence == TrackMatchConfidence.Strong &&

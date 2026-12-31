@@ -21,17 +21,21 @@ internal fun deserializePlaylists(value: String?): List<Playlist> {
     }
 }
 
-internal fun serializePlaylists(playlists: List<Playlist>): String {
-    return PlaylistSchemaV2Prefix + playlists
-        .filterNot(Playlist::isSystem)
-        .joinToString(PlaylistRecordSeparator) { playlist ->
-            listOf(
-                playlist.id.toString(),
-                playlist.name.encodePlaylistField(),
-                validPlaylistSongIds(playlist.songIds).joinToString(","),
-                false.toString(),
-            ).joinToString(PlaylistFieldSeparator)
+internal fun serializePlaylists(playlists: List<Playlist>): String = buildString {
+    append(PlaylistSchemaV2Prefix)
+    for (playlist in playlists) {
+        if (playlist.isSystem) continue
+        if (length > PlaylistSchemaV2Prefix.length) append(PlaylistRecordSeparator)
+        append(playlist.id).append(PlaylistFieldSeparator)
+        append(playlist.name.encodePlaylistField()).append(PlaylistFieldSeparator)
+        val idsStart = length
+        for (id in playlist.songIds) {
+            if (id == 0L) continue
+            if (length > idsStart) append(',')
+            append(id)
         }
+        append(PlaylistFieldSeparator).append(false)
+    }
 }
 
 private fun deserializePlaylistsV2(value: String): List<Playlist> {

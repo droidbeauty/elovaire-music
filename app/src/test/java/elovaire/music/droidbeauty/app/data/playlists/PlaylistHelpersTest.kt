@@ -8,6 +8,18 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun serializedPlaylistFieldsPreserveOccurrencesAndSkipSystemEntries() {
+        val system = Playlist(9L, "System", isSystem = true)
+        val first = Playlist(1L, "A", listOf(0L, -7L, 0L, -7L, 3L, 0L))
+        val last = Playlist(2L, "B", listOf(0L))
+        assertEquals("v2:", serializePlaylists(listOf(system)))
+        assertEquals(
+            "v2:1\u001FQQ\u001F-7,-7,3\u001Ffalse\u001E2\u001FQg\u001F\u001Ffalse",
+            serializePlaylists(listOf(system, first, system, last, system)),
+        )
+    }
+
+    @Test
     fun importAcceptsUtf8BomBeforeTheVersionMarker() {
         val playlists = listOf(Playlist(7L, "Trip", listOf(1L, 1L)))
         assertEquals(playlists, deserializePlaylists("\uFEFF" + serializePlaylists(playlists)))

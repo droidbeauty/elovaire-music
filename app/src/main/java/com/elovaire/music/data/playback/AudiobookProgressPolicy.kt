@@ -116,9 +116,9 @@ internal fun resolveAudiobookProgress(
     val normalizedPositionMs = part?.let { partPositionMs(it, positionMs) } ?: positionMs.coerceAtLeast(0L)
     val offsetMs = part?.let { partOffsetMs(it, normalizedPositionMs) } ?: 0L
     val elapsedMs = partIndex?.let { index ->
-        (partPrefixDurations?.getOrNull(index)
-            ?: audiobookPartPrefixDurations(book.parts).getOrNull(index)
-            ?: 0L).saturatedDurationPlus(offsetMs)
+        val previousMs = partPrefixDurations?.getOrNull(index) ?: book.parts.subList(0, index)
+            .fold(0L) { total, previous -> total.saturatedDurationPlus(previous.durationMs.coerceAtLeast(0L)) }
+        previousMs.saturatedDurationPlus(offsetMs)
     } ?: activeSongId?.let { savedProgress?.bookElapsedMs?.coerceAtLeast(0L) } ?: 0L
     val durationMs = book.durationMs.coerceAtLeast(0L)
     return ResolvedAudiobookProgress(

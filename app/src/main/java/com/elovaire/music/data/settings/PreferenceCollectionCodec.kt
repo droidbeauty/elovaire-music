@@ -73,8 +73,12 @@ internal object PreferenceCollectionCodec {
         )
     }
 
-    fun serializePlayCounts(counts: Map<Long, Int>): String =
-        counts.entries.joinToString(",") { "${it.key}:${it.value}" }
+    fun serializePlayCounts(counts: Map<Long, Int>): String = buildString {
+        for ((id, count) in counts) {
+            if (isNotEmpty()) append(',')
+            append(id).append(':').append(count)
+        }
+    }
 
     fun deserializePlayCounts(value: String): Map<Long, Int> {
         if (value.length > MAX_PLAY_COUNT_SERIALIZED_CHARS) return emptyMap()

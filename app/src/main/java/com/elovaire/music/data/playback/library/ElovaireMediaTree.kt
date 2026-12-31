@@ -137,7 +137,8 @@ internal class ElovaireMediaTree(
         return when (id) {
             ElovaireMediaId.Songs -> bucketIfLargePage(
                 parent = BUCKET_PARENT_SONGS,
-                rows = snapshot.songsByTitle(),
+                rowCount = snapshot.songs.size,
+                rows = snapshot::songsByTitle,
                 bucketKeys = snapshot::songBucketKeys,
                 item = { ElovaireMediaItems.song(it, language()) },
                 page = page,
@@ -145,7 +146,8 @@ internal class ElovaireMediaTree(
             )
             ElovaireMediaId.Albums -> bucketIfLargePage(
                 parent = BUCKET_PARENT_ALBUMS,
-                rows = snapshot.albumsByTitle(),
+                rowCount = snapshot.albums.size,
+                rows = snapshot::albumsByTitle,
                 bucketKeys = snapshot::albumBucketKeys,
                 item = { ElovaireMediaItems.album(it, language()) },
                 page = page,
@@ -153,7 +155,8 @@ internal class ElovaireMediaTree(
             )
             ElovaireMediaId.Artists -> bucketIfLargePage(
                 parent = BUCKET_PARENT_ARTISTS,
-                rows = snapshot.artistNames(),
+                rowCount = snapshot.artistNames().size,
+                rows = snapshot::artistNames,
                 bucketKeys = snapshot::artistBucketKeys,
                 item = { ElovaireMediaItems.artist(it, language()) },
                 page = page,
@@ -521,14 +524,15 @@ internal class ElovaireMediaTree(
 
     private inline fun <T> bucketIfLargePage(
         parent: String,
-        rows: List<T>,
+        rowCount: Int,
+        rows: () -> List<T>,
         crossinline bucketKeys: () -> List<String>,
         item: (T) -> MediaItem,
         page: Int,
         pageSize: Int,
     ): List<MediaItem> {
-        if (rows.size <= DIRECT_BROWSE_LIMIT) {
-            return pageWindow(rows, page, pageSize).map(item)
+        if (rowCount <= DIRECT_BROWSE_LIMIT) {
+            return pageWindow(rows(), page, pageSize).map(item)
         }
         return pageWindow(bucketKeys(), page, pageSize)
             .map { ElovaireMediaItems.bucket(parent, it) }
@@ -644,10 +648,10 @@ internal class ElovaireMediaTree(
             sortedDistinctNames(songs.asSequence().map(Song::libraryArtistName))
         }
         private val songsByBucket by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            songsByTitle().groupBy { bucketKey(it.title) }
+            displayNameBuckets(songs, Song::title, Song::id)
         }
         private val albumsByBucket by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            albumsByTitle().groupBy { bucketKey(it.title) }
+            displayNameBuckets(albums, Album::title, Album::id)
         }
         private val artistsByBucket by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             artistNames().groupBy(::bucketKey)
@@ -753,8 +757,8 @@ internal class ElovaireMediaTree(
         fun songBucketKeys(): List<String> = songBucketLabels
         fun albumBucketKeys(): List<String> = albumBucketLabels
         fun artistBucketKeys(): List<String> = artistBucketLabels
-        fun songsForBucket(key: String): List<Song> = songsByBucket[key].orEmpty()
-        fun albumsForBucket(key: String): List<Album> = albumsByBucket[key].orEmpty()
+        fun songsForBucket(key: String): List<Song> = songsByBucket[key]?.value.orEmpty()
+        fun albumsForBucket(key: String): List<Album> = albumsByBucket[key]?.value.orEmpty()
         fun artistsForBucket(key: String): List<String> = artistsByBucket[key].orEmpty()
         fun genreNames(): List<String> = genreNames
         fun searchableSongs(): List<SearchableSong> = searchableSongs
@@ -831,6 +835,13 @@ private data class DisplayNameSortKey<T>(
     val originalName: String,
     val id: Long,
 )
+
+private fun <T> displayNameBuckets(
+    values: List<T>,
+    name: (T) -> String,
+    id: (T) -> Long,
+): Map<String, Lazy<List<T>>> = values.groupBy { bucketKey(name(it)) }
+    .mapValues { (_, rows) -> lazy { sortedByDisplayName(rows, name, id) } }
 
 private fun <T> sortedByDisplayName(
     values: List<T>,

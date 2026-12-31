@@ -25,6 +25,7 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
     val rawLines = normalizedRaw.lineSequence().take(MAX_LYRICS_LINES + 1).toList()
     val offsetMs = rawLines
         .asSequence()
+        .filter { it.contains("offset", ignoreCase = true) }
         .mapNotNull { line ->
             LRC_METADATA_REGEX.matchEntire(line.trim())
                 ?.takeIf { it.groupValues[1].equals("offset", ignoreCase = true) }
@@ -45,19 +46,12 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
             return@forEach
         }
 
-        val matches = LRC_TIME_REGEX.findAll(rawLine)
-        val rawText = rawLine.replace(LRC_TIME_REGEX, "").trim()
+        val rawText = if ('[' in rawLine) rawLine.replace(LRC_TIME_REGEX, "").trim() else rawLine.trim()
         val text = sanitizeLyricLine(rawText).orEmpty()
-
-        if (matches.firstOrNull() == null) {
-            if (text.isNotBlank()) plain += text
-            return@forEach
-        }
-
         if (text.isBlank() && rawText.isNotBlank()) return@forEach
 
         var hasValidTimestamp = false
-        matches.forEach { match ->
+        LRC_TIME_REGEX.findAll(rawLine).forEach { match ->
             match.toTimeMs(offsetMs)?.let { startTimeMs ->
                 hasValidTimestamp = true
                 timed += LyricsLine(text = text, startTimeMs = startTimeMs)
@@ -111,13 +105,14 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
 }
 
 internal fun sanitizeLyricLine(line: String): String? {
-    val withoutTags = line
-        .replace(HTML_TAG_REGEX, " ")
-        .replace(HTML_AMP_REGEX, "&")
-        .replace(HTML_QUOTE_REGEX, "\"")
-        .replace(HTML_APOSTROPHE_REGEX, "'")
+    val withoutTags = if ('<' in line) line.replace(HTML_TAG_REGEX, " ") else line
+    val decoded = if ('&' in withoutTags) {
+        withoutTags.replace(HTML_AMP_REGEX, "&")
+            .replace(HTML_QUOTE_REGEX, "\"")
+            .replace(HTML_APOSTROPHE_REGEX, "'")
+    } else withoutTags
 
-    val cleaned = withoutTags
+    val cleaned = decoded
         .replace('\u00A0', ' ')
         .replace(REPEATED_WHITESPACE_REGEX, " ")
         .trim()
@@ -130,8 +125,8 @@ internal fun sanitizeLyricLine(line: String): String? {
     if (normalized.startsWith("you might also like")) return null
     if (normalized.startsWith("submit corrections")) return null
     if (normalized.startsWith("contributors")) return null
-    if (SECTION_HEADER_REGEX.matches(cleaned)) return null
-    if (METADATA_ONLY_LINE_REGEX.matches(cleaned)) return null
+    if (cleaned.startsWith('[') && SECTION_HEADER_REGEX.matches(cleaned)) return null
+    if ((':' in cleaned || '：' in cleaned) && METADATA_ONLY_LINE_REGEX.matches(cleaned)) return null
     return cleaned
 }
 

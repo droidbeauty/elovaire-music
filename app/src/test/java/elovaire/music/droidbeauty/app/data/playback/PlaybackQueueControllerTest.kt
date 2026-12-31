@@ -19,6 +19,20 @@ import org.junit.Test
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PlaybackQueueControllerTest {
     @Test
+    fun reconciliationUsesUniquePathOnlyWhenIdentityIsMissing() {
+        val first = song(1L).copy(libraryPath = "/music/first.mp3")
+        val second = song(2L).copy(libraryPath = "/music/second.mp3")
+        val moved = song(3L).copy(libraryPath = second.libraryPath)
+        val conflict = song(4L).copy(libraryPath = first.libraryPath)
+        val result = PlaybackQueueMetadataRefresher().reconcileQueue(
+            listOf(first, second, second),
+            listOf(conflict, moved, first) + (5L..20L).map(::song),
+        )
+        assertEquals(listOf(first, moved, moved), result?.queue)
+        assertEquals(listOf(0, 1, 2), result?.retainedOriginalIndices)
+    }
+
+    @Test
     fun queueStartIndexClampsOutOfRangeIndices() {
         val songs = listOf(song(1L), song(2L))
 
