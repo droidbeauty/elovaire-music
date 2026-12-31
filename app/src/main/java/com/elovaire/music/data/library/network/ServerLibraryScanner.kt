@@ -32,10 +32,10 @@ internal class ServerLibraryScanner(
                 NetworkLibrarySourceScanResult(emptyList(), isComplete = false)
             } else {
                 val generation = inventory.serverLibrary.generation(source)
-                val identityScope = serverSongIdentityScope(source)
-                NetworkLibrarySourceScanResult(inventory.serverLibrary.load(source).map {
-                    it.toServerSong(source, identityScope, sourceGeneration, credentialGeneration, generation)
-                },
+                val songs = inventory.serverLibrary.load(source).toServerSongs(
+                    source, sourceGeneration, credentialGeneration, generation,
+                )
+                NetworkLibrarySourceScanResult(songs,
                     complete && isCurrent(source, sourceGeneration, credentialGeneration, transportGeneration))
             }
         }
@@ -254,9 +254,38 @@ private fun idHash(ids: List<String>): String {
     return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
-private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource, identityScope: String, sourceGeneration: Long,
-    credentialGeneration: Long, inventoryGeneration: Long): Song {
-    val albumIdentity = albumItemId ?: networkFingerprint(listOf(artist, album).joinToString("") { "${it.length}:$it" })
+internal fun List<ServerLibraryTrackEntity>.toServerSongs(
+    source: NetworkLibrarySource,
+    sourceGeneration: Long,
+    credentialGeneration: Long,
+    inventoryGeneration: Long,
+): List<Song> {
+    val identityScope = serverSongIdentityScope(source)
+    // Keep shared identifiers local to this inventory generation.
+    val albumIds = HashMap<String, Long>()
+    val artworkUris = HashMap<Pair<String, String>, android.net.Uri>()
+    return map { track ->
+        val albumIdentity = track.albumItemId ?: networkFingerprint(
+            "${track.artist.length}:${track.artist}${track.album.length}:${track.album}",
+        )
+        val albumId = albumIds.getOrPut(albumIdentity) {
+            NetworkSourceIdentity.songId(identityScope, "", "server-album:$albumIdentity")
+        }
+        val artUri = track.artworkId?.let { id ->
+            artworkUris.getOrPut(track.sourceScope to id) {
+                ServerArtworkUri.create(source, sourceGeneration, credentialGeneration, id, inventoryGeneration, track.sourceScope)
+            }
+        }
+        track.toServerSong(source, identityScope, albumId, artUri)
+    }
+}
+
+private fun ServerLibraryTrackEntity.toServerSong(
+    source: NetworkLibrarySource,
+    identityScope: String,
+    albumId: Long,
+    artUri: android.net.Uri?,
+): Song {
     return Song(
         id = NetworkSourceIdentity.songId(identityScope, "", "server-track:$itemId"),
         title = title.ifBlank { "Unknown" },
@@ -268,15 +297,13 @@ private fun ServerLibraryTrackEntity.toServerSong(source: NetworkLibrarySource, 
         audioFormat = audioFormat.orEmpty().uppercase(Locale.ROOT),
         audioQuality = null,
         fileName = title.ifBlank { "Unknown" },
-        albumId = NetworkSourceIdentity.songId(identityScope, "", "server-album:$albumIdentity"),
+        albumId = albumId,
         durationMs = durationMs.coerceAtLeast(0L),
         trackNumber = trackNumber.coerceAtLeast(0),
         discNumber = discNumber ?: 1,
         dateAddedSeconds = 0L,
         uri = NetworkResourceUri.createItem(source.id, itemId),
-        artUri = artworkId?.let {
-            ServerArtworkUri.create(source, sourceGeneration, credentialGeneration, it, inventoryGeneration, sourceScope)
-        },
+        artUri = artUri,
         metadataResolved = true,
         albumArtist = albumArtist,
     )

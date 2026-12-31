@@ -28,6 +28,69 @@ class PlaylistWorkTest {
     fun close() = database.close()
 
     @Test
+    fun sparseRepairsKeepRepeatedSongsAndNormalizeNegativePositions() = runBlocking {
+        dao.insertPlaylists(listOf(UserPlaylistEntity(1, "A", false), UserPlaylistEntity(2, "B", false)))
+        dao.replacePlaylistEntries(1, listOf(7L, 7L))
+        dao.insertPlaylistEntries(listOf(UserPlaylistEntryEntity(2, 8, -1), UserPlaylistEntryEntity(2, 8, 3)))
+        dao.insertFavorites(listOf(FavoriteSongEntity(1, -2), FavoriteSongEntity(2, 0), FavoriteSongEntity(3, 5)))
+        dao.repairDeterministicUserData(UserDataRepairPlan(normalizePlaylistPositions = true, normalizeFavoritePositions = true))
+        assertEquals(listOf(7L, 7L), dao.songIdsForPlaylist(1))
+        assertEquals(List(2) { UserPlaylistEntryEntity(2, 8, it) }, dao.playlistEntries(2))
+        assertEquals(List(3) { FavoriteSongEntity(it + 1L, it) }, dao.favorites())
+    }
+
+    @Test
+    fun independentMovesPreserveFavoriteOrderAndAllBookOffsets() = runBlocking {
+        dao.insertFavorites(List(3) { FavoriteSongEntity(it + 1L, it) })
+        val rows = List(3) { AudiobookProgressEntity("b$it", if (it == 2) 3L else 1L, it * 100L, false, 1, null, null) }
+        dao.upsertAudiobookProgressRows(rows)
+        dao.relocateAudiobookProgress(mapOf(1L to 9L))
+        assertEquals(rows.map { if (it.songId == 1L) it.copy(songId = 9) else it }, dao.audiobookProgressRows())
+        dao.relocateSongReferences(mapOf(1L to 9L, 3L to 8L))
+        assertEquals(listOf(9L, 2L, 8L), dao.favorites().map { it.songId })
+    }
+
+    @Test
+    fun verifiedEditsPreserveRepeatsAndOnlyRewriteTheChangedRange() = runBlocking {
+        dao.insertPlaylist(UserPlaylistEntity(1L, "Edits", false))
+        dao.replacePlaylistEntries(1L, listOf(2L, 3L, 2L, 4L))
+        statements.clear()
+        dao.replacePlaylistEntriesAndVerify(1L, listOf(2L, 3L, 2L, 4L, 5L))
+        assertEquals(0, statements.count { it.startsWith("DELETE FROM user_playlist_entries") })
+        dao.replacePlaylistEntriesAndVerify(1L, listOf(2L, 9L, 2L, 4L, 5L))
+        assertEquals(listOf(2L, 9L, 2L, 4L, 5L), dao.songIdsForPlaylist(1L))
+        dao.replacePlaylistEntriesAndVerify(1L, emptyList())
+        assertEquals(emptyList<Long>(), dao.songIdsForPlaylist(1L))
+    }
+
+    @Test
+    fun favoriteMovesHandleConflictsGapsAndRepeatedDestinations() = runBlocking {
+        dao.insertFavorites(listOf(10L, 20L, 30L, 40L).mapIndexed { index, id -> FavoriteSongEntity(id, index) })
+        statements.clear()
+        dao.relocateSongReferences(mapOf(20L to 50L))
+        assertEquals(0, statements.count { it == "DELETE FROM favorite_songs" })
+        assertEquals(FavoriteSongEntity(50L, 1), dao.favorites()[1])
+        dao.relocateSongReferences(mapOf(10L to 30L))
+        assertEquals(listOf(30L, 50L, 40L), dao.favorites().map { it.songId })
+        dao.deleteFavorites(setOf(50L))
+        dao.relocateSongReferences(mapOf(40L to 60L))
+        assertEquals(listOf(FavoriteSongEntity(30L, 0), FavoriteSongEntity(60L, 1)), dao.favorites())
+        dao.relocateSongReferences(mapOf(30L to 70L, 60L to 70L))
+        assertEquals(listOf(FavoriteSongEntity(70L, 0)), dao.favorites())
+    }
+
+    @Test
+    fun countRepairKeepsUnrelatedHistoryRows() = runBlocking {
+        dao.insertSongPlayCounts(listOf(SongPlayCountEntity(1, -3), SongPlayCountEntity(2, Int.MAX_VALUE)))
+        dao.insertAlbumPlayCounts(listOf(AlbumPlayCountEntity(1, 123), AlbumPlayCountEntity(2, -1)))
+        statements.clear()
+        dao.repairDeterministicUserData(UserDataRepairPlan(normalizeSongPlayCounts = true, normalizeAlbumPlayCounts = true))
+        assertEquals(listOf(0, Int.MAX_VALUE), dao.songPlayCounts().map { it.playCount })
+        assertEquals(listOf(123, 0), dao.albumPlayCounts().map { it.playCount })
+        assertEquals(0, statements.count { it.startsWith("DELETE") && it.contains("play_counts") })
+    }
+
+    @Test
     fun smallImportVerifiesBothTablesOnce() = runBlocking {
         val playlists = (1L..7L).map { UserPlaylistEntity(it, "Playlist $it", false) }
         dao.insertPlaylistsWithEntries(playlists, listOf(UserPlaylistEntryEntity(1L, 10L, 0)))

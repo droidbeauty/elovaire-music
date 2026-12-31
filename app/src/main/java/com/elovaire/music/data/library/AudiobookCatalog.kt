@@ -33,19 +33,25 @@ internal object AudiobookCatalog {
 
     /** Resolves only the book that contains [song], without materializing the catalog. */
     fun findContaining(songs: List<Song>, song: Song): Audiobook? {
-        val songIdentity = MediaIdentityResolver.stableKey(song)
-        val matchingKeys = songs
-            .asSequence()
-            .filter {
-                it.mediaKind == AudioMediaKind.Audiobook &&
-                    MediaIdentityResolver.stableKey(it) == songIdentity
-            }
-            .mapTo(linkedSetOf(), ::groupKey)
+        val identity = MediaIdentityResolver.resolve(song)
+        val songIdentity = MediaIdentityResolver.stableKey(song, identity)
+        val mediaId = (identity as? MediaSourceIdentity.MediaStoreItem)?.mediaId
+        val matchingKeys = hashSetOf<String>()
+        var albumFilter = song.albumId
+        for (part in songs) {
+            if (part.mediaKind != AudioMediaKind.Audiobook) continue
+            if (mediaId != null && part.uri.pathSegments.lastOrNull()?.toLongOrNull() != mediaId) continue
+            if (MediaIdentityResolver.stableKey(part) != songIdentity) continue
+            matchingKeys.add(groupKey(part))
+            // A raw separator in the source makes the legacy grouping key ambiguous.
+            if (part.albumId != albumFilter || '|' in part.uri.toString()) albumFilter = 0L
+        }
         if (matchingKeys.isEmpty()) return null
 
         val matchingParts = linkedMapOf<String, MutableList<Song>>()
         songs.forEach { song ->
             if (song.mediaKind != AudioMediaKind.Audiobook) return@forEach
+            if (albumFilter > 0L && song.albumId != albumFilter && '|' !in song.uri.toString()) return@forEach
             val stableKey = groupKey(song)
             if (stableKey in matchingKeys) {
                 matchingParts.getOrPut(stableKey, ::mutableListOf).add(song)

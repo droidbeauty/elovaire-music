@@ -51,19 +51,11 @@ private fun deserializePlaylistsV2(value: String): List<Playlist> {
                 normalizedName.isBlank() ||
                 normalizedName.length > MAX_PLAYLIST_NAME_CHARS
             ) return@mapNotNull null
-            val encodedSongIds = parts[2]
-            val songIds = if (encodedSongIds.isBlank()) {
-                emptyList()
-            } else {
-                encodedSongIds.split(",", limit = MAX_PLAYLIST_SONG_COUNT + 1)
-                    .takeIf { it.size <= MAX_PLAYLIST_SONG_COUNT }
-                    ?.mapNotNull(String::toLongOrNull)
-                    ?: return@mapNotNull null
-            }
+            val songIds = decodePlaylistSongIds(parts[2]) ?: return@mapNotNull null
             Playlist(
                 id = id,
                 name = normalizedName,
-                songIds = validPlaylistSongIds(songIds),
+                songIds = songIds,
                 isSystem = parts[3].toBooleanStrictOrNull() ?: false,
             )
         }
@@ -90,21 +82,28 @@ private fun String.toLegacyPlaylistOrNull(): Playlist? {
     val id = parts[0].toLongOrNull() ?: return null
     val normalizedName = normalizePlaylistName(parts[1])
     if (id <= 0L || normalizedName.isBlank() || normalizedName.length > MAX_PLAYLIST_NAME_CHARS) return null
-    val encodedSongIds = parts[2]
-    val songIds = if (encodedSongIds.isBlank()) {
-        emptyList()
-    } else {
-        encodedSongIds.split(",", limit = MAX_PLAYLIST_SONG_COUNT + 1)
-            .takeIf { it.size <= MAX_PLAYLIST_SONG_COUNT }
-            ?.mapNotNull(String::toLongOrNull)
-            ?: return null
-    }
+    val songIds = decodePlaylistSongIds(parts[2]) ?: return null
     return Playlist(
         id = id,
         name = normalizedName,
         songIds = normalizePlaylistSongIds(songIds),
         isSystem = parts.getOrNull(3)?.toBooleanStrictOrNull() ?: false,
     )
+}
+
+// Count even malformed fields toward the input cap without retaining every token.
+private fun decodePlaylistSongIds(encoded: String): List<Long>? {
+    if (encoded.isBlank()) return emptyList()
+    val ids = ArrayList<Long>()
+    var start = 0
+    repeat(MAX_PLAYLIST_SONG_COUNT) {
+        val end = encoded.indexOf(',', start).let { if (it < 0) encoded.length else it }
+        val id = encoded.substring(start, end).toLongOrNull()
+        if (id != null && id != 0L) ids.add(id)
+        if (end == encoded.length) return ids
+        start = end + 1
+    }
+    return null
 }
 
 private fun String.decodePlaylistField(): String? {

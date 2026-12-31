@@ -13,6 +13,25 @@ import org.junit.Test
 
 class MediaTreeSnapshotCacheTest {
     @Test
+    fun recentAndContextQueuesKeepDifferentTieBreakersAndOriginalGroupOrder() {
+        val base = testSong(1L).copy(album = "Album", albumArtist = "Band", genre = "Rock",
+            trackNumber = 1, discNumber = 1, dateAddedSeconds = Long.MAX_VALUE)
+        val songs = listOf(
+            base.copy(id = 3, title = "Alpha"),
+            base.copy(id = 1, title = "alpha", album = "ALBUM", albumArtist = "BAND", genre = "rock"),
+            base.copy(id = 2, title = "Alpha"),
+            base.copy(id = 4, title = "A", dateAddedSeconds = Long.MIN_VALUE),
+        )
+        val snapshot = MediaTreeSnapshotCache().snapshot(
+            true, songs, emptyList(), emptyList(), emptyList(), emptyList(), null, null,
+        )
+        assertEquals(songs, snapshot.songsForArtist("band"))
+        assertEquals(songs, snapshot.songsForGenre("ROCK"))
+        assertEquals(listOf(2L, 3L, 1L, 4L), snapshot.recentlyAddedSongs().map(Song::id))
+        assertEquals(listOf(4L, 1L, 2L, 3L), snapshot.songsForGenreInContext("Rock").map(Song::id))
+    }
+
+    @Test
     fun songAndAlbumBucketsRetainFullListOrderingForTiedTitles() {
         val songs = listOf("another", "Alpha", "alpha", "Alpha", "Beta").mapIndexed { index, title ->
             testSong(10L - index).copy(title = title)

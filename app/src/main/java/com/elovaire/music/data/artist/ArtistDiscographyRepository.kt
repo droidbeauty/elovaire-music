@@ -627,11 +627,12 @@ internal fun selectMusicBrainzArtistDiscography(
             ArtistDiscographyAlbum(title, date, group.releaseGroupId),
         )
     }
-    return albums.values.sortedWith(
-        compareByDescending<ArtistDiscographyAlbum> { it.firstReleaseDate != null }
-            .thenByDescending { it.firstReleaseDate }
-            .thenBy { it.title.lowercase(Locale.ROOT) },
-    )
+    val keys = albums.values.mapTo(ArrayList(albums.size)) { it to it.title.lowercase(Locale.ROOT) }
+    keys.sortWith { a, b ->
+        val dateOrder = compareValues(b.first.firstReleaseDate, a.first.firstReleaseDate)
+        if (dateOrder != 0) dateOrder else a.second.compareTo(b.second)
+    }
+    return keys.map { it.first }
 }
 
 private fun JSONArray.toArtistAlbums(): List<ArtistDiscographyAlbum> = buildList {

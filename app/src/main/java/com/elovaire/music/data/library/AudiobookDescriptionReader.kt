@@ -300,39 +300,55 @@ internal object AudiobookDescriptionMatcher {
     fun select(
         metadata: AudiobookLookupMetadata,
         candidates: List<AudiobookDescriptionCandidate>,
-    ): AudiobookDescriptionCandidate? = candidates
-        .asSequence()
-        .filter { !it.description.isNullOrBlank() }
-        .mapNotNull { candidate -> score(metadata, candidate)?.let { it to candidate } }
-        .maxWithOrNull(compareBy<Pair<Int, AudiobookDescriptionCandidate>> { it.first }.thenBy { it.second.title })
-        ?.second
+    ): AudiobookDescriptionCandidate? = bestMatch(metadata, candidates, requireDescription = true)
 
     fun selectWithoutDescription(
         metadata: AudiobookLookupMetadata,
         candidates: List<AudiobookDescriptionCandidate>,
-    ): AudiobookDescriptionCandidate? = candidates
-        .asSequence()
-        .mapNotNull { candidate -> score(metadata, candidate)?.let { it to candidate } }
-        .maxWithOrNull(compareBy<Pair<Int, AudiobookDescriptionCandidate>> { it.first }.thenBy { it.second.title })
-        ?.second
+    ): AudiobookDescriptionCandidate? = bestMatch(metadata, candidates, requireDescription = false)
 
-    fun score(
+    private class Request(metadata: AudiobookLookupMetadata) {
+        val identifiers = metadata.identifiers.mapNotNull(::normalizeIsbn).toSet()
+        val title = normalizeAudiobookMetadataText(metadata.title)
+        val author = metadata.author?.takeIf(String::isMeaningfulBookAuthor)?.let(::normalizeAudiobookMetadataText)
+        val releaseYear = metadata.releaseYear
+    }
+
+    private fun bestMatch(
         metadata: AudiobookLookupMetadata,
-        candidate: AudiobookDescriptionCandidate,
-    ): Int? {
-        val requestedIdentifiers = metadata.identifiers.mapNotNull(::normalizeIsbn).toSet()
+        candidates: List<AudiobookDescriptionCandidate>,
+        requireDescription: Boolean,
+    ): AudiobookDescriptionCandidate? {
+        val request = Request(metadata)
+        var best: AudiobookDescriptionCandidate? = null
+        var bestScore = Int.MIN_VALUE
+        for (candidate in candidates) {
+            if (requireDescription && candidate.description.isNullOrBlank()) continue
+            val score = score(request, candidate) ?: continue
+            if (score > bestScore || (score == bestScore && candidate.title > best?.title.orEmpty())) {
+                best = candidate
+                bestScore = score
+            }
+        }
+        return best
+    }
+
+    private fun score(metadata: Request, candidate: AudiobookDescriptionCandidate): Int? {
+        val requestedIdentifiers = metadata.identifiers
         val candidateIdentifier = candidate.identifier?.let(::normalizeIsbn)
         if (requestedIdentifiers.isNotEmpty() && candidateIdentifier != null) {
             if (candidateIdentifier in requestedIdentifiers) return 1_000
             return null
         }
-        val requestedTitle = normalizeAudiobookMetadataText(metadata.title)
+        val requestedTitle = metadata.title
         val candidateTitle = normalizeAudiobookMetadataText(candidate.title)
         if (requestedTitle.isBlank() || candidateTitle.isBlank()) return null
-        if (hasConflictingEditionWords(metadata.title, candidate.title, candidate.subtitle)) return null
+        val editionText = if (candidate.subtitle.isNullOrEmpty()) candidateTitle
+            else normalizeAudiobookMetadataText("${candidate.title} ${candidate.subtitle}")
+        if (EDITION_WORDS.any { it in editionText && it !in requestedTitle }) return null
 
-        val titleScore = titleScore(requestedTitle, candidate.title, candidate.subtitle) ?: return null
-        val requestedAuthor = metadata.author?.takeIf(String::isMeaningfulBookAuthor)
+        val titleScore = titleScore(requestedTitle, candidateTitle, candidate) ?: return null
+        val requestedAuthor = metadata.author
         val candidateAuthors = candidate.authors.filter(String::isMeaningfulBookAuthor)
         val authorScore = when {
             requestedAuthor == null && candidateAuthors.isEmpty() -> 90
@@ -348,33 +364,26 @@ internal object AudiobookDescriptionMatcher {
         return titleScore + authorScore
     }
 
-    private fun titleScore(requested: String, candidateTitle: String, subtitle: String?): Int? {
-        val candidate = normalizeAudiobookMetadataText(candidateTitle)
+    private fun titleScore(requested: String, candidate: String, book: AudiobookDescriptionCandidate): Int? {
         if (requested == candidate) return 100
-        val candidateBase = candidateTitle
+        val candidateBase = book.title
             .substringBefore(':')
             .substringBefore(" - ")
-            .let(::normalizeAudiobookMetadataText)
-        if (candidateBase == requested) return if (subtitle.isNullOrBlank()) 95 else 98
+        if (candidateBase != book.title && normalizeAudiobookMetadataText(candidateBase) == requested) {
+            return if (book.subtitle.isNullOrBlank()) 95 else 98
+        }
         if (requested.split(' ').toSet() == candidate.split(' ').toSet()) return 96
-        if (requested.split(' ').size >= 2 && candidate.startsWith("$requested ")) return 88
+        if (' ' in requested && candidate.startsWith("$requested ")) return 88
         return null
     }
 
-    private fun authorScore(requested: String, candidate: String): Int {
-        val first = normalizeAudiobookMetadataText(requested)
+    private fun authorScore(first: String, candidate: String): Int {
         val second = normalizeAudiobookMetadataText(candidate)
         if (first == second) return 100
         if (first.split(' ').toSet() == second.split(' ').toSet()) return 94
         val requestedInitials = first.split(' ').mapNotNull { it.firstOrNull() }.joinToString("")
         val candidateInitials = second.split(' ').mapNotNull { it.firstOrNull() }.joinToString("")
         return if (requestedInitials == candidateInitials) 88 else 0
-    }
-
-    private fun hasConflictingEditionWords(requested: String, title: String, subtitle: String?): Boolean {
-        val requestedText = normalizeAudiobookMetadataText(requested)
-        val candidateText = normalizeAudiobookMetadataText("$title ${subtitle.orEmpty()}")
-        return EDITION_WORDS.any { it in candidateText && it !in requestedText }
     }
 
     private const val MIN_AUTHOR_SCORE = 88
@@ -447,16 +456,17 @@ private fun org.json.JSONObject.optStringArray(name: String): List<String> {
     return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
 }
 
-private fun String.firstYear(): Int? = Regex("\\b\\d{4}\\b").find(this)?.value?.toIntOrNull()
+private val PUBLICATION_YEAR = Regex("\\b\\d{4}\\b")
+private val COMBINING_MARKS = Regex("\\p{M}+")
+private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{Nd}]+")
+
+private fun String.firstYear(): Int? = PUBLICATION_YEAR.find(this)?.value?.toIntOrNull()
 
 internal fun normalizeAudiobookMetadataText(value: String): String {
-    return Normalizer.normalize(value, Normalizer.Form.NFKD)
-        .replace(Regex("\\p{M}+"), "")
-        .lowercase(Locale.ROOT)
-        .replace('&', ' ')
-        .replace(Regex("[^\\p{L}\\p{Nd}]+"), " ")
-        .trim()
-        .replace(Regex("\\s+"), " ")
+    val unaccented = if (value.all { it.code < 128 }) value else {
+        Normalizer.normalize(value, Normalizer.Form.NFKD).replace(COMBINING_MARKS, "")
+    }
+    return unaccented.lowercase(Locale.ROOT).replace(WORD_SEPARATORS, " ").trim()
 }
 
 private fun normalizeBookDescription(value: String): String? {

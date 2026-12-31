@@ -40,7 +40,6 @@ import elovaire.music.droidbeauty.app.data.playlists.deletePlaylistEntries
 import elovaire.music.droidbeauty.app.data.playlists.deserializePlaylists
 import elovaire.music.droidbeauty.app.data.playlists.distinctImportedPlaylists
 import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistName
-import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistSongIds
 import elovaire.music.droidbeauty.app.data.playlists.validPlaylistSongIds
 import elovaire.music.droidbeauty.app.data.playlists.removeSongReferencesFromPlaylists
 import elovaire.music.droidbeauty.app.data.playlists.renamePlaylistEntry
@@ -305,7 +304,7 @@ internal class RoomUserDataStore(
         playlistId: Long,
         songIds: List<Long>,
     ): Deferred<PlaylistMutationResult> = enqueueMutation("playlist.add_songs") {
-        if (normalizePlaylistSongIds(songIds).isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
+        if (songIds.all { it == 0L }) return@enqueueMutation PlaylistMutationResult.InvalidInput
         val current = _userPlaylists.value.firstOrNull { it.id == playlistId }
             ?: return@enqueueMutation PlaylistMutationResult.NotFound
         if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
@@ -540,15 +539,22 @@ internal class RoomUserDataStore(
     fun restorePortableUserData(
         bytes: ByteArray,
         songs: List<Song>,
-    ): Deferred<PlaylistMutationResult> = enqueueMutation("user_data.restore_portable") {
-        val portable = decodePortableUserData(bytes)
-            ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
-        val current = currentSnapshot()
-        val imported = portable.mergeInto(current, songs).snapshot
-        if (imported == current) return@enqueueMutation PlaylistMutationResult.Success(changed = false)
-        restoreSnapshot(imported)
-        publishSnapshot(imported)
-        PlaylistMutationResult.Success(changed = true)
+    ): Deferred<PlaylistMutationResult> {
+        var restored: UserDataSnapshot? = null
+        return enqueueMutation(
+            name = "user_data.restore_portable",
+            advancesUserDataRevision = true,
+            onCommitted = { restored?.let(::publishDomainState) },
+        ) {
+            val portable = decodePortableUserData(bytes)
+                ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
+            val current = currentSnapshot()
+            val imported = portable.mergeInto(current, songs).snapshot
+            if (imported == current) return@enqueueMutation PlaylistMutationResult.Success(changed = false)
+            restoreSnapshot(imported)
+            restored = imported
+            PlaylistMutationResult.Success(changed = true)
+        }
     }
 
     override fun recordPlaybackTransition(songId: Long?, albumId: Long?) {
@@ -770,6 +776,11 @@ internal class RoomUserDataStore(
     }
 
     private fun publishSnapshot(snapshot: UserDataSnapshot) {
+        publishDomainState(snapshot)
+        publishCommittedSnapshot(snapshot, userDataRevision.get())
+    }
+
+    private fun publishDomainState(snapshot: UserDataSnapshot) {
         publishPlaylists(snapshot.playlists)
         publishSmartPlaylists(snapshot.smartPlaylists)
         favoriteStore.publish(snapshot.favoriteSongIds)
@@ -782,7 +793,6 @@ internal class RoomUserDataStore(
             collectionId = snapshot.lastPlayedCollectionId,
         )
         searchHistoryStore.publish(snapshot.searchHistory)
-        publishCommittedSnapshot(snapshot, userDataRevision.get())
     }
 
     private fun publishCommittedSnapshot(snapshot: UserDataSnapshot, revision: Long) {

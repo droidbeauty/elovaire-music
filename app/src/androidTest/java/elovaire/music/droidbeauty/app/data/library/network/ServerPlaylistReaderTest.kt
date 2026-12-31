@@ -61,6 +61,11 @@ class ServerPlaylistReaderTest {
             val listing = reader.list(id)
             val a = song("a")
             val b = song("b")
+            val mismatched = listOf(a.copy(uri = b.uri), a.copy(uri = NetworkResourceUri.createItem("other", "a")))
+            assertEquals(
+                listOf(ServerPlaylistItem.Unresolved("a"), ServerPlaylistItem.Unsupported("a")),
+                resolveServerPlaylistItems(source, listOf(RemotePlaylistEntry("a", true), RemotePlaylistEntry("a", false)), mismatched),
+            )
             val incomplete = reader.preview(listing, summary.id, listOf(a))
             assertEquals(listOf(ServerPlaylistItem.Resolved(a.id), ServerPlaylistItem.Unresolved("b"),
                 ServerPlaylistItem.Resolved(a.id)), incomplete.items)

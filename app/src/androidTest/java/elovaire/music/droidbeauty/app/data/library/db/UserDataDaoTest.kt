@@ -143,6 +143,23 @@ class UserDataDaoTest {
         writableDatabase.execSQL("PRAGMA foreign_keys = ON")
 
         assertEquals(1, database.persistenceMaintenanceDao().foreignKeyViolationCount())
+        assertEquals(1, database.persistenceMaintenanceDao().invalidPlaylistEntryCount())
+    }
+
+    @Test
+    fun validationCountsOnlyMismatchedRanksWithinEachCollection() = runBlocking {
+        val maintenance = database.persistenceMaintenanceDao()
+        assertEquals(0, maintenance.invalidPlaylistEntryCount())
+        assertEquals(0, maintenance.invalidFavoritePositionCount())
+        dao.insertPlaylists((1L..3L).map { UserPlaylistEntity(it, "Tracks", false) })
+        val positions = listOf(-1, 1, 2, 4)
+        dao.insertPlaylistEntries(positions.map { UserPlaylistEntryEntity(1, 42, it) } +
+            listOf(UserPlaylistEntryEntity(2, 10, 0), UserPlaylistEntryEntity(3, 10, 2)))
+        dao.insertFavorites(positions.mapIndexed { index, pos -> FavoriteSongEntity(index + 1L, pos) })
+        assertEquals(3, maintenance.invalidPlaylistEntryCount())
+        assertEquals(2, maintenance.invalidFavoritePositionCount())
+        dao.replacePlaylistEntriesAndVerify(1, List(4) { 42L })
+        assertEquals(listOf(0, 1, 2, 3), dao.playlistEntries(1).map { it.position })
     }
 
     @Test

@@ -22,6 +22,11 @@ internal object LibrarySongDuplicateResolver {
         val mediaKeys = HashSet<String>(songs.size * 3)
         val safSongs = ArrayList<Song>()
         for (song in songs) {
+            // Only a MediaStore URI can promote a nonpositive ID to the preferred pass.
+            if (song.id <= 0L && !song.uri.scheme.equals("content", ignoreCase = true)) {
+                safSongs += song
+                continue
+            }
             val source = MediaIdentityResolver.resolve(song)
             if (source is MediaSourceIdentity.MediaStoreItem || (source == null && song.id > 0L)) {
                 if (mediaKeys.accept(song, source)) accepted += song

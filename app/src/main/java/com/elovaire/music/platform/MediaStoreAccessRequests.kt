@@ -129,16 +129,22 @@ internal fun mediaStoreWritePendingIntent(
 private fun createMediaStoreWritePendingIntent(context: Context, uris: List<Uri>) =
     MediaStore.createWriteRequest(context.contentResolver, uris)
 
+internal fun supportsMediaStoreDelete(count: Int, sdk: Int = Build.VERSION.SDK_INT): Boolean =
+    sdk >= Build.VERSION_CODES.R && count > 0 && (sdk < Build.VERSION_CODES.BAKLAVA || count <= 2_000)
+
 internal fun mediaStoreDeleteRequest(
     context: Context,
     uris: Collection<Uri>,
 ): IntentSenderRequest? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-    val requestUris = MediaWriteTargetClassifier.mediaStoreItems(context, uris)
-    if (requestUris.isEmpty()) return null
-    return IntentSenderRequest.Builder(
-        createMediaStoreDeletePendingIntent(context, requestUris).intentSender,
-    ).build()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !supportsMediaStoreDelete(uris.size)) return null
+    if (uris.any { MediaWriteTargetClassifier.classify(it) !is MediaWriteTarget.MediaStoreItem }) return null
+    return try {
+        IntentSenderRequest.Builder(createMediaStoreDeletePendingIntent(context, uris.toList()).intentSender).build()
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.R)

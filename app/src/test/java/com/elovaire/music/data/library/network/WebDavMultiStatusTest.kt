@@ -9,6 +9,26 @@ import org.junit.Test
 
 class WebDavMultiStatusTest {
     @Test
+    fun unrelatedNestedElementsCannotSupplyPropertiesOrStatus() {
+        val body = """
+            <multistatus>
+              <other><response><href>ignored</href></response></other>
+              <response>
+                <href>song.mp3</href>
+                <other><status>HTTP/1.1 403 Forbidden</status></other>
+                <propstat>
+                  <prop><resourcetype/><getcontentlength>10</getcontentlength></prop>
+                  <other><resourcetype><collection/></resourcetype><getcontentlength>1</getcontentlength></other>
+                  <status>HTTP/1.1 200 OK</status>
+                </propstat>
+              </response>
+            </multistatus>
+        """
+        val entry = WebDavMultistatusReader("") { it }.read(body.byteInputStream()).single()
+        assertEquals(NetworkFileEntry("song.mp3", false, 10L), entry)
+    }
+
+    @Test
     fun truncatedOrUnrelatedXmlCannotBecomeAnAuthoritativeEmptyListing() {
         val source = NetworkLibrarySource("dav", "Library", NetworkLibraryProtocol.WebDav,
             "https://nas.example", "", "user", "key")

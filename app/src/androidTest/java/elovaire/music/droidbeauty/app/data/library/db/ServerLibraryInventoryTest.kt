@@ -14,6 +14,36 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ServerLibraryInventoryTest {
     @Test
+    fun duplicatePageRollsBackSeenIdsAndKeepsCheckpoint() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        try {
+            val dao = database.networkInventoryDao()
+            val initial = ServerScanCheckpointEntity("s", "epoch", "scope", 0, 0, "bucket", null, null, null, null)
+            val next = initial.copy(offset = 1)
+            dao.putServerScanCheckpoint(initial)
+            dao.commitServerScanPage(initial, next, listOf("seen"), emptyList())
+            for (duplicate in listOf("seen", "new")) {
+                val failure = runCatching {
+                    dao.commitServerScanPage(next, next.copy(offset = 3), listOf("new", duplicate), emptyList())
+                }.exceptionOrNull()
+                assertTrue(failure is ServerScanChangedException)
+                assertEquals(next, dao.serverScanCheckpoint("s"))
+                assertEquals(1, dao.unverifiedServerScanCount("s"))
+            }
+            val verifying = next.copy(phase = 1)
+            dao.putServerScanCheckpoint(verifying)
+            val failure = runCatching {
+                dao.commitServerScanPage(verifying, verifying, listOf("seen", "seen"), emptyList())
+            }.exceptionOrNull()
+            assertTrue(failure is ServerScanChangedException)
+            assertEquals(1, dao.unverifiedServerScanCount("s"))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun completedVerifiedScanRemovesOnlyUnseenTracksInItsScope() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()

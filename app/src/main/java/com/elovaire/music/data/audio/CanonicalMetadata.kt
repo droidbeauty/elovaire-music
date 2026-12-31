@@ -79,29 +79,34 @@ internal object CanonicalMetadataResolver {
         if (all { it in ' '..'~' }) return trim().takeIf { it.isNotEmpty() }
 
         var visible = false
-        val clean = buildString(length) {
-            var index = 0
-            while (index < this@canonicalText.length) {
-                val point = this@canonicalText.codePointAt(index)
-                index += Character.charCount(point)
-                when (point) {
-                    9, 10, 13 -> append(' ')
-                    0x200B, 0xFEFF, 0x061C, 0x200E, 0x200F, in 0x202A..0x202E, in 0x2066..0x2069 -> continue
-                    in 0xD800..0xDFFF -> return null
-                    else -> {
-                        val type = Character.getType(point)
-                        if (type == Character.CONTROL.toInt()) continue
-                        if (!visible && type != Character.FORMAT.toInt() && type !in combiningMarkTypes &&
-                            !Character.isWhitespace(point) && !Character.isSpaceChar(point)
-                        ) visible = true
-                        appendCodePoint(point)
-                    }
+        var clean: StringBuilder? = null
+        var start = 0
+        var index = 0
+        while (index < length) {
+            val point = codePointAt(index)
+            val next = index + Character.charCount(point)
+            when (point) {
+                in 0xD800..0xDFFF -> return null
+                in 0..31, in 127..159, 0x200B, 0xFEFF, 0x061C, 0x200E, 0x200F,
+                in 0x202A..0x202E, in 0x2066..0x2069 -> {
+                    val output = clean ?: StringBuilder(length).also { clean = it }
+                    output.append(this, start, index)
+                    if (point == 9 || point == 10 || point == 13) output.append(' ')
+                    start = next
+                }
+                in 33..126 -> visible = true
+                else -> if (!visible) {
+                    val type = Character.getType(point)
+                    visible = type != Character.FORMAT.toInt() && type !in combiningMarkTypes &&
+                        !Character.isWhitespace(point) && !Character.isSpaceChar(point)
                 }
             }
+            index = next
         }
         if (!visible) return null
         // Removing a formatting mark can reconnect a base letter and its accent.
-        return Normalizer.normalize(clean.trim(), Normalizer.Form.NFC).takeIf { it.length <= limit }
+        val text = clean?.append(this, start, length)?.toString() ?: this
+        return Normalizer.normalize(text.trim(), Normalizer.Form.NFC).takeIf { it.length <= limit }
     }
 
     private fun String.parsePositiveTagNumber(): Int? =

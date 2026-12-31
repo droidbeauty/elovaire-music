@@ -62,13 +62,18 @@ internal class WebDavMultistatusReader(
             if (name != "multistatus") throw SAXException("Invalid WebDAV multistatus root")
             rootSeen = true
         }
-        if (stack == listOf("multistatus", "response")) {
-            if (++responseCount > MAX_RESPONSES) throw SAXException("Too many WebDAV responses")
-            response = Response()
+        // response and propstat are set only for direct children of their parents.
+        when (stack.size) {
+            2 -> if (name == "response") {
+                if (++responseCount > MAX_RESPONSES) throw SAXException("Too many WebDAV responses")
+                response = Response()
+            }
+            3 -> if (response != null && name == "propstat") propstat = Propstat()
+            5 -> if (stack[3] == "prop" && name == "resourcetype") propstat?.hasType = true
+            6 -> if (stack[3] == "prop" && stack[4] == "resourcetype" && name == "collection") {
+                propstat?.directory = true
+            }
         }
-        if (stack == listOf("multistatus", "response", "propstat")) propstat = Propstat()
-        if (stack == listOf("multistatus", "response", "propstat", "prop", "resourcetype")) propstat?.hasType = true
-        if (stack == listOf("multistatus", "response", "propstat", "prop", "resourcetype", "collection")) propstat?.directory = true
         text.setLength(0)
     }
 
@@ -78,29 +83,43 @@ internal class WebDavMultistatusReader(
     }
 
     override fun endElement(uri: String?, localName: String?, qName: String?) {
-        val value = text.toString().trim()
-        when (stack.joinToString("/")) {
-            "multistatus/response/href" -> response?.let {
-                if (it.href != null) it.invalid = true else it.href = value
+        val name = stack.last()
+        when (stack.size) {
+            2 -> if (name == "response") finishResponse()
+            3 -> response?.let { item ->
+                when (name) {
+                    "href" -> if (item.href != null) item.invalid = true else item.href = text.toString().trim()
+                    "status" -> {
+                        val parsed = status(text.toString().trim())
+                        if (item.hasStatus || parsed == null) item.invalid = true
+                        item.hasStatus = true
+                        item.status = parsed
+                    }
+                    "propstat" -> {
+                        propstat?.let(item.properties::add)
+                        propstat = null
+                    }
+                    else -> Unit
+                }
             }
-            "multistatus/response/status" -> response?.let {
-                val parsed = status(value)
-                if (it.hasStatus || parsed == null) it.invalid = true
-                it.hasStatus = true
-                it.status = parsed
-            }
-            "multistatus/response/propstat/status" -> propstat?.let {
-                val parsed = status(value)
+            4 -> if (name == "status") propstat?.let {
+                val parsed = status(text.toString().trim())
                 if (it.hasStatus || parsed == null) response?.invalid = true
                 it.hasStatus = true
                 it.status = parsed
             }
-            "multistatus/response/propstat/prop/getcontentlength" -> propstat?.size = value.toLongOrNull()?.takeIf { it >= 0 }
-            "multistatus/response/propstat/prop/getlastmodified" -> propstat?.modified = runCatching { ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
-            "multistatus/response/propstat/prop/getcontenttype" -> propstat?.contentType = value.takeIf(String::isNotBlank)
-            "multistatus/response/propstat/prop/getetag" -> propstat?.etag = value.takeIf(String::isNotBlank)
-            "multistatus/response/propstat" -> propstat?.let { response?.properties?.add(it) }.also { propstat = null }
-            "multistatus/response" -> finishResponse()
+            5 -> if (stack[3] == "prop") propstat?.let { property ->
+                val value = text.toString().trim()
+                when (name) {
+                    "getcontentlength" -> property.size = value.toLongOrNull()?.takeIf { it >= 0 }
+                    "getlastmodified" -> property.modified = runCatching {
+                        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+                    }.getOrNull()
+                    "getcontenttype" -> property.contentType = value.takeIf(String::isNotBlank)
+                    "getetag" -> property.etag = value.takeIf(String::isNotBlank)
+                    else -> Unit
+                }
+            }
         }
         stack.removeAt(stack.lastIndex)
         text.setLength(0)

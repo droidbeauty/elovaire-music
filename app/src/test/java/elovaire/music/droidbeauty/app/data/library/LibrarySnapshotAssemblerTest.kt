@@ -283,6 +283,22 @@ class LibrarySnapshotPatchTest {
     }
 
     @Test
+    fun mixedPatchKeepsOnlyUniqueIdFallbacksAndLastMatchingEdit() {
+        val primary = song(1L, "content://media/external_primary/audio/media/1")
+        val removable = song(1L, "content://media/removable/audio/media/1")
+        val unique = song(2L, "content://media/external_primary/audio/media/2")
+        val state = LibraryContentState(songs = listOf(primary, removable, unique))
+        val edits = listOf(
+            primary.copy(title = "Earlier"),
+            song(1L, "content://media/other/audio/media/1").copy(title = "Ambiguous"),
+            song(2L, "content://media/other/audio/media/2").copy(title = "Relocated"),
+            primary.copy(title = "Latest"),
+        )
+        val result = LibrarySnapshotPublisher({}, { state }).patchSongs(edits, emptySet(), emptySet())
+        assertEquals(listOf("Latest", "Track", "Relocated"), result.state.songs.map { it.title })
+    }
+
+    @Test
     fun patchSongsUsesVolumeScopedIdentityWhenMediaStoreIdsCollide() {
         val primary = song(1L, "content://media/external_primary/audio/media/1")
         val removable = song(1L, "content://media/1234-5678/audio/media/1")

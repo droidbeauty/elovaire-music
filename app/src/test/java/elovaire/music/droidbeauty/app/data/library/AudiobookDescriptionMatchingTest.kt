@@ -12,6 +12,18 @@ import android.net.TestUri
 
 class AudiobookDescriptionMatchingTest {
     @Test
+    fun matchingKeepsEditionExclusionsIdentifierPriorityAndTieOrder() {
+        val request = AudiobookLookupMetadata("Café & Sea", "A. Morgan", 2024, setOf("9781234567897"))
+        val first = AudiobookDescriptionCandidate("Cafe Sea", authors = listOf("A Morgan"), description = "First")
+        val second = first.copy(description = "Second")
+        val study = first.copy(subtitle = "Study Guide")
+        val identified = first.copy(title = "Other title", identifier = "9781234567897", description = null)
+        val candidates = listOf(study, first, second, identified)
+        assertEquals(first, AudiobookDescriptionMatcher.select(request, candidates))
+        assertEquals(identified, AudiobookDescriptionMatcher.selectWithoutDescription(request, candidates))
+    }
+
+    @Test
     fun lookupUsesYearOnlyWhenAllKnownPartYearsAgree() = runBlocking {
         val google = FakeProvider(AudiobookDescriptionProviderResult.NoMatch)
         val reader = GoogleBooksAudiobookDescriptionReader(google, FakeProvider(AudiobookDescriptionProviderResult.NoMatch))

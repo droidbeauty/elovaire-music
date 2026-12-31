@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.mutation
 
+import android.content.ContentResolver
 import elovaire.music.droidbeauty.app.domain.kernel.MediaMutationStatus
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
@@ -160,11 +161,20 @@ internal class VerifiedMediaFileMutationTransaction(
             }
 
             stage = MediaMutationStage.OriginalOverwrite
-            originalSafe = false
+            // Direct files remain untouched while the sibling replacement is staged.
+            // Providers, in contrast, can truncate the destination on open.
+            val directFile = song.uri.scheme == ContentResolver.SCHEME_FILE
+            originalSafe = directFile
             val replacementContext = if (networkTarget) {
                 networkContext(backupFile, checkNotNull(effectiveMutationId), checkNotNull(networkFingerprint))
             } else null
-            mutationRunner.overwriteOriginal(song.uri, workingFile, replacementContext) { originalOverwriteStarted = true }
+            mutationRunner.overwriteOriginal(song.uri, workingFile, replacementContext) {
+                if (directFile && !mutationRunner.originalMatchesBackup(song.uri, backupFile)) {
+                    throw IOException("The song changed while staging the replacement.")
+                }
+                originalSafe = false
+                originalOverwriteStarted = true
+            }
             effectiveMutationId?.let { mediaMutationJournal?.mark(it, MediaMutationStatus.Committed) }
 
             stage = MediaMutationStage.PersistedVerification

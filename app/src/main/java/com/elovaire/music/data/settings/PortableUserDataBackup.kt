@@ -22,6 +22,7 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import java.nio.charset.StandardCharsets
 import java.io.File
 import java.io.FileNotFoundException
+import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,6 +40,7 @@ internal class PortableUserDataBackup(
         }
     }
     private val lock = Any()
+    private var projectedSongs: WeakReference<List<Song>>? = null
     private var preparedMediaIdentityProjection: PortableMediaIdentityProjection? = null
 
     fun write(
@@ -86,9 +88,6 @@ internal class PortableUserDataBackup(
         userDataRevision: Long,
         contentRevision: String,
     ): ByteArray {
-        check(!snapshot.hasMissingPortableSongReferences(songs.mapTo(hashSetOf(), Song::id))) {
-            "Some referenced songs are unavailable for portable backup."
-        }
         val identityProjection = contentRevision.takeIf(String::isNotBlank)?.let { revision ->
             preparedMediaIdentityProjection?.takeIf { it.revision == revision }
                 ?: MediaIdentityResolver.portableIdentityProjection(
@@ -96,7 +95,16 @@ internal class PortableUserDataBackup(
                     revision = revision,
                 ).also {
                     preparedMediaIdentityProjection = it
+                    projectedSongs = WeakReference(songs)
                 }
+        }
+        // Reuse the ID index only for the immutable snapshot that produced it. A replacement
+        // list must still pass the availability check, even if it supplies the same revision.
+        val available = if (identityProjection != null && projectedSongs?.get() === songs) {
+            identityProjection.identitiesBySongId.keys
+        } else songs.mapTo(hashSetOf(), Song::id)
+        check(!snapshot.hasMissingPortableSongReferences(available)) {
+            "Some referenced songs are unavailable for portable backup."
         }
         return encodePortableUserData(
             snapshot = snapshot,
@@ -301,12 +309,19 @@ internal fun PortableUserData.mergeInto(
     }
 
     val mergedPlaylists = current.playlists.toMutableList()
-    val playlistIndexByName = hashMapOf<String, Int>()
+    // Reserve ID-and-name matches before falling back to names. Each local playlist
+    // can absorb at most one backup row, even when Room returns them in a different order.
+    val incomingKeys = playlists.mapTo(hashSetOf()) { it.id to normalizePlaylistName(it.name) }
+    val exactMatches = hashMapOf<Pair<Long, String>, Int>()
+    val availableByName = hashMapOf<String, LinkedHashSet<Int>>()
     val occupiedUserDataIds = hashSetOf<Long>()
     mergedPlaylists.forEachIndexed { index, playlist ->
         occupiedUserDataIds += playlist.id
         if (!playlist.isSystem) {
-            playlistIndexByName.putIfAbsent(normalizePlaylistName(playlist.name), index)
+            val name = normalizePlaylistName(playlist.name)
+            val key = playlist.id to name
+            if (key in incomingKeys) exactMatches[key] = index
+            else availableByName.getOrPut(name) { linkedSetOf() }.add(index)
         }
     }
     current.smartPlaylists.forEach { occupiedUserDataIds += it.id }
@@ -329,10 +344,18 @@ internal fun PortableUserData.mergeInto(
     }
     playlists.forEach { portable ->
         val resolvedSongs = portable.songs.mapNotNull(::resolve)
-        val existingIndex = playlistIndexByName[normalizePlaylistName(portable.name)]
+        val name = normalizePlaylistName(portable.name)
+        val existingIndex = exactMatches.remove(portable.id to name)
+            ?: availableByName[name]?.let { candidates ->
+                val match = candidates.firstOrNull { mergedPlaylists[it].songIds == resolvedSongs }
+                    ?: candidates.firstOrNull()
+                if (match != null) candidates.remove(match)
+                match
+            }
         if (existingIndex != null) {
             val existing = mergedPlaylists[existingIndex]
-            val remaining = existing.songIds.groupingBy { it }.eachCount().toMutableMap()
+            if (existing.songIds == resolvedSongs) return@forEach
+            val remaining = existing.songIds.groupingBy { it }.eachCountTo(hashMapOf())
             val additional = resolvedSongs.filter { id ->
                 val count = remaining[id] ?: 0
                 if (count > 0) {
@@ -340,22 +363,27 @@ internal fun PortableUserData.mergeInto(
                     false
                 } else true
             }
-            mergedPlaylists[existingIndex] = existing.copy(songIds = existing.songIds + additional)
+            if (additional.isNotEmpty()) {
+                mergedPlaylists[existingIndex] = existing.copy(songIds = existing.songIds + additional)
+            }
         } else {
             val id = allocateUserDataId(portable.id)
-            val index = mergedPlaylists.size
             mergedPlaylists += Playlist(id = id, name = portable.name, songIds = resolvedSongs)
-            playlistIndexByName.putIfAbsent(normalizePlaylistName(portable.name), index)
         }
     }
 
     val mergedSmartPlaylists = current.smartPlaylists.toMutableList()
-    val smartPlaylistNames = current.smartPlaylists.mapTo(hashSetOf(), SmartPlaylist::name)
+    // Generated IDs and edit times can change across devices. Preserve distinct rules
+    // and the number of copies of each definition across repeated imports.
+    fun SmartPlaylist.definition() = copy(id = 0L, createdAtMs = 0L, updatedAtMs = 0L)
+    val existingDefinitions = current.smartPlaylists.groupingBy { it.definition() }.eachCountTo(hashMapOf())
     smartPlaylists.forEach { imported ->
-        if (imported.name !in smartPlaylistNames) {
-            val id = allocateUserDataId(imported.id)
-            mergedSmartPlaylists += imported.copy(id = id)
-            smartPlaylistNames += imported.name
+        val definition = imported.definition()
+        val remaining = existingDefinitions[definition] ?: 0
+        if (remaining > 0) {
+            existingDefinitions[definition] = remaining - 1
+        } else {
+            mergedSmartPlaylists += imported.copy(id = allocateUserDataId(imported.id))
         }
     }
 

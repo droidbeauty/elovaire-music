@@ -35,12 +35,12 @@ internal fun searchSongsForPicker(
 ): List<Song> {
     if (query.value.isBlank()) {
         return if (preserveInputOrderWhenBlank) songs else sortRankedSongs(
-            ranked = songs.map(Song::toSearchableSong).map { RankedResult(it, 0) },
+            ranked = buildPickerSongSearchIndex(songs).map { RankedResult(it, 0) },
             sortMode = SearchSortMode.Title,
         )
     }
 
-    return searchIndexedSongsForPicker(songs.map(Song::toSearchableSong), query)
+    return searchIndexedSongsForPicker(buildPickerSongSearchIndex(songs), query)
 }
 
 internal fun searchIndexedSongsForPicker(
@@ -149,7 +149,13 @@ internal fun <T> buildPickerArtistSearchIndex(
     val normalizedName = normalizeSearchName(name(artist))
     val normalizedComposite = buildString {
         append(normalizedName)
-        songs(artist).asSequence().map(Song::album).distinct().forEach { album ->
+        val albums = HashSet<String>()
+        var previous: String? = null
+        for (song in songs(artist)) {
+            val album = song.album
+            if (album == previous) continue
+            previous = album
+            if (!albums.add(album)) continue
             val title = normalizeSearchName(album)
             if (title.isNotEmpty()) {
                 if (isNotEmpty()) append(' ')

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library.db
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -66,8 +67,7 @@ internal interface ServerLibraryQueries {
     suspend fun deleteServerLibraryTracks(sourceId: String)
 
     @Query("""DELETE FROM server_library_tracks WHERE sourceId = :sourceId AND sourceScope = :sourceScope
-        AND NOT EXISTS (SELECT 1 FROM server_scan_seen WHERE server_scan_seen.sourceId = :sourceId
-            AND server_scan_seen.itemId = server_library_tracks.itemId AND server_scan_seen.verified = 1)""")
+        AND itemId NOT IN (SELECT itemId FROM server_scan_seen WHERE sourceId = :sourceId AND verified = 1)""")
     suspend fun deleteUnseenServerLibraryTracks(sourceId: String, sourceScope: String)
 
     @Query("SELECT * FROM server_scan_checkpoints WHERE sourceId = :sourceId")
@@ -76,8 +76,8 @@ internal interface ServerLibraryQueries {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putServerScanCheckpoint(checkpoint: ServerScanCheckpointEntity)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertServerScanSeen(entries: List<ServerScanSeenEntity>): List<Long>
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertServerScanSeen(entries: List<ServerScanSeenEntity>)
 
     @Query("UPDATE server_scan_seen SET verified = 1 WHERE sourceId = :sourceId AND bucketId = :bucketId AND verified = 0 AND itemId IN (:itemIds)")
     suspend fun verifyServerScanSeen(sourceId: String, bucketId: String, itemIds: List<String>): Int
@@ -264,12 +264,15 @@ internal interface NetworkInventoryDao : NetworkInventoryQueries, NetworkScanQue
         itemIds: List<String>,
         entries: List<ServerLibraryTrackEntity>,
     ) {
-        if (serverScanCheckpoint(expected.sourceId) != expected || itemIds.size != itemIds.distinct().size) {
+        if (serverScanCheckpoint(expected.sourceId) != expected) {
             throw ServerScanChangedException(expected)
         }
         if (expected.phase == 0) {
-            if (insertServerScanSeen(itemIds.map { ServerScanSeenEntity(expected.sourceId, expected.bucketId, it) }).any { it == -1L }) {
-                throw ServerScanChangedException(expected)
+            // The composite key rejects duplicates both within this page and across earlier pages.
+            try {
+                insertServerScanSeen(itemIds.map { ServerScanSeenEntity(expected.sourceId, expected.bucketId, it) })
+            } catch (duplicate: SQLiteConstraintException) {
+                throw ServerScanChangedException(expected).apply { initCause(duplicate) }
             }
         } else if (itemIds.isNotEmpty() && verifyServerScanSeen(expected.sourceId, expected.bucketId, itemIds) != itemIds.size) {
             throw ServerScanChangedException(expected)

@@ -12,6 +12,12 @@ import org.junit.Test
 
 class MediaStoreDeltaIdentityTest {
     @Test
+    fun publishedSelectionUsesOnlyColumnsAvailableOnThatRelease() {
+        assertEquals("is_pending = 0", MediaStoreAudioQuery.publishedSelection(29))
+        assertEquals("is_pending = 0 AND is_trashed = 0", MediaStoreAudioQuery.publishedSelection(30))
+    }
+
+    @Test
     fun scopedMediaStoreSelectionUsesBoundFolderPrefixes() {
         val scoped = MediaStoreAudioQuery.scopedSelection(setOf("Music/Live_100%"))
 

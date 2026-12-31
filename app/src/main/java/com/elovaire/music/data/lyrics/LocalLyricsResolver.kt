@@ -117,35 +117,65 @@ internal class LocalLyricsResolver(
         }
         val tagData = input.readBytesCompat(tagSize)
         if (tagData.size < tagSize) return null
-        val normalizedData = if ((flags and ID3_UNSYNCHRONIZATION_FLAG) != 0) {
-            removeId3Unsynchronization(tagData)
-        } else {
-            tagData
+        val unsynchronized = flags and ID3_UNSYNCHRONIZATION_FLAG != 0
+        // v2.4 sizes include stuffing bytes. Earlier tags must be decoded before walking frames.
+        val limit = if (majorVersion < 4 && unsynchronized) {
+            removeId3Unsynchronization(tagData, 0, tagSize)
+        } else tagSize
+        val start = when {
+            flags and ID3_EXTENDED_HEADER_FLAG == 0 -> 0
+            majorVersion == 3 && limit >= 10 -> {
+                // In v2.3 the size excludes the size field itself.
+                val size = ByteBuffer.wrap(tagData).int
+                if (size !in 6..(limit - 4)) return null
+                size + 4
+            }
+            majorVersion == 4 -> synchsafeInt(tagData, 0).takeIf { it in 6..limit } ?: return null
+            else -> return null
         }
-        return parseId3Frames(normalizedData, majorVersion)
+        return parseId3Frames(tagData, majorVersion, start, limit, unsynchronized)
     }
 
     private fun parseId3Frames(
         tagData: ByteArray,
         majorVersion: Int,
+        start: Int,
+        limit: Int,
+        unsynchronized: Boolean,
     ): LocalLyricsMatch? {
-        var position = 0
+        var position = start
         val headerSize = if (majorVersion == 2) 6 else 10
         var syncedLines: MutableList<LyricsLine>? = mutableListOf()
         val plainLyrics = mutableListOf<String>()
 
-        while (position + headerSize <= tagData.size) {
-            val header = parseId3FrameHeader(tagData, position, majorVersion) ?: break
-            val (frameId, frameSize, nextPosition) = header
-            if (frameId.isBlank() || frameSize <= 0 || frameSize > tagData.size - nextPosition) break
-            when (frameId) {
-                "USLT", "ULT" -> parseUsltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))?.let(plainLyrics::add)
-                "SYLT", "SLT" -> syncedLines?.let { lines ->
-                    val frame = parseSyltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))
-                    if (frame.size > MAX_LYRICS_LINES - lines.size) syncedLines = null else lines.addAll(frame)
-                }
-            }
+        while (position + headerSize <= limit) {
+            val (frameId, frameSize, nextPosition) = parseId3FrameHeader(tagData, position, majorVersion) ?: break
+            if (frameId.isBlank() || frameSize <= 0 || frameSize > limit - nextPosition) break
             position = nextPosition + frameSize
+            val synced = frameId == "SYLT" || frameId == "SLT"
+            if (synced && syncedLines == null) continue
+            if (!synced && frameId != "USLT" && frameId != "ULT") continue
+
+            var payloadStart = nextPosition
+            var end = position
+            if (majorVersion == 4) {
+                val format = tagData[nextPosition - 1].toInt()
+                if (format and 0x0C != 0) continue // Compressed or encrypted.
+                if (unsynchronized || format and 0x02 != 0) {
+                    end = removeId3Unsynchronization(tagData, nextPosition, position)
+                }
+                if (format and 0x40 != 0) payloadStart++ // Group identifier.
+                if (format and 0x01 != 0) payloadStart += 4 // Data length indicator.
+                if (payloadStart >= end) continue
+            }
+            val payload = tagData.copyOfRange(payloadStart, end)
+            if (synced) {
+                val lines = syncedLines ?: continue
+                val frame = parseSyltFrame(payload)
+                if (frame.size > MAX_LYRICS_LINES - lines.size) syncedLines = null else lines.addAll(frame)
+            } else {
+                parseUsltFrame(payload)?.let(plainLyrics::add)
+            }
         }
 
         syncedLines?.let(::parseTimedPayload)?.validatedForPlayback()?.let { payload ->
@@ -285,37 +315,34 @@ internal class LocalLyricsResolver(
     private fun parseFlacVorbisLyrics(blockData: ByteArray): LocalLyricsMatch? {
         val buffer = ByteBuffer.wrap(blockData).order(ByteOrder.LITTLE_ENDIAN)
         if (buffer.remaining() < 8) return null
-        val vendorLength = buffer.int.coerceAtLeast(0)
-        if (vendorLength > buffer.remaining()) return null
+        val vendorLength = buffer.int
+        if (vendorLength !in 0..buffer.remaining()) return null
         buffer.position(buffer.position() + vendorLength)
         if (buffer.remaining() < 4) return null
         val commentCount = buffer.int.coerceAtLeast(0)
         var syncedPayload: LyricsPayload? = null
         var plainPayload: LyricsPayload? = null
 
-        var parsedComments = 0
-        val boundedCommentCount = boundedVorbisCommentCount(commentCount, buffer.remaining())
-        while (parsedComments < boundedCommentCount && buffer.remaining() >= 4) {
-            val commentLength = buffer.int.coerceAtLeast(0)
-            if (commentLength <= 0 || commentLength > buffer.remaining()) break
-            val commentBytes = ByteArray(commentLength)
-            buffer.get(commentBytes)
-            val comment = commentBytes.toString(Charsets.UTF_8)
-            val separatorIndex = comment.indexOf('=')
-            if (separatorIndex <= 0) {
-                parsedComments += 1
-                continue
-            }
-            val key = comment.substring(0, separatorIndex)
+        val count = boundedVorbisCommentCount(commentCount, buffer.remaining())
+        for (index in 0 until count) {
+            if (buffer.remaining() < 4) break
+            val commentLength = buffer.int
+            if (commentLength !in 0..buffer.remaining()) break
+            val start = buffer.position()
+            val end = start + commentLength
+            buffer.position(end)
+            var separator = start
+            while (separator < end && blockData[separator] != '='.code.toByte()) separator++
+            if (separator == start || separator == end) continue
+            val key = String(blockData, start, separator - start, Charsets.UTF_8)
                 .uppercase(Locale.US)
                 .replace(" ", "")
                 .replace("_", "")
             if (key in FLAC_LYRICS_KEYS) {
-                parseLrcOrPlain(comment.substring(separatorIndex + 1))?.let { payload ->
+                parseLrcOrPlain(String(blockData, separator + 1, end - separator - 1, Charsets.UTF_8))?.let { payload ->
                     if (payload.isSynced) syncedPayload = payload else plainPayload = payload
                 }
             }
-            parsedComments += 1
         }
 
         return syncedPayload?.let(::LocalLyricsMatch) ?: plainPayload?.let(::LocalLyricsMatch)
@@ -456,20 +483,15 @@ internal class LocalLyricsResolver(
             (bytes[offset + 3].toInt() and 0x7F)
     }
 
-    private fun removeId3Unsynchronization(data: ByteArray): ByteArray {
-        val output = ArrayList<Byte>(data.size)
-        var index = 0
-        while (index < data.size) {
-            val current = data[index]
-            if (current == 0xFF.toByte() && index + 1 < data.size && data[index + 1] == 0x00.toByte()) {
-                output += current
-                index += 2
-            } else {
-                output += current
-                index += 1
-            }
+    private fun removeId3Unsynchronization(data: ByteArray, start: Int, end: Int): Int {
+        var read = start
+        var write = start
+        while (read < end) {
+            val current = data[read++]
+            data[write++] = current
+            if (current == 0xFF.toByte() && read < end && data[read] == 0.toByte()) read++
         }
-        return output.toByteArray()
+        return write
     }
 
     private fun ByteArray.startsWith(other: ByteArray): Boolean {
@@ -515,6 +537,7 @@ internal class LocalLyricsResolver(
         const val MAX_TEMP_COPY_BYTES = 512L * 1024L * 1024L
         const val COPY_BUFFER_BYTES = 64 * 1024
         const val FLAC_BLOCK_VORBIS_COMMENT = 4
+        const val ID3_EXTENDED_HEADER_FLAG = 0x40
         const val ID3_UNSYNCHRONIZATION_FLAG = 0x80
         const val ID3_UTF16 = 1
         const val ID3_UTF16_BE = 2

@@ -18,6 +18,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OfflineDownloadDaoInstrumentedTest {
     @Test
+    fun lateIdentityConflictRollsBackEarlierBatches(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ElovaireDatabase::class.java).build()
+        try {
+            val dao = database.offlineDownloadDao()
+            val items = List(501) { id ->
+                OfflineCollectionQueueItem(OfflineMediaEntity("k$id", "s", "scope", "$id.flac", id.toLong()), "r$id")
+            }
+            val existing = items.last().media.copy(sourceScope = "other")
+            dao.enqueue(existing, OfflinePinEntity(existing.itemKey, "track", "explicit"), "original")
+            val failure = runCatching { dao.enqueueCollection(items, "playlist", "1") }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertEquals(null, dao.media("k0"))
+            assertEquals("original", dao.download(existing.itemKey)?.requestId)
+            assertEquals(1, dao.pinCount(existing.itemKey))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun duplicateOccurrencesDoNotMultiplyCollectionSql(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val statements = AtomicInteger()

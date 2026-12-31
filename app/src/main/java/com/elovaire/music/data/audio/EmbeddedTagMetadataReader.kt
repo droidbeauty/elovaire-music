@@ -5,6 +5,7 @@ import elovaire.music.droidbeauty.app.platform.readWithProgress
 import android.content.Context
 import android.net.Uri
 import org.jaudiotagger.tag.FieldKey
+import org.jaudiotagger.tag.TagTextField
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationPolicy
 import java.io.File
@@ -102,50 +103,40 @@ internal class EmbeddedTagMetadataReader(context: Context) {
     }
 
     private fun org.jaudiotagger.tag.Tag.volumeNormalizationMetadata(): VolumeNormalizationMetadata? {
-        val metadata = VolumeNormalizationMetadata(
-            trackGainDb = textByAnyName(TRACK_GAIN_TAGS)?.let(VolumeNormalizationPolicy::parseGain),
-            albumGainDb = textByAnyName(ALBUM_GAIN_TAGS)?.let(VolumeNormalizationPolicy::parseGain),
-            trackPeak = textByAnyName(TRACK_PEAK_TAGS)?.let(VolumeNormalizationPolicy::parsePeak),
-            albumPeak = textByAnyName(ALBUM_PEAK_TAGS)?.let(VolumeNormalizationPolicy::parsePeak),
-        )
-        val r128TrackGain = textByAnyName(R128_TRACK_GAIN_TAGS)
-            ?.let { value -> VolumeNormalizationPolicy.parseGain(value, r128 = true) }
-        val r128AlbumGain = textByAnyName(R128_ALBUM_GAIN_TAGS)
-            ?.let { value -> VolumeNormalizationPolicy.parseGain(value, r128 = true) }
-        return metadata
-            .copy(
-                trackGainDb = r128TrackGain ?: metadata.trackGainDb,
-                albumGainDb = r128AlbumGain ?: metadata.albumGainDb,
-            )
-            .takeIf { it.hasUsableGain || it.trackPeak != null || it.albumPeak != null }
-    }
-
-    private fun org.jaudiotagger.tag.Tag.textByAnyName(names: Set<String>): String? {
-        names.firstNotNullOfOrNull { name ->
-            runCatching { getFirst(name) }
-                .getOrNull()
-                ?.trim()
-                ?.takeIf(String::isNotBlank)
-        }?.let { return it }
-        val normalizedNames = names.mapTo(mutableSetOf(), ::normalizeTagName)
-        val fields = runCatching { getFields() }.getOrNull() ?: return null
-        while (fields.hasNext()) {
-            val field = fields.next()
-            if (normalizeTagName(field.id) !in normalizedNames) continue
-            val fieldText = field.toString()
-            val separatorIndex = sequenceOf(
-                fieldText.indexOf('='),
-                fieldText.indexOf(':'),
-            )
-                .filter { it >= 0 }
-                .minOrNull()
-                ?: continue
-            return fieldText
-                .substring(separatorIndex + 1)
-                .trim()
-                .takeIf(String::isNotBlank)
+        // Prefer exact names in their original order. Some tag implementations
+        // expose custom fields only through the iterator, so scan it at most once.
+        val values = java.util.EnumMap<GainTag, String>(GainTag::class.java)
+        for (tag in GainTag.entries) {
+            val value = tag.aliases.firstNotNullOfOrNull { name ->
+                runCatching { getFirst(name) }.getOrNull()?.trim()?.takeIf(String::isNotBlank)
+            }
+            if (value != null) values[tag] = value
         }
-        return null
+        if (values.size < GainTag.entries.size) {
+            val fields = runCatching { getFields() }.getOrNull()
+            while (fields != null && fields.hasNext()) {
+                val field = fields.next()
+                val name = field.id.trim().uppercase()
+                if (!name.startsWith('R')) continue
+                val tag = GAIN_INDEX[name] ?: GAIN_INDEX[TAG_SEPARATOR.replace(name, "_")] ?: continue
+                if (tag in values) continue
+                // Vorbis text fields expose the value alone, without a key separator.
+                val content = (field as? TagTextField)?.content ?: run {
+                    val text = field.toString()
+                    val separator = text.indexOfAny(TAG_VALUE_SEPARATORS)
+                    if (separator >= 0) text.substring(separator + 1) else null
+                }
+                if (content != null) values[tag] = content.trim()
+            }
+        }
+        return VolumeNormalizationMetadata(
+            trackGainDb = VolumeNormalizationPolicy.parseGain(values[GainTag.R128TrackGain], r128 = true)
+                ?: VolumeNormalizationPolicy.parseGain(values[GainTag.ReplayTrackGain]),
+            albumGainDb = VolumeNormalizationPolicy.parseGain(values[GainTag.R128AlbumGain], r128 = true)
+                ?: VolumeNormalizationPolicy.parseGain(values[GainTag.ReplayAlbumGain]),
+            trackPeak = VolumeNormalizationPolicy.parsePeak(values[GainTag.ReplayTrackPeak]),
+            albumPeak = VolumeNormalizationPolicy.parsePeak(values[GainTag.ReplayAlbumPeak]),
+        ).takeIf { it.hasUsableGain || it.trackPeak != null || it.albumPeak != null }
     }
 
     private fun parseReleaseYear(value: String): Int? {
@@ -159,48 +150,21 @@ internal class EmbeddedTagMetadataReader(context: Context) {
     private companion object {
         const val COPY_BUFFER_BYTES = 64 * 1024
         val YEAR_REGEX = Regex("""\b\d{1,4}\b""")
-        val TRACK_GAIN_TAGS = setOf(
-            "REPLAYGAIN_TRACK_GAIN",
-            "REPLAYGAIN TRACK GAIN",
-            "replaygain_track_gain",
-            "replaygain track gain",
-        )
-        val ALBUM_GAIN_TAGS = setOf(
-            "REPLAYGAIN_ALBUM_GAIN",
-            "REPLAYGAIN ALBUM GAIN",
-            "replaygain_album_gain",
-            "replaygain album gain",
-        )
-        val TRACK_PEAK_TAGS = setOf(
-            "REPLAYGAIN_TRACK_PEAK",
-            "REPLAYGAIN TRACK PEAK",
-            "replaygain_track_peak",
-            "replaygain track peak",
-        )
-        val ALBUM_PEAK_TAGS = setOf(
-            "REPLAYGAIN_ALBUM_PEAK",
-            "REPLAYGAIN ALBUM PEAK",
-            "replaygain_album_peak",
-            "replaygain album peak",
-        )
-        val R128_TRACK_GAIN_TAGS = setOf(
-            "R128_TRACK_GAIN",
-            "R128 TRACK GAIN",
-            "r128_track_gain",
-            "r128 track gain",
-        )
-        val R128_ALBUM_GAIN_TAGS = setOf(
-            "R128_ALBUM_GAIN",
-            "R128 ALBUM GAIN",
-            "r128_album_gain",
-            "r128 album gain",
-        )
+        val TAG_SEPARATOR = Regex("""[\s-]+""")
+        val TAG_VALUE_SEPARATORS = charArrayOf('=', ':')
+        val GAIN_INDEX = GainTag.entries.associateBy { it.aliases.first() }
+    }
 
-        fun normalizeTagName(name: String): String {
-            return name
-                .trim()
-                .uppercase()
-                .replace(Regex("""[\s-]+"""), "_")
+    private enum class GainTag(key: String) {
+        ReplayTrackGain("REPLAYGAIN_TRACK_GAIN"),
+        ReplayAlbumGain("REPLAYGAIN_ALBUM_GAIN"),
+        ReplayTrackPeak("REPLAYGAIN_TRACK_PEAK"),
+        ReplayAlbumPeak("REPLAYGAIN_ALBUM_PEAK"),
+        R128TrackGain("R128_TRACK_GAIN"),
+        R128AlbumGain("R128_ALBUM_GAIN");
+
+        val aliases = key.replace('_', ' ').let { spaced ->
+            listOf(key, spaced, key.lowercase(), spaced.lowercase())
         }
     }
 }

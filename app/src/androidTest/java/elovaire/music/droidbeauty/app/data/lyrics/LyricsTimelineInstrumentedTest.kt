@@ -14,16 +14,57 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LyricsTimelineInstrumentedTest {
+    private fun fixture(file: java.io.File) = Song(
+        id = 1, title = "Timeline", isExplicit = false, artist = "Fixture", album = "Album",
+        releaseYear = null, genre = "", audioFormat = file.extension.uppercase(), audioQuality = null, fileName = file.name,
+        albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
+        uri = Uri.fromFile(file), artUri = null,
+    )
+
+    @Test
+    fun supplementaryTimestampDigitsUseDecimalPrecision() {
+        val lines = requireNotNull(parseLrcOrPlain("[𝟙:0𝟚.𝟛]A\n[01:03.𝟜𝟝𝟞]B")).lines
+        assertEquals(listOf(62_300L, 63_456L), lines.map { it.startTimeMs })
+    }
+
+    @Test
+    fun embeddedLyricsSurviveExtendedHeadersStuffingAndEmptyComments() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = LocalLyricsResolver(context)
+        suspend fun checkFile(extension: String, data: ByteArray, expected: String) {
+            val file = java.io.File.createTempFile("metadata", extension, context.cacheDir)
+            try {
+                file.writeBytes(data)
+                assertEquals(expected, resolver.resolve(fixture(file))?.payload?.lines?.singleOrNull()?.text)
+            } finally {
+                file.delete()
+            }
+        }
+
+        // All sizes here fit in a single synchsafe byte.
+        fun tag(version: Int, flags: Int, body: ByteArray) = "ID3".toByteArray() +
+            byteArrayOf(version.toByte(), 0, flags.toByte(), 0, 0, 0, body.size.toByte()) + body
+        fun frame(id: String, body: ByteArray, flags: Byte = 0) = id.toByteArray() +
+            byteArrayOf(0, 0, 0, body.size.toByte(), 0, flags) + body
+        val plain = frame("USLT", "\u0000eng\u0000Example".toByteArray())
+        checkFile(".mp3", tag(3, 64, byteArrayOf(0, 0, 0, 6, 0, 0, 0, 0, 0, 0) + plain), "Example")
+        checkFile(".mp3", tag(4, 64, byteArrayOf(0, 0, 0, 6, 1, 0) + plain), "Example")
+        val image = frame("APIC", byteArrayOf(-1, 0, -32), 2)
+        checkFile(".mp3", tag(4, 128, image + plain), "Example")
+        val stuffed = frame("USLT", "\u0000eng\u0000".toByteArray() + byteArrayOf(-1, 0, -32), 2)
+        checkFile(".mp3", tag(4, 0, stuffed), "ÿà")
+
+        val comment = "LYRICS=Example".toByteArray()
+        val block = java.nio.ByteBuffer.allocate(16 + comment.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(0).putInt(2).putInt(0).putInt(comment.size).put(comment).array()
+        checkFile(".flac", "fLaC".toByteArray() + byteArrayOf(-124, 0, 0, block.size.toByte()) + block, "Example")
+    }
+
     @Test
     fun oversizedEmbeddedTimelineFallsBackToPlainLyrics() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = java.io.File.createTempFile("timeline", ".mp3", context.cacheDir)
-        val track = Song(
-            id = 1, title = "Timeline", isExplicit = false, artist = "Fixture", album = "Album",
-            releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null, fileName = file.name,
-            albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
-            uri = Uri.fromFile(file), artUri = null,
-        )
+        val track = fixture(file)
         fun frame(id: String, data: ByteArray) = id.toByteArray() +
             java.nio.ByteBuffer.allocate(6).putInt(data.size).array() + data
         val plain = frame("USLT", "\u0003eng\u0000Fallback".toByteArray())

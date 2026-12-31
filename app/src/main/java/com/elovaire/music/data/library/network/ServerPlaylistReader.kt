@@ -65,24 +65,7 @@ internal class ServerPlaylistReader(private val registry: NetworkFileSystemRegis
             }
         }
         if (playlist.summary != summary) throw IOException("Server playlist changed")
-        val source = listing.source
-        val scope = serverSongIdentityScope(source)
-        val context = currentCoroutineContext()
-        val indexed = songs.asSequence().mapIndexedNotNull { index, song ->
-                if (index % 256 == 0) context.ensureActive()
-                if (NetworkResourceUri.sourceId(song.uri) != source.id) return@mapIndexedNotNull null
-                val itemId = NetworkResourceUri.itemId(song.uri) ?: return@mapIndexedNotNull null
-                if (song.id != NetworkSourceIdentity.songId(scope, "", "server-track:$itemId")) return@mapIndexedNotNull null
-                itemId to song.id
-            }.toMap()
-        val items = playlist.entries.mapIndexed { index, entry ->
-            if (index % 256 == 0) context.ensureActive()
-            when {
-                !entry.isAudio -> ServerPlaylistItem.Unsupported(entry.itemId, entry.title)
-                indexed[entry.itemId] != null -> ServerPlaylistItem.Resolved(indexed.getValue(entry.itemId))
-                else -> ServerPlaylistItem.Unresolved(entry.itemId, entry.title)
-            }
-        }
+        val items = resolveServerPlaylistItems(listing.source, playlist.entries, songs)
         requireCurrent(listing)
         ServerPlaylistPreview(listing, summary, items)
     }
@@ -104,5 +87,39 @@ internal class ServerPlaylistReader(private val registry: NetworkFileSystemRegis
         if (!registry.isCurrent(source, listing.sourceGeneration) ||
             registry.credentialGeneration(source) != listing.credentialGeneration ||
             registry.networkGeneration() != listing.networkGeneration) throw NetworkScanSupersededException()
+    }
+}
+
+internal suspend fun resolveServerPlaylistItems(
+    source: NetworkLibrarySource,
+    entries: List<RemotePlaylistEntry>,
+    songs: List<Song>,
+): List<ServerPlaylistItem> {
+    val scope = serverSongIdentityScope(source)
+    val context = currentCoroutineContext()
+    val requested = HashMap<String, Long>()
+    val candidateIds = HashSet<Long>()
+    for ((index, entry) in entries.withIndex()) {
+        if (index % 256 == 0) context.ensureActive()
+        if (!entry.isAudio || entry.itemId in requested) continue
+        val id = NetworkSourceIdentity.songId(scope, "", "server-track:${entry.itemId}")
+        requested[entry.itemId] = id
+        candidateIds.add(id)
+    }
+    val resolved = HashMap<String, ServerPlaylistItem.Resolved>()
+    for ((index, song) in songs.withIndex()) {
+        if (requested.isEmpty()) break
+        if (index % 256 == 0) context.ensureActive()
+        // Numeric IDs only narrow the search. Check the source and opaque item ID even on a hit.
+        if (song.id !in candidateIds || NetworkResourceUri.sourceId(song.uri) != source.id) continue
+        val itemId = NetworkResourceUri.itemId(song.uri) ?: continue
+        if (requested[itemId] != song.id) continue
+        requested.remove(itemId)
+        resolved[itemId] = ServerPlaylistItem.Resolved(song.id)
+    }
+    return entries.mapIndexed { index, entry ->
+        if (index % 256 == 0) context.ensureActive()
+        if (!entry.isAudio) ServerPlaylistItem.Unsupported(entry.itemId, entry.title)
+        else resolved[entry.itemId] ?: ServerPlaylistItem.Unresolved(entry.itemId, entry.title)
     }
 }

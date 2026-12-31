@@ -281,6 +281,7 @@ class MediaStoreScannerInstrumentedTest {
         )
         assertTrue(queryContainsFixture())
 
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
         resolver.update(
             uri,
             ContentValues().apply { put(MediaStore.Audio.Media.IS_TRASHED, 1) },

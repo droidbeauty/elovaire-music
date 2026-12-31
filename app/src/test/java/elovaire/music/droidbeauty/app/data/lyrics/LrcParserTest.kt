@@ -8,6 +8,24 @@ import org.junit.Test
 
 class LrcParserTest {
     @Test
+    fun unfinishedTagsRemainLiteralAfterClosedMarkup() {
+        val tail = "<p".repeat(4_000)
+        val lines = requireNotNull(parseLrcOrPlain("<p>A</p><b>B</b>$tail")).lines
+        assertEquals(listOf("A", "B $tail"), lines.map { it.text })
+        assertNull(parseLrcOrPlain("<p".repeat(10_000)))
+    }
+
+    @Test
+    fun inlineTimestampsKeepSurroundingTextAndBlankBoundaries() {
+        val raw = "[00:03]First [00:01]part[00:75]\n[00:02]\n[offset:100]"
+        val lines = requireNotNull(parseLrcOrPlain(raw)).lines
+        assertEquals(listOf("First part", "First part"), lines.map { it.text })
+        assertEquals(listOf(1100L, 3100L), lines.map { it.startTimeMs })
+        assertEquals(2099L, lines.first().endTimeMs)
+        assertEquals("a\n\nb", "\uFEFFa\\r\\n<br />\r\nb ".canonicalEmbeddedLyricsText())
+    }
+
+    @Test
     fun mixedMarkupAndPlainLinesKeepMetadataFilteringAndOffsets() {
         val payload = requireNotNull(parseLrcOrPlain(
             "[00:01]<b>A</b> &amp; B\n[00:02]ar：artist\n[00:03]Plain\n[OFFSET:-100]",

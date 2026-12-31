@@ -78,6 +78,8 @@ internal class YouTubeMusicArtistImageClient(
     }
 
     private companion object {
+        val THUMBNAIL_SIZE = Regex("=w\\d+-h\\d+")
+        val WHITESPACE = Regex("\\s+")
         const val SEARCH_URL = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
         const val CLIENT_VERSION = "1.20250101.01.00"
         const val MAX_RESPONSE_BYTES = 768 * 1024
@@ -105,9 +107,11 @@ internal class YouTubeMusicArtistImageClient(
                 ) {
                     return
                 }
+                val exact = normalize(title) == normalizedQuery
+                if (!exact && firstArtistImage != null) return
                 val image = thumbnailUrl(node) ?: return
                 if (firstArtistImage == null) firstArtistImage = image
-                if (normalize(title) == normalizedQuery) exactArtistImage = image
+                if (exact) exactArtistImage = image
             }
 
             for (sectionIndex in 0 until sections.length()) {
@@ -146,7 +150,7 @@ internal class YouTubeMusicArtistImageClient(
                     }
                 }
             }
-            return exactArtistImage ?: firstArtistImage
+            return (exactArtistImage ?: firstArtistImage)?.replace(THUMBNAIL_SIZE, "=w544-h544")
         }
 
         private fun responsiveItemText(
@@ -213,7 +217,7 @@ internal class YouTubeMusicArtistImageClient(
                     bestUrl = url
                 }
             }
-            return bestUrl?.replace(Regex("=w\\d+-h\\d+"), "=w544-h544")
+            return bestUrl
         }
 
         fun textOf(node: JSONObject?): String {
@@ -231,6 +235,6 @@ internal class YouTubeMusicArtistImageClient(
         fun normalize(value: String): String = value
             .trim()
             .lowercase(Locale.ROOT)
-            .replace(Regex("\\s+"), " ")
+            .replace(WHITESPACE, " ")
     }
 }

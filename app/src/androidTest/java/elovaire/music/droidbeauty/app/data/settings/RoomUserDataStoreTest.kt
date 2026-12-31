@@ -23,7 +23,10 @@ import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.quality.SharedPreferencesSnapshot
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -71,6 +74,36 @@ abstract class RoomUserDataFixture {
 
 @RunWith(AndroidJUnit4::class)
 class RoomUserDataStoreTest : RoomUserDataFixture() {
+    @Test
+    fun portableRestorePublishesOnlyCommittedRevisions() = runBlocking {
+        val dao = database.userDataDao()
+        val store = RoomUserDataStore(context, dao, FixedClock, database = database)
+        val observed = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+        val observer = launch(Dispatchers.Unconfined) {
+            store.revisionedUserDataSnapshot.collect { state ->
+                if (state.snapshot.playlists.isNotEmpty()) observed.add(state.revision)
+            }
+        }
+        try {
+            withTimeout(10_000L) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
+            val original = UserDataSnapshot(playlists = listOf(Playlist(12, "Restore")))
+            val bytes = encodePortableUserData(original, emptyList(), 100, "test")
+            val db = database.openHelper.writableDatabase
+            db.execSQL("CREATE TRIGGER reject_restore BEFORE INSERT ON user_data_revision " +
+                "BEGIN SELECT RAISE(ABORT, 'rollback'); END")
+            assertTrue(store.restorePortableUserData(bytes, emptyList()).await() is PlaylistMutationResult.Failure)
+            assertTrue(dao.playlists().isEmpty())
+            assertTrue(observed.isEmpty())
+            db.execSQL("DROP TRIGGER reject_restore")
+            assertTrue(store.restorePortableUserData(bytes, emptyList()).await() is PlaylistMutationResult.Success)
+            assertEquals(listOf(dao.userDataRevision()), observed.toList())
+            assertEquals(original.playlists, store.playlists.value)
+        } finally {
+            observer.cancel()
+            store.release().await()
+        }
+    }
+
     @Test
     fun failedInitialReadRestoresAllOrderedReferencesAndSurvivesReopening() = runBlocking {
         val playlist = Playlist(37L, "Repeated", listOf(11L, 9L, 11L, 404L))

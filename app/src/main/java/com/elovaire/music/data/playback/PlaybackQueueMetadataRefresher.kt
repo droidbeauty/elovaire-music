@@ -1,7 +1,9 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import elovaire.music.droidbeauty.app.data.library.MediaIdentityResolver
+import elovaire.music.droidbeauty.app.data.library.MediaSourceIdentity
 import elovaire.music.droidbeauty.app.data.library.LibrarySongDuplicateResolver
+import elovaire.music.droidbeauty.app.data.library.PreparedTrackMatcher
 import elovaire.music.droidbeauty.app.data.library.TrackMatchConfidence
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -26,12 +28,18 @@ internal class PlaybackQueueMetadataRefresher {
                 refreshedQueue?.add(queuedSong)
                 return@forEachIndexed
             }
-            val identity = MediaIdentityResolver.stableKey(queuedSong)
-            val librarySong = songById
-                ?.takeIf { MediaIdentityResolver.stableKey(it) == identity }
-                ?: librarySongsByIdentity[identity]
-                ?: LibrarySongDuplicateResolver.normalizedRealPath(queuedSong.libraryPath)
-                    ?.let(librarySongsByPath::get)
+            val librarySong = if (songById != null && songById.uri == queuedSong.uri &&
+                queuedSong.uri.scheme.equals("content", ignoreCase = true)
+            ) {
+                // Content identity depends on the URI alone, even when the file path changed.
+                songById
+            } else {
+                val identity = MediaIdentityResolver.stableKey(queuedSong)
+                songById?.takeIf { MediaIdentityResolver.stableKey(it) == identity }
+                    ?: librarySongsByIdentity[identity]
+                    ?: LibrarySongDuplicateResolver.normalizedRealPath(queuedSong.libraryPath)
+                        ?.let(librarySongsByPath::get)
+            }
             if (librarySong != null && librarySong != queuedSong) {
                 val target = refreshedQueue ?: ArrayList<Song>(queue.size).also {
                     it.addAll(queue.subList(0, index))
@@ -59,6 +67,7 @@ internal class PlaybackQueueMetadataRefresher {
 
         fun uniqueSongsBy(key: (Song) -> String?): Map<String, Song> {
             val wanted = if (queue.size < librarySongs.size / 2) queue.mapNotNullTo(HashSet(), key) else null
+            if (wanted != null && wanted.isEmpty()) return emptyMap()
             val matches = HashMap<String, Song>(minOf(queue.size, librarySongs.size))
             val ambiguous = HashSet<String>()
             librarySongs.forEachIndexed { index, song ->
@@ -69,11 +78,28 @@ internal class PlaybackQueueMetadataRefresher {
             return matches
         }
 
-        val songsByIdentity = uniqueSongsBy(MediaIdentityResolver::stableKey)
+        // A MediaStore ID is only a prefilter. The full key still checks volume and ambiguity.
+        val mediaIds = if (queue.size < librarySongs.size / 2) run {
+            val ids = hashSetOf<Long>()
+            for ((index, song) in queue.withIndex()) {
+                if (index and 127 == 0) checkCancellation()
+                val source = MediaIdentityResolver.resolve(song) as? MediaSourceIdentity.MediaStoreItem
+                    ?: return@run null
+                ids.add(source.mediaId)
+            }
+            ids
+        } else null
+        val songsByIdentity = uniqueSongsBy { song ->
+            if (mediaIds != null && song.uri.pathSegments.lastOrNull()?.toLongOrNull() !in mediaIds) null
+            else MediaIdentityResolver.stableKey(song)
+        }
         val songsByPath by lazy(LazyThreadSafetyMode.NONE) {
             uniqueSongsBy { LibrarySongDuplicateResolver.normalizedRealPath(it.libraryPath) }
         }
-        val trackMatcher by lazy { MediaIdentityResolver.prepareTrackMatcher(librarySongs, checkCancellation) }
+        // The exact source pass above already handled all source identities.
+        val trackMatcher by lazy(LazyThreadSafetyMode.NONE) {
+            PreparedTrackMatcher(librarySongs, checkCancellation, metadataOnlyFor = queue)
+        }
 
         val retained = ArrayList<Song>(queue.size)
         val retainedOriginalIndices = ArrayList<Int>(queue.size)

@@ -15,6 +15,7 @@ import elovaire.music.droidbeauty.app.data.audio.DetectedAudioFormat
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
 import elovaire.music.droidbeauty.app.data.audio.AudioTagIO
 import elovaire.music.droidbeauty.app.data.audio.EmbeddedDescriptionMetadata
+import elovaire.music.droidbeauty.app.data.artwork.decodeArtworkBytes
 import elovaire.music.droidbeauty.app.data.artwork.isArtworkBoundsSafe
 import elovaire.music.droidbeauty.app.data.audio.TagWriteSupport
 import elovaire.music.droidbeauty.app.data.mutation.MediaMutationJournal
@@ -171,14 +172,13 @@ internal class AlbumTagEditorService(
                 },
             )
         }
-        val coverArtBytes = request.coverArtBytes ?: request.coverArtUri?.let(::readBytes)
-        val coverArtMimeType = coverArtBytes?.let(::detectMimeType)
+        val artwork = (request.coverArtBytes ?: request.coverArtUri?.let(::readBytes))?.let(::validatedArtwork)
         val editedSongIds = mutableListOf<Long>()
         val editedUris = mutableListOf<Uri>()
         val editedSongs = mutableListOf<Song>()
         val failures = mutableListOf<TagEditFailure>()
         var permissionRequest: PendingIntent? = null
-        if (request.coverArtUri != null && coverArtBytes == null) {
+        if ((request.coverArtUri != null || request.coverArtBytes != null) && artwork == null) {
             return@withTargets TagEditApplyResult(
                 editedSongIds = emptyList(),
                 editedUris = emptyList(),
@@ -199,7 +199,7 @@ internal class AlbumTagEditorService(
         val preflightFailures = plans.mapNotNull { plan ->
             preflightFailure(
                 plan = plan,
-                hasArtwork = coverArtBytes != null,
+                hasArtwork = artwork != null,
                 writeConsentGranted = writeConsentGranted,
                 detectedFormats = detectedFormats,
             )
@@ -218,8 +218,7 @@ internal class AlbumTagEditorService(
             val result = applyPlan(
                 plan = plan,
                 request = request,
-                coverArtBytes = coverArtBytes,
-                coverArtMimeType = coverArtMimeType,
+                artwork = artwork,
                 writeConsentGranted = writeConsentGranted,
                 detectedFormat = detectedFormats[plan.song.id],
             )
@@ -236,7 +235,7 @@ internal class AlbumTagEditorService(
             editedUris = editedUris,
             editedFilePaths = emptyList(),
             editedSongs = editedSongs,
-            artworkChanged = coverArtBytes != null && editedSongIds.isNotEmpty(),
+            artworkChanged = artwork != null && editedSongIds.isNotEmpty(),
             failures = failures,
             permissionRequest = permissionRequest,
         )
@@ -247,8 +246,7 @@ internal class AlbumTagEditorService(
     private suspend fun applyPlan(
         plan: TagEditPlan,
         request: TagMutationRequest,
-        coverArtBytes: ByteArray?,
-        coverArtMimeType: String?,
+        artwork: TagArtwork?,
         writeConsentGranted: Boolean,
         detectedFormat: DetectedAudioFormat?,
     ): SingleTagEditResult {
@@ -257,7 +255,7 @@ internal class AlbumTagEditorService(
         faultInjector.checkpoint(MediaMutationTransactionPhase.BeforeJournal)
         val mutationId = mediaMutationJournal?.create(
             MediaMutationOperation(
-                type = if (coverArtBytes != null) MediaMutationType.ArtworkWrite else MediaMutationType.TagEdit,
+                type = if (artwork != null) MediaMutationType.ArtworkWrite else MediaMutationType.TagEdit,
                 songId = song.id,
                 albumId = song.albumId,
                 uri = song.uri,
@@ -280,7 +278,7 @@ internal class AlbumTagEditorService(
                 ),
             )
         }
-        if (coverArtBytes != null && !AudioFormatPolicy.canEmbedArtwork(detectedFormat, song.fileName)) {
+        if (artwork != null && !AudioFormatPolicy.canEmbedArtwork(detectedFormat, song.fileName)) {
             mutationId?.let {
                 mediaMutationJournal.mark(it, MediaMutationStatus.Failed, "Unsupported artwork write format")
             }
@@ -302,7 +300,7 @@ internal class AlbumTagEditorService(
             song = song,
             operation = MediaMutationOperation(
                 mutationId = mutationId,
-                type = if (coverArtBytes != null) MediaMutationType.ArtworkWrite else MediaMutationType.TagEdit,
+                type = if (artwork != null) MediaMutationType.ArtworkWrite else MediaMutationType.TagEdit,
                 songId = song.id,
                 albumId = song.albumId,
                 uri = song.uri,
@@ -316,8 +314,7 @@ internal class AlbumTagEditorService(
                     originalSong = song,
                     request = request,
                     track = effectiveTrack,
-                    coverArtBytes = coverArtBytes,
-                    coverArtMimeType = coverArtMimeType,
+                    artwork = artwork,
                 )
             },
             verifyWorkingCopy = { workingFile ->
@@ -325,7 +322,7 @@ internal class AlbumTagEditorService(
                 val verificationFailures = verifyWrittenTags(
                     tempFile = workingFile,
                     expected = expected,
-                    expectedArtwork = coverArtBytes,
+                    expectedArtwork = artwork?.bytes,
                 )
                 check(verificationFailures.isEmpty()) { verificationFailures.joinToString() }
             },
@@ -537,8 +534,7 @@ internal class AlbumTagEditorService(
         originalSong: Song,
         request: TagMutationRequest,
         track: EffectiveTrackEdit,
-        coverArtBytes: ByteArray?,
-        coverArtMimeType: String?,
+        artwork: TagArtwork?,
     ) = AudioTagIO.edit(tempFile) { tag ->
         applyTextEdit(tag, FieldKey.ALBUM, request.collectionTitle)
         applyTextEdit(tag, FieldKey.ALBUM_ARTIST, request.collectionArtist)
@@ -551,32 +547,29 @@ internal class AlbumTagEditorService(
             setOrDeleteTextField(tag, FieldKey.DISC_NO, track.discNumber.coerceAtLeast(1).toString())
         }
         applyReleaseYear(tag, request.releaseYear)
-        if (coverArtBytes != null && coverArtMimeType != null) {
+        if (artwork != null) {
             runCatching { tag.deleteArtworkField() }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(coverArtBytes, 0, coverArtBytes.size, bounds)
-            require(isArtworkBoundsSafe(bounds.outWidth, bounds.outHeight))
             if (tag is FlacTag) {
                 tag.setField(
                     tag.createArtworkField(
-                        coverArtBytes,
+                        artwork.bytes,
                         PictureTypes.DEFAULT_ID,
-                        coverArtMimeType,
+                        artwork.mimeType,
                         "",
-                        bounds.outWidth,
-                        bounds.outHeight,
+                        artwork.width,
+                        artwork.height,
                         0,
                         0,
                     ),
                 )
             } else {
                 tag.setField(AndroidArtwork().apply {
-                    binaryData = coverArtBytes
-                    mimeType = coverArtMimeType
+                    binaryData = artwork.bytes
+                    mimeType = artwork.mimeType
                     description = ""
                     pictureType = PictureTypes.DEFAULT_ID
-                    width = bounds.outWidth
-                    height = bounds.outHeight
+                    width = artwork.width
+                    height = artwork.height
                 })
             }
         }
@@ -706,13 +699,17 @@ internal class AlbumTagEditorService(
         return runCatching { contentIo.readBytesBounded(uri, MAX_TAG_ARTWORK_BYTES) }.getOrNull()
     }
 
-    private fun detectMimeType(bytes: ByteArray): String {
-        return when {
-            bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() -> "image/png"
-            bytes.size >= 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
-            bytes.size >= 12 && bytes.copyOfRange(0, 4).decodeToString() == "RIFF" && bytes.copyOfRange(8, 12).decodeToString() == "WEBP" -> "image/webp"
-            else -> "image/jpeg"
-        }
+    private class TagArtwork(val bytes: ByteArray, val mimeType: String, val width: Int, val height: Int)
+
+    private fun validatedArtwork(bytes: ByteArray): TagArtwork? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val mime = bounds.outMimeType?.takeIf { it.startsWith("image/") } ?: return null
+        if (!isArtworkBoundsSafe(bounds.outWidth, bounds.outHeight)) return null
+        // A readable header alone does not guarantee that the image can be displayed.
+        val preview = decodeArtworkBytes(bytes, targetPx = 128) ?: return null
+        preview.recycle()
+        return TagArtwork(bytes, mime, bounds.outWidth, bounds.outHeight)
     }
 
     private data class EffectiveTrackEdit(

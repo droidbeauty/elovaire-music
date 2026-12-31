@@ -12,6 +12,30 @@ import org.junit.Test
 
 class ExternalAudioIntentHandlerTest {
     @Test
+    fun pruningEvictsOldestCompletedCopiesAndPreservesCurrentAndTemporaryFiles() {
+        val directory = Files.createTempDirectory("audio-pruning").toFile()
+        try {
+            val now = 100_000L
+            fun staged(name: String, age: Long) = File(directory, name).apply {
+                writeBytes(ByteArray(5))
+                setLastModified(now - age)
+            }
+            val keep = staged("keep.mp3", 40_000L)
+            val fresh = staged("fresh.mp3", 10_000L)
+            val old = staged("old.mp3", 20_000L)
+            val temporary = staged("pending.tmp", 30_000L)
+            ExternalAudioPrivateCopy.prune(directory, keep, object : AppClock {
+                override fun wallTimeMs() = now
+                override fun elapsedTimeMs() = 0L
+            }, maxCacheBytes = 10L)
+            assertFalse(old.exists())
+            assertTrue(keep.exists() && fresh.exists() && temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun cachePruningDoesNotCountFilesAlreadyDeletedByAgePass() {
         val directory = Files.createTempDirectory("elovaire-audio-cache").toFile()
         try {

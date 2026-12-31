@@ -15,13 +15,6 @@ internal class LibrarySnapshotPublisher(
     private val publish: (LibraryContentState) -> Unit,
     private val currentState: () -> LibraryContentState,
 ) {
-    private var indexedSongs: List<Song>? = null
-    private var albumSongPositions = emptyMap<Long, List<Int>>()
-    private var albumPositions = emptyMap<Long, Int>()
-    private var songPositionsById = emptyMap<Long, Int>()
-    private var ambiguousSongIds = emptySet<Long>()
-    private var songPositionsByStableKey: Map<String, Int>? = null
-
     fun stateForSnapshot(
         snapshot: LibrarySnapshot,
         removingSongIds: Set<Long>,
@@ -68,7 +61,6 @@ internal class LibrarySnapshotPublisher(
     ): LibrarySongPatchResult {
         if (editedSongs.isEmpty()) return LibrarySongPatchResult(currentState(), LibraryChangeSet.Empty)
         val current = currentState()
-        updateIndices(current)
         val replacementsByPosition = changedSongReplacements(editedSongs, current.songs)
         val replacementPositions = replacementsByPosition.keys.sorted()
         if (replacementPositions.isEmpty()) {
@@ -104,22 +96,22 @@ internal class LibrarySnapshotPublisher(
             changedPositions.forEach { position -> add(current.songs[position].albumId) }
             changedPositions.forEach { position -> add(canonicalUpdatedSongs[position].albumId) }
         }
-        val affectedPositions = buildSet {
-            affectedAlbumIds.forEach { albumId ->
-                addAll(albumSongPositions[albumId].orEmpty())
+        // Preserve the original album traversal order when songs move between albums.
+        val albumSongPositions = HashMap<Long, MutableList<Int>>()
+        current.songs.forEachIndexed { index, song ->
+            if (song.albumId in affectedAlbumIds) {
+                albumSongPositions.getOrPut(song.albumId) { mutableListOf() }.add(index)
             }
-            addAll(changedPositions)
         }
-        val affectedSongsByAlbum = affectedPositions
-            .asSequence()
+        val affectedSongsByAlbum = affectedAlbumIds.asSequence()
+            .flatMap { albumSongPositions[it].orEmpty() }
             .map(canonicalUpdatedSongs::get)
             .filter { it.mediaKind == AudioMediaKind.Music }
             .groupBy(Song::albumId)
         val rebuiltAlbums = affectedAlbumIds.flatMap { albumId ->
             buildAlbumsFromSongs(affectedSongsByAlbum[albumId].orEmpty())
         }
-        val updatedAlbums = current.albums.toMutableList()
-        affectedAlbumIds.mapNotNull(albumPositions::get).sortedDescending().forEach(updatedAlbums::removeAt)
+        val updatedAlbums = current.albums.filterNotTo(ArrayList(current.albums.size)) { it.id in affectedAlbumIds }
         rebuiltAlbums.sortedWith(ALBUM_COMPARATOR).forEach { album ->
             val insertionPoint = updatedAlbums.binarySearch(album, ALBUM_COMPARATOR).let { index ->
                 if (index >= 0) index else -index - 1
@@ -163,10 +155,32 @@ internal class LibrarySnapshotPublisher(
     }
 
     private fun changedSongReplacements(editedSongs: List<Song>, currentSongs: List<Song>): Map<Int, Song> {
+        // A patch replaces the song list. Index only its requested identities, and
+        // stop once each has its first match. IDs are a fallback for relocated files.
+        val keys = editedSongs.map { MediaIdentityResolver.stableKey(it) }
+        val missing = keys.toHashSet()
+        val byKey = HashMap<String, Int>()
+        for ((index, song) in currentSongs.withIndex()) {
+            val key = MediaIdentityResolver.stableKey(song)
+            if (missing.remove(key)) byKey[key] = index
+            if (missing.isEmpty()) break
+        }
+        val byId = HashMap<Long, Int>()
+        if (missing.isNotEmpty()) {
+            val fallbackIds = hashSetOf<Long>()
+            editedSongs.forEachIndexed { index, song ->
+                if (keys[index] in missing) fallbackIds.add(song.id)
+            }
+            currentSongs.forEachIndexed { index, song ->
+                if (song.id in fallbackIds && byId.putIfAbsent(song.id, index) != null) {
+                    byId.remove(song.id)
+                    fallbackIds.remove(song.id)
+                }
+            }
+        }
         val replacements = hashMapOf<Int, Song>()
-        editedSongs.forEach { edited ->
-            val position = positionByStableKey(edited)
-                ?: songPositionsById[edited.id]?.takeUnless { edited.id in ambiguousSongIds }
+        editedSongs.forEachIndexed { index, edited ->
+            val position = byKey[keys[index]] ?: byId[edited.id]
             if (position != null) replacements[position] = edited
         }
         replacements.entries.removeAll { (position, song) -> currentSongs[position] == song }
@@ -203,37 +217,6 @@ internal class LibrarySnapshotPublisher(
         } else {
             current == next
         }
-    }
-
-    private fun updateIndices(state: LibraryContentState) {
-        if (indexedSongs === state.songs) return
-        indexedSongs = state.songs
-        songPositionsByStableKey = null
-        val nextAlbumSongPositions = HashMap<Long, MutableList<Int>>(state.albums.size)
-        val nextSongPositionsById = HashMap<Long, Int>(state.songs.size)
-        val nextAmbiguousSongIds = HashSet<Long>()
-        val nextAlbumPositions = HashMap<Long, Int>(state.albums.size)
-        state.songs.forEachIndexed { index, song ->
-            nextAlbumSongPositions.getOrPut(song.albumId) { mutableListOf() }.add(index)
-            if (song.id !in nextAmbiguousSongIds && nextSongPositionsById.putIfAbsent(song.id, index) != null) {
-                nextSongPositionsById.remove(song.id)
-                nextAmbiguousSongIds += song.id
-            }
-        }
-        state.albums.forEachIndexed { index, album -> nextAlbumPositions[album.id] = index }
-        albumSongPositions = nextAlbumSongPositions
-        songPositionsById = nextSongPositionsById
-        ambiguousSongIds = nextAmbiguousSongIds
-        albumPositions = nextAlbumPositions
-    }
-
-    private fun positionByStableKey(song: Song): Int? {
-        val indexedPositions = songPositionsByStableKey ?: HashMap<String, Int>(indexedSongs.orEmpty().size).apply {
-            indexedSongs.orEmpty().forEachIndexed { index, indexedSong ->
-                putIfAbsent(MediaIdentityResolver.stableKey(indexedSong), index)
-            }
-        }.also { songPositionsByStableKey = it }
-        return indexedPositions[MediaIdentityResolver.stableKey(song)]
     }
 
     private fun audiobookContentChanged(

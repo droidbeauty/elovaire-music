@@ -1005,69 +1005,14 @@ internal class LibraryRepository internal constructor(
             return LibraryDeleteResult(emptySet(), emptySet(), emptyList())
         }
         val current = _contentState.value
-        val fullyDeletedAlbumIds = fullyDeletedAlbumIds(current.albums, request.albumIds, request.songIds)
-        markDeletingSongs(request.songIds)
-        markDeletingAlbums(fullyDeletedAlbumIds)
-        observerController.expectSelfMutation(
-            paths = request.filePaths,
-            uris = request.uris,
-            durationMs = DELETE_OBSERVER_SUPPRESSION_MS,
-        )
-        refreshDebounceJob?.cancel()
-        refreshDebounceJob = null
-        refreshRequests.clearIndexRefresh()
-        scanner.invalidateMetadataCache(request.songIds, request.filePaths)
-
-        val publication = commitMutex.withLock {
-            val previousState = _contentState.value
-            val prepared = withContext(ioDispatcher) {
-                val remainingSongs = previousState.songs.filterNot { it.id in request.songIds }
-                val updatedState = snapshotPublisher.stateForSnapshot(
-                    snapshot = LibrarySnapshotAssembler.assembleDeduplicatedSongs(remainingSongs),
-                    removingSongIds = deletionMarkers.pendingSongIds.value,
-                    removingAlbumIds = deletionMarkers.pendingAlbumIds.value,
-                )
-                val changeSet = LibraryChangeSetCalculator.between(previousState.songs, updatedState.songs)
-                val updatedSnapshot = snapshotPublisher.snapshotOf(updatedState)
-                snapshotStore.save(
-                    snapshot = updatedSnapshot,
-                    filterFingerprint = scanner.currentFilterFingerprint(),
-                    syncState = scanner.currentSyncState(),
-                )
-                LibraryContentPublication(state = updatedState, changeSet = changeSet)
-            }
-            val current = prepared.copy(state = prepared.state.withCurrentDeletionMarkers())
-            snapshotPublisher.publishState(current.state)
-            current
-        }
-        invalidateArtworkBitmapCache(publication.changeSet.artworkInvalidatedUris)
-
-        var remainingTargets = request.uriBySongId
-        var stillPresent = withContext(ioDispatcher) {
-            if (remainingTargets.isNotEmpty()) {
-                scanner.targetExistenceProbe.findExistingSongIds(remainingTargets)
-            } else {
-                scanner.findExistingSongIds(request.songIds)
-            }
-        }
-        var pollCount = 0
-        while (stillPresent.isNotEmpty() && pollCount < DELETE_CONFIRMATION_MAX_POLLS) {
-            pollCount += 1
-            delay(DELETE_CONFIRMATION_POLL_MS)
-            stillPresent = withContext(ioDispatcher) {
-                if (remainingTargets.isNotEmpty()) {
-                    remainingTargets = remainingTargets.filterKeys { it in stillPresent }
-                    scanner.targetExistenceProbe.findExistingSongIds(remainingTargets)
-                } else {
-                    scanner.findExistingSongIds(stillPresent)
-                }
-            }
-        }
+        // A successful platform result does not guarantee every target disappeared.
+        // Never publish or persist an optimistic removal while confirmation is pending.
+        val stillPresent = withContext(ioDispatcher) { remainingDeleteTargets(request) }
         val deletedSongIds = request.songIds - stillPresent
-        val deletedAlbumIds = missingAlbumIds(fullyDeletedAlbumIds, publication.state.albums)
-        deletionMarkers.confirmDeletedSongs(deletedSongIds)
-        clearPendingDeletedSongs(request.songIds)
-        clearPendingDeletedAlbums(fullyDeletedAlbumIds)
+        val failures = withContext(defaultDispatcher) { deletionFailures(current.songs, stillPresent) }
+        val deletedAlbumIds = if (deletedSongIds.isEmpty()) emptySet() else {
+            applyConfirmedDelete(request, deletedSongIds)
+        }
         if (stillPresent.isNotEmpty()) {
             refresh(
                 forceMediaIndex = false,
@@ -1075,15 +1020,78 @@ internal class LibraryRepository internal constructor(
                 showLoadingIndicator = false,
                 priority = LibraryRefreshPriority.FreshnessCritical,
             )
-            _scanState.update { state ->
-                state.copy(errorMessage = "Some files could not be deleted.")
-            }
+            reportDeleteFailure()
         }
-        return LibraryDeleteResult(
-            deletedSongIds = deletedSongIds,
-            deletedAlbumIds = deletedAlbumIds,
-            failed = deletionFailures(current.songs, stillPresent),
-        )
+        return LibraryDeleteResult(deletedSongIds, deletedAlbumIds, failures)
+    }
+
+    override fun reportDeleteFailure() {
+        _scanState.update { it.copy(errorMessage = "Some files could not be deleted.") }
+    }
+
+    private suspend fun remainingDeleteTargets(request: LibraryDeleteRequest): Set<Long> {
+        var remaining = request.songIds
+        for (attempt in 0..DELETE_CONFIRMATION_MAX_POLLS) {
+            if (attempt > 0) delay(DELETE_CONFIRMATION_POLL_MS)
+            remaining = if (request.uriBySongId.isEmpty()) {
+                scanner.findExistingSongIds(remaining)
+            } else {
+                val targets = request.uriBySongId.filterKeys { it in remaining }
+                // A missing URI mapping cannot establish that the song is gone.
+                (remaining - targets.keys) + scanner.targetExistenceProbe.findExistingSongIds(targets)
+            }
+            if (remaining.isEmpty()) break
+        }
+        return remaining
+    }
+
+    private suspend fun applyConfirmedDelete(request: LibraryDeleteRequest, deletedSongIds: Set<Long>): Set<Long> {
+        val albums = _contentState.value.albums
+        val fullyDeletedAlbumIds = withContext(defaultDispatcher) {
+            fullyDeletedAlbumIds(albums, request.albumIds, deletedSongIds)
+        }
+        markDeletingSongs(deletedSongIds)
+        markDeletingAlbums(fullyDeletedAlbumIds)
+        try {
+            observerController.expectSelfMutation(
+                paths = request.filePaths,
+                uris = request.uris,
+                durationMs = DELETE_OBSERVER_SUPPRESSION_MS,
+            )
+            refreshDebounceJob?.cancel()
+            refreshDebounceJob = null
+            refreshRequests.clearIndexRefresh()
+            withContext(ioDispatcher) { scanner.invalidateMetadataCache(deletedSongIds, request.filePaths) }
+
+            val publication = commitMutex.withLock {
+                val previousState = _contentState.value
+                val prepared = withContext(ioDispatcher) {
+                    val remainingSongs = previousState.songs.filterNot { it.id in deletedSongIds }
+                    val updatedState = snapshotPublisher.stateForSnapshot(
+                        snapshot = LibrarySnapshotAssembler.assembleDeduplicatedSongs(remainingSongs),
+                        removingSongIds = deletionMarkers.pendingSongIds.value,
+                        removingAlbumIds = deletionMarkers.pendingAlbumIds.value,
+                    )
+                    val changeSet = LibraryChangeSetCalculator.between(previousState.songs, updatedState.songs)
+                    val updatedSnapshot = snapshotPublisher.snapshotOf(updatedState)
+                    snapshotStore.save(
+                        snapshot = updatedSnapshot,
+                        filterFingerprint = scanner.currentFilterFingerprint(),
+                        syncState = scanner.currentSyncState(),
+                    )
+                    LibraryContentPublication(state = updatedState, changeSet = changeSet)
+                }
+                val current = prepared.copy(state = prepared.state.withCurrentDeletionMarkers())
+                snapshotPublisher.publishState(current.state)
+                current
+            }
+            invalidateArtworkBitmapCache(publication.changeSet.artworkInvalidatedUris)
+            deletionMarkers.confirmDeletedSongs(deletedSongIds)
+            return missingAlbumIds(fullyDeletedAlbumIds, publication.state.albums)
+        } finally {
+            clearPendingDeletedSongs(deletedSongIds)
+            clearPendingDeletedAlbums(fullyDeletedAlbumIds)
+        }
     }
 
     private fun publishPendingDeletionState() {

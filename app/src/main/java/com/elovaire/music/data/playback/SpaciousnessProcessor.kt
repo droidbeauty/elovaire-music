@@ -85,6 +85,8 @@ internal class SpaciousnessProcessor {
     private var channelCount = 2
     private var currentAmount = 0f
     private var targetAmount = 0f
+    private var targetMappedAmount = 0f
+    private var targetHeadroomGain = 1f
     private var smoothingAlpha = 1f
     private var transitionAlpha = 1f
     private var effectGain = 0f
@@ -202,7 +204,7 @@ internal class SpaciousnessProcessor {
         syncConfig()
         if (channels != 2 || frame.size < 2 || isBypassed()) return
 
-        effectGain = smooth(effectGain, targetEffectGain, transitionAlpha)
+        if (effectGain != targetEffectGain) effectGain = smooth(effectGain, targetEffectGain, transitionAlpha)
         if (targetEffectGain == 0f && effectGain <= 0.0005f) {
             effectGain = 0f
             currentAmount = 0f
@@ -218,7 +220,7 @@ internal class SpaciousnessProcessor {
             }
             return
         }
-        currentAmount = smooth(currentAmount, targetAmount, smoothingAlpha)
+        if (currentAmount != targetAmount) currentAmount = smooth(currentAmount, targetAmount, smoothingAlpha)
         if (currentAmount <= 0.0005f) {
             return
         }
@@ -227,8 +229,9 @@ internal class SpaciousnessProcessor {
         val dryRight = frame[1]
         peakIn = max(peakIn, max(abs(dryLeft), abs(dryRight)))
 
-        val amount = SpaciousnessProcessorModel.mappedAmount(currentAmount)
-        val headroomGain = SpaciousnessProcessorModel.headroomGain(activeMode, currentAmount)
+        val settled = currentAmount == targetAmount
+        val amount = if (settled) targetMappedAmount else SpaciousnessProcessorModel.mappedAmount(currentAmount)
+        val headroomGain = if (settled) targetHeadroomGain else SpaciousnessProcessorModel.headroomGain(activeMode, currentAmount)
 
         when (activeMode) {
             SpaciousnessMode.Off -> {
@@ -251,7 +254,8 @@ internal class SpaciousnessProcessor {
         frame[1] = outRight
         peakOut = max(peakOut, max(abs(outLeft), abs(outRight)))
 
-        writeDelay(dryLeft, dryRight)
+        // Mode changes clear the delay lines before the next effect starts.
+        if (activeMode != SpaciousnessMode.StereoWidth) writeDelay(dryLeft, dryRight)
     }
 
     fun diagnosticsSnapshot(): SpaciousnessDiagnosticsSnapshot {
@@ -289,6 +293,8 @@ internal class SpaciousnessProcessor {
         activeConfig = next
         activeMode = activeConfig.mode
         targetAmount = activeConfig.amountNormalized
+        targetMappedAmount = SpaciousnessProcessorModel.mappedAmount(targetAmount)
+        targetHeadroomGain = SpaciousnessProcessorModel.headroomGain(activeMode, targetAmount)
         targetEffectGain = 1f
         smoothingAlpha = smoothingAlpha(
             sampleRateHz = sampleRateHz,

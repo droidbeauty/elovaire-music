@@ -21,6 +21,8 @@ interface LibraryActionController {
 
 /** Narrow library capability used by the device-delete transaction. */
 internal interface LibraryDeletePort {
+    fun reportDeleteFailure()
+
     suspend fun refreshAfterDelete(request: LibraryDeleteRequest): LibraryDeleteResult
 }
 

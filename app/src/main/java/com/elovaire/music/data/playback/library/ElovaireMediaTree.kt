@@ -634,15 +634,15 @@ internal class ElovaireMediaTree(
             )
         }
         private val recentlyAddedSongs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            val keyedSongs = songs.map { song ->
-                song to song.title.lowercase(Locale.ROOT)
+            val rows = songs.mapTo(ArrayList(songs.size)) { SongSortRow(it) }
+            rows.sortWith { a, b ->
+                var order = b.song.dateAddedSeconds.compareTo(a.song.dateAddedSeconds)
+                if (order == 0) order = a.titleKey().compareTo(b.titleKey())
+                if (order == 0) order = a.song.title.compareTo(b.song.title)
+                if (order == 0) order = a.song.id.compareTo(b.song.id)
+                order
             }
-            keyedSongs.sortedWith(
-                compareByDescending<Pair<Song, String>> { it.first.dateAddedSeconds }
-                    .thenBy { it.second }
-                    .thenBy { it.first.title }
-                    .thenBy { it.first.id },
-            ).map { it.first }
+            rows.map(SongSortRow::song)
         }
         private val artistNames by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             sortedDistinctNames(songs.asSequence().map(Song::libraryArtistName))
@@ -705,10 +705,10 @@ internal class ElovaireMediaTree(
                 .map { SearchablePlaylist(it) }
         }
         private val songsByArtist by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            songs.groupBy { it.libraryArtistName().lowercase(Locale.ROOT) }
+            songs.groupByLibraryName(Song::libraryArtistName)
         }
         private val songsByGenre by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            songs.groupBy { it.genre.ifBlank { UNKNOWN_GENRE }.lowercase(Locale.ROOT) }
+            songs.groupByLibraryName { it.genre.ifBlank { UNKNOWN_GENRE } }
         }
         private val songsByArtistForContext = hashMapOf<String, List<Song>>()
         private val songsByGenreForContext = hashMapOf<String, List<Song>>()
@@ -861,28 +861,41 @@ private fun <T> sortedByDisplayName(
     )
     .map(DisplayNameSortKey<T>::value)
 
-private data class ContextSongSortKey(
-    val song: Song,
-    val normalizedAlbum: String,
-    val normalizedTitle: String,
-)
-
-private fun sortedSongsForContext(songs: List<Song>): List<Song> = songs
-    .map { song ->
-        ContextSongSortKey(
-            song = song,
-            normalizedAlbum = song.album.lowercase(Locale.ROOT),
-            normalizedTitle = song.title.lowercase(Locale.ROOT),
-        )
+private inline fun List<Song>.groupByLibraryName(name: (Song) -> String): Map<String, List<Song>> {
+    val groups = HashMap<String, MutableList<Song>>()
+    // Case variants must share a group while retaining the original playback order.
+    val bySpelling = HashMap<String, MutableList<Song>>()
+    for (song in this) {
+        val label = name(song)
+        bySpelling.getOrPut(label) {
+            groups.getOrPut(label.lowercase(Locale.ROOT)) { ArrayList() }
+        }.add(song)
     }
-    .sortedWith(
-        compareBy<ContextSongSortKey>(ContextSongSortKey::normalizedAlbum)
-            .thenBy { it.song.discNumber }
-            .thenBy { it.song.trackNumber }
-            .thenBy(ContextSongSortKey::normalizedTitle)
-            .thenBy { it.song.id },
-    )
-    .map(ContextSongSortKey::song)
+    return groups
+}
+
+// Sort-local only. A title is needed only for ties on the primary ordering fields.
+private class SongSortRow(val song: Song, val albumKey: String = "") {
+    private var title: String? = null
+
+    fun titleKey(): String = title ?: song.title.lowercase(Locale.ROOT).also { title = it }
+}
+
+private fun sortedSongsForContext(songs: List<Song>): List<Song> {
+    val albumKeys = HashMap<String, String>()
+    val rows = songs.mapTo(ArrayList(songs.size)) { song ->
+        SongSortRow(song, albumKeys.getOrPut(song.album) { song.album.lowercase(Locale.ROOT) })
+    }
+    rows.sortWith { a, b ->
+        var order = a.albumKey.compareTo(b.albumKey)
+        if (order == 0) order = a.song.discNumber.compareTo(b.song.discNumber)
+        if (order == 0) order = a.song.trackNumber.compareTo(b.song.trackNumber)
+        if (order == 0) order = a.titleKey().compareTo(b.titleKey())
+        if (order == 0) order = a.song.id.compareTo(b.song.id)
+        order
+    }
+    return rows.map(SongSortRow::song)
+}
 
 internal class MediaTreeSnapshotCache {
     @Volatile private var snapshot: ElovaireMediaTree.MediaTreeSnapshot? = null

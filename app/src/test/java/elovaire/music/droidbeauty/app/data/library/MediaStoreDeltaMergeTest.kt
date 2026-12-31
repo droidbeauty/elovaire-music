@@ -6,6 +6,17 @@ import org.junit.Test
 
 class MediaStoreDeltaMergeTest {
     @Test
+    fun qualityValidationRetainsFormatAndPrecisionRulesAcrossRepeatedValues() {
+        val track = testSong(1L).copy(audioFormat = "FLAC", audioQuality = "16/44.1kHz")
+        repeat(2) {
+            assertEquals(false, track.qualityNeedsEnrichment())
+            assertEquals(true, track.copy(audioQuality = "16/44.1234kHz").qualityNeedsEnrichment())
+            assertEquals(false, track.copy(audioFormat = "WAV", audioQuality = "24/96kHz").qualityNeedsEnrichment())
+            assertEquals(true, track.copy(audioFormat = "MP3", audioQuality = "320kbps").qualityNeedsEnrichment())
+        }
+    }
+
+    @Test
     fun mixedTrackTagsSortMissingNumbersByFileNameAfterNumberedTracks() {
         val missing = testSong(1L).copy(trackNumber = 0, fileName = "Alpha.flac")
         val negative = testSong(2L).copy(trackNumber = -1, fileName = "beta.flac")

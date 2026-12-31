@@ -117,7 +117,8 @@ internal object SmartPlaylistEngine {
             val required = prepared.fold(needs) { acc, item -> acc + item.normalizationNeeds }
             // Full previews scan every row. Reuse this revision across successive keystrokes,
             // but preserve early termination for previews with a result limit.
-            if ((!countOnly || definitions.single().limit == null) && (normalized == null || required != needs)) {
+            val needsRows = if (countOnly) definitions.single().limit == null else prepared.any { !it.shuffleAll }
+            if (needsRows && (normalized == null || required != needs)) {
                 normalized = buildList {
                     val metadata = HashMap<String, String>()
                     songs.forEachIndexed { index, song ->
@@ -132,16 +133,24 @@ internal object SmartPlaylistEngine {
             }
             val rows = normalized.takeIf { needs == required }
             if (countOnly) return countMatches(prepared.single(), rows, context, checkActive)
-            checkNotNull(rows)
             val resolved = prepared.map { item ->
                 checkActive()
                 val definition = item.source
                 val old = previous[definition.id]
                 val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
                 if (old != null && old.prepared === item && old.isCurrent(prior, context, recent)) return@map old
+                if (item.shuffleAll) {
+                    val keyed = ArrayList<RandomSong>(songs.size)
+                    songs.forEachIndexed { index, song ->
+                        if (index and 127 == 0) checkActive()
+                        if (song.mediaKind == AudioMediaKind.Music) keyed.add(RandomSong(song, stableRandomKey(definition.id, song.id)))
+                    }
+                    val ordered = sortedMatches(keyed, definition.limit) { a, b -> a.key.compareTo(b.key) }.map(RandomSong::song)
+                    return@map Resolved(item, SmartPlaylistResult(definition, ordered, keyed.size), Long.MAX_VALUE)
+                }
                 var next = Long.MAX_VALUE
                 val matched = ArrayList<NormalizedSong>()
-                rows.forEachIndexed { index, row ->
+                checkNotNull(rows).forEachIndexed { index, row ->
                     if (index and 127 == 0) checkActive()
                     if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, nowMs))
                     if (row.matches(item, context)) matched.add(row)
@@ -236,6 +245,8 @@ internal object SmartPlaylistEngine {
             .map(NormalizedSong::song)
     }
 
+    private class RandomSong(val song: Song, val key: Long)
+
     private class CountedSong(val row: NormalizedSong, val count: Int)
 
     private val titleOrder = compareBy<NormalizedSong> { it.normalizedTitle }
@@ -312,6 +323,8 @@ private data class PreparedSmartPlaylist(
     val countOnly: Boolean = false,
     val rules: List<PreparedSmartPlaylistRule> = source.rules.map(::PreparedSmartPlaylistRule),
 ) {
+    val shuffleAll = source.sort.field == SmartPlaylistSortField.Random && rules.isEmpty() &&
+        source.builtInType != BuiltInSmartPlaylistType.RecentlyAdded
     val usesFavorites = rules.any { it.source is SmartPlaylistRule.FavoriteIs }
     val usesCounts = !countOnly && source.sort.field == SmartPlaylistSortField.PlayCount || rules.any { it.source is SmartPlaylistRule.PlayCount }
     val hasFileFormatRule = rules.any { it.source is SmartPlaylistRule.FileFormatIs }

@@ -39,6 +39,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ServerArtworkInstrumentedTest {
     @Test
+    fun artworkQueryRequiresEveryFieldExactlyOnce() {
+        val source = NetworkLibrarySource("server", "NAS", NetworkLibraryProtocol.Jellyfin,
+            "https://nas.example", "", "user", "key")
+        val artwork = ServerArtworkUri.create(source, 1, 2, "a+b & c", 3)
+        assertEquals("a+b & c", ServerArtworkUri.parse(artwork)?.artworkId)
+        assertNull(ServerArtworkUri.parse(artwork.buildUpon().appendQueryParameter("artwork", "other").build()))
+        assertNull(ServerArtworkUri.parse(artwork.buildUpon().appendQueryParameter("extra", "1").build()))
+        val duplicate = artwork.encodedQuery!!.replace("inventoryGeneration=", "sourceGeneration=")
+        assertNull(ServerArtworkUri.parse(artwork.buildUpon().encodedQuery(duplicate).build()))
+    }
+
+    @Test
     fun clientsRequestAuthenticatedArtworkAndRejectNonImages() {
         val image = byteArrayOf(1, 2, 3)
         var imageResponse = true

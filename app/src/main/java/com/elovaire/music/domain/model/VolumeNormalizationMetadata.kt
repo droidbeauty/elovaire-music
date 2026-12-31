@@ -62,6 +62,19 @@ internal object VolumeNormalizationPolicy {
 
     private fun parseFirstNumber(rawValue: String?): Float? {
         val value = rawValue?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        // Plain decimals cover ReplayGain and R128 tags. Keep the permissive parser
+        // for exponent notation, labels and nonstandard suffixes.
+        val end = if (value.endsWith(" dB", ignoreCase = true)) value.length - 3 else value.length
+        var index = if (value[0] == '+' || value[0] == '-') 1 else 0
+        val start = index
+        while (index < end && value[index] in '0'..'9') index++
+        if (index > start) {
+            if (index + 1 < end && value[index] == '.' && value[index + 1] in '0'..'9') {
+                index++
+                while (index < end && value[index] in '0'..'9') index++
+            }
+            if (index == end) return value.substring(0, end).toFloat()
+        }
         return NUMBER_REGEX.find(value)?.value?.toFloatOrNull()
     }
 

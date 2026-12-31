@@ -10,6 +10,18 @@ import org.junit.Test
 
 class MediaIdentityTest {
     @Test
+    fun canonicalIdentityPreservesOpaquePathsQueriesAndFragments() {
+        val cases = mapOf(
+            "CONTENT://Provider/Doc/A%2FB?Key=A#B" to "content://provider/Doc/A%2FB?Key=A#B",
+            "elovaire-network://Server?item=Aa" to "elovaire-network://server?item=Aa",
+            "elovaire-network://server#ABC" to "elovaire-network://server#ABC",
+            "FILE:///Music/Été" to "file:///Music/Été",
+            "Opaque:CASE" to "opaque:CASE",
+        )
+        cases.forEach { (raw, expected) -> assertEquals(expected, TestUri(raw).canonicalOpaqueIdentity()) }
+    }
+
+    @Test
     fun revisionKeysPreserveFieldOrderAndMissingValueMarkers() {
         assertEquals("1000:10:-:0", MediaIdentityResolver.sourceRevisionKey(1000L, 10L))
         assertEquals("-:-:42:0", MediaIdentityResolver.sourceRevisionKey(-1L, null, 42L))

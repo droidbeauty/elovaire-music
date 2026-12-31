@@ -9,6 +9,13 @@ import org.junit.Test
 
 class ScopedSearchTest {
     @Test
+    fun artistCompositeKeepsFirstAlbumOccurrencesAcrossSeparatedRepeats() {
+        val tracks = listOf("B", "B", "A", "B").mapIndexed { i, album -> song(i.toLong(), "Song", "Artist", album) }
+        val index = buildPickerArtistSearchIndex(listOf(tracks), { "Artist" }, { it }, { it.size })
+        assertEquals("artist b a", index.single().normalizedComposite)
+    }
+
+    @Test
     fun reusablePickerIndexesMatchUnindexedSearchAcrossQueries() {
         val songs = listOf(
             song(1L, "Northern Signal", "Aurora", "Glass"),

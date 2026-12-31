@@ -280,46 +280,33 @@ private fun Preferences.portableValues(): Map<String, Any?> = asMap()
     .filter { (key, _) -> isPortableSettingKey(key.name) }
     .associate { (key, value) -> key.name to value }
 
-internal fun portableSettingsBackupChecksum(values: Map<String, *>): String {
-    val canonical = values
-        .filterKeys(::isPortableSettingKey)
-        .toSortedMap()
-        .entries
-        .joinToString("\n") { (key, value) ->
-            val (type, encoded) = when (value) {
-                is Boolean -> "boolean" to value.toString()
-                is Float -> "float" to value.toString()
-                is Int -> "int" to value.toString()
-                is Long -> "long" to value.toString()
-                is Set<*> -> "string_set" to value.filterIsInstance<String>().sorted().joinToString(",")
-                else -> "string" to value?.toString().orEmpty()
-            }
-            "$key:$type:${encoded.length}:$encoded"
-        }
-    return MessageDigest.getInstance("SHA-256")
-        .digest(canonical.toByteArray(Charsets.UTF_8))
-        .joinToString("") { byte -> "%02x".format(byte) }
-}
+internal fun portableSettingsBackupChecksum(values: Map<String, *>): String =
+    settingsChecksum(values, sortedPortableKeys)
 
-internal fun settingsBootSnapshotChecksum(values: Map<String, *>): String {
-    val canonical = values
-        .filterKeys { it in settingsPreferenceKeys }
-        .toSortedMap()
-        .entries
-        .joinToString("\n") { (key, value) ->
-            val (type, encoded) = when (value) {
-                is Boolean -> "boolean" to value.toString()
-                is Float -> "float" to value.toString()
-                is Int -> "int" to value.toString()
-                is Long -> "long" to value.toString()
-                is Set<*> -> "string_set" to value.filterIsInstance<String>().sorted().joinToString(",")
-                else -> "string" to value?.toString().orEmpty()
+internal fun settingsBootSnapshotChecksum(values: Map<String, *>): String =
+    settingsChecksum(values, sortedBootKeys)
+
+private fun settingsChecksum(values: Map<String, *>, keys: List<String>): String {
+    val canonical = buildString {
+        for (key in keys) {
+            if (key !in values) continue
+            if (isNotEmpty()) append('\n')
+            append(key).append(':')
+            val value = values[key]
+            val type = when (value) {
+                is Boolean -> "boolean"
+                is Float -> "float"
+                is Int -> "int"
+                is Long -> "long"
+                is Set<*> -> "string_set"
+                else -> "string"
             }
-            "$key:$type:${encoded.length}:$encoded"
+            val encoded = if (value is Set<*>) value.filterIsInstance<String>().sorted().joinToString(",")
+                else value?.toString().orEmpty()
+            append(type).append(':').append(encoded.length).append(':').append(encoded)
         }
-    return MessageDigest.getInstance("SHA-256")
-        .digest(canonical.toByteArray(Charsets.UTF_8))
-        .joinToString("") { byte -> "%02x".format(byte) }
+    }
+    return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8)).toHexString()
 }
 
 internal fun isPortableSettingKey(key: String): Boolean = key in portableSettingKeys
@@ -368,3 +355,6 @@ private val portableSettingKeys = setOf(
             "eq_harmonic_amount",
             "eq_custom_presets",
 )
+
+private val sortedPortableKeys = portableSettingKeys.sorted()
+private val sortedBootKeys = settingsPreferenceKeys.sorted()

@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.library
 import android.content.ContentResolver
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 
 internal object MediaStoreAudioQuery {
@@ -36,14 +37,14 @@ internal object MediaStoreAudioQuery {
 
     val collectionUri: Uri by lazy { MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL) }
 
-    /**
-     * Only published media is part of the discoverable catalog.  These columns are platform
-     * columns on every API supported by the app, and applying the predicate in the provider
-     * query also keeps pending/trashed rows out of delta reconciliation.
-     */
-    val selection: String =
-        "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
-            "${MediaStore.MediaColumns.IS_TRASHED} = 0"
+    val selection = publishedSelection(Build.VERSION.SDK_INT)
+
+    // Android 10 provides IS_PENDING but has no trash or generation columns.
+    internal fun publishedSelection(sdk: Int): String {
+        val published = "${MediaStore.MediaColumns.IS_PENDING} = 0"
+        return if (sdk >= Build.VERSION_CODES.R) "$published AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+            else published
+    }
 
     val orderBy: String? = null
 
@@ -132,7 +133,7 @@ internal object MediaStoreAudioQuery {
         generation: Long,
         relativeRoots: Set<String>? = null,
     ): QueryResult? {
-        if (generation < 0L) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || generation < 0L) return null
         val scopedSelection = scopedSelection(relativeRoots)
         return try {
             resolver.queryCancellable(
@@ -158,7 +159,7 @@ internal object MediaStoreAudioQuery {
         generationFloors: Map<String, Long>,
         relativeRoots: Set<String>? = null,
     ): QueryResult? {
-        if (!hasValidMediaStoreGenerationFloors(generationFloors)) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !hasValidMediaStoreGenerationFloors(generationFloors)) return null
         val clauses = generationFloors.keys.joinToString(" OR ") {
             "(${MediaStore.MediaColumns.VOLUME_NAME} = ? AND (" +
                 "${MediaStore.MediaColumns.GENERATION_ADDED} > ? OR " +
@@ -190,6 +191,7 @@ internal object MediaStoreAudioQuery {
         resolver: ContentResolver,
         relativeRoots: Set<String>? = null,
     ): Cursor? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val scopedSelection = scopedSelection(relativeRoots)
         return try {
             resolver.queryCancellable(

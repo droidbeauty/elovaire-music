@@ -7,6 +7,15 @@ import org.junit.Test
 
 class VolumeNormalizationPolicyTest {
     @Test
+    fun gainParsingPreservesFirstNumberAndRejectsOutOfRangeValues() {
+        assertEquals(-3.25f, VolumeNormalizationPolicy.parseGain(" -3.25 DB "))
+        assertEquals(0.5f, VolumeNormalizationPolicy.parseGain("gain: +.5 dB"))
+        assertEquals(12f, VolumeNormalizationPolicy.parseGain("12.0.4"))
+        assertEquals(null, VolumeNormalizationPolicy.parseGain("9".repeat(512)))
+        assertEquals(null, VolumeNormalizationPolicy.parseGain("+ dB"))
+    }
+
+    @Test
     fun invalidTrackValuesFallBackToValidAlbumMetadata() {
         val metadata = VolumeNormalizationMetadata(
             trackGainDb = Float.NaN, albumGainDb = 6f,

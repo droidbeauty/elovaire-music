@@ -10,6 +10,18 @@ class SmartPlaylistEngineTest {
     private val engine = SmartPlaylistEngine
 
     @Test
+    fun unfilteredShuffleMatchesEquivalentRuleWithRepeatedTracksAndAudiobooks() {
+        val music = List(48) { song(it % 12 + 1L, "Track $it", "Rock") }
+        val songs = music + music.first().copy(mediaKind = elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook)
+        val shuffle = SmartPlaylist(42, "Mix", createdAtMs = 1, updatedAtMs = 1, limit = 17,
+            sort = SmartPlaylistSort(SmartPlaylistSortField.Random, SortDirection.Descending))
+        val filtered = shuffle.copy(rules = listOf(SmartPlaylistRule.TitleContains("track")))
+        val result = engine.resolve(shuffle, songs, emptySet(), emptyMap())
+        assertEquals(music.size, result.totalMatchedBeforeLimit)
+        assertEquals(engine.resolve(filtered, songs, emptySet(), emptyMap()).songs, result.songs)
+    }
+
+    @Test
     fun repeatedMetadataKeepsTheSameMatchingRulesAcrossFields() {
         val first = song(1L, "B", "Jazz").copy(artist = "Band", album = "Live  Set")
         val second = first.copy(id = 2L, title = "A", artist = "Guest", albumArtist = "Band")

@@ -5,6 +5,15 @@ import org.junit.Test
 
 class MediaWriteTargetClassifierTest {
     @Test
+    fun deleteBatchRespectsPlatformBoundaries() {
+        assertEquals(false, supportsMediaStoreDelete(1, 29))
+        assertEquals(true, supportsMediaStoreDelete(2_001, 35))
+        assertEquals(true, supportsMediaStoreDelete(2_000, 36))
+        assertEquals(false, supportsMediaStoreDelete(2_001, 36))
+        assertEquals(false, supportsMediaStoreDelete(0, 37))
+    }
+
+    @Test
     fun classifyParts_recognizesMediaStoreItemUri() {
         assertEquals(
             MediaWriteTargetKind.MediaStoreItem,

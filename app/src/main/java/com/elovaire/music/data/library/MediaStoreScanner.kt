@@ -546,20 +546,26 @@ internal fun sortAlbumSongs(albumSongs: List<Song>): List<Song> {
         return albumSongs.map { it to it.fileName.lowercase(Locale.ROOT) }
             .sortedBy { it.second }.map { it.first }
     }
-    return albumSongs.sortedWith(taggedTrackOrder)
+    var fileNames: MutableMap<String, String>? = null
+    return albumSongs.sortedWith { a, b ->
+        var order = a.discNumber.coerceAtLeast(1).compareTo(b.discNumber.coerceAtLeast(1))
+        if (order == 0) order = (a.trackNumber <= 0).compareTo(b.trackNumber <= 0)
+        if (order == 0) order = a.trackNumber.coerceAtLeast(0).compareTo(b.trackNumber.coerceAtLeast(0))
+        if (order == 0 && a.fileName != b.fileName) {
+            val names = fileNames ?: hashMapOf<String, String>().also { fileNames = it }
+            order = names.getOrPut(a.fileName) { a.fileName.lowercase(Locale.ROOT) }
+                .compareTo(names.getOrPut(b.fileName) { b.fileName.lowercase(Locale.ROOT) })
+        }
+        order
+    }
 }
-
-private val taggedTrackOrder = compareBy<Song> { it.discNumber.coerceAtLeast(1) }
-    .thenBy { it.trackNumber <= 0 }
-    .thenBy { it.trackNumber.coerceAtLeast(0) }
-    .thenBy { it.fileName.lowercase(Locale.ROOT) }
 
 internal fun Song.qualityNeedsEnrichment(): Boolean {
     if (audioQuality.isNullOrBlank()) return true
     val normalizedFormat = audioFormat.uppercase()
     return when {
         isLossyFormat(normalizedFormat) -> !audioQuality.contains("/")
-        isLosslessFormat(normalizedFormat) -> !LOSSLESS_QUALITY_REGEX.matches(audioQuality)
+        isLosslessFormat(normalizedFormat) -> !audioQuality.hasLosslessQuality()
         else -> false
     }
 }
@@ -622,3 +628,13 @@ private val LOSSY_AUDIO_FORMATS = setOf(
 )
 private val LOSSLESS_AUDIO_FORMATS = setOf("FLAC", "WAV")
 private val LOSSLESS_QUALITY_REGEX = Regex("""\d{1,2}/\d{1,3}(?:\.\d{1,3})?kHz""")
+
+// A scan typically sees the same bit depth and sample rate on consecutive tracks.
+@Volatile private var lastValidLosslessQuality: String? = null
+
+private fun String.hasLosslessQuality(): Boolean {
+    if (this == lastValidLosslessQuality) return true
+    if (!LOSSLESS_QUALITY_REGEX.matches(this)) return false
+    lastValidLosslessQuality = this
+    return true
+}

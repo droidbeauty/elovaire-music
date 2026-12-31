@@ -22,6 +22,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.InterruptedIOException
+import java.io.OutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -104,30 +106,25 @@ internal class MediaFileMutationRunner(
         val destination = createTempFile(song, purpose)
         var complete = false
         try {
-            if (NetworkResourceUri.isNetworkUri(song.uri)) {
-                networkRead(song.uri).use { handle ->
-                    FileOutputStream(destination, false).use { output ->
-                        val copiesRemaining = if (purpose == "backup") TEMP_COPY_COUNT else 1L
-                        val maxBytes = StatFs(appContext.filesDir.path).availableBytes / copiesRemaining
-                        val buffer = ByteArray(COPY_BUFFER_SIZE)
-                        var copied = 0L
-                        while (true) {
-                            if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException("Network copy interrupted")
-                            val count = handle.input.readWithProgress(buffer)
-                            if (count < 0) break
-                            copied += count
-                            check(copied <= maxBytes) { "There is not enough temporary storage to edit this song safely." }
-                            output.write(buffer, 0, count)
-                        }
-                        output.flush()
-                        output.fd.sync()
-                        check(handle.length == null || copied == handle.length) { "The network song file was truncated." }
-                    }
+            val copiesRemaining = if (purpose == "backup") TEMP_COPY_COUNT else 1L
+            val maxBytes = StatFs(appContext.filesDir.path).availableBytes / copiesRemaining
+            fun stage(input: InputStream, expectedBytes: Long?) {
+                FileOutputStream(destination, false).use { output ->
+                    copyMutationSource(input, output, expectedBytes, maxBytes)
+                    output.fd.sync()
                 }
-            } else {
-                contentIo.copyToFile(song.uri, destination)
             }
-            check(destination.length() > 0L) { "The song file is empty." }
+            if (NetworkResourceUri.isNetworkUri(song.uri)) {
+                networkRead(song.uri).use { stage(it.input, it.length) }
+            } else {
+                // Use the length of the same opened asset, including provider subranges.
+                val asset = contentResolver.openAssetFileDescriptor(song.uri, "r")
+                    ?: error("Unable to open the source file.")
+                asset.use {
+                    val length = it.length.takeIf { size -> size >= 0L }
+                    it.createInputStream().use { input -> stage(input, length) }
+                }
+            }
             faultInjector.checkpoint(
                 if (purpose == "backup") {
                     MediaMutationTransactionPhase.BackupCopied
@@ -337,9 +334,26 @@ internal class MediaFileMutationRunner(
 
     private companion object {
         const val COMPARE_BUFFER_SIZE = 64 * 1024
-        const val COPY_BUFFER_SIZE = 64 * 1024
         const val RECOVERY_DIRECTORY = "media-mutation-backups"
     }
+}
+
+private const val COPY_BUFFER_SIZE = 64 * 1024
+
+internal fun copyMutationSource(input: InputStream, output: OutputStream, expectedBytes: Long?, maxBytes: Long) {
+    val buffer = ByteArray(COPY_BUFFER_SIZE)
+    var copied = 0L
+    while (true) {
+        if (Thread.currentThread().isInterrupted) throw InterruptedIOException("Song copy interrupted")
+        val count = input.readWithProgress(buffer)
+        if (count < 0) break
+        check(count <= maxBytes - copied) { "There is not enough temporary storage to edit this song safely." }
+        copied += count
+        check(expectedBytes == null || copied <= expectedBytes) { "The song file grew during the copy." }
+        output.write(buffer, 0, count)
+    }
+    check(copied > 0L) { "The song file is empty." }
+    check(expectedBytes == null || copied == expectedBytes) { "The song file was truncated." }
 }
 
 internal data class NetworkMutationContext(

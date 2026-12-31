@@ -273,27 +273,18 @@ internal data class NetworkProbeResult(
     val message: String? = null,
 )
 
-internal fun networkFingerprint(value: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-    val digits = "0123456789abcdef"
-    return buildString(digest.size * 2) {
-        digest.forEach { byte ->
-            val value = byte.toInt() and 0xff
-            append(digits[value ushr 4])
-            append(digits[value and 0x0f])
-        }
-    }
-}
+private val networkDigest = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+
+internal fun networkFingerprint(value: String): String =
+    checkNotNull(networkDigest.get()).digest(value.toByteArray(Charsets.UTF_8)).toHexString()
 
 internal object NetworkSourceIdentity {
-    private val songIdDigest = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
-
     fun stableKey(source: NetworkLibrarySource): String {
         return "network:${source.id.trim()}"
     }
 
     fun songId(sourceId: String, path: String, sourceEntryId: String? = null): Long {
-        val digest = checkNotNull(songIdDigest.get()).digest(
+        val digest = checkNotNull(networkDigest.get()).digest(
             (sourceEntryId?.takeIf(String::isNotBlank)?.let { "$sourceId|entry:$it" }
                 ?: "$sourceId|${NetworkPathPolicy.normalizeRelativePath(path)}").toByteArray(),
         )
@@ -368,21 +359,22 @@ internal object NetworkResourceUri {
 
     fun sourceId(uri: android.net.Uri): String? = uri.host?.takeIf(String::isNotBlank)
 
-    fun path(uri: android.net.Uri): String? {
-        if (!isNetworkUri(uri) || !uri.isHierarchical || uri.getQueryParameters("path").size != 1 ||
-            uri.getQueryParameters("item").isNotEmpty()
-        ) return null
-        return uri.getQueryParameter("path")?.let(NetworkPathPolicy::validateRelativePath)
-            ?.takeIf(String::isNotBlank)
+    private fun parameter(uri: android.net.Uri, name: String, other: String): String? {
+        if (!isNetworkUri(uri) || !uri.isHierarchical) return null
+        val query = uri.encodedQuery ?: return null
+        // App-created references have one field. Only multi-field queries can
+        // contain duplicates or conflicting file and server identities.
+        if ('&' in query && (uri.getQueryParameters(name).size != 1 || uri.getQueryParameters(other).isNotEmpty())) {
+            return null
+        }
+        return uri.getQueryParameter(name)
     }
 
-    fun itemId(uri: android.net.Uri): String? {
-        if (!isNetworkUri(uri) || !uri.isHierarchical || uri.getQueryParameters("item").size != 1 ||
-            uri.getQueryParameters("path").isNotEmpty()
-        ) return null
-        return uri.getQueryParameter("item")?.takeIf {
-            it.isNotBlank() && it.length <= 2048 && it.none(Char::isISOControl)
-        }
+    fun path(uri: android.net.Uri): String? = parameter(uri, "path", "item")
+        ?.let(NetworkPathPolicy::validateRelativePath)?.takeIf(String::isNotBlank)
+
+    fun itemId(uri: android.net.Uri): String? = parameter(uri, "item", "path")?.takeIf {
+        it.isNotBlank() && it.length <= 2048 && it.none(Char::isISOControl)
     }
 
     fun resource(uri: android.net.Uri): NetworkResourceReference? = itemId(uri)?.let(NetworkResourceReference::ServerItem)

@@ -7,6 +7,19 @@ import org.junit.Test
 
 class CanonicalMetadataTest {
     @Test
+    fun unicodeCleaningKeepsSupplementaryCharactersAndRejoinsAccents() {
+        val tags = MetadataSourceValues(
+            title = " 🎧Caf\u200Be\u0085\u0301\t東京 ",
+            album = "🚀\uD800",
+            genre = "\u0301\u200F",
+        )
+        val resolved = CanonicalMetadataResolver.resolve(tags)
+        assertEquals("🎧Café 東京", resolved.title)
+        assertNull(resolved.album)
+        assertNull(resolved.genre)
+    }
+
+    @Test
     fun embeddedValuesWinOverPlatformAndIndexedValues() {
         val result = CanonicalMetadataResolver.resolve(
             embedded = MetadataSourceValues(

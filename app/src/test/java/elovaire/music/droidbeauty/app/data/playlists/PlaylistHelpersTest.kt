@@ -8,6 +8,17 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun restoreCountsInvalidFieldsAndDistinguishesLegacyRepetitions() {
+        val fields = "-3,,invalid,+1,0,-3,"
+        val current = deserializePlaylists("v2:1\u001FQQ\u001F$fields\u001Ffalse")
+        val legacy = deserializePlaylists("1\u001FA\u001F$fields")
+        assertEquals(listOf(-3L, 1L, -3L), current.single().songIds)
+        assertEquals(listOf(-3L, 1L), legacy.single().songIds)
+        val excessive = ",".repeat(MAX_PLAYLIST_SONG_COUNT)
+        assertTrue(deserializePlaylists("1\u001FA\u001F$excessive").isEmpty())
+    }
+
+    @Test
     fun deletingTracksPreservesUnaffectedListsAndRemainingDuplicates() {
         val unaffected = Playlist(1L, "A", listOf(4L, 4L))
         val affected = Playlist(2L, "B", listOf(2L, 4L, 2L, 4L, 3L))

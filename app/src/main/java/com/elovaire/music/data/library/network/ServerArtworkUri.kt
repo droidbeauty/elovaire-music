@@ -18,6 +18,9 @@ internal object ServerArtworkUri {
     private const val SCHEME = "elovaire-server-art"
     private const val EMBEDDED_SCHEME = "elovaire-network-art"
 
+    private val serverFields = setOf("scope", "sourceGeneration", "credentialGeneration", "artwork", "inventoryGeneration")
+    private val embeddedFields = serverFields + "size"
+
     fun create(source: NetworkLibrarySource, sourceGeneration: Long, credentialGeneration: Long,
         artworkId: String, inventoryGeneration: Long, sourceScope: String = serverInventoryScope(source)): Uri =
         Uri.Builder().scheme(SCHEME).authority(source.id)
@@ -44,9 +47,13 @@ internal object ServerArtworkUri {
         val sourceId = uri.host?.takeIf { it.isNotBlank() && it.length <= 2048 } ?: return null
         if (uri.encodedAuthority != sourceId) return null
         val embedded = uri.scheme.equals(EMBEDDED_SCHEME, ignoreCase = true)
-        val names = setOf("scope", "sourceGeneration", "credentialGeneration", "artwork", "inventoryGeneration") +
-            if (embedded) setOf("size") else emptySet()
-        if (uri.queryParameterNames != names || names.any { uri.getQueryParameters(it).size != 1 }) return null
+        val names = if (embedded) embeddedFields else serverFields
+        // Every required field is read below. With exactly that many slots there is no
+        // room for duplicate or unknown keys. Keep platform handling for extra separators.
+        val query = uri.encodedQuery ?: return null
+        if (query.count { it == '&' } != names.size - 1 &&
+            (uri.queryParameterNames != names || names.any { uri.getQueryParameters(it).size != 1 })
+        ) return null
         val scope = uri.getQueryParameter("scope")?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
             ?: return null
         fun generation(name: String): Long? = uri.getQueryParameter(name)?.toLongOrNull()?.takeIf { it >= 0 }

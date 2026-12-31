@@ -316,6 +316,30 @@ class MediaFileMutationRecoveryTest {
     }
 
     @Test
+    fun directFileChangedDuringSiblingCopyIsNotOverwrittenOrRolledBack() = runBlocking {
+        val file = File.createTempFile("staging", ".mp3", context.cacheDir)
+        try {
+            file.writeText("original")
+            val song = fixtureSong().copy(uri = Uri.fromFile(file), fileName = file.name)
+            var copies = 0
+            val faults = MediaMutationFaultInjector { phase ->
+                if (phase == MediaMutationTransactionPhase.WorkingCopyCopied && ++copies == 2) {
+                    file.writeText("external")
+                }
+            }
+            val result = VerifiedMediaFileMutationTransaction(
+                MediaFileMutationRunner(context, faultInjector = faults), journal(), faults,
+            ).execute(song, operation(song), mutateWorkingCopy = { it.writeText("modified") }, verifyWorkingCopy = {})
+            assertTrue(result is VerifiedMediaFileMutationResult.Failure)
+            assertEquals(2, copies)
+            assertEquals("external", file.readText())
+            assertEquals(0, database.mediaMutationDao().recoverableLocalMutationCount())
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun concurrentExternalEditSurvivesWorkingCopyVerification() = runBlocking {
         val song = fixtureSong()
         val changed = read(song.uri).apply { this[lastIndex] = (last() + 1).toByte() }

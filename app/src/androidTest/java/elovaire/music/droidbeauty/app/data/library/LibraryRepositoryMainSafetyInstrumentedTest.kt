@@ -401,6 +401,45 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
     }
 
     @Test
+    fun partialDeleteKeepsTheSurvivingSongAndAlbum() = runBlocking {
+        withRepository(usePrivateFiles = true) { repository, songs ->
+            val result = withContext(Dispatchers.Main) {
+                repository.refreshAfterDelete(deleteRequest(songs))
+            }
+            assertEquals(setOf(songs.first().id), result.deletedSongIds)
+            assertEquals(setOf(songs.first().albumId), result.deletedAlbumIds)
+            assertEquals(songs.last().id, result.failed.single().songId)
+            val state = repository.contentState.value
+            assertEquals(listOf(songs.last()), state.songs)
+            assertEquals(songs.last().albumId, state.albums.single().id)
+            assertTrue(state.removingSongIds.isEmpty() && state.removingAlbumIds.isEmpty())
+        }
+    }
+
+    @Test
+    fun cancelledConfirmationCannotHideFilesOrLeaveDeletionMarkers() = runBlocking {
+        withRepository(usePrivateFiles = true) { repository, songs ->
+            withContext(Dispatchers.Main.immediate) {
+                val job = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    repository.refreshAfterDelete(deleteRequest(listOf(songs.last())))
+                }
+                job.cancelAndJoin()
+            }
+            val state = repository.contentState.value
+            assertEquals(songs, state.songs)
+            assertTrue(state.removingSongIds.isEmpty() && state.removingAlbumIds.isEmpty())
+        }
+    }
+
+    private fun deleteRequest(songs: List<Song>) = LibraryDeleteRequest(
+        songIds = songs.mapTo(mutableSetOf(), Song::id),
+        albumIds = songs.mapTo(mutableSetOf(), Song::albumId),
+        uris = songs.mapTo(mutableSetOf(), Song::uri),
+        filePaths = emptySet(),
+        uriBySongId = songs.associate { it.id to it.uri },
+    )
+
+    @Test
     fun deleteRefreshReadsLibraryOffMainThread() = runBlocking {
         withRepository { repository, songs ->
             val removed = songs.first()
@@ -424,6 +463,7 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         folder: LibraryFolderSelection? = null,
+        usePrivateFiles: Boolean = false,
         block: suspend (LibraryRepository, List<Song>) -> Unit,
     ) {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
@@ -447,7 +487,15 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
             ioDispatcher = ioDispatcher,
             defaultDispatcher = defaultDispatcher,
         )
-        val songs = listOf(song(9_000_000_001L), song(9_000_000_002L))
+        val songs = if (usePrivateFiles) {
+            val present = File(directory, "present.mp3").apply { writeText("fixture") }
+            listOf(
+                song(1).copy(uri = Uri.fromFile(File(directory, "absent.mp3"))),
+                song(2).copy(uri = Uri.fromFile(present)),
+            )
+        } else {
+            listOf(song(9_000_000_001L), song(9_000_000_002L))
+        }
         val snapshot = LibrarySnapshotAssembler.assembleDeduplicatedSongs(songs)
         val checkedSongs = object : AbstractList<Song>() {
             override val size: Int get() = songs.size

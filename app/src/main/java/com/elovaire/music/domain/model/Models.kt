@@ -210,7 +210,7 @@ internal fun stableEqPresetId(name: String): String {
     val normalized = normalizeEqPresetName(name).lowercase(java.util.Locale.ROOT)
     val digest = java.security.MessageDigest.getInstance("SHA-256")
         .digest(normalized.toByteArray(Charsets.UTF_8))
-    return "eq-" + digest.take(12).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    return "eq-" + digest.toHexString(0, 12)
 }
 
 enum class SpaciousnessMode {

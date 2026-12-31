@@ -346,18 +346,28 @@ internal object MediaIdentityResolver {
     }
 }
 
-internal class PreparedTrackMatcher(songs: List<Song>, private val checkCancellation: () -> Unit = {}) {
+internal class PreparedTrackMatcher(
+    songs: List<Song>,
+    private val checkCancellation: () -> Unit = {},
+    metadataOnlyFor: List<Song>? = null,
+) {
+    private val indexSources = metadataOnlyFor == null
     private val candidatesByTitle = HashMap<String, MutableList<Lazy<PreparedTrackCandidate>>>()
-    private val uniqueBySourceKey = HashMap<String, Song>(songs.size)
+    private val uniqueBySourceKey = HashMap<String, Song>(if (indexSources) songs.size else 0)
     private val ambiguousSourceKeys = HashSet<String>()
 
     init {
+        val wanted = metadataOnlyFor?.takeIf { it.size < songs.size / 2 }?.mapIndexedTo(hashSetOf()) { index, song ->
+            if (index and 127 == 0) checkCancellation()
+            song.title.matchIdentityText()
+        }
         songs.forEachIndexed { index, song ->
             if (index and 127 == 0) checkCancellation()
             val title = song.title.matchIdentityText()
-            if (title.isNotBlank()) {
+            if ((wanted == null || title in wanted) && title.isNotBlank()) {
                 candidatesByTitle.getOrPut(title) { ArrayList(1) }.add(lazy { PreparedTrackCandidate(song) })
             }
+            if (!indexSources) return@forEachIndexed
             val sourceKey = MediaIdentityResolver.stableKey(song)
             if (sourceKey in ambiguousSourceKeys) return@forEachIndexed
             val previous = uniqueBySourceKey.putIfAbsent(sourceKey, song)
@@ -373,6 +383,7 @@ internal class PreparedTrackMatcher(songs: List<Song>, private val checkCancella
             return TrackMatchResolution(TrackMatchConfidence.NoMatch)
         }
         identity.sourceStableKey?.let { sourceKey ->
+            check(indexSources) { "Source lookup requires a source index" }
             uniqueBySourceKey[sourceKey]?.let { song ->
                 return TrackMatchResolution(TrackMatchConfidence.Exact, song)
             }
@@ -629,17 +640,27 @@ internal fun Uri.canonicalOpaqueIdentity(): String {
     if (raw.startsWith("content://media/")) return raw
     val schemeEnd = raw.indexOf(':')
     if (schemeEnd <= 0) return raw
+    val hierarchical = raw.startsWith("//", schemeEnd + 1)
+    val authorityStart = schemeEnd + 3
+    var canonical = raw.startsWith("elovaire-network:") ||
+        (0 until schemeEnd).all { raw[it].code < 128 && raw[it] !in 'A'..'Z' }
+    var end = schemeEnd
+    if (hierarchical) {
+        end = authorityStart
+        while (end < raw.length) {
+            val c = raw[end]
+            if (c == '/' || c == '?' || c == '#') break
+            if (c.code >= 128 || c in 'A'..'Z') canonical = false
+            end++
+        }
+    }
+    if (canonical) return raw
     val scheme = raw.substring(0, schemeEnd).lowercase(Locale.ROOT)
-    val remainder = raw.substring(schemeEnd + 1)
-    if (!remainder.startsWith("//")) return "$scheme:$remainder"
-    val authorityStart = 2
-    val authorityEnd = remainder.indexOfAny(charArrayOf('/', '?', '#'), authorityStart)
-        .takeIf { it >= 0 }
-        ?: remainder.length
-    return buildString {
+    if (!hierarchical) return scheme + raw.substring(schemeEnd)
+    return buildString(raw.length) {
         append(scheme)
         append("://")
-        append(remainder.substring(authorityStart, authorityEnd).lowercase(Locale.ROOT))
-        append(remainder.substring(authorityEnd))
+        append(raw.substring(authorityStart, end).lowercase(Locale.ROOT))
+        append(raw, end, raw.length)
     }
 }

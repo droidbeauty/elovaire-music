@@ -58,11 +58,11 @@ internal interface OfflineCollectionQueries {
         "ORDER BY itemKey LIMIT 128")
     suspend fun pendingDownloads(afterItemKey: String): List<OfflineDownloadEntity>
 
-    @Query("SELECT * FROM offline_downloads d WHERE d.itemKey > :afterItemKey " +
+    // Walk the ordered pin index first so unrelated collections need no transfer lookup.
+    @Query("SELECT d.* FROM offline_pins p CROSS JOIN offline_downloads d ON d.itemKey = p.itemKey " +
+        "WHERE p.itemKey > :afterItemKey AND p.ownerKind = :ownerKind AND p.ownerId = :ownerId " +
         "AND ((:retryable = 1 AND d.state = 'RetryableFailure') OR " +
-        "(:retryable = 0 AND d.state IN ('Queued', 'Downloading'))) " +
-        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = d.itemKey " +
-        "AND p.ownerKind = :ownerKind AND p.ownerId = :ownerId) ORDER BY d.itemKey LIMIT 128")
+        "(:retryable = 0 AND d.state IN ('Queued', 'Downloading'))) ORDER BY p.itemKey LIMIT 128")
     suspend fun pendingCollectionDownloads(
         ownerKind: String, ownerId: String, afterItemKey: String, retryable: Boolean,
     ): List<OfflineDownloadEntity>
@@ -100,9 +100,9 @@ internal interface OfflineCollectionQueries {
     }
 
     @Query("UPDATE offline_downloads SET requestId = :requestId, state = 'Queued', failureKind = NULL " +
-        "WHERE state IN ('Paused', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed') " +
-        "AND EXISTS (SELECT 1 FROM offline_pins p WHERE p.itemKey = offline_downloads.itemKey " +
-        "AND p.ownerKind = :ownerKind AND p.ownerId = :ownerId)")
+        "WHERE rowid IN (SELECT d.rowid FROM offline_pins p CROSS JOIN offline_downloads d ON d.itemKey = p.itemKey " +
+        "WHERE p.ownerKind = :ownerKind AND p.ownerId = :ownerId AND d.state IN " +
+        "('Paused', 'RetryableFailure', 'WaitingForAuthentication', 'WaitingForPermission', 'WaitingForStorage', 'Failed'))")
     suspend fun queueCollectionRetries(ownerKind: String, ownerId: String, requestId: String): Int
 
 }
@@ -243,35 +243,55 @@ internal interface OfflineTransferQueries {
 internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQueries, OfflineTransferQueries {
     @Transaction
     suspend fun enqueue(media: OfflineMediaEntity, pin: OfflinePinEntity, requestId: String) {
-        require(media.itemKey.isNotBlank() && media.sourceId.isNotBlank() && media.sourceScope.isNotBlank())
-        require(requestId.isNotBlank())
-        require(if (media.serverItemId == null) media.relativePath.isNotBlank()
-            else media.relativePath.isEmpty() && media.serverItemId.isNotBlank())
+        media.validateRequest(requestId)
         require(pin.itemKey == media.itemKey && pin.ownerKind.isNotBlank() && pin.ownerId.isNotBlank())
-        require(media.fileName == null && media.sizeBytes == null && media.sha256 == null && media.revisionKey == null)
-        insertMedia(media)
-        val existing = checkNotNull(media(media.itemKey))
-        check(existing.sourceId == media.sourceId && existing.sourceScope == media.sourceScope &&
-            existing.relativePath == media.relativePath && existing.serverItemId == media.serverItemId && existing.songId == media.songId) {
-            "Offline item identity does not match the existing record"
-        }
+        if (insertMedia(media) == -1L) media.checkIdentity(checkNotNull(media(media.itemKey)))
         insertPin(pin)
-        insertDownload(OfflineDownloadEntity(media.itemKey, requestId, OfflineDownloadState.Queued.name))
-        if (download(media.itemKey)?.state == OfflineDownloadState.Removing.name) {
+        if (insertDownload(OfflineDownloadEntity(media.itemKey, requestId, OfflineDownloadState.Queued.name)) == -1L &&
+            download(media.itemKey)?.state == OfflineDownloadState.Removing.name) {
             check(requeueIfRemoving(media.itemKey, requestId) == 1) { "Offline request identity must be renewed" }
         }
     }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCollectionMedia(rows: List<OfflineMediaEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCollectionPins(rows: List<OfflinePinEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCollectionDownloads(rows: List<OfflineDownloadEntity>)
+
+    @Query("SELECT * FROM offline_media WHERE itemKey IN (:keys)")
+    suspend fun collectionMedia(keys: List<String>): List<OfflineMediaEntity>
+
+    @Query("SELECT itemKey FROM offline_downloads WHERE itemKey IN (:keys) AND state = 'Removing'")
+    suspend fun removingKeys(keys: List<String>): List<String>
 
     /** Persist the entire requested membership before any transfer is scheduled. */
     @Transaction
     suspend fun enqueueCollection(items: List<OfflineCollectionQueueItem>, ownerKind: String, ownerId: String) {
         require(items.isNotEmpty() && ownerKind in setOf("album", "playlist") && ownerId.isNotBlank())
-        // Only identical media can share a request. Conflicting identities must still fail enqueue.
-        val seen = hashSetOf<OfflineMediaEntity>()
-        items.forEach { item ->
-            require(item.requestId.isNotBlank())
-            if (seen.add(item.media)) {
-                enqueue(item.media, OfflinePinEntity(item.media.itemKey, ownerKind, ownerId), item.requestId)
+        val unique = linkedMapOf<String, OfflineCollectionQueueItem>()
+        for (item in items) {
+            item.media.validateRequest(item.requestId)
+            val first = unique.putIfAbsent(item.media.itemKey, item)
+            if (first != null) item.media.checkIdentity(first.media)
+        }
+        // Reuse prepared inserts and bound the readback to one SQLite parameter batch.
+        for (keys in unique.keys.chunked(500)) {
+            insertCollectionMedia(keys.map { unique.getValue(it).media })
+            val stored = collectionMedia(keys)
+            check(stored.size == keys.size)
+            for (row in stored) unique.getValue(row.itemKey).media.checkIdentity(row)
+            insertCollectionPins(keys.map { OfflinePinEntity(it, ownerKind, ownerId) })
+            insertCollectionDownloads(keys.map {
+                OfflineDownloadEntity(it, unique.getValue(it).requestId, OfflineDownloadState.Queued.name)
+            })
+            for (key in removingKeys(keys)) {
+                check(requeueIfRemoving(key, unique.getValue(key).requestId) == 1) {
+                    "Offline request identity must be renewed"
+                }
             }
         }
     }
@@ -322,5 +342,18 @@ internal interface OfflineDownloadDao : OfflineCollectionQueries, OfflineMediaQu
         if (deletePin(itemKey, ownerKind, ownerId) == 0) return OfflinePinRemovalResult(false, null)
         val lastPinRemoved = markRemovingIfUnpinned(itemKey) == 1
         return OfflinePinRemovalResult(true, if (lastPinRemoved) checkNotNull(download(itemKey)).requestId else null)
+    }
+}
+
+private fun OfflineMediaEntity.validateRequest(requestId: String) {
+    require(itemKey.isNotBlank() && sourceId.isNotBlank() && sourceScope.isNotBlank() && requestId.isNotBlank())
+    require(if (serverItemId == null) relativePath.isNotBlank() else relativePath.isEmpty() && serverItemId.isNotBlank())
+    require(fileName == null && sizeBytes == null && sha256 == null && revisionKey == null)
+}
+
+private fun OfflineMediaEntity.checkIdentity(existing: OfflineMediaEntity) {
+    check(existing.sourceId == sourceId && existing.sourceScope == sourceScope &&
+        existing.relativePath == relativePath && existing.serverItemId == serverItemId && existing.songId == songId) {
+        "Offline item identity does not match the existing record"
     }
 }

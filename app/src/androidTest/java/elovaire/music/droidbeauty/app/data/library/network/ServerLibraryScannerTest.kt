@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 
 import android.content.Context
 import androidx.room.Room
+import elovaire.music.droidbeauty.app.data.library.db.ServerLibraryTrackEntity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
@@ -38,6 +39,34 @@ import okhttp3.MediaType.Companion.toMediaType
 
 @RunWith(AndroidJUnit4::class)
 class ServerLibraryScannerTest {
+    @Test
+    fun networkReferencesRejectDuplicateAndConflictingFields() {
+        val item = NetworkResourceUri.createItem("server", "a&b + c")
+        val file = NetworkResourceUri.create("server", "Music/A+B & C.flac")
+        assertEquals("a&b + c", NetworkResourceUri.itemId(item))
+        assertEquals("Music/A+B & C.flac", NetworkResourceUri.path(file))
+        for (uri in listOf(item, file)) {
+            for (name in listOf("item", "path")) {
+                assertEquals(null, NetworkResourceUri.resource(uri.buildUpon().appendQueryParameter(name, "x").build()))
+            }
+        }
+    }
+
+    @Test
+    fun sharedCoversStayScopedAndFallbackAlbumIdsRemainStable() {
+        val source = NetworkLibrarySource("server", "NAS", NetworkLibraryProtocol.Jellyfin,
+            "https://nas.example", "", "user", "key")
+        val track = ServerLibraryTrackEntity("server", "1", "a".repeat(64), null,
+            "Track", "Artist", "Album", 1000, 1, "cover")
+        val songs = listOf(track, track.copy(itemId = "2"), track.copy(itemId = "3", sourceScope = "b".repeat(64)))
+            .toServerSongs(source, 1, 2, 3)
+        val album = networkFingerprint("6:Artist5:Album")
+        val expected = NetworkSourceIdentity.songId(serverSongIdentityScope(source), "", "server-album:$album")
+        assertTrue(songs.all { it.albumId == expected })
+        assertEquals(songs[0].artUri, songs[1].artUri)
+        assertFalse(songs[0].artUri == songs[2].artUri)
+    }
+
     @Test
     fun staleIndexerCannotOverwriteOrClearANewerCheckpoint(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

@@ -7,6 +7,9 @@ import elovaire.music.droidbeauty.app.core.UuidOperationIdGenerator
 import elovaire.music.droidbeauty.app.data.playback.PlaybackQueueMutationPort
 import elovaire.music.droidbeauty.app.data.settings.PlaylistStore
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.platform.MediaWriteTarget
+import elovaire.music.droidbeauty.app.platform.MediaWriteTargetClassifier
+import elovaire.music.droidbeauty.app.platform.supportsMediaStoreDelete
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,9 +55,17 @@ internal class DeviceDeleteCoordinator(
     private val pendingDeleteStore: DeviceDeletePendingStore = PreferenceBackedDeviceDeleteStore(context.applicationContext)
 
     override suspend fun prepareSongDeletePlan(songs: List<Song>): DeviceDeletePlan? {
-        val uniqueSongs = songs.distinctBy(Song::id)
-        if (uniqueSongs.isEmpty()) return null
+        if (songs.isEmpty()) return null
         return withContext(ioDispatcher) {
+            val uniqueSongs = songs.distinctBy(Song::uri)
+            // The confirmation and cleanup paths must describe the same targets.
+            if (!supportsMediaStoreDelete(uniqueSongs.size) || uniqueSongs.size > MAX_PENDING_TARGETS ||
+                uniqueSongs.any { MediaWriteTargetClassifier.classify(it.uri) !is MediaWriteTarget.MediaStoreItem } ||
+                uniqueSongs.mapTo(hashSetOf(), Song::id).size != uniqueSongs.size
+            ) {
+                libraryDelete.reportDeleteFailure()
+                return@withContext null
+            }
             val filePaths = querySongFilePaths(uniqueSongs)
             val plan = DeviceDeletePlan(
                 operationId = operationIdGenerator.nextId(),
@@ -72,7 +83,6 @@ internal class DeviceDeleteCoordinator(
     }
 
     override suspend fun completeDelete(plan: DeviceDeletePlan) {
-        invalidateArtwork(plan.targets.flatMap { listOf(it.artUri, it.uri) })
         val deleteResult = libraryDelete.refreshAfterDelete(
             LibraryDeleteRequest(
                 songIds = plan.targets.mapTo(linkedSetOf(), DeviceDeleteTarget::songId),
@@ -82,16 +92,19 @@ internal class DeviceDeleteCoordinator(
                 uriBySongId = plan.targets.associate { it.songId to it.uri },
             ),
         )
-        cleanupEmptyDirectories(plan.parentDirectories)
-        queueMutations.removeSongsFromQueue(deleteResult.deletedSongIds)
         if (deleteResult.deletedSongIds.isNotEmpty()) {
+            invalidateArtwork(plan.targets.filter { it.songId in deleteResult.deletedSongIds }.flatMap { listOf(it.artUri, it.uri) })
+            if (deleteResult.failed.isEmpty()) cleanupEmptyDirectories(plan.parentDirectories)
+            queueMutations.removeSongsFromQueue(deleteResult.deletedSongIds)
             if (userDataStore.removeSongReferences(deleteResult.deletedSongIds).await() !is
                 elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult.Success
             ) {
                 return
             }
         }
-        if (deleteResult.failed.isEmpty()) clearPendingDelete(plan.operationId)
+        // The system has delivered its final result, even for a partial deletion.
+        // Keeping this plan would block every subsequent delete request.
+        clearPendingDelete(plan.operationId)
     }
 
     override suspend fun restorePendingDeletePlan(): DeviceDeletePlan? = withContext(ioDispatcher) {

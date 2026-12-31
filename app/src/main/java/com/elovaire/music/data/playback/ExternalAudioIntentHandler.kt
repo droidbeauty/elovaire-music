@@ -531,32 +531,29 @@ internal object ExternalAudioPrivateCopy {
         maxCacheBytes: Long = MAX_CACHE_BYTES,
     ) {
         val now = clock.wallTimeMs()
-        val files = directory.listFiles().orEmpty()
-        files
-            .filter { it != keep }
-            .filterNot(ExternalAudioStageUsage::isActive)
-            .filter { file ->
-                val age = now - file.lastModified()
-                (file.name.endsWith(".tmp") && age > MAX_TEMP_FILE_AGE_MS) ||
-                    (!file.name.endsWith(".tmp") && age > MAX_CACHE_AGE_MS)
-            }
-            .forEach(File::delete)
-
-        val cacheFiles = directory.listFiles().orEmpty()
-            .filter { it.isFile && !it.name.endsWith(".tmp") }
-        var totalBytes = cacheFiles
-            .sumOf(File::length)
+        val candidates = ArrayList<CacheEntry>()
+        var totalBytes = 0L
+        for (file in directory.listFiles() ?: return) {
+            val temporary = file.name.endsWith(".tmp")
+            val isProtected = file == keep || ExternalAudioStageUsage.isActive(file)
+            val modified = file.lastModified()
+            val maxAge = if (temporary) MAX_TEMP_FILE_AGE_MS else MAX_CACHE_AGE_MS
+            if (!isProtected && now - modified > maxAge && file.delete()) continue
+            if (temporary || !file.isFile) continue
+            val size = file.length()
+            totalBytes += size
+            if (!isProtected) candidates.add(CacheEntry(file, modified, size))
+        }
         if (totalBytes <= maxCacheBytes) return
-        cacheFiles
-            .filter { it.isFile && it != keep && !it.name.endsWith(".tmp") }
-            .filterNot(ExternalAudioStageUsage::isActive)
-            .sortedBy(File::lastModified)
-            .forEach { file ->
-                if (totalBytes <= maxCacheBytes) return@forEach
-                val fileSize = file.length()
-                if (file.delete()) totalBytes -= fileSize
-            }
+        candidates.sortWith { left, right -> left.modified.compareTo(right.modified) }
+        for ((file, modified, size) in candidates) {
+            if (totalBytes <= maxCacheBytes) break
+            if (ExternalAudioStageUsage.isActive(file) || file.lastModified() != modified) continue
+            if (file.delete()) totalBytes -= size
+        }
     }
+
+    private data class CacheEntry(val file: File, val modified: Long, val size: Long)
 
     private const val MAX_CACHE_AGE_MS = 7L * 24L * 60L * 60L * 1_000L
     private const val MAX_TEMP_FILE_AGE_MS = 60L * 60L * 1_000L
@@ -577,15 +574,23 @@ internal object ExternalAudioStageUsage {
         stageDirectory.compareAndSet(null, directory.absolutePath)
     }
 
+    // Playback publishes immutable queue snapshots. Avoid keeping a discarded
+    // queue alive solely to recognize transport-only state changes.
+    private var lastQueue: java.lang.ref.WeakReference<List<Song>>? = null
+
+    @Synchronized
     fun setActivePlaybackSongs(songs: List<Song>) {
         val directory = stageDirectory.get() ?: return
+        if (lastQueue?.get() === songs) return
         val prefix = if (directory.endsWith(File.separator)) directory else "$directory${File.separator}"
-        activePaths.set(
-            songs.asSequence()
-                .mapNotNull { it.uri.path }
-                .filter { it.startsWith(prefix) }
-                .toSet(),
-        )
+        val paths = buildSet {
+            for (song in songs) {
+                val path = song.uri.path ?: continue
+                if (path.startsWith(prefix)) add(path)
+            }
+        }
+        activePaths.set(paths)
+        lastQueue = java.lang.ref.WeakReference(songs)
     }
 
     fun isActive(file: File): Boolean = file.absolutePath in activePaths.get()

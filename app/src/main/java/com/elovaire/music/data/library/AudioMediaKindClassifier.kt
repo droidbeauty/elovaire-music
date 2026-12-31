@@ -27,28 +27,22 @@ internal object AudioMediaKindClassifier {
 
     private fun isAudiobooksPath(path: String?): Boolean {
         path ?: return false
-        val asciiOnly = path.all { it.code < 128 }
-        val normalized = if (asciiOnly) path else path.replace('\\', '/').lowercase(Locale.ROOT)
-        var segmentStart = 0
-        while (segmentStart < normalized.length) {
-            var segmentEnd = segmentStart
-            while (segmentEnd < normalized.length && normalized[segmentEnd] != '/' && normalized[segmentEnd] != '\\') {
-                segmentEnd++
-            }
-            if (
-                segmentEnd - segmentStart == AUDIOBOOKS_SEGMENT_LENGTH &&
-                normalized.regionMatches(segmentStart, AUDIOBOOKS_SEGMENT, 0, AUDIOBOOKS_SEGMENT_LENGTH, ignoreCase = asciiOnly)
+        var start = 0
+        for (end in 0..path.length) {
+            if (end < path.length && path[end] != '/' && path[end] != '\\') continue
+            if (end - start == AUDIOBOOKS_SEGMENT.length &&
+                path.regionMatches(start, AUDIOBOOKS_SEGMENT, 0, AUDIOBOOKS_SEGMENT.length, ignoreCase = true)
             ) {
-                return true
+                // Unicode case folding can match characters that ROOT lowercasing does not.
+                if ((start until end).all { path[it].code < 128 } ||
+                    path.substring(start, end).lowercase(Locale.ROOT) == AUDIOBOOKS_SEGMENT) return true
             }
-            if (segmentEnd == normalized.length) return false
-            segmentStart = segmentEnd + 1
+            start = end + 1
         }
         return false
     }
 
     private const val AUDIOBOOKS_SEGMENT = "audiobooks"
-    private const val AUDIOBOOKS_SEGMENT_LENGTH = 10
 
     private fun String?.normalizeExtension(): String? = this
         ?.trim()

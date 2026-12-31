@@ -241,9 +241,9 @@ internal class OpenSubsonicClient(
             if ("apiKeyAuthentication" !in capabilities) throw IOException("OpenSubsonic API key authentication is unavailable")
             listOf("apiKey" to apiKey)
         } else {
-            val salt = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val salt = ByteArray(16).also(random::nextBytes).toHexString()
             val token = MessageDigest.getInstance("MD5").digest((password + salt).toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                .toHexString()
             listOf("u" to username, "t" to token, "s" to salt)
         }
         val fields = authentication + listOf("v" to "1.16.1", "c" to "Elovaire", "f" to "json") + parameters

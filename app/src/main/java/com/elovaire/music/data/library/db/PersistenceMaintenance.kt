@@ -10,6 +10,13 @@ import androidx.room.Query
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
 
+// Both ordering tables have a unique position index, so these bounds prove
+// there are no gaps without counting the predecessors of every row.
+internal const val DENSE_FAVORITES =
+    "SELECT COUNT(*) = 0 OR (MIN(position) = 0 AND MAX(position) = COUNT(*) - 1) FROM favorite_songs"
+
+internal data class PlaylistPosition(val playlistId: Long, val position: Long, val orphan: Boolean)
+
 @Dao
 internal interface PersistenceMaintenanceDao {
     @Query("SELECT COUNT(*) FROM pragma_foreign_key_check")
@@ -24,23 +31,41 @@ internal interface PersistenceMaintenanceDao {
     @Query("SELECT COUNT(*) FROM media_mutations WHERE status = 'NeedsRepair'")
     suspend fun repairRequiredMutationCount(): Int
 
+    // Positions are unique per playlist. A range of 0..count-1 is therefore
+    // gapless. Read individual positions only for suspect or orphaned groups.
     @Query(
-        "SELECT COUNT(*) FROM user_playlist_entries AS entry " +
-            "LEFT JOIN user_playlists AS playlist ON playlist.playlistId = entry.playlistId " +
-            "WHERE playlist.playlistId IS NULL OR entry.position < 0 OR entry.position >= " +
-            "(SELECT COUNT(*) FROM user_playlist_entries AS sibling WHERE sibling.playlistId = entry.playlistId) OR " +
-            "entry.position != (SELECT COUNT(*) FROM user_playlist_entries AS prior " +
-            "WHERE prior.playlistId = entry.playlistId AND prior.position < entry.position)",
+        "SELECT e.playlistId, e.position, p.playlistId IS NULL AS orphan " +
+            "FROM user_playlist_entries e LEFT JOIN user_playlists p ON p.playlistId = e.playlistId " +
+            "WHERE e.playlistId IN (" +
+            "SELECT playlistId FROM user_playlist_entries GROUP BY playlistId " +
+            "HAVING MIN(position) != 0 OR MAX(position) != COUNT(*) - 1 " +
+            "OR playlistId NOT IN (SELECT playlistId FROM user_playlists)) " +
+            "ORDER BY e.playlistId, e.position",
     )
-    suspend fun invalidPlaylistEntryCount(): Int
+    suspend fun suspectPlaylistPositions(): List<PlaylistPosition>
 
-    @Query(
-        "SELECT COUNT(*) FROM favorite_songs AS favorite " +
-            "WHERE favorite.position < 0 OR favorite.position >= (SELECT COUNT(*) FROM favorite_songs) OR " +
-            "favorite.position != (SELECT COUNT(*) FROM favorite_songs AS prior " +
-            "WHERE prior.position < favorite.position)",
-    )
-    suspend fun invalidFavoritePositionCount(): Int
+    suspend fun invalidPlaylistEntryCount(): Int {
+        var playlistId: Long? = null
+        var expected = 0L
+        var invalid = 0
+        for (row in suspectPlaylistPositions()) {
+            if (row.playlistId != playlistId) {
+                playlistId = row.playlistId
+                expected = 0L
+            }
+            if (row.orphan || row.position != expected) invalid++
+            expected++
+        }
+        return invalid
+    }
+
+    @Query("SELECT position FROM favorite_songs WHERE NOT (" + DENSE_FAVORITES + ") ORDER BY position")
+    suspend fun suspectFavoritePositions(): LongArray
+
+    suspend fun invalidFavoritePositionCount(): Int {
+        val positions = suspectFavoritePositions()
+        return positions.indices.count { positions[it] != it.toLong() }
+    }
 
     @Query("SELECT COUNT(*) FROM song_play_counts WHERE playCount < 0")
     suspend fun invalidSongPlayCountCount(): Int
@@ -49,11 +74,11 @@ internal interface PersistenceMaintenanceDao {
     suspend fun invalidAlbumPlayCountCount(): Int
 
     @Query(
-        "SELECT COUNT(*) FROM recent_playback AS recent " +
-            "WHERE recent.position < 0 OR recent.position >= " +
-            "(SELECT COUNT(*) FROM recent_playback AS sibling WHERE sibling.kind = recent.kind) OR " +
-            "recent.position != (SELECT COUNT(*) FROM recent_playback AS prior " +
-            "WHERE prior.kind = recent.kind AND prior.position < recent.position)",
+        "SELECT CASE WHEN EXISTS (SELECT kind FROM recent_playback GROUP BY kind " +
+            "HAVING MIN(position) != 0 OR MAX(position) != COUNT(*) - 1) THEN " +
+            "(SELECT COUNT(*) FROM recent_playback AS recent WHERE recent.position != " +
+            "(SELECT COUNT(*) FROM recent_playback AS prior WHERE prior.kind = recent.kind " +
+            "AND prior.position < recent.position)) ELSE 0 END",
     )
     suspend fun invalidRecentPositionCount(): Int
 
@@ -109,15 +134,19 @@ internal class PersistenceMaintenance(
             invalidSongPlayCounts = dao.invalidSongPlayCountCount() > 0,
             invalidAlbumPlayCounts = dao.invalidAlbumPlayCountCount() > 0,
         )
-        if (userDataDao != null && !repairPlan.isEmpty) {
-            userDataDao.repairDeterministicUserData(repairPlan)
+        val userDataConsistent = when {
+            repairPlan.isEmpty -> invalidSmartPlaylists == 0
+            userDataDao == null -> false
+            else -> {
+                userDataDao.repairDeterministicUserData(repairPlan)
+                dao.invalidPlaylistEntryCount() == 0 &&
+                    dao.invalidFavoritePositionCount() == 0 &&
+                    dao.invalidSongPlayCountCount() == 0 &&
+                    dao.invalidAlbumPlayCountCount() == 0 &&
+                    dao.invalidRecentPositionCount() == 0 &&
+                    dao.invalidSmartPlaylistCount() == 0
+            }
         }
-        val userDataConsistent = dao.invalidPlaylistEntryCount() == 0 &&
-            dao.invalidFavoritePositionCount() == 0 &&
-            dao.invalidSongPlayCountCount() == 0 &&
-            dao.invalidAlbumPlayCountCount() == 0 &&
-            dao.invalidRecentPositionCount() == 0 &&
-            dao.invalidSmartPlaylistCount() == 0
         dao.deleteTerminalMutationsBefore(terminalMutationCutoff(clock.wallTimeMs()))
         return DatabaseHealth(
             foreignKeysValid = foreignKeyViolationCount == 0,

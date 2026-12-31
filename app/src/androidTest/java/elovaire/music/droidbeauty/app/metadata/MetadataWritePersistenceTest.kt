@@ -308,6 +308,19 @@ class MetadataWritePersistenceTest {
     }
 
     @Test
+    fun unreadableArtworkFailsBeforeAnySongIsStaged() {
+        val song = insertFixtureSong("write-fixture.mp3", id = 299L)
+        val checkpoints = mutableListOf<MediaMutationTransactionPhase>()
+        val editor = AlbumTagEditorService(context, faultInjector = MediaMutationFaultInjector { checkpoints.add(it) })
+        val result = runBlocking {
+            editor.applyEdits(editRequest(song).copy(coverArtBytes = TEST_PNG.copyOf(33)))
+        }
+        assertEquals(TagEditFailureCause.CannotReadArtwork, result.failures.single().cause)
+        assertTrue(checkpoints.isEmpty())
+        assertTrue(result.editedSongIds.isEmpty())
+    }
+
+    @Test
     fun verifiedWritableFormatsPersistArtwork() {
         listOf("write-fixture.mp3", "write-fixture.flac", "write-fixture.m4a")
             .forEachIndexed { index, fixture ->
@@ -353,6 +366,31 @@ class MetadataWritePersistenceTest {
                     AudioFormatPolicy.playbackSupport(detected),
                 )
             }
+    }
+
+    @Test
+    fun embeddedGainTagsPreserveR128PrecedenceAndAlternateFieldNames() {
+        val file = File.createTempFile("gain-", ".flac", context.cacheDir)
+        try {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("media-metadata/write-fixture.flac").use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+            AudioTagIO.edit(file) { tag ->
+                val flac = tag as org.jaudiotagger.tag.flac.FlacTag
+                flac.setField("REPLAYGAIN_TRACK_GAIN", "-3 dB")
+                flac.setField("R128_TRACK_GAIN", "-1280")
+                flac.setField("REPLAYGAIN ALBUM GAIN", "-2 dB")
+                flac.setField("REPLAYGAIN-TRACK-PEAK", "0.75")
+                flac.setField("REPLAYGAIN_ALBUM_PEAK", "0.5")
+            }
+            val gain = checkNotNull(EmbeddedTagMetadataReader(context).read(file.path)?.volumeNormalization)
+            assertEquals(-5f, gain.trackGainDb)
+            assertEquals(-2f, gain.albumGainDb)
+            assertEquals(0.75f, gain.trackPeak)
+            assertEquals(0.5f, gain.albumPeak)
+        } finally {
+            file.delete()
+        }
     }
 
     @Test

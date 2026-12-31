@@ -68,9 +68,16 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Query("DELETE FROM audiobook_progress WHERE bookKey = :bookKey")
     suspend fun deleteAudiobookProgress(bookKey: String)
 
+    @Query("UPDATE audiobook_progress SET songId = :newId WHERE songId = :oldId")
+    suspend fun moveAudiobookProgress(oldId: Long, newId: Long)
+
     @Transaction
     suspend fun relocateAudiobookProgress(replacements: Map<Long, Long>) {
         if (replacements.isEmpty()) return
+        replacements.entries.singleOrNull()?.let { (oldId, newId) ->
+            if (oldId != newId) moveAudiobookProgress(oldId, newId)
+            return
+        }
         // songId is not indexed here. Scan once instead of once per relocated track.
         val changed = audiobookProgressRows().mapNotNull { row ->
             replacements[row.songId]?.let { row.copy(songId = it) }
@@ -265,11 +272,37 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
 
     @Transaction
     suspend fun replacePlaylistEntriesAndVerify(playlistId: Long, songIds: List<Long>) {
-        replacePlaylistEntries(playlistId, songIds)
+        val stored = playlistEntries(playlistId)
+        var first = 0
+        while (first < stored.size && first < songIds.size &&
+            stored[first].position == first && stored[first].songId == songIds[first]
+        ) first++
+        var oldEnd = stored.size
+        var newEnd = songIds.size
+        while (oldEnd > first && newEnd > first && stored[oldEnd - 1].position == newEnd - 1 &&
+            stored[oldEnd - 1].songId == songIds[newEnd - 1]
+        ) {
+            oldEnd--
+            newEnd--
+        }
+        if (first < oldEnd) deletePlaylistRange(playlistId, stored[first].position, stored[oldEnd - 1].position)
+        if (first < newEnd) {
+            insertPlaylistEntries(List(newEnd - first) { offset ->
+                val position = first + offset
+                UserPlaylistEntryEntity(playlistId, songIds[position], position)
+            })
+        }
         check(songIdsForPlaylist(playlistId) == songIds) {
             "Playlist entry write readback failed for $playlistId."
         }
     }
+
+    @Query("SELECT playlistId FROM user_playlist_entries WHERE playlistId IN (SELECT playlistId FROM user_playlists) " +
+        "GROUP BY playlistId HAVING MIN(position) != 0 OR MAX(position) != COUNT(*) - 1")
+    suspend fun playlistsWithPositionGaps(): List<Long>
+
+    @Query("DELETE FROM favorite_songs WHERE position >= :position")
+    suspend fun deleteFavoriteSuffix(position: Int)
 
     /**
      * Repairs only ordering/counter fields whose intended value is deterministic from the
@@ -278,20 +311,20 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Transaction
     suspend fun repairDeterministicUserData(plan: UserDataRepairPlan) {
         if (plan.normalizePlaylistPositions) {
-            val entriesByPlaylist = playlistEntries().groupBy(UserPlaylistEntryEntity::playlistId)
-            playlists().forEach { playlist ->
-                val normalizedSongIds = entriesByPlaylist[playlist.playlistId].orEmpty()
-                    .sortedWith(compareBy(UserPlaylistEntryEntity::position, UserPlaylistEntryEntity::songId))
-                    .map(UserPlaylistEntryEntity::songId)
-                replacePlaylistEntries(playlist.playlistId, normalizedSongIds)
+            for (id in playlistsWithPositionGaps()) {
+                replacePlaylistEntries(id, songIdsForPlaylist(id))
             }
         }
         if (plan.normalizeFavoritePositions) {
-            val normalizedFavorites = favorites()
-                .sortedWith(compareBy(FavoriteSongEntity::position, FavoriteSongEntity::songId))
-                .mapIndexed { position, favorite -> FavoriteSongEntity(favorite.songId, position) }
-            clearFavorites()
-            if (normalizedFavorites.isNotEmpty()) insertFavorites(normalizedFavorites)
+            val rows = favorites()
+            val first = rows.indices.firstOrNull { rows[it].position != it }
+            if (first != null) {
+                deleteFavoriteSuffix(rows[first].position)
+                insertFavorites(List(rows.size - first) { offset ->
+                    val index = first + offset
+                    rows[index].copy(position = index)
+                })
+            }
         }
         if (plan.normalizeRecentPositions) {
             val normalizedRecent = recentPlayback()
@@ -305,21 +338,15 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
             clearRecentPlayback()
             if (normalizedRecent.isNotEmpty()) insertRecentPlayback(normalizedRecent)
         }
-        if (plan.normalizeSongPlayCounts) {
-            val normalizedCounts = songPlayCounts().map { count ->
-                count.copy(playCount = count.playCount.coerceAtLeast(0))
-            }
-            clearSongPlayCounts()
-            if (normalizedCounts.isNotEmpty()) insertSongPlayCounts(normalizedCounts)
-        }
-        if (plan.normalizeAlbumPlayCounts) {
-            val normalizedCounts = albumPlayCounts().map { count ->
-                count.copy(playCount = count.playCount.coerceAtLeast(0))
-            }
-            clearAlbumPlayCounts()
-            if (normalizedCounts.isNotEmpty()) insertAlbumPlayCounts(normalizedCounts)
-        }
+        if (plan.normalizeSongPlayCounts) repairSongPlayCounts()
+        if (plan.normalizeAlbumPlayCounts) repairAlbumPlayCounts()
     }
+
+    @Query("UPDATE song_play_counts SET playCount = 0 WHERE playCount < 0")
+    suspend fun repairSongPlayCounts()
+
+    @Query("UPDATE album_play_counts SET playCount = 0 WHERE playCount < 0")
+    suspend fun repairAlbumPlayCounts()
 
     @Transaction
     suspend fun removeSongReferences(songIds: Set<Long>) {
@@ -356,6 +383,9 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
     @Query("SELECT songId FROM user_playlist_entries WHERE playlistId = :playlistId ORDER BY position")
     suspend fun songIdsForPlaylist(playlistId: Long): List<Long>
 
+    @Query("DELETE FROM user_playlist_entries WHERE playlistId = :playlistId AND position BETWEEN :start AND :end")
+    suspend fun deletePlaylistRange(playlistId: Long, start: Int, end: Int)
+
     @Query("DELETE FROM user_playlist_entries WHERE playlistId = :playlistId AND position >= :position")
     suspend fun deletePlaylistSuffix(playlistId: Long, position: Int)
 
@@ -364,6 +394,23 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
 
     @Query("UPDATE user_playlist_entries SET songId = :newId WHERE songId = :oldId")
     suspend fun relocatePlaylistSong(oldId: Long, newId: Long)
+
+    // A one-to-one move preserves the existing position. Merges and ordering
+    // gaps require the ordered reconciliation below.
+    @Query(
+        "UPDATE favorite_songs SET songId = :newId WHERE songId = :oldId " +
+            "AND NOT EXISTS (SELECT 1 FROM favorite_songs WHERE songId = :newId) AND (" + DENSE_FAVORITES + ")",
+    )
+    suspend fun moveFavoriteIfUnambiguous(oldId: Long, newId: Long): Int
+
+    @Query("SELECT EXISTS(SELECT 1 FROM favorite_songs WHERE songId IN (:ids))")
+    suspend fun containsFavorite(ids: List<Long>): Boolean
+
+    @Query("SELECT * FROM favorite_songs WHERE songId IN (:ids)")
+    suspend fun favoritesById(ids: List<Long>): List<FavoriteSongEntity>
+
+    @Query(DENSE_FAVORITES)
+    suspend fun favoritesAreDense(): Boolean
 
     @Query("SELECT * FROM song_play_counts WHERE songId IN (:ids)")
     suspend fun songCountsById(ids: List<Long>): List<SongPlayCountEntity>
@@ -391,24 +438,20 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
             playlistSongIds(ids).forEach { id -> relocatePlaylistSong(id, normalized.getValue(id)) }
             val sources = songCountsById(ids)
             if (sources.isNotEmpty()) {
-                val targets = sources.map { resolve(it.songId) }.distinct()
-                val merged = (sources + songCountsById(targets))
-                    .groupBy { resolve(it.songId) }
-                    .map { (id, rows) -> SongPlayCountEntity(id, rows.maxOf(SongPlayCountEntity::playCount)) }
+                val maxima = mutableMapOf<Long, Int>()
+                for (source in sources) {
+                    val target = resolve(source.songId)
+                    maxima[target] = maxOf(maxima[target] ?: Int.MIN_VALUE, source.playCount)
+                }
+                for (existing in songCountsById(maxima.keys.toList())) {
+                    if (existing.playCount >= maxima.getValue(existing.songId)) maxima.remove(existing.songId)
+                }
                 deleteSongCounts(sources.map(SongPlayCountEntity::songId))
-                upsertSongCounts(merged)
+                if (maxima.isNotEmpty()) upsertSongCounts(maxima.map { (id, count) -> SongPlayCountEntity(id, count) })
             }
         }
 
-        val currentFavorites = favorites()
-        val currentFavoriteIds = currentFavorites.map(FavoriteSongEntity::songId)
-        val relocatedFavorites = currentFavoriteIds
-            .map(::resolve)
-            .distinct()
-        if (relocatedFavorites != currentFavoriteIds) {
-            clearFavorites()
-            insertFavorites(relocatedFavorites.mapIndexed { position, songId -> FavoriteSongEntity(songId, position) })
-        }
+        relocateFavorites(normalized)
 
         val currentRecent = recentPlayback()
         val currentSongRecent = currentRecent
@@ -449,4 +492,24 @@ internal interface UserDataDao : PlaybackHistoryDao, SearchHistoryDao {
         upsertPlaybackCollectionState(collectionState)
         insertMigration(migration)
     }
+}
+
+private suspend fun UserDataDao.relocateFavorites(moves: Map<Long, Long>) {
+    val single = moves.entries.singleOrNull()
+    if (single != null && moveFavoriteIfUnambiguous(single.key, single.value) == 1) return
+    val sources = moves.keys.chunked(500).flatMap { favoritesById(it) }
+    if (sources.isEmpty()) return
+    val targets = sources.map { moves.getValue(it.songId) }
+    // Canonical destinations are never sources. Independent moves keep their positions.
+    if (targets.toSet().size == sources.size && targets.chunked(500).none { containsFavorite(it) } &&
+        favoritesAreDense()) {
+        for (batch in sources.chunked(500)) {
+            deleteFavorites(batch.mapTo(mutableSetOf(), FavoriteSongEntity::songId))
+            insertFavorites(batch.map { it.copy(songId = moves.getValue(it.songId)) })
+        }
+        return
+    }
+    val relocated = favorites().map { moves[it.songId] ?: it.songId }.distinct()
+    clearFavorites()
+    insertFavorites(relocated.mapIndexed { position, id -> FavoriteSongEntity(id, position) })
 }

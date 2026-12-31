@@ -867,10 +867,15 @@ private fun selectNetworkArtworkCandidates(entries: List<NetworkFileEntry>): Map
 }
 
 internal fun NetworkFileEntry.artworkPriorityOrNull(): Int? {
-    return when (path.substringAfterLast('/').lowercase(Locale.ROOT)) {
-        "cover.jpg", "cover.jpeg", "cover.png" -> 0
-        "folder.jpg", "folder.jpeg", "folder.png" -> 1
-        "front.jpg", "front.jpeg", "front.png" -> 2
+    val start = path.lastIndexOf('/') + 1
+    if (path.length - start !in 9..11) return null
+    val dot = path.lastIndexOf('.')
+    if (dot - start !in 5..6) return null
+    if (!path.endsWith(".jpg", true) && !path.endsWith(".jpeg", true) && !path.endsWith(".png", true)) return null
+    return when {
+        dot - start == 6 -> if (path.regionMatches(start, "folder", 0, 6, ignoreCase = true)) 1 else null
+        path.regionMatches(start, "cover", 0, 5, ignoreCase = true) -> 0
+        path.regionMatches(start, "front", 0, 5, ignoreCase = true) -> 2
         else -> null
     }
 }

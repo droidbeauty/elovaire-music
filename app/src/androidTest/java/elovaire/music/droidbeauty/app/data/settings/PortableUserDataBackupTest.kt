@@ -12,6 +12,34 @@ import org.junit.Test
 
 class PortableUserDataBackupTest {
     @Test
+    fun sameNamePlaylistsKeepSeparateOrdersAcrossRestoreAndReimport() {
+        val songs = listOf(song(1).copy(title = "A"), song(2).copy(title = "B"))
+        val original = UserDataSnapshot(playlists = listOf(
+            Playlist(20, "Mix", listOf(1, 2, 1)),
+            Playlist(10, "Mix", listOf(2, 1)),
+        ))
+        val backup = requireNotNull(decodePortableUserData(encodePortableUserData(original, songs, 100, "test")))
+        val restored = backup.mergeInto(UserDataSnapshot(), songs).snapshot
+        assertEquals(original.playlists, restored.playlists)
+        val reopened = restored.copy(playlists = restored.playlists.reversed())
+        assertEquals(reopened, backup.mergeInto(reopened, songs).snapshot)
+        val partial = UserDataSnapshot(playlists = listOf(original.playlists.last()))
+        assertEquals(reopened, backup.mergeInto(partial, songs).snapshot)
+    }
+
+    @Test
+    fun sameNameSmartPlaylistsKeepDifferentRulesWithoutDuplicatingOnRetry() {
+        val local = smartPlaylist(10, "Mix")
+        val incoming = local.copy(limit = 10)
+        val original = UserDataSnapshot(smartPlaylists = listOf(incoming, incoming.copy(id = 20, limit = 20)))
+        val backup = requireNotNull(decodePortableUserData(encodePortableUserData(original, emptyList(), 100, "test")))
+        val restored = backup.mergeInto(UserDataSnapshot(smartPlaylists = listOf(local)), emptyList()).snapshot
+        assertEquals(listOf(null, 10, 20), restored.smartPlaylists.map { it.limit })
+        assertEquals(3, restored.smartPlaylists.map { it.id }.toSet().size)
+        assertEquals(restored, backup.mergeInto(restored, emptyList()).snapshot)
+    }
+
+    @Test
     fun incompleteIdentitiesCannotReplaceAValidPortableBackup() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val name = "portable-identity-${System.nanoTime()}.json"
