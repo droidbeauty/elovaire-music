@@ -7,6 +7,20 @@ import org.junit.Test
 
 class PlaybackSessionStoreTest {
     @Test
+    fun sessionEncodingPreservesBoundariesDuplicatesAndScopeOrder() {
+        val ids = listOf(Long.MIN_VALUE, 42L, 42L, -2L, Long.MAX_VALUE)
+        val scopes = linkedMapOf(-2L to "a".repeat(64), Long.MIN_VALUE to "3".repeat(64))
+        val encoded = serializePlaybackQueue(ids)
+        val encodedScopes = serializePlaybackSourceScopes(scopes)
+        assertEquals(ids.joinToString(","), encoded)
+        assertEquals(scopes.entries.joinToString(",") { "${it.key}:${it.value}" }, encodedScopes)
+        assertEquals(ids, parsePersistedPlaybackQueue(",0,9223372036854775808,$encoded,,", ids.size))
+        assertEquals(scopes, parsePlaybackSourceScopes("bad,:,$encodedScopes,", ids))
+        assertEquals("", serializePlaybackQueue(emptyList()))
+        assertEquals("", serializePlaybackSourceScopes(emptyMap()))
+    }
+
+    @Test
     fun onlyNewerMatchingBookProgressOverridesSessionEvenAfterRewinding() {
         val saved = session(listOf(1L, 2L), 2L).copy(positionMs = 60_000L, savedAtWallTimeMs = 200L)
         val rewind = AudiobookProgress(2L, 12_000L, completed = false, updatedAtMs = 201L)

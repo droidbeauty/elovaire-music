@@ -11,6 +11,11 @@ android {
     }
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
+    testOptions {
+        resultsDir = rootProject.file("logs/macrobenchmark/androidTest-results").absolutePath
+        reportDir = rootProject.file("logs/macrobenchmark/androidTests").absolutePath
+    }
+
     sourceSets.getByName("main").assets.directories.add("../app/src/androidTest/assets")
 
     val runBenchmarks = providers.gradleProperty("app.runMacrobenchmarks")

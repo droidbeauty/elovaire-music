@@ -1,10 +1,11 @@
-import java.io.File
 import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE
-import com.android.build.api.artifact.SingleArtifact
+import com.android.build.gradle.tasks.PackageApplication
+import com.android.build.gradle.tasks.ProcessApplicationManifest
+import com.android.build.gradle.internal.tasks.FinalizeBundleTask
 import dev.detekt.gradle.Detekt
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.jvm.toolchain.JavaLanguageVersion
@@ -210,47 +211,37 @@ android {
 
     testOptions {
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        resultsDir = rootProject.file("logs/app/androidTest-results").absolutePath
+        reportDir = rootProject.file("logs/app/androidTests").absolutePath
     }
 }
 
+val installerVariants = setOf("benchmark", "debug", "profile", "release")
+
 androidComponents {
-    onVariants(selector().all()) { variant ->
-        val buildLabel = variant.buildType ?: variant.name
-        val apkFileName = "${AppBuildConfig.Application.packageName}-$buildLabel.apk"
-        val variantName = variant.name
-        val buildDirPath = layout.buildDirectory.asFile.get().absolutePath
-        val apkArtifact = variant.artifacts.get(SingleArtifact.APK)
-        val variantTaskSuffix = variantName.replaceFirstChar { char ->
-            if (char.isLowerCase()) char.titlecase() else char.toString()
+    onVariants { variant ->
+        if (variant.name in installerVariants) {
+            variant.outputs.single().outputFileName.set("${AppBuildConfig.Application.packageName}-${variant.name}.apk")
         }
+    }
+}
 
-        if (variantName == "debug" || variantName == "release") {
-            val installerOutput = layout.buildDirectory.file("$variantName/$apkFileName")
-            tasks.matching { task -> task.name == "assemble$variantTaskSuffix" }.configureEach {
-                outputs.file(installerOutput)
-                doLast {
-                    val installerDir = File(buildDirPath, variantName)
-                    installerDir.mkdirs()
-                    installerDir.listFiles()
-                        ?.filter { file -> file.extension == "apk" }
-                        .orEmpty()
-                        .forEach(File::deleteRecursively)
-
-                    val apkArtifactFile = apkArtifact.get().asFile
-                    val sourceApk = if (apkArtifactFile.isFile) {
-                        apkArtifactFile
-                    } else {
-                        apkArtifactFile.listFiles()
-                            ?.filter { file -> file.isFile && file.extension == "apk" && !file.name.contains("androidTest") }
-                            ?.singleOrNull()
-                    } ?: error("$variantName APK was not generated.")
-                    sourceApk.copyTo(
-                        target = installerDir.resolve(apkFileName),
-                        overwrite = true,
-                    )
-                }
-            }
+// AGP assigns these locations during task registration. Keep the IDE model next to the APK.
+afterEvaluate {
+    tasks.withType<PackageApplication>().configureEach {
+        if (variantName in installerVariants) {
+            val destination = layout.buildDirectory.dir(variantName)
+            outputDirectory.set(destination)
+            ideModelOutputFile.set(destination.map { it.file("output-metadata.json") })
         }
+    }
+    tasks.withType<FinalizeBundleTask>().configureEach {
+        if (variantName in installerVariants) {
+            finalBundleFile.set(layout.buildDirectory.file("$variantName/${AppBuildConfig.Application.packageName}-$variantName.aab"))
+        }
+    }
+    tasks.withType<ProcessApplicationManifest>().configureEach {
+        reportFile.set(rootProject.layout.projectDirectory.file("logs/app/manifest-merger-$variantName-report.txt"))
     }
 }
 
@@ -445,7 +436,7 @@ dependencies {
 tasks.configureEach {
     if (name == "connectedDebugAndroidTest") {
         val selectedTests = instrumentationTestClass
-        val resultsDirectory = layout.buildDirectory.dir("outputs/androidTest-results/connected/debug")
+        val resultsDirectory = rootProject.layout.projectDirectory.dir("logs/app/androidTest-results/connected/debug")
         val runMarker = layout.buildDirectory.file("tmp/connectedDebugAndroidTest/result-check-start")
         doFirst {
             runMarker.get().asFile.apply {
@@ -455,7 +446,7 @@ tasks.configureEach {
         }
         doLast {
             val startedAt = runMarker.get().asFile.readText().toLong()
-            val results = resultsDirectory.get().asFile.walkTopDown()
+            val results = resultsDirectory.asFile.walkTopDown()
                 .filter { it.isFile && it.name.startsWith("TEST-") && it.extension == "xml" }
                 .toList()
             requireFreshInstrumentationResults(results, startedAt, selectedTests)

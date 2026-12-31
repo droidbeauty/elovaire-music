@@ -11,6 +11,19 @@ import org.junit.Test
 
 class PlaybackCrossfadeEnvelopeTest {
     @Test
+    fun stereoEnvelopeClipsTheLastWindowAtAFractionalFrameAcrossBuffers() {
+        val accumulator = PcmEnvelopeAccumulator(48_000, 2, C.ENCODING_PCM_16BIT, 0, 20_001)
+        val input = ByteBuffer.allocateDirect(600 * 4).order(ByteOrder.nativeOrder())
+        repeat(600) { input.putShort(-16384).putShort(8192) }
+        input.flip()
+        accumulator.append(input, 0)
+        accumulator.append(input, 12_500)
+        assertEquals(0, input.position())
+        assertEquals(961L, accumulator.decodedFrameCount)
+        assertEquals(listOf(0.5f, 0.5f), accumulator.finish().map { it.maxChannelRms })
+    }
+
+    @Test
     fun cueDecisions_stopAtTheRelevantAudibleEdge() {
         var reads = 0
         val windows = object : AbstractList<CrossfadeLevelWindow>() {

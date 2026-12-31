@@ -261,27 +261,50 @@ internal class UpscalerAudioProcessor(
         val firstTap = (-windowStart).coerceAtLeast(0).toInt()
         val lastTap = (inputFrames - windowStart).coerceAtMost(2L * radius).toInt()
         val firstSlot = ((windowStart + firstTap) % capacity).toInt()
-        for (coefficients in kernels) {
-            for (channel in history) {
-                var sample = 0f
+        if (history.size == 2) {
+            // Share the coefficient loads while keeping each channel's accumulation order.
+            val left = history[0]
+            val right = history[1]
+            for (coefficients in kernels) {
+                var l = 0f
+                var r = 0f
                 var slot = firstSlot
-                var tap = firstTap
-                while (tap + 3 < lastTap) {
-                    sample += channel[slot++] * coefficients[tap++]
-                    sample += channel[slot++] * coefficients[tap++]
-                    sample += channel[slot++] * coefficients[tap++]
-                    sample += channel[slot++] * coefficients[tap++]
+                for (tap in firstTap until lastTap) {
+                    val weight = coefficients[tap]
+                    l += left[slot] * weight
+                    r += right[slot] * weight
+                    slot++
                 }
-                while (tap < lastTap) sample += channel[slot++] * coefficients[tap++]
-                val scaled = sample * gain
-                if (outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
-                    output.putFloat(scaled.coerceIn(-1f, 1f))
-                } else {
-                    output.putShort((scaled * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
+                writeSample(output, l)
+                writeSample(output, r)
+            }
+        } else {
+            for (coefficients in kernels) {
+                for (channel in history) {
+                    var sample = 0f
+                    var slot = firstSlot
+                    var tap = firstTap
+                    while (tap + 3 < lastTap) {
+                        sample += channel[slot++] * coefficients[tap++]
+                        sample += channel[slot++] * coefficients[tap++]
+                        sample += channel[slot++] * coefficients[tap++]
+                        sample += channel[slot++] * coefficients[tap++]
+                    }
+                    while (tap < lastTap) sample += channel[slot++] * coefficients[tap++]
+                    writeSample(output, sample)
                 }
             }
         }
         nextCenter++
+    }
+
+    private fun writeSample(output: ByteBuffer, sample: Float) {
+        val scaled = sample * gain
+        if (outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
+            output.putFloat(scaled.coerceIn(-1f, 1f))
+        } else {
+            output.putShort((scaled * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
+        }
     }
 
     private fun outputBytesPerSample(): Int = if (outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) 4 else 2

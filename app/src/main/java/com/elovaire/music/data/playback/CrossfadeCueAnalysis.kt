@@ -839,24 +839,46 @@ internal class PcmEnvelopeAccumulator(
             timestampUs = regionStartUs
         }
         if (windowStartUs == Long.MIN_VALUE) windowStartUs = timestampUs
-        var framesProcessed = 0L
-        while (sampleBuffer.remaining() >= bytesPerFrame &&
-            timestampUs + (framesProcessed * 1_000_000L / sampleRate) < regionEndUs
-        ) {
-            var channel = 0
-            while (channel < channelCount) {
-                val sample = readSample(sampleBuffer)
-                sumSquares[channel] += sample * sample
-                channel += 1
+        val available = sampleBuffer.remaining() / bytesPerFrame
+        val durationUs = regionEndUs - timestampUs
+        if (durationUs <= 0) return
+        // A frame belongs to the region when its start is strictly before the end.
+        // Multiply only for a clipped buffer, where the product is bounded by its frame count.
+        val frames = if (available * 1_000_000L / sampleRate < durationUs) {
+            available
+        } else {
+            ((durationUs * sampleRate + 999_999L) / 1_000_000L).toInt()
+        }
+        var processed = 0
+        while (processed < frames) {
+            val count = min(frames - processed, (windowFrames - frameCount).toInt())
+            if (channelCount == 2 && encoding == C.ENCODING_PCM_16BIT) {
+                var left = sumSquares[0]
+                var right = sumSquares[1]
+                repeat(count) {
+                    val l = sampleBuffer.short / 32_768.0
+                    val r = sampleBuffer.short / 32_768.0
+                    left += l * l
+                    right += r * r
+                }
+                sumSquares[0] = left
+                sumSquares[1] = right
+            } else {
+                repeat(count) {
+                    for (channel in 0 until channelCount) {
+                        val sample = readSample(sampleBuffer)
+                        sumSquares[channel] += sample * sample
+                    }
+                }
             }
-            frameCount += 1
-            totalFrameCount += 1L
-            framesProcessed += 1L
+            processed += count
+            frameCount += count
             if (frameCount >= windowFrames) {
-                flushWindow(timestampUs + (framesProcessed * 1_000_000L / sampleRate))
+                flushWindow(timestampUs + processed * 1_000_000L / sampleRate)
             }
         }
-        nextTimeUs = max(nextTimeUs, timestampUs + (framesProcessed * 1_000_000L / sampleRate))
+        totalFrameCount += processed
+        nextTimeUs = max(nextTimeUs, timestampUs + processed * 1_000_000L / sampleRate)
     }
 
     fun finish(): List<CrossfadeLevelWindow> {

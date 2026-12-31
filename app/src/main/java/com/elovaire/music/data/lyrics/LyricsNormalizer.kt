@@ -39,16 +39,13 @@ internal fun Song.toLyricsIdentity(): LyricsIdentity {
 }
 
 internal fun normalizeForLyricsMatch(value: String): String {
-    return value
-        .normalizeUnicodeForLyrics()
-        .replace('&', ' ')
-        .replace(NOISE_REGEX, " ")
-        .replace(BRACKETED_NOISE_REGEX, " ")
-        .replace(FEAT_TRAILING_REGEX, " ")
-        .replace(SEPARATOR_REGEX, " ")
-        .replace(NON_ALNUM_REGEX, " ")
-        .replace(WHITESPACE_REGEX, " ")
-        .trim()
+    val ascii = value.all { it.code < 128 }
+    val text = if (ascii) value.lowercase(Locale.US) else value.normalizeUnicodeForLyrics()
+    var result = text.replace('&', ' ').replace(NOISE_REGEX, " ")
+    if ('(' in result || '[' in result) result = result.replace(BRACKETED_NOISE_REGEX, " ")
+    if (!ascii || 'f' in result) result = result.replace(FEAT_TRAILING_REGEX, " ")
+    // One run of non-letters and non-numbers includes all punctuation and adjacent spaces.
+    return result.replace(NON_ALNUM_REGEX, " ").trim()
 }
 
 internal fun String.normalizeDiacritics(): String {
@@ -72,9 +69,7 @@ private fun String.normalizeUnicodeForLyrics(): String {
 private val FEAT_TRAILING_REGEX = Regex("""(?i)\b(feat\.?|ft\.?|featuring)\b.*$""")
 private val COMBINING_DIACRITICS_REGEX = Regex("""\p{InCombiningDiacriticalMarks}+""")
 private val BRACKETED_NOISE_REGEX = Regex("""\([^)]*\)|\[[^]]*]""")
-private val SEPARATOR_REGEX = Regex("""[/|_:;,]+""")
 private val NON_ALNUM_REGEX = Regex("""[^\p{L}\p{N}]+""")
-private val WHITESPACE_REGEX = Regex("""\s{2,}""")
 private val NOISE_REGEX = Regex(
     """(?i)\b(official audio|official video|lyric video|lyrics video|visualizer|audio|video|explicit|clean|hi[- ]?res|hq|hd)\b""",
 )

@@ -145,8 +145,8 @@ internal class PlaybackSessionStore(
             putInt(KEY_FORMAT_VERSION, CURRENT_FORMAT_VERSION)
             putLong(KEY_GENERATION, nextGeneration)
             if (saveStructure) {
-                putString(KEY_QUEUE_IDS, normalized.queueSongIds.joinToString(","))
-                putString(KEY_NETWORK_SOURCE_SCOPES, normalized.networkSourceScopes.entries.joinToString(",") { "${it.key}:${it.value}" })
+                putString(KEY_QUEUE_IDS, serializePlaybackQueue(normalized.queueSongIds))
+                putString(KEY_NETWORK_SOURCE_SCOPES, serializePlaybackSourceScopes(normalized.networkSourceScopes))
                 putString(KEY_REPEAT_MODE, normalized.repeatMode.name)
                 putBoolean(KEY_SHUFFLE, normalized.shuffleEnabled)
                 putBoolean(KEY_SOURCE_PLAYLIST_PRESENT, normalized.sourcePlaylistId != null)
@@ -224,23 +224,53 @@ internal class PlaybackSessionStore(
     }
 }
 
+internal fun serializePlaybackQueue(ids: List<Long>): String = buildString {
+    for (id in ids) {
+        if (isNotEmpty()) append(',')
+        append(id)
+    }
+}
+
+internal fun serializePlaybackSourceScopes(scopes: Map<Long, String>): String = buildString {
+    for ((id, scope) in scopes) {
+        if (isNotEmpty()) append(',')
+        append(id).append(':').append(scope)
+    }
+}
+
+private inline fun String.forEachPlaybackEntry(action: (Int, Int) -> Unit) {
+    var start = 0
+    while (start < length) {
+        val comma = indexOf(',', start)
+        if (comma < 0) {
+            action(start, length)
+            return
+        }
+        action(start, comma)
+        start = comma + 1
+    }
+}
+
 internal fun parsePlaybackSourceScopes(serialized: String?, queueIds: List<Long>): Map<Long, String> {
     if (serialized.isNullOrEmpty()) return emptyMap()
-    val validIds = queueIds.toHashSet()
+    val validIds = queueIds.filterTo(hashSetOf()) { it < 0 }
+    if (validIds.isEmpty()) return emptyMap()
     val ambiguousIds = hashSetOf<Long>()
     return buildMap {
-        serialized.splitToSequence(',').take(10_000).forEach { entry ->
-            val separator = entry.indexOf(':')
-            if (separator <= 0) return@forEach
-            val id = entry.substring(0, separator).toLongOrNull() ?: return@forEach
-            val scope = entry.substring(separator + 1)
-            val validScope = scope.length == 64 && scope.all { it in '0'..'9' || it in 'a'..'f' }
-            if (id in validIds && id < 0 && id !in ambiguousIds && validScope) {
-                val previous = putIfAbsent(id, scope)
-                if (previous != null && previous != scope) {
-                    remove(id)
-                    ambiguousIds.add(id)
-                }
+        var entriesRead = 0
+        serialized.forEachPlaybackEntry { start, end ->
+            if (++entriesRead > MAX_QUEUE_SIZE) return@buildMap
+            // A valid record ends with a colon and exactly 64 lowercase hex characters.
+            val separator = end - 65
+            if (separator <= start || serialized[separator] != ':') return@forEachPlaybackEntry
+            val id = serialized.substring(start, separator).toLongOrNull() ?: return@forEachPlaybackEntry
+            if (id !in validIds || id in ambiguousIds) return@forEachPlaybackEntry
+            val scope = serialized.substring(separator + 1, end)
+            if (!scope.all { it in '0'..'9' || it in 'a'..'f' }) return@forEachPlaybackEntry
+            val previous = putIfAbsent(id, scope)
+            if (previous != null && previous != scope) {
+                remove(id)
+                ambiguousIds.add(id)
             }
         }
     }
@@ -248,13 +278,14 @@ internal fun parsePlaybackSourceScopes(serialized: String?, queueIds: List<Long>
 
 internal fun parsePersistedPlaybackQueue(serialized: String?, maxQueueSize: Int): List<Long> {
     require(maxQueueSize > 0)
-    return serialized
-        ?.splitToSequence(',')
-        ?.mapNotNull(String::toLongOrNull)
-        ?.filter(::isValidMediaId)
-        ?.take(maxQueueSize)
-        ?.toList()
-        .orEmpty()
+    if (serialized.isNullOrEmpty()) return emptyList()
+    val ids = ArrayList<Long>()
+    serialized.forEachPlaybackEntry { start, end ->
+        val id = serialized.substring(start, end).toLongOrNull()
+        if (id != null && isValidMediaId(id)) ids.add(id)
+        if (ids.size == maxQueueSize) return ids
+    }
+    return ids
 }
 
 private const val MAX_QUEUE_SIZE = 10_000

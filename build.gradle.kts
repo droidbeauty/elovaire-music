@@ -1,3 +1,5 @@
+import com.android.build.gradle.internal.tasks.DeviceProviderInstrumentTestTask
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.test) apply false
@@ -101,7 +103,7 @@ val benchmarkRegressionCheck = tasks.register<BenchmarkRegressionEvaluatorTask>(
     description = "Compares compatible Macrobenchmark JSON results with a same-device baseline."
     currentResultsDir.set(
         layout.projectDirectory.dir(
-            "macrobenchmark/build/outputs/connected_android_test_additional_output/benchmark",
+            "logs/macrobenchmark/additional/benchmark",
         ),
     )
     providers.gradleProperty("app.benchmarkBaselineDir").orNull?.let { baselinePath ->
@@ -109,7 +111,7 @@ val benchmarkRegressionCheck = tasks.register<BenchmarkRegressionEvaluatorTask>(
     }
     baselineCommit.set(providers.gradleProperty("app.benchmarkBaselineCommit").orElse("unknown"))
     repositoryPath.set(rootProject.projectDir.absolutePath)
-    comparisonSummaryFile.set(layout.buildDirectory.file("reports/benchmark-regression/summary.json"))
+    comparisonSummaryFile.set(layout.projectDirectory.file("logs/macrobenchmark/benchmark-regression/summary.json"))
 }
 benchmarkRegressionCheck.configure {
     mustRunAfter(":macrobenchmark:connectedBenchmarkAndroidTest")
@@ -120,7 +122,7 @@ val benchmarkMetricQualityCheck = tasks.register<BenchmarkMetricQualityCheckTask
     description = "Verifies that interactive Macrobenchmarks produced usable frame-time and jank distributions."
     resultsDir.set(
         layout.projectDirectory.dir(
-            "macrobenchmark/build/outputs/connected_android_test_additional_output/benchmark",
+            "logs/macrobenchmark/additional/benchmark",
         ),
     )
     selectedBenchmarkTest.set(providers.gradleProperty(ANDROID_TEST_CLASS_PROPERTY).orElse(""))
@@ -149,6 +151,13 @@ performanceQuality.configure {
 val appTestBuildType = providers.gradleProperty("app.testBuildType").orElse("debug")
 
 gradle.projectsEvaluated {
+    subprojects.forEach { module ->
+        val additionalOutputs = layout.projectDirectory.dir("logs/${module.name}/additional")
+        module.tasks.withType<DeviceProviderInstrumentTestTask>().configureEach {
+            additionalTestOutputDir.set(additionalOutputs.dir(variantName))
+        }
+    }
+
     val benchmarkDeviceTests = project(":macrobenchmark").tasks.named("connectedBenchmarkAndroidTest")
     // Keep profile compilation and device installation outside benchmark measurements.
     benchmarkDeviceTests.configure {
@@ -186,12 +195,12 @@ tasks.register<BaselineProfileResultCheckTask>("generateBaselineProfile") {
     dependsOn(":macrobenchmark:markProfileRun", ":macrobenchmark:connectedProfileAndroidTest")
     runMarkerFile.set(layout.projectDirectory.file("macrobenchmark/build/profile-qualification/run-marker"))
     testResultFiles.from(
-        fileTree("macrobenchmark/build/outputs/androidTest-results/connected/profile") {
+        fileTree("logs/macrobenchmark/androidTest-results/connected/profile") {
             include("**/TEST-*.xml")
         },
     )
     generatedProfileFiles.from(
-        fileTree("macrobenchmark/build/outputs/connected_android_test_additional_output/profile") {
+        fileTree("logs/macrobenchmark/additional/profile") {
             include("**/*-startup-prof.txt")
             include("**/*-baseline-prof.txt")
         },

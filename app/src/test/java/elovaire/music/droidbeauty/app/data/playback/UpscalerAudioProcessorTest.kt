@@ -21,6 +21,21 @@ import org.junit.Test
 
 class UpscalerAudioProcessorTest {
     @Test
+    fun stereoMatchesTwoIndependentMonoFiltersAcrossRingWrapAndTail() {
+        val left = ShortArray(1025) { (it * 1999).toShort() }
+        val right = ShortArray(1025) { (it * -731).toShort() }
+        fun interleave(a: ShortArray, b: ShortArray) =
+            ShortArray(a.size * 2) { if (it % 2 == 0) a[it / 2] else b[it / 2] }
+        for (precise in listOf(false, true)) {
+            val settings = UpscalerSettings(true, 4, highPrecision = precise)
+            assertArrayEquals(
+                interleave(process(left, 1, settings, 128), process(right, 1, settings, 128)),
+                process(interleave(left, right), 2, settings, 257),
+            )
+        }
+    }
+
+    @Test
     fun livePrecisionAndHeadroomPreserveEveryFrameAcrossFilterChanges() {
         val settings = UpscalerSettings(true, 2, headroomDb = 0)
         val processor = activeProcessor(1, settings)
