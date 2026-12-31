@@ -154,7 +154,7 @@ private fun PlaylistBrowserRow(
             .then(if (active) Modifier.background(highlight, RoundedCornerShape(ElovaireRadii.card)) else Modifier)
             .semantics { selected = active }
             .elovaireClickable(enabled = enabled, onClick = onClick)
-            .padding(12.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

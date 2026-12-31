@@ -542,23 +542,17 @@ internal fun mediaStoreGenreVolumes(preferredVolumeName: String?): List<String> 
 
 internal fun sortAlbumSongs(albumSongs: List<Song>): List<Song> {
     if (albumSongs.size < 2) return albumSongs
-    val songsByFileName = albumSongs.map { song ->
-        song to song.fileName.lowercase(Locale.ROOT)
+    if (albumSongs.none { it.trackNumber > 0 }) {
+        return albumSongs.map { it to it.fileName.lowercase(Locale.ROOT) }
+            .sortedBy { it.second }.map { it.first }
     }
-    val hasTrackTags = albumSongs.any { it.trackNumber > 0 }
-    return if (hasTrackTags) {
-        songsByFileName.sortedWith(
-            compareBy<Pair<Song, String>>(
-                { (song, _) -> song.discNumber.takeIf { discNumber -> discNumber > 0 } ?: 1 },
-                { (song, _) -> if (song.trackNumber > 0) 0 else 1 },
-                { (song, _) -> if (song.trackNumber > 0) song.trackNumber else Int.MAX_VALUE },
-                { (_, normalizedFileName) -> normalizedFileName },
-            ),
-        ).map { (song, _) -> song }
-    } else {
-        songsByFileName.sortedBy { it.second }.map { it.first }
-    }
+    return albumSongs.sortedWith(taggedTrackOrder)
 }
+
+private val taggedTrackOrder = compareBy<Song> { it.discNumber.coerceAtLeast(1) }
+    .thenBy { it.trackNumber <= 0 }
+    .thenBy { it.trackNumber.coerceAtLeast(0) }
+    .thenBy { it.fileName.lowercase(Locale.ROOT) }
 
 internal fun Song.qualityNeedsEnrichment(): Boolean {
     if (audioQuality.isNullOrBlank()) return true

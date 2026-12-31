@@ -41,8 +41,8 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 
-private val ActiveTabIconSize = 20.dp
-private val InactiveTabIconSize = 18.dp
+private val ActiveTabIconSize = 24.dp
+private val InactiveTabIconSize = 22.dp
 
 @OptIn(ExperimentalHazeApi::class)
 @Composable

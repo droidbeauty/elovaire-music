@@ -1566,7 +1566,8 @@ internal fun NowPlayingScreen(
                                                 iconResId = R.drawable.ic_elovaire_backward_filled,
                                                 contentDescription = playbackNavigation.previous,
                                                 tint = contentColor,
-                                                iconSize = 26.dp,
+                                                iconSize = 32.dp,
+                                                iconOffset = (-3).dp,
                                                 onClick = onSkipPrevious,
                                             )
                                         }
@@ -1596,7 +1597,8 @@ internal fun NowPlayingScreen(
                                                 iconResId = R.drawable.ic_elovaire_forward_filled,
                                                 contentDescription = playbackNavigation.next,
                                                 tint = contentColor,
-                                                iconSize = 26.dp,
+                                                iconSize = 32.dp,
+                                                iconOffset = 3.dp,
                                                 onClick = onSkipNext,
                                             )
                                         }
@@ -2408,6 +2410,26 @@ private fun QueueSheetFooter(
     }
 }
 
+private fun Modifier.queueEdgeFade(fadeTop: Boolean, fadeBottom: Boolean): Modifier {
+    if (!fadeTop && !fadeBottom) return this
+    return this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithCache {
+            val top = if (fadeTop) (20.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
+            val bottom = if (fadeBottom) (30.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
+            val mask = Brush.verticalGradient(
+                0f to if (fadeTop) Color.Transparent else Color.Black,
+                top to Color.Black,
+                (1f - bottom) to Color.Black,
+                1f to if (fadeBottom) Color.Transparent else Color.Black,
+            )
+            onDrawWithContent {
+                drawContent()
+                drawRect(mask, blendMode = BlendMode.DstIn)
+            }
+        }
+}
+
 @Composable
 @OptIn(ExperimentalHazeApi::class)
 private fun AudiobookChapterList(
@@ -2433,21 +2455,7 @@ private fun AudiobookChapterList(
             overscrollEffect = null,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithCache {
-                    val top = if (fadeTop) (20.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
-                    val bottom = if (fadeBottom) (30.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
-                    val mask = Brush.verticalGradient(
-                        0f to if (fadeTop) Color.Transparent else Color.Black,
-                        top to Color.Black,
-                        (1f - bottom) to Color.Black,
-                        1f to if (fadeBottom) Color.Transparent else Color.Black,
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        drawRect(mask, blendMode = BlendMode.DstIn)
-                    }
-                }
+                .queueEdgeFade(fadeTop, fadeBottom)
                 .hazeSource(queueEdgeHazeState, zIndex = 1f)
                 .hazeSource(backdropHazeState, zIndex = 1f)
                 .ensureSingleItemRubberBand(listState),
@@ -2571,21 +2579,7 @@ private fun QueueSongList(
             modifier = Modifier
                 .testTag("now_playing_queue_list")
                 .fillMaxSize()
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithCache {
-                    val top = if (fadeTop) (20.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
-                    val bottom = if (fadeBottom) (30.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
-                    val mask = Brush.verticalGradient(
-                        0f to if (fadeTop) Color.Transparent else Color.Black,
-                        top to Color.Black,
-                        (1f - bottom) to Color.Black,
-                        1f to if (fadeBottom) Color.Transparent else Color.Black,
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        drawRect(mask, blendMode = BlendMode.DstIn)
-                    }
-                }
+                .queueEdgeFade(fadeTop, fadeBottom)
                 .hazeSource(queueEdgeHazeState, zIndex = 1f)
                 .hazeSource(backdropHazeState, zIndex = 1f)
                 .ensureSingleItemRubberBand(listState),
@@ -3149,7 +3143,7 @@ private fun QueueSongRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(42.dp),
+            modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork),
             contentAlignment = Alignment.Center,
         ) {
             ArtworkImage(
@@ -3393,6 +3387,7 @@ private fun PlayerTransportButton(
     contentDescription: String,
     tint: Color,
     iconSize: Dp,
+    iconOffset: Dp = 0.dp,
     onClick: () -> Unit,
 ) {
     val interactionSource = rememberElovaireInteractionSource()
@@ -3429,7 +3424,7 @@ private fun PlayerTransportButton(
                 painter = painterResource(id = currentIcon),
                 contentDescription = contentDescription,
                 tint = if (primary) MaterialTheme.colorScheme.background else tint,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.offset(x = iconOffset).size(iconSize),
             )
         }
     }
@@ -4045,6 +4040,71 @@ private fun SongContextMenuItem(
     }
 }
 
+@Composable
+private fun BoxScope.LyricsHeaderBackdrop(
+    visible: Boolean,
+    hazeState: HazeState,
+    surface: Color,
+    edgeHeight: Dp,
+) {
+    val motionSpecs = rememberMotionSpecs()
+    // Extend only the backdrop past the divider. The foreground stays out of the blur source.
+    ElovaireAnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.matchParentSize().layout { measurable, constraints ->
+            val height = constraints.maxHeight + edgeHeight.roundToPx()
+            val layer = measurable.measure(Constraints.fixed(constraints.maxWidth, height))
+            layout(constraints.maxWidth, constraints.maxHeight) { layer.place(0, 0) }
+        }.testTag("lyrics_header_backdrop"),
+        enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard)),
+        exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
+        label = "lyrics_top_soft_edge_visibility",
+    ) {
+        LyricsEdgeBlur(hazeState, surface, top = true)
+    }
+}
+
+@Composable
+private fun LyricsEdgeBlur(
+    hazeState: HazeState,
+    surface: Color,
+    top: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val start = if (top) 1f else 0.5f
+    val end = if (top) 0.5f else 1f
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val opacity = rememberSoftEdgeBlurMask(startIntensity = start, endIntensity = end)
+        val diffusion = remember(top) {
+            HazeProgressive.verticalGradient(
+                easing = androidx.compose.animation.core.Easing { fraction ->
+                    val t = if (top) fraction else 1f - fraction
+                    val eased = t * t * t * t
+                    if (top) eased else 1f - eased
+                },
+                startIntensity = if (top) 1f else 0f,
+                endIntensity = if (top) 0f else 1f,
+            )
+        }
+        Box(
+            modifier.fillMaxSize().hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = HazeBlurStyle {
+                    backgroundColor(surface)
+                    blurRadius(18.dp)
+                    progressive(diffusion)
+                    mask(opacity)
+                    noiseFactor(0f)
+                },
+                performanceMode = HazePerformanceMode.Balanced,
+            ),
+        )
+    } else {
+        val colors = listOf(surface.copy(alpha = start), surface.copy(alpha = end))
+        Box(modifier.fillMaxSize().background(Brush.verticalGradient(colors)))
+    }
+}
+
 private data class LyricsContentState(
     val songKey: String?,
     val lyrics: LyricsUiState,
@@ -4095,9 +4155,7 @@ internal fun LyricsOverlay(
     val lyricsHazeState = backdropHazeState ?: rememberHazeState()
     val surface = MaterialTheme.colorScheme.surface
     val listState = rememberSaveable(songKey, saver = LazyListState.Saver) { LazyListState() }
-    var lyricsOverlayTopPx by remember(songKey) { mutableFloatStateOf(0f) }
     var lyricsWindowBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    var lyricsViewportTopPx by remember(songKey) { mutableFloatStateOf(0f) }
     var autoScrollHeld by remember(songKey) { mutableStateOf(false) }
     var autoScrollResumeJob by remember(songKey) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var userLyricsScrollActive by remember(songKey) { mutableStateOf(false) }
@@ -4182,7 +4240,6 @@ internal fun LyricsOverlay(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { coordinates ->
-                lyricsOverlayTopPx = coordinates.boundsInRoot().top
                 if (tabletopHinge != null) lyricsWindowBounds = coordinates.boundsInWindow()
             }
             .clickable(
@@ -4206,7 +4263,8 @@ internal fun LyricsOverlay(
                     )
                     onDrawBehind { drawRect(veil) }
                 },
-        ) {
+        )
+        Box(Modifier.fillMaxSize()) {
             // Constrain the editor and Cancel to the same usable rectangle. Apply IME
             // insets before the tabletop cap so a keyboard below the hinge isn't counted twice.
             Column(
@@ -4215,106 +4273,118 @@ internal fun LyricsOverlay(
                     .fillMaxWidth()
                     .then(if (isEditingLyrics) Modifier.imePadding().navigationBarsPadding() else Modifier)
                     .then(tabletopUpperHeight?.let { Modifier.height(it) } ?: Modifier.fillMaxHeight())
-                    .statusBarsPadding()
                     .then(if (isEditingLyrics) Modifier.padding(bottom = lyricsButtonArea) else Modifier.navigationBarsPadding())
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(bottom = 18.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                Box(Modifier.fillMaxWidth().zIndex(1f)) {
+                    LyricsHeaderBackdrop(
+                        visible = isActive && !isEditingLyrics && currentLyricsState is LyricsUiState.Ready,
+                        hazeState = lyricsHazeState,
+                        surface = tintColor.copy(alpha = 1f),
+                        edgeHeight = lyricsTopSoftEdgeHeight,
+                    )
+                    Column(
+                        Modifier.statusBarsPadding()
+                            .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
+                            .padding(top = 18.dp),
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_lucide_circle_play),
-                            contentDescription = null,
-                            tint = secondaryContentColor,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        AnimatedContent(
-                            targetState = song?.let { elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(it.title, it.id, language) to it.artist },
-                            modifier = Modifier.weight(1f),
-                            transitionSpec = {
-                                (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard)) +
-                                    slideInVertically(
-                                        animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.RefinedDecelerate),
-                                        initialOffsetY = { it / 8 },
-                                    )) togetherWith fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick))
-                            },
-                            label = "lyrics_track_header",
-                        ) { metadata ->
-                            if (metadata != null) Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                horizontalAlignment = Alignment.Start,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = metadata.first,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = contentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lucide_circle_play),
+                                    contentDescription = null,
+                                    tint = secondaryContentColor,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                                Text(
-                                    text = localizedArtistName(metadata.second, language),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = secondaryContentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                AnimatedContent(
+                                    targetState = song?.let { elovaire.music.droidbeauty.app.ui.i18n.localizedExternalAudioText(it.title, it.id, language) to it.artist },
+                                    modifier = Modifier.weight(1f),
+                                    transitionSpec = {
+                                        (fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard)) +
+                                            slideInVertically(
+                                                animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.RefinedDecelerate),
+                                                initialOffsetY = { it / 8 },
+                                            )) togetherWith fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Quick))
+                                    },
+                                    label = "lyrics_track_header",
+                                ) { metadata ->
+                                    if (metadata != null) Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        horizontalAlignment = Alignment.Start,
+                                    ) {
+                                        Text(
+                                            text = metadata.first,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = contentColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = localizedArtistName(metadata.second, language),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = secondaryContentColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            ElovaireAnimatedVisibility(
+                                visible = isEditingLyrics || currentLyricsState is LyricsUiState.Ready,
+                                enter = motionTransitions.contextMenuEnter(),
+                                exit = motionTransitions.contextMenuExit(),
+                                label = "lyrics_edit_action_visibility",
+                            ) {
+                                LyricsEditorActionButton(
+                                    iconResId = if (isEditingLyrics) {
+                                        R.drawable.ic_lucide_check
+                                    } else {
+                                        R.drawable.ic_lucide_square_pen
+                                    },
+                                    contentDescription = if (isEditingLyrics) copy.save else editLyricsAccessibilityLabel(language),
+                                    tint = contentColor,
+                                    enabled = !isEditingLyrics || canSubmitLyricsEdit,
+                                    onClick = {
+                                        if (isEditingLyrics) {
+                                            onSaveLyrics(lyricsDraft)
+                                        } else {
+                                            lyricsDraft = (currentLyricsState as? LyricsUiState.Ready)
+                                                ?.payload
+                                                ?.toEmbeddedLyricsText()
+                                                .orEmpty()
+                                            onClearLyricsEditorError()
+                                            isEditingLyrics = true
+                                        }
+                                    },
                                 )
                             }
                         }
-                    }
-                    ElovaireAnimatedVisibility(
-                        visible = isEditingLyrics || currentLyricsState is LyricsUiState.Ready,
-                        enter = motionTransitions.contextMenuEnter(),
-                        exit = motionTransitions.contextMenuExit(),
-                        label = "lyrics_edit_action_visibility",
-                    ) {
-                        LyricsEditorActionButton(
-                            iconResId = if (isEditingLyrics) {
-                                R.drawable.ic_lucide_check
-                            } else {
-                                R.drawable.ic_lucide_square_pen
-                            },
-                            contentDescription = if (isEditingLyrics) copy.save else editLyricsAccessibilityLabel(language),
-                            tint = contentColor,
-                            enabled = !isEditingLyrics || canSubmitLyricsEdit,
-                            onClick = {
-                                if (isEditingLyrics) {
-                                    onSaveLyrics(lyricsDraft)
-                                } else {
-                                    lyricsDraft = (currentLyricsState as? LyricsUiState.Ready)
-                                        ?.payload
-                                        ?.toEmbeddedLyricsText()
-                                        .orEmpty()
-                                    onClearLyricsEditorError()
-                                    isEditingLyrics = true
-                                }
-                            },
+
+                        Box(
+                            Modifier.padding(top = 14.dp, bottom = lyricsDividerBottomGap)
+                                .fillMaxWidth()
+                                .height(with(density) { 1.toDp() })
+                                .background(contentColor.copy(alpha = 0.18f)),
                         )
                     }
                 }
 
                 Box(
-                    Modifier.padding(top = 14.dp, bottom = lyricsDividerBottomGap)
-                        .fillMaxWidth()
-                        .height(with(density) { 1.toDp() })
-                        .background(contentColor.copy(alpha = 0.18f)),
-                )
-
-                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .testTag("lyrics_content_viewport")
-                        .onGloballyPositioned { coordinates ->
-                            lyricsViewportTopPx = coordinates.boundsInRoot().top
-                        },
+                        .hazeSource(lyricsHazeState, zIndex = 3f)
+                        .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
+                        .testTag("lyrics_content_viewport"),
                 ) {
                     AnimatedContent(
                         targetState = LyricsContentState(songKey, currentLyricsState, isEditingLyrics),
@@ -4403,61 +4473,6 @@ internal fun LyricsOverlay(
             }
         }
 
-        val lyricsTopEdgeOffsetPx = lyricsViewportTopPx - lyricsOverlayTopPx -
-            with(density) { lyricsDividerBottomGap.toPx() }
-        val lyricsTopEdgeOffset = with(density) { lyricsTopEdgeOffsetPx.toDp() }
-        ElovaireAnimatedVisibility(
-            visible = isActive && !isEditingLyrics && currentLyricsState is LyricsUiState.Ready && lyricsTopEdgeOffsetPx > 0f,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = lyricsTopEdgeOffset)
-                .fillMaxWidth()
-                .height(lyricsTopSoftEdgeHeight)
-                .zIndex(3f),
-            enter = fadeIn(animationSpec = motionSpecs.tween(MotionDuration.Standard)),
-            exit = fadeOut(animationSpec = motionSpecs.tween(MotionDuration.Fast)),
-            label = "lyrics_top_soft_edge_visibility",
-        ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val opacity = rememberSoftEdgeBlurMask(startIntensity = 1f, endIntensity = 0.5f)
-                val diffusion = remember {
-                    HazeProgressive.verticalGradient(
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                        startIntensity = 1f,
-                        endIntensity = 0f,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeBlur(
-                            input = HazeInput.Sources(lyricsHazeState),
-                            style = HazeBlurStyle {
-                                blurRadius(18.dp)
-                                progressive(diffusion)
-                                mask(opacity)
-                                noiseFactor(0f)
-                            },
-                            performanceMode = HazePerformanceMode.Balanced,
-                        ),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    surface,
-                                    surface.copy(alpha = 0.5f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        ),
-                )
-            }
-        }
-
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -4473,61 +4488,12 @@ internal fun LyricsOverlay(
                 exit = motionTransitions.standardExit(),
                 label = "lyrics_bottom_shadow_visibility",
             ) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val edgeMask = rememberSoftEdgeBlurMask(
-                        startIntensity = 0f,
-                        endIntensity = 1f,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            )
-                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                            .hazeBlur(
-                                input = HazeInput.Sources(lyricsHazeState),
-                                style = HazeBlurStyle {
-                                    blurRadius(34.dp)
-                                    backgroundColor(surface.copy(alpha = 0.42f))
-                                    colorEffects(listOf(
-                                        HazeColorEffect.tint(surface.copy(alpha = 0.12f)),
-                                        HazeColorEffect.tint(tintColor.copy(alpha = 0.025f)),
-                                    ))
-                                    noiseFactor(0.012f)
-                                },
-                                performanceMode = HazePerformanceMode.Balanced,
-                            )
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = edgeMask,
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            },
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            )
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        surface.copy(alpha = 0.18f),
-                                        surface.copy(alpha = 0.7f),
-                                    ),
-                                ),
-                            ),
-                    )
-                }
+                LyricsEdgeBlur(
+                    hazeState = lyricsHazeState,
+                    surface = tintColor.copy(alpha = 1f),
+                    top = false,
+                    modifier = Modifier.consumePointersWithoutSemantics(),
+                )
             }
         }
         Box(
@@ -5050,15 +5016,20 @@ private fun LyricsReadyContent(
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithCache {
                 val maskStartY = (size.height - bottomMaskHeightPx).coerceAtLeast(0f)
-                val edgeMask = Brush.verticalGradient(
+                val topMask = Brush.verticalGradient(
+                    colors = listOf(Color.Black, Color.Transparent),
+                    endY = topSoftEdgeHeight.toPx(),
+                )
+                val bottomMask = Brush.verticalGradient(
                     colors = listOf(Color.Transparent, Color.Black),
                     startY = maskStartY,
                     endY = size.height,
                 )
                 onDrawWithContent {
                     drawContent()
+                    drawRect(brush = topMask, blendMode = BlendMode.DstOut)
                     drawRect(
-                        brush = edgeMask,
+                        brush = bottomMask,
                         topLeft = Offset(0f, maskStartY),
                         size = androidx.compose.ui.geometry.Size(size.width, size.height - maskStartY),
                         blendMode = BlendMode.DstOut,

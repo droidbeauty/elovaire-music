@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -320,8 +319,6 @@ private fun HomeModuleRow(
             modifier = Modifier.size(20.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
     }
     if (showDivider) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            DividerLine(Modifier.fillMaxWidth(0.9f))
-        }
+        DividerLine()
     }
 }

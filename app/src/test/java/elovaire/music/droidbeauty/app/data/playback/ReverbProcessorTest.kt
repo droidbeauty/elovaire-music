@@ -8,6 +8,21 @@ import org.junit.Test
 
 class ReverbProcessorTest {
     @Test
+    fun longestTapSurvivesRingWrap() {
+        val processor = ReverbProcessor()
+        processor.configure(48_000, 1)
+        processor.setConfig(ReverbConfig(enabled = true, profile = ReverbProfile.Wet, decayMs = 500))
+        val frame = FloatArray(1)
+        repeat(48_000) { processor.processFrame(frame, 1) }
+        val longestDelay = ReverbProcessorModel.tapDurationsMs(500).diffuseMs * 48
+        for (index in 0..longestDelay) {
+            frame[0] = if (index == 0) 0.5f else 0f
+            processor.processFrame(frame, 1)
+        }
+        assertTrue(frame[0] > 0.001f)
+    }
+
+    @Test
     fun newStreamStartsWithFreshFeedbackAndDamping() {
         fun render(processor: ReverbProcessor): FloatArray {
             processor.configure(44_100, 1)

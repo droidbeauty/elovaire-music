@@ -6,11 +6,7 @@ import androidx.compose.ui.focus.focusRequester
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -68,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -92,6 +89,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.disabled
@@ -124,6 +122,7 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.equalizerAdjustment
 import elovaire.music.droidbeauty.app.ui.screens.common.sectionHeadingStyle
 import elovaire.music.droidbeauty.app.ui.i18n.appLocale
+import elovaire.music.droidbeauty.app.ui.i18n.equalizerCustomLabel
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
 import elovaire.music.droidbeauty.app.ui.interaction.elovairePillActionMotion
 import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
@@ -133,7 +132,7 @@ import elovaire.music.droidbeauty.app.ui.motion.MotionScale
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.InkText
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
+import elovaire.music.droidbeauty.app.ui.theme.LocalTextScale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -179,8 +178,9 @@ internal fun EqualizerScreen(
     val sanitizedSettings = remember(settings) { EqValuePolicy.sanitize(settings) }
     val defaultSettings = remember { EqValuePolicy.sanitize(EqSettings()) }
     val hasEqSettingsChanges = sanitizedSettings != defaultSettings
+    val labelScale = (LocalDensity.current.fontScale * LocalTextScale.current).coerceAtLeast(1f)
     val graphContentWidth = EQ_GRAPH_EDGE_PADDING * 2 +
-        EQ_BAND_SPACING * (EqualizerDspModel.BAND_COUNT - 1).coerceAtLeast(0).toFloat()
+        EQ_BAND_SPACING * labelScale * (EqualizerDspModel.BAND_COUNT - 1).coerceAtLeast(0).toFloat()
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -201,7 +201,7 @@ internal fun EqualizerScreen(
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = navigationBarInsetDp() + 20.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
         ) {
             item(key = "bands", contentType = "bands") {
                 Column {
@@ -242,7 +242,7 @@ internal fun EqualizerScreen(
                     ) {
                         EqDbScale(
                             modifier = Modifier
-                                .width(EQ_DB_SCALE_WIDTH)
+                                .width(EQ_DB_SCALE_WIDTH * labelScale)
                                 .height(EQ_BAND_PANEL_HEIGHT),
                         )
                         Column(
@@ -285,11 +285,7 @@ internal fun EqualizerScreen(
                 }
             }
             item(key = "preamp", contentType = "slider") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
-                ) {
+                Column(Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -302,11 +298,12 @@ internal fun EqualizerScreen(
                         )
                         Text(
                             text = formatPreampDb(settings.preampDb),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(6.dp))
                     ThinContinuousSlider(
                         value = settings.preampDb,
                         onValueChange = { onPreampChanged(EqValuePolicy.snapPreamp(it, magnetizeCenter = true)) },
@@ -316,7 +313,6 @@ internal fun EqualizerScreen(
                         visualStepSize = 1f,
                         modifier = Modifier.testTag("eq_preamp").semantics { contentDescription = preampLabel(language) },
                     )
-                    Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         listOf("−6", "0", "+6").forEach { label ->
                             Text(label, style = MaterialTheme.typography.labelLarge,
@@ -327,7 +323,7 @@ internal fun EqualizerScreen(
             }
             item(key = "tone", contentType = "effects") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
                 ) {
                     SectionHeading(
@@ -367,11 +363,7 @@ internal fun EqualizerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset)) {
                     SettingToggleRow(
                         title = harmonicEnhancerLabel(language),
-                        subtitle = if (settings.harmonicEnabled) {
-                            "${(settings.harmonicAmount * 100f).roundToInt()}%"
-                        } else {
-                            uiPhrase(language, UiPhrase.Off)
-                        },
+                        subtitle = "",
                         enabled = settings.harmonicEnabled,
                         onEnabledChanged = onHarmonicEnabledChanged,
                         modifier = Modifier.fillMaxWidth().testTag("eq_harmonic_toggle"),
@@ -429,8 +421,9 @@ internal fun EqualizerScreen(
                         )
                         Text(
                             text = if (settings.reverbDurationMs <= 0) uiPhrase(language, UiPhrase.Off) else "${settings.reverbDurationMs} ms",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Row(
@@ -446,8 +439,7 @@ internal fun EqualizerScreen(
                             label = uiPhrase(language, UiPhrase.Reset),
                             selected = false,
                             emphasized = true,
-                            emphasisAlpha = if (settings.reverbDurationMs != 0 || settings.reverbProfile != ReverbProfile.Dry) 1f else 0.4f,
-                            useSubtleIdleBackground = true,
+                            enabled = settings.reverbDurationMs != 0 || settings.reverbProfile != ReverbProfile.Dry,
                             onClick = onResetReverb,
                         )
                         ReverbProfile.entries.forEach { profile ->
@@ -457,7 +449,6 @@ internal fun EqualizerScreen(
                                     ReverbProfile.Wet -> uiPhrase(language, UiPhrase.Wet)
                                 },
                                 selected = settings.reverbDurationMs > 0 && settings.reverbProfile == profile,
-                                useSubtleIdleBackground = true,
                                 onClick = { onReverbProfileChanged(profile) },
                             )
                         }
@@ -555,14 +546,15 @@ private fun EqMacroSliderRow(
         ) {
             Text(
                 text = title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(end = ElovaireSpacing.itemGap),
+                style = MaterialTheme.typography.bodyLarge,
+                color = readableSecondaryTextColor(),
             )
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
+                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         ThinContinuousSlider(
@@ -591,7 +583,11 @@ private fun EqMacroKnob(
     val range = valueRange.endInclusive - valueRange.start
     val normalized = ((safeValue - valueRange.start) / range).coerceIn(0f, 1f)
     val accent = MaterialTheme.colorScheme.equalizerAdjustment
+    val currentValue by rememberUpdatedState(safeValue)
+    var dragging by remember { mutableStateOf(false) }
     val valueText = formatTonePercent(safeValue, signed = valueRange.start < 0f)
+    val separateValue = LocalDensity.current.fontScale * LocalTextScale.current > 1.16f
+    val valueStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 
     Column(
         modifier = modifier.widthIn(max = 112.dp),
@@ -600,60 +596,90 @@ private fun EqMacroKnob(
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(84.dp)
                 .semantics {
                     contentDescription = title
+                    stateDescription = valueText
                     progressBarRangeInfo = ProgressBarRangeInfo(safeValue, valueRange, steps = (range * 100f).roundToInt() - 1)
                     setProgress { requested ->
+                        if (!requested.isFinite()) return@setProgress false
                         currentOnValueChange(snapEqMacroValue(requested, valueRange))
                         true
                     }
                 }
                 .pointerInput(valueRange) {
-                    detectDragGestures { change, _ ->
+                    // Lock the first drag axis so crossing the center never flips the dial.
+                    var horizontal: Boolean? = null
+                    var position = 0f
+                    var lastValue = 0f
+                    val travel = 160.dp.toPx()
+                    detectDragGestures(
+                        onDragStart = {
+                            horizontal = null
+                            position = currentValue
+                            lastValue = position
+                            dragging = true
+                        },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
+                    ) { change, delta ->
                         change.consume()
-                        val fraction = circularKnobValueForOffset(change.position, Size(size.width.toFloat(), size.height.toFloat()), 135f, 270f)
-                        currentOnValueChange(snapEqMacroValue(valueRange.start + fraction * range, valueRange))
+                        if (horizontal == null && delta != Offset.Zero) horizontal = abs(delta.x) > abs(delta.y)
+                        val distance = if (horizontal == true) delta.x else -delta.y
+                        position = (position + distance / travel).coerceIn(valueRange)
+                        val next = snapEqMacroValue(position, valueRange)
+                        if (next != lastValue) {
+                            lastValue = next
+                            currentOnValueChange(next)
+                        }
                     }
                 }
                 .pointerInput(valueRange) {
                     detectTapGestures { offset ->
-                        val fraction = circularKnobValueForOffset(offset, Size(size.width.toFloat(), size.height.toFloat()), 135f, 270f)
+                        val bounds = Size(size.width.toFloat(), size.height.toFloat())
+                        if ((offset - Offset(bounds.width / 2, bounds.height / 2)).getDistance() < bounds.minDimension * 0.3f) {
+                            return@detectTapGestures
+                        }
+                        val fraction = circularKnobValueForOffset(offset, bounds, 135f, 270f)
                         currentOnValueChange(snapEqMacroValue(valueRange.start + fraction * range, valueRange))
                     }
                 },
             contentAlignment = Alignment.Center,
         ) {
             val face = readableCardSurfaceColor()
-            val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-            val ticks = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+            val ink = MaterialTheme.colorScheme.onSurface
+            val zero = -valueRange.start / range
             Canvas(Modifier.fillMaxSize()) {
-                val radius = size.minDimension / 2f - 3.dp.toPx()
-                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension / 2f - 9.dp.toPx()
                 drawCircle(face, radius, center)
-                drawCircle(outline, radius, center, style = Stroke(width = 2.dp.toPx()))
+                drawCircle(ink.copy(alpha = 0.12f), radius, style = Stroke(1.dp.toPx()))
                 repeat(31) { index ->
-                    val angle = Math.toRadians((135f + 270f * index / 30f).toDouble())
-                    val inner = radius + 3.dp.toPx()
-                    val outer = radius + (if (index % 5 == 0) 8.dp else 6.dp).toPx()
-                    drawLine(ticks, Offset(center.x + cos(angle).toFloat() * inner, center.y + sin(angle).toFloat() * inner),
-                        Offset(center.x + cos(angle).toFloat() * outer, center.y + sin(angle).toFloat() * outer), 1.dp.toPx())
+                    val angle = Math.toRadians((135f + 9f * index).toDouble())
+                    val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                    val major = index % 5 == 0
+                    drawLine(
+                        ink.copy(alpha = if (major) 0.55f else 0.23f),
+                        center + direction * (radius + 4.dp.toPx()),
+                        center + direction * (radius + (if (major) 8.dp else 6.dp).toPx()),
+                        1.dp.toPx(),
+                    )
                 }
+                drawArc(
+                    accent, 135f + zero * 270f, (normalized - zero) * 270f, false,
+                    topLeft = center - Offset(radius, radius), size = Size(radius * 2, radius * 2),
+                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+                )
                 val angle = Math.toRadians((135f + 270f * normalized).toDouble())
-                drawCircle(accent, 2.5.dp.toPx(), Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius))
+                val marker = center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * radius
+                if (dragging) drawCircle(accent.copy(alpha = 0.2f), 8.dp.toPx(), marker)
+                drawCircle(accent, (if (dragging) 4.dp else 3.dp).toPx(), marker)
             }
-            AnimatedContent(
-                targetState = valueText,
-                transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
-                label = "eq_value",
-            ) { displayed ->
-                Text(displayed, style = MaterialTheme.typography.labelLarge.copy(fontSize = elovaireScaledSp(14f), fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-            }
+            if (!separateValue) Text(valueText, style = valueStyle, color = ink, maxLines = 1)
         }
+        if (separateValue) Text(valueText, style = valueStyle, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = elovaireScaledSp(0.5f)),
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
             color = readableSecondaryTextColor(),
             textAlign = TextAlign.Center,
         )
@@ -727,7 +753,7 @@ private fun EqPresetSelector(
     } else null
     val activeBuiltIn = if (selectedCustom == null && equalizerEnabled) currentSettings.matchingEqPresetName(presets) else null
     val activeLabel = selectedCustom?.name ?: activeBuiltIn?.let { localizedEqualizerPreset(it, language) }
-        ?: ("EQ: " + uiPhrase(language, UiPhrase.Off))
+        ?: if (equalizerEnabled) equalizerCustomLabel(language) else "EQ: " + uiPhrase(language, UiPhrase.Off)
     Box(modifier = modifier) {
         EqPresetSelectorButton(expanded, activeLabel) { onExpandedChange(!expanded) }
     }
@@ -911,9 +937,7 @@ private fun DeleteEqPresetDialog(
     ) { close ->
         Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
         PopupActions {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text(uiPhrase(language, UiPhrase.Cancel), color = MaterialTheme.colorScheme.onSurface)
-            }
+            EqPresetPill(label = uiPhrase(language, UiPhrase.Cancel), selected = false, onClick = onDismiss)
             PopupConfirmButton(
                 label = uiPhrase(language, UiPhrase.Delete),
                 destructive = true,
@@ -996,9 +1020,9 @@ private fun EqPresetMenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ElovaireRadii.module))
+            .clip(RoundedCornerShape(ElovaireRadii.button))
             .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent,
             )
             .elovaireActionBump(
                 interactionSource = interactionSource,
@@ -1017,12 +1041,16 @@ private fun EqPresetMenuItem(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selected) {
+            Icon(painterResource(R.drawable.ic_lucide_check), null, Modifier.size(16.dp))
+        }
         Text(
             text = label,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
+            modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
         )
         EqMiniResponseGraph(
@@ -1195,15 +1223,13 @@ private fun SpaciousnessModeMenu(
             label = uiPhrase(language, UiPhrase.Reset),
             selected = false,
             emphasized = true,
-            emphasisAlpha = if (spaciousnessAmount > 0.001f) 1f else 0.4f,
-            useSubtleIdleBackground = true,
+            enabled = spaciousnessAmount > 0.001f,
             onClick = onReset,
         )
         modes.forEach { mode ->
             EqPresetPill(
                 label = mode.displayLabel(language),
                 selected = spaciousnessAmount > 0.001f && mode == currentMode,
-                useSubtleIdleBackground = true,
                 onClick = {
                     onModeSelected(
                         if (spaciousnessAmount > 0.001f && mode == currentMode) {
@@ -1224,33 +1250,25 @@ private fun EqPresetPill(
     selected: Boolean,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
-    emphasisAlpha: Float = 1f,
-    useSubtleIdleBackground: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val targetBackgroundColor = if (emphasized) {
-        MaterialTheme.colorScheme.primary.copy(alpha = emphasisAlpha)
-    } else if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-    } else if (useSubtleIdleBackground) {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-    }
+    val colors = MaterialTheme.colorScheme
     val backgroundColor by animateColorAsState(
-        targetValue = targetBackgroundColor,
+        targetValue = when {
+            !enabled -> colors.onSurface.copy(alpha = 0.05f)
+            emphasized -> colors.primary
+            selected -> colors.onSurface
+            else -> colors.onSurface.copy(alpha = 0.08f)
+        },
         animationSpec = rememberMotionSpecs().tween(MotionDuration.Fast),
         label = "eq_preset_selection",
     )
-    val contentColor = if (!enabled) {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-    } else if (emphasized) {
-        MaterialTheme.colorScheme.onPrimary
-    } else if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+    val contentColor = when {
+        !enabled -> readableSecondaryTextColor()
+        emphasized -> colors.onPrimary
+        selected -> colors.surface
+        else -> colors.onSurface
     }
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
@@ -1260,12 +1278,12 @@ private fun EqPresetPill(
             label = "${label}_eq_preset_scale",
         ),
         shape = RoundedCornerShape(ElovaireRadii.pill),
-        color = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+        color = Color.Transparent,
     ) {
         Text(
             text = label,
             modifier = Modifier
-                .clip(RoundedCornerShape(ElovaireRadii.pill))
+                .drawBehind { drawRect(backgroundColor) }
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
@@ -1276,6 +1294,7 @@ private fun EqPresetPill(
                 .then(if (selected) Modifier.semantics { this.selected = true } else Modifier)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected || emphasized) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
         )
     }
@@ -1516,7 +1535,7 @@ private fun EqDbScale(
     modifier: Modifier = Modifier,
 ) {
     val eqGraphConfig = remember { EqualizerDspConfig() }
-    val markerColor = readableSecondaryTextColor().copy(alpha = 0.78f)
+    val markerColor = readableSecondaryTextColor()
     val levels = remember { eqDbLevels() }
     BoxWithConstraints(modifier = modifier) {
         val topPadding = maxHeight * 0.08f
@@ -1533,7 +1552,7 @@ private fun EqDbScale(
             ) {
                 Text(
                     text = formatEqDbLabel(levelDb),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = elovaireScaledSp(9f)),
+                    style = MaterialTheme.typography.labelSmall,
                     color = markerColor,
                 )
                 Row(
@@ -1569,9 +1588,9 @@ private fun EqBandFrequencyLabels(
     BoxWithConstraints(
         modifier = modifier
             .width(contentWidth)
-            .height(40.dp),
+            .heightIn(min = 40.dp),
     ) {
-        val labelWidth = 36.dp
+        val labelWidth = (maxWidth - EQ_GRAPH_EDGE_PADDING * 2) / (labels.size - 1)
         val graphWidth = maxWidth - (EQ_GRAPH_EDGE_PADDING * 2)
         labels.forEachIndexed { index, label ->
             val fraction = bandFractions.getOrElse(index) { 0f }
@@ -1594,15 +1613,16 @@ private fun EqBandFrequencyLabels(
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = elovaireScaledSp(10f)),
-                    color = readableSecondaryTextColor().copy(alpha = 0.88f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = readableSecondaryTextColor(),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
                 Text(
                     text = formatEqDbLabel(gainDb),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = elovaireScaledSp(9.6f), fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (gainDb == 0f) 0.45f else 0.9f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = if (gainDb == 0f) FontWeight.Medium else FontWeight.SemiBold,
+                    color = if (gainDb == 0f) readableSecondaryTextColor() else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
             }
@@ -1834,6 +1854,7 @@ internal fun ThinContinuousSlider(
         val origin = if (centerFraction == 0f) lineWidth / 2f else inset + width * centerFraction
         drawLine(knobColor.copy(alpha = alpha), Offset(origin, y), Offset(x, y),
             strokeWidth = lineWidth, cap = StrokeCap.Round)
+        if (dragging) drawCircle(knobColor.copy(alpha = 0.12f), inset + 5.dp.toPx(), Offset(x, y))
         drawCircle(knobColor.copy(alpha = if (fullOpacityKnob) 1f else alpha), inset, Offset(x, y))
     }
 }

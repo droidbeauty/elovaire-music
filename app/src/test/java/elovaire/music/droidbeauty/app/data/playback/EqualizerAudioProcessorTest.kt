@@ -41,8 +41,11 @@ class EqualizerAudioProcessorTest {
         processor.updateSettings(EqSettings(bands = bands, bass = 0.8f))
         val dynamic = process(375)
         assertTrue(dynamic > settled)
+        val applications = processor.debugSnapshot().coefficientApplications
         val active = process(32)
         assertTrue(active > dynamic)
+        // Only the eight tone filters per channel need updates while the band gains are stable.
+        assertEquals(2L * 8 * (active - dynamic), processor.debugSnapshot().coefficientApplications - applications)
         processor.configure(AudioProcessor.AudioFormat(96_000, 2, C.ENCODING_PCM_16BIT))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         assertTrue(process(1) > active)

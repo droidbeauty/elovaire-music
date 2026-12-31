@@ -486,6 +486,7 @@ class PlayerBackdropInstrumentedTest {
                 }
             }
         }
+        capture("player-transport.png")
         if (composeRule.onAllNodesWithTag("now_playing_queue_list").fetchSemanticsNodes().isEmpty()) {
             composeRule.onNodeWithContentDescription("Queue").performClick()
         }
@@ -524,6 +525,14 @@ class PlayerBackdropInstrumentedTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Backdrop lyric line 0").assertIsDisplayed()
         capture("player-lyrics-blur.png")
+        val viewport = composeRule.onNodeWithTag("lyrics_content_viewport", useUnmergedTree = true)
+        val header = composeRule.onNodeWithTag("lyrics_header_backdrop", useUnmergedTree = true)
+        val backdrop = header.getUnclippedBoundsInRoot()
+        assertEquals(0f, backdrop.top.value, 1f)
+        assertEquals(50f, (backdrop.bottom - viewport.getUnclippedBoundsInRoot().top).value, 1f)
+        composeRule.onNodeWithTag("lyrics_lines_list", useUnmergedTree = true).performScrollToIndex(10)
+        assertEquals(backdrop, header.getUnclippedBoundsInRoot())
+        capture("player-lyrics-scrolled.png")
         composeRule.onNodeWithContentDescription("Hide lyrics").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Queue").assertIsDisplayed()

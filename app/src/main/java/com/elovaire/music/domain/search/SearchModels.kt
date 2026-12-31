@@ -511,7 +511,7 @@ internal fun sortRankedAlbums(ranked: List<RankedResult<SearchableAlbum>>): List
 }
 
 internal fun buildNormalizedComposite(vararg parts: String): String {
-    return buildString {
+    return buildString(parts.sumOf { it.length } + parts.size) {
         parts.forEach { part ->
             if (part.isBlank()) return@forEach
             if (isNotEmpty()) append(' ')

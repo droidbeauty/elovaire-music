@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
+import elovaire.music.droidbeauty.app.ui.screens.common.readableCardSurfaceColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import elovaire.music.droidbeauty.app.BuildConfig
@@ -69,6 +70,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -491,19 +494,24 @@ private fun LanguagePickerRow(
     ) {
         SettingLabels(copy.language, subtitle = "", modifier = Modifier.weight(1f).widthIn(min = 96.dp))
         Row(
+            modifier = Modifier
+                .background(readableCardSurfaceColor(), RoundedCornerShape(ElovaireRadii.pill))
+                .padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionHeaderGap),
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_lucide_languages),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
             Text(
                 text = selectedLanguage.nativeName,
+                modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Icon(
+                painter = painterResource(id = R.drawable.ic_lucide_chevron_left),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
             )
         }
     }

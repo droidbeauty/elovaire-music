@@ -207,12 +207,7 @@ internal fun RecentlyAddedAlbumsScreen(
                             )
                         }
                         if (index != matchingAlbums.lastIndex) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                DividerLine(modifier = Modifier.fillMaxWidth(0.9f))
-                            }
+                            DividerLine()
                         }
                     }
                 }

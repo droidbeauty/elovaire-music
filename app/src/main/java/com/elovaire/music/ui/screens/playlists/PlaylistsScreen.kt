@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.widthIn
 import elovaire.music.droidbeauty.app.ui.screens.common.MediaEmptyState
 import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
@@ -205,8 +206,7 @@ internal fun PlaylistsScreen(
                         contentType = "smart_mix_rows",
                     ) {
                         Column(Modifier.fillMaxWidth().groupedSurface()) {
-                            smartPlaylists.forEachIndexed { index, row ->
-                                if (index != 0) DividerLine(Modifier.padding(horizontal = ElovaireSpacing.moduleInset))
+                            smartPlaylists.forEach { row ->
                                 SmartPlaylistListRow(
                                     result = row,
                                     onClick = { origin -> onOpenSmartPlaylist(row, origin) },
@@ -357,7 +357,7 @@ private fun SmartPlaylistListRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -427,7 +427,7 @@ internal fun PlaylistGridTile(
         Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
             Text(
                 text = playlist.name,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

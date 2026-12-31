@@ -278,7 +278,9 @@ internal class ReverbProcessor {
             return
         }
         if (leftDelay.isEmpty()) {
-            val size = (samplesPerMillisecond * (MAX_REVERB_DURATION_MS + 96)).toInt().coerceAtLeast(128)
+            // All taps read before the current frame overwrites the oldest sample.
+            val taps = ReverbProcessorModel.tapDurationsMs(MAX_REVERB_DURATION_MS).toSamples(samplesPerMillisecond)
+            val size = maxOf(taps.primary, taps.secondary, taps.diffuse, taps.cross)
             leftDelay = FloatArray(size)
             if (channelCount > 1) rightDelay = FloatArray(size)
         }

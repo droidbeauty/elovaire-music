@@ -8,53 +8,54 @@ internal object LibrarySongDuplicateResolver {
         mediaStoreSongs: List<Song>,
         safSongs: List<Song>,
     ): List<Song> {
-        val acceptedMediaStoreSongs = dedupeByStrongIdentity(mediaStoreSongs)
-        if (safSongs.isEmpty()) return acceptedMediaStoreSongs
-
-        val acceptedSafSongs = dedupeByStrongIdentity(safSongs)
-        if (acceptedMediaStoreSongs.isEmpty()) return acceptedSafSongs
-
-        val accepted = ArrayList<Song>(acceptedMediaStoreSongs.size + acceptedSafSongs.size)
-        accepted += acceptedMediaStoreSongs
-
-        val mediaStoreStrongKeys = HashSet<String>(acceptedMediaStoreSongs.size * 3)
-        acceptedMediaStoreSongs.forEach { song -> addStrongKeys(song, mediaStoreStrongKeys) }
-
-        acceptedSafSongs.forEach { safSong ->
-            val stableKey = MediaIdentityResolver.stableKey(safSong)
-            val pathKey = normalizedRealPath(safSong.libraryPath)?.let { "path:$it" }
-            val uriKey = safSong.uri.canonicalOpaqueIdentity()
-                .takeIf(String::isNotBlank)
-                ?.let { "uri:$it" }
-            val duplicate = stableKey in mediaStoreStrongKeys ||
-                pathKey in mediaStoreStrongKeys ||
-                uriKey in mediaStoreStrongKeys
-            if (!duplicate) {
-                accepted += safSong
-                mediaStoreStrongKeys += stableKey
-                pathKey?.let(mediaStoreStrongKeys::add)
-                uriKey?.let(mediaStoreStrongKeys::add)
-            }
+        val accepted = ArrayList<Song>(mediaStoreSongs.size + safSongs.size)
+        val mediaKeys = HashSet<String>(mediaStoreSongs.size * 3)
+        mediaStoreSongs.forEach { song ->
+            if (mediaKeys.accept(song)) accepted += song
         }
+        appendSafSongs(safSongs, mediaKeys, accepted)
         return accepted
     }
 
     fun dedupeLoadedSnapshotSongs(songs: List<Song>): List<Song> {
-        fun isMediaStoreSong(song: Song): Boolean {
+        val accepted = ArrayList<Song>(songs.size)
+        val mediaKeys = HashSet<String>(songs.size * 3)
+        val safSongs = ArrayList<Song>()
+        for (song in songs) {
             val source = MediaIdentityResolver.resolve(song)
-            return source is MediaSourceIdentity.MediaStoreItem ||
-                (source == null && song.id > 0L)
+            if (source is MediaSourceIdentity.MediaStoreItem || (source == null && song.id > 0L)) {
+                if (mediaKeys.accept(song, source)) accepted += song
+            } else {
+                safSongs += song
+            }
         }
-        val (mediaStoreSongs, safSongs) = songs.partition(::isMediaStoreSong)
-        return mergeMediaStoreAndSafSongs(mediaStoreSongs, safSongs)
+        appendSafSongs(safSongs, mediaKeys, accepted)
+        return accepted
     }
 
-    private fun addStrongKeys(song: Song, keys: MutableSet<String>) {
-        keys += MediaIdentityResolver.stableKey(song)
-        normalizedRealPath(song.libraryPath)?.let { keys += "path:$it" }
-        song.uri.canonicalOpaqueIdentity()
-            .takeIf(String::isNotBlank)
-            ?.let { keys += "uri:$it" }
+    private fun appendSafSongs(songs: List<Song>, mediaKeys: Set<String>, accepted: MutableList<Song>) {
+        if (songs.isEmpty()) return
+        val safKeys = HashSet<String>(songs.size * 3)
+        for (song in songs) {
+            if (safKeys.accept(song, preferredKeys = mediaKeys)) accepted += song
+        }
+    }
+
+    private fun MutableSet<String>.accept(
+        song: Song,
+        source: MediaSourceIdentity? = MediaIdentityResolver.resolve(song),
+        preferredKeys: Set<String> = emptySet(),
+    ): Boolean {
+        val stable = MediaIdentityResolver.stableKey(song, source)
+        val path = normalizedRealPath(song.libraryPath)?.let { "path:$it" }
+        val uri = song.uri.canonicalOpaqueIdentity().takeIf(String::isNotBlank)?.let { "uri:$it" }
+        if (stable in this || path in this || uri in this) return false
+
+        // The first SAF match reserves its keys even when MediaStore wins across sources.
+        add(stable)
+        path?.let(::add)
+        uri?.let(::add)
+        return stable !in preferredKeys && path !in preferredKeys && uri !in preferredKeys
     }
 
     internal fun normalizedRealPath(path: String?): String? {
@@ -70,24 +71,5 @@ internal object LibrarySongDuplicateResolver {
             return null
         }
         return value
-    }
-
-    private fun dedupeByStrongIdentity(songs: List<Song>): List<Song> {
-        val accepted = ArrayList<Song>(songs.size)
-        val keys = HashSet<String>(songs.size)
-        songs.forEach { song ->
-            val stableKey = MediaIdentityResolver.stableKey(song)
-            val pathKey = normalizedRealPath(song.libraryPath)?.let { "path:$it" }
-            val uriKey = song.uri.canonicalOpaqueIdentity()
-                .takeIf(String::isNotBlank)
-                ?.let { "uri:$it" }
-            if (stableKey !in keys && pathKey !in keys && uriKey !in keys) {
-                accepted += song
-                keys += stableKey
-                pathKey?.let(keys::add)
-                uriKey?.let(keys::add)
-            }
-        }
-        return accepted
     }
 }

@@ -184,6 +184,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.songSortLabel
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
 import kotlin.math.min
@@ -910,14 +911,7 @@ internal fun AlbumCollectionContent(
                         item.revealIndex != sortedEntries.lastIndex &&
                         displayItems.getOrNull(displayIndex + 1) !is AlbumCollectionDisplayItem.MonthHeader
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            DividerLine(
-                                modifier = Modifier.fillMaxWidth(0.9f),
-                            )
-                        }
+                        DividerLine()
                     }
                 }
             }
@@ -2816,15 +2810,14 @@ internal fun FavoriteAlbumsModule(
             // The first album row supplies the other 8 dp of the 10 dp gap.
             Spacer(Modifier.height(2.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columnWidth = 138.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val columns = ((maxWidth + 12.dp) / (columnWidth + 12.dp)).toInt()
+                val gap = ElovaireSpacing.itemGap
+                val columnWidth = ElovaireSpacing.mediaRowArtwork + 10.dp +
+                    84.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val columns = ((maxWidth + gap) / (columnWidth + gap)).toInt()
                     .coerceIn(1, minOf(3, albums.size))
                 Column {
-                    remember(albums, columns) { albums.take(6).chunked(columns) }.forEachIndexed { index, group ->
-                        if (index != 0) {
-                            Box(divider)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    remember(albums, columns) { albums.take(6).chunked(columns) }.forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                             group.forEach { album ->
                                 key(album.id) {
                                     val uri = rememberAlbumArtworkUri(album)
@@ -2878,14 +2871,14 @@ private fun AlbumShortcut(
             onCard = true,
             uri = uri,
             title = title,
-            modifier = Modifier.size(40.dp).albumSharedArtwork(albumId = album.id, sourceToken = token),
+            modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork).albumSharedArtwork(albumId = album.id, sourceToken = token),
             requestedSizePx = 192,
-            cornerRadius = ElovaireRadii.gridArtwork,
+            cornerRadius = ElovaireRadii.artworkSmall,
             placeholderIconSize = SmallArtworkPlaceholderIconSize,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                title, style = MaterialTheme.typography.mediaTitle,
                 color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -2940,7 +2933,7 @@ internal fun ArtistRow(
         ) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -3022,7 +3015,7 @@ private fun GenreRow(
         ) {
             Text(
                 text = localizedGenreName(genre.name, language),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -3139,7 +3132,7 @@ internal fun HomeRecentSongRow(
                     ExplicitTitleText(
                         title = song.title,
                         isExplicit = song.isExplicit,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.mediaTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -3149,7 +3142,7 @@ internal fun HomeRecentSongRow(
                 Text(
                     text = localizedArtistName(song.artist, LocalAppLanguage.current),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    color = readableSecondaryTextColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3178,7 +3171,7 @@ internal fun HomeRecentSongRow(
             }
         }
         if (showDivider) {
-            DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
+            DividerLine()
         }
     }
 }
@@ -3294,7 +3287,7 @@ private fun AlbumGridCard(
             ) {
                 Text(
                     text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.mediaTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3382,7 +3375,7 @@ internal fun CompactAlbumRow(
             ) {
                 Text(
                     text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.mediaTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

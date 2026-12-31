@@ -98,6 +98,7 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 
@@ -759,7 +760,7 @@ internal fun PlaylistSongRow(
                 uri = song.artUri,
                 title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
                 modifier = Modifier.matchParentSize(),
-                cornerRadius = ElovaireRadii.artwork,
+                cornerRadius = ElovaireRadii.artworkSmall,
                 placeholderIconSize = SmallArtworkPlaceholderIconSize,
             )
             androidx.compose.animation.AnimatedVisibility(
@@ -769,7 +770,7 @@ internal fun PlaylistSongRow(
                 exit = fadeOut(animationSpec = motionSpecs.tween(60)),
             ) {
                 PlaybackActiveArtworkOverlay(
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(ElovaireRadii.artwork))
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(ElovaireRadii.artworkSmall))
                         .background(Color.Black.copy(alpha = 0.42f)),
                 )
             }
@@ -781,7 +782,7 @@ internal fun PlaylistSongRow(
             ExplicitTitleText(
                 title = song.title,
                 isExplicit = song.isExplicit,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -789,7 +790,7 @@ internal fun PlaylistSongRow(
             )
             Text(
                 text = localizedArtistName(song.artist, LocalAppLanguage.current),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodySmall,
                 color = readableSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

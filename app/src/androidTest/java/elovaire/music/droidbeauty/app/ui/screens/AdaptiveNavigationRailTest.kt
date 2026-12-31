@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -55,6 +56,33 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class AdaptiveNavigationRailTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun bottomBarMovesTheLargerIconToTheSelectedTab() {
+        var route by mutableStateOf(HOME_ROUTE)
+        rule.setContent {
+            ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                BottomNavigationBar(
+                    currentRoute = route,
+                    suppressEnterAnimation = false,
+                    destinations = DefaultTopLevelDestinations,
+                    onNavigate = { route = it },
+                )
+            }
+        }
+        fun checkSizes(active: String) {
+            DefaultTopLevelDestinations.forEach { destination ->
+                val icon = rule.onNodeWithTag("bottom_nav_${destination.route}", useUnmergedTree = true)
+                val bounds = icon.getBoundsInRoot()
+                val size = if (destination.route == active) 24f else 22f
+                assertEquals(size, (bounds.right - bounds.left).value, 0.5f)
+                assertEquals(size, (bounds.bottom - bounds.top).value, 0.5f)
+            }
+        }
+        checkSizes(HOME_ROUTE)
+        rule.onNodeWithTag("bottom_nav_$SEARCH_ROUTE", useUnmergedTree = true).performClick()
+        checkSizes(SEARCH_ROUTE)
+    }
 
     @Test
     fun railSpaceIsConsideredBeforeChoosingFoldPanes() {

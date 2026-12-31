@@ -468,7 +468,7 @@ internal class EqualizerAudioProcessor(
     private var activeBandFrequenciesHz = EqualizerDspModel.BAND_CENTER_FREQUENCIES_HZ.copyOf()
     private var activeBandIndices = IntArray(EqualizerDspModel.BAND_COUNT)
     private var activeBandCount = 0
-    private var bandCoefficientPlan = Array(EqualizerDspModel.BAND_COUNT) { BiquadCoefficients.identity() }
+    private val appliedBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
     private var bassHighPassCoefficient = BiquadCoefficients.identity()
     private var bassDetectorCoefficient = BiquadCoefficients.identity()
     private var bassCoefficient = BiquadCoefficients.identity()
@@ -757,6 +757,7 @@ internal class EqualizerAudioProcessor(
         limiterGain = 1f
         limiterGainReductionDb = 0f
         bassEnergyEnvelope.fill(0f)
+        appliedBandGainsDb.fill(Float.NaN)
         currentBandGainsDb.fill(0f)
         targetBandGainsDb.fill(0f)
         activeBandCount = 0
@@ -931,17 +932,25 @@ internal class EqualizerAudioProcessor(
         for (bandIndex in currentBandGainsDb.indices) {
             val frequencyHz = activeBandFrequenciesHz.getOrElse(bandIndex) { -1f }
             val bandIsActive = frequencyHz > 0f && abs(currentBandGainsDb[bandIndex]) > 0.01f
-            bandCoefficientPlan[bandIndex] = if (bandIsActive) {
+            if (bandIsActive) activeBandIndices[activeBandCount++] = bandIndex
+            // Dynamic bass keeps updating even after the equalizer bands settle.
+            val gainDb = if (bandIsActive) currentBandGainsDb[bandIndex] else 0f
+            if (appliedBandGainsDb[bandIndex] == gainDb) continue
+            val coefficients = if (bandIsActive) {
                 BiquadCoefficients.peaking(
                     sampleRateHz = sampleRateHz.toFloat(),
                     centerFrequencyHz = frequencyHz,
                     q = EqualizerDspModel.bandDefinition(bandIndex).q,
-                    gainDb = currentBandGainsDb[bandIndex],
+                    gainDb = gainDb,
                 )
             } else {
                 BiquadCoefficients.identity()
             }
-            if (bandIsActive) activeBandIndices[activeBandCount++] = bandIndex
+            for (channel in bandFilters) {
+                channel[bandIndex].setCoefficients(coefficients)
+                coefficientApplications += 1L
+            }
+            appliedBandGainsDb[bandIndex] = gainDb
         }
         bassHighPassCoefficient = if (currentBassAmount > 0.0005f) {
             BiquadCoefficients.highPass(
@@ -1010,10 +1019,6 @@ internal class EqualizerAudioProcessor(
     private fun applyCoefficientPlan() {
         toneFiltersIdle = true
         for (channelIndex in 0 until channelCount) {
-            for (bandIndex in currentBandGainsDb.indices) {
-                bandFilters[channelIndex][bandIndex].setCoefficients(bandCoefficientPlan[bandIndex])
-                coefficientApplications += 1L
-            }
             bassHighPassFilters[channelIndex].setCoefficients(bassHighPassCoefficient)
             bassDetectorFilters[channelIndex].setCoefficients(bassDetectorCoefficient)
             bassFilters[channelIndex].setCoefficients(bassCoefficient)

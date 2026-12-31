@@ -10,6 +10,13 @@ import org.junit.Test
 
 class MediaIdentityTest {
     @Test
+    fun revisionKeysPreserveFieldOrderAndMissingValueMarkers() {
+        assertEquals("1000:10:-:0", MediaIdentityResolver.sourceRevisionKey(1000L, 10L))
+        assertEquals("-:-:42:0", MediaIdentityResolver.sourceRevisionKey(-1L, null, 42L))
+        assertEquals("0:0:0:1", MediaRevision(0L, 0L, 0L, 1L).stableKey)
+    }
+
+    @Test
     fun mediaStoreIdentityIncludesVolume() {
         val primary = MediaIdentityResolver.mediaStore("external_primary", 42L)
         val removable = MediaIdentityResolver.mediaStore("1234-5678", 42L)

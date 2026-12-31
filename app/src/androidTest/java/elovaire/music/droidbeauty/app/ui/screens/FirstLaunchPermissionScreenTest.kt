@@ -58,12 +58,14 @@ class FirstLaunchPermissionScreenTest {
                 }
             }
         }
+        // Apply the initial window insets before sampling the wordmark during its 120 ms hold.
+        rule.mainClock.advanceTimeByFrame()
         val brand = rule.onNodeWithText("ELOVAIRE").assertIsDisplayed()
         val centeredBrand = brand.getUnclippedBoundsInRoot()
         val root = rule.onRoot().getUnclippedBoundsInRoot()
         val brandCenterY = (centeredBrand.top.value + centeredBrand.bottom.value) / 2f
         val rootCenterY = (root.top.value + root.bottom.value) / 2f
-        assertTrue(abs(brandCenterY - rootCenterY) < 50f)
+        assertTrue("Wordmark $centeredBrand should be centered in $root", abs(brandCenterY - rootCenterY) < 50f)
         rule.onNodeWithText(copy.firstLaunchPermissionMessage).assertDoesNotExist()
         rule.mainClock.advanceTimeBy(760L)
         rule.onNodeWithText(copy.firstLaunchPermissionTitle).assertDoesNotExist()

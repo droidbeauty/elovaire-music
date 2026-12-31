@@ -130,6 +130,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
 import kotlin.math.min
@@ -352,6 +353,7 @@ internal fun AlbumScreen(
                                 text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
                                 color = albumOnSurface,
                                 style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.onGloballyPositioned { albumTitleBounds = it.boundsInWindow() },
                             )
                             Text(
@@ -779,7 +781,7 @@ private fun AlbumSongRow(
                     ExplicitTitleText(
                         title = song.title,
                         isExplicit = song.isExplicit,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.mediaTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1247,7 +1249,7 @@ private fun SelectableSongRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.size(44.dp)) {
+            Box(modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork)) {
                 ArtworkImage(
                     uri = song.artUri,
                     title = localizedAlbumTitle(song.album, LocalAppLanguage.current),
@@ -1276,7 +1278,7 @@ private fun SelectableSongRow(
                     ExplicitTitleText(
                         title = song.title,
                         isExplicit = song.isExplicit,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.mediaTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1363,7 +1365,7 @@ private fun SelectableAlbumPickerRow(
             ) {
                 Text(
                     text = localizedAlbumTitle(album.title, LocalAppLanguage.current),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.mediaTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

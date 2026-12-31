@@ -50,12 +50,8 @@ internal data class MediaRevision(
     val providerGeneration: Long?,
     val metadataRevision: Long,
 ) {
-    val stableKey: String = listOf(
-        modifiedAtMs.orEmptyRevisionPart(),
-        sizeBytes.orEmptyRevisionPart(),
-        providerGeneration.orEmptyRevisionPart(),
-        metadataRevision.toString(),
-    ).joinToString(":")
+    val stableKey: String = "${modifiedAtMs.orEmptyRevisionPart()}:${sizeBytes.orEmptyRevisionPart()}:" +
+        "${providerGeneration.orEmptyRevisionPart()}:$metadataRevision"
 }
 
 /**
@@ -288,8 +284,9 @@ internal object MediaIdentityResolver {
         else -> TrackMatchConfidence.NoMatch
     }
 
-    fun stableKey(song: Song): String {
-        val source = resolve(song)
+    fun stableKey(song: Song): String = stableKey(song, resolve(song))
+
+    fun stableKey(song: Song, source: MediaSourceIdentity?): String {
         return source?.stableKey
             ?: song.uri
                 .takeIf { it.scheme.equals("content", ignoreCase = true) }

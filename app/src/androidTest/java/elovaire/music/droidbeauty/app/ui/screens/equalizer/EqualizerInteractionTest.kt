@@ -88,6 +88,7 @@ class EqualizerInteractionTest {
             val settledGraph = node(By.res("eq_band_graph")).visibleBounds
             device.swipe(settledGraph.centerX(), settledGraph.centerY(), settledGraph.centerX(), settledGraph.top + 40, 12)
             instrumentation.waitForIdleSync()
+            node(By.text("Custom"))
             capture("eq-bands.png")
             scenario.onActivity { assertTrue("Band drag: ${settings.value.bands}; bounds=$settledGraph", settings.value.bands.any { it > 0.1f }) }
             node(By.desc("Reset Equalizer")).click()
@@ -165,6 +166,15 @@ class EqualizerInteractionTest {
             device.click(harmonicAmount.left + harmonicAmount.width() / 4, harmonicAmount.centerY())
             instrumentation.waitForIdleSync()
             scenario.onActivity { assertTrue(settings.value.harmonicAmount in 0.1f..0.4f) }
+            val bass = scrollTo(By.res("eq_bass"), Direction.UP).visibleBounds
+            val x = bass.centerX()
+            val y = bass.top + bass.width() / 3
+            device.click(x, y)
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { assertEquals(0f, settings.value.bass, 0f) }
+            device.swipe(x, y, x, y - bass.width() / 2, 12)
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { assertTrue("Relative bass drag: ${settings.value.bass}", settings.value.bass in 0.05f..0.4f) }
             capture("eq-harmonic-light-large.png")
             scrollTo(By.res("eq_reverb"))
             val reverb = node(By.res("eq_reverb")).visibleBounds

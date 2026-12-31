@@ -1,5 +1,9 @@
 import java.io.File
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE
 import com.android.build.api.artifact.SingleArtifact
 import dev.detekt.gradle.Detekt
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -341,20 +345,35 @@ configurations.configureEach {
 
 // SFTP needs the PEM and PKCS parsers, but never EST certificate enrollment.
 // Omit the EST package (including its trust-all manager) from every APK.
-val pkixInput = configurations.create("pkixInput") {
-    isCanBeConsumed = false
-    isTransitive = false
-}
-val sftpPkix = tasks.register<Zip>("sftpPkix") {
-    archiveFileName.set("bcpkix-sftp-${libs.versions.bouncycastle.get()}.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("intermediates/sftpPkix"))
-    val pkix = zipTree(pkixInput.elements.map { it.single().asFile })
-    // Keep the original signed manifest first for streaming JAR readers.
-    from(pkix) { include("META-INF/MANIFEST.MF") }
-    from(pkix) { exclude("META-INF/MANIFEST.MF", "org/bouncycastle/est/**") }
+@CacheableTransform
+abstract class SftpPkix : TransformAction<TransformParameters.None> {
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val inputArtifact: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val input = inputArtifact.get().asFile
+        ZipFile(input).use { jar ->
+            ZipOutputStream(outputs.file(input.name).outputStream().buffered()).use { output ->
+                for (entry in jar.entries()) {
+                    if (entry.name.startsWith("org/bouncycastle/est/")) continue
+                    output.putNextEntry(ZipEntry(entry.name).apply { time = 0L })
+                    jar.getInputStream(entry).use { it.copyTo(output) }
+                    output.closeEntry()
+                }
+            }
+        }
+    }
 }
 
 dependencies {
+    components.withModule(libs.bcpkix.get().module.toString()) {
+        allVariants { attributes { attribute(ARTIFACT_TYPE_ATTRIBUTE, "pkix-jar") } }
+    }
+    registerTransform(SftpPkix::class) {
+        from.attribute(ARTIFACT_TYPE_ATTRIBUTE, "pkix-jar")
+        to.attribute(ARTIFACT_TYPE_ATTRIBUTE, "jar")
+    }
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)
@@ -390,9 +409,7 @@ dependencies {
     implementation(libs.smbj)
     implementation(libs.sshj)
     implementation(libs.bouncycastle)
-    add(pkixInput.name, libs.bcpkix)
-    implementation(files(sftpPkix))
-    implementation(libs.bcutil)
+    implementation(libs.bcpkix)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
     constraints {
@@ -403,6 +420,9 @@ dependencies {
         }
         implementation(libs.bouncycastle) {
             because("Keep the SMB cryptography provider on its current stable security release.")
+        }
+        implementation(libs.bcutil) {
+            because("Keep SSH cryptography modules aligned with the Bouncy Castle provider.")
         }
     }
     ksp(libs.androidx.room.compiler)

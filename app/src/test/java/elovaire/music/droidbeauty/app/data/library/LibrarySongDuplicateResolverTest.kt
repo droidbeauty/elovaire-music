@@ -8,6 +8,18 @@ import org.junit.Test
 
 class LibrarySongDuplicateResolverTest {
     @Test
+    fun safDuplicateStillReservesItsUriWhenMediaStoreWinsByPath() {
+        val media = song(1L)
+        val first = song(-1L)
+        val alias = first.copy(id = -2L, libraryPath = "/different.flac")
+        val unrelated = song(-3L, path = "/different.flac")
+        val saf = listOf(first, alias, unrelated)
+
+        assertEquals(listOf(media, unrelated), LibrarySongDuplicateResolver.mergeMediaStoreAndSafSongs(listOf(media), saf))
+        assertEquals(listOf(media, unrelated), LibrarySongDuplicateResolver.dedupeLoadedSnapshotSongs(saf + media))
+    }
+
+    @Test
     fun canonicalMediaUrisPreserveOpaquePathsAndQueries() {
         val uri = "content://media/Volume/audio/media/9?Name=Case#Part"
         assertEquals(uri, TestUri(uri).canonicalOpaqueIdentity())

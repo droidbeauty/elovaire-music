@@ -16,7 +16,7 @@ import elovaire.music.droidbeauty.app.R
 // Bound the number of resolved typefaces while interpolating the lyrics weight axis.
 internal const val LyricWeightStep = 5
 private val GeistFamily = FontFamily(
-    (FontWeight.Medium.weight..FontWeight.SemiBold.weight step LyricWeightStep).map { weight ->
+    ((FontWeight.Medium.weight..FontWeight.SemiBold.weight step LyricWeightStep) + FontWeight.Bold.weight).map { weight ->
         Font(
             resId = R.font.geist_variable,
             weight = FontWeight(weight),
@@ -57,6 +57,9 @@ private val BaseTypography = Typography(
     labelMedium = geist(12, 16, 0.08, FontWeight.Medium),
     labelSmall = geist(11, 15, 0.16, FontWeight.Medium),
 )
+
+internal val Typography.mediaTitle: TextStyle
+    get() = bodyLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = titleSmall.letterSpacing)
 
 val LocalTextScale = staticCompositionLocalOf { 1f }
 

@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import elovaire.music.droidbeauty.app.ui.screens.common.InlineInputField
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import android.util.Log
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
@@ -825,7 +826,7 @@ internal fun PlaylistPickerRow(
             ) {
                 Text(
                     text = playlist.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.mediaTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -34,6 +34,7 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -125,7 +126,7 @@ internal fun ArtistReleaseRow(
                 cornerRadius = ElovaireRadii.artworkSmall,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(album.title, style = type.titleSmall, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(album.title, style = type.mediaTitle, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (metadata.isNotBlank()) Text(metadata, style = type.bodySmall, color = readableSecondaryTextColor())
             }
             Icon(painterResource(R.drawable.ic_lucide_chevron_down), null,

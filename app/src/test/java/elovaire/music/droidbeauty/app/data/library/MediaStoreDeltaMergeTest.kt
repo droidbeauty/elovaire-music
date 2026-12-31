@@ -6,6 +6,16 @@ import org.junit.Test
 
 class MediaStoreDeltaMergeTest {
     @Test
+    fun mixedTrackTagsSortMissingNumbersByFileNameAfterNumberedTracks() {
+        val missing = testSong(1L).copy(trackNumber = 0, fileName = "Alpha.flac")
+        val negative = testSong(2L).copy(trackNumber = -1, fileName = "beta.flac")
+        val numbered = testSong(3L).copy(trackNumber = Int.MAX_VALUE, fileName = "Z.flac")
+
+        assertEquals(listOf(numbered, missing, negative), sortAlbumSongs(listOf(negative, numbered, missing)))
+        assertEquals(listOf(missing, negative), sortAlbumSongs(listOf(negative, missing)))
+    }
+
+    @Test
     fun albumSortTreatsMissingDiscNumberAsDiscOne() {
         val unknownDisc = testSong(id = 1L).copy(discNumber = 0, trackNumber = 2)
         val secondDisc = testSong(id = 2L).copy(discNumber = 2, trackNumber = 1)

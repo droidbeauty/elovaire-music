@@ -112,6 +112,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.searchSortModeLabel
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
+import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import kotlin.math.min
 import java.util.Locale
 
@@ -1008,7 +1009,7 @@ private fun SearchSongsResultsHeader(
                                     )
                                 }
                                 if (index != SearchSongSortMode.entries.lastIndex) {
-                                    DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
+                                    DividerLine()
                                 }
                             }
                         }
@@ -1034,7 +1035,7 @@ private fun SearchPlaylistList(
                 onClick = { onPlaylistSelected(playlist) },
             )
             if (index != playlists.lastIndex) {
-                DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
+                DividerLine()
             }
         }
     }
@@ -1073,7 +1074,7 @@ private fun SearchPlaylistListRow(
         ) {
             Text(
                 text = playlist.name,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1114,7 +1115,7 @@ private fun SearchHistoryList(
                 },
             )
             if (index != entries.lastIndex) {
-                DividerLine(Modifier.padding(start = ElovaireSpacing.mediaRowArtwork + ElovaireSpacing.itemGap))
+                DividerLine()
             }
         }
     }
@@ -1162,7 +1163,7 @@ private fun SearchHistoryListRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.mediaTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1242,7 +1243,6 @@ internal fun ToggleIconChip(
         onClick = onClick,
         shape = RoundedCornerShape(ElovaireRadii.button),
         color = Color.Transparent,
-        contentColor = contentColor,
         shadowElevation = 0.dp,
         interactionSource = interactionSource,
     ) {
@@ -1253,6 +1253,7 @@ internal fun ToggleIconChip(
             Icon(
                 painter = painterResource(id = iconResId),
                 contentDescription = contentDescription,
+                tint = { contentColor },
                 modifier = Modifier
                     .size(15.dp),
             )
