@@ -109,8 +109,7 @@ internal class OpenSubsonicClient(
                 if (values.length() > MAX_PLAYLIST_ENTRIES) throw IOException("OpenSubsonic playlist is too large")
                 (0 until values.length()).map { index ->
                     val entry = values.getJSONObject(index)
-                    val itemId = entry.getString("id")
-                    if (!validOpenSubsonicId(itemId)) throw IOException("Invalid OpenSubsonic playlist item ID")
+                    val itemId = entry.serverId()
                     val type = entry.optionalString("type")
                     val mediaType = entry.optionalString("mediaType")
                     val title = entry.optionalString("title")?.takeIf { it.length <= 4096 && it.none(Char::isISOControl) }
@@ -124,11 +123,20 @@ internal class OpenSubsonicClient(
         }
     }
 
+    private fun JSONObject.serverId(): String {
+        val id = when (val value = opt("id")) {
+            is String, is Int, is Long -> value.toString()
+            else -> throw IOException("Invalid OpenSubsonic ID")
+        }
+        if (!validOpenSubsonicId(id)) throw IOException("Invalid OpenSubsonic ID")
+        return id
+    }
+
     private fun playlistSummary(item: JSONObject): RemotePlaylistSummary {
-        val id = item.getString("id")
-        val name = item.getString("name")
-        val count = item.getInt("songCount")
-        if (!validOpenSubsonicId(id) || name.isBlank() || name.length > 4096 || name.any(Char::isISOControl) ||
+        val id = item.serverId()
+        val name = item.opt("name") as? String ?: throw IOException("Invalid OpenSubsonic playlist name")
+        val count = item.optString("songCount").toIntOrNull() ?: throw IOException("Invalid OpenSubsonic playlist size")
+        if (name.isBlank() || name.length > 4096 || name.any(Char::isISOControl) ||
             count !in 0..MAX_PLAYLIST_ENTRIES) throw IOException("Invalid OpenSubsonic playlist")
         return RemotePlaylistSummary(id, name, count)
     }
@@ -147,8 +155,7 @@ internal class OpenSubsonicClient(
     }
 
     private fun parseTrack(song: JSONObject): OpenSubsonicTrack {
-        val id = song.getString("id")
-        if (!validOpenSubsonicId(id)) throw IOException("Invalid OpenSubsonic track ID")
+        val id = song.serverId()
         val mediaType = song.optionalString("mediaType")
         if (song.optBoolean("isDir", false) || (mediaType != null && !mediaType.equals("song", ignoreCase = true))) {
             throw IOException("Invalid OpenSubsonic track type")

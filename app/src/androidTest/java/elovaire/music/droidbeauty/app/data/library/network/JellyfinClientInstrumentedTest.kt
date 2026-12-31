@@ -21,6 +21,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class JellyfinClientInstrumentedTest {
     @Test
+    fun rejectsMisdirectedPagesAndLossyRecordCounts() {
+        val session = JellyfinSession("user", "token")
+        for (page in listOf(
+            """{"TotalRecordCount":4,"StartIndex":0,"Items":[{"Id":"other"}]}""",
+            """{"TotalRecordCount":4294967296,"Items":[]}""",
+            """{"TotalRecordCount":3.5,"Items":[]}""",
+            """{"TotalRecordCount":3,"StartIndex":2,"Items":[{"Id":null}]}""",
+        )) {
+            JellyfinClient("https://nas.example", "device", fixture { response(it, page) }).use { client ->
+                assertThrows(IOException::class.java) { client.listTracks(session, 2, 1) }
+            }
+        }
+    }
+
+    @Test
     fun probeRejectsASelectedMusicLibraryThatIsNotAvailableToTheAccount() {
         val http = fixture { chain ->
             response(chain, """{"Items":[{"Id":"music-id","Name":"Music","CollectionType":"music"},{"Id":"books-id","Name":"Books","CollectionType":"books"}]}""")

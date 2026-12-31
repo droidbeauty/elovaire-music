@@ -6,9 +6,9 @@
       2. Edit the bullet points inside that release.
       3. Add newer releases above older ones.
     -->
-    <release version="3.4.1">
-        <item>General UI refinements</item>
-        <item>Improved interactions quality</item>
+    <release version="3.4.2">
+        <item>General reliability improvements</item>
+        <item>Performance improvements</item>
         <item>Bug fixes</item>
     </release>
 </changelog>

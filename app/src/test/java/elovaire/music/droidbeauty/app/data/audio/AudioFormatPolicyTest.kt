@@ -7,6 +7,20 @@ import org.junit.Test
 
 class AudioFormatPolicyTest {
     @Test
+    fun bitrateLabelsKeepLegacyRoundingAtTenthsAndWholeNumbers() {
+        for (base in listOf(8_000, 127_000, 320_000, 9_999_000)) {
+            for (offset in 0..999) {
+                val rate = base + offset
+                val value = rate / 1000f
+                val whole = kotlin.math.round(value)
+                val label = if (kotlin.math.abs(value - whole) < 0.05f) whole.toInt().toString()
+                    else String.format(java.util.Locale.ROOT, "%.1f", value)
+                assertEquals("$label/44.1kHz", AudioQualityFormatter.format(AudioContainerFormat.Mp3, null, 44100, rate))
+            }
+        }
+    }
+
+    @Test
     fun failedDetectionAndUnknownFilesDoNotClaimPlaybackSupport() {
         val format = detected(AudioContainerFormat.Mp3, "audio/mpeg")
         assertEquals(PlaybackSupport.Unsupported, AudioFormatPolicy.playbackSupport(format.copy(detectionSucceeded = false)))

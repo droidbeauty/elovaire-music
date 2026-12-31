@@ -17,14 +17,15 @@ internal object AudioQualityFormatter {
         return when {
             lossless && bitDepth != null && bitDepth in 8..64 && sampleRateText != null -> "$bitDepth/$sampleRateText"
             !lossless && bitrate != null && bitrate in 8_000..10_000_000 && sampleRateText != null ->
-                "${(bitrate / 1000f).rounded()}/$sampleRateText"
+                "${formatBitrate(bitrate)}/$sampleRateText"
             sampleRateText != null -> sampleRateText
-            !lossless && bitrate != null && bitrate in 8_000..10_000_000 -> "${(bitrate / 1000f).rounded()}kbps"
+            !lossless && bitrate != null && bitrate in 8_000..10_000_000 -> "${formatBitrate(bitrate)}kbps"
             else -> null
         }
     }
 
     private fun formatSampleRate(sampleRate: Int): String {
+        if (sampleRate == 44_100) return "44.1kHz"
         val whole = sampleRate / 1000
         val remainder = sampleRate % 1000
         if (remainder == 0) return "${whole}kHz"
@@ -32,8 +33,13 @@ internal object AudioQualityFormatter {
         return "$whole.${fraction}kHz"
     }
 
-    private fun Float.rounded(): String {
-        val whole = round(this)
-        return if (abs(this - whole) < 0.05f) whole.toInt().toString() else String.format(Locale.ROOT, "%.1f", this)
+    private fun formatBitrate(bitrate: Int): String {
+        val kbps = bitrate / 1000f
+        val whole = round(kbps)
+        if (abs(kbps - whole) < 0.05f) return whole.toInt().toString()
+        // At exact half-tenths, preserve platform rounding of the original Float.
+        if (bitrate % 100 == 50) return String.format(Locale.ROOT, "%.1f", kbps)
+        val tenths = (bitrate + 50) / 100
+        return "${tenths / 10}.${tenths % 10}"
     }
 }

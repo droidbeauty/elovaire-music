@@ -352,6 +352,28 @@ class LibrarySnapshotPatchTest {
     }
 
     @Test
+    fun relocationTakesPrecedenceOverAnEarlierEditOfTheSameSource() {
+        val first = song(1L, "content://media/external/audio/media/1")
+        val second = song(2L, "content://media/external/audio/media/2")
+        val moved = first.copy(fileName = "moved.mp3")
+        val changed = second.copy(title = "Edited")
+        val patches = listOf(
+            LibrarySongPatch(first, first.copy(title = "Superseded")),
+            LibrarySongPatch(second, changed),
+            LibrarySongPatch(first, moved),
+        )
+        val changes = LibraryChangeSetCalculator.fromPatches(patches)
+        assertEquals(listOf(LibrarySongRelocation(first, moved)), changes.relocated)
+        assertEquals(listOf(LibrarySongUpdate(second, changed)), changes.updated)
+
+        val distinct = patches.drop(1)
+        assertEquals(
+            libraryPatchedContentRevision("previous", distinct),
+            libraryPatchedContentRevision("previous", distinct.reversed()),
+        )
+    }
+
+    @Test
     fun patchSongsRebuildsAlbumsWhenCanonicalizationMovesUneditedSongs() {
         val removable = song(2L, "content://media/1234-5678/audio/media/2").copy(
             albumId = 42L,

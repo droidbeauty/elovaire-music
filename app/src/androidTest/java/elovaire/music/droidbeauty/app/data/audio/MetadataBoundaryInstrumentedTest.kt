@@ -1,9 +1,53 @@
 package elovaire.music.droidbeauty.app.data.audio
 
+import android.content.ContextWrapper
+import android.net.Uri
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MetadataBoundaryInstrumentedTest {
+    @Test
+    fun oggIdentificationHonorsSegmentBoundariesAndProbeLength() {
+        val page = ByteArray(30 + 515).apply {
+            "OggS".toByteArray().copyInto(this)
+            this[26] = 3
+            this[27] = -1
+            this[28] = -1
+            this[29] = 5
+            "OpusHead".toByteArray().copyInto(this, 30)
+        }
+        assertEquals(AudioContainerSignature.OggOpus, AudioContainerSignatureDetector.detect(page))
+        assertNull(AudioContainerSignatureDetector.detect(page, page.size - 1))
+        page[29] = -1
+        assertNull(AudioContainerSignatureDetector.detect(page))
+    }
+
+    @Test
+    fun unavailableTemporaryStorageAllowsMetadataFallback() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val target = instrumentation.targetContext
+        val source = File.createTempFile("metadata", ".mp3", target.cacheDir)
+        val isolated = object : ContextWrapper(target) {
+            override fun getApplicationContext() = this
+            override fun getCacheDir() = source
+        }
+        try {
+            instrumentation.context.assets.open("media-metadata/write-fixture.mp3").use { input ->
+                source.outputStream().use { input.copyTo(it) }
+            }
+            val uri = Uri.fromFile(source)
+            val reader = EmbeddedTagMetadataReader(target)
+            val expected = requireNotNull(reader.read(source.path))
+            assertEquals(expected, reader.read(uri, null, source.name))
+            assertNull(EmbeddedTagMetadataReader(isolated).read(uri, null, source.name))
+        } finally {
+            source.delete()
+        }
+    }
+
     @Test
     fun metadataUsesVisibleCanonicalTextAndRespectsDescriptionCapacity() {
         val longText = "x".repeat(EmbeddedDescriptionMetadata.MAX_CHARACTERS)

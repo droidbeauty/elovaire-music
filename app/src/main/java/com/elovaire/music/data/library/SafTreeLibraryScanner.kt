@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library
 
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.RemoteException
@@ -194,13 +195,11 @@ internal class SafTreeLibraryScanner(
             if (!visitedDirectories.add(SafDocumentKey(providerKey, directory.documentId))) continue
             try {
                 val childQueryStatus = ElovaireTrace.suspendSection("library_saf_child_query") {
-                    forEachChild(treeUri, directory.documentId) child@{ child ->
-                        currentCoroutineContext().ensureActive()
-                        if (visitedDocuments >= MAX_DOCUMENTS) {
-                            incompleteReason = "document budget exceeded"
-                            return@child false
-                        }
-                        visitedDocuments += 1
+                    forEachChild(treeUri, directory.documentId, beforeRow = {
+                        if (visitedDocuments >= MAX_DOCUMENTS) incompleteReason = "document budget exceeded"
+                        else visitedDocuments++
+                        incompleteReason == null
+                    }) child@{ child ->
                         if (child.name.startsWith('.')) return@child true
                         val childRelativePath = listOf(directory.relativePath, child.name)
                             .filter(String::isNotBlank)
@@ -395,6 +394,7 @@ internal class SafTreeLibraryScanner(
     private suspend fun forEachChild(
         treeUri: Uri,
         documentId: String,
+        beforeRow: () -> Boolean,
         onChild: suspend (SafDocument) -> Boolean,
     ): SafProviderCursorStatus {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
@@ -410,9 +410,7 @@ internal class SafTreeLibraryScanner(
                 operation = "query children",
                 cause = IllegalStateException("The document provider returned no cursor."),
             )
-            var status = SafProviderCursorStatus(loading = false, error = false)
             cursor.use {
-                status = safProviderCursorStatus(cursor.extras)
                 val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 if (idIndex < 0 || nameIndex < 0) {
@@ -425,10 +423,7 @@ internal class SafTreeLibraryScanner(
                 val flagsIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS)
                 val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                 val sizeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-                while (cursor.moveToNext()) {
-                    val childId = cursor.getString(idIndex) ?: continue
-                    val name = cursor.getString(nameIndex)?.trim().orEmpty()
-                    if (name.isBlank()) continue
+                cursor.visitSafRows(idIndex, nameIndex, beforeRow) { childId, name ->
                     val mimeType = mimeIndex
                         .takeIf { it >= 0 && !cursor.isNull(it) }
                         ?.let(cursor::getString)
@@ -437,7 +432,7 @@ internal class SafTreeLibraryScanner(
                     val flags = flagsIndex
                         .takeIf { it >= 0 && !cursor.isNull(it) }
                         ?.let(cursor::getInt)
-                    val shouldContinue = onChild(
+                    onChild(
                         SafDocument(
                             uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId),
                             documentId = childId,
@@ -454,10 +449,8 @@ internal class SafTreeLibraryScanner(
                                 ?.takeIf { it >= 0L },
                         ),
                     )
-                    if (!shouldContinue) return@use
                 }
             }
-            status
         } catch (throwable: CancellationException) {
             throw throwable
         } catch (failure: SafProviderUnavailableException) {
@@ -589,6 +582,28 @@ internal class SafTreeLibraryScanner(
             DocumentsContract.Document.COLUMN_SIZE,
         )
     }
+}
+
+internal suspend fun Cursor.visitSafRows(
+    idIndex: Int,
+    nameIndex: Int,
+    beforeRow: () -> Boolean,
+    onRow: suspend (String, String) -> Boolean,
+): SafProviderCursorStatus {
+    var status = safProviderCursorStatus(extras)
+    while (moveToNext()) {
+        currentCoroutineContext().ensureActive()
+        if (!beforeRow()) break
+        val id = getString(idIndex)
+        val name = getString(nameIndex)?.trim()
+        if (id.isNullOrBlank() || name.isNullOrBlank()) {
+            // Keep valid siblings, but never publish a partial listing as authoritative.
+            if (!status.error) status = status.copy(error = true)
+            continue
+        }
+        if (!onRow(id, name)) break
+    }
+    return status
 }
 
 internal fun isSafDirectory(

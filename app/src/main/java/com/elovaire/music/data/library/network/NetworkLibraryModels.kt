@@ -283,17 +283,17 @@ internal fun networkFingerprint(value: String): String {
 }
 
 internal object NetworkSourceIdentity {
+    private val songIdDigest = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+
     fun stableKey(source: NetworkLibrarySource): String {
         return "network:${source.id.trim()}"
     }
 
     fun songId(sourceId: String, path: String, sourceEntryId: String? = null): Long {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(
-                (sourceEntryId?.takeIf(String::isNotBlank)?.let { "$sourceId|entry:$it" }
-                    ?: "$sourceId|${NetworkPathPolicy.normalizeRelativePath(path)}")
-                    .toByteArray(),
-            )
+        val digest = checkNotNull(songIdDigest.get()).digest(
+            (sourceEntryId?.takeIf(String::isNotBlank)?.let { "$sourceId|entry:$it" }
+                ?: "$sourceId|${NetworkPathPolicy.normalizeRelativePath(path)}").toByteArray(),
+        )
         var value = 0L
         repeat(8) { index ->
             value = (value shl 8) or (digest[index].toLong() and 0xffL)

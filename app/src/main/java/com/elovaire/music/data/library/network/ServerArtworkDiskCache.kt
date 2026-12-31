@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 import android.content.Context
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkCacheEntry
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -75,14 +76,23 @@ internal class ServerArtworkDiskCache(context: Context, private val clock: AppCl
         val files = root.listFiles().orEmpty().filter(File::isDirectory)
             .flatMap { it.listFiles().orEmpty().filter(File::isDirectory) }
             .flatMap { it.listFiles().orEmpty().filter(File::isFile) }
-        files.filter { it.name.endsWith(".tmp") || it.length() !in 1..MAX_FILE_BYTES }.forEach(File::delete)
-        val valid = files.filter { !it.name.endsWith(".tmp") && it.length() in 1..MAX_FILE_BYTES }.sortedBy(File::lastModified)
-        var total = valid.sumOf(File::length)
+        val valid = files.mapNotNull { file ->
+            val size = file.length()
+            if (file.name.endsWith(".tmp") || size !in 1..MAX_FILE_BYTES) {
+                file.delete()
+                null
+            } else {
+                ArtworkCacheEntry(file, size)
+            }
+        }
+        var total = valid.sumOf { it.size }
         var count = valid.size
-        valid.forEach { file ->
-            if (count > MAX_FILES || total > MAX_CACHE_BYTES) {
-                val size = file.length()
-                if (file.delete()) { count--; total -= size }
+        if (count <= MAX_FILES && total <= MAX_CACHE_BYTES) return
+        for (entry in valid.sortedBy { it.modified }) {
+            if (entry.file.delete()) {
+                count--
+                total -= entry.size
+                if (count <= MAX_FILES && total <= MAX_CACHE_BYTES) break
             }
         }
     }

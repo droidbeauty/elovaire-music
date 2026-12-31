@@ -1,6 +1,5 @@
 package elovaire.music.droidbeauty.app.data.audio
 
-import java.io.ByteArrayOutputStream
 import java.util.Locale
 
 internal enum class AudioContainerSignature {
@@ -62,40 +61,14 @@ internal object AudioContainerSignatureDetector {
         val segmentTableEnd = OGG_FIXED_HEADER_BYTES + segmentCount
         if (segmentTableEnd > size) return null
 
-        val firstPacket = ByteArrayOutputStream()
+        var packetSize = 0
         for (index in OGG_FIXED_HEADER_BYTES until segmentTableEnd) {
             val segmentLength = bytes[index].toInt() and 0xff
-            val packetEnd = segmentTableEnd + segmentLength
-            if (packetEnd > size || firstPacket.size() > MAX_OGG_IDENTIFICATION_PACKET_BYTES - segmentLength) {
-                return null
+            packetSize += segmentLength
+            if (packetSize > MAX_OGG_IDENTIFICATION_PACKET_BYTES || segmentTableEnd + packetSize > size) return null
+            if (segmentLength < 255) {
+                return bytes.copyOfRange(segmentTableEnd, segmentTableEnd + packetSize).oggCodec()
             }
-            firstPacket.write(bytes, segmentTableEnd, segmentLength)
-            if (segmentLength < 255) return firstPacket.toByteArray().oggCodec()
-            // Identification headers are bounded and should be complete in the first page.
-            if (index == segmentTableEnd - 1) return null
-            // The next lacing segment begins after this segment's data.
-            return detectOggPacketAcrossSegments(bytes, size, segmentTableEnd, index, segmentCount, firstPacket)
-        }
-        return null
-    }
-
-    private fun detectOggPacketAcrossSegments(
-        bytes: ByteArray,
-        size: Int,
-        segmentTableEnd: Int,
-        firstSegmentIndex: Int,
-        segmentCount: Int,
-        packet: ByteArrayOutputStream,
-    ): AudioContainerSignature? {
-        var dataOffset = segmentTableEnd + (bytes[firstSegmentIndex].toInt() and 0xff)
-        for (index in firstSegmentIndex + 1 until segmentCount) {
-            val segmentLength = bytes[OGG_FIXED_HEADER_BYTES + index].toInt() and 0xff
-            if (dataOffset + segmentLength > size || packet.size() > MAX_OGG_IDENTIFICATION_PACKET_BYTES - segmentLength) {
-                return null
-            }
-            packet.write(bytes, dataOffset, segmentLength)
-            dataOffset += segmentLength
-            if (segmentLength < 255) return packet.toByteArray().oggCodec()
         }
         return null
     }

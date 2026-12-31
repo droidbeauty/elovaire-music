@@ -12,8 +12,8 @@ import java.util.LinkedHashMap
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -109,13 +109,9 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
         }
 
         val deferred = claim.deferred
-        currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-            if (cause == null) return@invokeOnCompletion
-            synchronized(cacheLock) { if (inFlight[key] === deferred) inFlight.remove(key) }
-            if (cause is CancellationException) deferred.cancel(cause) else deferred.completeExceptionally(cause)
-        }
-        return try {
+        val value = try {
             val fetched = fetchDescription(metadata)
+            currentCoroutineContext().ensureActive()
             if (fetched.cacheable && onlineServicesEnabled()) {
                 synchronized(cacheLock) {
                     descriptionCache[key] = if (fetched.value == null) {
@@ -128,12 +124,16 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
                     }
                 }
             }
-            synchronized(cacheLock) { if (inFlight[key] === deferred) inFlight.remove(key) }
-            deferred.complete(fetched.value)
             fetched.value
-        } finally {
-            synchronized(cacheLock) { if (inFlight[key] === deferred) inFlight.remove(key) }
+        } catch (failure: Throwable) {
+            // A resumed waiter can retry immediately, even on this same thread.
+            synchronized(cacheLock) { inFlight.remove(key, deferred) }
+            deferred.completeExceptionally(failure)
+            throw failure
         }
+        synchronized(cacheLock) { inFlight.remove(key, deferred) }
+        deferred.complete(value)
+        return value
     }
 
     private suspend fun fetchDescription(metadata: AudiobookLookupMetadata): FetchResult {

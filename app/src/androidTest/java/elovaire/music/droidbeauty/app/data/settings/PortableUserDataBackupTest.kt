@@ -12,6 +12,35 @@ import org.junit.Test
 
 class PortableUserDataBackupTest {
     @Test
+    fun incompleteIdentitiesCannotReplaceAValidPortableBackup() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val name = "portable-identity-${System.nanoTime()}.json"
+        val backup = PortableUserDataBackup(context, fileName = name)
+        val snapshot = UserDataSnapshot(favoriteSongIds = listOf(1L))
+        try {
+            backup.write(snapshot, listOf(song(1L)), contentRevision = "first")
+            val original = requireNotNull(backup.read())
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                backup.write(snapshot, listOf(song(1L).copy(title = " ")))
+            }
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                backup.write(snapshot.copy(favoriteSongIds = listOf(2L)), listOf(song(2L)), contentRevision = "first")
+            }
+            assertEquals(original, backup.read())
+        } finally {
+            android.util.AtomicFile(context.filesDir.resolve(name)).delete()
+        }
+    }
+
+    @Test
+    fun smartPlaylistsMustSurviveTheBackupCodec() {
+        val invalid = smartPlaylist(1L, "Rules").copy(limit = 0)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            encodePortableUserData(UserDataSnapshot(smartPlaylists = listOf(invalid)), emptyList(), 100L, "test")
+        }
+    }
+
+    @Test
     fun playlistBackupRetainsRepeatedEntriesAndRepeatedRestoreIsIdempotent() {
         val first = song(1L).copy(title = "First")
         val second = song(2L).copy(title = "Second")

@@ -16,7 +16,6 @@ import elovaire.music.droidbeauty.app.data.playlists.generatePlaylistId
 import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistName
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.data.smartplaylists.deserializeSmartPlaylists
-import elovaire.music.droidbeauty.app.data.smartplaylists.serializeSmartPlaylists
 import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
@@ -174,8 +173,16 @@ internal fun encodePortableUserData(
     snapshot.requireBackupPlaylistLimits()
     val songsById = if (preparedSongIdentities == null) songs.associateBy(Song::id) else null
     fun reference(songId: Long): TrackMatchIdentity? {
-        return preparedSongIdentities?.get(songId)
-            ?: songsById?.get(songId)?.let(MediaIdentityResolver::trackMatchIdentity)?.copy(sourceStableKey = null)
+        val identity = if (preparedSongIdentities != null) {
+            checkNotNull(preparedSongIdentities[songId]) { "Missing prepared backup identity." }
+        } else {
+            val song = songsById?.get(songId) ?: return null
+            MediaIdentityResolver.trackMatchIdentity(song).copy(sourceStableKey = null)
+        }
+        check(identity.normalizedTitle.isNotBlank()) {
+            "A referenced song lacks a restorable backup identity."
+        }
+        return identity
     }
     fun JSONArray.putReferences(songIds: Iterable<Long>) {
         songIds.forEach { songId -> reference(songId)?.let { put(it.toJson()) } }
@@ -199,7 +206,7 @@ internal fun encodePortableUserData(
                 }
             },
         )
-        .put(KEY_SMART_PLAYLISTS, serializeSmartPlaylists(snapshot.smartPlaylists))
+        .put(KEY_SMART_PLAYLISTS, snapshot.encodeBackupSmartPlaylists())
         .put(KEY_FAVORITES, JSONArray().apply { putReferences(snapshot.favoriteSongIds) })
         .put(
             KEY_SONG_COUNTS,

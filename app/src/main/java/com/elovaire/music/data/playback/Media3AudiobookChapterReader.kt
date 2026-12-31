@@ -1,14 +1,13 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import androidx.media3.common.C
-import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.DiscardingTrackOutput
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ExtractorOutput
@@ -33,7 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
-import java.io.EOFException
 import java.io.IOException
 import java.util.LinkedHashMap
 import kotlin.math.min
@@ -51,7 +49,7 @@ private suspend fun AudiobookChapterReader.expandParts(parts: List<AudiobookPart
         parts.forEach { part ->
             val chapters = chapters(part.song)
             if (chapters.isEmpty()) {
-                add(part)
+                add(if (part.number == size + 1) part else part.copy(number = size + 1))
             } else {
                 chapters.forEach { chapter ->
                     add(
@@ -341,8 +339,7 @@ internal class ChapterExtractorOutput : ExtractorOutput {
 }
 
 @UnstableApi
-internal class ChapterTrackOutput : TrackOutput {
-    private val scratch = ByteArray(16 * 1024)
+internal class ChapterTrackOutput : TrackOutput by DiscardingTrackOutput() {
     var format: Format? = null
         private set
 
@@ -352,35 +349,4 @@ internal class ChapterTrackOutput : TrackOutput {
     override fun format(format: Format) {
         this.format = format
     }
-
-    override fun sampleData(
-        input: DataReader,
-        length: Int,
-        allowEndOfInput: Boolean,
-        sampleDataPart: Int,
-    ): Int {
-        var remaining = length
-        while (remaining > 0) {
-            val read = input.read(scratch, 0, min(remaining, scratch.size))
-            if (read == C.RESULT_END_OF_INPUT) {
-                if (!allowEndOfInput) throw EOFException()
-                break
-            }
-            if (read <= 0) break
-            remaining -= read
-        }
-        return length - remaining
-    }
-
-    override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
-        data.skipBytes(length)
-    }
-
-    override fun sampleMetadata(
-        timeUs: Long,
-        flags: Int,
-        size: Int,
-        offset: Int,
-        cryptoData: TrackOutput.CryptoData?,
-    ) = Unit
 }

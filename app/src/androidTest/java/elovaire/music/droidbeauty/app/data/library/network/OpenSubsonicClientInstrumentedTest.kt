@@ -21,6 +21,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OpenSubsonicClientInstrumentedTest {
     @Test
+    fun rejectsEmptyAudioAndLoginPagesButPreservesBytesAtASeekOffset() {
+        for (payload in listOf("", "  <HTML>Login", "\uFEFF<!DOCTYPE html><html>")) {
+            val http = fixture { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                    .body(payload.toResponseBody("application/octet-stream".toMediaType())).build()
+            }
+            OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+                assertThrows(IOException::class.java) { client.openOriginal("track", 0, -1) }
+            }
+        }
+        val http = fixture { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(206).message("fixture")
+                .header("Content-Range", "bytes 5-9/10")
+                .body("<?xml".toResponseBody("audio/flac".toMediaType())).build()
+        }
+        OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+            client.openOriginal("track", 5, 5).use { assertEquals("<?xml", it.input.readBytes().decodeToString()) }
+        }
+    }
+
+    @Test
     fun readsServerPlaylistsInOrderIncludingRepeatedAndUnsupportedEntries(): Unit = runBlocking {
         val http = fixture { chain ->
             when (chain.request().url.encodedPath) {
@@ -41,8 +62,34 @@ class OpenSubsonicClientInstrumentedTest {
     }
 
     @Test
+    fun playlistEntriesAndTracksUseTheSameOpaqueIds() {
+        for (id in listOf("null", "{}", "true", "42")) {
+            val http = fixture { chain ->
+                val data = if (chain.request().url.encodedPath.endsWith("getPlaylist.view")) {
+                    """"playlist":{"id":"list","name":"Mix","songCount":1,"entry":[{"id":$id}]}"""
+                } else {
+                    """"searchResult3":{"song":[{"id":$id}]}"""
+                }
+                response(chain, """{"subsonic-response":{"status":"ok",$data}}""")
+            }
+            OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+                if (id == "42") {
+                    assertEquals("42", client.allTracks(0, 1).single().id)
+                    assertEquals("42", client.playlist("list").entries.single().itemId)
+                } else {
+                    assertThrows(IOException::class.java) { client.allTracks(0, 1) }
+                    assertThrows(IOException::class.java) { client.playlist("list") }
+                }
+            }
+        }
+    }
+
+    @Test
     fun rejectsMalformedOrIncompleteServerPlaylists() {
         for (body in listOf(
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":4294967296}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":null,"songCount":0}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":1,"entry":[{"id":null}]}}}""",
             """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":2,"entry":[{"id":"song"}]}}}""",
             """{"subsonic-response":{"status":"ok","playlist":{"id":"other","name":"Mix","songCount":0}}}""",
             """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":0,"entry":{}}}}""",

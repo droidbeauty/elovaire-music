@@ -281,6 +281,32 @@ class ArtistImageRepositoryTest {
     }
 
     @Test
+    fun artistCacheKeyPreservesUtf8DiskNames() {
+        assertEquals(
+            "bca757a930e0595640ca28032ac88ecbf150cbd703e8180ff854a84c3ec742dc",
+            "Björk".artistCacheKey(),
+        )
+    }
+
+    @Test
+    fun diskCacheTrimProtectsCurrentImageAndEvictsOldestOtherImage() {
+        val directory = temporaryFolder.newFolder("full-cache")
+        val keep = File(directory, "keep.img").apply { writeBytes(byteArrayOf(1)) }
+        val images = List(64) { index ->
+            File(directory, "$index.img").apply {
+                writeBytes(byteArrayOf(1))
+                check(setLastModified(1_700_000_000_000L + index * 1000L))
+            }
+        }
+
+        repository.trimDiskArtworkCache(directory, keep)
+
+        assertTrue(keep.exists())
+        assertFalse(images.first().exists())
+        assertTrue(images.drop(1).all(File::exists))
+    }
+
+    @Test
     fun diskCacheTrimKeepsAnotherRequestTemporaryFile() {
         val directory = temporaryFolder.newFolder("artist-images")
         val keep = File(directory, "keep.img").apply { writeBytes(byteArrayOf(1)) }

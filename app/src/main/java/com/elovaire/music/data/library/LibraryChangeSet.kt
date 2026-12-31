@@ -45,33 +45,19 @@ internal data class LibrarySongPatch(
 internal object LibraryChangeSetCalculator {
     fun fromPatches(patches: List<LibrarySongPatch>): LibraryChangeSet {
         if (patches.isEmpty()) return LibraryChangeSet.Empty
-        val indexedPatches = patches.map { patch ->
-            val before = index(patch.before)
-            val after = index(patch.after)
-            IndexedLibrarySongPatch(
-                before = before,
-                after = after,
-                isRelocation = locatorChanged(before.song, after.song) &&
-                    sameLogicalContent(before.song, after.song),
-            )
-        }
-        val relocated = indexedPatches.mapNotNull { patch ->
-            if (patch.isRelocation) {
-                LibrarySongRelocation(patch.before.song, patch.after.song)
+        val relocated = patches.mapNotNull { (before, after) ->
+            if (locatorChanged(before, after) && sameLogicalContent(before, after)) {
+                LibrarySongRelocation(before, after)
             } else {
                 null
             }
         }
-        val relocatedBeforeKeys = indexedPatches.asSequence()
-            .filter(IndexedLibrarySongPatch::isRelocation)
-            .mapTo(hashSetOf()) { it.before.stableKey }
-        val updated = indexedPatches.mapNotNull { patch ->
-            if (sameSong(patch.before.song, patch.after.song) ||
-                patch.before.stableKey in relocatedBeforeKeys
-            ) {
-                null
-            } else {
-                LibrarySongUpdate(patch.before.song, patch.after.song, patch.after.stableKey)
+        val relocatedBeforeKeys = relocated.mapTo(hashSetOf()) { MediaIdentityResolver.stableKey(it.before) }
+        val updated = patches.mapNotNull { (before, after) ->
+            when {
+                sameSong(before, after) -> null
+                relocatedBeforeKeys.isNotEmpty() && MediaIdentityResolver.stableKey(before) in relocatedBeforeKeys -> null
+                else -> LibrarySongUpdate(before, after)
             }
         }
         return buildChangeSet(
@@ -220,20 +206,9 @@ internal object LibraryChangeSetCalculator {
             first.libraryPath != second.libraryPath ||
             first.uri.toString() != second.uri.toString()
     }
-
-    private fun index(song: Song): IndexedLibrarySong = IndexedLibrarySong(
-        song = song,
-        stableKey = MediaIdentityResolver.stableKey(song),
-    )
 }
 
 private data class IndexedLibrarySong(
     val song: Song,
     val stableKey: String,
-)
-
-private data class IndexedLibrarySongPatch(
-    val before: IndexedLibrarySong,
-    val after: IndexedLibrarySong,
-    val isRelocation: Boolean,
 )

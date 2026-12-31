@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import elovaire.music.droidbeauty.app.data.network.parseHttpRetryAfterMillis
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.net.SocketException
@@ -40,9 +41,9 @@ class NetworkRecoveringInputStreamTest {
 
     @Test
     fun retryAfterIsParsedAndHonored() {
-        assertEquals(2_000L, parseWebDavRetryAfterMillis("2", 0))
-        assertEquals(1_000L, parseWebDavRetryAfterMillis("Thu, 01 Jan 1970 00:00:02 GMT", 1_000))
-        assertEquals(null, parseWebDavRetryAfterMillis("bad", 0))
+        assertEquals(2_000L, parseHttpRetryAfterMillis("2", 0))
+        assertEquals(1_000L, parseHttpRetryAfterMillis("Thu, 01 Jan 1970 00:00:02 GMT", 1_000))
+        assertEquals(null, parseHttpRetryAfterMillis("bad", 0))
         val first = object : InputStream() {
             override fun read(): Int = throw SocketException("reset")
             override fun read(b: ByteArray, off: Int, len: Int): Int = read()

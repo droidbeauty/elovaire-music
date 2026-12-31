@@ -11,6 +11,20 @@ import org.junit.Test
 
 class LibraryAudioFileFilterTest {
     @Test
+    fun recordingExclusionsKeepWordBoundariesAndApplyToBothFields() {
+        val filter = LibraryAudioFileFilter(setOf("Music"), emptySet())
+        val row = candidate(absolutePath = null)
+        for (text in listOf("My Voice Note!", "Call Recording", "audio record", "WhatsApp PTT",
+            "PTT-001", "Opus_02", "Recording-01", "VoiceRecord", "VOICE recording")) {
+            assertEquals(AudioFileFilterDecision.Exclude("Excluded name"), filter.evaluate(row.copy(title = text)))
+            assertEquals(AudioFileFilterDecision.Exclude("Excluded name"), filter.evaluate(row.copy(displayName = text)))
+        }
+        for (text in listOf("Voices", "Live Recording-01", "Audio Records", "Recall Recording", "Opus 1")) {
+            assertEquals(AudioFileFilterDecision.Include.Music, filter.evaluate(row.copy(title = text)))
+        }
+    }
+
+    @Test
     fun includedRowsCarryTheirResolvedMediaKind() {
         val filter = LibraryAudioFileFilter(selectedRelativeRoots = setOf("Music"), libraryRootPaths = emptySet())
         val music = candidate(absolutePath = null, relativePath = "Music/Artist/")

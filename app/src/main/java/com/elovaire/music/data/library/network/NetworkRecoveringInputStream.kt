@@ -1,14 +1,13 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
+import elovaire.music.droidbeauty.app.data.network.parseHttpRetryAfterMillis
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ThreadLocalRandom
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Resumes only when the adapter can prove that the original representation is unchanged. */
@@ -135,16 +134,4 @@ internal class NetworkRecoveringInputStream(
 }
 
 internal fun boundedWebDavRetryAfterMillis(value: String, nowMillis: Long): Long? =
-    parseWebDavRetryAfterMillis(value, nowMillis)?.takeIf { it <= 5_000L }
-
-internal fun parseWebDavRetryAfterMillis(value: String, nowMillis: Long): Long? {
-    val trimmed = value.trim()
-    if (trimmed.isEmpty()) return null
-    if (trimmed.all(Char::isDigit)) {
-        val seconds = trimmed.toLongOrNull() ?: return Long.MAX_VALUE
-        return if (seconds > Long.MAX_VALUE / 1_000L) Long.MAX_VALUE else seconds * 1_000L
-    }
-    val deadline = runCatching { ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
-        ?: return null
-    return if (deadline <= nowMillis) 0L else runCatching { Math.subtractExact(deadline, nowMillis) }.getOrDefault(Long.MAX_VALUE)
-}
+    parseHttpRetryAfterMillis(value, nowMillis)?.takeIf { it <= 5_000L }

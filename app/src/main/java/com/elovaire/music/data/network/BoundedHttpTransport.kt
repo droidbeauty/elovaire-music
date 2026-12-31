@@ -1,21 +1,26 @@
 package elovaire.music.droidbeauty.app.data.network
 
 import android.net.TrafficStats
+import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
+import elovaire.music.droidbeauty.app.platform.readWithProgress
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 
@@ -112,9 +117,10 @@ internal class BoundedHttpTransport(
                         urlPolicy = urlPolicy,
                         cancellationContext = cancellationContext,
                         activeConnection = activeConnection,
-                        readBody = { input ->
+                        readBody = { input, expected ->
+                            cancellationContext.ensureActive()
                             FileOutputStream(target).use { output ->
-                                input.copyBoundedTo(output, maxBytes, cancellationContext)
+                                input.copyBoundedTo(output, maxBytes, expected, cancellationContext)
                                 output.flush()
                             }
                             Unit
@@ -186,7 +192,7 @@ internal class BoundedHttpTransport(
             urlPolicy = urlPolicy,
             cancellationContext = cancellationContext,
             activeConnection = activeConnection,
-            readBody = { input -> input.readBounded(maxBytes, cancellationContext) },
+            readBody = { input, expected -> input.readBounded(maxBytes, expected, cancellationContext) },
             emptyBody = { ByteArray(0) },
         )
         return BoundedHttpResponse(
@@ -205,7 +211,7 @@ internal class BoundedHttpTransport(
         urlPolicy: (URL) -> Boolean,
         cancellationContext: kotlin.coroutines.CoroutineContext?,
         activeConnection: AtomicReference<HttpURLConnection?>? = null,
-        readBody: (java.io.InputStream) -> T,
+        readBody: (java.io.InputStream, Long) -> T,
         emptyBody: () -> T,
     ): GetResponse<T> {
         require(maxBytes > 0) { "maxBytes must be positive" }
@@ -235,9 +241,9 @@ internal class BoundedHttpTransport(
                     currentUrl = nextUrl
                     return@repeat
                 }
-                if (connection.contentLengthLong > maxBytes) error("HTTP response is too large")
                 val body = if (status in 200..299) {
-                    connection.inputStream.use(readBody)
+                    val expected = connection.checkedLength(maxBytes)
+                    connection.inputStream.use { readBody(it, expected) }
                 } else {
                     emptyBody()
                 }
@@ -280,9 +286,9 @@ internal class BoundedHttpTransport(
                     connection.connect()
                     connection.outputStream.use { output -> output.write(body) }
                     val status = connection.responseCode
-                    if (connection.contentLengthLong > maxBytes) error("HTTP response is too large")
                     val responseBody = if (status in 200..299) {
-                        connection.inputStream.use { it.readBounded(maxBytes, cancellationContext) }
+                        val expected = connection.checkedLength(maxBytes)
+                        connection.inputStream.use { it.readBounded(maxBytes, expected, cancellationContext) }
                     } else {
                         ByteArray(0)
                     }
@@ -310,57 +316,42 @@ internal class BoundedHttpTransport(
         }
     }
 
+    private fun HttpURLConnection.checkedLength(maxBytes: Int): Long {
+        val expected = contentLengthLong
+        if (expected > maxBytes) error("HTTP response is too large")
+        return expected
+    }
+
     private fun java.io.InputStream.readBounded(
         maxBytes: Int,
+        expected: Long,
         cancellationContext: kotlin.coroutines.CoroutineContext?,
     ): ByteArray {
         val output = ByteArrayOutputStream(minOf(maxBytes, 32 * 1024))
-        val buffer = ByteArray(8 * 1024)
-        while (true) {
-            cancellationContext?.ensureActive()
-            val count = read(buffer)
-            if (count < 0) return output.toByteArray()
-            if (count == 0) {
-                val singleByte = read()
-                if (singleByte < 0) return output.toByteArray()
-                if (output.size() >= maxBytes) error("HTTP response is too large")
-                output.write(singleByte)
-                continue
-            }
-            if (output.size() > maxBytes - count) error("HTTP response is too large")
-            output.write(buffer, 0, count)
-        }
+        copyBoundedTo(output, maxBytes, expected, cancellationContext)
+        return output.toByteArray()
     }
 
     private fun java.io.InputStream.copyBoundedTo(
-        output: FileOutputStream,
+        output: OutputStream,
         maxBytes: Int,
+        expected: Long,
         cancellationContext: kotlin.coroutines.CoroutineContext?,
     ) {
         val buffer = ByteArray(8 * 1024)
         var total = 0
         while (true) {
-            cancellationContext?.ensureActive()
-            val count = read(buffer)
-            if (count < 0) return
-            if (count == 0) {
-                val singleByte = read()
-                if (singleByte < 0) return
-                if (total >= maxBytes) error("HTTP response is too large")
-                output.write(singleByte)
-                total += 1
-                continue
-            }
-            if (total > maxBytes - count) error("HTTP response is too large")
+            val count = readWithProgress(buffer) { cancellationContext?.ensureActive() }
+            if (count < 0) break
+            if (count > buffer.size || total > maxBytes - count) error("HTTP response is too large")
             output.write(buffer, 0, count)
             total += count
         }
+        if (expected >= 0L && total.toLong() != expected) throw IOException("HTTP response length mismatch")
     }
 
-    private fun String.toRetryAfterMs(): Long? {
-        val seconds = trim().toLongOrNull() ?: return null
-        return seconds.coerceIn(0L, MAX_RETRY_AFTER_SECONDS) * 1_000L
-    }
+    private fun String.toRetryAfterMs(): Long? =
+        parseHttpRetryAfterMillis(this, AndroidAppClock.wallTimeMs())?.coerceAtMost(MAX_RETRY_AFTER_SECONDS * 1_000L)
 
     private companion object {
         const val DEFAULT_CONNECT_TIMEOUT_MS = 8_000
@@ -439,3 +430,15 @@ internal data class BoundedHttpFileResponse(
     val retryAfterMs: Long?,
     val finalUrl: URL,
 )
+
+internal fun parseHttpRetryAfterMillis(value: String, nowMillis: Long): Long? {
+    val trimmed = value.trim()
+    if (trimmed.isEmpty()) return null
+    if (trimmed.all(Char::isDigit)) {
+        val seconds = trimmed.toLongOrNull() ?: return Long.MAX_VALUE
+        return if (seconds > Long.MAX_VALUE / 1_000L) Long.MAX_VALUE else seconds * 1_000L
+    }
+    val deadline = runCatching { ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
+        ?: return null
+    return if (deadline <= nowMillis) 0L else runCatching { Math.subtractExact(deadline, nowMillis) }.getOrDefault(Long.MAX_VALUE)
+}

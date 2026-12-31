@@ -8,6 +8,16 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun importedPlaylistKeysIgnoreZerosButPreserveOrderAndRepetitions() {
+        val saved = Playlist(1L, "  A  Mix ", listOf(0L, -2L, 3L))
+        val same = Playlist(2L, "A Mix", listOf(-2L, 0L, 3L))
+        val reversed = same.copy(songIds = listOf(3L, -2L))
+        val repeated = same.copy(songIds = listOf(-2L, -2L, 3L))
+        assertEquals(listOf(reversed, repeated),
+            distinctImportedPlaylists(listOf(saved), listOf(same, reversed, repeated, reversed)))
+    }
+
+    @Test
     fun serializedPlaylistFieldsPreserveOccurrencesAndSkipSystemEntries() {
         val system = Playlist(9L, "System", isSystem = true)
         val first = Playlist(1L, "A", listOf(0L, -7L, 0L, -7L, 3L, 0L))

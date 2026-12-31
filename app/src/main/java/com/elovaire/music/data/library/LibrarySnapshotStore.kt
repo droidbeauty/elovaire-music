@@ -263,7 +263,7 @@ internal class LibrarySnapshotStore(
             LibrarySnapshotAssembler.assembleDeduplicatedSongs(songs)
         }
         val saveKey = revisionSnapshot.saveKey(filterFingerprint, syncState)
-        if (lastSaved == saveKey) return@synchronized
+        if (lastSaved == saveKey && snapshotFile.length() > 0L) return@synchronized
         val signature = signatureFromSongs(
             songs = songs,
             filterFingerprint = filterFingerprint,
@@ -376,13 +376,18 @@ internal fun libraryPatchedContentRevision(
     val digest = MessageDigest.getInstance("SHA-256")
     digest.appendRevisionValue(previousRevision)
     val record = StringBuilder()
-    patches
-        .sortedBy { MediaIdentityResolver.stableKey(it.after) }
-        .forEach { patch ->
-            digest.appendRevisionValue(MediaIdentityResolver.stableKey(patch.before))
-            record.appendSongRecord(patch.after)
-            digest.updateRecords(record)
-        }
+    fun appendPatch(patch: LibrarySongPatch) {
+        digest.appendRevisionValue(MediaIdentityResolver.stableKey(patch.before))
+        record.appendSongRecord(patch.after)
+        digest.updateRecords(record)
+    }
+    if (patches.size == 1) {
+        appendPatch(patches.single())
+    } else {
+        patches.map { patch -> MediaIdentityResolver.stableKey(patch.after) to patch }
+            .sortedBy { it.first }
+            .forEach { appendPatch(it.second) }
+    }
     return digest.digest().toHexString()
 }
 

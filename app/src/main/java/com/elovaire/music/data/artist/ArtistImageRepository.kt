@@ -15,10 +15,10 @@ import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.isWallTimeDeadlineFresh
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.data.artwork.ArtworkCacheEntry
 import java.io.File
 import java.io.IOException
 import java.net.URL
-import java.security.MessageDigest
 import java.util.Locale
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -343,8 +343,9 @@ internal class ArtistImageRepository(
             ?.cacheDir
             ?.resolve(ARTIST_IMAGE_CACHE_DIRECTORY)
             ?: return null
-        directory.resolve("${cacheKey(artistKey)}.tmp").delete()
-        val file = directory.resolve("${cacheKey(artistKey)}.img")
+        val key = artistKey.artistCacheKey()
+        directory.resolve("$key.tmp").delete()
+        val file = directory.resolve("$key.img")
         if (!file.isFile || file.length() <= 0L) return null
         val ageMs = clock.wallTimeMs() - file.lastModified()
         if (ageMs < 0L || ageMs > POSITIVE_CACHE_TTL_MS) {
@@ -359,8 +360,9 @@ internal class ArtistImageRepository(
         val context = appContext ?: return null
         val directory = context.cacheDir.resolve(ARTIST_IMAGE_CACHE_DIRECTORY)
         if (!directory.exists() && !directory.mkdirs()) return null
-        val cachedFile = directory.resolve("${cacheKey(artistKey)}.img")
-        val temporaryFile = directory.resolve("${cacheKey(artistKey)}.tmp")
+        val key = artistKey.artistCacheKey()
+        val cachedFile = directory.resolve("$key.img")
+        val temporaryFile = directory.resolve("$key.tmp")
         var committed = false
         return try {
             val response = artworkTransport.getToFile(
@@ -405,13 +407,6 @@ internal class ArtistImageRepository(
         }
     }
 
-    private fun cacheKey(value: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
-        return digest.joinToString(separator = "") { byte ->
-            "%02x".format(Locale.ROOT, byte.toInt() and 0xff)
-        }
-    }
-
     private fun trimMemoryCacheLocked() {
         val now = clock.wallTimeMs()
         remoteArtworkCache.entries.removeIf { (_, value) -> value.expiresAtMs <= now }
@@ -426,16 +421,19 @@ internal class ArtistImageRepository(
     }
 
     internal fun trimDiskArtworkCache(directory: File, keep: File) {
-        val files = directory.listFiles()?.filter(File::isFile).orEmpty()
-        val artworkFiles = files
-            .filter { it.extension == "img" && it != keep }
-            .sortedByDescending(File::lastModified)
+        val artwork = directory.listFiles().orEmpty()
+            .filter { it != keep && it.extension == "img" && it.isFile }
+            .map(::ArtworkCacheEntry)
         var totalBytes = keep.length()
-        artworkFiles.forEachIndexed { index, file ->
-            if (index < DISK_CACHE_FILE_LIMIT - 1 && totalBytes + file.length() <= MAX_DISK_CACHE_BYTES) {
-                totalBytes += file.length()
+        if (artwork.size < DISK_CACHE_FILE_LIMIT &&
+            totalBytes + artwork.sumOf { it.size } <= MAX_DISK_CACHE_BYTES
+        ) return
+
+        artwork.sortedByDescending { it.modified }.forEachIndexed { index, entry ->
+            if (index < DISK_CACHE_FILE_LIMIT - 1 && totalBytes + entry.size <= MAX_DISK_CACHE_BYTES) {
+                totalBytes += entry.size
             } else {
-                file.delete()
+                entry.file.delete()
             }
         }
     }

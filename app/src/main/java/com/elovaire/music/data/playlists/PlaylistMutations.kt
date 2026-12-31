@@ -30,9 +30,12 @@ internal fun distinctImportedPlaylists(
     existing: List<Playlist>,
     incoming: List<Playlist>,
 ): List<Playlist> {
-    val knownKeys = existing
-        .filterNot(Playlist::isSystem)
-        .mapTo(mutableSetOf(), ::playlistIdentity)
+    val knownKeys = hashSetOf<Pair<String, List<Long>>>()
+    for (playlist in existing) {
+        if (playlist.isSystem) continue
+        val ids = playlist.songIds
+        knownKeys += normalizePlaylistName(playlist.name) to if (0L in ids) validPlaylistSongIds(ids) else ids
+    }
     return incoming.mapNotNull { source ->
         val name = normalizePlaylistName(source.name)
         if (name.isBlank()) return@mapNotNull null
@@ -41,15 +44,7 @@ internal fun distinctImportedPlaylists(
             songIds = validPlaylistSongIds(source.songIds),
             isSystem = false,
         )
-        normalized.takeIf { knownKeys.add(playlistIdentity(it)) }
-    }
-}
-
-private fun playlistIdentity(playlist: Playlist): String {
-    return buildString {
-        append(normalizePlaylistName(playlist.name))
-        append('\u001F')
-        append(validPlaylistSongIds(playlist.songIds).joinToString(","))
+        normalized.takeIf { knownKeys.add(name to it.songIds) }
     }
 }
 

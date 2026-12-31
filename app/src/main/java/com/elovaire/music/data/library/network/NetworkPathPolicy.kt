@@ -7,6 +7,10 @@ import java.nio.charset.StandardCharsets
 
 internal object NetworkPathPolicy {
     fun normalizeRelativePath(path: String): String {
+        // Scanner paths are normally already relative and contain no dot segments.
+        if (!path.startsWith('/') && !path.endsWith('/') && !path.startsWith('.') &&
+            '\\' !in path && "//" !in path && "/." !in path
+        ) return path
         val parts = path.replace('\\', '/').split('/')
         val normalized = ArrayDeque<String>()
         parts.forEach { part ->
@@ -53,21 +57,17 @@ internal object NetworkPathPolicy {
     }
 
     fun encodePath(path: String): String {
-        return validateRelativePath(path).orEmpty()
-            .split('/')
-            .filter(String::isNotEmpty)
-            .joinToString("/") { encodeSegment(it) }
-    }
-
-    private fun encodeSegment(segment: String): String = buildString {
-        segment.toByteArray(StandardCharsets.UTF_8).forEach { byte ->
-            val value = byte.toInt() and 0xff
-            if (isUnreserved(value)) {
-                append(value.toChar())
-            } else {
-                append('%')
-                append(HEX[value ushr 4])
-                append(HEX[value and 0x0f])
+        val normalized = validateRelativePath(path) ?: return ""
+        return buildString(normalized.length) {
+            normalized.toByteArray(StandardCharsets.UTF_8).forEach { byte ->
+                val value = byte.toInt() and 0xff
+                if (value == '/'.code || isUnreserved(value)) {
+                    append(value.toChar())
+                } else {
+                    append('%')
+                    append(HEX[value ushr 4])
+                    append(HEX[value and 0x0f])
+                }
             }
         }
     }

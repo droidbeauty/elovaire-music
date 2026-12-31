@@ -23,6 +23,19 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LibrarySnapshotSongsInstrumentedTest {
     @Test
+    fun unchangedScanRecreatesMissingOrEmptySnapshot() = withStore { store, directory ->
+        val snapshot = LibrarySnapshot(listOf(song(1L)), emptyList())
+        val file = directory.resolve("library_snapshot_v7.json")
+        store.save(snapshot, "test")
+        check(file.delete())
+        store.save(snapshot, "test")
+        assertTrue(file.length() > 0L)
+        file.writeBytes(byteArrayOf())
+        store.save(snapshot, "test")
+        assertEquals(snapshot.songs, store.loadSongs())
+    }
+
+    @Test
     fun snapshotPreservesEscapesAndSurrogatePairsAcrossBufferBoundaries() {
         withStore { store, _ ->
             // Shift by one character so a buffer boundary splits a pair in one of the two runs.

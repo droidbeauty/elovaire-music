@@ -131,7 +131,7 @@ internal class LocalLyricsResolver(
     ): LocalLyricsMatch? {
         var position = 0
         val headerSize = if (majorVersion == 2) 6 else 10
-        val syncedLines = mutableListOf<LyricsLine>()
+        var syncedLines: MutableList<LyricsLine>? = mutableListOf()
         val plainLyrics = mutableListOf<String>()
 
         while (position + headerSize <= tagData.size) {
@@ -140,12 +140,15 @@ internal class LocalLyricsResolver(
             if (frameId.isBlank() || frameSize <= 0 || frameSize > tagData.size - nextPosition) break
             when (frameId) {
                 "USLT", "ULT" -> parseUsltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))?.let(plainLyrics::add)
-                "SYLT", "SLT" -> syncedLines += parseSyltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))
+                "SYLT", "SLT" -> syncedLines?.let { lines ->
+                    val frame = parseSyltFrame(tagData.copyOfRange(nextPosition, nextPosition + frameSize))
+                    if (frame.size > MAX_LYRICS_LINES - lines.size) syncedLines = null else lines.addAll(frame)
+                }
             }
             position = nextPosition + frameSize
         }
 
-        parseTimedPayload(syncedLines)?.let { payload ->
+        syncedLines?.let(::parseTimedPayload)?.validatedForPlayback()?.let { payload ->
             return LocalLyricsMatch(payload)
         }
         parseLrcOrPlain(
@@ -232,10 +235,12 @@ internal class LocalLyricsResolver(
             if (timestampStart + 4 > frameData.size) break
             val timestamp = ByteBuffer.wrap(frameData, timestampStart, 4).order(ByteOrder.BIG_ENDIAN).int.toLong()
             if (text != null) {
+                // One excess line signals overflow without building the rest of the frame.
                 lines += LyricsLine(
                     text = text,
                     startTimeMs = timestamp.coerceAtLeast(0L),
                 )
+                if (lines.size > MAX_LYRICS_LINES) break
             }
             position = timestampStart + 4
         }

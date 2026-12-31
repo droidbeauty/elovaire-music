@@ -153,7 +153,7 @@ private fun serverOriginalFromResponse(
     if (expected != null && revision != expected) throw IOException("Server media revision changed")
     val available = if (response.code == 206) range?.length else bodyLength
     if (length > 0L && available != null && available > length) throw IOException("Server ignored the byte range")
-    val input = serverOriginalInput(body)
+    val input = serverOriginalInput(body, position)
     return ServerOriginalRead(input, available, revision, response)
 }
 
@@ -175,13 +175,17 @@ private fun validatedServerRange(
     return range
 }
 
-private fun serverOriginalInput(body: ResponseBody): InputStream {
+private fun serverOriginalInput(body: ResponseBody, position: Long): InputStream {
     val source = body.source()
     sanitizedServerRead { source.request(128) }
+    if (source.buffer.size == 0L) throw IOException("Server returned empty media")
     val prefix = sanitizedServerRead { source.peek().readUtf8(minOf(source.buffer.size, 128L)) }
         .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
-    if (prefix.startsWith("<?xml", ignoreCase = true) || prefix.startsWith("<subsonic-response", ignoreCase = true) ||
-        prefix.startsWith("{\"subsonic-response\"")
+    // A seek can land on XML metadata inside an audio file. Still reject explicit server errors.
+    val xml = prefix.startsWith("<?xml", ignoreCase = true)
+    if ((xml && (position == 0L || prefix.contains("<subsonic-response", ignoreCase = true))) ||
+        prefix.startsWith("<subsonic-response", ignoreCase = true) || prefix.startsWith("{\"subsonic-response\"") ||
+        prefix.startsWith("<!doctype html", ignoreCase = true) || prefix.startsWith("<html", ignoreCase = true)
     ) throw IOException("Server returned a non-media response")
     return object : FilterInputStream(body.byteStream()) {
         override fun read(): Int = sanitizedServerRead { super.read() }

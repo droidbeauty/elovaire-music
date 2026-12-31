@@ -8,6 +8,9 @@ import org.jaudiotagger.tag.FieldKey
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationPolicy
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import kotlinx.coroutines.CancellationException
 
 internal data class EmbeddedTagMetadata(
     val title: String? = null,
@@ -32,28 +35,42 @@ internal class EmbeddedTagMetadataReader(context: Context) {
 
     fun read(uri: Uri, filePath: String?, fileName: String): EmbeddedTagMetadata? {
         filePath?.let(::File)?.takeIf { it.isFile && it.canRead() }?.let(::readFile)?.let { return it }
-        val extension = fileName.substringAfterLast('.', "tmp").take(12)
-        val temp = File.createTempFile("tag-read-", ".$extension", appContext.cacheDir)
-        return runCatching {
+        val extension = fileName.substringAfterLast('.', "")
+            .takeIf { it.length in 1..12 && it.all(Char::isLetterOrDigit) } ?: "tmp"
+        return try {
             appContext.contentResolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
-                val declaredLength = descriptor.length
-                check(declaredLength < 0L || declaredLength <= MAX_EMBEDDED_TAG_COPY_BYTES) { "Audio input is too large." }
-            }
-            appContext.contentResolver.openInputStream(uri)?.use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(COPY_BUFFER_BYTES)
-                    var total = 0L
-                    while (true) {
-                        val read = input.readWithProgress(buffer)
-                        if (read < 0) break
-                        total += read
-                        check(total <= MAX_EMBEDDED_TAG_COPY_BYTES) { "Audio input is too large." }
-                        output.write(buffer, 0, read)
+                if (descriptor.length > MAX_EMBEDDED_TAG_COPY_BYTES) return null
+                val temp = File.createTempFile("tag-read-", ".$extension", appContext.cacheDir)
+                try {
+                    descriptor.createInputStream().use { input ->
+                        if (!input.copyTagSource(temp)) return null
                     }
+                    readFile(temp)
+                } finally {
+                    temp.delete()
                 }
-            } ?: return@runCatching null
-            readFile(temp)
-        }.getOrNull().also { temp.delete() }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    private fun InputStream.copyTagSource(temp: File): Boolean {
+        temp.outputStream().use { output ->
+            val buffer = ByteArray(COPY_BUFFER_BYTES)
+            var total = 0L
+            while (true) {
+                val read = readWithProgress(buffer)
+                if (read < 0) return true
+                total += read
+                if (total > MAX_EMBEDDED_TAG_COPY_BYTES) return false
+                output.write(buffer, 0, read)
+            }
+        }
     }
 
     private fun readFile(file: File): EmbeddedTagMetadata? {

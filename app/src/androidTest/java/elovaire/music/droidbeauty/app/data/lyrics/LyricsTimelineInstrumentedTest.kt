@@ -15,6 +15,36 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LyricsTimelineInstrumentedTest {
     @Test
+    fun oversizedEmbeddedTimelineFallsBackToPlainLyrics() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("timeline", ".mp3", context.cacheDir)
+        val track = Song(
+            id = 1, title = "Timeline", isExplicit = false, artist = "Fixture", album = "Album",
+            releaseYear = null, genre = "", audioFormat = "MP3", audioQuality = null, fileName = file.name,
+            albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
+            uri = Uri.fromFile(file), artUri = null,
+        )
+        fun frame(id: String, data: ByteArray) = id.toByteArray() +
+            java.nio.ByteBuffer.allocate(6).putInt(data.size).array() + data
+        val plain = frame("USLT", "\u0003eng\u0000Fallback".toByteArray())
+        val synced = frame("SYLT", ("\u0003eng\u0002\u0001\u0000" +
+            "x\u0000\u0000\u0000\u0000\u0001".repeat(MAX_LYRICS_LINES / 2 + 1)).toByteArray())
+        try {
+            val resolver = LocalLyricsResolver(context)
+            for (count in 1..2) {
+                val tag = if (count == 1) plain + synced else plain + synced + synced
+                val size = ByteArray(4) { ((tag.size ushr (7 * (3 - it))) and 127).toByte() }
+                file.writeBytes("ID3".toByteArray() + byteArrayOf(3, 0, 0) + size + tag)
+                val result = requireNotNull(resolver.resolve(track)).payload
+                if (count == 1) assertEquals(MAX_LYRICS_LINES / 2 + 1, result.lines.size)
+                else assertEquals("Fallback", result.lines.single().text)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun repeatedTimestampsCannotExpandBeyondPlaybackOrCacheBounds() {
         val stamps = "[00:01]".repeat(64)
         assertNull(parseLrcOrPlain((stamps + "x\n").repeat(MAX_LYRICS_LINES / 64 + 1)))

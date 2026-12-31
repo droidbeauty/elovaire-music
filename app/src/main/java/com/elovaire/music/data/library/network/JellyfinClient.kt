@@ -103,7 +103,7 @@ internal class JellyfinClient(
             (0 until items.length()).mapNotNull { index ->
                 val item = items.getJSONObject(index)
                 if (!item.optString("CollectionType").equals("music", ignoreCase = true)) return@mapNotNull null
-                val id = item.getString("Id")
+                val id = item.opt("Id") as? String ?: throw IOException("Invalid Jellyfin ID")
                 if (!validJellyfinId(id) || !seen.add(id)) throw IOException("Invalid Jellyfin library ID")
                 JellyfinLibrary(id, item.optString("Name", ""))
             }
@@ -126,12 +126,16 @@ internal class JellyfinClient(
             .build()
         val response = json(Request.Builder().url(url).header("Authorization", authorization(session)).build())
         return parseJson {
-            val total = response.getInt("TotalRecordCount")
+            val total = response.optString("TotalRecordCount").toIntOrNull()
+                ?: throw IOException("Invalid Jellyfin record count")
+            if (response.has("StartIndex") && response.optString("StartIndex").toIntOrNull() != startIndex) {
+                throw IOException("Unexpected Jellyfin page offset")
+            }
             val items = response.getJSONArray("Items")
             if (total < 0 || items.length() > limit) throw IOException("Invalid Jellyfin page")
             val tracks = (0 until items.length()).map { index ->
                 val item = items.getJSONObject(index)
-                val id = item.getString("Id")
+                val id = item.opt("Id") as? String ?: throw IOException("Invalid Jellyfin ID")
                 if (!validJellyfinId(id)) throw IOException("Invalid Jellyfin item ID")
                 val artists = item.optJSONArray("Artists")
                 val ticks = item.optLong("RunTimeTicks", -1L)

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
+import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
@@ -84,6 +85,9 @@ class UserDataRecoverySnapshotInstrumentedTest {
             val ids = (1L..100_001L).toList()
             val counts = ids.associateWith { 1 }
             for (invalid in listOf(
+                saved.copy(smartPlaylists = listOf(SmartPlaylist(
+                    id = 1L, name = "Invalid", limit = 0, createdAtMs = 1L, updatedAtMs = 1L,
+                ))),
                 saved.copy(favoriteSongIds = ids),
                 saved.copy(songPlayCounts = counts),
                 saved.copy(albumPlayCounts = counts),

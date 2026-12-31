@@ -270,7 +270,7 @@ internal class CachedArtistDiscographyReader(
     }
 
     private fun cacheFile(artistName: String): File? =
-        cacheDirectory?.resolve("${artistName.cacheFileKey()}.json")
+        cacheDirectory?.resolve("${artistName.artistCacheKey()}.json")
 
     private companion object {
         const val CACHE_DIRECTORY = "artist-info-v2"
@@ -654,9 +654,9 @@ private fun String.escapeLucenePhrase(): String = replace("\\", "\\\\").replace(
 
 private fun String.encodeQuery(): String = URLEncoder.encode(this, StandardCharsets.UTF_8.name())
 
-private fun String.cacheFileKey(): String = MessageDigest.getInstance("SHA-256")
+internal fun String.artistCacheKey(): String = MessageDigest.getInstance("SHA-256")
     .digest(toByteArray(StandardCharsets.UTF_8))
-    .joinToString(separator = "") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
+    .toHexString()
 
 private val ARTIST_WHITESPACE = Regex("\\s+")
 private val RELEASE_DATE_REGEX = Regex("\\d{4}(?:-\\d{2}(?:-\\d{2})?)?")

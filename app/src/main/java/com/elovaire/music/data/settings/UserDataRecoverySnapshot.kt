@@ -81,7 +81,7 @@ internal class UserDataRecoverySnapshot(
                 snapshot.playlists.map { it.copy(songIds = it.songIds.toList()) }, serializePlaylists(snapshot.playlists),
             )
             val smart = smartPlaylists?.takeIf { it.values == snapshot.smartPlaylists } ?: Encoded(
-                snapshot.smartPlaylists.map { it.copy(rules = it.rules.toList()) }, serializeSmartPlaylists(snapshot.smartPlaylists),
+                snapshot.smartPlaylists.map { it.copy(rules = it.rules.toList()) }, snapshot.encodeBackupSmartPlaylists(),
             )
             val pinned = favorites?.takeIf { it.values == snapshot.favoriteSongIds }
                 ?: Encoded(snapshot.favoriteSongIds.toList(), snapshot.favoriteSongIds.joinToString(","))
@@ -208,6 +208,14 @@ internal class UserDataRecoverySnapshot(
             KEY_SAVED_AT,
         )
     }
+}
+
+internal fun UserDataSnapshot.encodeBackupSmartPlaylists(): String {
+    val encoded = serializeSmartPlaylists(smartPlaylists)
+    require(deserializeSmartPlaylists(encoded) == smartPlaylists.filterNot { it.isBuiltIn }) {
+        "Smart playlists cannot be restored from this backup."
+    }
+    return encoded
 }
 
 internal fun UserDataSnapshot.requireBackupPlaylistLimits() {

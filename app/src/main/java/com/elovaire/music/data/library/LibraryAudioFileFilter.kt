@@ -100,14 +100,7 @@ internal class LibraryAudioFileFilter(
             return AudioFileFilterDecision.Exclude("Container could not be validated")
         }
 
-        val combinedPath = buildCombinedPath(
-            normalizedRelativePath = normalizedRelativePath,
-            normalizedAbsolutePath = normalizedAbsolutePath,
-        ).lowercase(Locale.ROOT)
-        if (
-            ExcludedPathFragments.any(combinedPath::contains) &&
-            !isExplicitCustomFolder
-        ) {
+        if (!isExplicitCustomFolder && hasExcludedPath(normalizedRelativePath, normalizedAbsolutePath)) {
             return AudioFileFilterDecision.Exclude("Excluded path")
         }
 
@@ -182,30 +175,23 @@ internal class LibraryAudioFileFilter(
         }
     }
 
-    private fun matchesExcludedName(candidate: AudioScanCandidate): Boolean {
-        val normalizedDisplayName = candidate.displayName.orEmpty().lowercase(Locale.ROOT)
-        val normalizedTitle = candidate.title.orEmpty().lowercase(Locale.ROOT)
-        return ExcludedNameRegexes.any { regex ->
-            regex.containsMatchIn(normalizedDisplayName) || regex.containsMatchIn(normalizedTitle)
-        }
+    private fun matchesExcludedName(candidate: AudioScanCandidate): Boolean =
+        candidate.displayName?.let(::isRecordingName) == true || candidate.title?.let(::isRecordingName) == true
+
+    private fun isRecordingName(value: String): Boolean {
+        val name = value.lowercase(Locale.ROOT)
+        if (name.startsWith("ptt-") || name.startsWith("opus_")) return true
+        // Every remaining recording pattern contains one of these literal stems.
+        if ("voice" !in name && "record" !in name && "whatsapp" !in name) return false
+        return ExcludedName.containsMatchIn(name)
     }
 
-    private fun buildCombinedPath(
-        normalizedRelativePath: String?,
-        normalizedAbsolutePath: String?,
-    ): String {
-        return buildString {
-            normalizedRelativePath?.let {
-                append('/')
-                append(it)
-                append('/')
-            }
-            normalizedAbsolutePath?.let {
-                append('/')
-                append(it)
-                append('/')
-            }
-        }
+    private fun hasExcludedPath(relative: String?, absolute: String?): Boolean {
+        val path = buildString {
+            relative?.let { append('/').append(it).append('/') }
+            absolute?.let { append('/').append(it).append('/') }
+        }.lowercase(Locale.ROOT)
+        return ExcludedPathFragments.any(path::contains)
     }
 
     private companion object {
@@ -232,15 +218,9 @@ internal class LibraryAudioFileFilter(
             "/podcasts/",
         )
 
-        private val ExcludedNameRegexes = listOf(
-            Regex("""\bvoice note\b"""),
-            Regex("""\bcall recording\b"""),
-            Regex("""\baudio record(?:ing)?\b"""),
-            Regex("""\bwhatsapp (?:audio|ptt)\b"""),
-            Regex("""^ptt-"""),
-            Regex("""^opus_"""),
-            Regex("""^recording[\s_-]"""),
-            Regex("""^voice[\s_-]?record(?:ing)?"""),
+        private val ExcludedName = Regex(
+            """\b(?:voice note|call recording|audio record(?:ing)?|whatsapp (?:audio|ptt))\b""" +
+                """|^(?:recording[\s_-]|voice[\s_-]?record(?:ing)?)""",
         )
     }
 }

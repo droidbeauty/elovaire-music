@@ -9,6 +9,15 @@ import org.junit.Test
 
 class NetworkPathPolicyTest {
     @Test
+    fun normalizationAndEncodingPreservePathBoundaries() {
+        assertEquals("Artist/.hidden/a..b.flac", NetworkPathPolicy.normalizeRelativePath("/Artist//.hidden/./a..b.flac/"))
+        assertEquals("Music/B", NetworkPathPolicy.normalizeRelativePath("Music\\A/../B"))
+        assertEquals("Music/%2B%25/%F0%9F%8E%B5", NetworkPathPolicy.encodePath("//Music//+%/🎵/"))
+        assertEquals("", NetworkPathPolicy.encodePath("Music/../escape"))
+        assertEquals("", NetworkPathPolicy.encodePath("Music/./track"))
+    }
+
+    @Test
     fun missingSmbFolderIsNotReportedAsAvailable() {
         assertEquals(NetworkAvailability.Unavailable, smbFolderProbeResult(false).availability)
         assertEquals(NetworkAvailability.Available, smbFolderProbeResult(true).availability)
