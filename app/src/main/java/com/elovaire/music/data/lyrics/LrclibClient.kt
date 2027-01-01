@@ -2,7 +2,7 @@ package elovaire.music.droidbeauty.app.data.lyrics
 
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.io.IOException
@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
 internal class LrclibClient(
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val transport: BoundedHttpTransport = BoundedHttpTransport(resourceTracker = resourceTracker),
 ) {
     suspend fun fetch(song: Song): LyricsResult {
@@ -52,19 +52,34 @@ internal class LrclibClient(
     internal fun parse(bytes: ByteArray): LyricsResult {
         if (bytes.isEmpty() || bytes.size > MAX_RESPONSE_BYTES) return LyricsResult.MalformedResponse
         val response = try {
-            JSONObject(bytes.toString(Charsets.UTF_8))
+            JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            return LyricsResult.MalformedResponse
         } catch (_: org.json.JSONException) {
             return LyricsResult.MalformedResponse
+        }
+        if (!response.has("syncedLyrics") && !response.has("plainLyrics")) {
+            return if (response.opt("instrumental") == true) LyricsResult.NotFound else LyricsResult.MalformedResponse
         }
         var invalid = false
         for (field in listOf("syncedLyrics", "plainLyrics")) {
             if (response.isNull(field)) continue
             val raw = response.opt(field)
-            if (raw is String) {
-                if (raw.isBlank()) continue
-                parseLrcOrPlain(raw)?.let { return LyricsResult.Found(it) }
+            if (raw !is String) {
+                invalid = true
+                continue
             }
-            invalid = true
+            if (raw.isBlank()) continue
+            val payload = parseLrcOrPlain(raw)
+            if (payload == null) {
+                invalid = true
+                continue
+            }
+            if (field == "syncedLyrics" && !payload.isSynced) {
+                val plain = response.opt("plainLyrics") as? String
+                if (!plain.isNullOrBlank()) parseLrcOrPlain(plain)?.let { return LyricsResult.Found(it) }
+            }
+            return LyricsResult.Found(payload)
         }
         return if (invalid) LyricsResult.MalformedResponse else LyricsResult.NotFound
     }

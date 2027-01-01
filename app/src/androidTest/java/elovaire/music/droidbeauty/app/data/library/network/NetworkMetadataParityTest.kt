@@ -12,7 +12,7 @@ import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkBitmapCache
 import elovaire.music.droidbeauty.app.data.artwork.artworkRequestKey
 import elovaire.music.droidbeauty.app.data.artwork.loadEmbeddedNetworkArtwork
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.data.library.db.ElovaireDatabase
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -32,6 +32,7 @@ import org.junit.runner.RunWith
 class NetworkMetadataParityTest {
     @Test
     fun scannedNetworkTrackLoadsEmbeddedArtworkAndRejectsChangedCredentials() = runBlocking {
+        val resources = BackendResourceRuntime()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = File.createTempFile("network-art-", ".mp3", context.cacheDir)
         val image = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
@@ -73,18 +74,18 @@ class NetworkMetadataParityTest {
             val currentUri = ServerArtworkUri.createEmbedded(source,
                 registry.sourceGeneration(id), registry.credentialGeneration(source), stored.artworkId, stored.embeddedSize, stored.inventoryGeneration)
             val current = requireNotNull(ServerArtworkUri.parse(currentUri))
-            val result = requireNotNull(loadEmbeddedNetworkArtwork(registry, current, 96, ArtworkPurpose.UiLarge, BackendResourceRegistry) { true })
+            val result = requireNotNull(loadEmbeddedNetworkArtwork(registry, current, 96, ArtworkPurpose.UiLarge, resources) { true })
             assertEquals(0xff336699.toInt(), result.getPixel(result.width / 2, result.height / 2))
             assertTrue(rangeReads > 0)
             val unknownSize = requireNotNull(loadEmbeddedNetworkArtwork(registry, current.copy(embeddedSize = null),
-                96, ArtworkPurpose.UiLarge, BackendResourceRegistry) { true })
+                96, ArtworkPurpose.UiLarge, resources) { true })
             assertEquals(0xff336699.toInt(), unknownSize.getPixel(unknownSize.width / 2, unknownSize.height / 2))
             val key = requireNotNull(artworkRequestKey(currentUri, 96, ArtworkPurpose.UiLarge)).cacheKey
             ArtworkBitmapCache.put(key, result)
             registry.invalidate(id)
             assertNull(ArtworkBitmapCache[key])
             credentials.put(id, source.credentialKey, NetworkCredentials("user", "new secret"))
-            assertNull(loadEmbeddedNetworkArtwork(registry, current, 96, ArtworkPurpose.UiLarge, BackendResourceRegistry) { true })
+            assertNull(loadEmbeddedNetworkArtwork(registry, current, 96, ArtworkPurpose.UiLarge, resources) { true })
         } finally {
             registry.release()
             sources.remove(id)
@@ -165,7 +166,7 @@ class NetworkMetadataParityTest {
                         }
                     }
                     val reader = NetworkMetadataReader(registry, context)
-                    val entry = NetworkFileEntry("song.$extension", false, sizeBytes = bytes.size.toLong())
+                    val entry = NetworkFileEntry("${source.shareOrPath}/song.$extension", false, sizeBytes = bytes.size.toLong())
                     val reference = requireNotNull(reader.read(source, entry))
                     repeat(13) { sample ->
                         fetched = 0
@@ -192,7 +193,7 @@ class NetworkMetadataParityTest {
                     }
                     val reserve = maxOf(512L * 1024L * 1024L, context.cacheDir.totalSpace / 20L)
                     val result = NetworkMetadataReader(registry, context, availableSpace = { reserve + 1024 * 1024L })
-                        .read(source, NetworkFileEntry("song.$extension", false, sizeBytes = bytes.size.toLong()))
+                        .read(source, entry)
                     assertEquals(EmbeddedTagMetadataReader(context).read(original.absolutePath), result?.embedded)
                     assertTrue("Missing embedded tags in $extension", result?.embedded != null)
                 } finally {

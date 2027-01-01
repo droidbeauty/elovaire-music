@@ -41,6 +41,7 @@ internal fun LibraryHubRouteHost(
 ) {
     LibraryHubScreen(
         libraryState = routeState.appState.library,
+        favoriteAlbums = routeState.libraryDerivedState.favoriteAlbums,
         progressForBook = rememberBookProgress(routeActions.playback),
         currentSongId = routeState.appState.playback.currentSong?.id.takeIf { routeState.isPlaybackActuallyPlaying },
         topPadding = padding.topContent,

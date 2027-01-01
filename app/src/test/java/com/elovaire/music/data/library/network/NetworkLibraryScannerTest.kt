@@ -77,6 +77,11 @@ class NetworkLibraryScannerTest {
     fun networkPlatformFallbackUsesLocalGenreNumberAndYearRules() {
         assertEquals("Rock", platformMetadataGenre(" Rock / Rock; Other "))
         assertEquals(3, platformMetadataNumber(" 3 / 12"))
+        assertEquals(2022, platformMetadataYear("20220809") { error("Date should not be read") })
+        assertEquals(2020, platformMetadataYear(null) { "20201231T032005.000Z" })
+        assertEquals(2023, platformMetadataYear("0000") { "31/12/2023" })
+        assertEquals(2021, platformMetadataYear("12345") { "2021-10-31" })
+        assertEquals(1998, platformMetadataYear("02.04.1998") { error("Date should not be read") })
         assertEquals(2024, platformMetadataYear(null) { "2024-05-01" })
         assertEquals(2020, platformMetadataYear("2020") { error("Date should not be read") })
     }

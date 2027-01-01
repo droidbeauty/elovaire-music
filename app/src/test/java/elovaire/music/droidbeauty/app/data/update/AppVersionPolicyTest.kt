@@ -7,6 +7,25 @@ import org.junit.Test
 
 class AppVersionPolicyTest {
     @Test
+    fun intermediateVersionDoesNotConfirmTheRequestedUpdate() {
+        assertFalse(AppVersionPolicy.installerHandoffCompleted("1.5", "2.0", "1.0"))
+        assertFalse(AppVersionPolicy.isNewer("٣.0", "1.0"))
+        assertTrue(AppVersionPolicy.isSame("1", "1.0.0"))
+        for (invalid in listOf("", "v", "v.3", "V1..3", "1.2.", "1.2.3.4", "1.2-rc..4", "1.2+")) {
+            assertFalse(AppVersionPolicy.isSame(invalid, invalid))
+        }
+    }
+
+    @Test
+    fun keepsPackageVersionAndSkipsBrokenCandidates() {
+        assertEquals("2.0.0-rc.3", AppVersionPolicy.resolve("", "", "app-2.0.0-rc.3.APK"))
+        assertEquals("2.0.0+build.5", AppVersionPolicy.resolve("v2.0.0+build.5", "", ""))
+        for (invalid in listOf("1.2.3.4", "v2.0.0-rc..1", "3.2.1-", "4.5.6+")) {
+            assertEquals("1.0", AppVersionPolicy.resolve(invalid, "Release 1.0", ""))
+        }
+    }
+
+    @Test
     fun comparesNumericSegments() {
         assertTrue(AppVersionPolicy.isNewer("1.10.0", "1.9.9"))
         assertFalse(AppVersionPolicy.isNewer("1.2", "1.2.0"))

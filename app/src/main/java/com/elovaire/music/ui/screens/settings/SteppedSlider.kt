@@ -2,7 +2,6 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -20,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -109,29 +109,30 @@ internal fun SteppedSlider(
                             isDragging = false
                         }
                     }
+                }
+                .drawWithCache {
+                    val centerY = size.height / 2f
+                    val lineHeight = 2.dp.toPx()
+                    val width = lineHeight
+                    val height = 8.dp.toPx()
+                    val shape = Path().apply {
+                        addRoundRect(RoundRect(0f, centerY - lineHeight / 2f, size.width,
+                            centerY + lineHeight / 2f, CornerRadius(lineHeight / 2f)))
+                    }
+                    repeat(safeStepCount) { index ->
+                        val margin = (width / 2f).coerceAtMost(size.width / 2f)
+                        val x = (size.width * index / maxIndex).coerceIn(margin, size.width - margin)
+                        shape.addRoundRect(RoundRect(x - width / 2f, centerY - height / 2f,
+                            x + width / 2f, centerY + height / 2f, CornerRadius(width / 2f)))
+                    }
+                    onDrawBehind {
+                        drawPath(shape, lineColor)
+                        val radius = (knobSize.toPx() / 2f * knobScale.value).coerceIn(0f, size.width / 2f)
+                        val position = size.width * fraction.value
+                        val x = if (reverseTouch) size.width - position else position
+                        drawCircle(knobColor, radius, Offset(x.coerceIn(radius, size.width - radius), centerY))
+                    }
                 },
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val centerY = size.height / 2f
-                val lineHeight = 2.dp.toPx()
-                val width = lineHeight
-                val height = 8.dp.toPx()
-                val shape = Path().apply {
-                    addRoundRect(RoundRect(0f, centerY - lineHeight / 2f, size.width,
-                        centerY + lineHeight / 2f, CornerRadius(lineHeight / 2f)))
-                }
-                repeat(safeStepCount) { index ->
-                    val margin = (width / 2f).coerceAtMost(size.width / 2f)
-                    val x = (size.width * index / maxIndex).coerceIn(margin, size.width - margin)
-                    shape.addRoundRect(RoundRect(x - width / 2f, centerY - height / 2f,
-                        x + width / 2f, centerY + height / 2f, CornerRadius(width / 2f)))
-                }
-                drawPath(shape, lineColor)
-                val radius = (knobSize.toPx() / 2f * knobScale.value).coerceIn(0f, size.width / 2f)
-                val position = size.width * fraction.value
-                val x = if (reverseTouch) size.width - position else position
-                drawCircle(knobColor, radius, Offset(x.coerceIn(radius, size.width - radius), centerY))
-            }
-        }
+        )
     }
 }

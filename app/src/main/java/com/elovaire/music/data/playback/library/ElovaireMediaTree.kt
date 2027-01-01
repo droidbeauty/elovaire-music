@@ -57,16 +57,15 @@ internal data class BrowserSearchScope(val controller: androidx.media3.session.M
 
 internal class RankedSearch(
     private val ids: List<String>,
-    val count: Int = ids.size,
     val isCurrent: () -> Boolean,
     private val item: (String) -> MediaItem?,
 ) {
+    val count = minOf(ids.size, MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS)
     val cacheable = ids.sumOf { it.length.toLong() } <= 2_000_000L
 
     fun page(offset: Int, limit: Int): List<MediaItem> {
-        val end = offset.toLong() + limit
-        if (!isCurrent() || offset !in ids.indices || limit <= 0 || end > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) return emptyList()
-        return ids.subList(offset, minOf(end.toInt(), ids.size)).mapNotNull(item)
+        if (offset !in 0 until count || limit <= 0 || !isCurrent()) return emptyList()
+        return ids.subList(offset, offset + minOf(limit, count - offset)).mapNotNull(item)
     }
 }
 
@@ -219,13 +218,25 @@ internal class ElovaireMediaTree(
                 ?.let { song -> if (song.mediaKind == AudioMediaKind.Audiobook) ElovaireMediaItems.audiobookPart(song, language()) else ElovaireMediaItems.song(song, language()) }
             is ElovaireMediaId.Album -> snapshot.album(parsed.albumId)
                 ?.let { ElovaireMediaItems.album(it, language()) }
-            is ElovaireMediaId.Artist -> ElovaireMediaItems.artist(ElovaireMediaIds.decodeName(parsed.encodedName), language())
-            is ElovaireMediaId.Genre -> ElovaireMediaItems.genre(ElovaireMediaIds.decodeName(parsed.encodedName), language())
+            is ElovaireMediaId.Artist -> ElovaireMediaIds.decodeName(parsed.encodedName)
+                .takeIf { snapshot.songsForArtist(it).isNotEmpty() }
+                ?.let { ElovaireMediaItems.artist(it, language()) }
+            is ElovaireMediaId.Genre -> ElovaireMediaIds.decodeName(parsed.encodedName)
+                .takeIf { snapshot.songsForGenre(it).isNotEmpty() }
+                ?.let { ElovaireMediaItems.genre(it, language()) }
             is ElovaireMediaId.Playlist -> snapshot.playlist(parsed.playlistId)
                 ?.let(ElovaireMediaItems::playlist)
             is ElovaireMediaId.Audiobook -> snapshot.audiobook(parsed.stableKey)
                 ?.let { ElovaireMediaItems.audiobook(it, language()) }
-            is ElovaireMediaId.Bucket -> ElovaireMediaItems.bucket(parsed.parent, parsed.key)
+            is ElovaireMediaId.Bucket -> {
+                val keys = when (parsed.parent) {
+                    BUCKET_PARENT_SONGS -> snapshot.songBucketKeys()
+                    BUCKET_PARENT_ALBUMS -> snapshot.albumBucketKeys()
+                    BUCKET_PARENT_ARTISTS -> snapshot.artistBucketKeys()
+                    else -> return null
+                }
+                if (parsed.key in keys) ElovaireMediaItems.bucket(parsed.parent, parsed.key) else null
+            }
         }
     }
 
@@ -237,30 +248,7 @@ internal class ElovaireMediaTree(
             ElovaireMediaId.Songs -> snapshot.songsByTitle().toQueue(ALL_SONGS_PLAYBACK_SOURCE)
             ElovaireMediaId.Favorites -> snapshot.favoriteSongsByTitle().toQueue(SMART_PLAYLIST_PLAYBACK_SOURCE_PREFIX + BuiltInSmartPlaylistType.Favorites.name)
             ElovaireMediaId.RecentlyAdded -> snapshot.recentlyAddedSongs().toQueue(SMART_PLAYLIST_PLAYBACK_SOURCE_PREFIX + BuiltInSmartPlaylistType.RecentlyAdded.name)
-            is ElovaireMediaId.Song -> {
-                val song = snapshot.playableSong(parsed.songId) ?: return null
-                if (song.mediaKind == AudioMediaKind.Audiobook) {
-                    val book = snapshot.audiobookContainingSong(song.id) ?: return null
-                    return ResolvedPlayableQueue(
-                        startSong = song,
-                        queue = book.parts.map(AudiobookPart::song),
-                        sourceLabel = book.title,
-                        sourcePlaylistId = null,
-                        audiobookContext = AudiobookPlaybackContext(
-                            bookKey = book.stableKey,
-                            orderedSongIds = book.parts.map { it.song.id },
-                            bookDurationMs = book.durationMs,
-                            orderedSongDurationsMs = book.parts.map { it.song.durationMs },
-                        ),
-                    )
-                }
-                val album = snapshot.album(song.albumId)
-                if (album != null) {
-                    ResolvedPlayableQueue(song, album.songs, album.title, null)
-                } else {
-                    ResolvedPlayableQueue(song, snapshot.songsByTitle(), song.album, null)
-                }
-            }
+            is ElovaireMediaId.Song -> songQueue(snapshot, parsed)
             is ElovaireMediaId.Album -> {
                 val album = snapshot.album(parsed.albumId) ?: return null
                 album.songs.toQueue(album.title)
@@ -279,17 +267,7 @@ internal class ElovaireMediaTree(
                 val playlist = snapshot.playlist(parsed.playlistId) ?: return null
                 snapshot.playlistSongs(playlist.id).toQueue(playlist.name, playlist.id)
             }
-            is ElovaireMediaId.Audiobook -> snapshot.audiobook(parsed.stableKey)?.let { book ->
-                book.parts.map { it.song }.toQueue(
-                    sourceLabel = book.title,
-                    audiobookContext = AudiobookPlaybackContext(
-                        bookKey = book.stableKey,
-                        orderedSongIds = book.parts.map { it.song.id },
-                        bookDurationMs = book.durationMs,
-                        orderedSongDurationsMs = book.parts.map { it.song.durationMs },
-                    ),
-                )
-            }
+            is ElovaireMediaId.Audiobook -> snapshot.audiobook(parsed.stableKey)?.let { audiobookQueue(it, null) }
             is ElovaireMediaId.Bucket -> bucketQueue(parsed, snapshot)
             ElovaireMediaId.PermissionRequired,
             ElovaireMediaId.EmptyLibrary,
@@ -300,6 +278,20 @@ internal class ElovaireMediaTree(
             ElovaireMediaId.Playlists,
             ElovaireMediaId.Audiobooks,
             -> null
+        }
+    }
+
+    private fun songQueue(snapshot: MediaTreeSnapshot, parsed: ElovaireMediaId.Song): ResolvedPlayableQueue? {
+        val song = snapshot.playableSong(parsed.songId) ?: return null
+        if (song.mediaKind == AudioMediaKind.Audiobook) {
+            val book = snapshot.audiobookContainingSong(song.id) ?: return null
+            return audiobookQueue(book, song)
+        }
+        val album = snapshot.album(song.albumId)
+        return if (album != null && album.songs.any { it.id == song.id }) {
+            ResolvedPlayableQueue(song, album.songs, album.title, null)
+        } else {
+            ResolvedPlayableQueue(song, snapshot.songsByTitle(), song.album, null)
         }
     }
 
@@ -412,7 +404,7 @@ internal class ElovaireMediaTree(
                 queue != null -> queue.take(max).map { ElovaireMediaIds.song(it.id) }
                 else -> searchMediaIds(snapshot, normalized, max)
             }
-            RankedSearch(ids, queue?.size ?: ids.size, isCurrent = {
+            RankedSearch(ids, isCurrent = {
                 val content = libraryRepository.contentState.value
                 val userData = preferenceStore.userDataSnapshot.value
                 language() == locale && libraryRepository.scanState.value.permissionGranted == snapshot.permissionGranted &&
@@ -435,9 +427,7 @@ internal class ElovaireMediaTree(
     override fun defaultPlayableQueue(): ResolvedPlayableQueue? {
         val snapshot = snapshot()
         if (!snapshot.permissionGranted || snapshot.songs.isEmpty() && snapshot.audiobooks.isEmpty()) return null
-        return defaultQueue(snapshot) ?: snapshot.audiobooks.firstOrNull()?.let { book ->
-            audiobookQueue(book, book.parts.firstOrNull()?.song)
-        }
+        return defaultQueue(snapshot)
     }
 
     override fun resumptionQueue(): ResolvedPlayableQueue? {
@@ -464,6 +454,7 @@ internal class ElovaireMediaTree(
                 ?.let { album -> ResolvedPlayableQueue(recentSong, album.songs, album.title, null) }
             null -> null
         } ?: snapshot.album(recentSong.albumId)
+            ?.takeIf { album -> album.songs.any { it.id == recentSong.id } }
             ?.let { album -> ResolvedPlayableQueue(recentSong, album.songs, album.title, null) }
             ?: ResolvedPlayableQueue(recentSong, snapshot.songsByTitle(), ALL_SONGS_PLAYBACK_SOURCE, null)
     }
@@ -489,10 +480,9 @@ internal class ElovaireMediaTree(
     private fun List<Song>.toQueue(
         sourceLabel: String,
         sourcePlaylistId: Long? = null,
-        audiobookContext: AudiobookPlaybackContext? = null,
     ): ResolvedPlayableQueue? {
         val startSong = firstOrNull() ?: return null
-        return ResolvedPlayableQueue(startSong, this, sourceLabel, sourcePlaylistId, audiobookContext)
+        return ResolvedPlayableQueue(startSong, this, sourceLabel, sourcePlaylistId)
     }
 
     private fun bucketChildrenPage(
@@ -550,11 +540,13 @@ internal class ElovaireMediaTree(
         return snapshot.favoriteSongsByTitle().toQueue(SMART_PLAYLIST_PLAYBACK_SOURCE_PREFIX + BuiltInSmartPlaylistType.Favorites.name)
             ?: snapshot.recentlyAddedSongs().toQueue(SMART_PLAYLIST_PLAYBACK_SOURCE_PREFIX + BuiltInSmartPlaylistType.RecentlyAdded.name)
             ?: snapshot.songsByTitle().toQueue(ALL_SONGS_PLAYBACK_SOURCE)
+            ?: snapshot.audiobooks.firstNotNullOfOrNull { audiobookQueue(it, null) }
     }
 
     private fun audiobookQueue(book: Audiobook, startSong: Song?): ResolvedPlayableQueue? {
-        val queue = book.parts.map(AudiobookPart::song).distinctBy(Song::id)
-        val resolvedStartSong = startSong?.takeIf { candidate -> queue.any { it.id == candidate.id } }
+        val seen = HashSet<Long>(book.parts.size)
+        val queue = book.parts.mapNotNull { part -> part.song.takeIf { seen.add(it.id) } }
+        val resolvedStartSong = startSong?.takeIf { it.id in seen }
             ?: queue.firstOrNull()
             ?: return null
         return ResolvedPlayableQueue(
@@ -814,9 +806,16 @@ internal class ElovaireMediaTree(
             songsByGenreForContext.getOrPut(key) { sortedSongsForContext(songs) }
         }
         fun hasUsefulGenres(): Boolean = usefulGenres
+        // Pages and playback share the last resolved playlist only within this snapshot.
+        private var lastPlaylist: Pair<Long, List<Song>>? = null
+
+        @Synchronized
         fun playlistSongs(playlistId: Long): List<Song> {
+            lastPlaylist?.let { if (it.first == playlistId) return it.second }
             val playlist = playlistsById[playlistId] ?: return emptyList()
-            return playlist.songIds.mapNotNull(::playableSong)
+            val songs = playlist.songIds.mapNotNull(::playableSong)
+            lastPlaylist = playlistId to songs
+            return songs
         }
     }
 
@@ -882,6 +881,22 @@ private class SongSortRow(val song: Song, val albumKey: String = "") {
 }
 
 private fun sortedSongsForContext(songs: List<Song>): List<Song> {
+    if (songs.size < 2) return songs
+    // Album groups often arrive in playback order. Fall back on ties requiring title keys.
+    var previous = songs.first()
+    for (index in 1 until songs.size) {
+        val song = songs[index]
+        val albumOrder = if (previous.album == song.album) 0 else
+            previous.album.lowercase(Locale.ROOT).compareTo(song.album.lowercase(Locale.ROOT))
+        if (albumOrder > 0 || albumOrder == 0 && (previous.discNumber > song.discNumber ||
+                previous.discNumber == song.discNumber && previous.trackNumber >= song.trackNumber)
+        ) return sortContextRows(songs)
+        previous = song
+    }
+    return songs
+}
+
+private fun sortContextRows(songs: List<Song>): List<Song> {
     val albumKeys = HashMap<String, String>()
     val rows = songs.mapTo(ArrayList(songs.size)) { song ->
         SongSortRow(song, albumKeys.getOrPut(song.album) { song.album.lowercase(Locale.ROOT) })
@@ -895,6 +910,14 @@ private fun sortedSongsForContext(songs: List<Song>): List<Song> {
         order
     }
     return rows.map(SongSortRow::song)
+}
+
+private fun List<Song>.musicOnly(): List<Song> {
+    val firstExcluded = indexOfFirst { it.mediaKind != AudioMediaKind.Music }
+    if (firstExcluded < 0) return this
+    val music = ArrayList<Song>(firstExcluded)
+    music.addAll(subList(0, firstExcluded))
+    return subList(firstExcluded + 1, size).filterTo(music) { it.mediaKind == AudioMediaKind.Music }
 }
 
 internal class MediaTreeSnapshotCache {
@@ -932,7 +955,7 @@ internal class MediaTreeSnapshotCache {
             libraryRevision.isNotBlank() && musicSongRevision == libraryRevision ->
                 requireNotNull(this.musicSongs)
             libraryRevision.isBlank() && musicSongSource === songs -> requireNotNull(this.musicSongs)
-            else -> songs.filter { it.mediaKind == AudioMediaKind.Music }.also {
+            else -> songs.musicOnly().also {
                 musicSongSource = songs
                 musicSongRevision = libraryRevision
                 this.musicSongs = it

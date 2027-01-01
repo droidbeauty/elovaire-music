@@ -21,8 +21,35 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OpenSubsonicClientInstrumentedTest {
     @Test
+    fun rejectsMissingApiKeyOwner() {
+        val http = fixtureWithCapabilities { chain ->
+            if (chain.request().url.encodedPath.endsWith("getOpenSubsonicExtensions.view")) {
+                response(chain, """{"subsonic-response":{"status":"ok","openSubsonicExtensions":[{"name":"apiKeyAuthentication","versions":[1]}]}}""")
+            } else response(chain, """{"subsonic-response":{"status":"ok","tokenInfo":{"username":null}}}""")
+        }
+        OpenSubsonicClient("https://nas.example", "", "", http, apiKey = "synthetic-key").use { client ->
+            assertThrows(IOException::class.java) { client.apiKeyAccount() }
+        }
+    }
+
+    @Test
+    fun damagedOptionalGenresDoNotAbortThePage() {
+        val http = fixture { response(it, """{"subsonic-response":{"status":"ok","searchResult3":{"song":[
+            {"id":"1","title":null,"track":"2","discNumber":4294967297,"genres":[null,{},{"name":"Jazz"}]},
+            {"id":"2","genre":"Rock","genres":[{"name":null}]}]}}}""") }
+        OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+            val songs = client.allTracks(0, 2)
+            assertEquals("", songs.first().title)
+            assertEquals(2, songs.first().trackNumber)
+            assertEquals(null, songs.first().discNumber)
+            assertEquals("Jazz", songs.first().genre)
+            assertEquals("Rock", songs.last().genre)
+        }
+    }
+
+    @Test
     fun rejectsEmptyAudioAndLoginPagesButPreservesBytesAtASeekOffset() {
-        for (payload in listOf("", "  <HTML>Login", "\uFEFF<!DOCTYPE html><html>")) {
+        for (payload in listOf("", "{ \n \"subsonic-response\":{} }", "  <HTML>Login", "\uFEFF<!DOCTYPE html><html>")) {
             val http = fixture { chain ->
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body(payload.toResponseBody("application/octet-stream".toMediaType())).build()
@@ -38,65 +65,6 @@ class OpenSubsonicClientInstrumentedTest {
         }
         OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
             client.openOriginal("track", 5, 5).use { assertEquals("<?xml", it.input.readBytes().decodeToString()) }
-        }
-    }
-
-    @Test
-    fun readsServerPlaylistsInOrderIncludingRepeatedAndUnsupportedEntries(): Unit = runBlocking {
-        val http = fixture { chain ->
-            when (chain.request().url.encodedPath) {
-                "/rest/getPlaylists.view" -> response(chain, """{"subsonic-response":{"status":"ok","playlists":{"playlist":[{"id":"list/one","name":"Mix","songCount":3}]}}}""")
-                "/rest/getPlaylist.view" -> {
-                    assertEquals("list/one", chain.request().url.queryParameter("id"))
-                    response(chain, """{"subsonic-response":{"status":"ok","playlist":{"id":"list/one","name":"Mix","songCount":3,"entry":[{"id":"song"},{"id":"video","title":"Concert","isVideo":true},{"id":"song"}]}}}""")
-                }
-                else -> throw AssertionError("Unexpected playlist request")
-            }
-        }
-        OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http)).use { source ->
-            val summary = source.playlists().single()
-            assertEquals(RemotePlaylistSummary("list/one", "Mix", 3), summary)
-            assertEquals(RemotePlaylist(summary, listOf(RemotePlaylistEntry("song", true),
-                RemotePlaylistEntry("video", false, "Concert"), RemotePlaylistEntry("song", true))), source.playlist(summary.id))
-        }
-    }
-
-    @Test
-    fun playlistEntriesAndTracksUseTheSameOpaqueIds() {
-        for (id in listOf("null", "{}", "true", "42")) {
-            val http = fixture { chain ->
-                val data = if (chain.request().url.encodedPath.endsWith("getPlaylist.view")) {
-                    """"playlist":{"id":"list","name":"Mix","songCount":1,"entry":[{"id":$id}]}"""
-                } else {
-                    """"searchResult3":{"song":[{"id":$id}]}"""
-                }
-                response(chain, """{"subsonic-response":{"status":"ok",$data}}""")
-            }
-            OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
-                if (id == "42") {
-                    assertEquals("42", client.allTracks(0, 1).single().id)
-                    assertEquals("42", client.playlist("list").entries.single().itemId)
-                } else {
-                    assertThrows(IOException::class.java) { client.allTracks(0, 1) }
-                    assertThrows(IOException::class.java) { client.playlist("list") }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun rejectsMalformedOrIncompleteServerPlaylists() {
-        for (body in listOf(
-            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":4294967296}}}""",
-            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":null,"songCount":0}}}""",
-            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":1,"entry":[{"id":null}]}}}""",
-            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":2,"entry":[{"id":"song"}]}}}""",
-            """{"subsonic-response":{"status":"ok","playlist":{"id":"other","name":"Mix","songCount":0}}}""",
-            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":0,"entry":{}}}}""",
-        )) {
-            OpenSubsonicClient("https://nas.example", "user", "secret", fixture { chain -> response(chain, body) }).use { client ->
-                assertThrows(IOException::class.java) { client.playlist("list") }
-            }
         }
     }
 
@@ -346,18 +314,80 @@ class OpenSubsonicClientInstrumentedTest {
         assertEquals("account", OpenSubsonicClient("https://nas.example", "", "", http,
             apiKey = "synthetic-key").apiKeyAccount())
     }
+}
 
-    private fun fixture(interceptor: Interceptor): OkHttpClient = fixtureWithCapabilities { chain ->
-        if (chain.request().url.encodedPath.endsWith("/getOpenSubsonicExtensions.view")) {
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(404).message("fixture")
-                .body("{}".toResponseBody("application/json".toMediaType())).build()
-        } else interceptor.intercept(chain)
+@RunWith(AndroidJUnit4::class)
+class OpenSubsonicPlaylistInstrumentedTest {
+    @Test
+    fun readsServerPlaylistsInOrderIncludingRepeatedAndUnsupportedEntries(): Unit = runBlocking {
+        val http = fixture { chain ->
+            when (chain.request().url.encodedPath) {
+                "/rest/getPlaylists.view" -> response(chain, """{"subsonic-response":{"status":"ok","playlists":{"playlist":[{"id":"list/one","name":"Mix","songCount":3}]}}}""")
+                "/rest/getPlaylist.view" -> {
+                    assertEquals("list/one", chain.request().url.queryParameter("id"))
+                    response(chain, """{"subsonic-response":{"status":"ok","playlist":{"id":"list/one","name":"Mix","songCount":3,"entry":[{"id":"song"},{"id":"video","title":"Concert","isVideo":true},{"id":"song"}]}}}""")
+                }
+                else -> throw AssertionError("Unexpected playlist request")
+            }
+        }
+        OpenSubsonicMusicSource(OpenSubsonicClient("https://nas.example", "user", "secret", http)).use { source ->
+            val summary = source.playlists().single()
+            assertEquals(RemotePlaylistSummary("list/one", "Mix", 3), summary)
+            assertEquals(RemotePlaylist(summary, listOf(RemotePlaylistEntry("song", true),
+                RemotePlaylistEntry("video", false, "Concert"), RemotePlaylistEntry("song", true))), source.playlist(summary.id))
+        }
     }
 
-    private fun fixtureWithCapabilities(interceptor: Interceptor): OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(interceptor).build()
+    @Test
+    fun playlistEntriesAndTracksUseTheSameOpaqueIds() {
+        for (id in listOf("null", "{}", "true", "42")) {
+            val http = fixture { chain ->
+                val data = if (chain.request().url.encodedPath.endsWith("getPlaylist.view")) {
+                    """"playlist":{"id":"list","name":"Mix","songCount":1,"entry":[{"id":$id}]}"""
+                } else {
+                    """"searchResult3":{"song":[{"id":$id}]}"""
+                }
+                response(chain, """{"subsonic-response":{"status":"ok",$data}}""")
+            }
+            OpenSubsonicClient("https://nas.example", "user", "secret", http).use { client ->
+                if (id == "42") {
+                    assertEquals("42", client.allTracks(0, 1).single().id)
+                    assertEquals("42", client.playlist("list").entries.single().itemId)
+                } else {
+                    assertThrows(IOException::class.java) { client.allTracks(0, 1) }
+                    assertThrows(IOException::class.java) { client.playlist("list") }
+                }
+            }
+        }
+    }
 
-    private fun response(chain: Interceptor.Chain, body: String): Response = Response.Builder()
-        .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
-        .body(body.toResponseBody("application/json".toMediaType())).build()
+    @Test
+    fun rejectsMalformedOrIncompleteServerPlaylists() {
+        for (body in listOf(
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":4294967296}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":null,"songCount":0}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":1,"entry":[{"id":null}]}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":2,"entry":[{"id":"song"}]}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"other","name":"Mix","songCount":0}}}""",
+            """{"subsonic-response":{"status":"ok","playlist":{"id":"list","name":"Mix","songCount":0,"entry":{}}}}""",
+        )) {
+            OpenSubsonicClient("https://nas.example", "user", "secret", fixture { chain -> response(chain, body) }).use { client ->
+                assertThrows(IOException::class.java) { client.playlist("list") }
+            }
+        }
+    }
 }
+
+private fun fixture(interceptor: Interceptor): OkHttpClient = fixtureWithCapabilities { chain ->
+    if (chain.request().url.encodedPath.endsWith("/getOpenSubsonicExtensions.view")) {
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(404).message("fixture")
+            .body("{}".toResponseBody("application/json".toMediaType())).build()
+    } else interceptor.intercept(chain)
+}
+
+private fun fixtureWithCapabilities(interceptor: Interceptor): OkHttpClient = OkHttpClient.Builder()
+    .addInterceptor(interceptor).build()
+
+private fun response(chain: Interceptor.Chain, body: String): Response = Response.Builder()
+    .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+    .body(body.toResponseBody("application/json".toMediaType())).build()

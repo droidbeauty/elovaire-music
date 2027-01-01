@@ -15,6 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -35,6 +39,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import elovaire.music.droidbeauty.app.data.library.LibraryUiState
 import elovaire.music.droidbeauty.app.data.settings.elovaireSettingsDataStore
 import elovaire.music.droidbeauty.app.data.playback.PlaybackUiState
 import elovaire.music.droidbeauty.app.domain.model.Album
@@ -69,6 +74,36 @@ class HomeLayoutInteractionTest {
             rule.activity.applicationContext.elovaireSettingsDataStore().edit { preferences ->
                 saved?.let { preferences[key] = it } ?: preferences.remove(key)
             }
+        }
+    }
+
+    @Test
+    fun libraryShowsHomeFavoritesBelowCategoriesAndOpensTheSelectedAlbum() {
+        val albums = (1L..6L).map { Album(it, "Album $it", "Artist $it", null, 0, 0L, emptyList()) }
+        var opened = 0L
+        rule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                    LibraryHubScreen(
+                        libraryState = LibraryUiState(albums = albums),
+                        favoriteAlbums = albums.reversed(),
+                        topPadding = 0.dp, bottomPadding = 0.dp, scrollToTopRequestVersion = 0L,
+                        onOpenCollection = {}, onOpenRecentlyAdded = {}, onOpenAudiobooks = {},
+                        onAudiobookSelected = {}, onAlbumSelected = { album, _ -> opened = album.id },
+                    )
+                }
+            }
+        }
+        val card = rule.onNodeWithTag("album_shortcuts").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val root = rule.onRoot().getUnclippedBoundsInRoot()
+        assertEquals(20f, (card.left - root.left).value, 0.5f)
+        assertEquals(20f, (root.right - card.right).value, 0.5f)
+        assertTrue(rule.onNodeWithText("Genres").getUnclippedBoundsInRoot().bottom < card.top)
+        rule.onNode(hasText("Album 6") and hasAnyAncestor(hasTestTag("album_shortcuts")))
+            .assertIsDisplayed().performClick()
+        rule.runOnIdle { assertEquals(6L, opened) }
+        rule.activity.cacheDir.resolve("library-favorites.png").outputStream().use {
+            assertTrue(rule.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
     }
 

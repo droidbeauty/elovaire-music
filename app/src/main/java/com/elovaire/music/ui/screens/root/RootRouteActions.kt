@@ -69,18 +69,14 @@ internal class RootRouteActions(
         playlistId: Long,
         origin: ExpandOrigin = ExpandOrigin(),
     ) {
-        navigationState.detailExpandOrigin = origin
-        navigationState.detailRouteTransitionMode = DetailRouteTransitionMode.TileExpand
-        navigationState.navigateTo(Routes.playlist(playlistId))
+        navigationState.openTile(Routes.playlist(playlistId), origin)
     }
 
     fun openSmartPlaylist(
         playlistId: Long,
         origin: ExpandOrigin = ExpandOrigin(),
     ) {
-        navigationState.detailExpandOrigin = origin
-        navigationState.detailRouteTransitionMode = DetailRouteTransitionMode.TileExpand
-        navigationState.navigateTo(Routes.smartPlaylist(playlistId))
+        navigationState.openTile(Routes.smartPlaylist(playlistId), origin)
     }
 
     fun openSmartPlaylistEditor(playlistId: Long? = null) {

@@ -28,6 +28,47 @@ import java.io.IOException
 
 class Media3AudiobookChapterReaderTest {
     @Test
+    fun stalledAndNegativeSeeksStopWithoutCachingFailure() = runBlocking {
+        for (seek in listOf(0L, -1L)) {
+            val source = FailingDataSource()
+            val reader = Media3AudiobookChapterReader(
+                dataSourceFactory = factory { source },
+                extractorsFactory = ExtractorsFactory { arrayOf(FailingExtractor(repeatSeek = seek)) },
+                backendEventSink = RecordingBackendEventSink(),
+            )
+            repeat(2) { assertTrue(reader.chapters(song()).isEmpty()) }
+            assertEquals(if (seek == 0L) 4 else 2, source.openCount)
+            assertEquals(source.openCount, source.closeCount)
+        }
+    }
+
+    @Test
+    fun replacementFactoryFailureDoesNotCloseTheOldSourceTwice() = runBlocking {
+        val source = FailingDataSource()
+        val reader = Media3AudiobookChapterReader(
+            dataSourceFactory = factory { if (source.openCount == 0) source else throw IOException() },
+            extractorsFactory = ExtractorsFactory { arrayOf(FailingExtractor(seekOnce = true)) },
+            backendEventSink = RecordingBackendEventSink(),
+        )
+        assertTrue(reader.chapters(song()).isEmpty())
+        assertEquals(1, source.closeCount)
+    }
+
+    @Test
+    fun permissionRevocationPreventsReopen() = runBlocking {
+        val source = FailingDataSource()
+        val reader = Media3AudiobookChapterReader(
+            dataSourceFactory = factory { source },
+            extractorsFactory = ExtractorsFactory { arrayOf(FailingExtractor(seekOnce = true)) },
+            backendEventSink = RecordingBackendEventSink(),
+            access = { ChapterAccess(1, 1, 1, source.openCount == 0) },
+        )
+        repeat(2) { assertTrue(reader.chapters(song()).isEmpty()) }
+        assertEquals(1, source.openCount)
+        assertEquals(1, source.closeCount)
+    }
+
+    @Test
     fun chapterBoundariesStayWithinKnownMediaDuration() {
         val output = ChapterExtractorOutput()
         val track = output.track(0, C.TRACK_TYPE_AUDIO) as ChapterTrackOutput
@@ -292,6 +333,7 @@ class Media3AudiobookChapterReaderTest {
         private val readFailure: RuntimeException? = null,
         private val releaseFailure: RuntimeException? = null,
         private val seekOnce: Boolean = false,
+        private val repeatSeek: Long? = null,
     ) : Extractor {
         private var hasRequestedSeek = false
 
@@ -304,6 +346,10 @@ class Media3AudiobookChapterReaderTest {
 
         override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
             readFailure?.let { throw it }
+            if (repeatSeek != null) {
+                seekPosition.position = repeatSeek
+                return Extractor.RESULT_SEEK
+            }
             if (seekOnce && !hasRequestedSeek) {
                 hasRequestedSeek = true
                 seekPosition.position = 0L

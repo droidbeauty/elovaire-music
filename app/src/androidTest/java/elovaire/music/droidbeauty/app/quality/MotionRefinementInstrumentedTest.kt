@@ -57,6 +57,7 @@ import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
 import elovaire.music.droidbeauty.app.ui.motion.elovaireContentChangeMotion
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
+import elovaire.music.droidbeauty.app.ui.screens.libraryRemovalAnimation
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -250,6 +251,32 @@ class MotionRefinementInstrumentedTest {
         composeRule.runOnIdle { assertTrue(source.tryEmit(PressInteraction.Cancel(press))) }
         composeRule.mainClock.advanceTimeBy(1_000L)
         assertEquals(initial, leftWhitePixel())
+    }
+
+    @Test
+    fun interruptedLibraryRemovalRestoresFullOpacityAndCanRunAgain() {
+        val removing = mutableStateOf(false)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            MotionRuntimeProvider(MotionRuntime(1f)) {
+                Box(Modifier.size(60.dp).background(Color.Black).testTag("removal_capture")) {
+                    Box(Modifier.size(60.dp).libraryRemovalAnimation(removing.value).background(Color.White))
+                }
+            }
+        }
+        fun centerRed(): Float {
+            val pixels = composeRule.onNodeWithTag("removal_capture").captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, pixels.height / 2].red
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        assertTrue(centerRed() > 0.99f)
+        composeRule.runOnIdle { removing.value = true }
+        composeRule.mainClock.advanceTimeBy(48L)
+        for (remove in listOf(false, true, false)) {
+            composeRule.runOnIdle { removing.value = remove }
+            composeRule.mainClock.advanceTimeBy(500L)
+            assertEquals(if (remove) 0f else 1f, centerRed(), 0.01f)
+        }
     }
 
     @Test

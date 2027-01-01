@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library
 
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.MediaStore
 import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
@@ -15,6 +14,7 @@ import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
 import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.io.File
+import java.util.IdentityHashMap
 import java.util.Locale
 
 /** Composes independent source scanners without making any one source the merge authority. */
@@ -425,10 +425,14 @@ private fun assembleFinalLibrarySnapshot(
 }
 
 internal fun sortLibrarySongsInPlace(songs: MutableList<Song>) {
-    songs.sortWith(
-        compareByDescending<Song> { it.dateAddedSeconds }
-            .thenBy { MediaIdentityResolver.stableKey(it) },
-    )
+    if (songs.size < 2) return
+    // Resolve only tied rows. A batch import can share a timestamp across thousands of tracks.
+    val keys = IdentityHashMap<Song, String>()
+    fun key(song: Song) = keys.getOrPut(song) { MediaIdentityResolver.stableKey(song) }
+    songs.sortWith { left, right ->
+        val order = right.dateAddedSeconds.compareTo(left.dateAddedSeconds)
+        if (order != 0) order else key(left).compareTo(key(right))
+    }
 }
 
 internal data class CoordinatedLibraryScan(
@@ -495,12 +499,11 @@ private fun partitionBaseSnapshot(songs: List<Song>): BaseSnapshotSources {
             return@forEach
         }
         nonNetworkSongs += song
-        when (val source = MediaIdentityResolver.resolve(song)) {
-            is MediaSourceIdentity.MediaStoreItem -> {
-                mediaStoreSongs += song
-                mediaStoreSongsByVolume.getOrPut(source.volumeName, ::mutableListOf).add(song)
-            }
-            else -> Unit
+        val volume = MediaIdentityResolver.mediaStoreVolume(song.uri)
+        if (volume != null) {
+            mediaStoreSongs += song
+            mediaStoreSongsByVolume.getOrPut(volume, ::mutableListOf).add(song)
+            return@forEach
         }
         safTreeIdentity(song.uri)?.let { treeId ->
             safSongsByTree.getOrPut(treeId, ::mutableListOf).add(song)
@@ -532,7 +535,8 @@ internal fun shouldScanSafTreeForPaths(
 internal fun safTreeIdentity(uri: Uri?): String? {
     if (uri == null || !uri.scheme.equals("content", ignoreCase = true)) return null
     val authority = uri.authority.orEmpty().lowercase(Locale.ROOT)
-    val documentId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+    val segments = uri.pathSegments
+    val documentId = if (segments.size >= 2 && segments[0] == "tree") segments[1] else null
     return "$authority|${documentId ?: uri.toString()}"
 }
 

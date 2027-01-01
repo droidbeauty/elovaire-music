@@ -19,22 +19,19 @@ internal fun pruneAudiobookSelection(
     books: List<Audiobook>,
 ): Set<String> {
     if (selectedKeys.isEmpty()) return emptySet()
-    val availableKeys = books.mapTo(hashSetOf(), Audiobook::stableKey)
-    return selectedKeys.filterTo(linkedSetOf()) { it in availableKeys }
+    val found = HashSet<String>()
+    for (book in books) {
+        if (book.stableKey !in selectedKeys) continue
+        found.add(book.stableKey)
+        if (found.size == selectedKeys.size) return selectedKeys
+    }
+    return selectedKeys.filterTo(linkedSetOf()) { it in found }
 }
 
 internal fun selectedAudiobookSongs(
     books: List<Audiobook>,
     selectedKeys: Set<String>,
-): List<Song> {
-    if (selectedKeys.isEmpty()) return emptyList()
-    return books
-        .asSequence()
-        .filter { it.stableKey in selectedKeys }
-        .flatMap { it.parts.asSequence().map { part -> part.song } }
-        .distinctBy(Song::id)
-        .toList()
-}
+): List<Song> = summarizeAudiobookSelection(books, selectedKeys).songs
 
 internal data class AudiobookSelectionSummary(val books: List<Audiobook>, val songs: List<Song>)
 
@@ -42,6 +39,16 @@ internal fun summarizeAudiobookSelection(
     books: List<Audiobook>,
     selectedKeys: Set<String>,
 ): AudiobookSelectionSummary {
-    val selectedBooks = if (selectedKeys.isEmpty()) emptyList() else books.filter { it.stableKey in selectedKeys }
-    return AudiobookSelectionSummary(selectedBooks, selectedAudiobookSongs(selectedBooks, selectedKeys))
+    if (selectedKeys.isEmpty()) return AudiobookSelectionSummary(emptyList(), emptyList())
+    val selected = ArrayList<Audiobook>()
+    val songs = ArrayList<Song>()
+    val seen = HashSet<Long>()
+    for (book in books) {
+        if (book.stableKey !in selectedKeys) continue
+        selected.add(book)
+        for (part in book.parts) {
+            if (seen.add(part.song.id)) songs.add(part.song)
+        }
+    }
+    return AudiobookSelectionSummary(selected, songs)
 }

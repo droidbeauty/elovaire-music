@@ -9,6 +9,28 @@ import org.junit.Test
 
 class PreferenceCollectionCodecTest {
     @Test
+    fun independentlyBoundedUnicodeFieldsSurviveRoundTrip() {
+        val text = "界".repeat(12_000)
+        val search = SearchHistoryEntry("key", SearchHistoryKind.Album, text, text, null, null, null)
+        val folder = LibraryFolderSelection(null, "/$text", text)
+        with(PreferenceCollectionCodec) {
+            assertEquals(search, deserializeSearchHistory(serializeSearchHistory(search)))
+            assertEquals(folder, deserializeLibraryFolder(serializeLibraryFolder(folder)))
+            assertEquals(null, deserializeSearchHistory(serializeSearchHistory(search.copy(title = "a".repeat(16_385)))))
+        }
+    }
+
+    @Test
+    fun damagedFolderFieldsCannotChangeScanScope() {
+        val clean = PreferenceCollectionCodec.serializeLibraryFolder(LibraryFolderSelection(null, "/music", "Music"))
+        val fields = clean.split('\u001f')
+        for ((index, replacement) in listOf(1 to "_w", 1 to "YQBi", 3 to "bm8")) {
+            val damaged = fields.toMutableList().apply { set(index, replacement) }.joinToString("\u001f")
+            assertEquals(null, PreferenceCollectionCodec.deserializeLibraryFolder(damaged))
+        }
+    }
+
+    @Test
     fun playCountsPreserveOrderAndSignedIdentifiers() {
         val counts = linkedMapOf(9L to 0, -23L to Int.MAX_VALUE)
         val encoded = PreferenceCollectionCodec.serializePlayCounts(counts)

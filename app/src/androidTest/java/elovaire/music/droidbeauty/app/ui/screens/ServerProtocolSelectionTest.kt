@@ -141,6 +141,8 @@ class ServerProtocolSelectionTest {
         rule.onNodeWithTag("network_source_server").performTextReplacement("other.example")
         rule.onNodeWithTag("network_source_continue").performClick()
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_password").performTextInput("replacement")
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled()
     }
 
     @Test fun newOpenSubsonicApiKeyResolvesItsAccount() {

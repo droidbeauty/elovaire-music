@@ -23,6 +23,9 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertTextContains
+import elovaire.music.droidbeauty.app.ui.screens.common.EditorTextField
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -199,6 +202,31 @@ class AdaptiveInputTest {
     fun playerWithoutArtworkUsesContrastingControlsInBothThemes() {
         assertTrue(dockFallbackContentColor(Color(0xFFEBF2FC)).luminance() < 0.1f)
         assertEquals(Color.White, dockFallbackContentColor(Color(0xFF141414)))
+    }
+
+    @Test
+    fun editorHonorsFilteredAndExternalValuesWithoutEchoingChanges() {
+        val value = androidx.compose.runtime.mutableStateOf("12")
+        val edits = mutableListOf<String>()
+        rule.setContent {
+            EditorTextField(
+                value = value.value,
+                onValueChange = { input ->
+                    edits.add(input)
+                    value.value = input.filter(Char::isDigit)
+                },
+                label = "Number",
+                modifier = Modifier.testTag("editor"),
+            )
+        }
+        val editor = rule.onNodeWithTag("editor")
+        editor.performTextReplacement("123a")
+        editor.assertTextContains("123")
+        editor.performTextReplacement("123b")
+        editor.assertTextContains("123")
+        rule.runOnIdle { value.value = "42" }
+        editor.assertTextContains("42")
+        rule.runOnIdle { assertEquals(listOf("123a", "123b"), edits) }
     }
 
     @Test

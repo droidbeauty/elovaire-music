@@ -34,10 +34,47 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlaybackRecoveryInstrumentedTest {
     @Test
+    fun damagedLegacyCheckpointMigratesWithoutLosingTheActiveOccurrence() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = "legacy_recovery_${System.nanoTime()}_"
+        val context = object : ContextWrapper(target) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences(prefix + name, mode)
+        }
+        val legacy = context.getSharedPreferences("playback_session", 0)
+        val committed = context.getSharedPreferences("playback_session_committed", 0)
+        try {
+            assertTrue(legacy.edit().putString("queue_song_ids", "7,bad,9,7,7")
+                .putLong("current_song_id", 7L).putInt("current_index", 3)
+                .putString("position_ms", "bad").putBoolean("shuffle_enabled", true)
+                .putLong("saved_at_wall_time_ms", System.currentTimeMillis()).commit())
+            val store = PlaybackSessionStore(context)
+            val loaded = checkNotNull(store.load())
+            assertEquals(2, loaded.currentIndex)
+            assertEquals(0L, loaded.positionMs)
+            assertTrue(loaded.shuffleEnabled)
+            store.save(loaded)
+            assertTrue(legacy.all.isEmpty())
+            assertEquals("7,9,7,7", committed.getString("queue_song_ids", null))
+            assertEquals(2, PlaybackSessionStore(context).load()?.currentIndex)
+            assertTrue(committed.edit().putString("queue_song_ids", "7,bad,9,7,7")
+                .putInt("current_index", 3).commit())
+            val recreated = PlaybackSessionStore(context)
+            recreated.save(checkNotNull(recreated.load()).copy(positionMs = 600L))
+            assertEquals("7,9,7,7", committed.getString("queue_song_ids", null))
+            assertEquals(2, PlaybackSessionStore(context).load()?.currentIndex)
+        } finally {
+            target.deleteSharedPreferences(prefix + "playback_session")
+            target.deleteSharedPreferences(prefix + "playback_session_committed")
+        }
+    }
+
+    @Test
     fun failedQueueReplacementForcesAFullRewriteOnTheNextCheckpoint() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val prefix = "failed_queue_${System.nanoTime()}_"
         var failNext = false
+        var commitCount = 0
         val context = object : ContextWrapper(target) {
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
@@ -49,6 +86,7 @@ class PlaybackRecoveryInstrumentedTest {
                         return object : SharedPreferences.Editor by editor {
                             override fun commit(): Boolean {
                                 // Simulate the visible preference mutation even when persistence reports failure.
+                                commitCount++
                                 val committed = editor.commit()
                                 if (!failNext) return committed
                                 failNext = false
@@ -73,6 +111,13 @@ class PlaybackRecoveryInstrumentedTest {
             val restored = checkNotNull(PlaybackSessionStore(context).load())
             assertEquals(original.queueSongIds, restored.queueSongIds)
             assertEquals(700L, restored.positionMs)
+            failNext = true
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) { store.clear() }
+            val attempts = commitCount
+            store.clear()
+            assertEquals(attempts + 1, commitCount)
+            store.clear()
+            assertEquals(attempts + 1, commitCount)
         } finally {
             target.deleteSharedPreferences(prefix + "playback_session_committed")
         }

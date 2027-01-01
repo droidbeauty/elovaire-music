@@ -9,7 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import elovaire.music.droidbeauty.app.MainActivity
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.playback.library.MediaLibraryCallbackRouter
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,7 +19,7 @@ import com.google.common.util.concurrent.ListenableFuture
 internal class PlaybackSessionOwner(
     context: Context,
     initialPlayer: Player,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     awaitAdmission: (() -> ListenableFuture<Boolean>)? = null,
 ) {
     private val callbackRouter = MediaLibraryCallbackRouter(

@@ -31,12 +31,10 @@ internal fun RootNavigationHost(
     content: NavGraphBuilder.() -> Unit,
 ) {
     val navigationMotionResolver = remember { NavigationMotionResolver() }
-    val sharedTransitionController = remember { AlbumSharedTransitionController() }
     SharedTransitionLayout(modifier = modifier) {
         CompositionLocalProvider(
             LocalSmartProjection provides rememberSmartProjection(songs),
             LocalAlbumSharedTransitionScope provides this,
-            LocalAlbumSharedTransitionController provides sharedTransitionController,
         ) {
             NavHost(
                 navController = navState.navController,
@@ -50,10 +48,10 @@ internal fun RootNavigationHost(
                                 targetRoute = targetState.destination.route,
                                 initialFallbackTopLevelRoute = navState.browsingOriginRoute,
                                 targetFallbackTopLevelRoute = navState.selectedBottomRoute,
-                                detailMode = navState.detailRouteTransitionMode,
+                                detailMode = DetailRouteTransitionMode.TileExpand,
                             ),
                         ),
-                        expandOrigin = navState.detailExpandOrigin,
+                        expandOrigin = targetState.detailOrigin(),
                         motionTransitions = motionTransitions,
                     )
                 },
@@ -65,7 +63,7 @@ internal fun RootNavigationHost(
                                 targetRoute = targetState.destination.route,
                                 initialFallbackTopLevelRoute = navState.browsingOriginRoute,
                                 targetFallbackTopLevelRoute = navState.selectedBottomRoute,
-                                detailMode = navState.detailRouteTransitionMode,
+                                detailMode = DetailRouteTransitionMode.TileExpand,
                             ),
                         ),
                         motionTransitions = motionTransitions,
@@ -79,7 +77,7 @@ internal fun RootNavigationHost(
                                 targetRoute = targetState.destination.route,
                                 initialFallbackTopLevelRoute = navState.browsingOriginRoute,
                                 targetFallbackTopLevelRoute = navState.selectedBottomRoute,
-                                detailMode = navState.detailRouteTransitionMode,
+                                detailMode = DetailRouteTransitionMode.TileExpand,
                             ),
                         ),
                         motionTransitions = motionTransitions,
@@ -93,10 +91,10 @@ internal fun RootNavigationHost(
                                 targetRoute = targetState.destination.route,
                                 initialFallbackTopLevelRoute = navState.browsingOriginRoute,
                                 targetFallbackTopLevelRoute = navState.selectedBottomRoute,
-                                detailMode = navState.detailRouteTransitionMode,
+                                detailMode = DetailRouteTransitionMode.TileExpand,
                             ),
                         ),
-                        expandOrigin = navState.detailExpandOrigin,
+                        expandOrigin = initialState.detailOrigin(),
                         motionTransitions = motionTransitions,
                     )
                 },

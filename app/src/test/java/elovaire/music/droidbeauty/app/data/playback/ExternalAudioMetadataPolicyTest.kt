@@ -7,6 +7,13 @@ import org.junit.Test
 
 class ExternalAudioMetadataPolicyTest {
     @Test
+    fun truncationKeepsTheAudioExtensionWithoutSplittingEmoji() {
+        val name = ExternalAudioMetadataPolicy.sanitizeDisplayName("a".repeat(154) + "🎧 long.flac")
+        assertEquals("a".repeat(154) + ".flac", name)
+        assertEquals(false, ExternalAudioMetadataPolicy.validDuration(Long.MAX_VALUE))
+    }
+
+    @Test
     fun supportedPathExtensionIsUsedWhenDisplayNameExtensionIsUnknown() {
         val actual = ExternalAudioMetadataPolicy.resolveCapability("track.bin", "track.flac", null)
         assertEquals(elovaire.music.droidbeauty.app.data.audio.AudioContainerFormat.Flac, actual?.format)

@@ -30,17 +30,22 @@ internal fun recentAlbumEntries(
 ): List<RecentAlbum> {
     val cutoffSeconds = nowSeconds - RECENTLY_ADDED_WINDOW_SECONDS
     if (limit == null || limit >= albums.size) {
-        return albums.mapNotNull { album ->
-            val timestamp = album.songs.maxOfOrNull(Song::recentLibraryTimestampSeconds)
-                ?: return@mapNotNull null
-            if (timestamp > 0L && timestamp >= cutoffSeconds) RecentAlbum(album, timestamp) else null
-        }.sortedByDescending(RecentAlbum::timestampSeconds)
+        val recent = ArrayList<RecentAlbum>()
+        var ordered = true
+        for (album in albums) {
+            val timestamp = album.recentTimestampSeconds()
+            if (timestamp <= 0L || timestamp < cutoffSeconds) continue
+            if (ordered && recent.isNotEmpty() && recent.last().timestampSeconds < timestamp) ordered = false
+            recent.add(RecentAlbum(album, timestamp))
+        }
+        if (!ordered) recent.sortWith { a, b -> b.timestampSeconds.compareTo(a.timestampSeconds) }
+        return recent
     }
     if (limit <= 0) return emptyList()
 
     val bestAlbums = ArrayList<RecentAlbum>(limit)
     for (album in albums) {
-        val timestamp = album.songs.maxOfOrNull(Song::recentLibraryTimestampSeconds) ?: continue
+        val timestamp = album.recentTimestampSeconds()
         if (timestamp <= 0L || timestamp < cutoffSeconds) continue
         var index = 0
         while (index < bestAlbums.size && timestamp <= bestAlbums[index].timestampSeconds) index++
@@ -58,8 +63,13 @@ internal data class RecentAlbum(val album: Album, val timestampSeconds: Long) {
             RECENTLY_ADDED_WINDOW_SECONDS + 1L) * 1_000L
 }
 
-private fun Song.recentLibraryTimestampSeconds(): Long {
-    return dateAddedSeconds.takeIf { it > 0L } ?: dateModifiedSeconds ?: 0L
+private fun Album.recentTimestampSeconds(): Long {
+    var latest = 0L
+    for (song in songs) {
+        val added = song.dateAddedSeconds
+        latest = maxOf(latest, if (added > 0L) added else song.dateModifiedSeconds ?: 0L)
+    }
+    return latest
 }
 
 private const val RECENTLY_ADDED_WINDOW_SECONDS = 14L * 24L * 60L * 60L
@@ -175,8 +185,23 @@ internal data class AlbumCollectionSortEntry(
     val dateAddedSeconds: Long = album.songs.maxOfOrNull { it.dateAddedSeconds.coerceAtLeast(0L) } ?: 0L,
 )
 
-internal fun albumCollectionSortEntries(albums: List<Album>): List<AlbumCollectionSortEntry> =
-    albums.map(::AlbumCollectionSortEntry)
+internal fun albumCollectionSortEntries(albums: List<Album>): List<AlbumCollectionSortEntry> {
+    val artists = HashMap<String, String>()
+    return albums.map { album ->
+        var year: Int? = null
+        var latest = 0L
+        for (song in album.songs) {
+            if (year == null) year = song.releaseYear?.takeIf { it > 0 }
+            latest = maxOf(latest, song.dateAddedSeconds)
+        }
+        AlbumCollectionSortEntry(
+            album = album,
+            artistKey = artists.getOrPut(album.artist) { album.artist.lowercase() },
+            releaseYear = year,
+            dateAddedSeconds = latest,
+        )
+    }
+}
 
 internal fun artistAlbumsFor(albums: List<Album>, artist: String): List<Album> =
     albums.mapNotNull { album ->
@@ -225,15 +250,20 @@ internal fun albumCollectionDisplayItems(
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): List<AlbumCollectionDisplayItem> = buildList(entries.size + 12) {
     var previousMonth: YearMonth? = null
+    var previousTimestamp = 0L
     entries.forEachIndexed { index, entry ->
         val album = entry.album
-        val month = if (sortMode == AlbumSortMode.DateAdded && entry.dateAddedSeconds > 0L) {
-            try {
+        val timestamp = entry.dateAddedSeconds
+        val month = when {
+            sortMode != AlbumSortMode.DateAdded || timestamp <= 0L -> null
+            timestamp == previousTimestamp -> previousMonth
+            else -> try {
                 YearMonth.from(Instant.ofEpochSecond(entry.dateAddedSeconds).atZone(zoneId))
             } catch (_: DateTimeException) {
                 null
             }
-        } else null
+        }
+        previousTimestamp = timestamp
         if (month != null && month != previousMonth) add(AlbumCollectionDisplayItem.MonthHeader(month))
         add(AlbumCollectionDisplayItem.AlbumItem(album, index))
         previousMonth = month
@@ -250,12 +280,21 @@ internal data class SongCollectionSortEntry(
 internal fun songCollectionSortEntries(songs: List<Song>): List<SongCollectionSortEntry> {
     val keys = HashMap<String, String>()
     fun key(value: String) = keys.getOrPut(value) { value.lowercase() }
+    var lastArtist: String? = null
+    var lastAlbum: String? = null
+    var artistKey = ""
+    var albumKey = ""
     return songs.map { song ->
-        SongCollectionSortEntry(
-            song = song,
-            artistKey = key(song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist),
-            albumKey = key(song.album),
-        )
+        val artist = song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist
+        if (artist != lastArtist) {
+            lastArtist = artist
+            artistKey = key(artist)
+        }
+        if (song.album != lastAlbum) {
+            lastAlbum = song.album
+            albumKey = key(song.album)
+        }
+        SongCollectionSortEntry(song = song, artistKey = artistKey, albumKey = albumKey)
     }
 }
 
@@ -277,23 +316,29 @@ internal fun sortSongCollection(
 internal fun artistEntriesFor(songs: List<Song>): List<ArtistEntry> {
     data class ArtistCounts(
         val albumIds: MutableSet<Long> = HashSet(),
-        var artUri: android.net.Uri? = null,
         val artworkCandidates: MutableSet<android.net.Uri> = linkedSetOf(),
         var songCount: Int = 0,
     )
 
     val countsByArtist = linkedMapOf<String, ArtistCounts>()
-    songs.forEach { song ->
-        val counts = countsByArtist.getOrPut(song.libraryArtistName(), ::ArtistCounts)
-        if (counts.artUri == null) counts.artUri = song.artUri
-        song.artUri?.let(counts.artworkCandidates::add)
-        counts.albumIds += song.albumId
+    var previous: Song? = null
+    var previousArtist: String? = null
+    var previousCounts: ArtistCounts? = null
+    for (song in songs) {
+        val name = song.libraryArtistName()
+        val sameArtist = previousArtist == name
+        val counts = if (sameArtist) checkNotNull(previousCounts) else countsByArtist.getOrPut(name, ::ArtistCounts)
+        if (!sameArtist || previous?.artUri != song.artUri) song.artUri?.let(counts.artworkCandidates::add)
+        if (!sameArtist || previous?.albumId != song.albumId) counts.albumIds += song.albumId
         counts.songCount++
+        previous = song
+        previousArtist = name
+        previousCounts = counts
     }
     return countsByArtist.map { (name, counts) ->
         ArtistEntry(
             name = name,
-            artUri = counts.artUri,
+            artUri = counts.artworkCandidates.firstOrNull(),
             albumCount = counts.albumIds.size,
             songCount = counts.songCount,
             artworkCandidates = counts.artworkCandidates.toList(),
@@ -303,9 +348,14 @@ internal fun artistEntriesFor(songs: List<Song>): List<ArtistEntry> {
 
 internal fun genreEntriesFor(songs: List<Song>): List<GenreEntry> {
     val albumIdsByGenre = linkedMapOf<String, MutableSet<Long>>()
-    songs.forEach { song ->
+    var previousGenre: String? = null
+    var previousAlbumId = 0L
+    for (song in songs) {
         val genre = song.genre.ifBlank { "Unknown Genre" }
+        if (genre == previousGenre && song.albumId == previousAlbumId) continue
         albumIdsByGenre.getOrPut(genre, ::HashSet).add(song.albumId)
+        previousGenre = genre
+        previousAlbumId = song.albumId
     }
     return albumIdsByGenre.map { (name, albumIds) ->
         GenreEntry(name = name, albumCount = albumIds.size) to name.lowercase()

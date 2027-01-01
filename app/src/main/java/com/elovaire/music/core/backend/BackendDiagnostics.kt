@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.core.backend
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.OperationIdGenerator
@@ -141,10 +142,6 @@ internal class BackendResourceRuntime : BackendResourceTracker {
     }
 }
 
-/** Compatibility facade for tests and legacy leaf objects not yet wired to an app runtime. */
-@Deprecated("Use an app-scoped BackendResourceRuntime")
-internal object BackendResourceRegistry : BackendResourceTracker by BackendResourceRuntime()
-
 /** App-scoped bounded diagnostics and resource accounting. */
 internal class BackendDiagnosticsRuntime(
     private val maxEvents: Int = 256,
@@ -179,7 +176,7 @@ internal class BackendDiagnosticsRuntime(
             phase = snapshot.fields["phase"],
         )
         lastContext = context
-        runCatching { breadcrumbCheckpoint?.invoke(context) }
+        runBestEffort { breadcrumbCheckpoint?.invoke(context) }
     }
 
     override fun snapshot(): List<BackendEventSnapshot> = synchronized(lock) { events.toList() }

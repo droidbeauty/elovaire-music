@@ -10,7 +10,7 @@ import com.hierynomus.smbj.common.SMBRuntimeException
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.library.isSupportedAudioExtension
 import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
@@ -42,7 +42,7 @@ internal class NetworkLibraryScanner(
     private val failureRegistry: elovaire.music.droidbeauty.app.data.library.MediaFailureRegistry =
         elovaire.music.droidbeauty.app.data.library.MediaFailureRegistry(),
     private val retrieverAdmission: MediaMetadataRetrieverAdmission = MediaMetadataRetrieverAdmission(),
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     metadataReaderOverride: NetworkMetadataReader? = null,
     private val serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = registry::serverSourceBlocking,
 ) {
@@ -990,7 +990,7 @@ internal fun removeStaleNetworkArtworkTemps(directory: File, nowMs: Long) {
 }
 
 internal fun networkArtworkCacheKey(source: NetworkLibrarySource, entry: NetworkFileEntry): String {
-    val fields = listOf(
+    return networkFieldFingerprint(
         "verified-artwork-v2",
         source.id,
         NetworkSourceIdentity.locationFingerprint(source),
@@ -1001,10 +1001,6 @@ internal fun networkArtworkCacheKey(source: NetworkLibrarySource, entry: Network
         entry.modifiedAtMs?.toString(),
         entry.etag,
     )
-    val identity = fields.joinToString(separator = "") { value ->
-        value?.let { "${it.length}:$it" } ?: "-:"
-    }
-    return networkFingerprint(identity)
 }
 
 internal fun trimNetworkArtworkFiles(

@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +85,10 @@ import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Song
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.delete
+import elovaire.music.droidbeauty.app.domain.search.MAX_SEARCH_QUERY_CODE_POINTS
+import elovaire.music.droidbeauty.app.domain.search.limitSearchQueryInput
 import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
@@ -116,7 +119,12 @@ import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import kotlin.math.min
 import java.util.Locale
 
-
+internal val searchQueryInputTransformation = InputTransformation {
+    if (length > MAX_SEARCH_QUERY_CODE_POINTS) {
+        val end = limitSearchQueryInput(asCharSequence().toString()).length
+        if (end < length) delete(end, length)
+    }
+}
 
 @Composable
 internal fun SearchRoute(
@@ -326,6 +334,7 @@ private fun SearchScreen(
         }
         InlineInputField(
             value = state.query,
+            inputTransformation = searchQueryInputTransformation,
             onValueChange = onQueryChange,
             placeholder = copy.placeholder,
             clearLabel = copy.clearSearch,
@@ -335,7 +344,7 @@ private fun SearchScreen(
                 .testTag("search_query_input")
                 .focusRequester(fieldFocus)
                 .onFocusChanged { isFieldFocused = it.isFocused },
-            keyboardActions = KeyboardActions(onSearch = { dismissSearchInput() }),
+            onKeyboardAction = { dismissSearchInput() },
         )
     }
 

@@ -733,7 +733,7 @@ private fun AlbumSongRow(
                     onClick = onClick,
                     onLongClick = onLongPress,
                 )
-                .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
+                .padding(vertical = ElovaireSpacing.itemGap),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1245,7 +1245,7 @@ private fun SelectableSongRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.itemGap),
+                .padding(vertical = ElovaireSpacing.itemGap),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

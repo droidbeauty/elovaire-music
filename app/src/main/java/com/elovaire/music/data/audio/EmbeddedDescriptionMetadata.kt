@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.audio
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
 import org.jaudiotagger.tag.flac.FlacTag
@@ -42,7 +43,7 @@ internal object EmbeddedDescriptionMetadata {
         when (tag) {
             is Mp4Tag -> {
                 if (normalized.isNotBlank()) {
-                    runCatching { tag.deleteField(Mp4FieldKey.DESCRIPTION) }
+                    runBestEffort { tag.deleteField(Mp4FieldKey.DESCRIPTION) }
                     tag.setField(Mp4FieldKey.DESCRIPTION, normalized)
                 } else {
                     deleteLegacyCommentIfMatching(tag, legacyValue)
@@ -51,7 +52,7 @@ internal object EmbeddedDescriptionMetadata {
             }
             is FlacTag -> {
                 if (normalized.isNotBlank()) {
-                    runCatching { tag.deleteField(VORBIS_DESCRIPTION_FIELD) }
+                    runBestEffort { tag.deleteField(VORBIS_DESCRIPTION_FIELD) }
                     tag.setField(VORBIS_DESCRIPTION_FIELD, normalized)
                 } else {
                     deleteLegacyCommentIfMatching(tag, legacyValue)
@@ -59,7 +60,7 @@ internal object EmbeddedDescriptionMetadata {
                 }
             }
             else -> {
-                runCatching { tag.deleteField(FieldKey.COMMENT) }
+                runBestEffort { tag.deleteField(FieldKey.COMMENT) }
                 if (normalized.isNotBlank()) {
                     tag.setField(tag.createField(FieldKey.COMMENT, normalized))
                 }
@@ -72,7 +73,7 @@ internal object EmbeddedDescriptionMetadata {
 
     private fun deleteLegacyCommentIfMatching(tag: Tag, legacyValue: String?) {
         if (legacyValue != null && normalize(runCatching { tag.getFirst(FieldKey.COMMENT) }.getOrNull()) == normalize(legacyValue)) {
-            runCatching { tag.deleteField(FieldKey.COMMENT) }
+            runBestEffort { tag.deleteField(FieldKey.COMMENT) }
         }
     }
 

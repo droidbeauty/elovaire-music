@@ -10,6 +10,39 @@ import org.junit.Test
 
 class LibraryChangeSetTest {
     @Test
+    fun idOnlyReindexRelocatesUserData() {
+        val old = song()
+        val new = old.copy(id = old.id + 1)
+        val change = LibraryChangeSetCalculator.between(listOf(old), listOf(new))
+        assertEquals(listOf(LibrarySongRelocation(old, new)), change.relocated)
+    }
+
+    @Test
+    fun relocationRequiresOneOldAndOneNewLocator() {
+        val old = song()
+        val other = old.copy(id = 9L, uri = TestUri("content://other/9"))
+        val new = old.copy(id = 7L, uri = TestUri("content://other/7"))
+        for ((before, after) in listOf(listOf(old, other) to listOf(new), listOf(old) to listOf(new, other))) {
+            val result = LibraryChangeSetCalculator.between(before, after)
+            assertTrue(result.relocated.isEmpty())
+            assertEquals(before, result.removed)
+            assertEquals(after, result.added)
+        }
+    }
+
+    @Test
+    fun relocationDoesNotHideASubsequentMetadataPatch() {
+        val old = song()
+        val moved = old.copy(libraryPath = "/music/new.flac")
+        val edited = moved.copy(title = "Edited")
+        val changes = LibraryChangeSetCalculator.fromPatches(
+            listOf(LibrarySongPatch(old, moved), LibrarySongPatch(moved, edited)),
+        )
+        assertEquals(listOf(LibrarySongRelocation(old, moved)), changes.relocated)
+        assertEquals(listOf(LibrarySongUpdate(moved, edited)), changes.updated)
+    }
+
+    @Test
     fun unchangedSnapshotsSkipIndexing() {
         val first = song()
         val second = first.copy(id = 2L, uri = TestUri("content://media/external/audio/media/2"))

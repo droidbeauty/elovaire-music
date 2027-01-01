@@ -50,6 +50,7 @@ internal class UserDataRecoverySnapshot(
     private var playlists: Encoded<Playlist>? = null
     private var smartPlaylists: Encoded<SmartPlaylist>? = null
     private var favorites: Encoded<Long>? = null
+    private var history: Encoded<SearchHistoryEntry>? = null
 
     fun read(): UserDataSnapshot? = ElovaireTrace.section("user_recovery_checkpoint") {
         synchronized(lock) {
@@ -76,16 +77,33 @@ internal class UserDataRecoverySnapshot(
             require(snapshot.favoriteSongIds.size <= MAX_RECOVERY_ID_COUNT)
             require(snapshot.songPlayCounts.size <= PreferenceCollectionCodec.MAX_PLAY_COUNT_ENTRIES)
             require(snapshot.albumPlayCounts.size <= PreferenceCollectionCodec.MAX_PLAY_COUNT_ENTRIES)
+            require(snapshot.recentSongIds.size <= MAX_RECENT_ITEMS && snapshot.recentAlbumIds.size <= MAX_RECENT_ITEMS)
+            require(0L !in snapshot.recentSongIds && 0L !in snapshot.recentAlbumIds && snapshot.lastPlayedCollectionId != 0L)
+            require(snapshot.searchHistory.size <= MAX_SEARCH_HISTORY_ITEMS)
             // Detach nested lists too. Import and migration callers may reuse mutable collections.
             val ordinary = playlists?.takeIf { it.values == snapshot.playlists } ?: Encoded(
-                snapshot.playlists.map { it.copy(songIds = it.songIds.toList()) }, serializePlaylists(snapshot.playlists),
+                snapshot.playlists.map { it.copy(songIds = it.songIds.toList()) }, snapshot.encodeRecoveryPlaylists(),
             )
             val smart = smartPlaylists?.takeIf { it.values == snapshot.smartPlaylists } ?: Encoded(
                 snapshot.smartPlaylists.map { it.copy(rules = it.rules.toList()) }, snapshot.encodeBackupSmartPlaylists(),
             )
             val pinned = favorites?.takeIf { it.values == snapshot.favoriteSongIds }
-                ?: Encoded(snapshot.favoriteSongIds.toList(), snapshot.favoriteSongIds.joinToString(","))
-            val root = encode(snapshot, ordinary.text, smart.text, pinned.text)
+                ?: run {
+                    require(0L !in snapshot.favoriteSongIds)
+                    Encoded(snapshot.favoriteSongIds.toList(), snapshot.favoriteSongIds.joinToString(","))
+                }
+            val searches = history?.takeIf { it.values == snapshot.searchHistory } ?: run {
+                val entries = snapshot.searchHistory.toList()
+                val keys = HashSet<String>(entries.size)
+                val text = entries.joinToString(PreferenceCollectionCodec.RECORD_SEPARATOR) { entry ->
+                    require(keys.add(entry.key))
+                    val encoded = PreferenceCollectionCodec.serializeSearchHistory(entry)
+                    require(PreferenceCollectionCodec.deserializeSearchHistory(encoded) == entry)
+                    encoded
+                }
+                Encoded(entries, text)
+            }
+            val root = encode(snapshot, ordinary.text, smart.text, pinned.text, searches.text)
             val bytes = root.toString().toByteArray(StandardCharsets.UTF_8)
             require(bytes.size <= MAX_FILE_BYTES) { "User-data recovery snapshot is too large." }
             val output = atomicFile.startWrite()
@@ -96,6 +114,7 @@ internal class UserDataRecoverySnapshot(
                 playlists = ordinary
                 smartPlaylists = smart
                 favorites = pinned
+                history = searches
             } catch (failure: Throwable) {
                 atomicFile.failWrite(output)
                 throw failure
@@ -108,6 +127,7 @@ internal class UserDataRecoverySnapshot(
         ordinary: String,
         smart: String,
         pinned: String,
+        searches: String,
     ): JSONObject {
         val root = JSONObject()
             .put(KEY_VERSION, FORMAT_VERSION)
@@ -120,12 +140,7 @@ internal class UserDataRecoverySnapshot(
             .put(KEY_RECENT_ALBUMS, snapshot.recentAlbumIds.joinToString(","))
             .put(KEY_COLLECTION_KIND, snapshot.lastPlayedCollectionKind?.name.orEmpty())
             .put(KEY_COLLECTION_ID, snapshot.lastPlayedCollectionId ?: JSONObject.NULL)
-            .put(
-                KEY_SEARCH_HISTORY,
-                snapshot.searchHistory.joinToString(PreferenceCollectionCodec.RECORD_SEPARATOR) {
-                    PreferenceCollectionCodec.serializeSearchHistory(it)
-                },
-            )
+            .put(KEY_SEARCH_HISTORY, searches)
             .put(KEY_SAVED_AT, clock.wallTimeMs())
         return root.put(KEY_CHECKSUM, checksum(root))
     }
@@ -142,7 +157,7 @@ internal class UserDataRecoverySnapshot(
         val collectionId = if (root.isNull(KEY_COLLECTION_ID)) {
             null
         } else {
-            root.optLong(KEY_COLLECTION_ID, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+            root.optString(KEY_COLLECTION_ID).toLongOrNull()?.takeIf(::isValidMediaId)
         }
         return UserDataSnapshot(
             playlists = playlists,
@@ -208,6 +223,16 @@ internal class UserDataRecoverySnapshot(
             KEY_SAVED_AT,
         )
     }
+}
+
+private fun UserDataSnapshot.encodeRecoveryPlaylists(): String {
+    val ids = HashSet<Long>(playlists.size)
+    for (playlist in playlists) {
+        if (playlist.isSystem) continue
+        require(playlist.id > 0 && ids.add(playlist.id))
+        require(playlist.name.isNotBlank() && 0L !in playlist.songIds)
+    }
+    return serializePlaylists(playlists)
 }
 
 internal fun UserDataSnapshot.encodeBackupSmartPlaylists(): String {

@@ -12,10 +12,25 @@ private val HTML_AMP_REGEX = Regex("""&amp;""", RegexOption.IGNORE_CASE)
 private val HTML_QUOTE_REGEX = Regex("""&quot;""", RegexOption.IGNORE_CASE)
 private val HTML_APOSTROPHE_REGEX = Regex("""&#39;|&apos;""", RegexOption.IGNORE_CASE)
 private val REPEATED_WHITESPACE_REGEX = Regex("""\s{2,}""")
-private val ESCAPED_BREAK_REGEX = Regex("""(?i)<\s*br\s*/?\s*>""")
+private val ESCAPED_BREAK_REGEX = Regex("""(?i)<\s*+br\s*+/?\s*+>""")
 private val CLOSING_PARAGRAPH_REGEX = Regex("""(?i)</\s*p\s*>""")
-private val BLOCK_TAG_REGEX = Regex("""(?i)<\s*/?\s*(div|p|span)[^>]*>""")
+private val BLOCK_TAG_REGEX = Regex("""(?i)<\s*+/?\s*+(div|p)\b[^>]*>""")
 private val EXCESS_BREAKS_REGEX = Regex("""\n{3,}""")
+
+private fun lrcOffsetMs(rawLines: List<String>): Long = rawLines
+    .asSequence()
+    .filter { it.contains("offset", ignoreCase = true) }
+    .mapNotNull { line ->
+        LRC_METADATA_REGEX.matchEntire(line.trim())
+            ?.takeIf { it.groupValues[1].equals("offset", ignoreCase = true) }
+            ?.groupValues
+            ?.get(2)
+            ?.trim()
+            ?.toLongOrNull()
+            ?.takeIf { it in -MAX_LRC_OFFSET_MS..MAX_LRC_OFFSET_MS }
+    }
+    .lastOrNull()
+    ?: 0L
 
 internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
     if (raw.isBlank() || raw.length > MAX_LYRICS_CHARACTERS) return null
@@ -23,20 +38,7 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
     val normalizedRaw = raw.normalizeLyricBreaks()
     if (!normalizedRaw.isLyricsTextWithinBounds()) return null
     val rawLines = normalizedRaw.lineSequence().take(MAX_LYRICS_LINES + 1).toList()
-    val offsetMs = rawLines
-        .asSequence()
-        .filter { it.contains("offset", ignoreCase = true) }
-        .mapNotNull { line ->
-            LRC_METADATA_REGEX.matchEntire(line.trim())
-                ?.takeIf { it.groupValues[1].equals("offset", ignoreCase = true) }
-                ?.groupValues
-                ?.get(2)
-                ?.trim()
-                ?.toLongOrNull()
-                ?.takeIf { it in -MAX_LRC_OFFSET_MS..MAX_LRC_OFFSET_MS }
-        }
-        .lastOrNull()
-        ?: 0L
+    val offsetMs = lrcOffsetMs(rawLines)
     val timed = mutableListOf<LyricsLine>()
     val plain = mutableListOf<String>()
 
@@ -77,8 +79,16 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
         }
     }
 
+    return LyricsPayload(
+        lines = indexTimedLines(timed),
+        isSynced = true,
+        sourceTextForEmbedding = normalizedRaw.canonicalEmbeddedLyricsTextAfterBreakNormalization(),
+    )
+}
+
+private fun indexTimedLines(timed: MutableList<LyricsLine>): List<LyricsLine> {
     timed.sortBy { it.startTimeMs }
-    val indexed = buildList {
+    return buildList {
         var first = 0
         while (first < timed.size) {
             var next = first + 1
@@ -91,12 +101,6 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
             first = next
         }
     }
-
-    return LyricsPayload(
-        lines = indexed,
-        isSynced = true,
-        sourceTextForEmbedding = normalizedRaw.canonicalEmbeddedLyricsTextAfterBreakNormalization(),
-    )
 }
 
 internal fun sanitizeLyricLine(line: String): String? {
@@ -174,12 +178,10 @@ internal fun decodeBestEffortText(bytes: ByteArray): String {
     if (bytes.startsWith(byteArrayOf(0xFE.toByte(), 0xFF.toByte()))) {
         return bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16BE)
     }
-    val utf8 = bytes.toString(Charsets.UTF_8)
-    val replacementCount = utf8.count { it == '\uFFFD' }
-    return if (replacementCount > maxOf(6, utf8.length / 10)) {
+    return try {
+        bytes.decodeToString(throwOnInvalidSequence = true)
+    } catch (_: java.nio.charset.CharacterCodingException) {
         bytes.toString(Charset.forName("windows-1252"))
-    } else {
-        utf8
     }
 }
 
@@ -250,6 +252,6 @@ internal fun String.isLyricsTextWithinBounds(): Boolean {
 
 internal const val MAX_LYRICS_CHARACTERS = 512 * 1024
 internal const val MAX_LYRICS_LINES = 20_000
-private const val MAX_LYRIC_LINE_CHARACTERS = 16 * 1024
+internal const val MAX_LYRIC_LINE_CHARACTERS = 16 * 1024
 private const val MAX_TIMESTAMPS_PER_LINE = 64
 private const val MAX_LRC_OFFSET_MS = 24L * 60L * 60L * 1_000L

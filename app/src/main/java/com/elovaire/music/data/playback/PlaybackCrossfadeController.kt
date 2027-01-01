@@ -27,6 +27,7 @@ internal enum class CrossfadeState {
     Idle,
     Analyzing,
     WaitingForPrewarm,
+    BuildingQueue,
     PreparingNext,
     Ready,
     Fading,
@@ -36,9 +37,17 @@ internal enum class CrossfadeState {
     Released,
 }
 
-internal fun equalPowerCrossfadeEnvelope(progress: Float): Pair<Float, Float> {
-    val angle = progress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)
-    return cos(angle) to sin(angle)
+internal class CrossfadeEnvelope {
+    var outgoing = 1f
+        private set
+    var incoming = 0f
+        private set
+
+    fun update(progress: Float) {
+        val angle = progress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)
+        outgoing = cos(angle).coerceAtLeast(0f)
+        incoming = sin(angle)
+    }
 }
 
 internal object CrossfadeDurationPolicy {
@@ -81,7 +90,7 @@ internal class PlaybackCrossfadeController(
     private var incoming: ExoPlayer? = null
     private var incomingReady = false
     private var secondaryListener: Player.Listener? = null
-    private var envelope = equalPowerCrossfadeEnvelope(0f)
+    private val envelope = CrossfadeEnvelope()
     private var outgoingGain = 1f
     private var incomingGain = 1f
     private var queue: List<Song> = emptyList()
@@ -109,9 +118,9 @@ internal class PlaybackCrossfadeController(
             val elapsed = clock.elapsedTimeMs() - fadeStartedAtElapsedMs
             val progress = (elapsed.toFloat() / fadeDurationMs.coerceAtLeast(1L))
                 .coerceIn(0f, 1f)
-            envelope = equalPowerCrossfadeEnvelope(progress)
-            outgoingPlayer.volume = (outgoingGain * envelope.first).coerceIn(0f, 1f)
-            incomingPlayer.volume = (incomingGain * envelope.second).coerceIn(0f, 1f)
+            envelope.update(progress)
+            outgoingPlayer.volume = (outgoingGain * envelope.outgoing).coerceIn(0f, 1f)
+            incomingPlayer.volume = (incomingGain * envelope.incoming).coerceIn(0f, 1f)
             if (progress >= 1f) {
                 promote()
             } else {
@@ -279,12 +288,12 @@ internal class PlaybackCrossfadeController(
         incomingSong?.let { incomingGain = gainForIncoming(it).coerceIn(0f, 1f) }
         if (state != CrossfadeState.Fading) return outgoingGain
         // A gain change between fade frames must preserve both envelope positions.
-        incoming?.volume = incomingGain * envelope.second
-        return (outgoingGain * envelope.first).coerceIn(0f, 1f)
+        incoming?.volume = incomingGain * envelope.incoming
+        return (outgoingGain * envelope.outgoing).coerceIn(0f, 1f)
     }
 
     fun cancel() {
-        if (state == CrossfadeState.Released) return
+        if (state == CrossfadeState.Released || state == CrossfadeState.Idle) return
         transitionToken += 1L
         analysisJob?.cancel()
         analysisJob = null
@@ -298,10 +307,13 @@ internal class PlaybackCrossfadeController(
         startRunnable = null
         handler.removeCallbacks(frameRunnable)
         outgoing?.volume = outgoingGain
-        secondaryListener = null
-        incoming?.let(releasePlayer)
+        incoming?.let { secondary ->
+            secondaryListener?.let(secondary::removeListener)
+            secondaryListener = null
+            incoming = null
+            releasePlayer(secondary)
+        }
         outgoing = null
-        incoming = null
         incomingReady = false
         queue = emptyList()
         nextQueueIndex = -1
@@ -371,7 +383,7 @@ internal class PlaybackCrossfadeController(
         if (token != transitionToken || state != CrossfadeState.WaitingForPrewarm) return
         val outgoingPlayer = outgoing ?: return cancel()
         val transitionPlan = plan ?: return cancel()
-        state = CrossfadeState.PreparingNext
+        state = CrossfadeState.BuildingQueue
         logDebug("prewarm position=${outgoingPlayer.currentPosition} fadeStart=${transitionPlan.fadeStartMs}")
         prepareMediaItems(token, queue)
     }
@@ -395,14 +407,14 @@ internal class PlaybackCrossfadeController(
                 throw cancelled
             } catch (_: RuntimeException) {
                 handler.post {
-                    if (token == transitionToken && state == CrossfadeState.PreparingNext) {
+                    if (token == transitionToken && state == CrossfadeState.BuildingQueue) {
                         fail("secondary_media_item_setup_failure")
                     }
                 }
                 return@launch
             }
             handler.post {
-                if (token != transitionToken || state != CrossfadeState.PreparingNext) return@post
+                if (token != transitionToken || state != CrossfadeState.BuildingQueue) return@post
                 prewarmJob = null
                 val currentLanguage = try {
                     language()
@@ -420,7 +432,7 @@ internal class PlaybackCrossfadeController(
     }
 
     private fun finishPrewarm(token: Long, items: List<MediaItem>) {
-        if (token != transitionToken || state != CrossfadeState.PreparingNext) return
+        if (token != transitionToken || state != CrossfadeState.BuildingQueue) return
         val outgoingPlayer = outgoing ?: return cancel()
         val transitionPlan = plan ?: return cancel()
         val secondary = try {
@@ -430,6 +442,7 @@ internal class PlaybackCrossfadeController(
             return
         }
         incoming = secondary
+        state = CrossfadeState.PreparingNext
         try {
             secondary.volume = 0f
             secondary.repeatMode = outgoingPlayer.repeatMode
@@ -451,9 +464,22 @@ internal class PlaybackCrossfadeController(
             val listener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (secondary !== incoming || token != transitionToken) return
-                    if (playbackState == Player.STATE_READY) {
-                        incomingReady = true
-                        scheduleFadeWhenReady(token)
+                    incomingReady = playbackState == Player.STATE_READY
+                    when {
+                        incomingReady -> scheduleFadeWhenReady(token)
+                        state == CrossfadeState.Fading || playbackState == Player.STATE_ENDED ->
+                            fail("secondary_no_longer_ready")
+                        state == CrossfadeState.Ready -> {
+                            startRunnable?.let(handler::removeCallbacks)
+                            startRunnable = null
+                            state = CrossfadeState.PreparingNext
+                        }
+                    }
+                }
+
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (secondary === incoming && token == transitionToken && secondary.currentMediaItemIndex != nextQueueIndex) {
+                        fail("secondary_advanced_before_promotion")
                     }
                 }
 
@@ -475,24 +501,11 @@ internal class PlaybackCrossfadeController(
         val outgoingPlayer = outgoing ?: return cancel()
         val transitionPlan = plan ?: return cancel()
         val currentPositionMs = outgoingPlayer.currentPosition.coerceAtLeast(0L)
-        val remainingMs = transitionPlan.outgoingMixOutMs - currentPositionMs
-        if (remainingMs <= 0L) {
-            fadeDurationMs = 1L
-            state = CrossfadeState.Ready
-            scheduleStartFade(token, immediate = true)
-            return
-        }
-        fadeDurationMs = min(transitionPlan.fadeDurationMs.coerceAtLeast(1L), remainingMs)
-        val delayMs = (remainingMs - fadeDurationMs).coerceAtLeast(0L)
         state = CrossfadeState.Ready
-        scheduleStartFade(token, delayMs)
+        scheduleStartFade(token, transitionPlan.fadeStartMs - currentPositionMs)
     }
 
-    private fun scheduleStartFade(
-        token: Long,
-        delayMs: Long = 0L,
-        immediate: Boolean = false,
-    ) {
+    private fun scheduleStartFade(token: Long, delayMs: Long) {
         startRunnable?.let(handler::removeCallbacks)
         val runnable = object : Runnable {
             override fun run() {
@@ -501,30 +514,35 @@ internal class PlaybackCrossfadeController(
             }
         }
         startRunnable = runnable
-        if (immediate || delayMs <= 0L) {
-            handler.post(runnable)
-        } else {
-            handler.postDelayed(runnable, delayMs)
-        }
+        handler.postDelayed(runnable, delayMs.coerceAtLeast(0L))
     }
 
     private fun startFade(token: Long) {
+        if (token != transitionToken || state != CrossfadeState.Ready) return
         val outgoingPlayer = outgoing ?: return cancel()
         val incomingPlayer = incoming ?: return cancel()
-        if (
-            token != transitionToken ||
-            !incomingReady ||
-            state != CrossfadeState.Ready ||
-            !outgoingPlayer.isPlaying
-        ) {
-            return cancel()
-        }
+        if (!incomingReady || !outgoingPlayer.isPlaying) return cancel()
+        val transition = plan ?: return cancel()
+        val position = outgoingPlayer.currentPosition.coerceAtLeast(0L)
+        val delayMs = transition.fadeStartMs - position
+        // Handler time can lead or lag the audio clock after decoder startup.
+        if (delayMs > FRAME_INTERVAL_MS) return scheduleStartFade(token, delayMs)
+        fadeDurationMs = min(transition.fadeDurationMs, transition.outgoingMixOutMs - position).coerceAtLeast(1L)
         state = CrossfadeState.Fading
-        logDebug("fade duration=$fadeDurationMs position=${outgoingPlayer.currentPosition}")
-        envelope = equalPowerCrossfadeEnvelope(0f)
+        logDebug("fade duration=$fadeDurationMs position=$position")
+        envelope.update(0f)
         fadeStartedAtElapsedMs = clock.elapsedTimeMs()
         incomingPlayer.play()
-        frameRunnable.run()
+        if (token == transitionToken && state == CrossfadeState.Fading) frameRunnable.run()
+    }
+
+    // With no trailing silence Media3 can advance before the last volume frame.
+    fun finishOnAutomaticTransition(primary: ExoPlayer): Boolean {
+        if (state != CrossfadeState.Fading || primary !== outgoing ||
+            primary.currentMediaItemIndex != nextQueueIndex || incoming?.isPlaying != true
+        ) return false
+        promote()
+        return true
     }
 
     private fun promote() {

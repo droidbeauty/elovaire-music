@@ -9,6 +9,17 @@ import org.junit.Test
 
 class EqValuePolicyTest {
     @Test
+    fun firstSpaciousnessStepIsActiveButOffAndSubStepValuesAreNeutral() {
+        val first = EqSettings(spaciousness = EqValuePolicy.MACRO_STEP)
+        assertEquals(SpaciousnessMode.StereoWidth, EqValuePolicy.sanitize(first).spaciousnessMode)
+        assertTrue(EqValuePolicy.hasSignalAlteringEffects(first))
+        assertFalse(EqValuePolicy.hasSignalAlteringEffects(first.copy(spaciousnessMode = SpaciousnessMode.Off)))
+        assertFalse(EqValuePolicy.hasSignalAlteringEffects(first.copy(spaciousness = 0.001f)))
+        assertFalse(EqValuePolicy.hasSignalAlteringEffects(EqSettings(bands = listOf(Float.NaN, 0.001f))))
+        assertTrue(EqValuePolicy.hasSignalAlteringEffects(EqSettings(bands = listOf(-0.2f))))
+    }
+
+    @Test
     fun harmonicEnhancementIsOptionalAndZeroAmountIsNeutral() {
         assertFalse(EqValuePolicy.hasSignalAlteringEffects(EqSettings()))
         assertFalse(EqValuePolicy.hasSignalAlteringEffects(EqSettings(harmonicEnabled = true, harmonicAmount = 0f)))

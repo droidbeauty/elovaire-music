@@ -129,7 +129,9 @@ class OfflineTrackStatusInstrumentedTest {
             assertTrue(dao.publish(key, request, stage, "revision", stored.name, stored.sizeBytes, hash).published)
             assertTrue(awaitStatus { it.snapshot == OfflineSnapshotAvailability.Verified }.isAvailableOffline)
             sources.upsert(source.copy(enabled = false))
-            assertFalse(awaitStatus { !it.sourceEnabled }.isAvailableOffline)
+            val disabled = awaitStatus { !it.sourceEnabled }
+            assertFalse(disabled.isAvailableOffline)
+            assertEquals(OfflineSnapshotAvailability.AuthorizationUnavailable, disabled.snapshot)
             directory.resolve(stored.name).writeBytes(byteArrayOf(1))
             sources.upsert(source.copy(name = "Renamed"))
             val failed = awaitStatus { it.sourceEnabled && it.snapshot == OfflineSnapshotAvailability.MissingOrCorrupt &&

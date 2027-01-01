@@ -11,6 +11,38 @@ import org.junit.Test
 
 class AudiobookCatalogPropertyTest {
     @Test
+    fun singleFileAndDuplicatePartsKeepTheSameKeyAndMetadata() {
+        val single = song(1, "Title", "Author", "/a/1.mp3", 1).copy(durationMs = -1, description = "  Notes  ")
+        val book = AudiobookCatalog.build(listOf(single)).single()
+        assertEquals(0L, book.durationMs)
+        assertEquals("Notes", book.description)
+        assertEquals(book, AudiobookCatalog.build(listOf(single, single)).single())
+        val cover = TestUri("file:///a/art.jpg")
+        val later = song(2, "Title", "Author", "/a/2.mp3", 2).copy(artUri = cover, durationMs = Long.MAX_VALUE)
+        val first = single.copy(durationMs = 10L)
+        val multi = AudiobookCatalog.build(listOf(later, first, later)).single()
+        assertEquals(multi, AudiobookCatalog.build(listOf(first, later)).single())
+        assertEquals(cover, multi.artUri)
+        assertEquals(Long.MAX_VALUE, multi.durationMs)
+        assertEquals(listOf(1, 2), multi.parts.map { it.number })
+        assertEquals(listOf(first, later), multi.parts.map { it.song })
+    }
+
+    @Test
+    fun separateFieldsAndMixedCaseVolumesPreserveBookMembership() {
+        val first = song(1, "A|B", "C", "/books/1.m4b", 1)
+        val second = song(2, "A", "B|C", "/books/2.m4b", 2)
+        val third = first.copy(id = 3, albumArtist = " ", uri = TestUri("file:///books/3.m4b"))
+        val songs = listOf(first, second, third)
+        assertEquals(2, AudiobookCatalog.build(songs).size)
+        assertEquals(listOf(first, third), AudiobookCatalog.findContaining(songs, first)?.parts?.map { it.song })
+        val volumes = listOf("external_primary", "sd").mapIndexed { index, volume ->
+            first.copy(id = index + 1L, uri = TestUri("CONTENT://MEDIA/$volume/audio/media/$index"))
+        }
+        assertEquals(2, AudiobookCatalog.build(volumes).size)
+    }
+
+    @Test
     fun scannerUnknownArtistIsDisplayedAsLocalizedUnknownAuthor() {
         val input = song(1L, "Book", "Unknown Artist", "/books/book/part-1.m4b", 1)
         val book = AudiobookCatalog.build(listOf(input)).single()

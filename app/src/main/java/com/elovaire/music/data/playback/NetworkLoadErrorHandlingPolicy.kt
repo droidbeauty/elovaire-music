@@ -21,8 +21,8 @@ internal class NetworkLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy()
 
 internal fun networkRetryDelay(failure: Throwable, errorCount: Int, defaultDelay: Long, nowMs: Long): Long {
     var current: Throwable? = failure
-    val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
-    while (current != null && seen.add(current)) {
+    var seen: MutableSet<Throwable>? = null
+    while (current != null) {
         if (current is NetworkRemoteIoException) {
             if (errorCount > 2 || defaultDelay == C.TIME_UNSET) return C.TIME_UNSET
             when (current.kind) {
@@ -37,7 +37,13 @@ internal fun networkRetryDelay(failure: Throwable, errorCount: Int, defaultDelay
             }
             return defaultDelay
         }
-        current = current.cause
+        val cause = current.cause ?: break
+        if (cause !is NetworkRemoteIoException) {
+            val visited = seen ?: java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+                .also { seen = it }
+            if (!visited.add(current)) break
+        }
+        current = cause
     }
     return defaultDelay
 }

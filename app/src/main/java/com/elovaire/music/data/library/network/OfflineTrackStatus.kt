@@ -110,18 +110,25 @@ internal class OfflineTrackStatusReader(
     private fun statuses(access: Access): Flow<OfflineTrackStatus> = channelFlow {
         val (source, resource) = access
         val key = OfflineMediaIdentity.itemKey(source, resource)
+        val scope = OfflineMediaIdentity.sourceScope(source)
         val records = dao.observeTrack(key).distinctUntilChanged()
             .shareIn(this, SharingStarted.Eagerly, replay = 1)
         val snapshots = records.map { it?.media }.distinctUntilChanged().flatMapLatest { media ->
-            verifySnapshot(access, media).map { availability -> media to availability }
+            val matches = media == null || (media.itemKey == key && media.sourceId == source.id &&
+                media.sourceScope == scope && try {
+                    OfflineMediaIdentity.resource(media) == resource
+                } catch (_: IllegalArgumentException) {
+                    false
+                })
+            when {
+                !matches -> flowOf(media to OfflineSnapshotAvailability.MissingOrCorrupt)
+                !source.enabled -> flowOf(media to OfflineSnapshotAvailability.AuthorizationUnavailable)
+                else -> verifySnapshot(access, media).map { availability -> media to availability }
+            }
         }
         combine(records, snapshots) { record, checked ->
             val media = record?.media
-            val identityMatches = media == null || (media.sourceId == source.id &&
-                media.sourceScope == OfflineMediaIdentity.sourceScope(source) &&
-                runCatching { OfflineMediaIdentity.resource(media) }.getOrNull() == resource)
             val availability = when {
-                !identityMatches -> OfflineSnapshotAvailability.MissingOrCorrupt
                 checked.first != media -> OfflineSnapshotAvailability.Checking
                 else -> checked.second
             }
@@ -149,7 +156,7 @@ internal class OfflineTrackStatusReader(
         val name = media.fileName
         val size = media.sizeBytes
         val digest = media.sha256?.decodeOfflineSha256()
-        if (name == null || size == null || digest == null || media.revisionKey == null) {
+        if (name == null || size == null || digest == null || media.revisionKey.isNullOrBlank()) {
             emit(OfflineSnapshotAvailability.MissingOrCorrupt)
             return@flow
         }
@@ -170,7 +177,9 @@ internal class OfflineTrackStatusReader(
                 } catch (_: IllegalArgumentException) {
                     false
                 } catch (_: IOException) {
-                    false
+                    // A temporary read error does not prove that the stored snapshot is corrupt.
+                    return@withPermit if (access.isCurrent()) OfflineSnapshotAvailability.MissingOrCorrupt
+                    else OfflineSnapshotAvailability.AuthorizationUnavailable
                 }
                 when {
                     !access.isCurrent() -> OfflineSnapshotAvailability.AuthorizationUnavailable

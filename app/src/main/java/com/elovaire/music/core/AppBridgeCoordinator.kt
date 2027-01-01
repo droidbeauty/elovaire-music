@@ -122,7 +122,7 @@ internal class AppBridgeCoordinator(
             }
             releaseDrain = drain
             bridgeScope.launch {
-                runCatching { drain.await() }
+                runBestEffort { drain.await() }
                 bridgeScope.cancel()
             }
             return drain

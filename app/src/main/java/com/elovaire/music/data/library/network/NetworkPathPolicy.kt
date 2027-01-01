@@ -1,26 +1,35 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import java.io.IOException
 import java.net.URI
 import java.net.URL
-import java.net.URLDecoder
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets
 
 internal object NetworkPathPolicy {
     fun normalizeRelativePath(path: String): String {
         // Scanner paths are normally already relative and contain no dot segments.
-        if (!path.startsWith('/') && !path.endsWith('/') && !path.startsWith('.') &&
+        val relative = !path.startsWith('/') && !path.endsWith('/')
+        if (relative && !path.startsWith('.') &&
             '\\' !in path && "//" !in path && "/." !in path
         ) return path
-        val parts = path.replace('\\', '/').split('/')
-        val normalized = ArrayDeque<String>()
-        parts.forEach { part ->
-            when {
-                part.isEmpty() || part == "." -> Unit
-                part == ".." -> if (normalized.isNotEmpty()) normalized.removeLast()
-                else -> normalized.addLast(part)
+        return buildString(path.length) {
+            var start = 0
+            for (end in 0..path.length) {
+                if (end < path.length && path[end] != '/' && path[end] != '\\') continue
+                val size = end - start
+                when {
+                    size == 0 || size == 1 && path[start] == '.' -> Unit
+                    size == 2 && path[start] == '.' && path[start + 1] == '.' ->
+                        setLength(lastIndexOf('/').coerceAtLeast(0))
+                    else -> {
+                        if (isNotEmpty()) append('/')
+                        append(path, start, end)
+                    }
+                }
+                start = end + 1
             }
         }
-        return normalized.joinToString("/")
     }
 
     fun join(base: String, child: String): String {
@@ -33,33 +42,29 @@ internal object NetworkPathPolicy {
 
     /** Returns a root-relative path only when it cannot escape or change path segmentation. */
     fun validateRelativePath(path: String): String? {
-        if (path.indexOf('\\') >= 0 || path.indexOf('\u0000') >= 0) return null
-        val normalized = StringBuilder(path.length)
-        var segmentStart = 0
-        var index = 0
-        while (index <= path.length) {
-            if (index == path.length || path[index] == '/') {
-                if (index > segmentStart) {
-                    val segmentLength = index - segmentStart
-                    if (segmentLength == 1 && path[segmentStart] == '.') return null
-                    if (segmentLength == 2 &&
-                        path[segmentStart] == '.' &&
-                        path[segmentStart + 1] == '.'
-                    ) return null
-                    if (normalized.isNotEmpty()) normalized.append('/')
-                    normalized.append(path, segmentStart, index)
+        var start = 0
+        var repeatedSlash = false
+        for (end in 0..path.length) {
+            if (end < path.length) {
+                when (path[end]) {
+                    '\\', '\u0000' -> return null
+                    '/' -> if (end == start && start > 0) repeatedSlash = true
+                    else -> continue
                 }
-                segmentStart = index + 1
             }
-            index += 1
+            val size = end - start
+            if (size in 1..2 && path[start] == '.' && (size == 1 || path[start + 1] == '.')) return null
+            start = end + 1
         }
-        return normalized.toString()
+        return if (repeatedSlash) normalizeRelativePath(path) else path.trim { it == '/' }
     }
 
-    fun encodePath(path: String): String {
-        val normalized = validateRelativePath(path) ?: return ""
-        return buildString(normalized.length) {
-            normalized.toByteArray(StandardCharsets.UTF_8).forEach { byte ->
+    fun encodePath(path: String): String = validateRelativePath(path)?.let(::encodeValidatedPath).orEmpty()
+
+    private fun encodeValidatedPath(path: String): String {
+        if (path.all { it == '/' || isUnreserved(it.code) }) return path
+        return buildString(path.length) {
+            path.toByteArray(StandardCharsets.UTF_8).forEach { byte ->
                 val value = byte.toInt() and 0xff
                 if (value == '/'.code || isUnreserved(value)) {
                     append(value.toChar())
@@ -80,11 +85,35 @@ internal object NetworkPathPolicy {
     }
 
     fun decodeUriPath(rawPath: String): String? {
-        if (ENCODED_PATH_SEPARATOR.containsMatchIn(rawPath) || rawPath.indexOf('\\') >= 0) return null
-        val decoded = runCatching {
-            URLDecoder.decode(rawPath.replace("+", "%2B"), Charsets.UTF_8.name())
-        }.getOrNull() ?: return null
-        return validateRelativePath(decoded)
+        if ('%' !in rawPath) return validateRelativePath(rawPath)
+        // URLDecoder silently replaces malformed UTF-8, potentially aliasing another file.
+        val bytes = rawPath.toByteArray(StandardCharsets.UTF_8)
+        var read = 0
+        var write = 0
+        while (read < bytes.size) {
+            var value = bytes[read++]
+            if (value == '%'.code.toByte()) {
+                if (bytes.size - read < 2) return null
+                val high = bytes[read++].toInt().toChar().digitToIntOrNull(16) ?: return null
+                val low = bytes[read++].toInt().toChar().digitToIntOrNull(16) ?: return null
+                value = (high * 16 + low).toByte()
+                if (value == '/'.code.toByte()) return null
+            }
+            bytes[write++] = value
+        }
+        return try {
+            validateRelativePath(bytes.decodeToString(endIndex = write, throwOnInvalidSequence = true))
+        } catch (_: CharacterCodingException) {
+            null
+        }
+    }
+
+    fun requireWebDavFile(source: NetworkLibrarySource, path: String): String {
+        val relative = validateRelativePath(path)?.takeIf(String::isNotBlank)
+            ?: throw IOException("Invalid WebDAV file path")
+        val root = validateRelativePath(source.shareOrPath) ?: throw IOException("Invalid WebDAV root path")
+        if (root.isNotEmpty() && !relative.startsWith("$root/")) throw IOException("WebDAV file is outside the source")
+        return relative
     }
 
     fun webDavResourceUrl(server: String, path: String): URL? {
@@ -98,8 +127,8 @@ internal object NetworkPathPolicy {
         ) return null
         val basePath = decodeUriPath(base.rawPath.orEmpty()) ?: return null
         val relativePath = validateRelativePath(path) ?: return null
-        val resourcePath = validateRelativePath(join(basePath, relativePath)) ?: return null
-        val encodedPath = "/" + encodePath(resourcePath)
+        val resourcePath = joinValidated(basePath, relativePath)
+        val encodedPath = "/" + encodeValidatedPath(resourcePath)
         return runCatching { URL("https://${base.rawAuthority}$encodedPath") }.getOrNull()
     }
 
@@ -114,7 +143,13 @@ internal object NetworkPathPolicy {
         ) return null
         val basePath = decodeUriPath(base.rawPath.orEmpty()) ?: return null
         val sharePath = validateRelativePath(source.shareOrPath) ?: return null
-        return validateRelativePath(join(basePath, sharePath))
+        return joinValidated(basePath, sharePath)
+    }
+
+    private fun joinValidated(base: String, path: String): String = when {
+        base.isEmpty() -> path
+        path.isEmpty() -> base
+        else -> "$base/$path"
     }
 
     fun smbServer(server: String): String? {
@@ -155,7 +190,6 @@ internal object NetworkPathPolicy {
     }
 
     private const val HEX = "0123456789ABCDEF"
-    private val ENCODED_PATH_SEPARATOR = Regex("%(?i:2f|5c)")
 
     fun smbShareAndPath(value: String): Pair<String, String>? {
         val parts = normalizeRelativePath(value).split('/', limit = 2)

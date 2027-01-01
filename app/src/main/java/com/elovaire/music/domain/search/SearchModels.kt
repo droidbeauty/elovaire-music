@@ -262,8 +262,11 @@ internal fun normalizeSearchText(value: String): String {
 internal fun normalizeSearchName(value: String): String =
     normalizeSearchText(value, removeMetadataNoise = false)
 
-private fun normalizeSearchTitle(value: String): String =
-    normalizeSearchText(value).ifEmpty { normalizeSearchName(value) }
+// Keep the full title searchable while retaining ranking without bracketed release tags.
+private fun String.titleForRanking(literal: String): String =
+    if (('(' in this || '[' in this) && literal.mayContainMetadataNoise()) {
+        literal.replace(SEARCH_NOISE_REGEX, " ").collapseSearchSpaces().ifEmpty { literal }
+    } else literal
 
 internal fun normalizeSearchQueryText(value: String): String {
     val limited = limitSearchQueryInput(value)
@@ -273,7 +276,8 @@ internal fun normalizeSearchQueryText(value: String): String {
 
 internal fun limitSearchQueryInput(value: String): String {
     if (value.length <= MAX_SEARCH_QUERY_CODE_POINTS ||
-        value.codePointCount(0, value.length) <= MAX_SEARCH_QUERY_CODE_POINTS
+        (value.length < 2 * MAX_SEARCH_QUERY_CODE_POINTS &&
+            value.codePointCount(0, value.length) <= MAX_SEARCH_QUERY_CODE_POINTS)
     ) return value
     return value.substring(0, value.offsetByCodePoints(0, MAX_SEARCH_QUERY_CODE_POINTS))
 }
@@ -300,6 +304,11 @@ private fun normalizeSearchText(
     if (!printableAscii && !simple && !clean.all { it in ' '..'~' }) {
         return clean.replace(SEARCH_WHITESPACE_REGEX, " ").trim()
     }
+    return clean.collapseSearchSpaces()
+}
+
+private fun String.collapseSearchSpaces(): String {
+    val clean = this
     if ("  " !in clean) return clean.trim()
     return buildString(clean.length) {
         for (character in clean) {
@@ -309,13 +318,18 @@ private fun normalizeSearchText(
     }
 }
 
+// Keep script-specific marks such as Devanagari vowel signs.
+private val genericMarkScripts = setOf(Character.UnicodeScript.INHERITED, Character.UnicodeScript.COMMON)
+
 private fun String.withoutSearchDiacritics(): String {
     val decomposed = Normalizer.normalize(this, Normalizer.Form.NFD)
     return buildString(decomposed.length) {
         var index = 0
         while (index < decomposed.length) {
             val point = decomposed.codePointAt(index)
-            if (point < 128 || Character.getType(point) != Character.NON_SPACING_MARK.toInt()) {
+            if (point < 128 || Character.getType(point) != Character.NON_SPACING_MARK.toInt() ||
+                Character.UnicodeScript.of(point) !in genericMarkScripts
+            ) {
                 appendCodePoint(point)
             }
             index += Character.charCount(point)
@@ -327,13 +341,13 @@ private fun String.normalizeSearchPunctuation(): String = buildString(length) {
     var punctuation = false
     for (character in this@normalizeSearchPunctuation) {
         when (character) {
-            '\'', '’', '`', '´' -> continue
-            '[', ']', '{', '}', '(', ')', '_', ',', '.', ';', ':', '!', '?', '-', '/', '\\', '|' -> {
+            '\'', '’', '‘', '`', '´' -> continue
+            '[', ']', '{', '}', '(', ')', '_', ',', '.', ';', ':', '!', '?', '-', '‐', '‑', '‒', '–', '—', '―', '/', '\\', '|' -> {
                 if (!punctuation) append(' ')
                 punctuation = true
             }
             else -> {
-                append(if (character == '&') ' ' else character)
+                append(if (character == '&' || character > '~' && character.isWhitespace()) ' ' else character)
                 punctuation = false
             }
         }
@@ -416,6 +430,7 @@ private class FieldWeights(
 ) {
     fun tokenScore(field: String, token: String, singleToken: Boolean): Int {
         if (field.length < token.length) return 0
+        if (field == token) return tokenPrefix + wordPrefix + if (singleToken) exact + prefix + contains else 0
         var index = field.indexOf(token)
         if (index < 0) return 0
         // Reuse the token lookup when it also covers the entire query.
@@ -444,7 +459,8 @@ private fun tokenBonus(
     normalizedAlbumArtist: String,
     normalizedAlbum: String,
 ): Int {
-    val compositeContains = normalizedComposite.contains(token)
+    val exactTitle = normalizedTitle == token
+    val compositeContains = exactTitle || normalizedComposite.contains(token)
     val titleAcronymStartsWith = !compositeContains && acronymStartsWith(normalizedTitle, token)
     val artistAcronymStartsWith = acronymStartsWith(normalizedArtist, token)
     val albumArtistAcronymStartsWith = acronymStartsWith(normalizedAlbumArtist, token)
@@ -461,7 +477,7 @@ private fun tokenBonus(
     if (artistAcronymStartsWith) bonus += 12
     if (albumArtistAcronymStartsWith) bonus += 6
     if (albumAcronymStartsWith) bonus += 10
-    if (token.length >= 4 && fuzzyTokenMatches(normalizedTitle, token)) bonus += 4
+    if (token.length >= 4 && (exactTitle || fuzzyTokenMatches(normalizedTitle, token))) bonus += 4
     return bonus
 }
 
@@ -536,7 +552,8 @@ internal fun buildPickerSongSearchIndex(songs: List<Song>): List<SearchableSong>
 private const val PICKER_METADATA_CACHE_LIMIT = 4_096
 
 private fun Song.toSearchableSong(normalizeMetadata: (String) -> String): SearchableSong {
-    val normalizedTitle = normalizeSearchTitle(title)
+    val literalTitle = normalizeSearchName(title)
+    val normalizedTitle = title.titleForRanking(literalTitle)
     val normalizedArtist = normalizeMetadata(artist)
     val normalizedAlbumArtist = normalizeMetadata(albumArtist.orEmpty())
     val normalizedAlbum = normalizeMetadata(album)
@@ -547,7 +564,7 @@ private fun Song.toSearchableSong(normalizeMetadata: (String) -> String): Search
         normalizedAlbumArtist = normalizedAlbumArtist,
         normalizedAlbum = normalizedAlbum,
         normalizedComposite = buildNormalizedComposite(
-            normalizedTitle,
+            literalTitle,
             normalizedArtist,
             normalizedAlbumArtist,
             normalizedAlbum,
@@ -572,13 +589,14 @@ private fun Album.toSearchableAlbum(normalizeMetadata: (String) -> String): Sear
 }
 
 internal fun Audiobook.toSearchableAudiobook(): SearchableAudiobook {
-    val normalizedTitle = normalizeSearchTitle(title)
+    val literalTitle = normalizeSearchName(title)
+    val normalizedTitle = title.titleForRanking(literalTitle)
     val normalizedAuthor = normalizeSearchName(author)
     return SearchableAudiobook(
         audiobook = this,
         normalizedTitle = normalizedTitle,
         normalizedAuthor = normalizedAuthor,
-        normalizedComposite = buildNormalizedComposite(normalizedTitle, normalizedAuthor),
+        normalizedComposite = buildNormalizedComposite(literalTitle, normalizedAuthor),
     )
 }
 
@@ -607,7 +625,7 @@ private fun addSearchableArtist(
     searchableSong: SearchableSong,
     groups: MutableMap<String, SearchableArtistCounts>,
 ) {
-    val albumArtist = song.albumArtist?.takeIf { it.isNotBlank() }
+    val albumArtist = song.albumArtist?.takeIf { searchableSong.normalizedAlbumArtist.isNotBlank() }
     val normalizedName = if (albumArtist != null) searchableSong.normalizedAlbumArtist else searchableSong.normalizedArtist
     if (normalizedName.isBlank()) return
     val displayName = (albumArtist ?: song.artist).trim()
@@ -630,21 +648,21 @@ private fun buildSearchableArtists(
 private fun acronymStartsWith(value: String, token: String): Boolean {
     if (token.isEmpty()) return true
     if (token.length > value.length) return false
-    if (value[0] != ' ') {
-        if (value[0] != token[0]) return false
-        if (token.length == 1) return true
-    }
     var tokenIndex = 0
-    var atWordStart = true
-    value.forEach { character ->
-        if (character == ' ') {
-            atWordStart = true
-        } else if (atWordStart) {
-            if (tokenIndex >= token.length || character != token[tokenIndex]) return false
-            tokenIndex++
-            if (tokenIndex == token.length) return true
-            atWordStart = false
+    var word = 0
+    while (word < value.length) {
+        if (value[word] == ' ') {
+            word++
+            continue
         }
+        if (value[word] != token[tokenIndex]) return false
+        val initial = value.codePointAt(word)
+        if (initial != token.codePointAt(tokenIndex)) return false
+        tokenIndex += Character.charCount(initial)
+        if (tokenIndex == token.length) return true
+        val space = value.indexOf(' ', word)
+        if (space < 0) return false
+        word = space + 1
     }
     return false
 }

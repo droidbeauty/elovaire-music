@@ -1,5 +1,8 @@
 package elovaire.music.droidbeauty.app.ui.motion
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -7,6 +10,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MotionTransitionsTest {
+    @Test
+    fun tileTravelUsesBothPhysicalAxesAndHasACenteredFallback() {
+        val size = IntSize(1000, 2000)
+        assertEquals(IntOffset.Zero, tileTravel(size, TransformOrigin.Center))
+        assertEquals(IntOffset(-20, 40), tileTravel(size, TransformOrigin(0.25f, 0.75f)))
+        assertEquals(IntOffset(20, -40), tileTravel(size, TransformOrigin(0.75f, 0.25f)))
+    }
+
     @Test
     fun pageTravelMirrorsBackAndRtlAndStaysBoundedOnWideWindows() {
         assertEquals(0, pageTravel(0, 48, forward = true, isRtl = false))
@@ -52,6 +63,18 @@ class MotionTransitionsTest {
         assertSame(transitions.contextMenuExit(), transitions.contextMenuExit())
         assertSame(transitions.titleSwapTransform(), transitions.titleSwapTransform())
         assertSame(transitions.topBarActionSwapTransform(), transitions.topBarActionSwapTransform())
+    }
+
+    @Test
+    fun settledExitReleasesTheHostAndAllowsAnotherCycle() {
+        val gate = MotionExitCallbackGate()
+        repeat(2) {
+            gate.onVisibilityTargetChanged(true)
+            gate.onVisibilityTargetChanged(false)
+            assertTrue(gate.consumeFinishedExit())
+            assertFalse(gate.hasEntered)
+            assertFalse(gate.consumeFinishedExit())
+        }
     }
 
     @Test

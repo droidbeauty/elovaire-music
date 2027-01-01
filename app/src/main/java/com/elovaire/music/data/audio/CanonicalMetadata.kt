@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.audio
 
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
+import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationPolicy
 import java.text.Normalizer
 
 /** Metadata from one source, kept separate until the canonical precedence pass. */
@@ -114,10 +115,10 @@ internal object CanonicalMetadataResolver {
 
     private fun VolumeNormalizationMetadata.sanitizeVolumeNormalization(): VolumeNormalizationMetadata? {
         val sanitized = copy(
-            trackGainDb = trackGainDb?.takeIf { it.isFinite() },
-            albumGainDb = albumGainDb?.takeIf { it.isFinite() },
-            trackPeak = trackPeak?.takeIf { it.isFinite() && it > 0f },
-            albumPeak = albumPeak?.takeIf { it.isFinite() && it > 0f },
+            trackGainDb = VolumeNormalizationPolicy.validGain(trackGainDb),
+            albumGainDb = VolumeNormalizationPolicy.validGain(albumGainDb),
+            trackPeak = VolumeNormalizationPolicy.validPeak(trackPeak),
+            albumPeak = VolumeNormalizationPolicy.validPeak(albumPeak),
         )
         return sanitized.takeIf {
             it.trackGainDb != null || it.albumGainDb != null ||

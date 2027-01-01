@@ -80,8 +80,8 @@ internal class JellyfinClient(
         val response = json(Request.Builder().url(endpoint("Users", "AuthenticateByName"))
             .header("Authorization", authorization(null)).post(body).build())
         return parseJson {
-            val token = response.getString("AccessToken")
-            val userId = response.getJSONObject("User").getString("Id")
+            val token = response.opt("AccessToken") as? String ?: throw IOException("Invalid Jellyfin token")
+            val userId = response.getJSONObject("User").opt("Id") as? String ?: throw IOException("Invalid Jellyfin user")
             if (!validJellyfinHeaderValue(token) || !validJellyfinId(userId)) throw IOException("Invalid Jellyfin authentication response")
             JellyfinSession(userId, token)
         }
@@ -105,7 +105,7 @@ internal class JellyfinClient(
                 if (!item.optString("CollectionType").equals("music", ignoreCase = true)) return@mapNotNull null
                 val id = item.opt("Id") as? String ?: throw IOException("Invalid Jellyfin ID")
                 if (!validJellyfinId(id) || !seen.add(id)) throw IOException("Invalid Jellyfin library ID")
-                JellyfinLibrary(id, item.optString("Name", ""))
+                JellyfinLibrary(id, (item.opt("Name") as? String).orEmpty())
             }
         }
     }
@@ -139,23 +139,22 @@ internal class JellyfinClient(
                 if (!validJellyfinId(id)) throw IOException("Invalid Jellyfin item ID")
                 val artists = item.optJSONArray("Artists")
                 val ticks = item.optLong("RunTimeTicks", -1L)
-                val number = item.optInt("IndexNumber", -1)
+                val number = item.trackNumberField("IndexNumber")
                 val genres = item.optJSONArray("Genres")
                 val albumId = item.optionalString("AlbumId")?.takeIf(::validJellyfinId)
                 val primaryImage = item.optJSONObject("ImageTags")?.optionalString("Primary")
                 val parentImageId = item.optionalString("ParentPrimaryImageItemId")?.takeIf(::validJellyfinId)
                 JellyfinTrack(
                     id = id,
-                    title = item.optString("Name", ""),
+                    title = (item.opt("Name") as? String).orEmpty(),
                     album = item.optionalString("Album"),
-                    artists = if (artists == null) emptyList() else (0 until artists.length()).map { artists.getString(it) },
+                    artists = artists.metadataStrings(),
                     durationMs = if (ticks >= 0L) ticks / 10_000L else null,
-                    trackNumber = number.takeIf { it > 0 },
+                    trackNumber = number,
                     albumId = albumId,
-                    releaseYear = item.optInt("ProductionYear", 0).takeIf { it in 1..9999 },
-                    genre = genres?.let { values -> (0 until values.length()).map { values.getString(it) }
-                        .filter(String::isNotBlank).joinToString(", ").takeIf(String::isNotBlank) },
-                    discNumber = item.optInt("ParentIndexNumber", 0).takeIf { it > 0 },
+                    releaseYear = item.trackNumberField("ProductionYear")?.takeIf { it <= 9999 },
+                    genre = genres.metadataStrings().takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    discNumber = item.trackNumberField("ParentIndexNumber"),
                     audioFormat = item.optionalString("Container"),
                     albumArtist = item.optionalString("AlbumArtist"),
                     artworkId = if (primaryImage != null) id else parentImageId ?: albumId,
@@ -214,7 +213,7 @@ internal class JellyfinClient(
         val response = client.newCall(request).execute()
         return activeReads.trackResource(response).use {
             if (!response.isSuccessful) throw serverHttpFailure(response.code)
-            val body = response.body ?: throw IOException("Jellyfin response is empty")
+            val body = response.body
             if (body.contentLength() > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
             val source = body.source()
             sanitizedServerRead { source.request(MAX_JSON_BYTES + 1) }

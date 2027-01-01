@@ -12,7 +12,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.io.Closeable
 
@@ -23,7 +23,7 @@ internal class PlaybackRuntimeResources(
     private val volumeObserver: ContentObserver,
     private val audioDeviceCallback: AudioDeviceCallback,
     private val noisyReceiver: BroadcastReceiver,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     private val appContext = context.applicationContext
     private var volumeObserverRegistered = false

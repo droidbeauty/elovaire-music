@@ -34,6 +34,7 @@ internal class PlaybackProgressController(
     private var scrubPreviewPositionMs: Long? = null
     private var scrubMediaId: Long? = null
     private var pendingSeek: PendingSeek? = null
+    private var lastSnapshot = PlaybackProgressState()
 
     fun onPlayerSnapshot(
         mediaId: Long?,
@@ -50,10 +51,17 @@ internal class PlaybackProgressController(
             clearScrubState()
             pendingSeek = null
         }
+        if (pendingSeek == null && !isUserScrubbing && lastSnapshot.generation == generation &&
+            positionMs == this.positionMs && durationMs == this.durationMs &&
+            bufferedPositionMs == this.bufferedPositionMs && isPlaying == this.isPlaying
+        ) return lastSnapshot
         this.positionMs = clampPosition(positionMs, durationMs)
         this.durationMs = durationMs.coerceAtLeast(0L)
         this.bufferedPositionMs = clampPosition(bufferedPositionMs, durationMs)
         this.isPlaying = isPlaying
+        scrubPreviewPositionMs?.let { preview ->
+            if (durationMs > 0L && preview > durationMs) scrubPreviewPositionMs = durationMs
+        }
         pendingSeek?.let { pending ->
             val expectedPositionMs = if (this.durationMs > 0L) {
                 pending.positionMs.coerceIn(0L, this.durationMs)
@@ -69,6 +77,8 @@ internal class PlaybackProgressController(
                 elapsedRealtimeMs() - pending.requestedAtElapsedMs >= SEEK_SETTLE_TIMEOUT_MS
             ) {
                 pendingSeek = null
+            } else if (pending.positionMs != expectedPositionMs) {
+                pendingSeek = pending.copy(positionMs = expectedPositionMs)
             }
         }
         return snapshot()
@@ -107,8 +117,7 @@ internal class PlaybackProgressController(
 
     fun finishScrub(positionMs: Long): ScrubCommitResult {
         if (!isUserScrubbing || scrubMediaId != currentMediaId || currentMediaId == null) {
-            cancelScrub()
-            return ScrubCommitResult(state = snapshot(), seekPositionMs = null)
+            return ScrubCommitResult(state = cancelScrub())
         }
         val clamped = clampPosition(positionMs, durationMs)
         isUserScrubbing = false
@@ -145,7 +154,7 @@ internal class PlaybackProgressController(
             scrubPreviewPositionMs = scrubPreviewPositionMs,
             currentMediaId = currentMediaId,
             generation = generation,
-        )
+        ).also { lastSnapshot = it }
     }
 
     private fun effectiveDisplayPositionMs(): Long {

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -23,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -276,6 +276,7 @@ private data class DecodeRegionResult(
         get() = failureReason == null &&
             decodedFrameCount > 0L &&
             windows.isNotEmpty() &&
+            windows.first().startMs - requestedStartMs <= CrossfadeCuePolicy.COVERAGE_TOLERANCE_MS &&
             windows.last().endMs >= requestedEndMs - CrossfadeCuePolicy.COVERAGE_TOLERANCE_MS
 }
 
@@ -494,7 +495,7 @@ internal class CrossfadeCueAnalyzer(
         } catch (_: Exception) {
             null
         } finally {
-            runCatching { extractor.release() }
+            runBestEffort { extractor.release() }
         }
     }
 
@@ -503,7 +504,7 @@ internal class CrossfadeCueAnalyzer(
         startMs: Long,
         endMs: Long,
     ): DecodeRegionResult {
-        if (endMs <= startMs) {
+        if (startMs < 0L || endMs <= startMs || endMs > Long.MAX_VALUE / 1_000L) {
             return DecodeRegionResult(
                 requestedStartMs = startMs,
                 requestedEndMs = endMs,
@@ -554,7 +555,7 @@ internal class CrossfadeCueAnalyzer(
                 failureReason = "extractor_exception",
             )
         } finally {
-            runCatching { extractor.release() }
+            runBestEffort { extractor.release() }
         }
     }
 
@@ -569,7 +570,7 @@ internal class CrossfadeCueAnalyzer(
         val channelCount = format.getIntegerOrNull(MediaFormat.KEY_CHANNEL_COUNT)
             ?: throw CrossfadeDecodeFailure("missing_channel_count")
         val encoding = format.getIntegerOrNull(MediaFormat.KEY_PCM_ENCODING) ?: C.ENCODING_PCM_16BIT
-        if (!PcmEnvelopeAccumulator.supportsEncoding(encoding)) {
+        if (!PcmEnvelopeAccumulator.supportsFormat(sampleRate, channelCount, encoding)) {
             throw CrossfadeDecodeFailure("unsupported_pcm_encoding")
         }
         val accumulator = PcmEnvelopeAccumulator(sampleRate, channelCount, encoding, startUs, endUs)
@@ -577,8 +578,12 @@ internal class CrossfadeCueAnalyzer(
         var firstSampleTimeUs: Long? = null
         var lastSampleTimeUs: Long? = null
         var endOfStreamReached = false
+        val started = clock.elapsedTimeMs()
         while (true) {
             currentCoroutineContext().ensureActive()
+            if (clock.elapsedTimeMs() - started > MAX_DECODE_WALL_TIME_MS) {
+                throw CrossfadeDecodeFailure("decoder_timeout")
+            }
             buffer.clear()
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) {
@@ -588,9 +593,13 @@ internal class CrossfadeCueAnalyzer(
             val sampleTimeUs = extractor.sampleTime.takeIf { it >= 0L } ?: accumulator.nextTimeUs
             if (firstSampleTimeUs == null) firstSampleTimeUs = sampleTimeUs
             lastSampleTimeUs = sampleTimeUs
+            if (sampleTimeUs >= endUs) break
             buffer.limit(size)
             accumulator.append(buffer, sampleTimeUs)
-            if (sampleTimeUs >= endUs || !extractor.advance()) break
+            if (!extractor.advance()) {
+                endOfStreamReached = true
+                break
+            }
         }
         return DecodeRegionResult(
             requestedStartMs = startUs / 1_000L,
@@ -695,8 +704,8 @@ internal class CrossfadeCueAnalyzer(
                 endOfStreamReached = outputEnded,
             )
         } finally {
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
+            runBestEffort { codec.stop() }
+            runBestEffort { codec.release() }
         }
     }
 
@@ -807,6 +816,12 @@ internal class PcmEnvelopeAccumulator(
         get() = totalFrameCount
 
     companion object {
+        fun supportsFormat(sampleRate: Int, channels: Int, encoding: Int): Boolean {
+            // Validate decoder metadata before allocating channel state or computing frame sizes.
+            if (sampleRate <= 0 || channels !in 1..32) return false
+            return supportsEncoding(encoding)
+        }
+
         fun supportsEncoding(encoding: Int): Boolean {
             return encoding == C.ENCODING_PCM_8BIT ||
                 encoding == C.ENCODING_PCM_16BIT ||
@@ -819,7 +834,7 @@ internal class PcmEnvelopeAccumulator(
             val sampleRate = format.getIntegerOrNull(MediaFormat.KEY_SAMPLE_RATE) ?: return null
             val channels = format.getIntegerOrNull(MediaFormat.KEY_CHANNEL_COUNT) ?: return null
             val encoding = format.getIntegerOrNull(MediaFormat.KEY_PCM_ENCODING) ?: C.ENCODING_PCM_16BIT
-            if (!supportsEncoding(encoding)) return null
+            if (!supportsFormat(sampleRate, channels, encoding)) return null
             return PcmEnvelopeAccumulator(sampleRate, channels, encoding, startUs, endUs)
         }
     }
@@ -830,15 +845,20 @@ internal class PcmEnvelopeAccumulator(
         val bytesPerFrame = bytesPerSample * channelCount
         if (buffer.remaining() < bytesPerFrame) return
         val sampleBuffer = buffer.duplicate().order(ByteOrder.nativeOrder())
-        var timestampUs = max(presentationTimeUs, regionStartUs)
+        var timestampUs = presentationTimeUs
         if (presentationTimeUs < regionStartUs) {
-            val skipFrames = ((regionStartUs - presentationTimeUs) * sampleRate / 1_000_000L)
-                .coerceAtLeast(0L)
-                .coerceAtMost((sampleBuffer.remaining() / bytesPerFrame).toLong())
-            sampleBuffer.position(sampleBuffer.position() + skipFrames.toInt() * bytesPerFrame)
+            val bufferedFrames = sampleBuffer.remaining() / bytesPerFrame
+            val spanUs = (bufferedFrames * 1_000_000L + sampleRate - 1L) / sampleRate
+            if (presentationTimeUs <= regionStartUs - spanUs) return
+            // The product is bounded by the current buffer after the span check.
+            val skip = (regionStartUs - presentationTimeUs) * sampleRate / 1_000_000L
+            sampleBuffer.position(sampleBuffer.position() + skip.toInt() * bytesPerFrame)
             timestampUs = regionStartUs
         }
-        if (windowStartUs == Long.MIN_VALUE) windowStartUs = timestampUs
+        if (totalFrameCount > 0 && timestampUs - nextTimeUs > CrossfadeCuePolicy.COVERAGE_TOLERANCE_MS * 1_000L) {
+            throw CrossfadeDecodeFailure("incomplete_pcm_coverage")
+        }
+        if (frameCount == 0) windowStartUs = timestampUs
         val available = sampleBuffer.remaining() / bytesPerFrame
         val durationUs = regionEndUs - timestampUs
         if (durationUs <= 0) return
@@ -913,19 +933,18 @@ internal class PcmEnvelopeAccumulator(
 
     private fun readSample(buffer: ByteBuffer): Double = when (encoding) {
         C.ENCODING_PCM_8BIT -> ((buffer.get().toInt() and 0xff) - 128) / 128.0
-        C.ENCODING_PCM_16BIT -> abs(buffer.short.toDouble() / 32_768.0)
+        C.ENCODING_PCM_16BIT -> buffer.short / 32_768.0
         C.ENCODING_PCM_24BIT -> {
             val value = (buffer.get().toInt() and 0xff) or
                 ((buffer.get().toInt() and 0xff) shl 8) or
                 (buffer.get().toInt() shl 16)
-            abs(value / 8_388_608.0)
+            value / 8_388_608.0
         }
-        C.ENCODING_PCM_32BIT -> abs(buffer.int.toDouble() / 2_147_483_648.0)
-        C.ENCODING_PCM_FLOAT -> buffer.float.toDouble()
-            .takeIf(Double::isFinite)
-            ?.coerceIn(-1.0, 1.0)
-            ?.let(::abs)
-            ?: 0.0
+        C.ENCODING_PCM_32BIT -> buffer.int / 2_147_483_648.0
+        C.ENCODING_PCM_FLOAT -> {
+            val sample = buffer.float
+            if (sample.isFinite()) sample.toDouble().coerceIn(-1.0, 1.0) else 0.0
+        }
         else -> 0.0
     }
 }

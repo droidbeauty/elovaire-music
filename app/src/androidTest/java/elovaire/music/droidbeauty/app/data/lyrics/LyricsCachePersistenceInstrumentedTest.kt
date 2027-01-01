@@ -22,6 +22,45 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LyricsCachePersistenceInstrumentedTest {
     @Test
+    fun corruptCacheEntriesCannotMasqueradeAsLocalOrPartialLyrics() = withCache { context, file ->
+        val key = identity("track")
+        val payload = LyricsPayload(listOf(LyricsLine("Text", 500L)), true)
+        LyricsCache(context).put(key, entry(payload))
+        val saved = file.readText()
+        fun checkRejected(edit: (JSONObject) -> Unit) {
+            val root = JSONObject(saved)
+            edit(root.getJSONArray("entries").getJSONObject(0))
+            file.writeText(root.toString())
+            assertNull(runBlocking { LyricsCache(context).get(key, true) })
+        }
+        checkRejected { it.remove("online") }
+        checkRejected { it.getJSONObject("payload").put("timingScale", -1) }
+        checkRejected { it.getJSONObject("payload").getJSONArray("lines").put(42) }
+        checkRejected { it.getJSONObject("payload").remove("lines") }
+        checkRejected { it.getJSONObject("payload").getJSONArray("lines").getJSONObject(0).put("text", 42) }
+    }
+
+    @Test
+    fun expiredRowsDoNotUseDurableCacheSpace() = withCache { context, file ->
+        val cache = LyricsCache(context)
+        cache.put(identity("old"), LyricsCacheEntry(LyricsResult.NotFound, 1L, online = true))
+        cache.put(identity("fresh"), entry(LyricsPayload(listOf(LyricsLine("Verse", null)), false)))
+        assertEquals(1, JSONObject(file.readText()).getJSONArray("entries").length())
+    }
+
+    @Test
+    fun invalidResponsesCanBeRetriedAndPreferUsablePlainLyrics() {
+        val client = LrclibClient()
+        assertEquals(LyricsResult.MalformedResponse, client.parse("{}".toByteArray()))
+        val corrupt = """{"plainLyrics":"x"}""".toByteArray()
+        corrupt[corrupt.lastIndex - 2] = 0xff.toByte()
+        assertEquals(LyricsResult.MalformedResponse, client.parse(corrupt))
+        val raw = """{"syncedLyrics":"[00:99]broken","plainLyrics":"Plain"}"""
+        val result = client.parse(raw.toByteArray()) as LyricsResult.Found
+        assertEquals("Plain", result.payload.lines.single().text)
+    }
+
+    @Test
     fun repeatedPutRetriesAfterStorageRecovers() = withCache { context, file ->
         val cache = LyricsCache(context)
         val key = identity("retry")

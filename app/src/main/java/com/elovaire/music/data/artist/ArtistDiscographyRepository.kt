@@ -146,12 +146,7 @@ internal class CachedArtistDiscographyReader(
         synchronized(cacheLock) {
             memoryCache[artistName] = cachedFromDisk
             while (memoryCache.size > MEMORY_CACHE_CAPACITY) {
-                memoryCache.keys.iterator().apply {
-                    if (hasNext()) {
-                        next()
-                        remove()
-                    }
-                }
+                memoryCache.remove(memoryCache.keys.first())
             }
         }
         return cachedFromDisk
@@ -163,12 +158,7 @@ internal class CachedArtistDiscographyReader(
         synchronized(cacheLock) {
             memoryCache[artistName] = entry
             while (memoryCache.size > MEMORY_CACHE_CAPACITY) {
-                memoryCache.keys.iterator().apply {
-                    if (hasNext()) {
-                        next()
-                        remove()
-                    }
-                }
+                memoryCache.remove(memoryCache.keys.first())
             }
         }
         withContext(ioDispatcher) { writeCacheFile(artistName, result) }
@@ -195,7 +185,7 @@ internal class CachedArtistDiscographyReader(
                         description = description,
                         genres = genres,
                         descriptionSourceUrl = payload.optString("description_source_url")
-                            .takeIf { it.isNotBlank() && it != "null" },
+                            .takeIf(::isWikipediaArticleUrl),
                     ) to if (description != null) POSITIVE_CACHE_TTL_MS else NEGATIVE_CACHE_TTL_MS
                 }
                 else -> return null
@@ -340,10 +330,11 @@ internal class MusicBrainzArtistDiscographyClient(
             "https://musicbrainz.org/ws/2/artist/?query=${query.encodeQuery()}&fmt=json&limit=10",
         ) ?: return null
         val artists = payload.optJSONArray("artists") ?: return null
+        val expected = normalizeArtistName(artistName)
         for (index in 0 until artists.length()) {
             val artist = artists.optJSONObject(index) ?: continue
-            if (normalizeArtistName(artist.optString("name")) == normalizeArtistName(artistName)) {
-                return artist.optString("id").takeIf(String::isNotBlank)
+            if (normalizeArtistName(artist.opt("name") as? String ?: continue) == expected) {
+                artist.optString("id").takeIf(MUSICBRAINZ_ID_REGEX::matches)?.let { return it }
             }
         }
         return null
@@ -375,16 +366,23 @@ internal class MusicBrainzArtistDiscographyClient(
 
     private fun firstEditionTrackCount(group: JSONObject): Int? {
         val releases = group.optJSONArray("releases") ?: return null
-        val firstDate = group.optString("first-release-date").takeIf(RELEASE_DATE_REGEX::matches) ?: return null
-        val counts = (0 until releases.length()).mapNotNull { index ->
-            val release = releases.optJSONObject(index) ?: return@mapNotNull null
-            if (release.optString("date") != firstDate) return@mapNotNull null
-            val media = release.optJSONArray("media") ?: return@mapNotNull null
-            (0 until media.length()).sumOf { disc ->
-                media.optJSONObject(disc)?.optInt("track-count")?.takeIf { it > 0 } ?: return@mapNotNull null
-            }.takeIf { it > 0 }
+        val firstDate = group.optString("first-release-date").takeIf(::validReleaseDate) ?: return null
+        var count: Int? = null
+        for (index in 0 until releases.length()) {
+            val release = releases.optJSONObject(index) ?: continue
+            if (release.optString("date") != firstDate) continue
+            val media = release.optJSONArray("media") ?: continue
+            var total = 0
+            for (disc in 0 until media.length()) {
+                val tracks = media.optJSONObject(disc)?.optString("track-count")?.toIntOrNull() ?: return null
+                if (tracks <= 0 || tracks > Int.MAX_VALUE - total) return null
+                total += tracks
+            }
+            if (total == 0) continue
+            if (count != null && count != total) return null
+            count = total
         }
-        return counts.distinct().singleOrNull()
+        return count
     }
 
     private fun metadata(payload: JSONObject): ArtistMetadata {
@@ -437,7 +435,6 @@ internal class MusicBrainzArtistDiscographyClient(
         val title = articleUri.rawPath
             ?.substringAfter("/wiki/", "")
             ?.takeIf(String::isNotBlank)
-            ?.replace("+", "%20")
             ?: return null
         val payload = json(
             "https://$host/api/rest_v1/page/summary/$title",
@@ -446,8 +443,8 @@ internal class MusicBrainzArtistDiscographyClient(
                 "User-Agent" to "Elovaire/1.0 (https://github.com/droidbeauty/elovaire-music)",
             ),
         ) ?: return null
-        val description = payload.optString("extract")
-            .takeIf { it.isNotBlank() && it != "null" }
+        val description = (payload.opt("extract") as? String)
+            ?.takeIf { it.isNotBlank() && it != "null" }
             ?.trim()
             ?.take(MAX_DESCRIPTION_CHARS)
             ?: return null
@@ -468,18 +465,19 @@ internal class MusicBrainzArtistDiscographyClient(
             ),
         ) ?: return null
         val pages = payload.optJSONArray("pages") ?: return null
+        val expected = normalizeArtistName(artistName)
         val artistPage = (0 until pages.length())
             .asSequence()
             .mapNotNull(pages::optJSONObject)
             .firstOrNull { page ->
-                normalizeArtistName(page.optString("title")) == normalizeArtistName(artistName)
+                normalizeArtistName(page.opt("title") as? String ?: return@firstOrNull false) == expected
             }
             ?: return null
-        val pageKey = artistPage.optString("key")
-            .takeIf(String::isNotBlank)
+        val pageKey = (artistPage.opt("key") as? String)
+            ?.takeIf(String::isNotBlank)
             ?: artistPage.optString("title").replace(' ', '_')
         if (pageKey.isBlank()) return null
-        return lookupWikipediaSummary("https://en.wikipedia.org/wiki/${pageKey.encodeQuery()}")
+        return lookupWikipediaSummary("https://en.wikipedia.org/wiki/${pageKey.replace(' ', '_').encodeQuery()}")
     }
 
     suspend fun lookupAlbums(artistName: String): List<ArtistDiscographyAlbum>? {
@@ -556,13 +554,13 @@ internal class MusicBrainzArtistDiscographyClient(
 private fun JSONArray.toStringList(): List<String> = buildList {
     for (index in 0 until length()) {
         val item = optJSONObject(index) ?: continue
-        item.optString("name").trim().takeIf(String::isNotBlank)?.let(::add)
+        (item.opt("name") as? String)?.trim()?.takeIf(String::isNotBlank)?.let(::add)
     }
 }
 
 private fun JSONArray.toCachedGenres(): List<String> = buildList {
     for (index in 0 until length()) {
-        val value = optString(index).trim()
+        val value = (opt(index) as? String)?.trim() ?: continue
         if (value.isNotEmpty() && value != "null") add(value)
     }
 }
@@ -572,7 +570,8 @@ private fun isWikipediaArticleUrl(value: String): Boolean = try {
     val host = uri.host?.lowercase(Locale.ROOT)
     uri.scheme.equals("https", ignoreCase = true) &&
         host != null && (host == "wikipedia.org" || host.endsWith(".wikipedia.org")) &&
-        uri.rawPath?.contains("/wiki/") == true
+        uri.rawUserInfo == null && (uri.port == -1 || uri.port == 443) &&
+        uri.rawPath?.startsWith("/wiki/") == true && uri.rawPath.length > 6
 } catch (_: java.net.URISyntaxException) {
     false
 }
@@ -589,8 +588,8 @@ private fun parseMusicBrainzArtistDiscography(
                 if (credits != null) {
                     for (creditIndex in 0 until credits.length()) {
                         val credit = credits.optJSONObject(creditIndex) ?: continue
-                        credit.optString("name").takeIf(String::isNotBlank)?.let(::add)
-                        credit.optJSONObject("artist")?.optString("name")
+                        (credit.opt("name") as? String)?.takeIf(String::isNotBlank)?.let(::add)
+                        (credit.optJSONObject("artist")?.opt("name") as? String)
                             ?.takeIf(String::isNotBlank)
                             ?.let(::add)
                     }
@@ -598,7 +597,7 @@ private fun parseMusicBrainzArtistDiscography(
             }
             add(
                 MusicBrainzReleaseGroup(
-                    title = group.optString("title"),
+                    title = group.opt("title") as? String ?: continue,
                     primaryType = group.optString("primary-type"),
                     firstReleaseDate = group.optString("first-release-date"),
                     artistNames = artistNames,
@@ -621,7 +620,7 @@ internal fun selectMusicBrainzArtistDiscography(
         if (group.artistNames.none { it == artistName || normalizeArtistName(it) == expectedArtist }) return@forEach
         val title = group.title.trim().takeIf(String::isNotEmpty) ?: return@forEach
         val date = group.firstReleaseDate
-            ?.takeIf { it.isNotBlank() && it != "null" && RELEASE_DATE_REGEX.matches(it) }
+            ?.takeIf(::validReleaseDate)
         albums.putIfAbsent(
             normalizeArtistName(title) + "|" + date.orEmpty(),
             ArtistDiscographyAlbum(title, date, group.releaseGroupId),
@@ -638,9 +637,9 @@ internal fun selectMusicBrainzArtistDiscography(
 private fun JSONArray.toArtistAlbums(): List<ArtistDiscographyAlbum> = buildList {
     for (index in 0 until length()) {
         val album = optJSONObject(index) ?: continue
-        val title = album.optString("title").trim().takeIf(String::isNotEmpty) ?: continue
+        val title = (album.opt("title") as? String)?.trim()?.takeIf(String::isNotEmpty) ?: continue
         val date = album.optString("date")
-            .takeIf { it.isNotBlank() && it != "null" && RELEASE_DATE_REGEX.matches(it) }
+            .takeIf(::validReleaseDate)
         add(ArtistDiscographyAlbum(title, date, album.optString("group").takeIf(MUSICBRAINZ_ID_REGEX::matches)))
     }
 }
@@ -660,8 +659,24 @@ internal fun String.artistCacheKey(): String = MessageDigest.getInstance("SHA-25
     .toHexString()
 
 private val ARTIST_WHITESPACE = Regex("\\s+")
-private val RELEASE_DATE_REGEX = Regex("\\d{4}(?:-\\d{2}(?:-\\d{2})?)?")
-private val MUSICBRAINZ_ID_REGEX = Regex("[0-9a-fA-F-]{36}")
+private fun validReleaseDate(value: String): Boolean {
+    if (value.length != 4 && value.length != 7 && value.length != 10) return false
+    for (index in value.indices) {
+        if (index == 4 || index == 7) {
+            if (value[index] != '-') return false
+        } else if (value[index] !in '0'..'9') return false
+    }
+    fun pair(i: Int) = (value[i] - '0') * 10 + (value[i + 1] - '0')
+    val year = pair(0) * 100 + pair(2)
+    if (year == 0) return false
+    if (value.length == 4) return true
+    val month = pair(5)
+    if (month !in 1..12) return false
+    if (value.length == 7) return true
+    return pair(8) in 1..java.time.Month.of(month).length(java.time.Year.isLeap(year.toLong()))
+}
+
+private val MUSICBRAINZ_ID_REGEX = Regex("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 private val WIKIDATA_ID_REGEX = Regex("Q[1-9][0-9]*")
 
 private const val MAX_ARTIST_NAME_LENGTH = 200

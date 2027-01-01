@@ -23,6 +23,32 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetUpdateRuntimeTest {
     @Test
+    fun transientStorageFailuresRecoverWithoutAnotherPlaybackEvent() = runTest {
+        val saved = FakeStore()
+        var attempts = 0
+        val store = object : WidgetSnapshotStore by saved {
+            override suspend fun readLatest(): WidgetPlaybackSnapshot? {
+                if (attempts == 0) throw java.io.IOException()
+                return saved.readLatest()
+            }
+
+            override suspend fun writeIfChanged(snapshot: WidgetPlaybackSnapshot): Boolean {
+                if (++attempts == 1) throw java.io.IOException()
+                return saved.writeIfChanged(snapshot)
+            }
+        }
+        val provider = FakeProvider(1)
+        val runtime = WidgetUpdateRuntime(FakePlaybackReader(), store, backgroundScope, listOf(provider),
+            FixedClock, BackendDiagnosticsRuntime())
+        runtime.onProviderLifecycleChanged()
+        advanceTimeBy(150)
+        assertEquals(2, attempts)
+        assertEquals(1, saved.writeCount)
+        assertEquals(1, provider.updateCount)
+        runtime.release()
+    }
+
+    @Test
     fun providerFailureIsRecordedAndLaterProvidersStillUpdate() = runTest {
         val diagnostics = BackendDiagnosticsRuntime()
         var updates = 0

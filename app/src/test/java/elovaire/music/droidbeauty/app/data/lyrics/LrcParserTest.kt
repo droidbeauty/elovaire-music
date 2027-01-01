@@ -8,6 +8,14 @@ import org.junit.Test
 
 class LrcParserTest {
     @Test
+    fun inlineSpansKeepTextOnItsTimestampAndLegacyAccentsSurvive() {
+        val payload = requireNotNull(parseLrcOrPlain("[00:01]<span>First</span> part\n[00:02]Next"))
+        assertEquals(listOf("First part", "Next"), payload.lines.map { it.text })
+        assertEquals("Café", decodeBestEffortText("Café".toByteArray(Charsets.ISO_8859_1)))
+        assertEquals("a�b", decodeBestEffortText("a�b".toByteArray()))
+    }
+
+    @Test
     fun unfinishedTagsRemainLiteralAfterClosedMarkup() {
         val tail = "<p".repeat(4_000)
         val lines = requireNotNull(parseLrcOrPlain("<p>A</p><b>B</b>$tail")).lines

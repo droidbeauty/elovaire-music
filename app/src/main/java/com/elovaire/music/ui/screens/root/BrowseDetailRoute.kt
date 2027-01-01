@@ -47,7 +47,7 @@ internal fun BrowseDetailRoute(
                     Box(Modifier.width(panes.summaryWidth).fillMaxHeight().clipToBounds().testTag("browse_pane")) {
                         CompositionLocalProvider(
                             LocalRootWindowSizeClass provides rootContentPaneSizeClass(panes.summaryWidth, height),
-                            LocalAlbumSharedTransitionController provides null,
+                            LocalAlbumSharedTransitionScope provides null,
                         ) {
                             browserState.SaveableStateProvider("browser") { browser() }
                         }

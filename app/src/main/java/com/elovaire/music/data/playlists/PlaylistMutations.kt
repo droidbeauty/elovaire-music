@@ -27,7 +27,7 @@ internal fun normalizePlaylistSongIds(songIds: List<Long>): List<Long> {
     return seen.toList()
 }
 
-internal fun validPlaylistSongIds(songIds: List<Long>): List<Long> = songIds.filterNot { it == 0L }
+internal fun validPlaylistSongIds(songIds: List<Long>): List<Long> = if (0L in songIds) songIds.filterNot { it == 0L } else songIds
 
 internal fun distinctImportedPlaylists(
     existing: List<Playlist>,
@@ -38,7 +38,7 @@ internal fun distinctImportedPlaylists(
         val name = normalizePlaylistName(source.name)
         if (name.isBlank()) null else source.copy(
             name = name,
-            songIds = validPlaylistSongIds(source.songIds),
+            songIds = source.songIds.filterNot { it == 0L },
             isSystem = false,
         )
     }
@@ -51,7 +51,7 @@ internal fun distinctImportedPlaylists(
         val name = normalizePlaylistName(playlist.name)
         if (name !in names) continue
         val ids = playlist.songIds
-        knownKeys += name to if (0L in ids) validPlaylistSongIds(ids) else ids
+        knownKeys += name to validPlaylistSongIds(ids)
     }
     return candidates.filter { knownKeys.add(it.name to it.songIds) }
 }
@@ -73,7 +73,8 @@ internal fun createPlaylistEntries(
     nextPlaylistId: Long,
 ): PlaylistCreateResult? {
     val normalizedName = normalizePlaylistName(name)
-    if (normalizedName.isBlank()) return null
+    if (normalizedName.isBlank() || normalizedName.length > MAX_PLAYLIST_NAME_CHARS) return null
+    if (playlists.size >= MAX_PLAYLIST_COUNT && playlists.count { !it.isSystem } >= MAX_PLAYLIST_COUNT) return null
     val candidate = nextPlaylistId.coerceAtLeast(1L)
     val id = if (playlists.none { it.id == candidate }) candidate else {
         generatePlaylistId(playlists.mapTo(hashSetOf(), Playlist::id), candidate)
@@ -119,7 +120,7 @@ internal fun renamePlaylistEntry(
     name: String,
 ): List<Playlist>? {
     val normalizedName = normalizePlaylistName(name)
-    if (normalizedName.isBlank()) return null
+    if (normalizedName.isBlank() || normalizedName.length > MAX_PLAYLIST_NAME_CHARS) return null
     return playlists.replacePlaylist(playlistId) { playlist ->
         if (playlist.isSystem || playlist.name == normalizedName) {
             playlist
@@ -139,7 +140,7 @@ internal fun updatePlaylistSongIdsEntry(
         if (playlist.isSystem || playlist.songIds == normalizedIds) {
             playlist
         } else {
-            playlist.copy(songIds = normalizedIds)
+            playlist.copy(songIds = normalizedIds.toList())
         }
     }
 }
@@ -177,15 +178,10 @@ private inline fun List<Playlist>.replacePlaylist(
     playlistId: Long,
     transform: (Playlist) -> Playlist,
 ): List<Playlist>? {
-    var found = false
-    var changed = false
-    val updated = map { playlist ->
-        if (playlist.id != playlistId) {
-            playlist
-        } else {
-            found = true
-            transform(playlist).also { changed = changed || it != playlist }
-        }
-    }
-    return updated.takeIf { found && changed }
+    val index = indexOfFirst { it.id == playlistId }
+    if (index < 0) return null
+    val current = this[index]
+    val replacement = transform(current)
+    if (replacement == current) return null
+    return toMutableList().apply { set(index, replacement) }
 }

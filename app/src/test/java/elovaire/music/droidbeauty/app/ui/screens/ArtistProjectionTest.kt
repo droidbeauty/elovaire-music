@@ -10,6 +10,15 @@ import org.junit.Test
 
 class ArtistProjectionTest {
     @Test
+    fun duplicateReleaseTitlesStillRequireAYearMatchAndLocalRemainderIsSorted() {
+        fun local(id: Long, name: String, year: Int) = Album(id, name, "Artist", null, 1, 1000L,
+            listOf(song(id, "Track").copy(releaseYear = year)))
+        val rows = listOf(local(1, "Same", 2001), local(2, "Beta", 2010), local(3, "SAME", 2002), local(4, "Alpha", 2010))
+        val remote = listOf(ArtistDiscographyAlbum("same", "2002"), ArtistDiscographyAlbum("SAME", "2004"))
+        assertEquals(listOf(3L, null, 4L, 2L, 1L), artistReleases("artist", rows, remote).map { it.local?.id })
+    }
+
+    @Test
     fun releasesUseTheRightArtistAndPreserveDatePrecision() {
         val album = Album(1L, "Album", "Artist", null, 1, 1000L, listOf(song(1, "Track")))
         val other = album.copy(id = 2L, artist = "Another artist")

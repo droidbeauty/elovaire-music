@@ -1,10 +1,11 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import elovaire.music.droidbeauty.app.data.artwork.invalidateServerArtwork
 import elovaire.music.droidbeauty.app.data.artwork.invalidateNetworkEmbeddedArtwork
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.io.IOException
 import java.io.File
@@ -242,7 +243,7 @@ internal class NetworkFileSystemRegistry(
     private val fileSystems: Map<NetworkLibraryProtocol, NetworkFileSystem>,
     localNetworkAccessAllowed: () -> Boolean = { true },
     applicationContext: Context? = null,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     serverSourceProvider: (NetworkLibrarySource, NetworkCredentials) -> RemoteMusicSource = ::remoteMusicSource,
 ) : NetworkSourceSessionRegistry(sourceStore, credentialStore, localNetworkAccessAllowed, serverSourceProvider) {
     private val operationAdmission = NetworkOperationAdmission(resourceTracker = resourceTracker)
@@ -757,7 +758,7 @@ internal class NetworkFileSystemRegistry(
             val handles = synchronized(activeHandlesLock) {
                 activeHandles.toList().also { activeHandles.clear() }
             }
-            handles.forEach { handle -> runCatching { handle.close() } }
+            handles.forEach { handle -> runBestEffort { handle.close() } }
             releaseNetworkFileSystems(fileSystems.values)
         }
     }
@@ -845,7 +846,7 @@ internal class NetworkOperationAdmission(
     backgroundCapacity: Int = 3,
     playbackCapacity: Int = 2,
     private val maxWaitMs: Long = MAX_WAIT_MS,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     init {
         require(backgroundCapacity > 0)

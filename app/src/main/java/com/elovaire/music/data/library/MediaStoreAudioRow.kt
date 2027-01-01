@@ -100,8 +100,8 @@ internal class MediaStoreAudioRowMapper(
                 volumeName = volumeName,
             ),
             mimeType = mimeType,
-            isMusic = isMusicIndex.takeIf { it >= 0 }?.let(cursor::getInt)?.let { it != 0 },
-            isAudiobook = isAudiobookIndex.takeIf { it >= 0 }?.let(cursor::getInt)?.let { it != 0 },
+            isMusic = isMusicIndex.readFlag(cursor),
+            isAudiobook = isAudiobookIndex.readFlag(cursor),
             bookmarkMs = bookmarkIndex.takeIf { it >= 0 && !cursor.isNull(it) }
                 ?.let(cursor::getLong)
                 ?.takeIf { it >= 0L },
@@ -119,6 +119,9 @@ internal class MediaStoreAudioRowMapper(
 
     private fun Int.readLong(cursor: Cursor, fallback: Long): Long =
         takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong) ?: fallback
+
+    private fun Int.readFlag(cursor: Cursor): Boolean? =
+        takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getInt(it) != 0 }
 
     private fun Int.readInt(cursor: Cursor): Int =
         takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getInt) ?: 0

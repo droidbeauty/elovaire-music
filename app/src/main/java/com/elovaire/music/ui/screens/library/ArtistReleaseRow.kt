@@ -50,20 +50,22 @@ internal fun artistReleases(
     library: List<Album>,
     albums: List<ArtistDiscographyAlbum>,
 ): List<ArtistRelease> {
-    val local = artistAlbumsFor(library, artist)
-    val byTitle = local.groupBy { it.title.trim().lowercase() }
+    val local = library.filter { it.artist.equals(artist, ignoreCase = true) }
+    val byTitle = if (albums.isEmpty()) emptyMap() else local.groupBy { it.title.trim().lowercase() }
     val matched = mutableSetOf<Long>()
     return buildList {
         for (album in albums) {
             val candidates = byTitle[album.title.trim().lowercase()].orEmpty()
-            val year = album.firstReleaseDate?.take(4)?.toIntOrNull()
-            val match = candidates.singleOrNull { it.songs.firstNotNullOfOrNull { song -> song.releaseYear } == year }
-                ?: candidates.singleOrNull()
+            val match = if (candidates.size <= 1) candidates.singleOrNull() else {
+                val year = album.firstReleaseDate?.take(4)?.toIntOrNull()
+                candidates.singleOrNull { it.songs.firstNotNullOfOrNull { song -> song.releaseYear } == year }
+            }
             match?.let { matched.add(it.id) }
             add(ArtistRelease(album, match))
         }
-        for (album in local) {
-            if (album.id in matched) continue
+        // Remote results already have their display order. Sort only the local additions.
+        val additions = local.mapNotNull { if (it.id in matched) null else it to it.title.lowercase() }
+        for ((album, _) in additions.sortedBy { it.second }) {
             val date = album.songs.firstNotNullOfOrNull { it.releaseYear }?.toString()
             add(ArtistRelease(ArtistDiscographyAlbum(album.title, date), album))
         }

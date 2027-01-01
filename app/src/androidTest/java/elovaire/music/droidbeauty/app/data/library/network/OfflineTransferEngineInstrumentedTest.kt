@@ -81,10 +81,16 @@ class OfflineTransferEngineInstrumentedTest {
         }
     }
 
+    @Test
+    fun interruptedBodyRemainsRetryableWhenCloseAlsoFails(): Unit = runBlocking {
+        scenario(replaceRevision = false, closeFailure = true)
+    }
+
     private suspend fun scenario(
         replaceRevision: Boolean,
         weakValidator: Boolean = false,
         protocolFailure: Boolean = false,
+        closeFailure: Boolean = false,
         resumedChunks: Int? = null,
     ) {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -127,6 +133,10 @@ class OfflineTransferEngineInstrumentedTest {
                     val fail = failFirst.compareAndSet(true, false)
                     return object : ByteArrayInputStream(body, rangeStart, rangeEnd - rangeStart + 1) {
                         private var delivered = 0
+                        override fun close() {
+                            if (closeFailure && fail) throw IOException("fixture close failure")
+                            super.close()
+                        }
                         override fun read(b: ByteArray, off: Int, len: Int): Int {
                             if (fail && delivered >= 512 * 1024) {
                                 if (protocolFailure) throw java.net.ProtocolException("unexpected end of stream")

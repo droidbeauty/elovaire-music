@@ -5,7 +5,7 @@ import elovaire.music.droidbeauty.app.data.library.MediaSourceIdentity
 import elovaire.music.droidbeauty.app.data.library.LibrarySongDuplicateResolver
 import elovaire.music.droidbeauty.app.data.library.PreparedTrackMatcher
 import elovaire.music.droidbeauty.app.data.library.TrackMatchConfidence
-import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
+import elovaire.music.droidbeauty.app.data.library.isLocalLocator
 import elovaire.music.droidbeauty.app.domain.model.Song
 
 internal class PlaybackQueueMetadataRefresher {
@@ -37,7 +37,7 @@ internal class PlaybackQueueMetadataRefresher {
                 val identity = MediaIdentityResolver.stableKey(queuedSong)
                 songById?.takeIf { MediaIdentityResolver.stableKey(it) == identity }
                     ?: librarySongsByIdentity[identity]
-                    ?: LibrarySongDuplicateResolver.normalizedRealPath(queuedSong.libraryPath)
+                    ?: LibrarySongDuplicateResolver.realPath(queuedSong)
                         ?.let(librarySongsByPath::get)
             }
             if (librarySong != null && librarySong != queuedSong) {
@@ -53,6 +53,23 @@ internal class PlaybackQueueMetadataRefresher {
         return refreshedQueue
     }
 
+    // A MediaStore ID is only a prefilter. The full key still checks volume and ambiguity.
+    private fun mediaIdPrefilter(
+        queue: List<Song>,
+        librarySize: Int,
+        checkCancellation: () -> Unit,
+    ): Set<Long>? {
+        if (queue.size >= librarySize / 2) return null
+        val ids = hashSetOf<Long>()
+        for ((index, song) in queue.withIndex()) {
+            if (index and 127 == 0) checkCancellation()
+            val source = MediaIdentityResolver.resolve(song) as? MediaSourceIdentity.MediaStoreItem
+                ?: return null
+            ids.add(source.mediaId)
+        }
+        return ids
+    }
+
     /**
      * Reconciles a library-backed queue against an authoritative library snapshot. Matching is
      * source-first: a reused numeric id must not silently bind the queue to a different file.
@@ -65,11 +82,17 @@ internal class PlaybackQueueMetadataRefresher {
     ): PlaybackQueueReconciliation? {
         if (queue.isEmpty()) return null
 
-        fun uniqueSongsBy(key: (Song) -> String?): Map<String, Song> {
-            val wanted = if (queue.size < librarySongs.size / 2) queue.mapNotNullTo(HashSet(), key) else null
+        fun uniqueSongsBy(ambiguous: MutableSet<String>, key: (Song) -> String?): Map<String, Song> {
+            val wanted = if (queue.size < librarySongs.size / 2) {
+                val keys = HashSet<String>()
+                queue.forEachIndexed { index, song ->
+                    if (index and 127 == 0) checkCancellation()
+                    key(song)?.let(keys::add)
+                }
+                keys
+            } else null
             if (wanted != null && wanted.isEmpty()) return emptyMap()
             val matches = HashMap<String, Song>(minOf(queue.size, librarySongs.size))
-            val ambiguous = HashSet<String>()
             librarySongs.forEachIndexed { index, song ->
                 if (index and 127 == 0) checkCancellation()
                 val value = key(song) ?: return@forEachIndexed
@@ -78,23 +101,15 @@ internal class PlaybackQueueMetadataRefresher {
             return matches
         }
 
-        // A MediaStore ID is only a prefilter. The full key still checks volume and ambiguity.
-        val mediaIds = if (queue.size < librarySongs.size / 2) run {
-            val ids = hashSetOf<Long>()
-            for ((index, song) in queue.withIndex()) {
-                if (index and 127 == 0) checkCancellation()
-                val source = MediaIdentityResolver.resolve(song) as? MediaSourceIdentity.MediaStoreItem
-                    ?: return@run null
-                ids.add(source.mediaId)
-            }
-            ids
-        } else null
-        val songsByIdentity = uniqueSongsBy { song ->
+        val mediaIds = mediaIdPrefilter(queue, librarySongs.size, checkCancellation)
+        val ambiguousSources = HashSet<String>()
+        val songsByIdentity = uniqueSongsBy(ambiguousSources) { song ->
             if (mediaIds != null && song.uri.pathSegments.lastOrNull()?.toLongOrNull() !in mediaIds) null
             else MediaIdentityResolver.stableKey(song)
         }
+        if (queue === librarySongs && ambiguousSources.isEmpty()) return null
         val songsByPath by lazy(LazyThreadSafetyMode.NONE) {
-            uniqueSongsBy { LibrarySongDuplicateResolver.normalizedRealPath(it.libraryPath) }
+            uniqueSongsBy(HashSet()) { LibrarySongDuplicateResolver.realPath(it) }
         }
         // The exact source pass above already handled all source identities.
         val trackMatcher by lazy(LazyThreadSafetyMode.NONE) {
@@ -107,14 +122,16 @@ internal class PlaybackQueueMetadataRefresher {
         val unresolvedOriginalIndices = ArrayList<Int>()
         queue.forEachIndexed { index, queuedSong ->
             if (index and 127 == 0) checkCancellation()
-            val match = songsByIdentity[MediaIdentityResolver.stableKey(queuedSong)]
-                ?: LibrarySongDuplicateResolver.normalizedRealPath(queuedSong.libraryPath)
-                    ?.let { songsByPath[it] }
-                ?: if (NetworkResourceUri.isNetworkUri(queuedSong.uri)) null else trackMatcher.resolve(
-                    MediaIdentityResolver.trackMatchIdentity(queuedSong, includeSourceStableKey = false),
-                ).takeIf { it.confidence == TrackMatchConfidence.Strong &&
-                    it.song?.let { song -> !NetworkResourceUri.isNetworkUri(song.uri) } == true
-                }?.song
+            val key = MediaIdentityResolver.stableKey(queuedSong)
+            val match = songsByIdentity[key] ?: if (key in ambiguousSources || !queuedSong.uri.isLocalLocator()) {
+                null
+            } else {
+                LibrarySongDuplicateResolver.realPath(queuedSong)?.let { songsByPath[it] }
+                    ?: trackMatcher.resolve(
+                        MediaIdentityResolver.trackMatchIdentity(queuedSong, includeSourceStableKey = false),
+                        queuedSong.mediaKind,
+                    ).takeIf { it.confidence == TrackMatchConfidence.Strong }?.song
+            }
             if (match == null) {
                 removedOriginalIndices += index
                 unresolvedOriginalIndices += index

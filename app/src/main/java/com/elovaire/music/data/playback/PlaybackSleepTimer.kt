@@ -55,28 +55,29 @@ internal class PlaybackSleepTimerController(
         option: SleepTimerOption,
         currentSongId: Long?,
     ) {
+        if (option == SleepTimerOption.Off) return clear()
         timerJob?.cancel()
         timerJob = null
         val generation = ++timerGeneration
         when (option) {
-            SleepTimerOption.Off -> clear()
             SleepTimerOption.EndOfSong -> {
-                setPauseAtEndOfMediaItems(true)
                 _state.value = PlaybackSleepTimerState(
                     option = option,
                     targetSongId = currentSongId,
                 )
+                setPauseAtEndOfMediaItems(true)
             }
             else -> {
-                setPauseAtEndOfMediaItems(false)
                 val durationMs = option.durationMs ?: return clear()
                 val expiresAt = elapsedRealtimeMs() + durationMs
                 _state.value = PlaybackSleepTimerState(
                     option = option,
                     expiresAtElapsedMs = expiresAt,
                 )
+                setPauseAtEndOfMediaItems(false)
+                if (generation != timerGeneration) return
                 timerJob = scope.launch {
-                    delay(durationMs)
+                    delay((expiresAt - elapsedRealtimeMs()).coerceIn(0L, durationMs))
                     fire(generation)
                 }
             }
@@ -87,8 +88,8 @@ internal class PlaybackSleepTimerController(
         timerJob?.cancel()
         timerJob = null
         timerGeneration++
-        setPauseAtEndOfMediaItems(false)
         _state.value = PlaybackSleepTimerState()
+        setPauseAtEndOfMediaItems(false)
     }
 
     fun updateEndOfSongTarget(songId: Long?) {
@@ -104,20 +105,11 @@ internal class PlaybackSleepTimerController(
         fire(timerGeneration)
     }
 
-    fun release() {
-        timerJob?.cancel()
-        timerJob = null
-        timerGeneration++
-        setPauseAtEndOfMediaItems(false)
-        _state.value = PlaybackSleepTimerState()
-    }
+    fun release() = clear()
 
     private fun fire(expectedGeneration: Long) {
         if (expectedGeneration != timerGeneration) return
-        timerJob?.cancel()
-        timerJob = null
-        setPauseAtEndOfMediaItems(false)
-        _state.value = PlaybackSleepTimerState()
+        clear()
         onTimerFired()
     }
 }

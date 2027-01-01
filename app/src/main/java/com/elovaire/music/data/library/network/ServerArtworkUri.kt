@@ -23,21 +23,32 @@ internal object ServerArtworkUri {
 
     fun create(source: NetworkLibrarySource, sourceGeneration: Long, credentialGeneration: Long,
         artworkId: String, inventoryGeneration: Long, sourceScope: String = serverInventoryScope(source)): Uri =
-        Uri.Builder().scheme(SCHEME).authority(source.id)
-        .appendQueryParameter("scope", sourceScope)
-        .appendQueryParameter("sourceGeneration", sourceGeneration.toString())
-        .appendQueryParameter("credentialGeneration", credentialGeneration.toString())
-        .appendQueryParameter("artwork", artworkId)
-        .appendQueryParameter("inventoryGeneration", inventoryGeneration.toString()).build()
+        artworkUri(SCHEME, source.id, sourceScope, sourceGeneration, credentialGeneration, artworkId, inventoryGeneration)
 
     fun createEmbedded(source: NetworkLibrarySource, sourceGeneration: Long, credentialGeneration: Long,
-        path: String, size: Long?, revision: Long): Uri = Uri.Builder().scheme(EMBEDDED_SCHEME).authority(source.id)
-        .appendQueryParameter("scope", serverInventoryScope(source))
-        .appendQueryParameter("sourceGeneration", sourceGeneration.toString())
-        .appendQueryParameter("credentialGeneration", credentialGeneration.toString())
-        .appendQueryParameter("artwork", path)
-        .appendQueryParameter("inventoryGeneration", revision.toString())
-        .appendQueryParameter("size", size?.takeIf { it > 0 }?.toString().orEmpty()).build()
+        path: String, size: Long?, revision: Long): Uri = artworkUri(
+            EMBEDDED_SCHEME, source.id, serverInventoryScope(source), sourceGeneration, credentialGeneration,
+            path, revision, size,
+        )
+
+    private fun artworkUri(
+        scheme: String, sourceId: String, scope: String, sourceGeneration: Long, credentialGeneration: Long,
+        artwork: String, inventoryGeneration: Long, size: Long? = null,
+    ): Uri {
+        // Appending each parameter independently copies the entire preceding encoded query.
+        val query = buildString(scope.length + artwork.length + 112) {
+            append("scope=").append(Uri.encode(scope))
+            append("&sourceGeneration=").append(sourceGeneration)
+            append("&credentialGeneration=").append(credentialGeneration)
+            append("&artwork=").append(Uri.encode(artwork))
+            append("&inventoryGeneration=").append(inventoryGeneration)
+            if (scheme == EMBEDDED_SCHEME) {
+                append("&size=")
+                if (size != null && size > 0) append(size)
+            }
+        }
+        return Uri.Builder().scheme(scheme).authority(sourceId).encodedQuery(query).build()
+    }
 
     fun isServerArtwork(uri: Uri): Boolean = uri.scheme.equals(SCHEME, ignoreCase = true) ||
         uri.scheme.equals(EMBEDDED_SCHEME, ignoreCase = true)

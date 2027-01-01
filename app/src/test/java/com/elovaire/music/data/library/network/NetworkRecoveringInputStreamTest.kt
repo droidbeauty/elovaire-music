@@ -15,6 +15,74 @@ class NetworkRecoveringInputStreamTest {
         NetworkReadHandle(input, length, revision) { }
 
     @Test
+    fun invalidationDuringReadCannotResumeTheOldHandle() {
+        var current = true
+        val input = object : ByteArrayInputStream(byteArrayOf(1, 2)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                current = false
+                return super.read(b, off, len)
+            }
+        }
+        NetworkRecoveringInputStream(handle(input, 2), 0, revision,
+            isCurrent = { current.also { current = true } },
+            invalidationFailure = { NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "changed") },
+            reopen = { _, _, _ -> error("stale reopen") }, delay = { error("stale delay") }).use {
+            repeat(2) { _ -> assertThrows(NetworkRemoteIoException::class.java) { it.read() } }
+        }
+    }
+
+    @Test
+    fun terminalReadFailureCannotLeakMoreBytesOrWaitAfterInvalidation() {
+        var current = true
+        var reads = 0
+        val first = object : ByteArrayInputStream(byteArrayOf(42)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (++reads > 1) return super.read(b, off, len)
+                current = false
+                throw SocketException("disconnected")
+            }
+        }
+        NetworkRecoveringInputStream(handle(first, 6), 0, revision, { current },
+            reopen = { _, _, _ -> error("stale reopen") }, delay = { error("stale backoff") }).use {
+            assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+            current = true
+            assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+            assertEquals(1, reads)
+        }
+    }
+
+    @Test
+    fun replacementCleanupPreservesRevisionFailureAndBothCloseErrors() {
+        val input = object : ByteArrayInputStream(byteArrayOf(42)) {
+            override fun close() = throw java.io.IOException("input")
+        }
+        NetworkRecoveringInputStream(handle(byteArrayOf().inputStream(), 6), 0, revision, { true },
+            reopen = { _, _, _ -> NetworkReadHandle(input, 5, revision) { throw java.io.IOException("handle") } },
+            delay = {}).use {
+            val failure = assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+            assertEquals(RemoteIoFailureKind.Protocol, failure.kind)
+            assertEquals("input", failure.suppressed.single().message)
+            assertEquals("handle", failure.suppressed.single().suppressed.single().message)
+        }
+    }
+
+    @Test
+    fun invalidatedReplacementIsNeverReadEvenIfConnectivityReturns() {
+        var invalidate = false
+        var reads = 0
+        val stream = NetworkRecoveringInputStream(handle(ByteArrayInputStream(byteArrayOf()), 6), 0, revision,
+            isCurrent = { (!invalidate).also { invalidate = false } },
+            reopen = { _, _, _ ->
+                invalidate = true
+                handle(object : InputStream() {
+                    override fun read(): Int { reads++; return 0 }
+                }, 6)
+            }, delay = {})
+        stream.use { assertThrows(NetworkRemoteIoException::class.java) { it.read() } }
+        assertEquals(0, reads)
+    }
+
+    @Test
     fun reconnectsAtConsumedOffsetWithoutDuplicatingBytes() {
         val data = byteArrayOf(1, 2, 3, 4, 5, 6)
         val first = object : InputStream() {

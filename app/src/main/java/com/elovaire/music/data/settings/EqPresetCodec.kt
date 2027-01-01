@@ -16,13 +16,16 @@ internal object EqPresetCodec {
     fun decode(raw: String?, bandCount: Int): List<EqCustomPreset> {
         raw ?: return emptyList()
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        val names = hashSetOf<String>()
+        val ids = hashSetOf<String>()
         return buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
-                val name = normalizeEqPresetName(item.optString("name")).take(EqCustomPreset.MAX_NAME_LENGTH)
-                if (name.isBlank()) continue
-                val id = item.optString("id").trim().takeIf(String::isNotBlank) ?: stableEqPresetId(name)
+                if (item.has("version") && (item.optString("version").toIntOrNull() ?: 0) !in 1..EQ_PRESET_CODEC_VERSION) continue
+                val name = normalizeEqPresetName(item.opt("name") as? String ?: continue)
                 val settings = item.optJSONObject("settings") ?: continue
+                if (name.isBlank() || !names.add(name.lowercase(java.util.Locale.ROOT))) continue
+                val id = uniqueId(item.opt("id") as? String, name, ids)
                 val bandsArray = settings.optJSONArray("bands")
                 val bands = List(bandCount) { bandIndex ->
                     bandsArray?.optDouble(bandIndex, 0.0)?.toFloat() ?: 0f
@@ -43,7 +46,7 @@ internal object EqPresetCodec {
                                 treble = settings.optDouble("treble", 0.0).toFloat(),
                                 spaciousness = settings.optDouble("spaciousness", 0.0).toFloat(),
                                 spaciousnessMode = mode,
-                                reverbDurationMs = settings.optInt("reverbDurationMs", 0),
+                                reverbDurationMs = settings.optString("reverbDurationMs").toIntOrNull() ?: 0,
                                 reverbProfile = settings.optString("reverbProfile", ReverbProfile.Dry.name)
                                     .let { saved -> ReverbProfile.entries.firstOrNull { it.name == saved } }
                                     ?: ReverbProfile.Dry,
@@ -54,7 +57,17 @@ internal object EqPresetCodec {
                     ),
                 )
             }
-        }.distinctBy { it.name.lowercase(java.util.Locale.ROOT) }.takeLast(EqCustomPreset.MAX_COUNT)
+        }.takeLast(EqCustomPreset.MAX_COUNT)
+    }
+
+    fun uniqueId(saved: String?, name: String, used: MutableSet<String>): String {
+        val existing = saved?.trim()
+        if (!existing.isNullOrBlank() && used.add(existing)) return existing
+        val base = stableEqPresetId(name)
+        var id = base
+        var suffix = 1
+        while (!used.add(id)) id = "$base-${suffix++}"
+        return id
     }
 
     fun encode(presets: List<EqCustomPreset>): String {

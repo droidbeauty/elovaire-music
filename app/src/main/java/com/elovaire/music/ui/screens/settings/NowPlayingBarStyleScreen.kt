@@ -268,12 +268,16 @@ private fun PreviewBar(
                         .background(textColor.copy(alpha = 0.38f)),
                 )
             }
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                if (rounded) PlaybackProgressRing(textColor) { 0.35f }
+            val control = if (rounded) dockFallbackContentColor(surface) else textColor
+            Box(
+                Modifier.size(44.dp).then(if (rounded) Modifier.background(control.copy(alpha = 0.08f), CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (rounded) PlaybackProgressRing(control) { 0.35f }
                 Icon(
                     painter = painterResource(id = R.drawable.ic_lucide_play),
                     contentDescription = null,
-                    tint = textColor,
+                    tint = control,
                     modifier = Modifier.size(18.dp),
                 )
             }

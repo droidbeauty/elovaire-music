@@ -155,7 +155,6 @@ internal data class LyricsCacheEntry(
 private const val MAX_LYRICS_CACHE_TTL_MS = 30L * 24L * 60L * 60L * 1_000L
 private const val MAX_NEGATIVE_LYRICS_CACHE_TTL_MS = 24L * 60L * 60L * 1_000L
 internal const val MAX_LYRICS_TIMING_OFFSET_MS = 24L * 60L * 60L * 1_000L
-private const val MAX_LYRIC_LINE_CHARACTERS = 16 * 1024
 
 internal data class LocalLyricsMatch(
     val payload: LyricsPayload,

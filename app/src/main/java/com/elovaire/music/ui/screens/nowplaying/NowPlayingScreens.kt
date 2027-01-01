@@ -45,6 +45,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
+import elovaire.music.droidbeauty.app.ui.screens.common.rememberControlledTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -434,11 +435,6 @@ internal fun NowPlayingScreen(
     val supportsArtworkBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // Older Android versions cannot blur a Compose layer. Use the sampled palette
     // there, and avoid a second artwork request on devices with RenderEffect.
-    val tintColor by animateColorAsState(
-        targetValue = if (supportsArtworkBlur) baseSurface else rememberArtworkGradient(liveCurrentSong?.artUri).value.first(),
-        animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.RefinedDecelerate),
-        label = "player_tint_color",
-    )
     val currentSong = liveCurrentSong
     val displaySong = liveDisplaySong
     val language = LocalAppLanguage.current
@@ -851,7 +847,12 @@ internal fun NowPlayingScreen(
                         }
                     }
                 } else {
-                    Box(Modifier.fillMaxSize().background(tintColor))
+                    val tintColor by animateColorAsState(
+                        targetValue = rememberArtworkGradient(liveCurrentSong?.artUri).value.first(),
+                        animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.RefinedDecelerate),
+                        label = "player_tint_color",
+                    )
+                    Box(Modifier.fillMaxSize().drawBehind { drawRect(tintColor) })
                 }
             }
         }
@@ -1129,7 +1130,12 @@ internal fun NowPlayingScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .then(if (activeTabletopHinge != null) Modifier.onGloballyPositioned { artworkTopInWindow = it.boundsInWindow().top } else Modifier)
-                                    .height(animatedArtworkWidth),
+                                    .layout { measurable, constraints ->
+                                        val height = animatedArtworkWidth.roundToPx()
+                                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                                        val child = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                                        layout(child.width, height) { child.place(0, 0) }
+                                    },
                             ) {
                                 AnimatedContent(
                                     targetState = currentSong.id,
@@ -1176,7 +1182,12 @@ internal fun NowPlayingScreen(
                                             R.drawable.ic_lucide_music
                                         },
                                         modifier = Modifier
-                                            .width(animatedArtworkWidth)
+                                            .layout { measurable, constraints ->
+                                                val width = animatedArtworkWidth.roundToPx()
+                                                    .coerceIn(constraints.minWidth, constraints.maxWidth)
+                                                val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                                                layout(width, child.height) { child.place(0, 0) }
+                                            }
                                             .aspectRatio(1f)
                                             .align(Alignment.Center)
                                             .graphicsLayer {
@@ -1645,14 +1656,14 @@ internal fun NowPlayingScreen(
                             iconResId = repeatModeIconRes(playerUiState.repeatMode),
                             contentDescription = repeatModeLabel(playerUiState.repeatMode, language),
                             tint = contentColor,
-                            showBackground = playerUiState.repeatMode != PlaybackRepeatMode.Off,
+                            selectedState = playerUiState.repeatMode != PlaybackRepeatMode.Off,
                             onClick = onCycleRepeatMode,
                         )
                         PlayerSecondaryActionButton(
                             iconResId = R.drawable.ic_lucide_plus,
                             contentDescription = uiPhrase(language, UiPhrase.AddToPlaylist),
                             tint = contentColor,
-                            showBackground = showAddToPlaylistDialog,
+                            selectedState = showAddToPlaylistDialog,
                             onClick = {
                                 showLyricsSheet = false
                                 showQueueSheet = false
@@ -1663,7 +1674,7 @@ internal fun NowPlayingScreen(
                             iconResId = R.drawable.ic_lucide_list_music,
                             contentDescription = queueTitle(language),
                             tint = contentColor,
-                            showBackground = showQueueSheet,
+                            selectedState = showQueueSheet,
                             onClick = {
                                 showLyricsSheet = false
                                 showAddToPlaylistDialog = false
@@ -2354,79 +2365,84 @@ private fun QueueSheetFooter(
     onToggleShuffle: () -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    Box(modifier, contentAlignment = Alignment.Center) {
-        androidx.compose.animation.AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(animationSpec = motionSpecs.fadeIn()),
-            exit = fadeOut(animationSpec = motionSpecs.fadeOut()),
+    val footerAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = if (visible) motionSpecs.fadeIn() else motionSpecs.fadeOut(),
+        label = "queue_footer_alpha",
+    )
+    Box(modifier.graphicsLayer { alpha = footerAlpha }, contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.widthIn(max = if (audiobookMode) 216.dp else 360.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.widthIn(max = if (audiobookMode) 216.dp else 360.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!audiobookMode) {
-                    PlayerSecondaryActionButton(
-                        iconResId = R.drawable.ic_lucide_send_to_back,
-                        contentDescription = crossfadeToggleAccessibilityLabel(crossfadeEnabled, language),
-                        tint = tint,
-                        showBackground = crossfadeEnabled,
-                        onClick = onToggleCrossfade,
-                    )
-                }
+            if (!audiobookMode) {
                 PlayerSecondaryActionButton(
-                    iconResId = R.drawable.ic_lucide_sliders_vertical,
-                    contentDescription = settingsCopy(language).equalizer,
+                    iconResId = R.drawable.ic_lucide_send_to_back,
+                    contentDescription = crossfadeToggleAccessibilityLabel(crossfadeEnabled, language),
                     tint = tint,
-                    onClick = {
-                        onDismiss()
-                        onOpenEqualizer()
-                    },
-                )
-                PlayerSecondaryActionButton(
-                    iconResId = R.drawable.ic_lucide_timer,
-                    contentDescription = sleepTimerCopy(language).title,
-                    tint = tint,
-                    showBackground = sleepTimerActive,
-                    onClick = onOpenSleepTimer,
-                )
-                if (!audiobookMode) {
-                    PlayerSecondaryActionButton(
-                        iconResId = R.drawable.ic_lucide_shuffle,
-                        contentDescription = randomOrderLabel(language),
-                        tint = tint,
-                        showBackground = shuffleEnabled,
-                        onClick = onToggleShuffle,
-                    )
-                }
-                PlayerSecondaryActionButton(
-                    iconResId = R.drawable.ic_lucide_x,
-                    contentDescription = closeQueueAccessibilityLabel(language),
-                    tint = tint,
-                    close = true,
-                    onClick = onDismiss,
+                    activeIndicator = crossfadeEnabled,
+                    onClick = onToggleCrossfade,
                 )
             }
+            PlayerSecondaryActionButton(
+                iconResId = R.drawable.ic_lucide_sliders_vertical,
+                contentDescription = settingsCopy(language).equalizer,
+                tint = tint,
+                onClick = {
+                    onDismiss()
+                    onOpenEqualizer()
+                },
+            )
+            PlayerSecondaryActionButton(
+                iconResId = R.drawable.ic_lucide_timer,
+                contentDescription = sleepTimerCopy(language).title,
+                tint = tint,
+                activeIndicator = sleepTimerActive,
+                onClick = onOpenSleepTimer,
+            )
+            if (!audiobookMode) {
+                PlayerSecondaryActionButton(
+                    iconResId = R.drawable.ic_lucide_shuffle,
+                    contentDescription = randomOrderLabel(language),
+                    tint = tint,
+                    activeIndicator = shuffleEnabled,
+                    onClick = onToggleShuffle,
+                )
+            }
+            PlayerSecondaryActionButton(
+                iconResId = R.drawable.ic_lucide_x,
+                contentDescription = closeQueueAccessibilityLabel(language),
+                tint = tint,
+                close = true,
+                onClick = onDismiss,
+            )
         }
     }
 }
 
-private fun Modifier.queueEdgeFade(fadeTop: Boolean, fadeBottom: Boolean): Modifier {
-    if (!fadeTop && !fadeBottom) return this
+private val QueueTopEdge = 20.dp
+private val QueueBottomEdge = 30.dp
+
+private fun Modifier.queueEdgeFade(listState: LazyListState): Modifier {
+    if (!listState.canScrollBackward && !listState.canScrollForward) return this
     return this
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithCache {
-            val top = if (fadeTop) (20.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
-            val bottom = if (fadeBottom) (30.dp.toPx() / size.height).coerceIn(0f, 0.5f) else 0f
-            val mask = Brush.verticalGradient(
-                0f to if (fadeTop) Color.Transparent else Color.Black,
-                top to Color.Black,
-                (1f - bottom) to Color.Black,
-                1f to if (fadeBottom) Color.Transparent else Color.Black,
-            )
+            val top = minOf(QueueTopEdge.toPx(), size.height / 2f)
+            val bottom = minOf(QueueBottomEdge.toPx(), size.height / 2f)
+            val topMask = softEdgeBlurMask(1f, 0f, endY = top)
+            val bottomMask = softEdgeBlurMask(0f, 1f, startY = size.height - bottom, endY = size.height)
             onDrawWithContent {
                 drawContent()
-                drawRect(mask, blendMode = BlendMode.DstIn)
+                if (listState.canScrollBackward && top > 0f) {
+                    drawRect(topMask, size = Size(size.width, top), alpha = listState.topEdgeFraction(top),
+                        blendMode = BlendMode.DstOut)
+                }
+                if (listState.canScrollForward && bottom > 0f) {
+                    drawRect(bottomMask, topLeft = Offset(0f, size.height - bottom),
+                        size = Size(size.width, bottom), blendMode = BlendMode.DstOut)
+                }
             }
         }
 }
@@ -2444,8 +2460,6 @@ private fun AudiobookChapterList(
     isPlaying: Boolean,
     onChapterSelected: (Long) -> Unit,
 ) {
-    val fadeTop = listState.canScrollBackward
-    val fadeBottom = listState.canScrollForward
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2456,7 +2470,7 @@ private fun AudiobookChapterList(
             overscrollEffect = null,
             modifier = Modifier
                 .fillMaxSize()
-                .queueEdgeFade(fadeTop, fadeBottom)
+                .queueEdgeFade(listState)
                 .hazeSource(queueEdgeHazeState, zIndex = 1f)
                 .hazeSource(backdropHazeState, zIndex = 1f)
                 .ensureSingleItemRubberBand(listState),
@@ -2525,21 +2539,7 @@ private fun AudiobookChapterList(
                 }
             }
         }
-        QueueEdgeHaze(
-            visible = listState.canScrollBackward,
-            alignment = Alignment.TopCenter,
-            hazeState = queueEdgeHazeState,
-            startIntensity = 1f,
-            endIntensity = 0f,
-        )
-        QueueEdgeHaze(
-            visible = listState.canScrollForward,
-            alignment = Alignment.BottomCenter,
-            hazeState = queueEdgeHazeState,
-            startIntensity = 0f,
-            endIntensity = 1f,
-            edgeHeight = 30.dp,
-        )
+        QueueEdges(listState, queueEdgeHazeState)
     }
 }
 
@@ -2559,8 +2559,6 @@ private fun QueueSongList(
     onAddToPlaylist: (Song) -> Unit,
 ) {
     val motionSpecs = rememberMotionSpecs()
-    val fadeTop = listState.canScrollBackward
-    val fadeBottom = listState.canScrollForward
     val queueKeys = remember(queue) {
         val occurrences = mutableMapOf<Long, Int>()
         queue.map { song ->
@@ -2580,7 +2578,7 @@ private fun QueueSongList(
             modifier = Modifier
                 .testTag("now_playing_queue_list")
                 .fillMaxSize()
-                .queueEdgeFade(fadeTop, fadeBottom)
+                .queueEdgeFade(listState)
                 .hazeSource(queueEdgeHazeState, zIndex = 1f)
                 .hazeSource(backdropHazeState, zIndex = 1f)
                 .ensureSingleItemRubberBand(listState),
@@ -2614,22 +2612,29 @@ private fun QueueSongList(
                 }
             }
         }
-        QueueEdgeHaze(
-            visible = listState.canScrollBackward,
-            alignment = Alignment.TopCenter,
-            hazeState = queueEdgeHazeState,
-            startIntensity = 1f,
-            endIntensity = 0f,
-        )
-        QueueEdgeHaze(
-            visible = listState.canScrollForward,
-            alignment = Alignment.BottomCenter,
-            hazeState = queueEdgeHazeState,
-            startIntensity = 0f,
-            endIntensity = 1f,
-            edgeHeight = 30.dp,
-        )
+        QueueEdges(listState, queueEdgeHazeState)
     }
+}
+
+@Composable
+private fun BoxScope.QueueEdges(listState: LazyListState, hazeState: HazeState) {
+    QueueEdgeHaze(
+        visible = listState.canScrollBackward,
+        alignment = Alignment.TopCenter,
+        hazeState = hazeState,
+        startIntensity = 1f,
+        endIntensity = 0f,
+        edgeHeight = QueueTopEdge,
+        modifier = Modifier.graphicsLayer { alpha = listState.topEdgeFraction(QueueTopEdge.toPx()) },
+    )
+    QueueEdgeHaze(
+        visible = listState.canScrollForward,
+        alignment = Alignment.BottomCenter,
+        hazeState = hazeState,
+        startIntensity = 0f,
+        endIntensity = 1f,
+        edgeHeight = QueueBottomEdge,
+    )
 }
 
 @Composable
@@ -2640,9 +2645,10 @@ internal fun BoxScope.QueueEdgeHaze(
     hazeState: HazeState,
     startIntensity: Float,
     endIntensity: Float,
-    edgeHeight: Dp = 20.dp,
+    modifier: Modifier = Modifier,
+    edgeHeight: Dp = QueueTopEdge,
 ) {
-    if (!visible) return
+    if (!visible || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val edgeMask = remember(startIntensity, endIntensity) {
         val stops = 17
         Brush.verticalGradient(colorStops = Array(stops) { index ->
@@ -2654,32 +2660,28 @@ internal fun BoxScope.QueueEdgeHaze(
         })
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .align(alignment)
             .fillMaxWidth()
             .height(edgeHeight)
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .hazeBlur(
                 input = HazeInput.Sources(hazeState),
                 style = HazeBlurStyle {
-                    blurRadius(34.dp)
+                    // Fade the blur itself to avoid stretching text across these short edges.
+                    blurRadius(10.dp)
+                    mask(edgeMask)
                     noiseFactor(0f)
                 },
                 performanceMode = HazePerformanceMode.Quality,
-            )
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = edgeMask,
-                    blendMode = BlendMode.DstIn,
-                )
-            },
+            ),
     )
 }
 
 private fun softEdgeBlurMask(
     startIntensity: Float,
     endIntensity: Float,
+    startY: Float = 0f,
+    endY: Float = Float.POSITIVE_INFINITY,
 ): Brush {
     fun smoothStep(fraction: Float): Float = fraction * fraction * (3f - 2f * fraction)
     fun intensityAt(fraction: Float): Float =
@@ -2688,6 +2690,8 @@ private fun softEdgeBlurMask(
 
     val stopCount = 17
     return Brush.verticalGradient(
+        startY = startY,
+        endY = endY,
         colorStops = Array(stopCount) { index ->
             val fraction = index / (stopCount - 1).toFloat()
             fraction to Color.Black.copy(alpha = intensityAt(fraction))
@@ -4066,7 +4070,7 @@ private fun BoxScope.LyricsHeaderBackdrop(
             hazeState, surface, top = true,
             modifier = Modifier.drawWithContent {
                 val depth = edgeHeight.toPx()
-                val bottom = size.height - depth * (1f - listState.lyricsEdgeFraction(depth))
+                val bottom = size.height - depth * (1f - listState.topEdgeFraction(depth))
                 clipRect(bottom = bottom) { this@drawWithContent.drawContent() }
             },
         )
@@ -4809,6 +4813,8 @@ internal fun LyricsControlButton(
         DynamicBackdropSurface(
             modifier = Modifier.fillMaxSize(),
             shape = shape,
+            flatOverlay = lyricsHazeState == null,
+            overlayAlpha = if (lyricsHazeState == null) 0f else FrostOpacity,
             hazeState = lyricsHazeState,
         ) {
             Surface(
@@ -4892,11 +4898,9 @@ internal fun PlaybackProgressRing(contentColor: Color, progress: () -> Float) {
             val inset = strokeWidth / 2f + 2.2f
             val origin = Offset(inset, inset)
             val arcSize = Size(size.width - 2f * inset, size.height - 2f * inset)
-            val track = contentColor.copy(alpha = 0.18f)
             onDrawBehind {
                 val fraction = progress().coerceIn(0f, 1f)
-                drawArc(track, -90f, 360f, false, origin, arcSize, style = stroke)
-                drawArc(contentColor, -90f, 360f * fraction, false, origin, arcSize, style = stroke)
+                if (fraction > 0f) drawArc(contentColor, -90f, 360f * fraction, false, origin, arcSize, style = stroke)
             }
         },
     )
@@ -4957,8 +4961,7 @@ private fun LyricsTextEditor(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            state = rememberControlledTextField(value, onValueChange),
             textStyle = MaterialTheme.typography.titleMedium.copy(
                 color = contentColor,
                 fontWeight = FontWeight.Medium,
@@ -4984,7 +4987,7 @@ private fun LyricsTextEditor(
     }
 }
 
-private fun LazyListState.lyricsEdgeFraction(depth: Float): Float =
+private fun LazyListState.topEdgeFraction(depth: Float): Float =
     if (firstVisibleItemIndex > 0) 1f else (firstVisibleItemScrollOffset / depth).coerceIn(0f, 1f)
 
 private enum class LyricsFollowAction { None, Jump, Animate }
@@ -5066,7 +5069,7 @@ private fun LyricsReadyContent(
                 )
                 onDrawWithContent {
                     drawContent()
-                    val fade = listState.lyricsEdgeFraction(topSoftEdgeHeight.toPx())
+                    val fade = listState.topEdgeFraction(topSoftEdgeHeight.toPx())
                     if (fade > 0f) drawRect(brush = topMask, alpha = fade, blendMode = BlendMode.DstOut)
                     drawRect(
                         brush = bottomMask,
@@ -5184,7 +5187,8 @@ private fun PlayerSecondaryActionButton(
     iconResId: Int,
     contentDescription: String,
     tint: Color,
-    showBackground: Boolean? = null,
+    activeIndicator: Boolean? = null,
+    selectedState: Boolean? = activeIndicator,
     close: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -5192,14 +5196,13 @@ private fun PlayerSecondaryActionButton(
     val interaction = rememberElovaireInteractionSource()
     val motion = rememberMotionSpecs()
     val highlight = animateFloatAsState(
-        targetValue = if (showBackground == true) 1f else 0f,
+        targetValue = if (activeIndicator == true) 1f else 0f,
         animationSpec = motion.tween(MotionDuration.Component, easing = MotionEasing.RefinedDecelerate),
         label = "player_action_highlight",
     )
     Box(
         modifier = Modifier.size(48.dp)
-            .elovairePressScale(interactionSource = interaction, label = "player_action_press",
-                animationSpec = motion.pressDown())
+            .elovairePillActionMotion(interactionSource = interaction, label = "player_action_press")
             .drawBehind {
                 val buttonCenter = Offset(center.x, center.y - iconLift.toPx())
                 val radius = 18.dp.toPx()
@@ -5210,10 +5213,10 @@ private fun PlayerSecondaryActionButton(
                 )
                 if (highlight.value > 0f) {
                     val dotRadius = 1.5.dp.toPx() * highlight.value
-                    drawCircle(tint, dotRadius, Offset(center.x, buttonCenter.y + radius + 8.dp.toPx() + dotRadius))
+                    drawCircle(tint.copy(alpha = 1f), dotRadius, Offset(center.x, buttonCenter.y + radius + 8.dp.toPx() + dotRadius))
                 }
             }
-            .semantics { if (showBackground != null) selected = showBackground }
+            .semantics { if (selectedState != null) selected = selectedState }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

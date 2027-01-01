@@ -9,6 +9,20 @@ import org.junit.Test
 
 class NetworkPathPolicyTest {
     @Test
+    fun validationKeepsLiteralNamesAndRejectsTraversalBeforeCollapsingSlashes() {
+        for (path in listOf("", "/", "//", "//.hidden//.../track+1", "/a/b/", "a///b", "a/.x/y..")) {
+            val expected = path.split('/').filter(String::isNotEmpty).joinToString("/")
+            assertEquals(expected, NetworkPathPolicy.validateRelativePath(path))
+            assertEquals(expected, NetworkPathPolicy.decodeUriPath(path))
+        }
+        for (path in listOf(".", "..", "//../", "a//./b", "a/..", "a\\b", "a\u0000b", "%2e%2e/x", "a%5Cb", "a%2fb")) {
+            assertNull(NetworkPathPolicy.decodeUriPath(path))
+        }
+        assertEquals("a+b c", NetworkPathPolicy.decodeUriPath("/a+b%20c"))
+        assertEquals("B/.hidden", NetworkPathPolicy.normalizeRelativePath("A\\a/../../../../B//.hidden/"))
+    }
+
+    @Test
     fun normalizationAndEncodingPreservePathBoundaries() {
         assertEquals("Artist/.hidden/a..b.flac", NetworkPathPolicy.normalizeRelativePath("/Artist//.hidden/./a..b.flac/"))
         assertEquals("Music/B", NetworkPathPolicy.normalizeRelativePath("Music\\A/../B"))

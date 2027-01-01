@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -22,7 +22,7 @@ internal fun interface ArtistImageClient {
 }
 
 internal class YouTubeMusicArtistImageClient(
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val transport: BoundedHttpTransport = BoundedHttpTransport(
         connectTimeoutMs = 6_000,
         readTimeoutMs = 8_000,
@@ -204,7 +204,7 @@ internal class YouTubeMusicArtistImageClient(
             var bestSize = -1L
             for (index in 0 until thumbnails.length()) {
                 val thumbnail = thumbnails.optJSONObject(index) ?: continue
-                val url = thumbnail.optString("url").takeIf(String::isNotBlank) ?: continue
+                val url = thumbnail.opt("url") as? String ?: continue
                 val width = thumbnail.optLong("width", 0L).coerceAtLeast(0L)
                 val height = thumbnail.optLong("height", 0L).coerceAtLeast(0L)
                 val size = if (height > 0L && width > Long.MAX_VALUE / height) {
@@ -212,7 +212,7 @@ internal class YouTubeMusicArtistImageClient(
                 } else {
                     width * height
                 }
-                if (size > bestSize) {
+                if (size > bestSize && isSecureArtistImageUri(url.toUri())) {
                     bestSize = size
                     bestUrl = url
                 }
@@ -222,12 +222,12 @@ internal class YouTubeMusicArtistImageClient(
 
         fun textOf(node: JSONObject?): String {
             if (node == null) return ""
-            val simpleText = node.optString("simpleText").takeIf(String::isNotBlank)
+            val simpleText = (node.opt("simpleText") as? String)?.takeIf(String::isNotBlank)
             if (simpleText != null) return simpleText
             val runs = node.optJSONArray("runs") ?: return ""
             return buildString {
                 for (index in 0 until runs.length()) {
-                    append(runs.optJSONObject(index)?.optString("text").orEmpty())
+                    (runs.optJSONObject(index)?.opt("text") as? String)?.let { append(it) }
                 }
             }
         }

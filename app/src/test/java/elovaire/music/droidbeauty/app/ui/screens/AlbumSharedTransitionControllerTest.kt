@@ -1,25 +1,16 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class AlbumSharedTransitionControllerTest {
     @Test
-    fun selection_replacesOnlyThePreviousSource() {
-        val controller = AlbumSharedTransitionController()
-
-        controller.select(albumId = 7L, sourceToken = 11L)
-        assertEquals(
-            AlbumSharedTransitionSelection(albumId = 7L, sourceToken = 11L),
-            controller.selection,
-        )
-
-        controller.select(albumId = 7L, sourceToken = 12L)
-        assertEquals(
-            AlbumSharedTransitionSelection(albumId = 7L, sourceToken = 12L),
-            controller.selection,
-        )
+    fun artworkIdentitySurvivesMissingOrClippedTileBounds() {
+        assertEquals(ExpandOrigin(artworkToken = 7L), null.toExpandOrigin(0f, 0f, 7L))
+        val bounds = Rect(-100f, 40f, 0f, 60f)
+        assertEquals(ExpandOrigin(0.1f, 0.5f, 8L), bounds.toExpandOrigin(100f, 100f, 8L))
     }
 
     @Test

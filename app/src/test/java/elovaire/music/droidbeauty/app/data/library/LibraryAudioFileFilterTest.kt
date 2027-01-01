@@ -11,6 +11,18 @@ import org.junit.Test
 
 class LibraryAudioFileFilterTest {
     @Test
+    fun explicitRelativeRootWinsButTraversalAndDisguisedVoiceFilesStayExcluded() {
+        val filter = LibraryAudioFileFilter(setOf("Music"), setOf("/root/Music"),
+            explicitCustomRelativeRoots = setOf("Music/Podcasts"))
+        val podcast = candidate("/root/Music/Podcasts/part.mp3", "Music/Podcasts/")
+        assertTrue(filter.evaluate(podcast) is AudioFileFilterDecision.Include)
+        for (row in listOf(candidate(null, "Music/../Other"), candidate("/root/Music/../Other/file.mp3"),
+            candidate(null, detectedFormat = detected(AudioContainerFormat.Amr, "mp3", "audio/amr", "audio/amr")))) {
+            assertTrue(filter.evaluate(row) is AudioFileFilterDecision.Exclude)
+        }
+    }
+
+    @Test
     fun recordingExclusionsKeepWordBoundariesAndApplyToBothFields() {
         val filter = LibraryAudioFileFilter(setOf("Music"), emptySet())
         val row = candidate(absolutePath = null)

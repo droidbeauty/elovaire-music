@@ -52,7 +52,7 @@ internal object LibrarySongDuplicateResolver {
         preferredKeys: Set<String> = emptySet(),
     ): Boolean {
         val stable = MediaIdentityResolver.stableKey(song, source)
-        val path = normalizedRealPath(song.libraryPath)?.let { "path:$it" }
+        val path = realPath(song)?.let { "path:$it" }
         val uri = song.uri.canonicalOpaqueIdentity().takeIf(String::isNotBlank)?.let { "uri:$it" }
         if (stable in this || path in this || uri in this) return false
 
@@ -63,15 +63,21 @@ internal object LibrarySongDuplicateResolver {
         return stable !in preferredKeys && path !in preferredKeys && uri !in preferredKeys
     }
 
+    fun realPath(song: Song): String? =
+        if (song.libraryPath == null || !song.uri.isLocalLocator()) null else normalizedRealPath(song.libraryPath)
+
     internal fun normalizedRealPath(path: String?): String? {
+        if (path == null) return null
+        if (path.startsWith('/') && path.last() != '/' && !path.last().isWhitespace() && '\\' !in path) return path
         val value = path
-            ?.trim()
-            ?.replace('\\', '/')
+            .trim()
+            .replace('\\', '/')
+            .takeUnless { "://" in it }
             ?.trimEnd('/')
             ?.takeIf { it.isNotBlank() }
             ?: return null
         if (value.startsWith("saf/", ignoreCase = true) ||
-            value.startsWith("content://", ignoreCase = true)
+            value.startsWith("network/", ignoreCase = true)
         ) {
             return null
         }

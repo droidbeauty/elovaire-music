@@ -14,6 +14,21 @@ class SearchBoundaryInstrumentedTest {
     )
 
     @Test
+    fun unicodeBoundariesAndLiteralTitleWordsSurviveIndexing() {
+        val longQuery = "🎸".repeat(MAX_SEARCH_QUERY_CODE_POINTS)
+        assertEquals(longQuery, limitSearchQueryInput(longQuery + "a".repeat(8192)))
+        assertEquals("कु", normalizeSearchQueryText("कु"))
+        assertEquals("rock roll live", normalizeSearchQueryText("Rock—Roll\u00a0Live"))
+        val song = track.copy(title = "Clean Slate", artist = "Studio", albumArtist = "---")
+        assertEquals(listOf(song), searchSongsForPicker(listOf(song), "clean slate"))
+        val entry = artistSearchHistoryEntry(song)
+        assertEquals("Studio", entry.title)
+        assertEquals(listOf(entry), sanitizeSearchHistory(listOf(entry), buildSearchIndex(listOf(song), emptyList())))
+        val band = track.copy(artist = "🎸uitar Night")
+        assertEquals(listOf(band), searchSongsForPicker(listOf(band), "🎸n"))
+    }
+
+    @Test
     fun metadataKeywordsCannotCollapseUnrelatedArtistHistoryOrEraseATitle() {
         val songs = listOf(track, track.copy(id = 2L, artist = "Bandit", title = "Explicit"))
         val index = buildSearchIndex(songs, emptyList())

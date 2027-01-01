@@ -7,6 +7,24 @@ import kotlin.random.Random
 
 class AudioContainerSignatureDetectorTest {
     @Test
+    fun looksPastTagsWithinTheProbeOnly() {
+        val tag = byteArrayOf(73, 68, 51, 4, 0, 0, 0, 0, 0, 1, 0)
+        val aac = byteArrayOf(-1, -15, 80, -128, 1, 0, -4)
+        assertSignature(AudioContainerSignature.AacAdts, tag + aac)
+        assertSignature(AudioContainerSignature.Flac, tag + tag + flacStreamInfoHeader())
+        assertEquals(AudioContainerSignature.Mp3, AudioContainerSignatureDetector.detect(tag + aac, tag.size))
+    }
+
+    @Test
+    fun respectsFileTypeBoxSizeAndBrandOffset() {
+        val extended = byteArrayOf(0, 0, 0, 1) + "ftyp".toByteArray() + ByteArray(7) + byteArrayOf(24)
+        assertSignature(AudioContainerSignature.ThreeGp, extended + "3gp6".toByteArray())
+        assertNull(AudioContainerSignatureDetector.detect(extended))
+        assertNull(AudioContainerSignatureDetector.detect(byteArrayOf(0, 0, 0, 8) + "ftypM4A ".toByteArray()))
+        assertNull(AudioContainerSignatureDetector.detect(oggPage("OpusHead".toByteArray()).apply { this[5] = 8 }))
+    }
+
+    @Test
     fun detectsSupportedContainerSignatures() {
         assertSignature(AudioContainerSignature.Flac, flacStreamInfoHeader())
         assertSignature(AudioContainerSignature.Wav, "RIFF\u0000\u0000\u0000\u0000WAVE")

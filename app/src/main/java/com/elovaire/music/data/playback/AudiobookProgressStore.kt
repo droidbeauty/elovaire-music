@@ -148,13 +148,12 @@ internal class AudiobookProgressStore(
     private fun decodeProgress(raw: String, nowMs: Long): AudiobookProgress? {
         return JSONObject(raw).let { json ->
             val bookDurationMs = json.optLong("bookDurationMs").takeIf { it > 0L }
-            val positionMs = json.optLong("positionMs").coerceAtLeast(0L)
-                .let { position -> bookDurationMs?.let(position::coerceAtMost) ?: position }
-            val updatedAtMs = json.optLong("updatedAtMs").takeIf { it > 0L } ?: return@let null
-            if (updatedAtMs > nowMs + FUTURE_TIMESTAMP_SKEW_MS) return@let null
+            val positionMs = json.exactLong("positionMs")?.takeIf { it >= 0L } ?: return@let null
+            val updatedAtMs = json.exactLong("updatedAtMs")?.takeIf { it > 0L } ?: return@let null
+            if (updatedAtMs - FUTURE_TIMESTAMP_SKEW_MS > nowMs) return@let null
             AudiobookProgress(
-                songId = json.optLong("songId").takeIf(::isValidMediaId) ?: return@let null,
-                positionMs = positionMs,
+                songId = json.exactLong("songId")?.takeIf(::isValidMediaId) ?: return@let null,
+                positionMs = bookDurationMs?.let(positionMs::coerceAtMost) ?: positionMs,
                 completed = json.optBoolean("completed"),
                 updatedAtMs = updatedAtMs,
                 bookElapsedMs = json.optLong("bookElapsedMs", -1L).takeIf { it >= 0L }
@@ -162,6 +161,13 @@ internal class AudiobookProgressStore(
                 bookDurationMs = bookDurationMs,
             )
         }
+    }
+
+    private fun JSONObject.exactLong(key: String): Long? = when (val value = opt(key)) {
+        is Long -> value
+        is Int -> value.toLong()
+        is String -> value.toLongOrNull()
+        else -> null
     }
 
     companion object {
@@ -172,6 +178,7 @@ internal class AudiobookProgressStore(
             nowMs: Long,
             bookElapsedMs: Long? = null,
             bookDurationMs: Long? = null,
+            isFinalSong: Boolean = true,
         ): AudiobookProgress {
             val position = positionMs.coerceAtLeast(0L)
             val normalizedBookDuration = bookDurationMs?.takeIf { it > 0L }
@@ -180,7 +187,7 @@ internal class AudiobookProgressStore(
                 ?.let { elapsed -> normalizedBookDuration?.let(elapsed::coerceAtMost) ?: elapsed }
             val completionDuration = normalizedBookDuration ?: durationMs
             val completionPosition = normalizedBookElapsed ?: position.coerceAtMost(durationMs.coerceAtLeast(0L))
-            val completed = isAudiobookComplete(completionDuration, completionPosition)
+            val completed = isFinalSong && isAudiobookComplete(completionDuration, completionPosition)
             return AudiobookProgress(
                 songId = songId,
                 positionMs = position,

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.app.Application
 import android.util.Log
 import android.os.Looper
@@ -149,7 +150,7 @@ class ElovaireApp : Application(), Configuration.Provider {
     override fun onTerminate() {
         integrityRuntimeScope.close()
         discardPendingPlaybackSession()
-        existingContainer()?.let { runCatching { it.release() } }
+        existingContainer()?.let { runBestEffort { it.release() } }
         super.onTerminate()
     }
 

@@ -16,6 +16,72 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ArtistInformationInstrumentedTest {
+    private fun fixture(body: (java.net.URL) -> String) = BoundedHttpTransport(openConnection = { url ->
+        object : HttpURLConnection(url) {
+            override fun connect() = Unit
+            override fun usingProxy() = false
+            override fun disconnect() = Unit
+            override fun getResponseCode() = 200
+            override fun getInputStream() = ByteArrayInputStream(body(url).toByteArray())
+            override fun getOutputStream() = java.io.ByteArrayOutputStream()
+            override fun getHeaderField(name: String?): String? = null
+        }
+    })
+
+    @Test
+    fun artistImagesSkipBrokenLargerCandidates() = runBlocking {
+        val client = YouTubeMusicArtistImageClient(transport = fixture {
+            """{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{
+              "sectionListRenderer":{"contents":[{"musicCardShelfRenderer":{
+              "title":{"simpleText":"Artist"},"subtitle":{"simpleText":null,"runs":[{"text":"Artist"}]},
+              "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[
+              {"width":800,"height":800,"url":null},
+              {"width":700,"height":700,"url":"https://example.org/other"},
+              {"width":200,"height":200,"url":"https://lh3.googleusercontent.com/cover"}]}}}
+            }}]}}}}]}}}"""
+        })
+        val result = client.findArtistImage("Artist") as ArtistImageLookup.Found
+        assertEquals("https://lh3.googleusercontent.com/cover", result.uri.toString())
+    }
+
+    @Test
+    fun malformedReleaseIdsAndCountsNeverProduceDetailsForAnotherAlbum() = runBlocking {
+        var requests = 0
+        val id = "12345678-1234-1234-1234-123456789abc"
+        for (tracks in listOf("4294967297", "2147483647", "1.5")) {
+            val client = MusicBrainzArtistDiscographyClient(fixture {
+                requests++
+                """{"first-release-date":"2002","releases":[{"date":"2002",
+                    "media":[{"track-count":$tracks},{"track-count":2}]}]}"""
+            }) {}
+            assertEquals(null, client.albumDetails("-".repeat(36)))
+            assertEquals(null, client.albumDetails(id)?.songCount)
+        }
+        assertEquals(3, requests)
+    }
+
+    @Test
+    fun nullFieldsAndLiteralPlusInArticlePathsAreHandled() = runBlocking {
+        val client = MusicBrainzArtistDiscographyClient(fixture { url ->
+            when {
+                url.host == "en.wikipedia.org" -> {
+                    assertTrue(url.path.endsWith("/A+B"))
+                    """{"extract":"Biography"}"""
+                }
+                url.path.contains("release-group") -> """{"release-groups":[
+                    {"title":null,"primary-type":"Album","artist-credit":[{"name":"Example"}]}]}"""
+                url.path.endsWith("/artist/") -> """{"artists":[{"name":"Example","id":null},
+                    {"name":"Example","id":"12345678-1234-1234-1234-123456789abc"}]}"""
+                else -> """{"genres":[{"name":null},{"name":"Pop"}],
+                    "relations":[{"type":"wikipedia","url":{"resource":"https://en.wikipedia.org/wiki/A+B"}}]}"""
+            }
+        }) {}
+        val artist = client.lookup("Example") as ArtistDiscographyResult.Found
+        assertTrue(artist.albums.isEmpty())
+        assertEquals(listOf("Pop"), artist.genres)
+        assertEquals("Biography", artist.description)
+    }
+
     @Test
     fun releaseDetailsRespectConsentAndCountOnlyFirstEditionDiscs() = runBlocking {
         var enabled = false

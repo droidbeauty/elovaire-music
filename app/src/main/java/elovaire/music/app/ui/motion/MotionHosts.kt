@@ -10,15 +10,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -40,17 +37,23 @@ fun MotionVisibilityHost(
 ) {
     val state = remember { MutableTransitionState(initialVisible) }
     val exitCallbackGate = remember { MotionExitCallbackGate() }
-    // A never-opened surface has no enter, exit or callback to drive yet.
-    // Once targeted, keep the same transition alive through reversals and disposal.
+    // Keep an interrupted exit alive until it settles or the surface reopens.
     if (!visible && !state.currentState && !state.targetState && !exitCallbackGate.hasEntered) return
     val motionObservation = remember(surfaceId) {
         if (BuildConfig.DEBUG) MotionVisibilityObservation(surfaceId) else null
     }
-    val currentOnExitFinished by rememberUpdatedState(onExitFinished)
+    val current = state.currentState
+    val target = state.targetState
+    val idle = state.isIdle
     SideEffect {
+        exitCallbackGate.onCurrentStateChanged(current)
         exitCallbackGate.onVisibilityTargetChanged(visible)
         motionObservation?.onTargetChanged(visible)
         state.targetState = visible
+        if (idle && target == visible && current == visible) {
+            motionObservation?.onSettled(current)
+            if (!visible && exitCallbackGate.consumeFinishedExit()) onExitFinished?.invoke()
+        }
     }
     AnimatedVisibility(
         visibleState = state,
@@ -60,18 +63,6 @@ fun MotionVisibilityHost(
         label = label,
         content = content,
     )
-    LaunchedEffect(visible, state.currentState, state.targetState, state.isIdle) {
-        exitCallbackGate.onCurrentStateChanged(state.currentState)
-        motionObservation?.onSettled(state.currentState, state.targetState, state.isIdle)
-        if (
-            state.isIdle &&
-            !state.currentState &&
-            !state.targetState &&
-            exitCallbackGate.consumeFinishedExit()
-        ) {
-            currentOnExitFinished?.invoke()
-        }
-    }
 }
 
 /**
@@ -100,18 +91,18 @@ fun PopupCardMotionHost(
     )
 }
 
-private fun Modifier.suppressExitInput(visible: Boolean): Modifier =
-    then(if (visible) Modifier else Modifier.focusProperties { canFocus = false }).semantics {
-        if (!visible) hideFromAccessibility()
-    }.pointerInput(visible) {
-        if (!visible) {
+private fun Modifier.suppressExitInput(visible: Boolean): Modifier {
+    if (visible) return this
+    return focusProperties { canFocus = false }
+        .semantics { hideFromAccessibility() }
+        .pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                 }
             }
         }
-    }
+}
 
 internal class MotionExitCallbackGate {
     var hasEntered = false
@@ -141,6 +132,7 @@ internal class MotionExitCallbackGate {
     fun consumeFinishedExit(): Boolean {
         if (pendingExitGeneration != visibilityGeneration) return false
         pendingExitGeneration = null
+        hasEntered = false
         return true
     }
 }
@@ -231,8 +223,8 @@ internal class MotionVisibilityObservation(private val surfaceId: String) {
         motionPending = true
     }
 
-    fun onSettled(currentState: Boolean, targetState: Boolean, isIdle: Boolean) {
-        if (!isIdle || currentState != targetState || !motionPending) return
+    fun onSettled(currentState: Boolean) {
+        if (!motionPending) return
         motionPending = false
         settledTarget = currentState
         MotionDiagnosticRecorder.recordMotion(surfaceId, "motion_settled", currentState)

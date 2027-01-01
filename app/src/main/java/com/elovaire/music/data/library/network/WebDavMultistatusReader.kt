@@ -16,6 +16,7 @@ internal class WebDavMultistatusReader(
     private val requestedPath: String,
     private val resolvePath: (String) -> String?,
 ) : DefaultHandler2() {
+    private val statusLine = STATUS.toPattern().matcher("")
     private val stack = ArrayList<String>()
     private val text = StringBuilder()
     private val entries = LinkedHashMap<String, NetworkFileEntry>()
@@ -54,8 +55,17 @@ internal class WebDavMultistatusReader(
         throw SAXException("External entities are not allowed")
     }
 
+    // Nested XML must not replace the text of an identity or status with its suffix.
+    private fun insideScalar(): Boolean = when (stack.size) {
+        3 -> response != null && (stack.last() == "href" || stack.last() == "status")
+        4 -> propstat != null && stack.last() == "status"
+        5 -> propstat != null && stack[3] == "prop" && (stack.last() == "getetag" || stack.last() == "getcontentlength")
+        else -> false
+    }
+
     override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes?) {
         val name = (localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty().substringAfterLast(':')).lowercase(Locale.ROOT)
+        if (insideScalar()) throw SAXException("Nested WebDAV response field")
         stack.add(name)
         if (stack.size > MAX_DEPTH) throw SAXException("WebDAV XML nesting is too deep")
         if (stack.size == 1) {
@@ -69,7 +79,10 @@ internal class WebDavMultistatusReader(
                 response = Response()
             }
             3 -> if (response != null && name == "propstat") propstat = Propstat()
-            5 -> if (stack[3] == "prop" && name == "resourcetype") propstat?.hasType = true
+            5 -> if (stack[3] == "prop" && name == "resourcetype") propstat?.let {
+                if (it.hasType) throw SAXException("Duplicate WebDAV resource type")
+                it.hasType = true
+            }
             6 -> if (stack[3] == "prop" && stack[4] == "resourcetype" && name == "collection") {
                 propstat?.directory = true
             }
@@ -86,76 +99,106 @@ internal class WebDavMultistatusReader(
         val name = stack.last()
         when (stack.size) {
             2 -> if (name == "response") finishResponse()
-            3 -> response?.let { item ->
-                when (name) {
-                    "href" -> if (item.href != null) item.invalid = true else item.href = text.toString().trim()
-                    "status" -> {
-                        val parsed = status(text.toString().trim())
-                        if (item.hasStatus || parsed == null) item.invalid = true
-                        item.hasStatus = true
-                        item.status = parsed
-                    }
-                    "propstat" -> {
-                        propstat?.let(item.properties::add)
-                        propstat = null
-                    }
-                    else -> Unit
-                }
-            }
+            3 -> response?.let { finishResponseField(name, it) }
             4 -> if (name == "status") propstat?.let {
                 val parsed = status(text.toString().trim())
                 if (it.hasStatus || parsed == null) response?.invalid = true
                 it.hasStatus = true
                 it.status = parsed
             }
-            5 -> if (stack[3] == "prop") propstat?.let { property ->
-                val value = text.toString().trim()
-                when (name) {
-                    "getcontentlength" -> property.size = value.toLongOrNull()?.takeIf { it >= 0 }
-                    "getlastmodified" -> property.modified = runCatching {
-                        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
-                    }.getOrNull()
-                    "getcontenttype" -> property.contentType = value.takeIf(String::isNotBlank)
-                    "getetag" -> property.etag = value.takeIf(String::isNotBlank)
-                    else -> Unit
-                }
-            }
+            5 -> if (stack[3] == "prop") propstat?.let { finishProperty(name, it) }
         }
         stack.removeAt(stack.lastIndex)
         text.setLength(0)
     }
 
+    private fun finishResponseField(name: String, item: Response) {
+        when (name) {
+            "href" -> if (item.href != null || text.isBlank()) item.invalid = true else item.href = text.toString().trim()
+            "status" -> {
+                val parsed = status(text.toString().trim())
+                if (item.hasStatus || parsed == null) item.invalid = true
+                item.hasStatus = true
+                item.status = parsed
+            }
+            "propstat" -> {
+                propstat?.let { fields ->
+                    if (fields.status in 200..299) item.accept(fields)
+                }
+                propstat = null
+            }
+            else -> Unit
+        }
+    }
+
+    private fun finishProperty(name: String, property: Propstat) {
+        val value = text.toString().trim()
+        when (name) {
+            "getcontentlength" -> {
+                if (property.size != null) throw SAXException("Duplicate WebDAV content length")
+                property.size = value.toLongOrNull()?.takeIf { it >= 0 }
+            }
+            "getlastmodified" -> property.modified = runCatching {
+                ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+            }.getOrNull()
+            "getcontenttype" -> property.contentType = value.takeIf(String::isNotBlank)
+            "getetag" -> {
+                if (property.etag != null) throw SAXException("Duplicate WebDAV entity tag")
+                property.etag = value.takeIf(String::isNotBlank)
+            }
+            else -> Unit
+        }
+    }
+
     private fun finishResponse() {
         val item = response ?: throw SAXException("Missing WebDAV response")
         response = null
-        val successful = item.properties.filter { it.status in 200..299 }
+        val fields = item.fields ?: throw SAXException("Missing successful WebDAV properties")
         val path = item.href?.let(resolvePath)
-        val valid = !item.invalid && path != null && (item.status == null || item.status in 200..299) &&
-            (item.status != null || successful.isNotEmpty())
-        if (!valid || successful.none { it.hasType } ||
-                !isWebDavDirectChildOrSelf(requestedPath, path) || entries.containsKey(path)) {
-            throw SAXException("Incomplete or ambiguous WebDAV response")
-        }
-        val entry = NetworkFileEntry(
-            path = path,
-            isDirectory = successful.any { it.directory },
-            sizeBytes = successful.asReversed().firstNotNullOfOrNull { it.size },
-            modifiedAtMs = successful.asReversed().firstNotNullOfOrNull { it.modified },
-            contentType = successful.asReversed().firstNotNullOfOrNull { it.contentType },
-            etag = successful.asReversed().firstNotNullOfOrNull { it.etag },
-        )
-        entries.putIfAbsent(path, entry)
+        val failed = item.invalid || item.status != null && item.status !in 200..299
+        if (failed || path == null || !fields.hasType ||
+            !isWebDavDirectChildOrSelf(requestedPath, path) || entries.containsKey(path)
+        ) throw SAXException("Incomplete or ambiguous WebDAV response")
+        entries[path] = NetworkFileEntry(path, fields.directory, fields.size, fields.modified, fields.contentType, fields.etag)
     }
 
-    private fun status(value: String): Int? = STATUS.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    private class Response(var href: String? = null, var status: Int? = null, var hasStatus: Boolean = false,
-        var invalid: Boolean = false, val properties: MutableList<Propstat> = mutableListOf())
+    private fun status(value: String): Int? =
+        if (statusLine.reset(value).matches()) statusLine.group(1)?.toIntOrNull() else null
+
+    private class Response {
+        var href: String? = null
+        var status: Int? = null
+        var hasStatus = false
+        var invalid = false
+        var fields: Propstat? = null
+            private set
+
+        fun accept(part: Propstat) {
+            val fields = this.fields
+            if (fields == null) {
+                this.fields = part
+                return
+            }
+            if (part.hasType) {
+                if (fields.hasType && fields.directory != part.directory) invalid = true
+                fields.hasType = true
+                fields.directory = part.directory
+            }
+            if (part.size != null && fields.size != null && fields.size != part.size) invalid = true
+            if (part.etag != null && fields.etag != null && fields.etag != part.etag) invalid = true
+            fields.size = part.size ?: fields.size
+            fields.modified = part.modified ?: fields.modified
+            fields.contentType = part.contentType ?: fields.contentType
+            fields.etag = part.etag ?: fields.etag
+        }
+    }
+
     private class Propstat(var status: Int? = null, var hasStatus: Boolean = false, var hasType: Boolean = false, var directory: Boolean = false,
         var size: Long? = null, var modified: Long? = null, var contentType: String? = null, var etag: String? = null)
     private companion object {
         const val MAX_DEPTH = 32
         const val MAX_TEXT = 16 * 1024
         const val MAX_RESPONSES = 100_001
-        val STATUS = Regex("\\b(\\d{3})\\b")
+        val STATUS = Regex("""HTTP/[0-9]+(?:\.[0-9]+)?[ \t]+([1-5][0-9]{2})(?:[ \t]+.*)?""")
     }
 }

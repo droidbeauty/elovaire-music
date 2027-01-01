@@ -7,6 +7,33 @@ import org.junit.Test
 
 class VolumeNormalizationPolicyTest {
     @Test
+    fun localizedGainAndPeakAndInvalidFixedPointValues() {
+        assertEquals(-6.5f, VolumeNormalizationPolicy.parseGain("−6,5 dB"))
+        assertEquals(0.875f, VolumeNormalizationPolicy.parsePeak("0,875"))
+        assertEquals(null, VolumeNormalizationPolicy.parseGain("2.5", r128 = true))
+        assertEquals(null, VolumeNormalizationPolicy.parseGain("R128: -512", r128 = true))
+        assertEquals(-2f, VolumeNormalizationPolicy.parseGain(" -512 ", r128 = true))
+        assertEquals(2f, VolumeNormalizationPolicy.parseGain("+512", r128 = true))
+        assertEquals(null, VolumeNormalizationPolicy.parseGain("4294967297", r128 = true))
+        assertEquals(null, VolumeNormalizationPolicy.parseGain(" - ", r128 = true))
+        assertEquals(0.1f, VolumeNormalizationPolicy.parsePeak("1e−1"))
+    }
+
+    @Test
+    fun numericTagsAreBoundedAndRequireCompleteExponents() {
+        assertEquals(null, VolumeNormalizationPolicy.parseGain("gain: -6e+ dB"))
+        assertEquals(null, VolumeNormalizationPolicy.parsePeak("2E-"))
+        assertEquals(null, VolumeNormalizationPolicy.parsePeak(" ".repeat(8192) + "0.5"))
+        assertEquals(-0.25f, VolumeNormalizationPolicy.parseGain("gain: -2.5e-1dB"))
+    }
+
+    @Test
+    fun corruptedStoredValuesUseAlbumFallback() {
+        val metadata = VolumeNormalizationMetadata(99f, 6f, Float.MAX_VALUE, 0.8f)
+        assertEquals(1.25f, VolumeNormalizationPolicy.multiplierFor(metadata), 0.001f)
+    }
+
+    @Test
     fun gainParsingPreservesFirstNumberAndRejectsOutOfRangeValues() {
         assertEquals(-3.25f, VolumeNormalizationPolicy.parseGain(" -3.25 DB "))
         assertEquals(0.5f, VolumeNormalizationPolicy.parseGain("gain: +.5 dB"))

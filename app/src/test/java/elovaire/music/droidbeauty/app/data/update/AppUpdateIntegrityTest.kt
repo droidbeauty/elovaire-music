@@ -11,6 +11,34 @@ import org.junit.Test
 
 class AppUpdateIntegrityTest {
     @Test
+    fun interruptedInstallerHandoffsRequireACompleteStagedFile() {
+        val file = Files.createTempFile("update-test", ".apk").toFile()
+        try {
+            assertFalse(AppUpdateIntegrity.matchesStagedSize(file, null))
+            file.writeBytes(byteArrayOf(1, 2))
+            assertTrue(AppUpdateIntegrity.matchesStagedSize(file, 2L))
+            assertFalse(AppUpdateIntegrity.matchesStagedSize(file, 3L))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun similarlyNamedChecksumsDoNotHideTheActualReleaseAsset() {
+        val names = listOf("other-app.apk.sha256", "app.apk.sha256sum")
+        val prefix = "https://github.com/droidbeauty/elovaire-music/releases/download/v3.4.0/"
+        assertEquals(names.last(), names.firstOrNull { isUpdateChecksumAsset("app.apk", it, "v3.4.0", prefix + it) })
+    }
+
+    @Test
+    fun checksumNamesAreLiteralAndConflictsFailClosed() {
+        val digest = "a".repeat(64)
+        assertEquals(digest, AppUpdateIntegrity.expectedSha256("$digest *app#1.apk", "app#1.apk"))
+        assertEquals(null, AppUpdateIntegrity.expectedSha256("$digest  #other.apk", "app.apk"))
+        assertEquals(null, AppUpdateIntegrity.expectedSha256("$digest  app.apk\n${"b".repeat(64)}  app.apk", "app.apk"))
+    }
+
+    @Test
     fun parsesChecksumLinesForTheRequestedAsset() {
         val checksum = "a".repeat(64)
         assertEquals(checksum, AppUpdateIntegrity.expectedSha256("$checksum  elovaire.apk", "elovaire.apk"))

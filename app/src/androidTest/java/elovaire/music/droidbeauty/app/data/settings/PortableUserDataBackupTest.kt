@@ -126,12 +126,8 @@ class PortableUserDataBackupTest {
             UserDataSnapshot(favoriteSongIds = listOf(1L, 2L)),
             listOf(first, second), 100L, "test",
         )))
-        assertEquals(false, elovaire.music.droidbeauty.app.core.portableRestoreHasNoUnresolvedReferences(
-            backup, UserDataSnapshot(), listOf(first),
-        ))
-        assertEquals(true, elovaire.music.droidbeauty.app.core.portableRestoreHasNoUnresolvedReferences(
-            backup, UserDataSnapshot(), listOf(first, second),
-        ))
+        assertNull(backup.completeRestore(UserDataSnapshot(), listOf(first)))
+        assertEquals(listOf(1L, 2L), backup.completeRestore(UserDataSnapshot(), listOf(first, second))?.favoriteSongIds)
     }
 
     @Test

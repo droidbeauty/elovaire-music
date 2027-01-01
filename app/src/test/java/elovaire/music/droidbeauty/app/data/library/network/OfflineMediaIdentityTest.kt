@@ -8,6 +8,17 @@ import org.junit.Test
 
 class OfflineMediaIdentityTest {
     @Test
+    fun cachedScopesAndFingerprintFieldsPreserveExistingKeys() {
+        val source = NetworkLibrarySource("server", "Music", NetworkLibraryProtocol.Jellyfin,
+            "https://example.test/music", "", "listener", "key", serverLibraryId = "A")
+        val account = source.offlineScope
+        assertEquals(networkFingerprint("64:$account" + "1:A"), serverInventoryScope(source))
+        assertNotEquals(serverInventoryScope(source), serverInventoryScope(source.copy(serverLibraryId = "B")))
+        assertNotEquals(serverInventoryScope(source), serverInventoryScope(source.copy(server = "https://other.test")))
+        assertEquals(networkFingerprint("0:-:4:a:🎵"), networkFieldFingerprint("", null, "a:🎵"))
+    }
+
+    @Test
     fun copiedSourcesRecomputeOnlyIdentityBearingFields() {
         val source = NetworkLibrarySource("server", "Music", NetworkLibraryProtocol.WebDav,
             "https://example.test/music", "tracks", "listener", "key")

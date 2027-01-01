@@ -1,7 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library
 
 import android.net.Uri
-import android.provider.DocumentsContract
+import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.library.network.NetworkPathPolicy
 import elovaire.music.droidbeauty.app.data.library.network.NetworkResourceUri
@@ -106,8 +106,13 @@ internal object MediaIdentityResolver {
 
     fun mediaStoreVolume(uri: Uri): String? {
         if (!uri.scheme.equals("content", ignoreCase = true) || !uri.authority.equals("media", ignoreCase = true)) return null
+        return audioIdentity(uri) { volume, _ -> volume }
+    }
+
+    private inline fun <T> audioIdentity(uri: Uri, result: (String, Long) -> T): T? {
         val segments = uri.pathSegments
-        return withMediaStoreIdentity(segments.firstOrNull(), segments.lastOrNull()?.toLongOrNull()) { volume, _ -> volume }
+        if (segments.size != 4 || segments[1] != "audio" || segments[2] != "media") return null
+        return withMediaStoreIdentity(segments[0], segments[3].toLongOrNull(), result)
     }
 
     fun safDocument(
@@ -138,7 +143,7 @@ internal object MediaIdentityResolver {
             if (sourceId != null && itemId != null) return MediaSourceIdentity.NetworkServerItem(sourceId, itemId)
         }
         resolveContentUri(song.uri)?.let { return it }
-        if (song.uri.scheme.equals("content", ignoreCase = true)) return null
+        if (!song.uri.scheme.isNullOrEmpty() && !song.uri.scheme.equals("file", ignoreCase = true)) return null
         return directFile(song.libraryPath ?: song.uri.path)
     }
 
@@ -240,15 +245,14 @@ internal object MediaIdentityResolver {
         }
         identity.sourceStableKey?.let { sourceKey ->
             var exactSong: Song? = null
-            var exactCount = 0
+            val mediaId = if (sourceKey.startsWith("mediastore:")) sourceKey.substringAfterLast(':').toLongOrNull() else null
             for (song in songs) {
-                if (stableKey(song) == sourceKey) {
-                    exactSong = song
-                    exactCount += 1
-                }
+                if (mediaId != null && song.uri.lastPathSegment?.toLongOrNull() != mediaId) continue
+                if (stableKey(song) != sourceKey) continue
+                if (exactSong != null) return TrackMatchResolution(TrackMatchConfidence.Ambiguous)
+                exactSong = song
             }
-            if (exactCount == 1) return TrackMatchResolution(TrackMatchConfidence.Exact, exactSong)
-            if (exactCount > 1) return TrackMatchResolution(TrackMatchConfidence.Ambiguous)
+            if (exactSong != null) return TrackMatchResolution(TrackMatchConfidence.Exact, exactSong)
         }
         var bestSong: Song? = null
         var bestScore: Int? = null
@@ -289,7 +293,7 @@ internal object MediaIdentityResolver {
     fun stableKey(song: Song, source: MediaSourceIdentity?): String {
         return source?.stableKey
             ?: song.uri
-                .takeIf { it.scheme.equals("content", ignoreCase = true) }
+                .takeIf { !it.scheme.isNullOrEmpty() && !it.scheme.equals("file", ignoreCase = true) }
                 ?.canonicalOpaqueIdentity()
                 ?.let { "uri:$it" }
             ?: LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let { "file:$it" }
@@ -331,18 +335,15 @@ internal object MediaIdentityResolver {
         if (uri.scheme.equals("file", ignoreCase = true)) return directFile(uri.path)
         if (!uri.scheme.equals("content", ignoreCase = true)) return null
         if (uri.authority.equals("media", ignoreCase = true)) {
-            val segments = uri.pathSegments
-            val mediaId = segments.lastOrNull()?.toLongOrNull()
-            val volume = segments.firstOrNull()
-            mediaStore(volume, mediaId)?.let { return it }
+            return audioIdentity(uri, MediaSourceIdentity::MediaStoreItem)
         }
-        val isDocumentUri = uri.pathSegments.any { segment ->
-            segment.equals("document", ignoreCase = true) || segment.equals("tree", ignoreCase = true)
+        val parts = uri.pathSegments
+        return when {
+            parts.size == 2 && parts[0] == "document" -> safDocument(uri.authority, parts[1])
+            parts.size == 4 && parts[0] == "tree" && parts[2] == "document" ->
+                safDocument(uri.authority, parts[3], parts[1])
+            else -> null
         }
-        if (!isDocumentUri) return null
-        val documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
-        val treeId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
-        return safDocument(uri.authority, documentId, treeId)
     }
 }
 
@@ -363,6 +364,8 @@ internal class PreparedTrackMatcher(
         }
         songs.forEachIndexed { index, song ->
             if (index and 127 == 0) checkCancellation()
+            // Only local library rows are eligible for queue recovery by metadata.
+            if (metadataOnlyFor != null && !song.uri.isLocalLocator()) return@forEachIndexed
             val title = song.title.matchIdentityText()
             if ((wanted == null || title in wanted) && title.isNotBlank()) {
                 candidatesByTitle.getOrPut(title) { ArrayList(1) }.add(lazy { PreparedTrackCandidate(song) })
@@ -378,7 +381,10 @@ internal class PreparedTrackMatcher(
         }
     }
 
-    fun resolve(identity: TrackMatchIdentity): TrackMatchResolution {
+    fun resolve(
+        identity: TrackMatchIdentity,
+        mediaKind: AudioMediaKind? = null,
+    ): TrackMatchResolution {
         if (identity.version != TRACK_MATCH_IDENTITY_VERSION) {
             return TrackMatchResolution(TrackMatchConfidence.NoMatch)
         }
@@ -397,6 +403,7 @@ internal class PreparedTrackMatcher(
         candidatesByTitle[identity.normalizedTitle]?.forEachIndexed { index, pending ->
             if (index and 127 == 0) checkCancellation()
             val candidate = pending.value
+            if (mediaKind != null && candidate.song.mediaKind != mediaKind) return@forEachIndexed
             val score = candidate.score(identity) ?: return@forEachIndexed
             when {
                 bestScore == null || score > bestScore -> {
@@ -632,7 +639,12 @@ private fun String?.normalizedIdentityPart(): String? {
 }
 
 private fun String?.opaqueIdentityPart(): String? {
-    return this?.trim()?.takeIf { it.isNotBlank() }
+    return this?.takeIf { it.isNotBlank() }
+}
+
+internal fun Uri.isLocalLocator(): Boolean {
+    val scheme = scheme
+    return scheme.isNullOrEmpty() || scheme.equals("file", true) || scheme.equals("content", true)
 }
 
 internal fun Uri.canonicalOpaqueIdentity(): String {

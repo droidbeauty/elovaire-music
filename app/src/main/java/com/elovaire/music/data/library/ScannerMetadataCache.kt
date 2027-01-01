@@ -15,7 +15,12 @@ internal class ScannerMetadataCache {
     fun put(mediaUri: String, cachedMetadata: CachedSongMetadata): CachedSongMetadata {
         val previous = metadata[mediaUri]
         val preservedQuality = cachedMetadata.metadata.quality
-            ?: previous?.metadata?.quality
+            ?: previous?.takeIf {
+                it.songId == cachedMetadata.songId && it.metadata.format == cachedMetadata.metadata.format &&
+                    it.matches(cachedMetadata.fileName, cachedMetadata.filePath, cachedMetadata.dateAddedSeconds,
+                        cachedMetadata.dateModifiedSeconds, cachedMetadata.fileSizeBytes, cachedMetadata.durationMs,
+                        requireEnriched = false)
+            }?.metadata?.quality
         val stored = if (preservedQuality == cachedMetadata.metadata.quality) {
             cachedMetadata
         } else {
@@ -122,7 +127,7 @@ internal data class CachedSongMetadata(
         dateAddedSeconds: Long,
         dateModifiedSeconds: Long?,
         fileSizeBytes: Long?,
-        durationMs: Long,
+        durationMs: Long?,
         requireEnriched: Boolean,
     ): Boolean = this.fileName == fileName &&
         (this.filePath == null || filePath == null || this.filePath == filePath) &&

@@ -1,5 +1,8 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.ui.motion.MotionRuntime
+import elovaire.music.droidbeauty.app.ui.motion.MotionSpecs
+import elovaire.music.droidbeauty.app.ui.motion.MotionTransitions
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -7,6 +10,21 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class RootNavigationTransitionsTest {
+    @Test
+    fun popRestoresTheParentUsingTheDepartingScreensMotion() {
+        val motion = MotionTransitions(MotionSpecs(MotionRuntime(1f)))
+        fun pop(from: String, to: String) = resolvePopEnterTransition(
+            ElovaireNavigationTransitions.resolveNavHostTransition(
+                from, to, HOME_ROUTE, HOME_ROUTE, DetailRouteTransitionMode.TileExpand,
+            ),
+            motion,
+        )
+        assertSame(motion.fullScreenBackEnter(), pop(RootRouteRegistry.ALBUM_TAG_EDITOR, RootRouteRegistry.ALBUM))
+        assertSame(motion.detailBackEnter(), pop(RootRouteRegistry.ARTIST, RootRouteRegistry.ALBUM))
+        assertSame(motion.albumDetailBackEnter(), pop(RootRouteRegistry.ALBUM, HOME_ROUTE))
+        assertSame(motion.albumDetailBackEnter(), pop(RootRouteRegistry.SMART_PLAYLIST, PLAYLISTS_ROUTE))
+    }
+
     @Test
     fun interactionState_returnsToIdleWhenTheObservedRouteCommits() {
         RootInteractionState.begin("bottom_nav")

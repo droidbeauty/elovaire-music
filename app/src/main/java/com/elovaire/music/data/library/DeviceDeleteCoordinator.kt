@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import android.net.Uri
 import elovaire.music.droidbeauty.app.core.OperationIdGenerator
@@ -108,7 +109,7 @@ internal class DeviceDeleteCoordinator(
     }
 
     override suspend fun restorePendingDeletePlan(): DeviceDeletePlan? = withContext(ioDispatcher) {
-        readPendingDelete()
+        pendingDeleteStore.read()
     }
 
     override suspend fun clearPendingDelete(operationId: String) = withContext(ioDispatcher) {
@@ -131,7 +132,7 @@ internal class DeviceDeleteCoordinator(
                 .filter { file -> file.exists() && file.isDirectory }
                 .sortedByDescending { file -> file.absolutePath.length }
                 .forEach { directory ->
-                    runCatching {
+                    runBestEffort {
                         if (directory.listFiles().isNullOrEmpty()) {
                             directory.delete()
                         }
@@ -164,68 +165,50 @@ internal class DeviceDeleteCoordinator(
         return pendingDeleteStore.persist(plan.operationId, serializedPlan)
     }
 
-    private fun readPendingDelete(): DeviceDeletePlan? {
-        val raw = pendingDeleteStore.read() ?: return null
-        val decoded = runCatching {
-            val root = JSONObject(raw)
-            val operationId = root.optString(KEY_OPERATION_ID).takeIf(String::isNotBlank)
-                ?: return@runCatching null
-            val array = root.getJSONArray(KEY_TARGETS)
-            if (array.length() == 0 || array.length() > MAX_PENDING_TARGETS) return@runCatching null
-            buildList {
-                repeat(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    val songId = item.getLong(KEY_SONG_ID).takeIf { it != 0L } ?: return@repeat
-                    val uri = Uri.parse(item.getString(KEY_URI))
-                    if (uri.scheme.isNullOrBlank()) return@repeat
-                    add(
-                        DeviceDeleteTarget(
-                            songId = songId,
-                            albumId = item.optLong(KEY_ALBUM_ID),
-                            uri = uri,
-                            artUri = item.optString(KEY_ART_URI).takeIf(String::isNotBlank)?.let(Uri::parse),
-                        ),
-                    )
-                }
-            }.takeIf { it.size == array.length() }?.let { operationId to it }
-        }.getOrNull() ?: return null
-        val operationId = decoded.first
-        val targets = decoded.second
-        if (targets.isEmpty()) return null
-        return DeviceDeletePlan(
-            operationId = operationId,
-            targets = targets,
-            uris = targets.map(DeviceDeleteTarget::uri),
-            filePaths = readStringSet(raw, KEY_FILE_PATHS),
-            parentDirectories = readStringSet(raw, KEY_PARENT_DIRECTORIES),
-        )
-    }
-
-    private fun readStringSet(raw: String, key: String): Set<String> {
-        return runCatching {
-            val array = JSONObject(raw).optJSONArray(key) ?: return@runCatching emptySet()
-            buildSet {
-                repeat(array.length()) { index ->
-                    array.optString(index).takeIf(String::isNotBlank)?.let(::add)
-                }
-            }
-        }.getOrDefault(emptySet())
-    }
-
     private fun clearPendingDeleteState(operationId: String): Boolean {
         return pendingDeleteStore.clear(operationId)
     }
 
-    private companion object {
-        const val KEY_OPERATION_ID = "operation_id"
-        const val KEY_TARGETS = "targets"
-        const val KEY_FILE_PATHS = "file_paths"
-        const val KEY_PARENT_DIRECTORIES = "parent_directories"
-        const val KEY_SONG_ID = "song_id"
-        const val KEY_ALBUM_ID = "album_id"
-        const val KEY_URI = "uri"
-        const val KEY_ART_URI = "art_uri"
-        const val MAX_PENDING_TARGETS = 10_000
+    companion object {
+        internal fun decodePendingDelete(raw: String, expectedId: String): DeviceDeletePlan? {
+            val root = JSONObject(raw)
+            if (expectedId.isBlank() || root.opt(KEY_OPERATION_ID) != expectedId) return null
+            val array = root.getJSONArray(KEY_TARGETS)
+            if (array.length() !in 1..MAX_PENDING_TARGETS) return null
+            val ids = HashSet<Long>()
+            val uris = linkedSetOf<Uri>()
+            val targets = ArrayList<DeviceDeleteTarget>(array.length())
+            repeat(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                val id = item.getLong(KEY_SONG_ID)
+                val uri = Uri.parse(item.getString(KEY_URI))
+                if (id == 0L || !ids.add(id) || !uris.add(uri) ||
+                    MediaWriteTargetClassifier.classify(uri) !is MediaWriteTarget.MediaStoreItem
+                ) return null
+                targets.add(DeviceDeleteTarget(id, item.optLong(KEY_ALBUM_ID), uri,
+                    (item.opt(KEY_ART_URI) as? String)?.takeIf(String::isNotBlank)?.let(Uri::parse)))
+            }
+            val paths = linkedSetOf<String>()
+            val files = root.optJSONArray(KEY_FILE_PATHS)
+            if (files != null) {
+                repeat(files.length()) { index ->
+                    (files.opt(index) as? String)?.takeIf(String::isNotBlank)?.let(paths::add)
+                }
+            }
+            return DeviceDeletePlan(expectedId, targets, uris.toList(), paths,
+                paths.mapNotNullTo(linkedSetOf()) { File(it).parentFile?.absolutePath })
+        }
+
+
+        private const val KEY_OPERATION_ID = "operation_id"
+        private const val KEY_TARGETS = "targets"
+        private const val KEY_FILE_PATHS = "file_paths"
+        private const val KEY_PARENT_DIRECTORIES = "parent_directories"
+        private const val KEY_SONG_ID = "song_id"
+        private const val KEY_ALBUM_ID = "album_id"
+        private const val KEY_URI = "uri"
+        private const val KEY_ART_URI = "art_uri"
+        private const val MAX_PENDING_TARGETS = 10_000
     }
 }
 

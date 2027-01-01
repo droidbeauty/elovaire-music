@@ -19,6 +19,80 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NetworkReadPolicyInstrumentedTest {
     @Test
+    fun playbackAndOfflineReadsAgreeOnPermanentAndTransientErrors() {
+        for ((status, expected) in mapOf(
+            410 to RemoteIoFailureKind.PathMissing,
+            416 to RemoteIoFailureKind.RangeOutOfBounds,
+            501 to RemoteIoFailureKind.Protocol,
+            505 to RemoteIoFailureKind.Protocol,
+        )) {
+            assertEquals(expected, WebDavHttpException(status).kind)
+            assertEquals(expected, serverHttpFailure(status).kind)
+            assertEquals(C.TIME_UNSET, networkRetryDelay(serverHttpFailure(status), 1, 100, 0))
+        }
+        assertEquals(RemoteIoFailureKind.HostUnreachable, java.net.NoRouteToHostException().remoteIoFailureKind())
+        assertEquals(100L, networkRetryDelay(serverHttpFailure(503), 1, 100, 0))
+    }
+
+    @Test
+    fun invalidatedSmbWindowsCannotBeReusedAndPrematureEndsAreRetryable() {
+        var current = true
+        var closes = 0
+        val source = object : ByteArrayInputStream(byteArrayOf(1, 2)) {
+            override fun close() { closes++ }
+        }
+        val stream = NetworkPlaybackReadAhead(source, 2) { current }
+        stream.use {
+            assertEquals(1, it.read())
+            current = false
+            assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+            current = true
+            assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+        }
+        stream.close()
+        assertEquals(1, closes)
+        NetworkPlaybackReadAhead(byteArrayOf().inputStream(), 1).use {
+            val failure = assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+            assertEquals(RemoteIoFailureKind.ConnectionReset, failure.kind)
+        }
+    }
+
+    @Test
+    fun validatedBodyTruncationAndTimeoutRetryAfterResumeExactlyOnce() {
+        val revision = NetworkWebDavRevision("v1", 1)
+        for (error in listOf(java.io.EOFException(), java.net.ProtocolException("unexpected end of stream"))) {
+            val input = object : java.io.InputStream() {
+                override fun read(): Int = throw error
+            }
+            var attempts = 0
+            val waits = mutableListOf<Long>()
+            NetworkRecoveringInputStream(NetworkReadHandle(input, 1, revision) {}, 0, revision, { true },
+                reopen = { offset, length, version ->
+                    assertEquals(0L, offset)
+                    if (++attempts == 1) throw WebDavHttpException(408, "3")
+                    NetworkReadHandle(byteArrayOf(42).inputStream(), length, version) {}
+                }, delay = { waits.add(it) }).use {
+                assertEquals(42, it.read())
+                assertEquals(-1, it.read())
+            }
+            assertEquals(3000L, waits.last())
+        }
+    }
+
+    @Test
+    fun malformedPathsAndConflictingValidatorsFailClosed() {
+        assertEquals(null, NetworkPathPolicy.decodeUriPath("music/%FF.mp3"))
+        assertEquals("music/歌.mp3", NetworkPathPolicy.decodeUriPath("music/%E6%AD%8C.mp3"))
+        val fields = "<resourcetype/><getetag>one</getetag><getetag>two</getetag>"
+        val xml = "<multistatus><response><href>track</href><propstat><prop>$fields</prop>" +
+            "<status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+        assertThrows(IOException::class.java) {
+            WebDavMultistatusReader("") { it }.read(xml.byteInputStream())
+        }
+    }
+
+
+    @Test
     fun earlyEndAndThrottledReopenRespectTheSameDelayLimitAsMedia3() {
         val revision = NetworkWebDavRevision("v1", 8L)
         for (header in listOf("5", "6", "invalid")) {

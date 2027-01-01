@@ -7,7 +7,7 @@ import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerNotificationManager
 import elovaire.music.droidbeauty.app.BuildConfig
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkPurpose
 import elovaire.music.droidbeauty.app.data.artwork.ArtworkRequestKey
@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 internal class NotificationArtworkLoader(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     private val pendingLoads = linkedMapOf<String, Job>()
     private val pendingCallbacks = linkedMapOf<String, MutableList<ArtworkCallbackRequest>>()

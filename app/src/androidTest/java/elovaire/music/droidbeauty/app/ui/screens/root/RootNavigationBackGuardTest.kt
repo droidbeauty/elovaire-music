@@ -1,8 +1,13 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.activity.BackEventCompat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.compose.composable
@@ -14,6 +19,7 @@ import elovaire.music.droidbeauty.app.ui.motion.rememberMotionTransitions
 import elovaire.music.droidbeauty.app.ui.screens.playlists.PlaylistTestActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +27,58 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RootNavigationBackGuardTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun nestedDetailsReturnToTheOriginalArtworkAfterSourceDisposal() {
+        lateinit var state: RootNavigationState
+        var token = 0L
+        var sharedMotionActive: () -> Boolean = { false }
+        rule.setContent {
+            val current = rememberRootNavigationState(rememberNavController())
+            SideEffect { state = current }
+            RootNavigationHost(current, rememberMotionTransitions()) {
+                composable(HOME_ROUTE) {
+                    AlbumTransitionContent(this) {
+                        val scope = requireNotNull(LocalAlbumSharedTransitionScope.current)
+                        SideEffect { sharedMotionActive = { scope.isTransitionActive } }
+                        LazyRow {
+                            items(2, key = { it }) { index ->
+                                val source = rememberAlbumArtworkToken(7L)
+                                if (index == 1) SideEffect { token = source }
+                                Box(Modifier.size(48.dp).albumSharedArtwork(7L, source))
+                            }
+                        }
+                    }
+                }
+                composable(RootRouteRegistry.ALBUM) { entry ->
+                    AlbumTransitionContent(this, entry.detailOrigin().artworkToken) {
+                        Box(Modifier.size(200.dp).albumSharedArtwork(7L, destination = true))
+                    }
+                }
+                composable(RootRouteRegistry.PLAYLIST) { Text("Playlist") }
+            }
+        }
+        rule.waitForIdle()
+        val origin = ExpandOrigin(0.25f, 0.75f, token)
+        rule.runOnIdle { state.openTile(Routes.album(7L), origin) }
+        rule.runOnIdle { state.openTile(Routes.playlist(2L), ExpandOrigin(0.8f, 0.2f)) }
+        rule.runOnIdle { state.navigateUp() }
+        rule.runOnIdle {
+            assertEquals(origin, state.navController.currentBackStackEntry?.detailOrigin())
+        }
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.runOnUiThread { state.navigateUp() }
+            rule.mainClock.advanceTimeBy(96)
+            rule.runOnIdle {
+                assertEquals(origin.artworkToken, token)
+                assertTrue(sharedMotionActive())
+            }
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        rule.runOnIdle { assertFalse(sharedMotionActive()) }
+    }
 
     @Test
     fun rapidTabsAndBackSettleAtHome() {

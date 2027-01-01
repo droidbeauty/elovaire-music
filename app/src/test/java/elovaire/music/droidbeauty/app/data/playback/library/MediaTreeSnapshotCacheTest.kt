@@ -13,6 +13,32 @@ import org.junit.Test
 
 class MediaTreeSnapshotCacheTest {
     @Test
+    fun playlistPagesKeepOccurrencesAndRefreshWhenPlaylistChanges() {
+        val cache = MediaTreeSnapshotCache()
+        val songs = listOf(testSong(1), testSong(2), testSong(3))
+        fun snapshot(ids: List<Long>) = cache.snapshot(
+            true, songs, emptyList(), listOf(Playlist(5, "P", ids)), emptyList(), emptyList(), null, null,
+        )
+        val original = snapshot(listOf(2, 1, 44, 2))
+        assertSame(songs, original.songs)
+        assertEquals(listOf(2L, 1L, 2L), original.playlistSongs(5).map(Song::id))
+        assertSame(original.playlistSongs(5), original.playlistSongs(5))
+        assertEquals(listOf(3L), snapshot(listOf(3)).playlistSongs(5).map(Song::id))
+    }
+
+    @Test
+    fun mixedMediaAndAlbumCaseTiesRetainContextOrdering() {
+        val first = testSong(1).copy(album = "ALBUM", trackNumber = 2, genre = "Jazz")
+        val second = first.copy(id = 2, album = "Album", trackNumber = 1)
+        val book = first.copy(id = 3, mediaKind = AudioMediaKind.Audiobook)
+        val tree = MediaTreeSnapshotCache().snapshot(
+            true, listOf(first, book, second, book), emptyList(), emptyList(), emptyList(), emptyList(), null, null,
+        )
+        assertEquals(listOf(first, second), tree.songs)
+        assertEquals(listOf(second, first), tree.songsForGenreInContext("Jazz"))
+    }
+
+    @Test
     fun recentAndContextQueuesKeepDifferentTieBreakersAndOriginalGroupOrder() {
         val base = testSong(1L).copy(album = "Album", albumArtist = "Band", genre = "Rock",
             trackNumber = 1, discNumber = 1, dateAddedSeconds = Long.MAX_VALUE)

@@ -6,42 +6,30 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
 import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import java.util.concurrent.atomic.AtomicLong
 
-@Immutable
-internal data class AlbumSharedTransitionSelection(
-    val albumId: Long,
-    val sourceToken: Long,
-)
-
-internal class AlbumSharedTransitionController {
-    var selection by mutableStateOf<AlbumSharedTransitionSelection?>(null)
-        private set
-
-    fun select(albumId: Long, sourceToken: Long) {
-        selection = AlbumSharedTransitionSelection(albumId, sourceToken)
-    }
-}
-
 internal object AlbumSharedTransitionToken {
-    private val next = AtomicLong(0L)
+    private val next = AtomicLong(kotlin.random.Random.nextLong())
 
     fun next(): Long = next.incrementAndGet()
 }
 
+@Composable
+internal fun rememberAlbumArtworkToken(albumId: Long): Long =
+    rememberSaveable(albumId) { AlbumSharedTransitionToken.next() }
+
 internal val LocalAlbumSharedTransitionScope =
     staticCompositionLocalOf<SharedTransitionScope?> { null }
 
-internal val LocalAlbumSharedTransitionController =
-    staticCompositionLocalOf<AlbumSharedTransitionController?> { null }
+private val LocalAlbumArtworkToken =
+    staticCompositionLocalOf<Long?> { null }
 
 internal val LocalAlbumAnimatedVisibilityScope =
     staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
@@ -49,10 +37,12 @@ internal val LocalAlbumAnimatedVisibilityScope =
 @Composable
 internal fun AlbumTransitionContent(
     animatedVisibilityScope: AnimatedVisibilityScope,
+    artworkToken: Long? = null,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalAlbumAnimatedVisibilityScope provides animatedVisibilityScope,
+        LocalAlbumArtworkToken provides artworkToken,
         content = content,
     )
 }
@@ -67,23 +57,16 @@ internal fun Modifier.albumSharedArtwork(
 ): Modifier {
     if (!enabled) return this
     val scope = LocalAlbumSharedTransitionScope.current ?: return this
-    val controller = LocalAlbumSharedTransitionController.current ?: return this
     val animatedVisibilityScope = LocalAlbumAnimatedVisibilityScope.current ?: return this
-    val selection = controller.selection
-    val token = if (destination) {
-        selection?.takeIf { it.albumId == albumId }?.sourceToken
-    } else {
-        sourceToken
-    } ?: return this
+    val token = (if (destination) LocalAlbumArtworkToken.current else sourceToken) ?: return this
     val sharedContentState: SharedTransitionScope.SharedContentState = scope.rememberSharedContentState(
         key = AlbumSharedTransitionKey(albumId, token),
     )
     val specs = rememberMotionSpecs()
-    val boundsTransform = androidx.compose.animation.BoundsTransform { _, _ ->
-        specs.tween(
-            durationMillis = MotionDuration.AlbumDetail,
-            easing = MotionEasing.RefinedDecelerate,
-        )
+    val boundsTransform = remember(specs) {
+        androidx.compose.animation.BoundsTransform { _, _ ->
+            specs.tween(MotionDuration.AlbumDetail, easing = MotionEasing.RefinedDecelerate)
+        }
     }
     return with(scope) {
         this@albumSharedArtwork.sharedElement(

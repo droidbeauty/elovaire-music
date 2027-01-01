@@ -12,6 +12,38 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AlbumCanonicalizationInstrumentedTest {
     @Test
+    fun scanOrderAndTreeKeysRemainSourceScoped() {
+        val rows = List(512) { i -> song(i, collisions = true).copy(dateAddedSeconds = (i / 32).toLong()) }
+            .shuffled(kotlin.random.Random(91)).toMutableList()
+        val expected = rows.sortedWith(compareByDescending<Song> { it.dateAddedSeconds }.thenBy { MediaIdentityResolver.stableKey(it) })
+        sortLibrarySongsInPlace(rows)
+        assertEquals(expected, rows)
+        val tree = Uri.parse("content://Provider/tree/root%2Fmusic/document/song")
+        assertEquals("provider|root/music", safTreeIdentity(tree))
+        assertEquals("media|" + rows.first().uri, safTreeIdentity(rows.first().uri))
+        assertEquals(null, safTreeIdentity(Uri.parse("file:///song.mp3")))
+    }
+
+    @Test
+    fun singleAndBulkEditsMatchFullAlbumRebuildAcrossVolumes() {
+        val rows = List(256) { i -> song(i, collisions = true).copy(id = i / 2L + 1) }
+        // The row id can collide across devices even when the source URI differs only by volume.
+        val colliding = rows.map { row ->
+            row.copy(uri = Uri.withAppendedPath(Uri.parse(row.uri.toString().substringBeforeLast('/')), row.id.toString()))
+        }
+        val snapshot = LibrarySnapshotAssembler.assembleDeduplicatedSongs(colliding)
+        val state = LibraryContentState(songs = snapshot.songs, albums = snapshot.albums, contentRevision = snapshot.contentRevision)
+        val publisher = LibrarySnapshotPublisher({}, { state })
+        for (count in listOf(1, 128)) {
+            val edits = state.songs.takeLast(count).map { it.copy(genre = "Jazz") }
+            val result = publisher.patchSongs(edits, emptySet(), emptySet(), publishResult = false).state
+            val expected = state.songs.dropLast(count) + edits
+            assertEquals(expected, result.songs)
+            assertEquals(buildAlbumsFromSongs(expected).sortedBy { it.id }, result.albums.sortedBy { it.id })
+        }
+    }
+
+    @Test
     fun metadataPatchPublishesEverySongMovedByAlbumCollision() {
         val songs = List(1_000) { index ->
             val item = song(index, collisions = false)

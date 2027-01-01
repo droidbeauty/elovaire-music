@@ -7,6 +7,31 @@ import org.junit.Test
 
 class CanonicalMetadataTest {
     @Test
+    fun outOfRangeEmbeddedNormalizationAllowsPlatformFallback() {
+        val fallback = VolumeNormalizationMetadata(trackGainDb = -3f)
+        val resolved = CanonicalMetadataResolver.resolve(
+            embedded = MetadataSourceValues(volumeNormalization = VolumeNormalizationMetadata(999f, trackPeak = 99f)),
+            platform = MetadataSourceValues(volumeNormalization = fallback),
+        )
+        assertEquals(fallback, resolved.volumeNormalization)
+    }
+
+    @Test
+    fun stagingRequiresACompleteNonemptyAsset() {
+        val temp = java.io.File.createTempFile("tag", ".tmp")
+        try {
+            val bytes = byteArrayOf(1, 2)
+            assertEquals(false, bytes.inputStream().copyTagSource(temp, 3))
+            assertEquals(false, bytes.inputStream().copyTagSource(temp, 1))
+            assertEquals(false, byteArrayOf().inputStream().copyTagSource(temp, -1))
+            assertEquals(true, bytes.inputStream().copyTagSource(temp, -1))
+            assertEquals(true, bytes.inputStream().copyTagSource(temp, 2))
+        } finally {
+            temp.delete()
+        }
+    }
+
+    @Test
     fun unicodeCleaningKeepsSupplementaryCharactersAndRejoinsAccents() {
         val tags = MetadataSourceValues(
             title = " 🎧Caf\u200Be\u0085\u0301\t東京 ",

@@ -3,7 +3,6 @@ package elovaire.music.droidbeauty.app.data.library.network
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
-import java.io.FilterInputStream
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -70,8 +69,9 @@ internal class ServerReadTracker : Closeable {
 
 /** Image responses are bounded before decoding and must never be treated as media streams. */
 internal fun readServerArtwork(response: Response): ByteArray {
-    if (!response.isSuccessful) throw serverHttpFailure(response.code)
-    val body = response.body ?: throw IOException("Server artwork response is empty")
+    if (response.code != 200) throw serverHttpFailure(response.code)
+    if (response.header("Content-Range") != null) throw IOException("Incomplete server artwork")
+    val body = response.body
     val type = body.contentType()?.toString()?.substringBefore(';')?.lowercase()
     if (type != null && !type.startsWith("image/") && type != "application/octet-stream") {
         throw IOException("Server returned a non-image response")
@@ -140,11 +140,9 @@ private fun serverOriginalFromResponse(
     if (encoding != null && !encoding.equals("identity", ignoreCase = true)) {
         throw IOException("Server returned encoded media")
     }
-    val body = response.body ?: throw IOException("Server media response is empty")
+    val body = response.body
     val mediaType = body.contentType()?.toString()?.substringBefore(';')?.lowercase()
-    if (mediaType == "text/html" || mediaType == "application/json" ||
-        mediaType == "application/xml" || mediaType == "text/xml"
-    ) throw IOException("Server returned a non-media response")
+    if (isServerDocument(mediaType)) throw IOException("Server returned a non-media response")
     val bodyLength = body.contentLength().takeIf { it >= 0L }
     val range = validatedServerRange(response, position, end, bodyLength)
     val total = if (response.code == 206) range?.totalLength else bodyLength
@@ -153,8 +151,15 @@ private fun serverOriginalFromResponse(
     if (expected != null && revision != expected) throw IOException("Server media revision changed")
     val available = if (response.code == 206) range?.length else bodyLength
     if (length > 0L && available != null && available > length) throw IOException("Server ignored the byte range")
-    val input = serverOriginalInput(body, position)
+    val bound = if (bodyLength == null) available ?: length else -1L
+    val input = serverOriginalInput(body, position, bound, exact = range != null)
     return ServerOriginalRead(input, available, revision, response)
+}
+
+private fun isServerDocument(mediaType: String?): Boolean = when (mediaType) {
+    null -> false
+    "text/html", "application/json", "application/xml", "text/xml" -> true
+    else -> mediaType.endsWith("+json") || mediaType.endsWith("+xml")
 }
 
 private fun validatedServerRange(
@@ -164,33 +169,81 @@ private fun validatedServerRange(
     bodyLength: Long?,
 ): WebDavContentRange? {
     if (response.code == 200) {
-        if (position != 0L) throw IOException("Server ignored the byte range")
+        if (position != 0L || response.header("Content-Range") != null) throw IOException("Server ignored the byte range")
         return null
     }
-    val range = parseWebDavContentRange(response.header("Content-Range"))
+    val range = parseWebDavContentRange(response.headers("Content-Range").singleOrNull())
         ?: throw IOException("Server returned an invalid byte range")
-    if (range.start != position || (end != null && range.end > end) ||
-        (bodyLength != null && bodyLength != range.length)
-    ) throw IOException("Server returned an invalid byte range")
+    val last = range.totalLength?.minus(1L)
+    val expectedEnd = if (last == null || end == null) last else minOf(last, end)
+    val validLength = range.length != null && (bodyLength == null || bodyLength == range.length)
+    val exceedsRequest = end != null && range.end > end
+    val wrongEnd = expectedEnd != null && range.end != expectedEnd
+    if (!validLength || range.start != position || exceedsRequest || wrongEnd) {
+        throw IOException("Server returned an invalid byte range")
+    }
     return range
 }
 
-private fun serverOriginalInput(body: ResponseBody, position: Long): InputStream {
-    val source = body.source()
-    sanitizedServerRead { source.request(128) }
-    if (source.buffer.size == 0L) throw IOException("Server returned empty media")
-    val prefix = sanitizedServerRead { source.peek().readUtf8(minOf(source.buffer.size, 128L)) }
-        .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
-    // A seek can land on XML metadata inside an audio file. Still reject explicit server errors.
-    val xml = prefix.startsWith("<?xml", ignoreCase = true)
-    if ((xml && (position == 0L || prefix.contains("<subsonic-response", ignoreCase = true))) ||
-        prefix.startsWith("<subsonic-response", ignoreCase = true) || prefix.startsWith("{\"subsonic-response\"") ||
+private fun isServerErrorPayload(prefix: String, position: Long): Boolean = when {
+    prefix.startsWith("<?xml", ignoreCase = true) ->
+        position == 0L || prefix.contains("<subsonic-response", ignoreCase = true)
+    prefix.startsWith('{') -> prefix.drop(1).trimStart().startsWith("\"subsonic-response\"")
+    else -> prefix.startsWith("<subsonic-response", ignoreCase = true) ||
         prefix.startsWith("<!doctype html", ignoreCase = true) || prefix.startsWith("<html", ignoreCase = true)
-    ) throw IOException("Server returned a non-media response")
-    return object : FilterInputStream(body.byteStream()) {
-        override fun read(): Int = sanitizedServerRead { super.read() }
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-            sanitizedServerRead { super.read(buffer, offset, length) }
+}
+
+private fun serverOriginalInput(body: ResponseBody, position: Long, bound: Long, exact: Boolean): InputStream {
+    val source = body.source()
+    val probeSize = if (bound > 0) minOf(bound, 128L) else 128L
+    sanitizedServerRead { source.request(probeSize) }
+    if (source.buffer.size == 0L) throw IOException("Server returned empty media")
+    // Most probes start with binary audio or a container signature.
+    val prefix = when (source.buffer[0L].toInt() and 0xff) {
+        '<'.code, '{'.code, 0xef, 9, 10, 13, 32 ->
+            source.buffer.snapshot(minOf(source.buffer.size, probeSize).toInt()).utf8()
+                .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        else -> ""
+    }
+    // A seek can land on XML metadata inside an audio file. Still reject explicit server errors.
+    if (isServerErrorPayload(prefix, position)) throw IOException("Server returned a non-media response")
+    val input = body.byteStream()
+    return object : InputStream() {
+        private var remaining = bound
+
+        override fun read(): Int {
+            if (remaining == 0L) return -1
+            val value = sanitizedServerRead { input.read() }
+            consumed(if (value < 0) -1 else 1)
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (offset < 0 || length < 0 || offset > buffer.size - length) throw IndexOutOfBoundsException()
+            if (length == 0) return 0
+            if (remaining == 0L) return -1
+            val count = sanitizedServerRead { input.read(buffer, offset, limited(length)) }
+            consumed(count)
+            return count
+        }
+
+        private fun limited(count: Int) = if (remaining in 0L until count.toLong()) remaining.toInt() else count
+
+        private fun consumed(count: Int) {
+            if (remaining < 0L) return
+            if (count < 0 && exact) throw IOException("Incomplete server media range")
+            if (count > 0) remaining -= count
+        }
+
+        override fun skip(n: Long): Long {
+            if (n <= 0L || remaining == 0L) return 0L
+            val skipped = sanitizedServerRead { input.skip(if (remaining < 0L) n else minOf(n, remaining)) }
+            if (remaining > 0L) remaining -= skipped
+            return skipped
+        }
+
+        override fun available(): Int = limited(input.available())
+        override fun close() = input.close()
     }
 }
 

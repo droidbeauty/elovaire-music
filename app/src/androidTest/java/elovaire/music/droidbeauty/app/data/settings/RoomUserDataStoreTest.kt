@@ -18,6 +18,8 @@ import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.data.playback.AudiobookProgress
 import elovaire.music.droidbeauty.app.data.playback.AudiobookProgressRepository
 import elovaire.music.droidbeauty.app.data.playlists.serializePlaylists
+import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
+import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylistRule
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
 import elovaire.music.droidbeauty.app.domain.model.Playlist
@@ -74,6 +76,30 @@ abstract class RoomUserDataFixture {
 
 @RunWith(AndroidJUnit4::class)
 class RoomUserDataStoreTest : RoomUserDataFixture() {
+    @Test
+    fun restoredMaximumIdDoesNotBlockNewPlaylistsOrReuseOccupiedIds() = runBlocking {
+        val dao = database.userDataDao()
+        val store = RoomUserDataStore(context, dao, FixedClock, database = database)
+        try {
+            withTimeout(10_000) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
+            val saved = UserDataSnapshot(playlists = listOf(
+                Playlist(Long.MAX_VALUE, "Maximum"), Playlist(1L, "First"), Playlist(3L, "Third"),
+            ))
+            val bytes = encodePortableUserData(saved, emptyList(), 100, "test")
+            assertTrue(store.restorePortableUserData(bytes, emptyList()).await() is PlaylistMutationResult.Success)
+            assertTrue(store.createPlaylist("New").await() is PlaylistMutationResult.Success)
+            assertTrue(store.createSmartPlaylist("Dynamic").await() is PlaylistMutationResult.Success)
+            assertTrue(store.importPlaylists(listOf(Playlist(9, "A"), Playlist(10, "B"))).await() is PlaylistMutationResult.Success)
+            val snapshot = store.userDataSnapshot.value
+            val ids = snapshot.playlists.map { it.id } + snapshot.smartPlaylists.map { it.id }
+            assertEquals(7, ids.toSet().size)
+            assertTrue(ids.all { it > 0 })
+            assertTrue(snapshot.playlists.containsAll(saved.playlists))
+        } finally {
+            store.release().await()
+        }
+    }
+
     @Test
     fun portableRestorePublishesOnlyCommittedRevisions() = runBlocking {
         val dao = database.userDataDao()
@@ -207,6 +233,61 @@ class RoomUserDataStoreTest : RoomUserDataFixture() {
     }
 
     @Test
+    fun queuedDeleteAndSmartRulesKeepTheirSubmittedValues() = runBlocking {
+        val dao = database.userDataDao()
+        dao.insertPlaylist(UserPlaylistEntity(1L, "Delete", false))
+        dao.insertPlaylist(UserPlaylistEntity(2L, "Keep", false))
+        val gate = CompletableDeferred<Unit>()
+        val delayed = object : UserDataDao by dao {
+            override suspend fun playlistEntries(): List<UserPlaylistEntryEntity> {
+                gate.await()
+                return dao.playlistEntries()
+            }
+        }
+        val store = RoomUserDataStore(context, delayed, FixedClock)
+        try {
+            val selection = mutableSetOf(1L)
+            val delete = store.deletePlaylists(selection)
+            selection.clear()
+            selection.add(2L)
+            val rules = mutableListOf(SmartPlaylistRule.TitleContains("Original"))
+            val draft = SmartPlaylist(10L, "Smart", rules = rules, createdAtMs = 1, updatedAtMs = 1)
+            val create = store.createSmartPlaylist(draft)
+            rules.clear()
+            gate.complete(Unit)
+            assertTrue(delete.await() is PlaylistMutationResult.Success)
+            assertTrue(create.await() is PlaylistMutationResult.Success)
+            assertEquals("Keep", dao.playlists().single().name)
+            assertEquals(listOf(SmartPlaylistRule.TitleContains("Original")),
+                store.userDataSnapshot.value.smartPlaylists.single().rules)
+        } finally {
+            gate.complete(Unit)
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun oversizedPlaylistEditsLeaveTheOriginalRowsIntact() = runBlocking {
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
+        try {
+            val name = "x".repeat(4097)
+            val ids = (1L..100_001L).toList()
+            val invalid = PlaylistMutationResult.InvalidInput
+            assertEquals(invalid, store.createPlaylist(name).await())
+            val created = store.createPlaylist("Safe").await() as PlaylistMutationResult.Success
+            val id = requireNotNull(created.playlistId)
+            assertEquals(invalid, store.renamePlaylist(id, name).await())
+            assertEquals(invalid, store.addSongsToPlaylist(id, ids).await())
+            assertEquals(invalid, store.updatePlaylistSongIds(id, ids).await())
+            assertEquals(invalid, store.importPlaylists(listOf(Playlist(2, "Valid"), Playlist(3, name))).await())
+            assertEquals("Safe", database.userDataDao().playlists().single().name)
+            assertTrue(database.userDataDao().playlistEntries(id).isEmpty())
+        } finally {
+            store.release().await()
+        }
+    }
+
+    @Test
     fun unreadableSmartDefinitionsCannotReplaceSavedRows() = runBlocking {
         val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
         try {
@@ -247,119 +328,6 @@ class RoomUserDataStoreTest : RoomUserDataFixture() {
         database = Room.databaseBuilder(context, ElovaireDatabase::class.java, databaseName).build()
         assertEquals(expectedOrder + expectedOrder.take(20), database.userDataDao().playlistEntries(playlistId).map { it.songId })
         assertEquals("Interaction Test", database.userDataDao().playlist(playlistId)?.name)
-    }
-
-    @Test
-    fun provenMediaRelocationPreservesAllSongReferences() = runBlocking {
-        database.userDataDao().insertPlaylist(UserPlaylistEntity(41L, "Saved", false))
-        database.userDataDao().insertPlaylistEntries(listOf(UserPlaylistEntryEntity(41L, 11L, 0)))
-        database.userDataDao().insertFavorites(listOf(FavoriteSongEntity(11L, 0)))
-        database.userDataDao().insertSongPlayCounts(listOf(SongPlayCountEntity(11L, 4)))
-        database.userDataDao().replaceRecentPlayback(
-            entries = listOf(RecentPlaybackEntity("song", 11L, 0)),
-            state = PlaybackCollectionStateEntity(kind = null, collectionId = null),
-        )
-
-        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
-        val result = store.relocateSongReferences("test-library-commit", mapOf(11L to 22L)).await()
-
-        assertTrue(result is PlaylistMutationResult.Success)
-        assertEquals(listOf(22L), database.userDataDao().playlistEntries(41L).map(UserPlaylistEntryEntity::songId))
-        assertEquals(listOf(22L), database.userDataDao().favorites().map(FavoriteSongEntity::songId))
-        assertEquals(listOf(22L), database.userDataDao().songPlayCounts().map(SongPlayCountEntity::songId))
-        assertEquals(listOf(22L), database.userDataDao().recentPlayback().map(RecentPlaybackEntity::itemId))
-        assertEquals(listOf(22L), store.playlists.value.single { it.id == 41L }.songIds)
-        assertEquals(listOf(22L), store.favoriteSongIds.value)
-        assertEquals(listOf(22L), store.recentSongIds.value)
-        store.release()
-        Unit
-    }
-
-    @Test
-    fun relocationUpdatesOnlyAffectedPlaylistsAcrossLargeIdBatches() = runBlocking {
-        val dao = database.userDataDao()
-        listOf(41L, 42L, 43L).forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
-        dao.insertPlaylistEntries(listOf(
-            UserPlaylistEntryEntity(41L, 11L, 0),
-            UserPlaylistEntryEntity(41L, 22L, 1),
-            UserPlaylistEntryEntity(41L, 33L, 2),
-            UserPlaylistEntryEntity(42L, 11L, 0),
-            UserPlaylistEntryEntity(42L, 44L, 1),
-            UserPlaylistEntryEntity(43L, 55L, 0),
-        ))
-        val replacements = (1_000L..1_600L).associateWith { it + 10_000L } + mapOf(11L to 22L, 33L to 44L)
-
-        dao.relocateSongReferences(replacements)
-
-        assertEquals(listOf(22L, 22L, 44L), dao.songIdsForPlaylist(41L))
-        assertEquals(listOf(22L, 44L), dao.songIdsForPlaylist(42L))
-        assertEquals(listOf(55L), dao.songIdsForPlaylist(43L))
-        assertEquals(listOf(0, 1, 2), dao.playlistEntries(41L).map(UserPlaylistEntryEntity::position))
-    }
-
-    @Test
-    fun relocationUpdatesMoreThanOneBatchOfPlaylists() = runBlocking {
-        val dao = database.userDataDao()
-        val ids = (1L..501L).toList()
-        ids.forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
-        dao.insertPlaylistEntries(ids.map { id -> UserPlaylistEntryEntity(id, 11L, 0) })
-
-        dao.relocateSongReferences(mapOf(11L to 22L))
-
-        val entries = dao.playlistEntries()
-        assertEquals(ids, entries.map(UserPlaylistEntryEntity::playlistId))
-        assertTrue(entries.all { it.songId == 22L && it.position == 0 })
-    }
-
-    @Test
-    fun removingLargeSongBatchesKeepsRemainingReferencesOrdered() = runBlocking {
-        val dao = database.userDataDao()
-        listOf(41L, 42L).forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
-        dao.insertPlaylistEntries(listOf(
-            UserPlaylistEntryEntity(41L, 1L, 0),
-            UserPlaylistEntryEntity(41L, 700L, 1),
-            UserPlaylistEntryEntity(41L, 1_300L, 2),
-            UserPlaylistEntryEntity(42L, 1_001L, 0),
-            UserPlaylistEntryEntity(42L, 1_301L, 1),
-        ))
-        dao.insertFavorites(listOf(1L, 1_001L, 1_300L).mapIndexed { index, id -> FavoriteSongEntity(id, index) })
-
-        dao.removeSongReferences((1L..1_200L).toSet())
-
-        assertEquals(listOf(1_300L), dao.songIdsForPlaylist(41L))
-        assertEquals(listOf(1_301L), dao.songIdsForPlaylist(42L))
-        assertEquals(listOf(0), dao.playlistEntries(41L).map(UserPlaylistEntryEntity::position))
-        assertEquals(listOf(1_300L), dao.favorites().map(FavoriteSongEntity::songId))
-    }
-
-    @Test
-    fun deletingLargePlaylistBatchesPreservesUnselectedRows() = runBlocking {
-        val dao = database.userDataDao()
-        val ids = (1L..1_001L).toSet()
-        (1L..1_002L).forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
-        dao.insertSmartPlaylists((1L..1_002L).map { id -> UserSmartPlaylistEntity(id, "{}") })
-
-        dao.deletePlaylistsAndVerify(ids)
-        dao.deleteSmartPlaylistsAndVerify(ids)
-
-        assertEquals(listOf(1_002L), dao.playlists().map(UserPlaylistEntity::playlistId))
-        assertEquals(listOf(1_002L), dao.smartPlaylists().map(UserSmartPlaylistEntity::playlistId))
-    }
-
-    @Test
-    fun smartPlaylistDeleteRollsBackAllChunksWhenReadbackFails() = runBlocking {
-        val dao = database.userDataDao()
-        val ids = (1L..501L).toSet()
-        dao.insertSmartPlaylists(ids.map { UserSmartPlaylistEntity(it, "{}") })
-        database.openHelper.writableDatabase.execSQL(
-            "CREATE TRIGGER preserve_smart_playlist BEFORE DELETE ON user_smart_playlists " +
-                "WHEN OLD.playlistId = 501 BEGIN SELECT RAISE(IGNORE); END",
-        )
-
-        val failure = runCatching { dao.deleteSmartPlaylistsAndVerify(ids) }.exceptionOrNull()
-
-        assertTrue(failure is IllegalStateException)
-        assertEquals(ids, dao.smartPlaylists().map(UserSmartPlaylistEntity::playlistId).toSet())
     }
 
     @Test
@@ -654,5 +622,121 @@ class RoomUserHistoryTest : RoomUserDataFixture() {
         history.finishWrite(committed = true)
         assertEquals(listOf(search("latest")), history.searchHistory.value)
         assertTrue(writes.isEmpty())
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class RoomPlaylistBatchTest : RoomUserDataFixture() {
+    @Test
+    fun provenMediaRelocationPreservesAllSongReferences() = runBlocking {
+        database.userDataDao().insertPlaylist(UserPlaylistEntity(41L, "Saved", false))
+        database.userDataDao().insertPlaylistEntries(listOf(UserPlaylistEntryEntity(41L, 11L, 0)))
+        database.userDataDao().insertFavorites(listOf(FavoriteSongEntity(11L, 0)))
+        database.userDataDao().insertSongPlayCounts(listOf(SongPlayCountEntity(11L, 4)))
+        database.userDataDao().replaceRecentPlayback(
+            entries = listOf(RecentPlaybackEntity("song", 11L, 0)),
+            state = PlaybackCollectionStateEntity(kind = null, collectionId = null),
+        )
+
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock)
+        val result = store.relocateSongReferences("test-library-commit", mapOf(11L to 22L)).await()
+
+        assertTrue(result is PlaylistMutationResult.Success)
+        assertEquals(listOf(22L), database.userDataDao().playlistEntries(41L).map(UserPlaylistEntryEntity::songId))
+        assertEquals(listOf(22L), database.userDataDao().favorites().map(FavoriteSongEntity::songId))
+        assertEquals(listOf(22L), database.userDataDao().songPlayCounts().map(SongPlayCountEntity::songId))
+        assertEquals(listOf(22L), database.userDataDao().recentPlayback().map(RecentPlaybackEntity::itemId))
+        assertEquals(listOf(22L), store.playlists.value.single { it.id == 41L }.songIds)
+        assertEquals(listOf(22L), store.favoriteSongIds.value)
+        assertEquals(listOf(22L), store.recentSongIds.value)
+        store.release()
+        Unit
+    }
+
+    @Test
+    fun relocationUpdatesOnlyAffectedPlaylistsAcrossLargeIdBatches() = runBlocking {
+        val dao = database.userDataDao()
+        listOf(41L, 42L, 43L).forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
+        dao.insertPlaylistEntries(listOf(
+            UserPlaylistEntryEntity(41L, 11L, 0),
+            UserPlaylistEntryEntity(41L, 22L, 1),
+            UserPlaylistEntryEntity(41L, 33L, 2),
+            UserPlaylistEntryEntity(42L, 11L, 0),
+            UserPlaylistEntryEntity(42L, 44L, 1),
+            UserPlaylistEntryEntity(43L, 55L, 0),
+        ))
+        val replacements = (1_000L..1_600L).associateWith { it + 10_000L } + mapOf(11L to 22L, 33L to 44L)
+
+        dao.relocateSongReferences(replacements)
+
+        assertEquals(listOf(22L, 22L, 44L), dao.songIdsForPlaylist(41L))
+        assertEquals(listOf(22L, 44L), dao.songIdsForPlaylist(42L))
+        assertEquals(listOf(55L), dao.songIdsForPlaylist(43L))
+        assertEquals(listOf(0, 1, 2), dao.playlistEntries(41L).map(UserPlaylistEntryEntity::position))
+    }
+
+    @Test
+    fun relocationUpdatesMoreThanOneBatchOfPlaylists() = runBlocking {
+        val dao = database.userDataDao()
+        val ids = (1L..501L).toList()
+        ids.forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
+        dao.insertPlaylistEntries(ids.map { id -> UserPlaylistEntryEntity(id, 11L, 0) })
+
+        dao.relocateSongReferences(mapOf(11L to 22L))
+
+        val entries = dao.playlistEntries()
+        assertEquals(ids, entries.map(UserPlaylistEntryEntity::playlistId))
+        assertTrue(entries.all { it.songId == 22L && it.position == 0 })
+    }
+
+    @Test
+    fun removingLargeSongBatchesKeepsRemainingReferencesOrdered() = runBlocking {
+        val dao = database.userDataDao()
+        listOf(41L, 42L).forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
+        dao.insertPlaylistEntries(listOf(
+            UserPlaylistEntryEntity(41L, 1L, 0),
+            UserPlaylistEntryEntity(41L, 700L, 1),
+            UserPlaylistEntryEntity(41L, 1_300L, 2),
+            UserPlaylistEntryEntity(42L, 1_001L, 0),
+            UserPlaylistEntryEntity(42L, 1_301L, 1),
+        ))
+        dao.insertFavorites(listOf(1L, 1_001L, 1_300L).mapIndexed { index, id -> FavoriteSongEntity(id, index) })
+
+        dao.removeSongReferences((1L..1_200L).toSet())
+
+        assertEquals(listOf(1_300L), dao.songIdsForPlaylist(41L))
+        assertEquals(listOf(1_301L), dao.songIdsForPlaylist(42L))
+        assertEquals(listOf(0), dao.playlistEntries(41L).map(UserPlaylistEntryEntity::position))
+        assertEquals(listOf(1_300L), dao.favorites().map(FavoriteSongEntity::songId))
+    }
+
+    @Test
+    fun deletingLargePlaylistBatchesPreservesUnselectedRows() = runBlocking {
+        val dao = database.userDataDao()
+        val ids = (1L..1_001L).toSet()
+        (1L..1_002L).forEach { id -> dao.insertPlaylist(UserPlaylistEntity(id, "Playlist $id", false)) }
+        dao.insertSmartPlaylists((1L..1_002L).map { id -> UserSmartPlaylistEntity(id, "{}") })
+
+        dao.deletePlaylistsAndVerify(ids)
+        dao.deleteSmartPlaylistsAndVerify(ids)
+
+        assertEquals(listOf(1_002L), dao.playlists().map(UserPlaylistEntity::playlistId))
+        assertEquals(listOf(1_002L), dao.smartPlaylists().map(UserSmartPlaylistEntity::playlistId))
+    }
+
+    @Test
+    fun smartPlaylistDeleteRollsBackAllChunksWhenReadbackFails() = runBlocking {
+        val dao = database.userDataDao()
+        val ids = (1L..501L).toSet()
+        dao.insertSmartPlaylists(ids.map { UserSmartPlaylistEntity(it, "{}") })
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER preserve_smart_playlist BEFORE DELETE ON user_smart_playlists " +
+                "WHEN OLD.playlistId = 501 BEGIN SELECT RAISE(IGNORE); END",
+        )
+
+        val failure = runCatching { dao.deleteSmartPlaylistsAndVerify(ids) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(ids, dao.smartPlaylists().map(UserSmartPlaylistEntity::playlistId).toSet())
     }
 }

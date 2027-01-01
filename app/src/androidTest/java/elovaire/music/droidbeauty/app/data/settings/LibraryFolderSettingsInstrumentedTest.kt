@@ -13,6 +13,14 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LibraryFolderSettingsInstrumentedTest {
     @Test
+    fun customProviderTreeIdsRemainOpaque() {
+        val uri = android.net.Uri.parse("content://example.provider/tree/primary%3AMusic")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val folder = elovaire.music.droidbeauty.app.data.library.LibraryFolderSelectionResolver.fromTreeUri(context, uri)
+        assertEquals(uri.toString(), folder.path)
+    }
+
+    @Test
     fun legacyFolderMigratesAndExplicitEmptySelectionRemainsEmpty(): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = context.elovaireSettingsDataStore()

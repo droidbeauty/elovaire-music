@@ -4,7 +4,7 @@ import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
+import elovaire.music.droidbeauty.app.domain.model.addDurationMs
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Locale
@@ -36,22 +36,21 @@ internal object AudiobookCatalog {
         val identity = MediaIdentityResolver.resolve(song)
         val songIdentity = MediaIdentityResolver.stableKey(song, identity)
         val mediaId = (identity as? MediaSourceIdentity.MediaStoreItem)?.mediaId
-        val matchingKeys = hashSetOf<String>()
+        val matchingKeys = hashSetOf<BookGroup>()
         var albumFilter = song.albumId
         for (part in songs) {
             if (part.mediaKind != AudioMediaKind.Audiobook) continue
             if (mediaId != null && part.uri.pathSegments.lastOrNull()?.toLongOrNull() != mediaId) continue
             if (MediaIdentityResolver.stableKey(part) != songIdentity) continue
             matchingKeys.add(groupKey(part))
-            // A raw separator in the source makes the legacy grouping key ambiguous.
-            if (part.albumId != albumFilter || '|' in part.uri.toString()) albumFilter = 0L
+            if (part.albumId != albumFilter) albumFilter = 0L
         }
         if (matchingKeys.isEmpty()) return null
 
-        val matchingParts = linkedMapOf<String, MutableList<Song>>()
+        val matchingParts = linkedMapOf<BookGroup, MutableList<Song>>()
         songs.forEach { song ->
             if (song.mediaKind != AudioMediaKind.Audiobook) return@forEach
-            if (albumFilter > 0L && song.albumId != albumFilter && '|' !in song.uri.toString()) return@forEach
+            if (albumFilter > 0L && song.albumId != albumFilter) return@forEach
             val stableKey = groupKey(song)
             if (stableKey in matchingKeys) {
                 matchingParts.getOrPut(stableKey, ::mutableListOf).add(song)
@@ -63,20 +62,28 @@ internal object AudiobookCatalog {
             .minWithOrNull(AUDIOBOOK_COMPARATOR)
     }
 
-    private fun groupKey(song: Song): String {
+    private data class BookGroup(
+        val source: String,
+        val author: String,
+        val albumId: Long? = null,
+        val folder: String? = null,
+        val title: String? = null,
+    )
+
+    private fun groupKey(song: Song): BookGroup {
         val uri = song.uri.toString()
         val prefix = when {
             uri.startsWith("content://media/", ignoreCase = true) -> "content://media/"
             uri.startsWith("elovaire-network://", ignoreCase = true) -> "elovaire-network://"
             else -> "://"
         }
-        val delimiter = uri.indexOf(prefix)
+        val delimiter = if (prefix == "://") uri.indexOf(prefix) else 0
         val start = if (delimiter < 0) 0 else delimiter + prefix.length
         val end = uri.indexOf('/', start)
         val source = uri.substring(start, if (end < 0) uri.length else end).lowercase(Locale.ROOT)
-        val author = (song.albumArtist ?: song.artist).trim().lowercase(Locale.ROOT)
+        val author = (song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist).trim().lowercase(Locale.ROOT)
         return if (song.albumId > 0L) {
-            "$source|album:${song.albumId}|$author"
+            BookGroup(source, author, albumId = song.albumId)
         } else {
             val title = bookTitle(song).lowercase(Locale.ROOT)
             val parent = song.libraryPath
@@ -84,39 +91,74 @@ internal object AudiobookCatalog {
                 ?.substringBeforeLast('/', "")
                 ?.lowercase(Locale.ROOT)
                 .orEmpty()
-            "$source|folder:$parent|$title|$author"
+            BookGroup(source, author, folder = parent, title = title)
         }
     }
 
-    fun legacyStableKey(book: Audiobook): String? = book.parts.firstOrNull()?.song?.let(::groupKey)
+    fun legacyStableKey(book: Audiobook): String? {
+        val song = book.parts.firstOrNull()?.song ?: return null
+        val group = groupKey(song)
+        val author = (song.albumArtist ?: song.artist).trim().lowercase(Locale.ROOT)
+        return if (group.albumId != null) {
+            "${group.source}|album:${group.albumId}|$author"
+        } else {
+            "${group.source}|folder:${group.folder}|${group.title}|$author"
+        }
+    }
 
     private fun buildBook(parts: List<Song>, digest: MessageDigest): Audiobook {
-        val sorted = parts.mapTo(ArrayList(parts.size), ::PartSortKey)
-        sorted.sortWith(PART_COMPARATOR)
-        val seen = HashSet<String>(parts.size)
-        val ordered = ArrayList<Song>(parts.size)
-        var anchor = sorted.first().stableKey
-        for (part in sorted) {
-            if (seen.add(part.stableKey)) ordered.add(part.song)
-            if (part.stableKey < anchor) anchor = part.stableKey
+        if (parts.size == 1) {
+            val song = parts.first()
+            return Audiobook(
+                stableKey = bookKey(MediaIdentityResolver.stableKey(song), digest),
+                title = bookTitle(song),
+                author = song.bookAuthor() ?: "Unknown Author",
+                artUri = song.artUri,
+                durationMs = song.durationMs.coerceAtLeast(0L),
+                parts = listOf(AudiobookPart(song, 1)),
+                description = song.bookDescription(),
+            )
         }
-        val first = ordered.first()
-        val stableKey = "book:" + digest.digest(anchor.toByteArray(StandardCharsets.UTF_8)).toHexString()
-        val author = ordered
-            .asSequence()
-            .mapNotNull { it.albumArtist?.trim()?.takeIf(String::isNotBlank) ?: it.artist.trim().takeIf(String::isNotBlank) }
-            .firstOrNull()
-            ?: "Unknown Author"
+        // Strict disc/track order needs neither file-name keys nor a sorted copy.
+        val sorted = if ((1 until parts.size).any { comparePosition(parts[it - 1], parts[it]) >= 0 }) {
+            parts.mapTo(ArrayList(parts.size), ::PartSortKey).apply { sortWith(PART_COMPARATOR) }
+        } else null
+        val seen = HashSet<String>(parts.size)
+        val ordered = ArrayList<AudiobookPart>(parts.size)
+        var anchor: String? = null
+        var author: String? = null
+        var description: String? = null
+        var artwork: android.net.Uri? = null
+        var duration = 0L
+        for (index in parts.indices) {
+            val part = sorted?.get(index)
+            val song = part?.song ?: parts[index]
+            val key = part?.stableKey ?: MediaIdentityResolver.stableKey(song)
+            if (!seen.add(key)) continue
+            if (anchor == null || key < anchor) anchor = key
+            if (author == null) author = song.bookAuthor()
+            if (description == null) description = song.bookDescription()
+            if (artwork == null) artwork = song.artUri
+            duration = duration.addDurationMs(song.durationMs)
+            ordered.add(AudiobookPart(song, ordered.size + 1))
+        }
         return Audiobook(
-            stableKey = stableKey,
-            title = bookTitle(first),
-            author = author,
-            artUri = ordered.firstNotNullOfOrNull(Song::artUri),
-            durationMs = ordered.sumDurationMs(),
-            parts = ordered.mapIndexed { index, song -> AudiobookPart(song, index + 1) },
-            description = ordered.firstNotNullOfOrNull { it.description?.trim()?.takeIf(String::isNotBlank) },
+            stableKey = bookKey(checkNotNull(anchor), digest),
+            title = bookTitle(ordered.first().song),
+            author = author ?: "Unknown Author",
+            artUri = artwork,
+            durationMs = duration,
+            parts = ordered,
+            description = description,
         )
     }
+
+    private fun bookKey(anchor: String, digest: MessageDigest) =
+        "book:" + digest.digest(anchor.toByteArray(StandardCharsets.UTF_8)).toHexString()
+
+    private fun Song.bookAuthor() = albumArtist?.trim()?.takeIf(String::isNotBlank) ?: artist.trim().takeIf(String::isNotBlank)
+
+    private fun Song.bookDescription() = description?.trim()?.takeIf(String::isNotBlank)
 
     private fun bookTitle(song: Song): String {
         return song.album.trim()
@@ -138,13 +180,18 @@ internal object AudiobookCatalog {
             get() = normalizedName ?: song.fileName.lowercase(Locale.ROOT).also { normalizedName = it }
     }
 
-    private val PART_COMPARATOR = compareBy<PartSortKey>(
-        { it.song.discNumber.coerceAtLeast(1) },
-        { it.song.trackNumber.coerceAtLeast(0) },
-        { it.fileName },
-        { it.song.id },
-        { it.stableKey },
-    )
+    private fun comparePosition(a: Song, b: Song): Int {
+        val disc = a.discNumber.coerceAtLeast(1).compareTo(b.discNumber.coerceAtLeast(1))
+        return if (disc != 0) disc else a.trackNumber.coerceAtLeast(0).compareTo(b.trackNumber.coerceAtLeast(0))
+    }
+
+    private val PART_COMPARATOR = Comparator<PartSortKey> { a, b ->
+        var order = comparePosition(a.song, b.song)
+        if (order == 0) order = a.fileName.compareTo(b.fileName)
+        if (order == 0) order = a.song.id.compareTo(b.song.id)
+        if (order == 0) order = a.stableKey.compareTo(b.stableKey)
+        order
+    }
 
     private val AUDIOBOOK_COMPARATOR = compareBy<Audiobook>(
         { it.title.lowercase(Locale.ROOT) },

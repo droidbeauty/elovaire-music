@@ -243,6 +243,9 @@ internal class AppRuntimeCoordinator(
     }
 }
 
+/** For independent optional operations where failure must not stop subsequent work. */
+internal inline fun runBestEffort(action: () -> Unit): Unit = runCatching(action).getOrDefault(Unit)
+
 /** Attempts every owned release action while preserving the first failure for the caller. */
 @Suppress("TooGenericExceptionCaught")
 internal fun releaseBestEffort(vararg actions: () -> Unit) {

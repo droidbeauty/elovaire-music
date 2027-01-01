@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -306,8 +307,8 @@ internal class NetworkPlaybackCache(
             return created
         } finally {
             if (!initialized) {
-                runCatching { candidate?.release() }
-                runCatching { provider.close() }
+                runBestEffort { candidate?.release() }
+                runBestEffort { provider.close() }
             }
         }
     }

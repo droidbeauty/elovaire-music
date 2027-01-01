@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.tags
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -14,6 +15,7 @@ import elovaire.music.droidbeauty.app.data.audio.AudioFormatDetector
 import elovaire.music.droidbeauty.app.data.audio.DetectedAudioFormat
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
 import elovaire.music.droidbeauty.app.data.audio.AudioTagIO
+import elovaire.music.droidbeauty.app.data.audio.parseMetadataYear
 import elovaire.music.droidbeauty.app.data.audio.EmbeddedDescriptionMetadata
 import elovaire.music.droidbeauty.app.data.artwork.decodeArtworkBytes
 import elovaire.music.droidbeauty.app.data.artwork.isArtworkBoundsSafe
@@ -154,7 +156,6 @@ internal class AlbumTagEditorService(
     ): TagEditApplyResult = withContext(ioDispatcher) {
         mutationRuntime.withTargets(request.songs.map(Song::uri)) {
         logDebug("Applying tag edit songs=${request.songs.size} tracks=${request.tracks.size}")
-        val plans = TagEditPlanner.plansFor(request)
         TagEditPlanner.validationFailure(request)?.let { validationFailure ->
             return@withTargets TagEditApplyResult(
                 editedSongIds = emptyList(),
@@ -172,6 +173,7 @@ internal class AlbumTagEditorService(
                 },
             )
         }
+        val plans = TagEditPlanner.plansFor(request)
         val artwork = (request.coverArtBytes ?: request.coverArtUri?.let(::readBytes))?.let(::validatedArtwork)
         val editedSongIds = mutableListOf<Long>()
         val editedUris = mutableListOf<Uri>()
@@ -332,8 +334,11 @@ internal class AlbumTagEditorService(
                     title = trackEdit?.let { effectiveTrack.title } ?: song.title,
                     artist = trackEdit?.let { effectiveTrack.artist } ?: song.artist,
                     album = request.collectionTitle.valueOr(song.album),
-                    albumArtist = request.collectionArtist.valueOr(song.albumArtist ?: song.artist)
-                        .takeIf(String::isNotBlank),
+                    albumArtist = when (val edit = request.collectionArtist) {
+                        TagFieldEdit.Unchanged -> song.albumArtist
+                        TagFieldEdit.Cleared -> null
+                        is TagFieldEdit.Value -> edit.value.trim().takeIf(String::isNotBlank)
+                    },
                     releaseYear = request.releaseYear.valueOr(song.releaseYear),
                     genre = request.genre.valueOr(song.genre),
                     description = when (val edit = request.collectionDescription) {
@@ -548,7 +553,7 @@ internal class AlbumTagEditorService(
         }
         applyReleaseYear(tag, request.releaseYear)
         if (artwork != null) {
-            runCatching { tag.deleteArtworkField() }
+            runBestEffort { tag.deleteArtworkField() }
             if (tag is FlacTag) {
                 tag.setField(
                     tag.createArtworkField(
@@ -582,7 +587,7 @@ internal class AlbumTagEditorService(
     ) {
         when (edit) {
             TagFieldEdit.Unchanged -> Unit
-            TagFieldEdit.Cleared -> runCatching { tag.deleteField(fieldKey) }
+            TagFieldEdit.Cleared -> runBestEffort { tag.deleteField(fieldKey) }
             is TagFieldEdit.Value -> setOrDeleteTextField(tag, fieldKey, edit.value)
         }
     }
@@ -606,15 +611,15 @@ internal class AlbumTagEditorService(
         when (edit) {
             TagFieldEdit.Unchanged -> Unit
             TagFieldEdit.Cleared -> {
-                runCatching { tag.deleteField(FieldKey.YEAR) }
-                runCatching { tag.deleteField(FieldKey.ORIGINAL_YEAR) }
+                runBestEffort { tag.deleteField(FieldKey.YEAR) }
+                runBestEffort { tag.deleteField(FieldKey.ORIGINAL_YEAR) }
             }
             is TagFieldEdit.Value -> {
                 val year = edit.value.coerceIn(MIN_RELEASE_YEAR, MAX_RELEASE_YEAR).toString()
-                runCatching { tag.deleteField(FieldKey.YEAR) }
+                runBestEffort { tag.deleteField(FieldKey.YEAR) }
                 tag.setField(tag.createField(FieldKey.YEAR, year))
-                runCatching { tag.deleteField(FieldKey.ORIGINAL_YEAR) }
-                runCatching { tag.setField(tag.createField(FieldKey.ORIGINAL_YEAR, year)) }
+                runBestEffort { tag.deleteField(FieldKey.ORIGINAL_YEAR) }
+                runBestEffort { tag.setField(tag.createField(FieldKey.ORIGINAL_YEAR, year)) }
             }
         }
     }
@@ -625,7 +630,7 @@ internal class AlbumTagEditorService(
         value: String?,
     ) {
         val normalizedValue = value?.trim().orEmpty()
-        runCatching { tag.deleteField(fieldKey) }
+        runBestEffort { tag.deleteField(fieldKey) }
         if (normalizedValue.isNotBlank()) {
             tag.setField(tag.createField(fieldKey, normalizedValue))
         }
@@ -671,6 +676,9 @@ internal class AlbumTagEditorService(
             failures += "Description should be cleared"
         }
         checkCleared(FieldKey.YEAR, "Year", expected.shouldClearYear)
+        if (expected.shouldClearYear && tag.hasField(FieldKey.ORIGINAL_YEAR)) {
+            checkCleared(FieldKey.ORIGINAL_YEAR, "Original year", true)
+        }
         checkCleared(FieldKey.GENRE, "Genre", expected.shouldClearGenre)
         check(FieldKey.TRACK, expected.trackNumber, "Track")
         check(FieldKey.DISC_NO, expected.discNumber, "Disc")
@@ -685,9 +693,7 @@ internal class AlbumTagEditorService(
             return actual.substringBefore('/').trim().toIntOrNull() == expected.toIntOrNull()
         }
         if (field == FieldKey.YEAR) {
-            val expectedYear = YEAR_PATTERN.find(expected)?.value
-            val actualYear = YEAR_PATTERN.find(actual)?.value
-            return expectedYear != null && expectedYear == actualYear
+            return parseMetadataYear(actual) == expected.toIntOrNull()
         }
         return normalizeTagText(actual) == normalizeTagText(expected)
     }
@@ -774,7 +780,6 @@ internal class AlbumTagEditorService(
     }
 
     private companion object {
-        val YEAR_PATTERN = Regex("""\b\d{4}\b""")
         const val TEMP_TAG_EDIT_DIR_NAME = "album-tag-edits"
         const val TAG = "AlbumTagEditor"
         const val MIN_RELEASE_YEAR = 1

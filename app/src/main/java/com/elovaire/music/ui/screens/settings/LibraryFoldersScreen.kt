@@ -80,7 +80,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -951,7 +950,9 @@ private fun NetworkSourceEditorScreen(
                                 attemptedSave = false
                             },
                             password = password,
-                            onPasswordChange = {
+                            onPasswordChange = edit@{
+                                // The outgoing field can deliver its last edit after Back cleared the secret.
+                                if (!passwordStep && shouldClearServerSecret(isPasswordStep, protocol)) return@edit
                                 password = it
                                 attemptedSave = false
                                 jellyfinSelection.failure = null
@@ -1859,7 +1860,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                 modifier = passwordModifier.fillMaxWidth(),
                 enabled = passwordEnabled,
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                secure = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             )
         }

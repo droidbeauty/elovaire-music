@@ -293,6 +293,7 @@ class PreferenceStore internal constructor(
     fun resetEqSettings() = settingsPublication.mutate { equalizerPersistence.resetEqSettings() }
 
     override fun setPlaybackVolume(value: Float) {
+        if (!value.isFinite()) return
         val volume = value.coerceIn(0f, 1f)
         updateStateAndPreference(_playbackVolume, volume, KEY_PLAYBACK_VOLUME to volume)
     }
@@ -487,7 +488,7 @@ class PreferenceStore internal constructor(
         val backup = portableSettingsBackup
         val backupValues = backup?.let { currentSettingsValues(settingsPublication.read { preferences.asMap() }) }
         return settingsPublication.publish(settingsRevision) {
-            if (backupValues != null) backup?.checkpointBootSettings(backupValues)
+            if (backupValues != null) backup.checkpointBootSettings(backupValues)
             appliedDurableSettings = true
         }
     }
@@ -1140,7 +1141,7 @@ private class EqualizerSettingsPersistence(
     }
 
     fun saveEqCustomPreset(name: String, settings: EqSettings) {
-        val normalizedName = normalizeEqPresetName(name).take(EqCustomPreset.MAX_NAME_LENGTH)
+        val normalizedName = normalizeEqPresetName(name)
         if (normalizedName.isBlank()) return
         val preset = EqCustomPreset(
             id = stableEqPresetId(normalizedName),
@@ -1155,7 +1156,7 @@ private class EqualizerSettingsPersistence(
     }
 
     fun renameEqCustomPreset(name: String, newName: String) {
-        val normalized = normalizeEqPresetName(newName).take(EqCustomPreset.MAX_NAME_LENGTH)
+        val normalized = normalizeEqPresetName(newName)
         val presets = _eqCustomPresets.value
         val index = presets.indexOfFirst { it.name == name }
         if (index < 0 || normalized.isBlank() || normalized == name ||
@@ -1219,18 +1220,20 @@ private class EqualizerSettingsPersistence(
     }
 
     fun persistEqCustomPresets(presets: List<EqCustomPreset>) {
+        val ids = HashSet<String>(presets.size)
         val normalized = presets
             .mapNotNull { preset ->
-                val name = normalizeEqPresetName(preset.name).take(EqCustomPreset.MAX_NAME_LENGTH)
+                val name = normalizeEqPresetName(preset.name)
                 name.takeIf { it.isNotBlank() }?.let {
                     EqCustomPreset(
-                        id = preset.id.ifBlank { stableEqPresetId(it) },
+                        id = EqPresetCodec.uniqueId(preset.id, it, ids),
                         name = it,
                         settings = EqValuePolicy.sanitize(preset.settings),
                     )
                 }
             }
             .takeLast(EqCustomPreset.MAX_COUNT)
+        if (normalized == _eqCustomPresets.value) return
         val serialized = EqPresetCodec.encode(normalized)
         _eqCustomPresets.value = normalized
         checkpoint(arrayOf(KEY_EQ_CUSTOM_PRESETS to serialized))
@@ -1307,8 +1310,8 @@ private fun SettingsSnapshot.loadEqSettings(): EqSettings {
 private fun SettingsSnapshot.loadEqCustomPresets(): List<EqCustomPreset> =
     EqPresetCodec.decode(this.getString(KEY_EQ_CUSTOM_PRESETS, null), BAND_COUNT)
 
-private fun SettingsSnapshot.loadPlaybackVolume(): Float {
-    return this.getFloat(KEY_PLAYBACK_VOLUME, 1f).coerceIn(0f, 1f)
+internal fun SettingsSnapshot.loadPlaybackVolume(): Float {
+    return getFloat(KEY_PLAYBACK_VOLUME, 1f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 1f
 }
 
 private fun SettingsSnapshot.loadAudiobookPlaybackSpeed(): Float {

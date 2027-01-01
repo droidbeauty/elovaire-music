@@ -1,6 +1,8 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.net.Uri
+import elovaire.music.droidbeauty.app.data.library.LibrarySongDuplicateResolver
+import elovaire.music.droidbeauty.app.data.library.MediaIdentityResolver
 import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
@@ -29,6 +31,66 @@ import kotlin.coroutines.CoroutineContext
 
 @RunWith(AndroidJUnit4::class)
 class PlaybackQueueRemovalInstrumentedTest {
+    @Test
+    fun onlySingleAudioAndDocumentItemsShareProviderKeys() {
+        fun key(value: String) = MediaIdentityResolver.stableKey(song(1).copy(uri = Uri.parse(value)))
+        assertEquals("mediastore:external:1", key("content://media/external/audio/media/1"))
+        for (collection in listOf("video/media", "audio/albums", "images/media")) {
+            val uri = "content://media/external/$collection/1"
+            assertEquals("uri:$uri", key(uri))
+            assertEquals(null, MediaIdentityResolver.mediaStoreVolume(Uri.parse(uri)))
+        }
+        val document = "content://provider/tree/root/document/file"
+        assertEquals("saf:provider:file ", key("$document%20"))
+        assertEquals("saf:provider:file", key(document))
+        assertEquals("uri:$document/children", key("$document/children"))
+    }
+
+    @Test
+    fun remoteLocatorsCannotBecomeLocalFiles() {
+        for (uri in listOf("elovaire-network://server?item=a&path=b", "https://a.example/track.mp3")) {
+            val entry = song(1).copy(uri = Uri.parse(uri), libraryPath = "/music/track.mp3")
+            assertEquals("uri:$uri", MediaIdentityResolver.stableKey(entry))
+            assertEquals(null, LibrarySongDuplicateResolver.realPath(entry))
+        }
+        assertEquals(null, LibrarySongDuplicateResolver.normalizedRealPath("network/server/item"))
+        assertEquals(null, LibrarySongDuplicateResolver.normalizedRealPath("https://a.example/item"))
+    }
+
+    @Test
+    fun queueFallbackConsidersOnlyEligibleLocalTracks() {
+        val original = song(1)
+        val other = original.copy(id = 2L, uri = song(2).uri)
+        val remote = other.copy(uri = Uri.parse("elovaire-network://server?item=2"))
+        val book = other.copy(mediaKind = AudioMediaKind.Audiobook)
+        val refresher = PlaybackQueueMetadataRefresher()
+        fun result(vararg entries: Song) = refresher.reconcileQueue(listOf(original), entries.toList())!!.queue
+        assertEquals(listOf(other), result(book.copy(uri = song(3).uri), remote, other))
+        assertEquals(emptyList<Song>(), result(book))
+        assertEquals(emptyList<Song>(), result(original, original.copy(title = "Different")))
+        assertEquals(emptyList<Song>(), refresher.reconcileQueue(
+            listOf(remote.copy(libraryPath = "network/server/item")),
+            listOf(remote.copy(uri = Uri.parse("elovaire-network://server?item=3"), libraryPath = "network/server/item")),
+        )!!.queue)
+    }
+
+    @Test
+    fun conflictingIncrementalUpdatesCannotPickTheFirstRow() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val player = ExoPlayer.Builder(context).build()
+            try {
+                val old = song(1)
+                val runtime = QueueRuntime(player, PlaybackUiState(queue = listOf(old)))
+                val controller = PlaybackQueueController(runtime, PlaybackQueueMetadataRefresher())
+                controller.refreshQueuedLibraryMetadataIfNeeded(listOf(old.copy(title = "One"), old.copy(title = "Two")))
+                assertEquals(listOf(old), runtime.state.queue)
+            } finally {
+                player.release()
+            }
+        }
+    }
+
     @Test
     fun lateMetadataCannotReplaceAManuallySelectedQueue() = runBlocking {
         val pending = LinkedBlockingQueue<Runnable>()

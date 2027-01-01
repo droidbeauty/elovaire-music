@@ -17,8 +17,9 @@ internal fun albumSearchHistoryEntry(album: Album): SearchHistoryEntry {
 }
 
 internal fun artistSearchHistoryEntry(song: Song): SearchHistoryEntry {
-    val artist = song.albumArtist?.takeIf { it.isNotBlank() } ?: song.artist
-    val normalizedArtist = normalizeSearchName(artist)
+    val albumArtistKey = normalizeSearchName(song.albumArtist.orEmpty())
+    val artist = song.albumArtist?.takeIf { albumArtistKey.isNotBlank() } ?: song.artist
+    val normalizedArtist = albumArtistKey.ifBlank { normalizeSearchName(artist) }
     return SearchHistoryEntry(
         key = "artist:$normalizedArtist",
         kind = SearchHistoryKind.Artist,

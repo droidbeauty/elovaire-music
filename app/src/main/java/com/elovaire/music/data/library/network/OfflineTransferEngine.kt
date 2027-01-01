@@ -71,14 +71,13 @@ internal class OfflineTransferEngine(
         val initial = openMedia(media, 0, -1, null)
         if (initial.readIdentity == null && source.protocol in setOf(NetworkLibraryProtocol.Sftp,
                 NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)) {
-            return try { transferWithoutRevision(itemKey, requestId, media, source, job, initial) }
-            finally { initial.close() }
+            return initial.use { transferWithoutRevision(itemKey, requestId, media, source, job, it) }
         }
         var identity: NetworkReadIdentity? = null
         var stage: String? = null
         var total = 0L
         var revisionKey = ""
-        try {
+        initial.use {
             val current = initial.readIdentity ?: throw OfflineRevisionUnavailableException()
             if (!current.source.enabled || OfflineMediaIdentity.sourceScope(current.source) != media.sourceScope ||
                 OfflineMediaIdentity.itemKey(current.source, resource) != itemKey) throw networkSourceChangedFailure()
@@ -96,7 +95,7 @@ internal class OfflineTransferEngine(
             if (!copyPreparedStage(itemKey, requestId, media, prepared, total, initial, current)) {
                 return OfflineTransferResult.Superseded
             }
-        } finally { initial.close() }
+        }
 
         val current = checkNotNull(identity)
         val stageName = checkNotNull(stage)
@@ -116,7 +115,7 @@ internal class OfflineTransferEngine(
             registry.requireCurrentReadIdentity(current)
         }
         registry.requireCurrentReadIdentity(current)
-        val hash = completed.sha256.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val hash = completed.sha256.toHexString()
         val published = dao.publish(itemKey, requestId, stageName, revisionKey, completed.name, completed.sizeBytes, hash)
         // A crash or cancellation around the Room commit may leave an unreferenced file;
         // reconciliation must decide whether it is safe to remove it.
@@ -184,13 +183,13 @@ internal class OfflineTransferEngine(
         val context = coroutineContext
         openMedia(media, 0, -1, null).use { verification ->
             if (verification.length != total) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Remote media changed during verification")
-            val buffer = ByteArray(64 * 1024)
+            val verifiedInput = RequiredNetworkInput(verification.input)
+            val buffer = ByteArray(minOf(total, 64L * 1024).toInt())
             var remaining = total
             while (remaining > 0L) {
                 context.ensureActive()
                 requireCurrent()
-                val count = verification.input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                if (count <= 0) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Remote verification ended early")
+                val count = verifiedInput.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
                 verificationDigest.update(buffer, 0, count)
                 remaining -= count
             }
@@ -202,7 +201,7 @@ internal class OfflineTransferEngine(
         val completed = files.commit(stage.name, total) { context.ensureActive(); requireCurrent() }
         if (!MessageDigest.isEqual(expectedDigest, completed.sha256)) throw IOException("Offline staging data changed")
         requireCurrent()
-        val hash = completed.sha256.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val hash = completed.sha256.toHexString()
         val published = dao.publish(itemKey, requestId, stage.name, revisionKey, completed.name, completed.sizeBytes, hash)
         return if (published.published) OfflineTransferResult.Published(completed.name, published.previousFileName)
         else OfflineTransferResult.Superseded
@@ -268,6 +267,8 @@ internal class OfflineTransferEngine(
                 context.ensureActive()
                 checkCurrent()
             }
+            context.ensureActive()
+            checkCurrent()
             if (dao.checkpoint(itemKey, requestId, stage, offset) != 1) return false
         }
         return true
@@ -292,7 +293,8 @@ private class RequiredNetworkInput(private val upstream: InputStream) : InputStr
         if (length == 0) return 0
         return try {
             val count = upstream.read(buffer, offset, length)
-            if (count < 0) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Offline transfer ended early")
+            if (count <= 0) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Offline transfer ended early")
+            if (count > length) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Invalid offline transfer length")
             count
         } catch (failure: IOException) {
             if (failure is NetworkRemoteIoException) throw failure
@@ -304,9 +306,5 @@ private class RequiredNetworkInput(private val upstream: InputStream) : InputStr
     }
 }
 
-internal fun offlineBodyReadFailureKind(failure: IOException): RemoteIoFailureKind = when {
-    failure is java.io.EOFException -> RemoteIoFailureKind.ConnectionReset
-    failure is java.net.ProtocolException && failure.message.equals("unexpected end of stream", ignoreCase = true) ->
-        RemoteIoFailureKind.ConnectionReset
-    else -> failure.remoteIoFailureKind()
-}
+internal fun offlineBodyReadFailureKind(failure: IOException): RemoteIoFailureKind =
+    if (failure.isPrematureNetworkEnd()) RemoteIoFailureKind.ConnectionReset else failure.remoteIoFailureKind()

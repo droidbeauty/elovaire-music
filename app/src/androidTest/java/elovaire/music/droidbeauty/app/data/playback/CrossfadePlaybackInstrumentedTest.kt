@@ -117,14 +117,15 @@ class CrossfadePlaybackInstrumentedTest {
         val incoming = fixtureSong(2L, secondUri, 20_000L).copy(
             volumeNormalization = VolumeNormalizationMetadata(trackGainDb = -6f),
         )
+        val third = fixtureSong(3L, firstUri, 20_000L)
         val album = Album(
             id = 9_002L,
             title = "Generated Crossfade",
             artist = "Elovaire Test",
             artUri = null,
-            songCount = 2,
-            durationMs = outgoing.durationMs + incoming.durationMs,
-            songs = listOf(outgoing, incoming),
+            songCount = 3,
+            durationMs = outgoing.durationMs + incoming.durationMs + third.durationMs,
+            songs = listOf(outgoing, incoming, third),
         )
 
         instrumentation.runOnMainSync {
@@ -174,6 +175,101 @@ class CrossfadePlaybackInstrumentedTest {
         assertTrue(advancedPosition >= positionAfterPromotion + 2_500L)
         assertEquals(incoming.id, playbackManager.state.value.currentSong?.id)
         assertTrue("Playback source did not supply muted PCM", mutedPcmBytes.get() > 0)
+        val promotedVersion = playbackManager.playerInstanceVersion.value
+        runBlocking {
+            withTimeout(15_000L) {
+                playbackManager.state.first { it.currentSong?.id == third.id }
+            }
+        }
+        assertTrue("Second transition skipped the fade", playbackManager.playerInstanceVersion.value > promotedVersion)
+    }
+
+    @Test
+    fun endOfSongTimerDuringOverlapRestoresPrimaryAndStopsAtItsEnd() {
+        val songs = listOf(fixtureSong(1L, firstUri, 20_000L), fixtureSong(2L, secondUri, 20_000L))
+        val album = Album(
+            id = 9_002L, title = "Generated Crossfade", artist = "Elovaire Test", artUri = null,
+            songCount = songs.size, durationMs = songs.sumOf { it.durationMs }, songs = songs,
+        )
+        instrumentation.runOnMainSync {
+            playbackManager = PlaybackManager(context, scope, playbackDataSourceFactory = silentWaveFactory())
+            playbackManager.setCrossfadeDurationMs(5_000L)
+            playbackManager.setCrossfadeEnabled(true)
+            playbackManager.playAlbum(album)
+        }
+        runBlocking {
+            withTimeout(26_000L) {
+                withContext(Dispatchers.Main) {
+                    val primary = playbackManager.playerInstance
+                    while (primary.currentPosition < 2_000L || primary.volume !in 0.3f..0.7f) delay(16)
+                    playbackManager.setSleepTimer(SleepTimerOption.EndOfSong)
+                    assertEquals(1f, primary.volume, 0.0001f)
+                }
+                playbackManager.state.first {
+                    check(it.currentSong?.id != songs.last().id) { "Timer allowed incoming song to take over" }
+                    it.queue.isEmpty()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun clearingEndTimerOnTrackWithoutSilentTailKeepsIncomingProgress() {
+        firstUri = insertFixture(audibleUntilSecond = 20)
+        val songs = listOf(fixtureSong(1L, firstUri, 20_000L), fixtureSong(2L, secondUri, 20_000L))
+        val album = Album(
+            id = 9_002L, title = "Generated Crossfade", artist = "Elovaire Test", artUri = null,
+            songCount = songs.size, durationMs = songs.sumOf { it.durationMs }, songs = songs,
+        )
+        instrumentation.runOnMainSync {
+            playbackManager = PlaybackManager(context, scope, playbackDataSourceFactory = silentWaveFactory())
+            playbackManager.setCrossfadeDurationMs(3_000L)
+            playbackManager.setCrossfadeEnabled(true)
+            playbackManager.playAlbum(album)
+        }
+        runBlocking {
+            withTimeout(26_000L) {
+                playbackManager.state.first { it.isPlaying }
+                withContext(Dispatchers.Main) {
+                    playbackManager.setSleepTimer(SleepTimerOption.EndOfSong)
+                    playbackManager.setSleepTimer(SleepTimerOption.Off)
+                }
+                playbackManager.state.first { it.currentSong?.id == songs.last().id }
+                withContext(Dispatchers.Main) {
+                    assertTrue("Incoming playback restarted at the boundary", playbackManager.playerInstance.currentPosition >= 2_500L)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun enqueuingAfterPlaybackStartsArmsFadeWithoutRestartingPlayback() {
+        val first = fixtureSong(1L, firstUri, 20_000L)
+        val next = fixtureSong(2L, secondUri, 20_000L)
+        val album = Album(
+            id = 9_002L, title = "Generated Crossfade", artist = "Elovaire Test", artUri = null,
+            songCount = 1, durationMs = first.durationMs, songs = listOf(first),
+        )
+        instrumentation.runOnMainSync {
+            playbackManager = PlaybackManager(context, scope, playbackDataSourceFactory = silentWaveFactory())
+            playbackManager.setCrossfadeEnabled(true)
+            playbackManager.playAlbum(album)
+        }
+        runBlocking {
+            withTimeout(24_000L) {
+                playbackManager.state.first { it.isPlaying }
+                val version = playbackManager.playerInstanceVersion.value
+                withContext(Dispatchers.Main) {
+                    playbackManager.enqueueSong(next)
+                    playbackManager.cycleRepeatMode()
+                    playbackManager.cycleRepeatMode()
+                    playbackManager.cycleRepeatMode()
+                    assertEquals(version, playbackManager.playerInstanceVersion.value)
+                }
+                playbackManager.state.first { it.currentSong?.id == next.id }
+                assertTrue(playbackManager.playerInstanceVersion.value > version)
+            }
+        }
     }
 
     @Test
@@ -277,10 +373,10 @@ class CrossfadePlaybackInstrumentedTest {
         assertTrue("Playback source did not supply muted PCM", mutedPcmBytes.get() > 0)
     }
 
-    private fun insertFixture(): Uri {
+    private fun insertFixture(audibleUntilSecond: Int = 15): Uri {
         val file = File.createTempFile("crossfade-", ".wav", context.cacheDir)
         fixtureFiles += file
-        file.writeBytes(createWaveFixture())
+        file.writeBytes(createWaveFixture(audibleUntilSecond))
         return Uri.fromFile(file)
     }
 
@@ -327,7 +423,7 @@ class CrossfadePlaybackInstrumentedTest {
         artUri = null,
     )
 
-    private fun createWaveFixture(): ByteArray {
+    private fun createWaveFixture(audibleUntilSecond: Int): ByteArray {
         val sampleRate = 44_100
         val durationSeconds = 20
         val sampleCount = sampleRate * durationSeconds
@@ -348,7 +444,7 @@ class CrossfadePlaybackInstrumentedTest {
         wave.putInt(pcmBytes)
         repeat(sampleCount) { index ->
             val second = index / sampleRate
-            val sample = if (second in 1 until 15) {
+            val sample = if (second in 1 until audibleUntilSecond) {
                 (sin(index * 440.0 * 2.0 * PI / sampleRate) * 8_000.0).toInt().toShort()
             } else {
                 0.toShort()

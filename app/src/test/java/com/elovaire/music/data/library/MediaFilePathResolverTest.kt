@@ -13,6 +13,21 @@ class MediaFilePathResolverTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun missingLocationsAndAmbiguousVolumesCannotRedirectFileOperations() {
+        val roots = listOf(temp.newFolder("first"), temp.newFolder("second"))
+        for (root in roots) {
+            File(root, "same.mp3").createNewFile()
+            File(root, "Music").mkdir()
+            File(root, "Music/same.mp3").createNewFile()
+        }
+        with(MediaFilePathResolver) {
+            assertNull(resolveMediaStoreFilePath(null, "same.mp3", roots.take(1)))
+            assertNull(resolveMediaStoreFilePath("Music/..", "same.mp3", roots.take(1)))
+            assertNull(resolveMediaStoreFilePath("Music", "same.mp3", roots))
+        }
+    }
+
+    @Test
     fun mediaStorePathRequiresARegularFileContainedByStorageRoot() {
         val root = temp.newFolder("storage")
         val music = File(root, "Music").apply { mkdirs() }

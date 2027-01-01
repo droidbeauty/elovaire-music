@@ -15,19 +15,20 @@ internal data class TagEditPlan(
 
 internal object TagEditPlanner {
     fun validationFailure(request: TagMutationRequest): TagEditValidationFailure? {
-        val songIds = request.songs.map(Song::id)
-        if (songIds.size != songIds.toSet().size) {
-            return TagEditValidationFailure.InvalidTrackSelection
+        val remaining = HashSet<Long>(request.songs.size)
+        for (song in request.songs) {
+            if (song.id == 0L || !remaining.add(song.id)) return TagEditValidationFailure.InvalidTrackSelection
         }
-        val albumSongIds = songIds.toHashSet()
-        val trackIds = request.tracks.map(EditableAlbumTrack::songId)
-        if (trackIds.size != trackIds.toSet().size || trackIds.any { it !in albumSongIds }) {
-            return TagEditValidationFailure.InvalidTrackSelection
+        for (track in request.tracks) {
+            if (!remaining.remove(track.songId)) return TagEditValidationFailure.InvalidTrackSelection
+            if (track.trackNumber !in VALID_TAG_NUMBER_RANGE || track.discNumber !in VALID_TAG_NUMBER_RANGE) {
+                return TagEditValidationFailure.InvalidTrackNumber
+            }
+            if (track.title.length > MAX_TAG_TEXT_LENGTH || track.artist.length > MAX_TAG_TEXT_LENGTH) {
+                return TagEditValidationFailure.TextTooLong
+            }
         }
-        if (request.tracks.any { it.trackNumber !in VALID_TAG_NUMBER_RANGE || it.discNumber !in VALID_TAG_NUMBER_RANGE }) {
-            return TagEditValidationFailure.InvalidTrackNumber
-        }
-        if (request.textValues().any { it.length > MAX_TAG_TEXT_LENGTH }) {
+        if (request.collectionTitle.tooLong() || request.collectionArtist.tooLong() || request.genre.tooLong()) {
             return TagEditValidationFailure.TextTooLong
         }
         if ((request.collectionDescription as? TagFieldEdit.Value<String>)
@@ -86,15 +87,8 @@ private fun TagMutationRequest.hasAlbumLevelChanges(): Boolean {
         genre !is TagFieldEdit.Unchanged
 }
 
-private fun TagMutationRequest.textValues(): Sequence<String> = sequence {
-    tracks.forEach {
-        yield(it.title)
-        yield(it.artist)
-    }
-    listOf(collectionTitle, collectionArtist, genre).forEach { edit ->
-        (edit as? TagFieldEdit.Value)?.value?.let { yield(it) }
-    }
-}
+private fun TagFieldEdit<String>.tooLong(): Boolean =
+    this is TagFieldEdit.Value && value.length > MAX_TAG_TEXT_LENGTH
 
 internal const val MAX_TAG_ARTWORK_BYTES = 16 * 1024 * 1024
 private const val MAX_TAG_TEXT_LENGTH = 4_096

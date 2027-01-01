@@ -83,8 +83,13 @@ internal object SmartPlaylistEngine {
             var count = 0
             var next = Long.MAX_VALUE
             val recent = item.source.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
-            if (rows != null && item.rules.isEmpty() && !recent) {
-                return Batch(emptyList(), next, minOf(rows.size, limit))
+            if (item.rules.isEmpty() && !recent) {
+                if (rows != null) return Batch(emptyList(), next, minOf(rows.size, limit))
+                for (index in songs.indices) {
+                    if (index and 127 == 0) checkActive()
+                    if (songs[index].mediaKind == AudioMediaKind.Music && ++count == limit) break
+                }
+                return Batch(emptyList(), next, count)
             }
             for (index in (rows ?: songs).indices) {
                 if (index and 127 == 0) checkActive()
@@ -110,6 +115,18 @@ internal object SmartPlaylistEngine {
             if (definitions.isEmpty()) return Batch(emptyList(), Long.MAX_VALUE)
             val context = ResolutionContext(favorites, counts, nowMs)
             val prior = previousContext
+            if (countOnly) {
+                val definition = definitions.single()
+                val cached = previous[definition.id]
+                val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
+                if (cached != null && cached.prepared.source.copy(limit = definition.limit) == definition &&
+                    cached.isCurrent(prior, context, recent)
+                ) {
+                    checkActive()
+                    val limit = definition.limit?.takeIf { it > 0 } ?: Int.MAX_VALUE
+                    return Batch(emptyList(), cached.expires, minOf(limit, cached.result.totalMatchedBeforeLimit))
+                }
+            }
             val prepared = definitions.map { definition ->
                 previous[definition.id]?.prepared?.takeIf { !countOnly && it.source == definition }
                     ?: PreparedSmartPlaylist(definition, countOnly = countOnly)
@@ -117,16 +134,28 @@ internal object SmartPlaylistEngine {
             val required = prepared.fold(needs) { acc, item -> acc + item.normalizationNeeds }
             // Full previews scan every row. Reuse this revision across successive keystrokes,
             // but preserve early termination for previews with a result limit.
-            val needsRows = if (countOnly) definitions.single().limit == null else prepared.any { !it.shuffleAll }
+            val needsRows = if (countOnly) {
+                definitions.single().limit == null && prepared.single().rules.isNotEmpty()
+            } else prepared.any { !it.shuffleAll }
             if (needsRows && (normalized == null || required != needs)) {
-                normalized = buildList {
-                    val metadata = HashMap<String, String>()
-                    songs.forEachIndexed { index, song ->
+                val existing = normalized
+                val missing = required - needs
+                val metadata = HashMap<String, String>()
+                fun row(song: Song, previous: NormalizedSong? = null) =
+                    NormalizedSong.create(song, missing, previous) { value ->
+                        metadata.getOrPut(value) { value.normalizeSmartText() }
+                    }
+                normalized = if (existing == null) {
+                    buildList {
+                        songs.forEachIndexed { index, song ->
+                            if (index and 127 == 0) checkActive()
+                            if (song.mediaKind == AudioMediaKind.Music) add(row(song))
+                        }
+                    }
+                } else {
+                    existing.mapIndexed { index, old ->
                         if (index and 127 == 0) checkActive()
-                        if (song.mediaKind != AudioMediaKind.Music) return@forEachIndexed
-                        add(NormalizedSong.create(song, required) { value ->
-                            metadata.getOrPut(value) { value.normalizeSmartText() }
-                        })
+                        row(old.song, old)
                     }
                 }
                 needs = required
@@ -138,22 +167,41 @@ internal object SmartPlaylistEngine {
                 val definition = item.source
                 val old = previous[definition.id]
                 val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
-                if (old != null && old.prepared === item && old.isCurrent(prior, context, recent)) return@map old
-                if (item.shuffleAll) {
-                    val keyed = ArrayList<RandomSong>(songs.size)
-                    songs.forEachIndexed { index, song ->
-                        if (index and 127 == 0) checkActive()
-                        if (song.mediaKind == AudioMediaKind.Music) keyed.add(RandomSong(song, stableRandomKey(definition.id, song.id)))
+                if (old != null && old.isCurrent(prior, context, recent)) {
+                    if (old.prepared === item) return@map old
+                    // A shorter limit only needs a prefix of the same stable ordering.
+                    val limit = definition.limit
+                    if (limit != null && limit in 1..old.result.songs.size &&
+                        old.prepared.source.copy(limit = limit) == definition
+                    ) {
+                        val result = old.result.copy(playlist = definition, songs = old.result.songs.take(limit))
+                        return@map Resolved(item, result, old.expires)
                     }
-                    val ordered = sortedMatches(keyed, definition.limit) { a, b -> a.key.compareTo(b.key) }.map(RandomSong::song)
-                    return@map Resolved(item, SmartPlaylistResult(definition, ordered, keyed.size), Long.MAX_VALUE)
                 }
                 var next = Long.MAX_VALUE
+                val keyed = if (definition.sort.field == SmartPlaylistSortField.Random) {
+                    ArrayList<RandomSong>(if (item.shuffleAll) songs.size else 0)
+                } else null
                 val matched = ArrayList<NormalizedSong>()
-                checkNotNull(rows).forEachIndexed { index, row ->
-                    if (index and 127 == 0) checkActive()
-                    if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, nowMs))
-                    if (row.matches(item, context)) matched.add(row)
+                if (item.shuffleAll) {
+                    checkNotNull(keyed)
+                    songs.forEachIndexed { index, song ->
+                        if (index and 127 == 0) checkActive()
+                        if (song.mediaKind == AudioMediaKind.Music) keyed.add(RandomSong(song, definition.id))
+                    }
+                } else {
+                    checkNotNull(rows).forEachIndexed { index, row ->
+                        if (index and 127 == 0) checkActive()
+                        if (recent) next = minOf(next, nextWindowChange(row.song.dateAddedSeconds, nowMs))
+                        if (row.matches(item, context)) {
+                            if (keyed == null) matched.add(row) else keyed.add(RandomSong(row.song, definition.id))
+                        }
+                    }
+                }
+                if (keyed != null) {
+                    checkActive()
+                    val ordered = shuffled(definition, keyed)
+                    return@map Resolved(item, SmartPlaylistResult(definition, ordered, keyed.size), next)
                 }
                 checkActive()
                 val ordered = sort(definition, matched, context)
@@ -236,16 +284,23 @@ internal object SmartPlaylistEngine {
                 return sortedMatches(counted, definition.limit, if (descending) order.reversed() else order)
                     .map { it.row.song }
             }
-            SmartPlaylistSortField.Random -> return sortedMatches(songs, definition.limit) { a, b ->
-                stableRandomKey(definition.id, a.song.id).compareTo(stableRandomKey(definition.id, b.song.id))
-            }.map(NormalizedSong::song)
+            SmartPlaylistSortField.Random -> error("Random playlists are keyed during matching")
         }
         val ordered = if (definition.sort.field == SmartPlaylistSortField.Title) titleOrder else comparator.then(titleOrder)
         return sortedMatches(songs, definition.limit, if (descending) ordered.reversed() else ordered)
             .map(NormalizedSong::song)
     }
 
-    private class RandomSong(val song: Song, val key: Long)
+    private fun shuffled(definition: SmartPlaylist, keyed: MutableList<RandomSong>): List<Song> {
+        val descending = definition.sort.direction == SortDirection.Descending
+        return sortedMatches(keyed, definition.limit) { a, b ->
+            if (descending) b.key.compareTo(a.key) else a.key.compareTo(b.key)
+        }.map(RandomSong::song)
+    }
+
+    private class RandomSong(val song: Song, playlistId: Long) {
+        val key = stableRandomKey(playlistId, song.id)
+    }
 
     private class CountedSong(val row: NormalizedSong, val count: Int)
 
@@ -292,25 +347,32 @@ private class NormalizedSong(
         inline fun create(
             song: Song,
             needs: NormalizationNeeds,
+            previous: NormalizedSong? = null,
             normalizeMetadata: (String) -> String = String::normalizeSmartText,
         ): NormalizedSong {
             val hasFileFormat = needs.fileFormat
             return NormalizedSong(
                 song = song,
-                normalizedTitle = song.title.takeIf { needs.title }?.normalizeSmartText().orEmpty(),
+                normalizedTitle = if (needs.title) song.title.normalizeSmartText() else previous?.normalizedTitle.orEmpty(),
                 normalizedArtist = if (needs.artist) {
                     normalizeMetadata(song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist)
-                } else "",
-                normalizedAlbum = if (needs.album) normalizeMetadata(song.album) else "",
-                normalizedGenre = if (needs.genre) normalizeMetadata(song.genre) else "",
-                normalizedAudioFormat = song.audioFormat.takeIf { hasFileFormat }?.lowercase(Locale.ROOT).orEmpty(),
-                normalizedFileExtension = song.fileName
-                    .takeIf { hasFileFormat }
-                    ?.substringAfterLast('.', "")
-                    ?.lowercase(Locale.ROOT)
-                    .orEmpty(),
-                normalizedLibraryPath = song.libraryPath
-                    ?.takeIf { needs.folder }
+                } else previous?.normalizedArtist.orEmpty(),
+                normalizedAlbum = if (needs.album) normalizeMetadata(song.album) else previous?.normalizedAlbum.orEmpty(),
+                normalizedGenre = if (needs.genre) normalizeMetadata(song.genre) else previous?.normalizedGenre.orEmpty(),
+                normalizedAudioFormat = if (hasFileFormat) {
+                    song.audioFormat.trim().trimStart('.').lowercase(Locale.ROOT)
+                } else previous?.normalizedAudioFormat.orEmpty(),
+                normalizedFileExtension = if (hasFileFormat) {
+                    song.fileName.substringAfterLast('.', "").trim().lowercase(Locale.ROOT)
+                } else previous?.normalizedFileExtension.orEmpty(),
+                normalizedLibraryPath = if (!needs.folder) previous?.normalizedLibraryPath.orEmpty() else song.libraryPath
+                    ?.replace('\\', '/')
+                    ?.let { path ->
+                        val separator = path.lastIndexOf('/')
+                        if (path.length - separator - 1 == song.fileName.length && path.endsWith(song.fileName)) {
+                            path.take(separator.coerceAtLeast(0))
+                        } else path
+                    }
                     ?.normalizeSmartText()
                     .orEmpty(),
             )
@@ -355,6 +417,15 @@ private data class NormalizationNeeds(
     val fileFormat: Boolean = false,
     val folder: Boolean = false,
 ) {
+    operator fun minus(other: NormalizationNeeds) = NormalizationNeeds(
+        title = title && !other.title,
+        artist = artist && !other.artist,
+        album = album && !other.album,
+        genre = genre && !other.genre,
+        fileFormat = fileFormat && !other.fileFormat,
+        folder = folder && !other.folder,
+    )
+
     operator fun plus(other: NormalizationNeeds): NormalizationNeeds = NormalizationNeeds(
         title = title || other.title,
         artist = artist || other.artist,
@@ -374,7 +445,7 @@ private data class PreparedSmartPlaylistRule(
         is SmartPlaylistRule.AlbumContains -> rule.query.normalizeSmartText()
         is SmartPlaylistRule.GenreMatches -> rule.query.normalizeSmartText()
         is SmartPlaylistRule.FileFormatIs -> rule.extension.trim().trimStart('.').lowercase(Locale.ROOT)
-        is SmartPlaylistRule.FolderContains -> rule.query.normalizeSmartText()
+        is SmartPlaylistRule.FolderContains -> rule.query.replace('\\', '/').normalizeSmartText()
         is SmartPlaylistRule.FavoriteIs,
         is SmartPlaylistRule.DurationBetween,
         is SmartPlaylistRule.PlayCount,
@@ -404,18 +475,27 @@ private fun String.matchesTextRule(
 }
 
 internal fun String.normalizeSmartText(): String {
-    val text = trim().lowercase(Locale.ROOT)
+    val text = trim { it.isWhitespace() || it == '\u0085' }.lowercase(Locale.ROOT)
     for (index in text.indices) {
         val char = text[index]
-        val repeatedSpace = char == ' ' && index > 0 && text[index - 1] == ' '
-        if (repeatedSpace || char != ' ' && (char.isWhitespace() || char == '\u0085')) {
-            return text.replace(SmartWhitespaceRegex, " ")
+        if (char in '!'..'~') continue
+        if (char == ' ') {
+            if (index == 0 || text[index - 1] != ' ') continue
+        } else if (!char.isWhitespace() && char != '\u0085') continue
+        return buildString(text.length) {
+            append(text, 0, index)
+            for (position in index until text.length) {
+                val next = text[position]
+                if (next !in '!'..'~' && (next.isWhitespace() || next == '\u0085')) {
+                    if (lastOrNull() != ' ') append(' ')
+                } else {
+                    append(next)
+                }
+            }
         }
     }
     return text
 }
-
-private val SmartWhitespaceRegex = Regex("\\s+")
 
 private fun stableRandomKey(
     playlistId: Long,

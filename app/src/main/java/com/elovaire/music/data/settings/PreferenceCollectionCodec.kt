@@ -11,8 +11,9 @@ internal object PreferenceCollectionCodec {
     const val RECORD_SEPARATOR = "\u001E"
     private const val FIELD_SEPARATOR = "\u001F"
     private const val VERSIONED_PREFIX = "v2:"
-    private const val MAX_SERIALIZED_FIELD_CHARS = 32 * 1024
     private const val MAX_DECODED_FIELD_CHARS = 16 * 1024
+    // A three-byte UTF-8 character occupies four Base64 characters.
+    private const val MAX_SERIALIZED_FIELD_CHARS = MAX_DECODED_FIELD_CHARS * 4
     private const val MAX_PLAY_COUNT_SERIALIZED_CHARS = 4 * 1024 * 1024
     const val MAX_PLAY_COUNT_ENTRIES = 100_000
 
@@ -27,8 +28,9 @@ internal object PreferenceCollectionCodec {
     ).joinToString(FIELD_SEPARATOR, prefix = VERSIONED_PREFIX, transform = ::encodeField)
 
     fun deserializeSearchHistory(value: String): SearchHistoryEntry? {
-        if (value.length > MAX_SERIALIZED_FIELD_CHARS) return null
         val versioned = value.startsWith(VERSIONED_PREFIX)
+        val maxLength = if (versioned) VERSIONED_PREFIX.length + 6 + 7 * MAX_SERIALIZED_FIELD_CHARS else 32 * 1024
+        if (value.length > maxLength) return null
         if (!versioned && VERSIONED_PREFIX_MARKER.containsMatchIn(value)) return null
         val parts = (if (versioned) value.removePrefix(VERSIONED_PREFIX) else value)
             .split(FIELD_SEPARATOR, limit = 8)
@@ -54,13 +56,15 @@ internal object PreferenceCollectionCodec {
     ).joinToString(FIELD_SEPARATOR, prefix = VERSIONED_PREFIX, transform = ::encodeField)
 
     fun deserializeLibraryFolder(value: String): LibraryFolderSelection? {
-        if (value.length > MAX_SERIALIZED_FIELD_CHARS) return null
         val versioned = value.startsWith(VERSIONED_PREFIX)
+        val maxLength = if (versioned) VERSIONED_PREFIX.length + 3 + 4 * MAX_SERIALIZED_FIELD_CHARS else 32 * 1024
+        if (value.length > maxLength) return null
         if (!versioned && VERSIONED_PREFIX_MARKER.containsMatchIn(value)) return null
         val parts = (if (versioned) value.removePrefix(VERSIONED_PREFIX) else value)
             .split(FIELD_SEPARATOR, limit = 5)
         if (parts.size != 4) return null
         val fields = if (versioned) parts.map { decodeField(it) ?: return null } else parts
+        if ('\u0000' in fields[0] || '\u0000' in fields[1]) return null
         val path = fields[1].trimCodecWhitespace()
         val uri = fields[0].takeIf(String::isNotBlank)?.let(::parseStoredFolderUri)
         if (fields[0].isNotBlank() && uri == null) return null
@@ -69,12 +73,13 @@ internal object PreferenceCollectionCodec {
             uri = uri,
             path = path.ifBlank { uri.toString() },
             displayName = fields[2].trimCodecWhitespace().ifBlank { "Library folder" },
-            isDefaultMusicFolder = fields[3].toBooleanStrictOrNull() == true,
+            isDefaultMusicFolder = fields[3].toBooleanStrictOrNull() ?: return null,
         )
     }
 
     fun serializePlayCounts(counts: Map<Long, Int>): String = buildString {
         for ((id, count) in counts) {
+            require(isValidMediaId(id) && count >= 0)
             if (isNotEmpty()) append(',')
             append(id).append(':').append(count)
         }
@@ -109,10 +114,14 @@ internal object PreferenceCollectionCodec {
 
     private fun decodeField(value: String): String? {
         if (value.length > MAX_SERIALIZED_FIELD_CHARS) return null
-        return runCatching {
-            String(java.util.Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+        return try {
+            java.util.Base64.getUrlDecoder().decode(value).decodeToString(throwOnInvalidSequence = true)
                 .takeIf { it.length <= MAX_DECODED_FIELD_CHARS }
-        }.getOrNull()
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            null
+        }
     }
 
     private fun parseStoredFolderUri(raw: String): Uri? {

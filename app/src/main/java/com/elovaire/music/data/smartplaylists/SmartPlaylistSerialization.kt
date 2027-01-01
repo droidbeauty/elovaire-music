@@ -9,23 +9,25 @@ private const val FieldSeparator = "\u001F"
 private const val ListSeparator = "\u001D"
 
 internal fun serializeSmartPlaylists(playlists: List<SmartPlaylist>): String {
-    return Prefix + playlists.filterNot(SmartPlaylist::isBuiltIn).joinToString(RecordSeparator) { playlist ->
-        listOf(
-            playlist.id.toString(),
-            playlist.name.smartEncode(),
-            playlist.matchMode.name,
-            playlist.rules.joinToString(ListSeparator) { it.serializeRule() }.smartEncode(),
-            playlist.sort.field.name,
-            playlist.sort.direction.name,
-            playlist.limit?.toString().orEmpty(),
-            playlist.createdAtMs.toString(),
-            playlist.updatedAtMs.toString(),
-        ).joinToString(FieldSeparator)
+    return buildString {
+        append(Prefix)
+        for (playlist in playlists) {
+            if (playlist.isBuiltIn) continue
+            if (length > Prefix.length) append(RecordSeparator)
+            append(playlist.id).append(FieldSeparator)
+            append(playlist.name.smartEncode()).append(FieldSeparator)
+            append(playlist.matchMode.name).append(FieldSeparator)
+            append(playlist.rules.joinToString(ListSeparator) { it.serializeRule() }.smartEncode()).append(FieldSeparator)
+            append(playlist.sort.field.name).append(FieldSeparator)
+            append(playlist.sort.direction.name).append(FieldSeparator)
+            playlist.limit?.let { append(it) }
+            append(FieldSeparator).append(playlist.createdAtMs).append(FieldSeparator).append(playlist.updatedAtMs)
+        }
     }
 }
 
 internal fun deserializeSmartPlaylists(value: String?): List<SmartPlaylist> {
-    val raw = value?.takeIf { it.isNotBlank() } ?: return emptyList()
+    val raw = value?.removePrefix("\uFEFF")?.takeIf { it.isNotBlank() } ?: return emptyList()
     if (raw.length > MAX_SMART_PLAYLIST_SERIALIZED_CHARS) return emptyList()
     val versioned = raw.startsWith(Prefix)
     if (!versioned && VERSIONED_PREFIX_MARKER.containsMatchIn(raw)) return emptyList()
@@ -167,8 +169,10 @@ private fun deserializeSingleTextRule(
     return create(value)
 }
 
+private val smartEncoder = Base64.getUrlEncoder().withoutPadding()
+
 private fun String.smartEncode(): String {
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(toByteArray(Charsets.UTF_8))
+    return smartEncoder.encodeToString(toByteArray(Charsets.UTF_8))
 }
 
 private fun String.smartDecode(maxChars: Int = MAX_SMART_PLAYLIST_TEXT_CHARS): String? {

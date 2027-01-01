@@ -7,6 +7,22 @@ import org.junit.Test
 
 class PlaybackProgressControllerTest {
     @Test
+    fun durationCorrectionsClampBothPreviewAndUnsettledSeek() {
+        val controller = PlaybackProgressController { 0L }
+        fun snapshot(duration: Long) = controller.onPlayerSnapshot(1L, 0L, 0L, duration, 0L, false)
+        val initial = snapshot(60_000)
+        assertTrue(initial === snapshot(60_000))
+        controller.beginScrub()
+        controller.updateScrubPosition(55_000)
+        assertEquals(40_000L, snapshot(40_000).scrubPreviewPositionMs)
+        assertEquals(40_000L, snapshot(60_000).displayPositionMs)
+        controller.finishScrub(40_000)
+        assertEquals(30_000L, snapshot(30_000).displayPositionMs)
+        assertEquals(30_000L, snapshot(60_000).displayPositionMs)
+        assertTrue(controller.needsActivePolling())
+    }
+
+    @Test
     fun replacingAPendingSeekStartsANewSettlementDeadline() {
         var nowMs = 0L
         val controller = PlaybackProgressController { nowMs }

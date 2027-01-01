@@ -64,7 +64,7 @@ internal fun ElovaireRootReadyHost(
         RootRouteRegistry.PLAYLIST -> origin == PLAYLISTS_ROUTE || origin == SEARCH_ROUTE
         RootRouteRegistry.SMART_PLAYLIST -> origin == PLAYLISTS_ROUTE
         RootRouteRegistry.ALBUM, RootRouteRegistry.ARTIST -> origin == SEARCH_ROUTE ||
-            (origin == RootRouteRegistry.LIBRARY_COLLECTION && previous?.libraryCollectionKindArg() ==
+            (origin == RootRouteRegistry.LIBRARY_COLLECTION && previous.libraryCollectionKindArg() ==
                 if (currentRoute == RootRouteRegistry.ALBUM) LibraryCollectionKind.Albums else LibraryCollectionKind.Artists)
         else -> false
     }

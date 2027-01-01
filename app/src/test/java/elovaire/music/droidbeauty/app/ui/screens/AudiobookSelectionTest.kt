@@ -10,6 +10,20 @@ import org.junit.Test
 
 class AudiobookSelectionTest {
     @Test
+    fun pruningStopsWhenAllSelectedKeysAreFoundAndPreservesSelectionOrder() {
+        val books = object : AbstractList<Audiobook>() {
+            override val size = 10_000
+            override fun get(index: Int): Audiobook = when (index) {
+                0, 1 -> audiobook("first", song(1))
+                2 -> audiobook("second", song(2))
+                else -> error("All keys were already found")
+            }
+        }
+        val selected = linkedSetOf("second", "first")
+        assertEquals(selected.toList(), pruneAudiobookSelection(selected, books).toList())
+    }
+
+    @Test
     fun emptySelectionDoesNotTraverseTheLibrary() {
         val books = object : AbstractList<Audiobook>() {
             override val size: Int get() = 10_000

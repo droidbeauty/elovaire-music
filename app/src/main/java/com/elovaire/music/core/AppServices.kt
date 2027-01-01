@@ -578,7 +578,11 @@ internal class AppServices(
                     emptyList()
                 }
             }
-                .map(List<Pair<String, String>>::distinct)
+                .map { mappings ->
+                    // Never move an ambiguous legacy checkpoint to an arbitrary book.
+                    val counts = mappings.groupingBy { it.first }.eachCount()
+                    mappings.filter { counts[it.first] == 1 }
+                }
                 .distinctUntilChanged()
                 .collect { mappings ->
                     mappings.forEach { (legacyKey, stableKey) ->

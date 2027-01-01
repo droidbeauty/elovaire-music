@@ -75,8 +75,8 @@ internal class OpenSubsonicClient(
     fun apiKeyAccount(): String {
         check(apiKey != null) { "An API key is required" }
         return parseJson {
-            json("tokenInfo").getJSONObject("tokenInfo").getString("username")
-                .takeIf { it.isNotBlank() && it == it.trim() && it.length <= 2048 && it.none(Char::isISOControl) }
+            (json("tokenInfo").getJSONObject("tokenInfo").opt("username") as? String)
+                ?.takeIf { it.isNotBlank() && it == it.trim() && it.length <= 2048 && it.none(Char::isISOControl) }
                 ?: throw IOException("Invalid OpenSubsonic account")
         }
     }
@@ -161,18 +161,16 @@ internal class OpenSubsonicClient(
             throw IOException("Invalid OpenSubsonic track type")
         }
         val seconds = song.optLong("duration", -1L)
-        val number = song.optInt("track", -1)
-        val genres = song.optJSONArray("genres")?.let { values ->
-            (0 until values.length()).map { values.getJSONObject(it).getString("name") }
-                .filter(String::isNotBlank).joinToString(", ").takeIf(String::isNotBlank)
-        }
-        return OpenSubsonicTrack(id, song.optString("title", ""), song.optionalString("album"),
+        val number = song.trackNumberField("track")
+        val genres = song.optJSONArray("genres").metadataStrings("name")
+            .takeIf { it.isNotEmpty() }?.joinToString(", ")
+        return OpenSubsonicTrack(id, (song.opt("title") as? String).orEmpty(), song.optionalString("album"),
             song.optionalString("displayArtist") ?: song.optionalString("artist"), seconds.takeIf { it in 0..Long.MAX_VALUE / 1000 }?.times(1000),
-            number.takeIf { it > 0 }, song.optionalString("coverArt")?.takeIf(::validOpenSubsonicId),
+            number, song.optionalString("coverArt")?.takeIf(::validOpenSubsonicId),
             song.optionalString("albumId")?.takeIf(::validOpenSubsonicId),
             song.optBoolean("isVideo", false) || song.optString("type").equals("video", ignoreCase = true),
-            song.optInt("year", 0).takeIf { it in 1..9999 }, genres ?: song.optionalString("genre"),
-            song.optInt("discNumber", 0).takeIf { it > 0 }, song.optionalString("suffix"),
+            song.trackNumberField("year")?.takeIf { it <= 9999 }, genres ?: song.optionalString("genre"),
+            song.trackNumberField("discNumber"), song.optionalString("suffix"),
             song.optionalString("displayAlbumArtist") ?: (song.opt("albumArtist") as? String)?.takeIf(String::isNotBlank))
     }
 
@@ -278,7 +276,7 @@ internal class OpenSubsonicClient(
     }
 
     private fun readEnvelope(response: Response): JSONObject {
-        val body = response.body ?: throw IOException("OpenSubsonic response is empty")
+        val body = response.body
         if (body.contentLength() > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
         val source = body.source()
         sanitizedServerRead { source.request(MAX_JSON_BYTES + 1) }

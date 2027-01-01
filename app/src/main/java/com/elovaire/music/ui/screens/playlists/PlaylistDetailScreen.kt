@@ -11,10 +11,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +86,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.miscPhrase
 import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
-import elovaire.music.droidbeauty.app.ui.motion.ElovaireAnimatedVisibility
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import elovaire.music.droidbeauty.app.ui.motion.MotionEasing
 import elovaire.music.droidbeauty.app.ui.motion.elovaireListReveal
@@ -237,16 +233,19 @@ internal fun PlaylistDetailScreen(
     val playlistSongMenuActions = remember(defaultSongMenuActions) {
         defaultSongMenuActions.copy(deletePhrase = UiPhrase.RemoveFromList)
     }
-    val playlistRows = remember(displayedSongIds, songsById) {
+    val persisted = if (editMode) null else detailState
+    val resolved = persisted?.takeIf { it.missingSongIds.isEmpty() }?.songs
+    val playlistRows = remember(displayedSongIds, resolved, songsById) {
         val occurrences = mutableMapOf<Long, Int>()
         displayedSongIds.mapIndexedNotNull { index, id ->
             val occurrence = occurrences.getOrDefault(id, 0)
             occurrences[id] = occurrence + 1
-            songsById[id]?.let { Triple(index, "$id:$occurrence", it) }
+            val song = resolved?.get(index) ?: songsById[id]
+            song?.let { Triple(index, "$id:$occurrence", it) }
         }
     }
-    val playlistSongs = remember(playlistRows) { playlistRows.map { it.third } }
-    val playlistDurationMs = remember(playlistSongs) { playlistSongs.sumDurationMs() }
+    val playlistSongs = persisted?.songs ?: remember(playlistRows) { playlistRows.map { it.third } }
+    val playlistDurationMs = persisted?.durationMs ?: remember(playlistSongs) { playlistSongs.sumDurationMs() }
     val detailTopPadding = detailTopBarOccupiedHeight()
     val editMenuTopInset by animateDpAsState(
         targetValue = if (editMode && showEditModeMenu) 50.dp else 0.dp,
@@ -622,23 +621,6 @@ internal fun PlaylistSongRow(
     val reorderStepPx = remember(density) { with(density) { 18.dp.toPx() } }
     var reorderDragAccumulator by remember(song.id, editMode) { mutableFloatStateOf(0f) }
     var handleDragActive by remember(song.id, editMode) { mutableStateOf(false) }
-    val handleTint by animateColorAsState(
-        targetValue = if (handleDragActive) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.94f)
-        } else {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        },
-        animationSpec = motionSpecs.tween(
-            durationMillis = MotionDuration.Fast,
-            easing = MotionEasing.SoftOut,
-        ),
-        label = "playlist_reorder_handle_tint",
-    )
-    val handleScale by animateFloatAsState(
-        targetValue = if (handleDragActive) 1.1f else 1f,
-        animationSpec = motionSpecs.spring(dampingRatio = 0.82f, stiffness = 560f),
-        label = "playlist_reorder_handle_scale",
-    )
     val rowScale by animateFloatAsState(
         targetValue = if (isDragged) 1.012f else 1f,
         animationSpec = if (isDragged) motionSpecs.chromeRelease() else motionSpecs.mediaRelease(),
@@ -657,6 +639,14 @@ internal fun PlaylistSongRow(
         label = "playlist_reorder_drag_highlight",
     )
     val menu = remember(song.id, editMode, showOverflowMenu) { mutableStateOf(false) }
+    // Drive both ends of the row together. Only compose or dispose controls at the endpoints.
+    val editProgress = animateFloatAsState(
+        targetValue = if (editMode) 1f else 0f,
+        animationSpec = motionSpecs.tween(MotionDuration.ScreenFade),
+        label = "playlist_song_edit",
+    )
+    val keepHandles by remember(editProgress) { derivedStateOf { editProgress.value > 0f } }
+    val keepMetadata by remember(editProgress) { derivedStateOf { editProgress.value < 1f } }
     val rowInteractionModifier = if (editMode) {
         Modifier
     } else {
@@ -683,34 +673,37 @@ internal fun PlaylistSongRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ElovaireAnimatedVisibility(
-            visible = editMode,
-            enter = fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                slideInHorizontally(
-                    initialOffsetX = { -it / 2 },
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.ScreenSlide,
-                        easing = MotionEasing.SoftOut,
-                    ),
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        if (editMode || keepHandles) {
+            val handleTint by animateColorAsState(
+                targetValue = if (handleDragActive) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.94f)
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                },
+                animationSpec = motionSpecs.tween(
+                    durationMillis = MotionDuration.Fast,
+                    easing = MotionEasing.SoftOut,
                 ),
-            exit = fadeOut(animationSpec = motionSpecs.fadeOut()) +
-                slideOutHorizontally(
-                    targetOffsetX = { -it / 3 },
-                    animationSpec = motionSpecs.tween(
-                        durationMillis = MotionDuration.Micro,
-                        easing = MotionEasing.SoftOut,
-                    ),
-                ),
-            label = "playlist_song_reorder_handle",
-        ) {
+                label = "playlist_reorder_handle_tint",
+            )
+            val handleScale by animateFloatAsState(
+                targetValue = if (handleDragActive) 1.1f else 1f,
+                animationSpec = motionSpecs.spring(dampingRatio = 0.82f, stiffness = 560f),
+                label = "playlist_reorder_handle_scale",
+            )
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
+                        val progress = editProgress.value
+                        alpha = progress
+                        translationX = (if (rtl) 0.5f else -0.5f) * size.width * (1f - progress)
                         scaleX = handleScale
                         scaleY = handleScale
                     }
                     .pointerInput(song.id, editMode) {
+                        if (!editMode) return@pointerInput
                         detectVerticalDragGestures(
                             onDragStart = {
                                 reorderDragAccumulator = 0f
@@ -746,8 +739,8 @@ internal fun PlaylistSongRow(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_lucide_chevrons_up_down),
-                    contentDescription = playlistAccessibilityCopy(LocalAppLanguage.current).reorderSong,
-                    tint = handleTint,
+                    contentDescription = if (editMode) playlistAccessibilityCopy(LocalAppLanguage.current).reorderSong else null,
+                    tint = { handleTint },
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -799,13 +792,9 @@ internal fun PlaylistSongRow(
         Box(
             contentAlignment = Alignment.CenterEnd,
         ) {
-            ElovaireAnimatedVisibility(
-                visible = !editMode,
-                enter = fadeIn(animationSpec = motionSpecs.fadeIn()),
-                exit = fadeOut(animationSpec = motionSpecs.fadeOut()),
-                label = "playlist_song_metadata_visibility",
-            ) {
+            if (!editMode || keepMetadata) {
                 Row(
+                    modifier = Modifier.graphicsLayer { alpha = 1f - editProgress.value },
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -830,25 +819,18 @@ internal fun PlaylistSongRow(
                     }
                 }
             }
-            ElovaireAnimatedVisibility(
-                visible = editMode,
-                enter = fadeIn(animationSpec = motionSpecs.fadeIn()) +
-                    scaleIn(
-                        initialScale = 0.92f,
-                        animationSpec = motionSpecs.tween(easing = MotionEasing.SoftOut),
-                    ),
-                exit = fadeOut(animationSpec = motionSpecs.fadeOut()) +
-                    scaleOut(
-                        targetScale = 0.92f,
-                        animationSpec = motionSpecs.fadeOut(),
-                    ),
-                label = "playlist_song_remove_toggle",
-            ) {
+            if (editMode || keepHandles) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .graphicsLayer {
+                            alpha = editProgress.value
+                            scaleX = 0.92f + 0.08f * editProgress.value
+                            scaleY = scaleX
+                        }
                         .elovaireClickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            enabled = editMode,
                             onClick = onToggleMarkedForRemoval,
                         ),
                     contentAlignment = Alignment.Center,

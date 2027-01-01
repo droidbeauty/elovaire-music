@@ -459,11 +459,37 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
         }
     }
 
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun hidingDuringMediaDebounceKeepsTheIndexRefreshPending() = runBlocking {
+        val foreground = MutableStateFlow(true)
+        withRepository(foreground = foreground) { repository, _ ->
+            withContext(Dispatchers.Main.immediate) {
+                val type = LibraryRepository::class.java
+                fun field(name: String) = type.getDeclaredField(name).apply { isAccessible = true }.get(repository)
+                val scan = field("_scanState") as MutableStateFlow<LibraryScanState>
+                scan.value = LibraryScanState(permissionGranted = true)
+                type.getDeclaredMethod("scheduleMediaRefresh", LibraryObservedChange::class.java)
+                    .apply { isAccessible = true }
+                    .invoke(repository, LibraryObservedChange.CoverageIncomplete)
+                val debounce = field("refreshDebounceJob") as Job
+                foreground.value = false
+                withTimeout(5_000L) { debounce.join() }
+                val runtime = field("_runtimeState") as MutableStateFlow<LibraryRuntimeState>
+                val dirty = runtime.value as LibraryRuntimeState.BackgroundDirty
+                assertTrue(dirty.pending.forceMediaIndex)
+                assertEquals(LibraryRefreshPriority.FreshnessCritical, dirty.pending.priority)
+                assertEquals(0L, field("scanGeneration"))
+            }
+        }
+    }
+
     private suspend fun withRepository(
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         folder: LibraryFolderSelection? = null,
         usePrivateFiles: Boolean = false,
+        foreground: MutableStateFlow<Boolean> = MutableStateFlow(false),
         block: suspend (LibraryRepository, List<Song>) -> Unit,
     ) {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
@@ -482,7 +508,7 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
             appContext = context,
             scanner = scanner,
             scope = scope,
-            backgroundWorkPolicy = AppBackgroundWorkPolicy(MutableStateFlow(false)),
+            backgroundWorkPolicy = AppBackgroundWorkPolicy(foreground),
             backendEventSink = NoOpBackendEventSink,
             ioDispatcher = ioDispatcher,
             defaultDispatcher = defaultDispatcher,
@@ -521,24 +547,24 @@ class LibraryRepositoryMainSafetyInstrumentedTest {
             directory.deleteRecursively()
         }
     }
-
-    private fun song(id: Long): Song = Song(
-        id = id,
-        title = "Track $id",
-        isExplicit = false,
-        artist = "Artist",
-        album = "Album $id",
-        releaseYear = null,
-        genre = "Genre",
-        audioFormat = "MP3",
-        audioQuality = null,
-        fileName = "$id.mp3",
-        albumId = id,
-        durationMs = 1_000L,
-        trackNumber = 1,
-        discNumber = 1,
-        dateAddedSeconds = 1L,
-        uri = Uri.parse("content://media/external/audio/media/$id"),
-        artUri = null,
-    )
 }
+
+private fun song(id: Long): Song = Song(
+    id = id,
+    title = "Track $id",
+    isExplicit = false,
+    artist = "Artist",
+    album = "Album $id",
+    releaseYear = null,
+    genre = "Genre",
+    audioFormat = "MP3",
+    audioQuality = null,
+    fileName = "$id.mp3",
+    albumId = id,
+    durationMs = 1_000L,
+    trackNumber = 1,
+    discNumber = 1,
+    dateAddedSeconds = 1L,
+    uri = Uri.parse("content://media/external/audio/media/$id"),
+    artUri = null,
+)

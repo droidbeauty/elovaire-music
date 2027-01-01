@@ -27,9 +27,10 @@ internal class NetworkRecoveringInputStream(
     private val length = requireNotNull(initial.length)
     private var consumed = 0L
     private var retries = 0
+    private var terminalFailure: IOException? = null
+    private val single = ByteArray(1)
 
     override fun read(): Int {
-        val single = ByteArray(1)
         return if (read(single, 0, 1) < 0) -1 else single[0].toInt() and 0xff
     }
 
@@ -42,15 +43,23 @@ internal class NetworkRecoveringInputStream(
             if (remaining == 0L) return -1
             try {
                 val count = handle.input.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
-                if (count < 0) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network media ended early")
-                if (count == 0 || count > remaining || count > length) {
+                if (count == -1) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network media ended early")
+                if (count <= 0 || count > remaining || count > length) {
                     throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network media returned an invalid read length")
                 }
                 checkCurrent()
                 consumed += count
                 return count
             } catch (failure: IOException) {
-                recover(failure, remaining)
+                val cause = if (failure.isPrematureNetworkEnd()) {
+                    NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network media interrupted", failure)
+                } else failure
+                try {
+                    recover(cause, remaining)
+                } catch (terminal: IOException) {
+                    terminalFailure = terminal
+                    throw terminal
+                }
             }
         }
     }
@@ -60,10 +69,11 @@ internal class NetworkRecoveringInputStream(
         try {
             handle.close()
         } catch (closeFailure: IOException) {
-            failure.addSuppressed(closeFailure)
+            if (failure !== closeFailure) failure.addSuppressed(closeFailure)
             throw failure
         }
         while (true) {
+            checkCurrent()
             val serverDelay = retryDelay(lastFailure) ?: throw lastFailure
             if (retries >= MAX_RETRIES) throw lastFailure
             retries++
@@ -81,14 +91,13 @@ internal class NetworkRecoveringInputStream(
                 lastFailure = reopenFailure
                 continue
             }
-            if (replacement.length != remaining || replacement.webDavRevision != revision) {
-                replacement.close()
-                throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network media revision changed")
+            val rejected = when {
+                replacement.length != remaining || replacement.webDavRevision != revision ->
+                    NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Network media revision changed")
+                closed.get() || !isCurrent() -> invalidationFailure()
+                else -> null
             }
-            if (closed.get() || !isCurrent()) {
-                replacement.close()
-                checkCurrent()
-            }
+            if (rejected != null) replacement.use { throw rejected }
             handle = replacement
             if (closed.get()) {
                 replacement.close()
@@ -99,8 +108,9 @@ internal class NetworkRecoveringInputStream(
     }
 
     private fun checkCurrent() {
+        terminalFailure?.let { throw it }
         if (closed.get()) throw networkSourceChangedFailure()
-        if (!isCurrent()) throw invalidationFailure()
+        if (!isCurrent()) throw invalidationFailure().also { terminalFailure = it }
     }
 
     override fun close() {
@@ -115,7 +125,9 @@ internal class NetworkRecoveringInputStream(
     }
 
     private fun retryDelay(failure: IOException): Long? {
-        if (failure is WebDavHttpException && failure.kind == RemoteIoFailureKind.TransientServer) {
+        if (failure is WebDavHttpException &&
+            (failure.kind == RemoteIoFailureKind.TransientServer || failure.kind == RemoteIoFailureKind.Timeout)
+        ) {
             val header = failure.retryAfter ?: return 0L
             return boundedWebDavRetryAfterMillis(header, AndroidAppClock.wallTimeMs())
         }

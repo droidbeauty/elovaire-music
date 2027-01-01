@@ -14,6 +14,9 @@ internal fun createSmartPlaylistEntry(
 ): SmartPlaylistCreateResult? {
     val normalizedName = name.trim().replace(SMART_PLAYLIST_WHITESPACE_REGEX, " ")
     if (normalizedName.isBlank()) return null
+    if (playlists.size >= MAX_SMART_PLAYLIST_COUNT &&
+        playlists.count { !it.isBuiltIn } >= MAX_SMART_PLAYLIST_COUNT
+    ) return null
     val existingIds = playlists.mapTo(mutableSetOf()) { it.id }
     var candidate = nextSmartPlaylistId.coerceAtLeast(1L)
     while (candidate in existingIds) {

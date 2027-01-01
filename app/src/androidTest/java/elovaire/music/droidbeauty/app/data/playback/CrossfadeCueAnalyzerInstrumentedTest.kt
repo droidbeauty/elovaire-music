@@ -60,6 +60,19 @@ class CrossfadeCueAnalyzerInstrumentedTest {
     }
 
     @Test
+    fun stalledRawAnalysisHonorsTheDecodeBudget() = runBlocking {
+        val clock = object : AppClock {
+            var elapsed = 0L
+            override fun elapsedTimeMs(): Long = elapsed.also { elapsed += 11_000L }
+            override fun wallTimeMs() = 0L
+        }
+        val song = fixtureSong()
+        val cue = CrossfadeCueAnalyzer(context, scope, clock = clock).analyzePair(song, song)
+        assertEquals("decoder_timeout", cue.outgoingFallbackReason)
+        assertEquals("decoder_timeout", cue.incomingFallbackReason)
+    }
+
+    @Test
     fun analyzesGeneratedWaveWithLeadingAndTrailingSilence() = runBlocking {
         val song = fixtureSong()
         val cue = withTimeout(30_000L) {

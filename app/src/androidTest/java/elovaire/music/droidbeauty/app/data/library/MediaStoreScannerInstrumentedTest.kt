@@ -30,6 +30,26 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MediaStoreScannerInstrumentedTest {
     @Test
+    fun providerNullFlagsStayUnknownAndMissingPathsDoNotGuessFiles() {
+        val columns = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.IS_MUSIC, MediaStore.Audio.AudioColumns.IS_AUDIOBOOK)
+        MatrixCursor(columns).use { cursor ->
+            cursor.addRow(arrayOf<Any?>(1L, "unknown.mp3", null, null))
+            cursor.addRow(arrayOf<Any?>(2L, "another.mp3", 0, 1))
+            val mapper = MediaStoreAudioRowMapper(context, cursor)
+            assertTrue(cursor.moveToFirst())
+            val unknown = mapper.row(cursor)
+            assertEquals(null, unknown.isMusic)
+            assertEquals(null, unknown.isAudiobook)
+            assertEquals(null, unknown.filePath)
+            assertTrue(cursor.moveToNext())
+            val known = mapper.row(cursor)
+            assertEquals(false, known.isMusic)
+            assertEquals(true, known.isAudiobook)
+        }
+    }
+
+    @Test
     fun missingDurationPreservesMetadataAndReleasesRetrieversAcrossRevisions() = runBlocking {
         val uri = insertWav("elovaire-scan-${System.nanoTime()}.wav")
         val row = MediaStoreAudioQuery.query(resolver, TEST_RELATIVE_ROOTS).cursor.use { cursor ->

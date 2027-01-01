@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.audio
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import elovaire.music.droidbeauty.app.platform.readWithProgress
 
 import android.content.Context
@@ -171,7 +172,7 @@ internal class AudioFormatDetector(
                 },
             )
         } finally {
-            runCatching { extractor.release() }
+            runBestEffort { extractor.release() }
         }
         if (detected.detectionSucceeded) {
             failureKey?.let(failureRegistry::recordSuccess)

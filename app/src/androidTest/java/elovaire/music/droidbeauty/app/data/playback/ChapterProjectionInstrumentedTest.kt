@@ -32,6 +32,29 @@ class ChapterProjectionInstrumentedTest {
     )
 
     @Test
+    fun deniedChapterAccessAvoidsOpeningMedia() = runBlocking {
+        val opens = AtomicInteger()
+        val reader = Media3AudiobookChapterReader(DataSource.Factory {
+            opens.incrementAndGet()
+            ByteArrayDataSource(byteArrayOf(1))
+        }, access = { ChapterAccess(0, 0, 0, false) })
+        assertEquals(emptyList<AudiobookChapter>(), reader.chapters(fixtureSong()))
+        assertEquals(0, opens.get())
+    }
+
+    @Test
+    fun repeatedTrackAnnouncementsReplaceTheFormat() {
+        val output = ChapterExtractorOutput()
+        val track = output.track(1, C.TRACK_TYPE_AUDIO)
+        track.format(androidx.media3.common.Format.Builder().setSampleMimeType("audio/mp4").build())
+        assertEquals(true, output.audioFormatCaptured)
+        output.track(1, C.TRACK_TYPE_AUDIO).format(
+            androidx.media3.common.Format.Builder().setSampleMimeType("video/mp4").build(),
+        )
+        assertEquals(false, output.audioFormatCaptured)
+    }
+
+    @Test
     fun chapterProbeDistinguishesPartialReadsFromEndOfInput() {
         val output = ChapterTrackOutput()
         var reads = 0

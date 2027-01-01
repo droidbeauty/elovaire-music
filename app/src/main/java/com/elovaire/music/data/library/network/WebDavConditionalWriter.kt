@@ -31,11 +31,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
         resolveTemporary: () -> Unit,
         onCommitStarting: () -> Unit,
     ) {
-        val relative = NetworkPathPolicy.validateRelativePath(path)?.takeIf(String::isNotBlank)
-            ?: throw IOException("Invalid WebDAV file path")
-        val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath)
-            ?: throw IOException("Invalid WebDAV root path")
-        if (root.isNotEmpty() && !relative.startsWith("$root/")) throw IOException("WebDAV file is outside the source")
+        val relative = NetworkPathPolicy.requireWebDavFile(source, path)
         if (!OPERATION_ID.matches(operationId)) throw IOException("Invalid WebDAV operation identifier")
         if (!expectedOriginal.isFile || expectedOriginal.length() <= 0L || !replacement.isFile || replacement.length() <= 0L) {
             throw IOException("WebDAV replacement files are unavailable")
@@ -64,8 +60,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
             val expectedDigest = expectedOriginal.inputStream().use { digest(it, expectedSize) }
             val remoteDigest = withResponse(request(target).get().header("Cache-Control", "no-cache").build()) { response ->
                 requireStatus(response, 200)
-                response.body?.byteStream()?.use { digest(it, expectedSize) }
-                    ?: throw IOException("WebDAV file has no response body")
+                response.body.byteStream().use { digest(it, expectedSize) }
             }
             if (!expectedDigest.matches(remoteDigest)) throw IOException("WebDAV file changed during editing")
             recordTemporary(temporaryPath)
@@ -81,8 +76,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
             val replacementDigest = replacement.inputStream().use { digest(it, replacementSize) }
             val stagedDigest = withResponse(request(temporary).get().header("Cache-Control", "no-cache").build()) { response ->
                 requireStatus(response, 200)
-                response.body?.byteStream()?.use { digest(it, replacementSize) }
-                    ?: throw IOException("WebDAV temporary file has no response body")
+                response.body.byteStream().use { digest(it, replacementSize) }
             }
             if (!replacementDigest.matches(stagedDigest)) {
                 throw IOException("WebDAV temporary file does not match the replacement")
@@ -128,11 +122,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
         expectedFiles: List<File>,
         onDeleteStarting: () -> Unit,
     ) {
-        val target = NetworkPathPolicy.validateRelativePath(targetPath)?.takeIf(String::isNotBlank)
-            ?: throw IOException("Invalid WebDAV file path")
-        val root = NetworkPathPolicy.validateRelativePath(source.shareOrPath)
-            ?: throw IOException("Invalid WebDAV root path")
-        if (root.isNotEmpty() && !target.startsWith("$root/")) throw IOException("WebDAV file is outside the source")
+        val target = NetworkPathPolicy.requireWebDavFile(source, targetPath)
         if (!OPERATION_ID.matches(operationId)) throw IOException("Invalid WebDAV operation identifier")
         val directory = target.substringBeforeLast('/', "")
         val allowed = setOf(
@@ -154,8 +144,7 @@ internal class WebDavConditionalWriter(client: OkHttpClient) : Closeable {
             requireStatus(response, 200)
             val etag = response.header("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
                 ?: throw IOException("WebDAV temporary file has no strong ETag")
-            val actual = response.body?.byteStream()?.use { digestUpTo(it, expected.maxOf(BoundedDigest::size)) }
-                ?: throw IOException("WebDAV temporary file has no response body")
+            val actual = response.body.byteStream().use { digestUpTo(it, expected.maxOf(BoundedDigest::size)) }
             if (expected.none(actual::matches)) {
                 throw IOException("WebDAV temporary file does not match recovery data")
             }

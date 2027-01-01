@@ -3,6 +3,8 @@ package elovaire.music.droidbeauty.app.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.async
@@ -19,6 +21,16 @@ import org.junit.Test
 
 class DailyAlbumSelectionTest {
     private val date = LocalDate.of(2026, 10, 27)
+
+    @Test
+    fun malformedSavedSelectionIsReplaced() = runBlocking {
+        val store = MemoryPreferences(preferencesOf(
+            stringPreferencesKey("album_of_day_id") to "bad",
+            stringPreferencesKey("album_of_day_date") to "bad",
+        ))
+        assertEquals(4L, store.albumOfDayId(listOf(4L), date))
+        assertEquals(4L, store.albumOfDayId(listOf(1L, 4L), date))
+    }
 
     @Test
     fun sameDateKeepsTheChoiceAcrossReorderingAndNewAlbums() = runBlocking {

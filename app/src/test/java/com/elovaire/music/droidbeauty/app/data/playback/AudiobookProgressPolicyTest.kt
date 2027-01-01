@@ -12,6 +12,30 @@ import org.junit.Test
 
 class AudiobookProgressPolicyTest {
     @Test
+    fun missingChaptersCannotLeakStalePositionsOrCompleteEarly() {
+        val parts = listOf(AudiobookPart(song(1, 100_000), 1), AudiobookPart(song(2, 1_000), 2))
+        val book = Audiobook("book", "Book", "Author", null, 101_000, parts)
+        val stale = resolveAudiobookProgress(book, AudiobookProgress(3, 900, true, 10), null, 0)
+        assertEquals(null, stale.updatedAtMs)
+        assertEquals(0L, stale.positionMs)
+        assertFalse(resolveAudiobookProgress(book, null, 1, 100_000).completed)
+        assertFalse(AudiobookProgressStore.snapshot(1, 100_000, 100_000, 10, 100_000, 101_000,
+            isFinalSong = false).completed)
+        assertTrue(resolveAudiobookProgress(book, null, 2, 1_000).completed)
+    }
+
+    @Test
+    fun unknownDurationAndDuplicateQueueRowsPreserveElapsedTime() {
+        val first = song(1, 100)
+        val next = song(2, 0)
+        val context = AudiobookPlaybackContext("key", listOf(1, 2), 500)
+        val queue = listOf(next, first, first.copy(durationMs = 300))
+        assertEquals(140L, resolveAudiobookBookElapsed(context, queue, 2, 40))
+        val book = Audiobook("key", "Book", "Author", null, 0, listOf(AudiobookPart(next, 1)))
+        assertEquals(40L, resolveAudiobookProgress(book, null, 2, 40).bookElapsedMs)
+    }
+
+    @Test
     fun libraryProgressMatchesCachedPrefixDurationsAtEveryPart() {
         val book = book(12)
         val prefixes = audiobookPartPrefixDurations(book.parts)

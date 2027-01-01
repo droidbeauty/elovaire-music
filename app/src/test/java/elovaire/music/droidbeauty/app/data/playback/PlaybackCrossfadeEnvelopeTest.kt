@@ -11,6 +11,36 @@ import org.junit.Test
 
 class PlaybackCrossfadeEnvelopeTest {
     @Test
+    fun invalidParametersCannotCrashOrAllocateUnboundedChannelBuffers() {
+        assertEquals(-80f, CrossfadeSilencePolicy.sanitizeLevelDb(Float.NaN), 0f)
+        assertTrue(!PcmEnvelopeAccumulator.supportsFormat(48000, Int.MAX_VALUE, C.ENCODING_PCM_16BIT))
+        assertTrue(!PcmEnvelopeAccumulator.supportsFormat(0, 2, C.ENCODING_PCM_16BIT))
+    }
+
+    @Test
+    fun discardedPrerollDoesNotAnchorTheNextWindowOrOverflow() {
+        val accumulator = PcmEnvelopeAccumulator(48000, 1, C.ENCODING_PCM_16BIT, 100000L, 500000L)
+        val buffer = ByteBuffer.allocate(1920)
+        accumulator.append(buffer, Long.MIN_VALUE)
+        accumulator.append(buffer, 0)
+        accumulator.append(buffer, 140000)
+        assertEquals(960L, accumulator.decodedFrameCount)
+        assertEquals(140L, accumulator.finish().single().startMs)
+    }
+
+    @Test
+    fun aDecoderGapCannotMasqueradeAsMeasuredSilence() {
+        val accumulator = PcmEnvelopeAccumulator(48000, 1, C.ENCODING_PCM_FLOAT, 0, 1000000)
+        val input = ByteBuffer.allocate(1920)
+        accumulator.append(input, 0)
+        val failure = org.junit.Assert.assertThrows(RuntimeException::class.java) {
+            accumulator.append(input, 500000)
+        }
+        assertEquals("incomplete_pcm_coverage", failure.message)
+    }
+
+
+    @Test
     fun stereoEnvelopeClipsTheLastWindowAtAFractionalFrameAcrossBuffers() {
         val accumulator = PcmEnvelopeAccumulator(48_000, 2, C.ENCODING_PCM_16BIT, 0, 20_001)
         val input = ByteBuffer.allocateDirect(600 * 4).order(ByteOrder.nativeOrder())
@@ -136,16 +166,28 @@ class PlaybackCrossfadeEnvelopeTest {
 
     @Test
     fun equalPowerEnvelope_startsAndEndsAtExpectedGains() {
-        assertEquals(1f, equalPowerCrossfadeEnvelope(0f).first, 0.0001f)
-        assertEquals(0f, equalPowerCrossfadeEnvelope(0f).second, 0.0001f)
-        assertEquals(0f, equalPowerCrossfadeEnvelope(1f).first, 0.0001f)
-        assertEquals(1f, equalPowerCrossfadeEnvelope(1f).second, 0.0001f)
+        val envelope = CrossfadeEnvelope()
+        envelope.update(0f)
+        assertEquals(1f, envelope.outgoing, 0f)
+        assertEquals(0f, envelope.incoming, 0f)
+        envelope.update(1f)
+        assertEquals(0f, envelope.outgoing, 0f)
+        assertEquals(1f, envelope.incoming, 0f)
     }
 
     @Test
-    fun equalPowerEnvelope_preservesPowerAtMidpoint() {
-        val (outgoing, incoming) = equalPowerCrossfadeEnvelope(0.5f)
-        assertTrue(abs((outgoing * outgoing) + (incoming * incoming) - 1f) < 0.0001f)
+    fun equalPowerEnvelope_preservesPowerAndDirectionAcrossFrames() {
+        val envelope = CrossfadeEnvelope()
+        for (frame in 0..500) {
+            val previousOutgoing = envelope.outgoing
+            val previousIncoming = envelope.incoming
+            envelope.update(frame / 500f)
+            val outgoing = envelope.outgoing
+            val incoming = envelope.incoming
+            assertTrue(outgoing in 0f..previousOutgoing)
+            assertTrue(incoming in previousIncoming..1f)
+            assertTrue(abs(outgoing * outgoing + incoming * incoming - 1f) < 0.0001f)
+        }
     }
 
     @Test
@@ -325,7 +367,7 @@ class PlaybackCrossfadeEnvelopeTest {
                 else -> 4
             }
             val buffer = ByteBuffer.allocate(bytesPerSample * 20).order(ByteOrder.nativeOrder())
-            repeat(20) { writeSample(buffer) }
+            repeat(20) { index -> assertEquals((index + 1) * bytesPerSample, writeSample(buffer).position()) }
             buffer.flip()
 
             accumulator.append(buffer, 0L)

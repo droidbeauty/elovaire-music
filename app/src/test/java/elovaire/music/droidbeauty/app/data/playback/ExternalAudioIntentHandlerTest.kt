@@ -12,6 +12,22 @@ import org.junit.Test
 
 class ExternalAudioIntentHandlerTest {
     @Test
+    fun copyingStopsBeforeExceedingReportedSizeOrFreeSpace() = kotlinx.coroutines.runBlocking {
+        val bytes = ByteArray(65536)
+        for (size in listOf(32768L, null)) {
+            val output = java.io.ByteArrayOutputStream()
+            try {
+                ExternalAudioPrivateCopy.copyAudioStream(bytes.inputStream(), output, size) {
+                    if (size != null) Long.MAX_VALUE else 4L * 1024 * 1024 + 32768 - output.size()
+                }
+                org.junit.Assert.fail("Expected copy to stop")
+            } catch (_: java.io.IOException) {
+                assertEquals(32768, output.size())
+            }
+        }
+    }
+
+    @Test
     fun pruningEvictsOldestCompletedCopiesAndPreservesCurrentAndTemporaryFiles() {
         val directory = Files.createTempDirectory("audio-pruning").toFile()
         try {

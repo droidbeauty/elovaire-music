@@ -9,6 +9,33 @@ import org.junit.Test
 
 class WebDavMultiStatusTest {
     @Test
+    fun malformedIdentitiesAndConflictingMetadataCannotBecomeAuthoritative() {
+        fun properties(type: String, status: String = "HTTP/1.1 200 OK") =
+            "<propstat><prop><resourcetype>$type</resourcetype></prop><status>$status</status></propstat>"
+        val valid = properties("")
+        for (fields in listOf(
+            "<href>one</href>" + properties("", "failure 200"),
+            "<href>one<other/>two</href>$valid",
+            "<href>one</href>$valid" + properties("<collection/>"),
+            "<href></href>$valid",
+        )) {
+            val xml = "<multistatus><response>$fields</response></multistatus>"
+            assertThrows(java.io.IOException::class.java) {
+                WebDavMultistatusReader("") { it }.read(xml.byteInputStream())
+            }
+        }
+    }
+
+    @Test
+    fun strictUtf8PathsCannotAliasAnExistingReplacementCharacter() {
+        assertNull(NetworkPathPolicy.decodeUriPath("music/%FF.mp3"))
+        assertNull(NetworkPathPolicy.decodeUriPath("music/%C3.mp3"))
+        assertEquals("music/�.mp3", NetworkPathPolicy.decodeUriPath("music/%EF%BF%BD.mp3"))
+        assertEquals("a+b", NetworkPathPolicy.decodeUriPath("a%2Bb"))
+    }
+
+
+    @Test
     fun unrelatedNestedElementsCannotSupplyPropertiesOrStatus() {
         val body = """
             <multistatus>

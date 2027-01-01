@@ -287,6 +287,9 @@ internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
     )
 }
 
+internal fun PortableUserData.completeRestore(current: UserDataSnapshot, songs: List<Song>): UserDataSnapshot? =
+    mergeInto(current, songs).takeIf { it.unresolvedReferenceCount == 0 }?.snapshot
+
 internal fun PortableUserData.mergeInto(
     current: UserDataSnapshot,
     songs: List<Song>,

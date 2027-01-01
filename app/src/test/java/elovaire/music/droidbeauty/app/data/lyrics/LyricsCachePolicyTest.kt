@@ -32,7 +32,7 @@ class LyricsCachePolicyTest {
         val entries = LinkedHashMap<String, LyricsCacheEntry>(16, 0.75f, true)
         entries["first"] = LyricsCacheEntry(LyricsResult.NotFound, 1L)
         entries["second"] = LyricsCacheEntry(LyricsResult.NotFound, 1L)
-        entries["first"]
+        assertEquals(LyricsCacheEntry(LyricsResult.NotFound, 1L), entries["first"])
 
         trimLyricsCacheEntries(entries, maxEntries = 1)
 

@@ -5,6 +5,23 @@ import org.junit.Test
 
 class LyricsNormalizerTest {
     @Test
+    fun plainKeysStillRemoveEveryNoiseAndFeaturePrefix() {
+        for (noise in listOf("official audio", "official video", "lyric video", "lyrics video", "visualizer",
+            "audio", "video", "explicit", "clean", "hi res", "hires", "hq", "hd", "feat Guest", "ft Guest", "featuring Guest")) {
+            assertEquals("song", normalizeForLyricsMatch("Song $noise"))
+        }
+        assertEquals("song 123", normalizeForLyricsMatch("Song 123"))
+        assertEquals("song 123", normalizeForLyricsMatch("  Song  123 "))
+    }
+
+    @Test
+    fun unmatchedDelimitersDoNotHideLaterWords() {
+        val huge = "(".repeat(20_000)
+        assertEquals("hello world", normalizeForLyricsMatch("Hello $huge [Mix] World"))
+        assertEquals("hello world", normalizeForLyricsMatch("Hello (" + "[".repeat(20_000) + ") World"))
+    }
+
+    @Test
     fun preservesUnicodeWordsAndCollapsesMixedNoiseAndPunctuation() {
         assertEquals("bjork 曲 live", normalizeForLyricsMatch("Björk / 曲 ,___ Live [Mix] feat. Guest"))
         assertEquals("a b", normalizeForLyricsMatch(" A & B (Demo) Official Audio "))

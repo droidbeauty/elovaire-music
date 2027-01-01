@@ -11,6 +11,14 @@ class TagEditPlannerTest {
     private val planner = TagEditPlanner
 
     @Test
+    fun rejectsMissingIdentityWhileAcceptingSignedSources() {
+        val edit = request(albumTitle = TagFieldEdit.Value("New"))
+        fun validate(id: Long) = planner.validationFailure(edit.copy(album = edit.album.copy(songs = listOf(song(id)))))
+        assertEquals(TagEditValidationFailure.InvalidTrackSelection, validate(0))
+        assertEquals(null, validate(-1))
+    }
+
+    @Test
     fun plansFor_noOpRequestProducesNoPlans() {
         val request = request()
 

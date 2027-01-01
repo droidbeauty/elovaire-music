@@ -11,6 +11,15 @@ import org.junit.Test
 
 class ExternalAudioStagingPolicyTest {
     @Test
+    fun unknownProviderTimesCannotAuthorizePermanentReuse() {
+        assertFalse(ExternalAudioStageMetadata(100L, 0L).hasReliableRevision)
+        assertFalse(isExternalAudioStageFresh(20, Long.MIN_VALUE, 30))
+        val uri = TestUri("content://audio/file")
+        assertNotEquals(externalAudioStageKey(uri, ExternalAudioStageMetadata(10, null)),
+            externalAudioStageKey(uri, ExternalAudioStageMetadata(11, null)))
+    }
+
+    @Test
     fun stageIdentityChangesWhenProviderRevisionChanges() {
         val uri = TestUri("content://provider/document/1")
 

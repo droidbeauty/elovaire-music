@@ -4,12 +4,14 @@ internal object AppVersionPolicy {
     fun normalize(raw: String): String = raw.trim().removePrefix("v").removePrefix("V")
 
     fun resolve(tagName: String, releaseName: String, assetFileName: String): String {
-        sequenceOf(tagName, releaseName, assetFileName)
-            .map { VERSION_CANDIDATE_REGEX.find(it.trim())?.groups?.get(1)?.value }
-            .firstOrNull { !it.isNullOrBlank() }
-            ?.let(::normalize)
-            ?.let { return it }
-        return ""
+        fun candidate(value: String): String? {
+            if (value.isBlank()) return null
+            return VERSION_CANDIDATE_REGEX.find(value)?.groups?.get(1)?.value
+        }
+
+        return candidate(tagName) ?: candidate(releaseName)
+            ?: candidate(if (assetFileName.endsWith(".apk", true)) assetFileName.dropLast(4) else assetFileName)
+            ?: ""
     }
 
     fun isNewer(candidate: String, installed: String): Boolean = compare(candidate, installed) > 0
@@ -25,8 +27,10 @@ internal object AppVersionPolicy {
         expectedVersion: String,
         versionBeforeHandoff: String,
     ): Boolean {
-        return isSame(installedVersion, expectedVersion) ||
-            isNewer(installedVersion, versionBeforeHandoff)
+        val installed = parse(installedVersion) ?: return false
+        val expected = parse(expectedVersion) ?: return false
+        val comparison = installed.compareTo(expected)
+        return comparison == 0 || (comparison > 0 && installed > (parse(versionBeforeHandoff) ?: return false))
     }
 
     fun compare(left: String, right: String): Int {
@@ -36,16 +40,24 @@ internal object AppVersionPolicy {
     }
 
     private fun parse(raw: String): ComparableVersion? {
-        val match = VERSION_REGEX.matchEntire(raw.trim()) ?: return null
-        val numbers = match.groupValues[1].split('.')
-        val major = numbers[0].trimLeadingZeros()
-        val minor = numbers.getOrElse(1) { "0" }.trimLeadingZeros()
-        val patch = numbers.getOrElse(2) { "0" }.trimLeadingZeros()
-        val preRelease = match.groupValues[2].takeIf(String::isNotBlank)
-            ?.split('.')
-            ?.takeIf { identifiers -> identifiers.all { it.isNotBlank() } }
-            ?: emptyList()
-        return ComparableVersion(major, minor, patch, preRelease)
+        val value = raw.trim()
+        val start = if (value.startsWith('v') || value.startsWith('V')) 1 else 0
+        var end = start
+        while (end < value.length && (value[end] in '0'..'9' || value[end] == '.')) end++
+        val numbers = value.substring(start, end).split('.', limit = 4)
+        if (numbers.size > 3 || numbers.any { it.isEmpty() }) return null
+        val preRelease = if (end == value.length) {
+            emptyList()
+        } else {
+            val suffix = VERSION_SUFFIX_REGEX.matchEntire(value.substring(end)) ?: return null
+            suffix.groupValues[1].takeIf(String::isNotEmpty)?.split('.') ?: emptyList()
+        }
+        return ComparableVersion(
+            numbers[0].trimLeadingZeros(),
+            numbers.getOrNull(1)?.trimLeadingZeros() ?: "0",
+            numbers.getOrNull(2)?.trimLeadingZeros() ?: "0",
+            preRelease,
+        )
     }
 
     private fun String.trimLeadingZeros(): String = trimStart('0').ifEmpty { "0" }
@@ -86,11 +98,11 @@ internal object AppVersionPolicy {
         else -> left.compareTo(right)
     }
 
-    private val VERSION_REGEX = Regex(
-        """(?i)^v?(\d+(?:\.\d+){0,2})(?:-([0-9a-z-]+(?:\.[0-9a-z-]+)*))?(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*)?$""",
+    private val VERSION_SUFFIX_REGEX = Regex(
+        """(?i)^(?:-([0-9a-z-]+(?:\.[0-9a-z-]+)*+))?(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*+)?$""",
     )
     private val VERSION_CANDIDATE_REGEX = Regex(
-        """(?i)(?:^|[^0-9a-z])v?(\d+(?:\.\d+){1,2}(?:-[0-9a-z-]+(?:\.[0-9a-z-]+)*)?)(?=$|[^0-9a-z])""",
+        """(?i)(?:^|[^0-9a-z.])v?([0-9]++(?:\.[0-9]++){1,2}+(?:-[0-9a-z-]++(?:\.[0-9a-z-]++)*+)?+(?:\+[0-9a-z-]++(?:\.[0-9a-z-]++)*+)?+)(?![0-9a-z+.-])""",
     )
 }
 

@@ -11,6 +11,31 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackSleepTimerTest {
     @Test
+    fun delayedDispatchUsesRemainingTime() = runTest {
+        var elapsed = 0L
+        var fired = 0
+        val timer = PlaybackSleepTimerController(this, { elapsed }, { fired++ }, {})
+        timer.setTimer(SleepTimerOption.TenMinutes, 1L)
+        elapsed = 599_000L
+        testScheduler.advanceTimeBy(1_000L)
+        testScheduler.runCurrent()
+        assertEquals(1, fired)
+    }
+
+    @Test
+    fun synchronousPlayerCallbackCannotRefireEndOfSong() = runTest {
+        var fired = 0
+        var callbacks = 0
+        lateinit var timer: PlaybackSleepTimerController
+        timer = PlaybackSleepTimerController(this, { 0L }, { fired++ }) { enabled ->
+            if (!enabled && callbacks++ == 0) timer.onEndOfSongReached(1L)
+        }
+        timer.setTimer(SleepTimerOption.EndOfSong, 1L)
+        timer.onEndOfSongReached(1L)
+        assertEquals(1, fired)
+    }
+
+    @Test
     fun timerUsesVirtualTimeAndFiresOnce() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         var fired = 0

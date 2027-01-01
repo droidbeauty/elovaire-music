@@ -21,16 +21,23 @@ internal object ExternalAudioMetadataPolicy {
     }
 
     fun sanitizeDisplayName(rawValue: String?): String {
-        val sanitized = rawValue?.let { value ->
-            buildString(minOf(value.length, MAX_DISPLAY_NAME_LENGTH)) {
-                for (character in value) {
-                    if (character.isISOControl()) continue
-                    append(if (character == '/' || character == '\\') ' ' else character)
-                    if (length == MAX_DISPLAY_NAME_LENGTH) break
-                }
-            }.trim()
-        }
-        return sanitized?.takeIf(String::isNotBlank) ?: DEFAULT_DISPLAY_NAME
+        val value = rawValue ?: return DEFAULT_DISPLAY_NAME
+        val suffix = if (value.length > MAX_DISPLAY_NAME_LENGTH) {
+            val tail = value.takeLast(13).substringAfterLast('.', "")
+            if (tail.length in 1..12 && AudioFormatPolicy.capabilityForExtension(tail) != null) ".$tail" else ""
+        } else ""
+        return buildString(minOf(value.length, MAX_DISPLAY_NAME_LENGTH)) {
+            val limit = MAX_DISPLAY_NAME_LENGTH - suffix.length
+            var index = 0
+            while (index < value.length && length < limit) {
+                val point = value.codePointAt(index)
+                index += Character.charCount(point)
+                if (point in 0xD800..0xDFFF || Character.isISOControl(point)) continue
+                if (length + Character.charCount(point) > limit) break
+                appendCodePoint(if (point == '/'.code || point == '\\'.code) ' '.code else point)
+            }
+            if (index < value.length && !endsWith(suffix)) append(suffix)
+        }.trim().ifBlank { DEFAULT_DISPLAY_NAME }
     }
 
     fun titleFromDisplayName(displayName: String): String {
@@ -44,7 +51,7 @@ internal object ExternalAudioMetadataPolicy {
             ?.trim()
             ?.toLongOrNull()
             ?: return 0L
-        return durationMs.takeIf { it in 1L..MAX_EXTERNAL_DURATION_MS } ?: 0L
+        return durationMs.takeIf(::validDuration) ?: 0L
     }
 
     fun resolveCapability(
@@ -52,23 +59,12 @@ internal object ExternalAudioMetadataPolicy {
         pathSegment: String?,
         mimeType: String?,
     ): AudioFormatCapability? {
-        val extensionCapability = sequenceOf(displayName, pathSegment.orEmpty())
-            .mapNotNull(::extensionFromName)
-            .mapNotNull(AudioFormatPolicy::capabilityForExtension)
-            .firstOrNull()
-        val normalizedMime = mimeType
-            ?.substringBefore(';')
-            ?.trim()
-            ?.lowercase(Locale.ROOT)
-        val mimeCapability = AudioFormatPolicy.capabilityForMimeType(normalizedMime)
-        return extensionCapability ?: mimeCapability
+        return AudioFormatPolicy.capabilityForFileName(displayName)
+            ?: pathSegment?.let(AudioFormatPolicy::capabilityForFileName)
+            ?: AudioFormatPolicy.capabilityForMimeType(mimeType?.substringBefore(';')?.trim())
     }
 
-    private fun extensionFromName(name: String): String? {
-        return name.substringAfterLast('.', "")
-            .lowercase(Locale.ROOT)
-            .takeIf(String::isNotBlank)
-    }
+    fun validDuration(value: Long): Boolean = value in 1L..MAX_EXTERNAL_DURATION_MS
 
     private const val DEFAULT_DISPLAY_NAME = "External audio"
     private const val MAX_URI_LENGTH = 4_096

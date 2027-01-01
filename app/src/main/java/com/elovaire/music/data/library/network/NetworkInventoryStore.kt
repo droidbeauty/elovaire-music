@@ -251,11 +251,7 @@ private fun RemoteMusicTrack.toEntity(sourceId: String, scope: String) = ServerL
 
 private const val SERVER_WALK_FRESHNESS_MS = 15 * 60 * 1_000L
 
-internal fun serverInventoryScope(source: NetworkLibrarySource): String {
-    val account = OfflineMediaIdentity.sourceScope(source)
-    val library = source.serverLibraryId ?: return account
-    return networkFingerprint(listOf(account, library).joinToString("") { "${it.length}:$it" })
-}
+internal fun serverInventoryScope(source: NetworkLibrarySource): String = source.inventoryScope
 
 private class LegacyNetworkInventoryMigration(
     context: Context,

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import androidx.media3.exoplayer.ExoPlayer
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -55,21 +56,21 @@ internal class PlaybackPlayerSwitcher(
             replacement
         }.getOrElse { failure ->
             if (publicationAttempted) {
-                runCatching { onPlayerReplaced(currentPlayer) }
+                runBestEffort { onPlayerReplaced(currentPlayer) }
             }
             if (handoffStarted) {
-                replacementPlayer?.let { runCatching { detachPlayerObservers(it) } }
+                replacementPlayer?.let { runBestEffort { detachPlayerObservers(it) } }
             }
-            replacementPlayer?.let { runCatching { releasePlayer(it) } }
-            if (pausedOriginal) runCatching { currentPlayer.play() }
+            replacementPlayer?.let { runBestEffort { releasePlayer(it) } }
+            if (pausedOriginal) runBestEffort { currentPlayer.play() }
             if (handoffStarted) {
-                runCatching { attachPlayerObservers(currentPlayer) }
+                runBestEffort { attachPlayerObservers(currentPlayer) }
             }
             if (failure !is RuntimeException || failure is CancellationException) throw failure
             currentPlayer
         }
         if (result !== currentPlayer) {
-            runCatching { releasePlayer(currentPlayer) }
+            runBestEffort { releasePlayer(currentPlayer) }
         }
         return result
     }

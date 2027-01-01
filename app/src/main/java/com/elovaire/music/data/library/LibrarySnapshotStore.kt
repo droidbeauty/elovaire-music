@@ -376,18 +376,22 @@ internal fun libraryPatchedContentRevision(
     val digest = MessageDigest.getInstance("SHA-256")
     digest.appendRevisionValue(previousRevision)
     val record = StringBuilder()
-    fun appendPatch(patch: LibrarySongPatch) {
-        digest.appendRevisionValue(MediaIdentityResolver.stableKey(patch.before))
+    fun appendPatch(patch: LibrarySongPatch, sortedKey: String? = null) {
+        val beforeKey = if (sortedKey != null && patch.before.uri == patch.after.uri &&
+            patch.before.libraryPath == patch.after.libraryPath
+        ) sortedKey else MediaIdentityResolver.stableKey(patch.before)
+        record.append(beforeKey).append(FIELD_SEPARATOR)
         record.appendSongRecord(patch.after)
-        digest.updateRecords(record)
+        if (record.length >= REVISION_BUFFER_CHARS) digest.updateRecords(record)
     }
     if (patches.size == 1) {
         appendPatch(patches.single())
     } else {
-        patches.map { patch -> MediaIdentityResolver.stableKey(patch.after) to patch }
-            .sortedBy { it.first }
-            .forEach { appendPatch(it.second) }
+        val ordered = patches.mapTo(ArrayList(patches.size)) { patch -> MediaIdentityResolver.stableKey(patch.after) to patch }
+        ordered.sortBy { it.first }
+        ordered.forEach { (key, patch) -> appendPatch(patch, key) }
     }
+    if (record.isNotEmpty()) digest.updateRecords(record)
     return digest.digest().toHexString()
 }
 
@@ -633,34 +637,30 @@ internal fun songSignatureChecksum(
 internal fun buildAlbumsFromSongs(
     songs: List<Song>,
 ): List<Album> {
-    return songs
-        .groupBy { it.albumId }
-        .values
-        .map { albumSongs ->
-            val sortedSongs = sortAlbumSongs(albumSongs)
-            val firstSong = sortedSongs.first()
-            val album = Album(
-                id = firstSong.albumId,
-                title = firstSong.album,
-                artist = firstSong.albumArtist?.takeIf { it.isNotBlank() } ?: firstSong.artist,
-                artUri = firstSong.artUri,
-                songCount = sortedSongs.size,
-                durationMs = sortedSongs.sumDurationMs(),
-                songs = sortedSongs,
-            )
-            AlbumSortEntry(
-                album = album,
-                artistKey = album.artist.lowercase(Locale.ROOT),
-                titleKey = album.title.lowercase(Locale.ROOT),
-            )
-        }
-        .sortedWith(
-            compareBy(
-                AlbumSortEntry::artistKey,
-                AlbumSortEntry::titleKey,
-            ),
-        )
-        .map(AlbumSortEntry::album)
+    if (songs.isEmpty()) return emptyList()
+    val groups = songs.groupBy(Song::albumId)
+    if (groups.size == 1) return listOf(buildAlbum(groups.values.first()))
+    val entries = ArrayList<AlbumSortEntry>(groups.size)
+    for (group in groups.values) {
+        val album = buildAlbum(group)
+        entries.add(AlbumSortEntry(album, album.artist.lowercase(Locale.ROOT), album.title.lowercase(Locale.ROOT)))
+    }
+    entries.sortWith(compareBy(AlbumSortEntry::artistKey, AlbumSortEntry::titleKey))
+    return entries.map(AlbumSortEntry::album)
+}
+
+internal fun buildAlbum(songs: List<Song>): Album {
+    val sorted = sortAlbumSongs(songs)
+    val first = sorted.first()
+    return Album(
+        id = first.albumId,
+        title = first.album,
+        artist = first.albumArtist?.takeIf(String::isNotBlank) ?: first.artist,
+        artUri = first.artUri,
+        songCount = sorted.size,
+        durationMs = sorted.sumDurationMs(),
+        songs = sorted,
+    )
 }
 
 private data class AlbumSortEntry(

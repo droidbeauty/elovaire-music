@@ -78,24 +78,24 @@ class BackendDiagnosticsTest {
 
     @Test
     fun resourceRegistryReturnsToBaselineAfterIdempotentRelease() {
-        BackendResourceRegistry.clear()
-        val lease = BackendResourceRegistry.acquire(BackendResourceKind.ActiveRetriever)
-        assertEquals(1, BackendResourceRegistry.snapshot()["active_retrievers"])
+        val resources = BackendResourceRuntime()
+        val lease = resources.acquire(BackendResourceKind.ActiveRetriever)
+        assertEquals(1, resources.snapshot()["active_retrievers"])
         lease.close()
         lease.close()
-        assertEquals(emptyMap<String, Int>(), BackendResourceRegistry.snapshot())
+        assertEquals(emptyMap<String, Int>(), resources.snapshot())
     }
 
     @Test
     fun resourceRegistryAdjustReturnsToBaseline() {
-        BackendResourceRegistry.clear()
+        val resources = BackendResourceRuntime()
 
-        BackendResourceRegistry.adjust(BackendResourceKind.WaitingNetworkBackgroundRead, 2)
-        assertEquals(2, BackendResourceRegistry.snapshot()["waiting_network_background_reads"])
-        BackendResourceRegistry.adjust(BackendResourceKind.WaitingNetworkBackgroundRead, -1)
-        BackendResourceRegistry.adjust(BackendResourceKind.WaitingNetworkBackgroundRead, -1)
+        resources.adjust(BackendResourceKind.WaitingNetworkBackgroundRead, 2)
+        assertEquals(2, resources.snapshot()["waiting_network_background_reads"])
+        resources.adjust(BackendResourceKind.WaitingNetworkBackgroundRead, -1)
+        resources.adjust(BackendResourceKind.WaitingNetworkBackgroundRead, -1)
 
-        assertEquals(emptyMap<String, Int>(), BackendResourceRegistry.snapshot())
+        assertEquals(emptyMap<String, Int>(), resources.snapshot())
     }
 
     @Test

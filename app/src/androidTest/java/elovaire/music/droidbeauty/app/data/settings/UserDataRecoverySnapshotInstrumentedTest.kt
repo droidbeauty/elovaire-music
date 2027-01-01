@@ -50,6 +50,9 @@ class UserDataRecoverySnapshotInstrumentedTest {
         recovery.write(expected)
         assertEquals(expected, recovery.read())
 
+        val signed = expected.copy(lastPlayedCollectionId = Long.MIN_VALUE)
+        recovery.write(signed)
+        assertEquals(signed, recovery.read())
         file.writeText(file.readText().replace("\"checksum\":\"", "\"checksum\":\"broken"))
         assertEquals(null, recovery.read())
         file.delete()
@@ -84,7 +87,19 @@ class UserDataRecoverySnapshotInstrumentedTest {
             writer.write(saved)
             val ids = (1L..100_001L).toList()
             val counts = ids.associateWith { 1 }
+            val playlist = Playlist(9L, "Saved", listOf(1L))
+            val history = SearchHistoryEntry("artist:a", SearchHistoryKind.Artist, "A", "", null)
             for (invalid in listOf(
+                saved.copy(playlists = listOf(playlist, playlist.copy(name = "Other"))),
+                saved.copy(playlists = listOf(playlist.copy(songIds = listOf(0L)))),
+                saved.copy(favoriteSongIds = listOf(0L)),
+                saved.copy(songPlayCounts = mapOf(1L to -1)),
+                saved.copy(albumPlayCounts = mapOf(0L to 1)),
+                saved.copy(recentSongIds = (1L..25L).toList()),
+                saved.copy(recentAlbumIds = listOf(0L)),
+                saved.copy(searchHistory = listOf(history, history)),
+                saved.copy(searchHistory = listOf(history.copy(title = "a".repeat(16385)))),
+
                 saved.copy(smartPlaylists = listOf(SmartPlaylist(
                     id = 1L, name = "Invalid", limit = 0, createdAtMs = 1L, updatedAtMs = 1L,
                 ))),

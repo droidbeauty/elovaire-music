@@ -4,14 +4,14 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
@@ -33,6 +35,11 @@ internal fun pageTravel(width: Int, limit: Int, forward: Boolean, isRtl: Boolean
     val distance = (width / 24).coerceAtMost(limit)
     return if (forward != isRtl) distance else -distance
 }
+
+internal fun tileTravel(size: IntSize, origin: TransformOrigin) = IntOffset(
+    ((origin.pivotFractionX - 0.5f) * size.width * 0.08f).roundToInt(),
+    ((origin.pivotFractionY - 0.5f) * size.height * 0.08f).roundToInt(),
+)
 
 @Stable
 class MotionTransitions internal constructor(
@@ -438,22 +445,9 @@ class MotionTransitions internal constructor(
     ): EnterTransition = fadeIn(
         animationSpec = specs.tween(MotionDuration.DetailEnter, easing = MotionEasing.FadeIn),
         initialAlpha = 0f,
-    ) + slideInHorizontally(
-        animationSpec = specs.spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-        initialOffsetX = { fullWidth ->
-            ((transformOrigin.pivotFractionX - 0.5f) * fullWidth * 0.08f).roundToInt()
-        },
-    ) + slideInVertically(
-        animationSpec = specs.spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-        initialOffsetY = { fullHeight ->
-            ((transformOrigin.pivotFractionY - 0.5f) * fullHeight * 0.08f).roundToInt()
-        },
+    ) + slideIn(
+        animationSpec = specs.refinedEnter(MotionDuration.DetailEnter),
+        initialOffset = { tileTravel(it, transformOrigin) },
     )
 
     fun albumDetailForwardExit(): ExitTransition = cached(StaticMotionTransition.AlbumDetailForwardExit) { fadeOut(
@@ -475,22 +469,9 @@ class MotionTransitions internal constructor(
         transformOrigin: TransformOrigin = TransformOrigin.Center,
     ): ExitTransition = fadeOut(
         animationSpec = specs.tween(MotionDuration.DetailExit, easing = MotionEasing.FadeOut),
-    ) + slideOutHorizontally(
-        animationSpec = specs.spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-        targetOffsetX = { fullWidth ->
-            ((transformOrigin.pivotFractionX - 0.5f) * fullWidth * 0.08f).roundToInt()
-        },
-    ) + slideOutVertically(
-        animationSpec = specs.spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-        targetOffsetY = { fullHeight ->
-            ((transformOrigin.pivotFractionY - 0.5f) * fullHeight * 0.08f).roundToInt()
-        },
+    ) + slideOut(
+        animationSpec = specs.refinedExit(MotionDuration.DetailExit),
+        targetOffset = { tileTravel(it, transformOrigin) },
     )
 
     private companion object {

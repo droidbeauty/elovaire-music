@@ -15,6 +15,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WidgetPersistenceAndLaunchTest {
     @Test
+    fun invalidContentCannotReplaceAValidSnapshot() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = AtomicWidgetSnapshotStore(File(context.cacheDir, UUID.randomUUID().toString()))
+        try {
+            val saved = testSnapshot()
+            store.writeIfChanged(saved)
+            val bad = saved.copy(contentRevision = saved.contentRevision + 1, durationMs = -1)
+            assertTrue(runCatching { store.writeIfChanged(bad) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(saved, store.readLatest())
+            val bytes = WidgetPlaybackSnapshotCodec.encode(saved)
+            bytes[16] = 2 // First presence flag after magic, schema and revision.
+            assertEquals(null, WidgetPlaybackSnapshotCodec.decode(bytes))
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
     fun snapshotSurvivesRepositoryRecreationAndSkipsNoOpWrite() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val snapshotFile = File(context.cacheDir, "widget-test-${UUID.randomUUID()}.bin")

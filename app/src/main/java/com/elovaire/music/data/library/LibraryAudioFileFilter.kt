@@ -72,6 +72,9 @@ internal class LibraryAudioFileFilter(
         }
         val normalizedAbsolutePath = candidate.absolutePath?.let(::normalizeLibraryAbsolutePath)
         val normalizedRelativePath = normalizeLibraryRelativePath(candidate.relativePath)
+        if (normalizedAbsolutePath?.hasUnsafeMediaSegments() == true ||
+            normalizedRelativePath?.hasUnsafeMediaSegments() == true
+        ) return AudioFileFilterDecision.Exclude("Outside selected library folders")
         val folderMatch = folderMatch(
             normalizedAbsolutePath = normalizedAbsolutePath,
             normalizedRelativePath = normalizedRelativePath,
@@ -82,7 +85,9 @@ internal class LibraryAudioFileFilter(
         val isExplicitCustomFolder = folderMatch.isExplicitCustom
         val capability = detectedCapability ?: mimeCapability ?: extensionCapability
             ?: return AudioFileFilterDecision.Exclude("Unsupported format")
-        if (normalizedExtension in AudioFormatPolicy.voiceOrSpokenWordExtensions && !isExplicitCustomFolder) {
+        if (!isExplicitCustomFolder &&
+            (capability.voiceOrSpokenWord || normalizedExtension in AudioFormatPolicy.voiceOrSpokenWordExtensions)
+        ) {
             return AudioFileFilterDecision.Exclude("Voice-oriented format outside preferred music folder")
         }
         val detectedFormat = candidate.detectedFormat
@@ -138,21 +143,15 @@ internal class LibraryAudioFileFilter(
         normalizedAbsolutePath: String?,
         normalizedRelativePath: String?,
     ): FolderMatch {
-        if (isInsideExplicitCustomRoot(normalizedAbsolutePath)) return FolderMatch.ExplicitCustomAbsoluteRoot
-        if (isInsideLibraryRoot(normalizedAbsolutePath)) return FolderMatch.DefaultRoot
-        if (normalizedRelativePath != null) {
-            if (explicitCustomRelativeRoots.any { preferredRoot ->
-                    normalizedRelativePath == preferredRoot || normalizedRelativePath.startsWith("$preferredRoot/")
-                }
-            ) {
-                return FolderMatch.ExplicitCustomRelativeRoot
-            }
-            if (selectedRelativeRoots.any { preferredRoot ->
-                normalizedRelativePath == preferredRoot || normalizedRelativePath.startsWith("$preferredRoot/")
-            }) {
-                return FolderMatch.DefaultRoot
-            }
+        if (normalizedAbsolutePath != null && explicitCustomRootPaths.any { normalizedAbsolutePath.isUnder(it) }) {
+            return FolderMatch.ExplicitCustomAbsoluteRoot
         }
+        if (normalizedRelativePath != null && explicitCustomRelativeRoots.any { normalizedRelativePath.isUnder(it) }) {
+            return FolderMatch.ExplicitCustomRelativeRoot
+        }
+        if (normalizedAbsolutePath != null && libraryRootPaths.any { normalizedAbsolutePath.isUnder(it) } ||
+            normalizedRelativePath != null && selectedRelativeRoots.any { normalizedRelativePath.isUnder(it) }
+        ) return FolderMatch.DefaultRoot
 
         // A provider-supplied location is positive evidence. Do not widen a selected-folder
         // query just because an optional compatibility fallback was used.
@@ -161,19 +160,8 @@ internal class LibraryAudioFileFilter(
         return FolderMatch.None
     }
 
-    private fun isInsideLibraryRoot(normalizedAbsolutePath: String?): Boolean {
-        if (normalizedAbsolutePath == null) return false
-        return libraryRootPaths.any { root ->
-            normalizedAbsolutePath == root || normalizedAbsolutePath.startsWith("$root/")
-        }
-    }
-
-    private fun isInsideExplicitCustomRoot(normalizedAbsolutePath: String?): Boolean {
-        if (normalizedAbsolutePath == null) return false
-        return explicitCustomRootPaths.any { root ->
-            normalizedAbsolutePath == root || normalizedAbsolutePath.startsWith("$root/")
-        }
-    }
+    private fun String.isUnder(root: String): Boolean =
+        startsWith(root) && (length == root.length || this[root.length] == '/')
 
     private fun matchesExcludedName(candidate: AudioScanCandidate): Boolean =
         candidate.displayName?.let(::isRecordingName) == true || candidate.title?.let(::isRecordingName) == true
@@ -186,36 +174,41 @@ internal class LibraryAudioFileFilter(
         return ExcludedName.containsMatchIn(name)
     }
 
-    private fun hasExcludedPath(relative: String?, absolute: String?): Boolean {
-        val path = buildString {
-            relative?.let { append('/').append(it).append('/') }
-            absolute?.let { append('/').append(it).append('/') }
-        }.lowercase(Locale.ROOT)
-        return ExcludedPathFragments.any(path::contains)
+    private fun hasExcludedPath(relative: String?, absolute: String?): Boolean =
+        relative?.containsExcludedDirectory() == true || absolute?.containsExcludedDirectory() == true
+
+    private fun String.containsExcludedDirectory(): Boolean {
+        var start = 0
+        while (start < length) {
+            val end = indexOf('/', start).let { if (it == -1) length else it }
+            if (end > start && substring(start, end).lowercase(Locale.ROOT) in ExcludedDirectories) return true
+            start = end + 1
+        }
+        return false
     }
 
     private companion object {
-        private val ExcludedPathFragments = listOf(
-            "/ringtones/",
-            "/notifications/",
-            "/alarms/",
-            "/recordings/",
-            "/recorder/",
-            "/voice recorder/",
-            "/call recordings/",
-            "/call recorder/",
-            "/whatsapp/",
-            "/whatsapp audio/",
-            "/whatsapp voice notes/",
-            "/messenger/",
-            "/telegram/",
-            "/signal/",
-            "/viber/",
-            "/discord/",
-            "/instagram/",
-            "/facebook/",
-            "/snapchat/",
-            "/podcasts/",
+        private val ExcludedDirectories = setOf(
+            "ringtones",
+            "notifications",
+            "alarms",
+            "recordings",
+            "recorder",
+            "voice recorder",
+            "call recordings",
+            "call recorder",
+            "whatsapp",
+            "whatsapp audio",
+            "whatsapp voice notes",
+            "messenger",
+            "telegram",
+            "signal",
+            "viber",
+            "discord",
+            "instagram",
+            "facebook",
+            "snapchat",
+            "podcasts",
         )
 
         private val ExcludedName = Regex(

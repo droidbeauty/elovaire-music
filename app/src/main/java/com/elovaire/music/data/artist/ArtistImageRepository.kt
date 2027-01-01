@@ -7,7 +7,7 @@ import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import elovaire.music.droidbeauty.app.data.artwork.isArtworkFileDecodable
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
@@ -73,7 +73,7 @@ internal fun selectLocalArtistArtwork(
 }
 
 internal class ArtistImageRepository(
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val client: ArtistImageClient = YouTubeMusicArtistImageClient(resourceTracker),
     private val scope: CoroutineScope,
     private val appContext: Context? = null,
@@ -411,12 +411,7 @@ internal class ArtistImageRepository(
         val now = clock.wallTimeMs()
         remoteArtworkCache.entries.removeIf { (_, value) -> value.expiresAtMs <= now }
         while (remoteArtworkCache.size > CACHE_CAPACITY) {
-            remoteArtworkCache.entries.iterator().apply {
-                if (hasNext()) {
-                    next()
-                    remove()
-                }
-            }
+            remoteArtworkCache.remove(remoteArtworkCache.keys.first())
         }
     }
 

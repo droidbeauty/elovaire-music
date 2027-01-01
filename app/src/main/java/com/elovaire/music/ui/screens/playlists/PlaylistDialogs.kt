@@ -38,7 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.CircularProgressIndicator
@@ -551,7 +550,7 @@ internal fun PlaylistNameInputField(
         enabled = enabled,
         icon = R.drawable.ic_lucide_pencil_line,
         imeAction = ImeAction.Done,
-        keyboardActions = KeyboardActions(onDone = { onImeDone?.invoke() }),
+        onKeyboardAction = { onImeDone?.invoke() },
     )
 }
 

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
@@ -21,7 +22,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
@@ -35,7 +36,7 @@ import kotlinx.coroutines.launch
 internal class SmbNetworkFileSystem(
     private val scope: CoroutineScope,
     private val clock: AppClock = AndroidAppClock,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) : NetworkFileSystem {
     private val sessionMapLock = Any()
     private val sessions = mutableMapOf<String, SourceSession>()
@@ -212,12 +213,12 @@ internal class SmbNetworkFileSystem(
                 length = range.exposedLength,
                 smbRevision = revision,
                 closeHandle = {
-                    runCatching { openedFile.close() }
+                    runBestEffort { openedFile.close() }
                     lease.close()
                 },
             )
         } catch (failure: Throwable) {
-            runCatching { file?.close() }
+            runBestEffort { file?.close() }
             lease.close()
             if (failure.shouldInvalidateSession()) session.invalidate()
             throw failure.asRemoteIoFailure()
@@ -424,7 +425,7 @@ internal class SmbNetworkFileSystem(
             SessionResources(client, connection, session, share, resourceTracker)
         } catch (failure: Exception) {
             listOf(share, session, connection, client)
-                .forEach { resource -> resource?.let { runCatching { it.close() } } }
+                .forEach { resource -> resource?.let { runBestEffort { it.close() } } }
             throw failure
         }
     }
@@ -604,7 +605,7 @@ internal class SmbNetworkFileSystem(
         override fun close() {
             try {
                 listOf(share, session, connection, client)
-                    .forEach { resource -> runCatching { resource.close() } }
+                    .forEach { resource -> runBestEffort { resource.close() } }
             } finally {
                 resource.close()
             }

@@ -514,6 +514,8 @@ internal class EqualizerAudioProcessor(
     private var coefficientApplications = 0L
 
     fun updateSettings(settings: EqSettings) {
+        if (settings == request.settings) return
+        fun Float.safeControl() = if (isFinite()) coerceIn(-1f, 1f) else 0f
         val spaciousness = if (settings.spaciousnessMode == SpaciousnessMode.Off) {
             0f
         } else EqValuePolicy.clampPositiveMacro(settings.spaciousness)
@@ -521,11 +523,12 @@ internal class EqualizerAudioProcessor(
         val harmonic = if (settings.harmonicEnabled) EqValuePolicy.clampPositiveMacro(settings.harmonicAmount) else 0f
         val normalized = settings.copy(
             bands = List(EqualizerDspModel.BAND_COUNT) { index ->
-                settings.bands.getOrElse(index) { 0f }.coerceIn(-1f, 1f)
+                settings.bands.getOrElse(index) { 0f }.safeControl()
             },
-            bass = settings.bass.coerceIn(-1f, 1f),
-            midrange = settings.midrange.coerceIn(-1f, 1f),
-            treble = settings.treble.coerceIn(-1f, 1f),
+            preampDb = settings.preampDb.takeIf(Float::isFinite) ?: 0f,
+            bass = settings.bass.safeControl(),
+            midrange = settings.midrange.safeControl(),
+            treble = settings.treble.safeControl(),
             spaciousness = spaciousness,
             spaciousnessMode = if (spaciousness > 0f) settings.spaciousnessMode else SpaciousnessMode.Off,
             reverbDurationMs = duration,
@@ -537,6 +540,9 @@ internal class EqualizerAudioProcessor(
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.sampleRate <= 0 || inputAudioFormat.channelCount <= 0 || inputAudioFormat.bytesPerFrame <= 0) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
         return when (inputAudioFormat.encoding) {
             C.ENCODING_PCM_16BIT,
             C.ENCODING_PCM_24BIT,
@@ -566,7 +572,7 @@ internal class EqualizerAudioProcessor(
         check(completeBytes <= Int.MAX_VALUE) { "PCM input buffer is too large" }
         val outputBuffer = replaceOutputBuffer(completeBytes.toInt())
         val bypass = canBypassProcessing()
-        settled = bypass
+        settled = bypass && completeBytes == partialFrame.position().toLong() + inputSize
         if (bypass) controlFramesRemaining = 0
 
         if (partialFrame.position() > 0) {

@@ -80,17 +80,12 @@ object LibraryFolderSelectionResolver {
         }
         if (seenPaths.size < 2) return distinctSelections
         // Check only actual ancestor boundaries. A SAF grant never subsumes a file root.
-        val roots = distinctSelections.asSequence()
-            .filter { it.uri == null }
-            .groupingBy { normalizedPathKey(it.path) }
-            .eachCount()
         return distinctSelections.filterNot { candidate ->
             if (candidate.uri != null) return@filterNot false
-            val path = normalizedPathKey(candidate.path)
-            if (roots.getValue(path) > 1) return@filterNot true
+            val path = candidate.path
             var slash = path.lastIndexOf('/')
             while (slash >= 0) {
-                if (path.substring(0, slash) in roots) return@filterNot true
+                if (path.substring(0, slash) in seenPaths) return@filterNot true
                 slash = path.lastIndexOf('/', slash - 1)
             }
             false
@@ -184,7 +179,10 @@ object LibraryFolderSelectionResolver {
         context: Context,
         uri: Uri,
     ): String? {
+        // Only ExternalStorageProvider uses volume:relative-path as a filesystem identity.
+        if (uri.authority != "com.android.externalstorage.documents") return null
         val treeId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null
+        if (':' !in treeId) return null
         val volume = treeId.substringBefore(':', "")
         val relativePath = treeId.substringAfter(':', "").trim('/')
         val base = when {
@@ -212,15 +210,13 @@ object LibraryFolderSelectionResolver {
             .ifBlank { "Library folder" }
     }
 
-    private fun sharedStorageRelativePath(path: String): String? {
+    internal fun sharedStorageRelativePath(path: String): String? {
         val normalizedPath = path.trim().replace('\\', '/').trimEnd('/')
-        return STORAGE_ROOT_REGEX
-            .replace("$normalizedPath/", "")
-            .trim('/')
-            .ifBlank { null }
+        val prefix = STORAGE_ROOT_REGEX.find("$normalizedPath/") ?: return null
+        return normalizedPath.drop(prefix.value.length).trim('/').ifBlank { null }
     }
 
-    private val STORAGE_ROOT_REGEX = Regex("^/storage/emulated/[^/]+/|^/storage/[^/]+/|^/mnt/media_rw/[^/]+/")
+    private val STORAGE_ROOT_REGEX = Regex("^/(?:storage/emulated/[^/]+|storage/self/primary|storage/[^/]+|mnt/media_rw/[^/]+|sdcard)/")
 }
 
 private fun ByteArray.toHexString(): String = buildString(size * 2) {

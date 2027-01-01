@@ -16,6 +16,45 @@ import org.junit.Test
 
 class EqualizerAudioProcessorTest {
     @Test
+    fun partialNeutralFramePreventsBypassUntilDrained() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(ByteBuffer.allocateDirect(1))
+        assertFalse(processor.isSettledForBypass)
+        processor.queueInput(ByteBuffer.allocateDirect(3))
+        assertEquals(4, processor.output.remaining())
+        assertTrue(processor.isSettledForBypass)
+    }
+
+    @Test
+    fun rejectsInvalidPcmBeforeAllocatingProcessingState() {
+        assertThrows(AudioProcessor.UnhandledAudioFormatException::class.java) {
+            EqualizerAudioProcessor().configure(AudioProcessor.AudioFormat(0, 2, C.ENCODING_PCM_16BIT))
+        }
+    }
+
+    @Test
+    fun nonFiniteControlsAreNeutralWithOtherEffectsActive() {
+        fun process(settings: EqSettings): ByteArray {
+            val processor = EqualizerAudioProcessor()
+            processor.updateSettings(settings)
+            processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            val input = ByteBuffer.allocateDirect(4096).order(ByteOrder.nativeOrder())
+            repeat(2048) { input.putShort(1800) }
+            input.flip()
+            processor.queueInput(input)
+            val output = processor.output
+            return ByteArray(output.remaining()).also { output.get(it) }
+        }
+        val clean = EqSettings(bass = 0.6f)
+        assertArrayEquals(process(clean), process(clean.copy(
+            bands = listOf(Float.NaN), preampDb = Float.NaN, midrange = Float.NEGATIVE_INFINITY, treble = Float.NaN,
+        )))
+    }
+
+    @Test
     fun settledBandsReuseThePlanUntilSettingsOrFormatChange() {
         val processor = EqualizerAudioProcessor()
         val bands = List(EqualizerDspModel.BAND_COUNT) { if (it == 2) 0.6f else 0f }

@@ -54,7 +54,12 @@ internal data class NetworkLibrarySource(
     val serverLibraryId: String? = null,
 ) {
     // Every copy owns a fresh scope, including account and endpoint changes.
+    val locationFingerprint: String by lazy { NetworkSourceIdentity.computeLocationFingerprint(this) }
     val offlineScope: String by lazy { OfflineMediaIdentity.computeSourceScope(this) }
+    val inventoryScope: String by lazy {
+        val library = serverLibraryId
+        if (library == null) offlineScope else networkFieldFingerprint(offlineScope, library)
+    }
 }
 
 internal data class NetworkCredentials(
@@ -138,7 +143,7 @@ internal class NetworkReadHandle(
         try {
             closeHandle()
         } catch (closeFailure: Throwable) {
-            if (failure == null) failure = closeFailure
+            if (failure == null) failure = closeFailure else if (failure !== closeFailure) failure.addSuppressed(closeFailure)
         }
         failure?.let { throw it }
     }
@@ -187,14 +192,7 @@ internal class WebDavHttpException(
     val statusCode: Int,
     val retryAfter: String? = null,
 ) : NetworkRemoteIoException(
-    kind = when (statusCode) {
-        401 -> RemoteIoFailureKind.Authentication
-        403 -> RemoteIoFailureKind.Permission
-        404 -> RemoteIoFailureKind.PathMissing
-        408 -> RemoteIoFailureKind.Timeout
-        429, in 500..599 -> RemoteIoFailureKind.TransientServer
-        else -> RemoteIoFailureKind.Protocol
-    },
+    kind = httpFailureKind(statusCode),
     message = "WebDAV request failed with HTTP $statusCode",
 )
 
@@ -204,21 +202,30 @@ internal class NetworkRedirectException(message: String) : NetworkRemoteIoExcept
 )
 
 internal fun serverHttpFailure(status: Int): NetworkRemoteIoException = NetworkRemoteIoException(
-    kind = when (status) {
-        401 -> RemoteIoFailureKind.Authentication
-        403 -> RemoteIoFailureKind.Permission
-        404 -> RemoteIoFailureKind.PathMissing
-        408 -> RemoteIoFailureKind.Timeout
-        429, in 500..599 -> RemoteIoFailureKind.TransientServer
-        else -> RemoteIoFailureKind.Protocol
-    },
+    kind = httpFailureKind(status),
     message = "Server request failed with HTTP $status",
 )
+
+private fun httpFailureKind(status: Int): RemoteIoFailureKind = when (status) {
+    401 -> RemoteIoFailureKind.Authentication
+    403 -> RemoteIoFailureKind.Permission
+    404, 410 -> RemoteIoFailureKind.PathMissing
+    408 -> RemoteIoFailureKind.Timeout
+    416 -> RemoteIoFailureKind.RangeOutOfBounds
+    501, 505 -> RemoteIoFailureKind.Protocol
+    429, in 500..599 -> RemoteIoFailureKind.TransientServer
+    else -> RemoteIoFailureKind.Protocol
+}
+
+internal fun java.io.IOException.isPrematureNetworkEnd(): Boolean =
+    this is java.io.EOFException ||
+        (this is java.net.ProtocolException && message.equals("unexpected end of stream", ignoreCase = true))
 
 internal fun Throwable.remoteIoFailureKind(): RemoteIoFailureKind = when (this) {
     is NetworkRemoteIoException -> kind
     is java.net.SocketTimeoutException -> RemoteIoFailureKind.Timeout
     is java.net.UnknownHostException,
+    is java.net.NoRouteToHostException,
     is java.net.ConnectException,
     -> RemoteIoFailureKind.HostUnreachable
     is java.io.InterruptedIOException -> RemoteIoFailureKind.Interrupted
@@ -278,6 +285,14 @@ private val networkDigest = ThreadLocal.withInitial { MessageDigest.getInstance(
 internal fun networkFingerprint(value: String): String =
     checkNotNull(networkDigest.get()).digest(value.toByteArray(Charsets.UTF_8)).toHexString()
 
+// Preserve the length-prefixed identity format, distinguishing absent and empty fields.
+internal fun networkFieldFingerprint(vararg fields: String?): String =
+    networkFingerprint(buildString(fields.sumOf { (it?.length ?: 0) + 4 }) {
+        for (field in fields) {
+            if (field == null) append("-:") else append(field.length).append(':').append(field)
+        }
+    })
+
 internal object NetworkSourceIdentity {
     fun stableKey(source: NetworkLibrarySource): String {
         return "network:${source.id.trim()}"
@@ -295,7 +310,9 @@ internal object NetworkSourceIdentity {
         return -(value and Long.MAX_VALUE).coerceAtLeast(1L)
     }
 
-    fun locationFingerprint(source: NetworkLibrarySource): String {
+    fun locationFingerprint(source: NetworkLibrarySource): String = source.locationFingerprint
+
+    internal fun computeLocationFingerprint(source: NetworkLibrarySource): String {
         val server = when (source.protocol) {
             NetworkLibraryProtocol.Smb ->
                 "${NetworkPathPolicy.smbServer(source.server)?.lowercase(Locale.ROOT)}:${NetworkPathPolicy.smbPort(source.server)}"

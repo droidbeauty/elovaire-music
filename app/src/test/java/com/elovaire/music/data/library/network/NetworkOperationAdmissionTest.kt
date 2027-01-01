@@ -3,7 +3,7 @@ package elovaire.music.droidbeauty.app.data.library.network
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicInteger
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -51,8 +51,8 @@ class NetworkOperationAdmissionTest {
 
     @Test
     fun exhaustedPermitFailsWithinBoundedWait() {
-        BackendResourceRegistry.clear()
-        val admission = NetworkOperationAdmission(backgroundCapacity = 1, playbackCapacity = 1, maxWaitMs = 1L)
+        val resources = BackendResourceRuntime()
+        val admission = NetworkOperationAdmission(backgroundCapacity = 1, playbackCapacity = 1, maxWaitMs = 1L, resourceTracker = resources)
         val held = admission.acquire(NetworkReadPurpose.Playback)
         try {
             assertThrows(IOException::class.java) {
@@ -63,7 +63,7 @@ class NetworkOperationAdmissionTest {
             held.close()
         }
         assertEquals(0, admission.snapshot().activePlayback)
-        assertFalse("waiting_network_playback_reads" in BackendResourceRegistry.snapshot())
+        assertFalse("waiting_network_playback_reads" in resources.snapshot())
     }
 
     @Test

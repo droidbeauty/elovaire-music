@@ -18,6 +18,13 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OfflineTransferFailureInstrumentedTest {
+    @Test fun fullStorageIsRecoverableDuringFileAndDatabaseWrites() {
+        val error = android.system.ErrnoException("write", android.system.OsConstants.ENOSPC)
+        for (cause in listOf(error, IOException(error), android.database.sqlite.SQLiteFullException())) {
+            assertEquals("WaitingForStorage", classifyOfflineTransferFailure(cause).state.name)
+        }
+    }
+
     @Test fun ordinaryFailureRemainsPrimaryWhenRecordingFails() {
         val original = IOException("transfer failed")
         val cleanup = IOException("recording failed")

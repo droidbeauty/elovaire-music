@@ -98,12 +98,26 @@ private fun decodePlaylistSongIds(encoded: String): List<Long>? {
     var start = 0
     repeat(MAX_PLAYLIST_SONG_COUNT) {
         val end = encoded.indexOf(',', start).let { if (it < 0) encoded.length else it }
-        val id = encoded.substring(start, end).toLongOrNull()
+        val id = encoded.playlistIdAt(start, end)
         if (id != null && id != 0L) ids.add(id)
         if (end == encoded.length) return ids
         start = end + 1
     }
     return null
+}
+
+// Short decimal IDs cannot overflow. Delegate signs, Unicode and larger IDs to Kotlin.
+private fun String.playlistIdAt(start: Int, end: Int): Long? {
+    if (end - start in 1..18) {
+        var id = 0L
+        for (index in start until end) {
+            val digit = this[index] - '0'
+            if (digit !in 0..9) return substring(start, end).toLongOrNull()
+            id = id * 10 + digit
+        }
+        return id
+    }
+    return substring(start, end).toLongOrNull()
 }
 
 private fun String.decodePlaylistField(): String? {

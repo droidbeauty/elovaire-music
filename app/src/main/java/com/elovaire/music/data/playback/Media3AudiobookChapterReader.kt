@@ -82,11 +82,8 @@ internal class Media3AudiobookChapterReader(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
     private val access: (Song) -> ChapterAccess? = { null },
 ) : AudiobookChapterReader {
-    private val cache = object : LinkedHashMap<ChapterCacheKey, List<AudiobookChapter>>(CACHE_SIZE, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ChapterCacheKey, List<AudiobookChapter>>): Boolean =
-            size > CACHE_SIZE
-    }
-
+    private val cache = LinkedHashMap<ChapterCacheKey, List<AudiobookChapter>>(CACHE_SIZE, 0.75f, true)
+    private var cachedRows = 0
     private class Pending(val task: Deferred<List<AudiobookChapter>>, var waiters: Int = 0)
     private val pending = mutableMapOf<ChapterCacheKey, Pending>()
     private var expansion: Expansion? = null
@@ -103,6 +100,7 @@ internal class Media3AudiobookChapterReader(
         synchronized(cache) {
             generation++
             cache.clear()
+            cachedRows = 0
             expansion = null
         }
     }
@@ -118,7 +116,7 @@ internal class Media3AudiobookChapterReader(
         if (parts.indices.any { keys[it] != key(parts[it].song) }) return@withContext parts
         synchronized(cache) {
             if (keys.size <= CACHE_SIZE && rows.size <= MAX_CACHED_ROWS && keys.all(cache::containsKey)) {
-                expansion = Expansion(parts, keys, rows)
+                expansion = Expansion(parts.toList(), keys, rows)
             }
         }
         rows
@@ -126,6 +124,7 @@ internal class Media3AudiobookChapterReader(
 
     override suspend fun chapters(song: Song): List<AudiobookChapter> = withContext(Dispatchers.IO) {
         val cacheKey = key(song)
+        if (cacheKey.access?.permitted == false) return@withContext emptyList()
         val shared = synchronized(cache) {
             cache[cacheKey]?.let {
                 recordDiagnostics(result = "cache_hit", chapterCount = it.size)
@@ -148,6 +147,20 @@ internal class Media3AudiobookChapterReader(
                 shared.waiters == 0 && !shared.task.isCompleted
             }
             if (cancel) shared.task.cancel()
+        }
+    }
+
+    private suspend fun cacheChapters(cacheKey: ChapterCacheKey, revision: Long, result: List<AudiobookChapter>) {
+        val context = coroutineContext
+        synchronized(cache) {
+            context.ensureActive()
+            if (revision == generation && pending[cacheKey]?.task === context[kotlinx.coroutines.Job]) {
+                cachedRows -= cache.put(cacheKey, result)?.size ?: 0
+                cachedRows += result.size
+                while (cache.size > CACHE_SIZE || cachedRows > MAX_CACHED_ROWS) {
+                    cachedRows -= cache.remove(cache.keys.first())!!.size
+                }
+            }
         }
     }
 
@@ -183,14 +196,21 @@ internal class Media3AudiobookChapterReader(
             selectedExtractor.seek(0L, 0L)
             val positionHolder = PositionHolder()
             var probeIterations = 0
+            var lastSeek = -1L
             while (!output.audioFormatCaptured && probeIterations++ < MAX_PROBE_ITERATIONS) {
                 coroutineContext.ensureActive()
                 when (selectedExtractor.read(input, positionHolder)) {
                     Extractor.RESULT_CONTINUE -> Unit
                     Extractor.RESULT_END_OF_INPUT -> break
                     Extractor.RESULT_SEEK -> {
-                        val position = positionHolder.position.coerceAtLeast(0L)
+                        val position = positionHolder.position
+                        if (position < 0L || (position == lastSeek && input.position == position)) {
+                            throw IOException("Invalid or stalled chapter seek")
+                        }
+                        if (key(song) != cacheKey) return emptyList()
+                        lastSeek = position
                         closeDataSource(dataSource)
+                        dataSource = null
                         dataSource = dataSourceFactory.createDataSource()
                         dataSource.open(DataSpec(song.uri, position, C.LENGTH_UNSET.toLong()))
                         input = DefaultExtractorInput(dataSource, position, totalLength)
@@ -217,14 +237,8 @@ internal class Media3AudiobookChapterReader(
         } finally {
             extractors.forEach(::releaseExtractor)
             closeDataSource(dataSource)
-            if (cacheResult && cacheKey.access?.permitted != false && key(song) == cacheKey) {
-                val context = coroutineContext
-                synchronized(cache) {
-                    context.ensureActive()
-                    if (revision == generation && pending[cacheKey]?.task === context[kotlinx.coroutines.Job]) {
-                        cache[cacheKey] = result
-                    }
-                }
+            if (cacheResult && result.size <= MAX_CACHED_ROWS && key(song) == cacheKey) {
+                cacheChapters(cacheKey, revision, result)
             }
         }
     }
@@ -277,13 +291,13 @@ internal class Media3AudiobookChapterReader(
 
 @UnstableApi
 internal class ChapterExtractorOutput : ExtractorOutput {
-    private val trackOutputs = mutableListOf<ChapterTrackOutput>()
+    private val trackOutputs = linkedMapOf<Int, ChapterTrackOutput>()
+    private var audioTracks = 0
 
-    val audioFormatCaptured: Boolean
-        get() = trackOutputs.any { it.isAudio && it.format != null }
+    val audioFormatCaptured: Boolean get() = audioTracks > 0
 
-    override fun track(id: Int, type: Int): TrackOutput {
-        return ChapterTrackOutput().also(trackOutputs::add)
+    override fun track(id: Int, type: Int): TrackOutput = trackOutputs.getOrPut(id) {
+        ChapterTrackOutput { audio -> audioTracks += if (audio) 1 else -1 }
     }
 
     override fun endTracks() = Unit
@@ -291,7 +305,7 @@ internal class ChapterExtractorOutput : ExtractorOutput {
     override fun seekMap(seekMap: SeekMap) = Unit
 
     fun chapters(durationMs: Long): List<AudiobookChapter> {
-        val candidates = trackOutputs
+        val candidates = trackOutputs.values
             .asSequence()
             .filter { it.isAudio }
             .flatMap { it.format?.metadata?.getEntriesOfType(Chapter::class.java).orEmpty().asSequence() }
@@ -339,7 +353,7 @@ internal class ChapterExtractorOutput : ExtractorOutput {
 }
 
 @UnstableApi
-internal class ChapterTrackOutput : TrackOutput by DiscardingTrackOutput() {
+internal class ChapterTrackOutput(private val audioChanged: (Boolean) -> Unit = {}) : TrackOutput by DiscardingTrackOutput() {
     var format: Format? = null
         private set
 
@@ -347,6 +361,8 @@ internal class ChapterTrackOutput : TrackOutput by DiscardingTrackOutput() {
         get() = format?.sampleMimeType?.startsWith("audio/") == true
 
     override fun format(format: Format) {
+        val wasAudio = isAudio
         this.format = format
+        if (isAudio != wasAudio) audioChanged(isAudio)
     }
 }

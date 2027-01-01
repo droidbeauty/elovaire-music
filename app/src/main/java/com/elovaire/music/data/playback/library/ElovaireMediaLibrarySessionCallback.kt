@@ -135,7 +135,7 @@ internal class ElovaireMediaLibrarySessionCallback(
         val generation = accessGeneration()
             ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         val offset = page.toLong() * pageSize
-        if (offset + pageSize > MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) {
+        if (offset >= MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS) {
             return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
         }
         return submitRead {
@@ -155,20 +155,23 @@ internal class ElovaireMediaLibrarySessionCallback(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        if (!MediaLibraryRequestPolicy.acceptsStartPositionMs(startPositionMs)) {
+        if (!MediaLibraryRequestPolicy.acceptsStartPositionMs(startPositionMs) ||
+            !MediaLibraryRequestPolicy.acceptsStartIndex(startIndex, mediaItems.size)
+        ) {
             return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
         }
         val generation = accessGeneration() ?: return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
-        val requested = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: mediaItems.firstOrNull()
+        val requested = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
+        val query = requested?.requestMetadata?.searchQuery
+        if (query != null && !MediaLibraryRequestPolicy.acceptsSearchQuery(query)) {
+            return Futures.immediateFuture(emptyMediaItemsWithStartPosition())
+        }
         val requestGeneration = queueResolutionGeneration.incrementAndGet()
         val resolved = submitRead {
-            requested?.let {
-                catalog.resolvePlayableQueue(it.mediaId)
-                    ?: it.requestMetadata.searchQuery?.let(catalog::resolveSearchQueue)
-                    ?: catalog.defaultPlayableQueue().takeIf { _ ->
-                        it.mediaId.isBlank() && it.requestMetadata.searchQuery.isNullOrBlank()
-                    }
-            } ?: catalog.defaultPlayableQueue().takeIf { requested == null }
+            if (requested == null) catalog.defaultPlayableQueue()
+            else catalog.resolvePlayableQueue(requested.mediaId)
+                ?: query?.let(catalog::resolveSearchQueue)
+                ?: if (requested.mediaId.isBlank() && query.isNullOrBlank()) catalog.defaultPlayableQueue() else null
         }
         return transformOnPlayerLooper(resolved) { queue ->
             if (accessGeneration() != generation || requestGeneration != queueResolutionGeneration.get()) {

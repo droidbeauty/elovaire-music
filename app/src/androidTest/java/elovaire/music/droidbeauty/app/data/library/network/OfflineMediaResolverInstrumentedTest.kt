@@ -61,6 +61,24 @@ class OfflineMediaResolverInstrumentedTest {
             check(dao.publish(key, "request", stage, "revision", stored.name, stored.sizeBytes, hash).published)
             val resolver = OfflineMediaResolver(sources, credentials, dao, files, { unavailable++ })
 
+            val changingDao = object : OfflineDownloadDao by dao {
+                var reads = 0
+                override suspend fun playableMedia(itemKey: String): OfflineMediaEntity? {
+                    val result = dao.playableMedia(itemKey)
+                    if (++reads == 2) sources.upsert(source.copy(name = "Changed during lookup"))
+                    return result
+                }
+            }
+            val changingResolver = OfflineMediaResolver(sources, credentials, changingDao, files)
+            assertTrue(runCatching { changingResolver.open(id, "song.flac", 0, -1)?.close() }
+                .exceptionOrNull() is NetworkRemoteIoException)
+            checkNotNull(files.deleteLease(stored.name)).close()
+            sources.upsert(source)
+            val blankRevision = object : OfflineDownloadDao by dao {
+                override suspend fun playableMedia(itemKey: String) = dao.playableMedia(itemKey)?.copy(revisionKey = " ")
+            }
+            assertNull(OfflineMediaResolver(sources, credentials, blankRevision, files).open(id, "song.flac", 0, -1))
+
             var lookups = 0
             val revokingDao = object : OfflineDownloadDao by dao {
                 override suspend fun playableMedia(itemKey: String): OfflineMediaEntity? {

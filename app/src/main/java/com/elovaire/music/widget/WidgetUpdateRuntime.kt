@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -62,7 +63,15 @@ internal class GlanceWidgetProviderUpdater(
     }
 
     override suspend fun updateAll() {
-        glanceIds().forEach { glanceId -> widget.update(applicationContext, glanceId) }
+        for (glanceId in glanceIds()) {
+            try {
+                widget.update(applicationContext, glanceId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                BackendDiagnostics.recordWorkerFailure("widget-instance-update", failure)
+            }
+        }
     }
 
     private suspend fun glanceIds(): List<GlanceId> = withContext(Dispatchers.IO) {
@@ -178,10 +187,19 @@ internal class WidgetUpdateRuntime(
         }
     }
 
+    private suspend fun readSnapshot(): WidgetPlaybackSnapshot? = try {
+        snapshotStore.readLatest()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        diagnostics.recordWorkerFailure("widget-snapshot-read", failure)
+        null
+    }
+
     @OptIn(FlowPreview::class)
     @Suppress("TooGenericExceptionCaught")
     private suspend fun observePlayback(activeProviders: List<WidgetProviderUpdater>) {
-        var previous = snapshotStore.readLatest()
+        var previous = readSnapshot()
         var previousLanguage: AppLanguage? = null
         combine(
             playbackReader.nowPlayingState,
@@ -190,28 +208,34 @@ internal class WidgetUpdateRuntime(
             language ?: flowOf(AppLanguage.English),
             ::PlaybackSample,
         ).debounce(UPDATE_COALESCE_MS).collect { sample ->
-            val snapshot = projectWidgetPlaybackSnapshot(
-                nowPlaying = sample.nowPlaying,
-                transport = sample.transport,
-                queue = sample.queue,
-                previous = previous,
-                elapsedRealtimeMs = clock.elapsedTimeMs(),
-            )
-            val changed = try {
-                snapshot !== previous && snapshotStore.writeIfChanged(snapshot)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                diagnostics.recordWorkerFailure("widget-snapshot-write", failure)
-                false
+            var changed = false
+            for (attempt in 0..1) {
+                val snapshot = projectWidgetPlaybackSnapshot(
+                    nowPlaying = sample.nowPlaying,
+                    transport = sample.transport,
+                    queue = sample.queue,
+                    previous = previous,
+                    elapsedRealtimeMs = clock.elapsedTimeMs(),
+                )
+                if (snapshot === previous) break
+                try {
+                    changed = snapshotStore.writeIfChanged(snapshot)
+                    previous = if (changed) snapshot else readSnapshot()
+                    break
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    diagnostics.recordWorkerFailure("widget-snapshot-write", failure)
+                    if (attempt == 0) {
+                        delay(UPDATE_COALESCE_MS)
+                        previous = readSnapshot()
+                    }
+                }
             }
             val languageChanged = previousLanguage != sample.language
             previousLanguage = sample.language
             if (changed || languageChanged) {
-                if (changed) {
-                    previous = snapshot
-                    WidgetRenderUpdates.notifyChanged()
-                }
+                if (changed) WidgetRenderUpdates.notifyChanged()
                 updateWidgetProviders(activeProviders, diagnostics, "widget-provider-update")
             }
         }

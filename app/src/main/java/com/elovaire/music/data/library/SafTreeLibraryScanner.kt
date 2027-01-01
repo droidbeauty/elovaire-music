@@ -8,7 +8,7 @@ import android.os.RemoteException
 import android.os.Bundle
 import android.provider.DocumentsContract
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatDetector
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
@@ -64,7 +64,7 @@ internal class SafTreeLibraryScanner(
     private val context: Context,
     private val failureRegistry: MediaFailureRegistry = MediaFailureRegistry(),
     private val retrieverAdmission: MediaMetadataRetrieverAdmission = MediaMetadataRetrieverAdmission(),
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     private val audioFormatDetector = AudioFormatDetector(context, failureRegistry)
     private val localMetadataReader = LocalAudioMetadataReader(

@@ -10,6 +10,27 @@ import org.junit.Test
 
 class LibraryScanRootsTest {
     @Test
+    fun changingDefaultFolderPolicyInvalidatesTheScan() {
+        val folder = LibraryFolderSelection(null, "/storage/emulated/0/Music", "Music")
+        val roots = LibraryScanRoots(listOf(folder))
+        val before = roots.filterFingerprint(1)
+        roots.setSelections(listOf(folder.copy(isDefaultMusicFolder = true)))
+        assertNotEquals(before, roots.filterFingerprint(1))
+    }
+
+    @Test
+    fun queryScopeIncludesAliasesAndNeverDropsAnUnrepresentableRoot() {
+        val folder = LibraryFolderSelection(null, "/sdcard/Music", "Music")
+        assertEquals(setOf("Music"), LibraryScanRoots(listOf(folder)).mediaStoreQueryRelativeRoots())
+        assertEquals(setOf("Music"), LibraryScanRoots(listOf(folder.copy(path = "/storage/self/primary/Music"))).relativeRoots())
+        for (path in listOf("/storage/ABCD-1234", "/other/Root")) {
+            assertEquals(null, LibraryScanRoots(listOf(folder, folder.copy(path = path))).mediaStoreQueryRelativeRoots())
+        }
+        val many = List(400) { folder.copy(path = "/storage/emulated/0/Folder$it") }
+        assertEquals(null, LibraryScanRoots(many).mediaStoreQueryRelativeRoots())
+    }
+
+    @Test
     fun ancestorFilteringPreservesSiblingPrefixesAndIndependentTreeGrants() {
         val parent = LibraryFolderSelection(null, "/Audio", "Audio")
         val sibling = parent.copy(path = "/AudioBooks")
@@ -175,6 +196,59 @@ class LibraryScanRootsTest {
     }
 
     @Test
+    fun filterFingerprintFramesFolderBoundariesContainingSeparators() {
+        val singleRoot = LibraryScanRoots(emptyList()).apply {
+            setSelections(
+                listOf(
+                    LibraryFolderSelection(
+                        uri = null,
+                        path = "/music|@/jazz",
+                        displayName = "Jazz",
+                    ),
+                ),
+            )
+        }
+        val splitRoots = LibraryScanRoots(emptyList()).apply {
+            setSelections(
+                listOf(
+                    LibraryFolderSelection(uri = null, path = "/music", displayName = "Music"),
+                    LibraryFolderSelection(uri = null, path = "/jazz", displayName = "Jazz"),
+                ),
+            )
+        }
+
+        assertTrue(singleRoot.filterFingerprint(version = 10) != splitRoots.filterFingerprint(version = 10))
+    }
+
+    @Test
+    fun filterFingerprint_reflectsSelectedFolders() {
+        val roots = LibraryScanRoots(
+            listOf(
+                LibraryFolderSelection(
+                    uri = null,
+                    path = "/storage/emulated/0/Music",
+                    displayName = "Music",
+                ),
+            ),
+        )
+        val initial = roots.filterFingerprint(version = 10)
+
+        roots.setSelections(
+            listOf(
+                LibraryFolderSelection(
+                    uri = null,
+                    path = "/storage/emulated/0/Albums",
+                    displayName = "Albums",
+                ),
+            ),
+        )
+
+        assertNotEquals(initial, roots.filterFingerprint(version = 10))
+    }
+}
+
+class LibraryFolderSelectionTest {
+    @Test
     fun setSelections_deduplicatesEquivalentUris() {
         val roots = LibraryScanRoots(emptyList())
         roots.setSelections(
@@ -292,56 +366,5 @@ class LibraryScanRootsTest {
         )
 
         assertTrue(roots.filterFingerprint(version = 10).isNotBlank())
-    }
-
-    @Test
-    fun filterFingerprintFramesFolderBoundariesContainingSeparators() {
-        val singleRoot = LibraryScanRoots(emptyList()).apply {
-            setSelections(
-                listOf(
-                    LibraryFolderSelection(
-                        uri = null,
-                        path = "/music|@/jazz",
-                        displayName = "Jazz",
-                    ),
-                ),
-            )
-        }
-        val splitRoots = LibraryScanRoots(emptyList()).apply {
-            setSelections(
-                listOf(
-                    LibraryFolderSelection(uri = null, path = "/music", displayName = "Music"),
-                    LibraryFolderSelection(uri = null, path = "/jazz", displayName = "Jazz"),
-                ),
-            )
-        }
-
-        assertTrue(singleRoot.filterFingerprint(version = 10) != splitRoots.filterFingerprint(version = 10))
-    }
-
-    @Test
-    fun filterFingerprint_reflectsSelectedFolders() {
-        val roots = LibraryScanRoots(
-            listOf(
-                LibraryFolderSelection(
-                    uri = null,
-                    path = "/storage/emulated/0/Music",
-                    displayName = "Music",
-                ),
-            ),
-        )
-        val initial = roots.filterFingerprint(version = 10)
-
-        roots.setSelections(
-            listOf(
-                LibraryFolderSelection(
-                    uri = null,
-                    path = "/storage/emulated/0/Albums",
-                    displayName = "Albums",
-                ),
-            ),
-        )
-
-        assertNotEquals(initial, roots.filterFingerprint(version = 10))
     }
 }

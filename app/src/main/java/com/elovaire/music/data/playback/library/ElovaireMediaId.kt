@@ -41,6 +41,9 @@ internal object ElovaireMediaIds {
 
     fun parse(value: String?): ElovaireMediaId? {
         if (value == null || value.length > MAX_MEDIA_ID_CHARACTERS) return null
+        if (value.startsWith(SONG_PREFIX)) {
+            return value.substring(SONG_PREFIX.length).toDomainIdOrNull()?.let(ElovaireMediaId::Song)
+        }
         value.toDomainIdOrNull()?.let { return ElovaireMediaId.Song(it) }
         return when {
             value == ElovaireMediaId.Root.value -> ElovaireMediaId.Root
@@ -54,26 +57,24 @@ internal object ElovaireMediaIds {
             value == ElovaireMediaId.Favorites.value -> ElovaireMediaId.Favorites
             value == ElovaireMediaId.RecentlyAdded.value -> ElovaireMediaId.RecentlyAdded
             value == ElovaireMediaId.Audiobooks.value -> ElovaireMediaId.Audiobooks
-            value.startsWith(SONG_PREFIX) ->
-                value.removePrefix(SONG_PREFIX).toDomainIdOrNull()?.let(ElovaireMediaId::Song)
             value.startsWith(ALBUM_PREFIX) ->
                 value.removePrefix(ALBUM_PREFIX).toDomainIdOrNull()?.let(ElovaireMediaId::Album)
             value.startsWith(ARTIST_PREFIX) ->
-                value.removePrefix(ARTIST_PREFIX).takeIf(::isValidEncodedName)?.let(ElovaireMediaId::Artist)
+                value.removePrefix(ARTIST_PREFIX).takeIf { validatedName(it) != null }?.let(ElovaireMediaId::Artist)
             value.startsWith(GENRE_PREFIX) ->
-                value.removePrefix(GENRE_PREFIX).takeIf(::isValidEncodedName)?.let(ElovaireMediaId::Genre)
+                value.removePrefix(GENRE_PREFIX).takeIf { validatedName(it) != null }?.let(ElovaireMediaId::Genre)
             value.startsWith(PLAYLIST_PREFIX) ->
                 value.removePrefix(PLAYLIST_PREFIX).toDomainIdOrNull()?.let(ElovaireMediaId::Playlist)
             value.startsWith(AUDIOBOOK_PREFIX) -> value
                 .removePrefix(AUDIOBOOK_PREFIX)
-                .takeIf(::isValidEncodedName)
-                ?.let { ElovaireMediaId.Audiobook(decodeName(it)) }
+                .let(::validatedName)
+                ?.let(ElovaireMediaId::Audiobook)
             value.startsWith(BUCKET_PREFIX) -> {
                 val parts = value.removePrefix(BUCKET_PREFIX).split(':', limit = 2)
                 val parent = parts.getOrNull(0).orEmpty()
                 if (parent !in BUCKET_PARENTS) return null
-                val key = parts.getOrNull(1)?.let(::decodeName).orEmpty()
-                if (key.isNotBlank() && key.length <= MAX_BUCKET_KEY_CHARACTERS) {
+                val key = parts.getOrNull(1)?.let(::validatedName) ?: return null
+                if (key.length <= MAX_BUCKET_KEY_CHARACTERS) {
                     ElovaireMediaId.Bucket(parent, key)
                 } else {
                     null
@@ -100,10 +101,12 @@ internal object ElovaireMediaIds {
 
     private fun String.toDomainIdOrNull(): Long? = toLongOrNull()?.takeIf { it != 0L }
 
-    private fun isValidEncodedName(value: String): Boolean {
-        if (value.isBlank()) return false
-        val decoded = decodeName(value)
-        return decoded.isNotBlank() && decoded.length <= MAX_DECODED_NAME_CHARACTERS && '\u0000' !in decoded
+    private fun validatedName(value: String): String? {
+        val decoded = if ('%' in value) decodeName(value) else value
+        if (decoded.length > MAX_DECODED_NAME_CHARACTERS || decoded.isBlank() || decoded.any(Char::isISOControl)) return null
+        // Uri.decode silently substitutes malformed escapes and invalid UTF-8.
+        if ('\uFFFD' in decoded && '%' in value && !Uri.encode(decoded).equals(value, ignoreCase = true)) return null
+        return decoded
     }
 
     private const val MAX_DECODED_NAME_CHARACTERS = 512

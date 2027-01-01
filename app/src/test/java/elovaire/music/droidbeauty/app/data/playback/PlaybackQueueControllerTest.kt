@@ -16,7 +16,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PlaybackQueueControllerTest {
     @Test
     fun reconciliationUsesUniquePathOnlyWhenIdentityIsMissing() {
@@ -284,6 +283,7 @@ class PlaybackQueueControllerTest {
 
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PlaybackQueueReconciliationTest {
     @Test
     fun authoritativeReconciliationRemovesMissingItemsAndPreservesStableOrder() {
@@ -467,6 +467,21 @@ class PlaybackQueueReconciliationTest {
         assertTrue(job.isCompleted)
         assertEquals(songs, runtime.state.queue)
         assertFalse(runtime.playerAccessed)
+    }
+
+    @Test
+    fun cancellationInterruptsQueueKeyCollectionBeforeTheCatalogIsRead() {
+        val queue = List(300) { song(it.toLong()) }
+        val catalog = object : AbstractList<Song>() {
+            override val size = 1_000
+            override fun get(index: Int): Song = error("Unexpected catalog read")
+        }
+        var checks = 0
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            PlaybackQueueMetadataRefresher().reconcileQueue(queue, catalog) {
+                if (++checks == 3) throw kotlinx.coroutines.CancellationException("cancelled")
+            }
+        }
     }
 
     @Test

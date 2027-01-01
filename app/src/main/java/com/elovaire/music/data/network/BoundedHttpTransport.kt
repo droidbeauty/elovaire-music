@@ -3,7 +3,7 @@ package elovaire.music.droidbeauty.app.data.network
 import android.net.TrafficStats
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.platform.readWithProgress
 import java.io.ByteArrayOutputStream
@@ -31,7 +31,7 @@ internal class BoundedHttpTransport(
     private val totalTimeoutMs: Long = DEFAULT_TOTAL_TIMEOUT_MS,
     private val maxRedirects: Int = DEFAULT_MAX_REDIRECTS,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val trafficStatsTagger: TrafficStatsTagger = AndroidTrafficStatsTagger,
     private val openConnection: (URL) -> HttpURLConnection = { url ->
         (url.openConnection() as? HttpURLConnection) ?: error("Unsupported HTTP connection")
@@ -229,8 +229,8 @@ internal class BoundedHttpTransport(
                 connection.instanceFollowRedirects = false
                 requestHeaders.forEach { (name, value) -> connection.setRequestProperty(name, value) }
                 connection.connect()
-                val status = connection.responseCode
-                if (status in 300..399) {
+                val status = connection.checkedStatus()
+                if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
                     if (redirectAttempt == maxRedirects) error("Too many HTTPS redirects")
                     val location = connection.getHeaderField("Location") ?: error("Redirect has no location")
                     val nextUrl = URL(currentUrl, location)
@@ -285,7 +285,7 @@ internal class BoundedHttpTransport(
                     headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
                     connection.connect()
                     connection.outputStream.use { output -> output.write(body) }
-                    val status = connection.responseCode
+                    val status = connection.checkedStatus()
                     val responseBody = if (status in 200..299) {
                         val expected = connection.checkedLength(maxBytes)
                         connection.inputStream.use { it.readBounded(maxBytes, expected, cancellationContext) }
@@ -314,6 +314,12 @@ internal class BoundedHttpTransport(
         } finally {
             trafficStatsTagger.setThreadStatsTag(previousTag)
         }
+    }
+
+    private fun HttpURLConnection.checkedStatus(): Int {
+        val status = responseCode
+        if (status !in 100..599) throw IOException("Invalid HTTP response status")
+        return status
     }
 
     private fun HttpURLConnection.checkedLength(maxBytes: Int): Long {

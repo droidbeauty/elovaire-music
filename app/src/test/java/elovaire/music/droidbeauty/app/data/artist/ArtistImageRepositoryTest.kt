@@ -349,36 +349,6 @@ class ArtistImageRepositoryTest {
         onUnexpectedFailure = onUnexpectedFailure,
     ).also(repositories::add)
 
-    private fun album(artUri: android.net.Uri?, songCount: Int) = Album(
-        id = 1L,
-        title = "Album",
-        artist = "Artist",
-        artUri = artUri,
-        songCount = songCount,
-        durationMs = 1_000L,
-        songs = emptyList(),
-    )
-
-    private fun song(artUri: android.net.Uri?) = Song(
-        id = 1L,
-        title = "Track",
-        isExplicit = false,
-        artist = "Artist",
-        album = "Album",
-        releaseYear = null,
-        genre = "Genre",
-        audioFormat = "MP3",
-        audioQuality = null,
-        fileName = "track.mp3",
-        albumId = 1L,
-        durationMs = 1_000L,
-        trackNumber = 1,
-        discNumber = 1,
-        dateAddedSeconds = 1L,
-        uri = TestUri("content://media/1"),
-        artUri = artUri,
-    )
-
     private class MutableClock(
         var wallTimeMs: Long,
     ) : AppClock {
@@ -390,3 +360,33 @@ class ArtistImageRepositoryTest {
         const val DAY_MS = 24L * 60L * 60L * 1_000L
     }
 }
+
+private fun album(artUri: android.net.Uri?, songCount: Int) = Album(
+    id = 1L,
+    title = "Album",
+    artist = "Artist",
+    artUri = artUri,
+    songCount = songCount,
+    durationMs = 1_000L,
+    songs = emptyList(),
+)
+
+private fun song(artUri: android.net.Uri?) = Song(
+    id = 1L,
+    title = "Track",
+    isExplicit = false,
+    artist = "Artist",
+    album = "Album",
+    releaseYear = null,
+    genre = "Genre",
+    audioFormat = "MP3",
+    audioQuality = null,
+    fileName = "track.mp3",
+    albumId = 1L,
+    durationMs = 1_000L,
+    trackNumber = 1,
+    discNumber = 1,
+    dateAddedSeconds = 1L,
+    uri = TestUri("content://media/1"),
+    artUri = artUri,
+)

@@ -22,6 +22,8 @@ import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
+import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
+import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Album
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +36,54 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ElovaireMediaTreeSearchInstrumentedTest {
+    @Test
+    fun malformedNamesAndStaleBrowserItemsAreRejected() {
+        for (prefix in listOf("artist", "genre", "audiobook", "bucket:songs")) {
+            for (suffix in listOf("%C3", "%xy", "%00", "A%0A")) {
+                assertNull(ElovaireMediaIds.parse("elovaire:$prefix:$suffix"))
+            }
+        }
+        val song = song(1, "Signal", "Artist").copy(genre = "Jazz")
+        val tree = ElovaireMediaTree(FakeLibraryReader(listOf(song)), FakeUserDataReader(UserDataSnapshot()))
+        assertNotNull(tree.item(ElovaireMediaIds.genre("Jazz")))
+        assertNotNull(tree.item(ElovaireMediaIds.bucket("songs", "S")))
+        assertNull(tree.item(ElovaireMediaIds.bucket("songs", "Z")))
+        assertNull(tree.item(ElovaireMediaIds.artist("Gone")))
+        assertNull(tree.item(ElovaireMediaIds.genre("Gone")))
+    }
+
+    @Test
+    fun lastSearchPageIsClampedToTheAdvertisedCount() {
+        val max = MediaLibraryRequestPolicy.MAX_SEARCH_RESULT_ITEMS
+        val ranked = RankedSearch(List(max + 1) { "item" }, isCurrent = { true }) {
+            androidx.media3.common.MediaItem.Builder().setMediaId(it).build()
+        }
+        assertEquals(max, ranked.count)
+        assertEquals(2, ranked.page(max - 2, 300).size)
+        assertTrue(ranked.page(max, 1).isEmpty())
+    }
+
+    @Test
+    fun bookOnlyQueuesUseEachFileOnceAcrossChapterRows() {
+        val track = song(3, "Part", "Author").copy(mediaKind = AudioMediaKind.Audiobook)
+        val book = Audiobook("b", "Book", "Author", null, 1000, listOf(AudiobookPart(track, 1), AudiobookPart(track, 2)))
+        val tree = ElovaireMediaTree(FakeLibraryReader(emptyList(), books = listOf(book)), FakeUserDataReader(UserDataSnapshot()))
+        for (queue in listOf(tree.resolveSearchQueue(" "), tree.resolvePlayableQueue(ElovaireMediaIds.audiobook("b")),
+            tree.resolvePlayableQueue(ElovaireMediaIds.song(3)))) {
+            assertEquals(listOf(track), queue?.queue)
+            assertEquals("b", queue?.audiobookContext?.bookKey)
+        }
+    }
+
+    @Test
+    fun staleAlbumMembershipCannotRedirectARequestedSong() {
+        val track = song(1, "A", "Artist")
+        val unrelated = song(2, "B", "Artist")
+        val album = Album(1, "Album", "Artist", null, 1, 1000, listOf(unrelated))
+        val tree = ElovaireMediaTree(FakeLibraryReader(listOf(track), albums = listOf(album)), FakeUserDataReader(UserDataSnapshot()))
+        assertEquals(listOf(track), tree.resolvePlayableQueue(ElovaireMediaIds.song(1))?.queue)
+    }
+
     @Test
     fun playbackDoesNotAdvertiseTheAudioStreamAsAnImage() {
         val audio = Uri.parse("content://media/external/audio/media/42")
@@ -377,9 +427,11 @@ class ElovaireMediaTreeSearchInstrumentedTest {
     private class FakeLibraryReader(
         songs: List<Song>,
         permissionGranted: Boolean = true,
+        books: List<Audiobook> = emptyList(),
+        albums: List<Album> = emptyList(),
     ) : LibraryReader {
         override val contentState: StateFlow<LibraryContentState> = MutableStateFlow(
-            LibraryContentState(songs = songs, contentRevision = "search-test"),
+            LibraryContentState(songs = songs, albums = albums, audiobooks = books, contentRevision = "search-test"),
         )
         override val scanState = MutableStateFlow(
             LibraryScanState(permissionGranted = permissionGranted, isAuthoritative = true),
@@ -393,24 +445,24 @@ class ElovaireMediaTreeSearchInstrumentedTest {
         override val favoriteSongIds: StateFlow<List<Long>> = MutableStateFlow(snapshot.favoriteSongIds)
         override val playlists: StateFlow<List<Playlist>> = MutableStateFlow(snapshot.playlists)
     }
-
-    private fun song(id: Long, title: String, artist: String): Song = Song(
-        id = id,
-        title = title,
-        isExplicit = false,
-        artist = artist,
-        album = "Album",
-        releaseYear = null,
-        genre = "Genre",
-        audioFormat = "MP3",
-        audioQuality = null,
-        fileName = "$id.mp3",
-        albumId = 1L,
-        durationMs = 1_000L,
-        trackNumber = id.toInt(),
-        discNumber = 1,
-        dateAddedSeconds = id,
-        uri = Uri.parse("content://song/$id"),
-        artUri = null,
-    )
 }
+
+private fun song(id: Long, title: String, artist: String): Song = Song(
+    id = id,
+    title = title,
+    isExplicit = false,
+    artist = artist,
+    album = "Album",
+    releaseYear = null,
+    genre = "Genre",
+    audioFormat = "MP3",
+    audioQuality = null,
+    fileName = "$id.mp3",
+    albumId = 1L,
+    durationMs = 1_000L,
+    trackNumber = id.toInt(),
+    discNumber = 1,
+    dateAddedSeconds = id,
+    uri = Uri.parse("content://song/$id"),
+    artUri = null,
+)

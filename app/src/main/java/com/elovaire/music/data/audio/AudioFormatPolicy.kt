@@ -219,6 +219,7 @@ internal object AudioFormatPolicy {
             format = AudioContainerFormat.MatroskaAudio,
             displayName = "MKA",
             extensions = setOf("mka"),
+            losslessCodecMimeTypes = setOf("audio/flac"),
             mimeTypes = setOf("audio/x-matroska", "video/x-matroska"),
             playbackMimeType = "audio/x-matroska",
             allowedCodecMimeTypes = setOf("audio/opus", "audio/vorbis", "audio/flac", "audio/mpeg", "audio/mp4a-latm"),
@@ -295,9 +296,11 @@ internal object AudioFormatPolicy {
         mediaStoreMimeType: String?,
         codecMimeType: String?,
     ): AudioContainerFormat {
-        val ext = extension.orEmpty().lowercase(Locale.ROOT)
-        val codec = codecMimeType.orEmpty().lowercase(Locale.ROOT)
-        if (isOggExtension(ext)) {
+        val ext = extension.orEmpty().trim().lowercase(Locale.ROOT)
+        val format = capabilityByExtension[ext]?.format
+            ?: capabilityForMimeType(mediaStoreMimeType)?.format ?: AudioContainerFormat.Unknown
+        if (format == AudioContainerFormat.OggVorbis) {
+            val codec = codecMimeType.orEmpty().trim().lowercase(Locale.ROOT)
             return when (codec) {
                 "audio/opus" -> AudioContainerFormat.OggOpus
                 "audio/flac" -> AudioContainerFormat.OggFlac
@@ -306,18 +309,7 @@ internal object AudioFormatPolicy {
                 else -> AudioContainerFormat.Unknown
             }
         }
-        return when (ext) {
-            "mp3" -> AudioContainerFormat.Mp3
-            "m4a", "m4b", "mp4" -> AudioContainerFormat.Mp4Audio
-            "aac" -> AudioContainerFormat.AacAdts
-            "flac" -> AudioContainerFormat.Flac
-            "wav" -> AudioContainerFormat.Wav
-            "opus" -> AudioContainerFormat.Opus
-            "amr" -> AudioContainerFormat.Amr
-            "3gp" -> AudioContainerFormat.ThreeGpAudio
-            "mka" -> AudioContainerFormat.MatroskaAudio
-            else -> capabilityForMimeType(mediaStoreMimeType)?.format ?: AudioContainerFormat.Unknown
-        }
+        return format
     }
 
     fun displayName(
@@ -376,7 +368,11 @@ internal object AudioFormatPolicy {
         return when (detected.container) {
             AudioContainerFormat.Mp3,
             AudioContainerFormat.Flac,
-            -> TagWriteSupport.Safe
+            -> if (isCodecAllowed(detected.container, detected.codecMimeType)) {
+                TagWriteSupport.Safe
+            } else {
+                TagWriteSupport.Unsupported
+            }
 
             AudioContainerFormat.Mp4Audio -> when (detected.codecMimeType.orEmpty().lowercase(Locale.ROOT)) {
                 "audio/mp4a-latm",
@@ -437,12 +433,9 @@ internal object AudioFormatPolicy {
         return codec == "audio/raw" || codec in capabilityFor(container)?.losslessCodecMimeTypes.orEmpty()
     }
 
-    private fun isOggExtension(extension: String): Boolean {
-        return extension == "ogg" || extension == "oga"
-    }
-
     fun capabilityForMimeType(mimeType: String?): AudioFormatCapability? {
-        val normalized = mimeType.orEmpty().lowercase(Locale.ROOT)
-        return capabilityByMimeType[normalized]
+        if (mimeType == null) return null
+        return capabilityByMimeType[mimeType]
+            ?: capabilityByMimeType[mimeType.substringBefore(';').trim().lowercase(Locale.ROOT)]
     }
 }

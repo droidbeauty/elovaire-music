@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -8,10 +9,11 @@ import elovaire.music.droidbeauty.app.data.audio.CanonicalMetadataResolver
 import elovaire.music.droidbeauty.app.data.audio.EmbeddedTagMetadataReader
 import elovaire.music.droidbeauty.app.data.audio.MetadataSourceValues
 import elovaire.music.droidbeauty.app.data.audio.MediaMetadataRetrieverAdmission
+import elovaire.music.droidbeauty.app.data.audio.parseMetadataYear
 import elovaire.music.droidbeauty.app.data.audio.toMetadataSourceValues
 import elovaire.music.droidbeauty.app.domain.model.VolumeNormalizationMetadata
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import kotlinx.coroutines.CancellationException
 import java.io.File
@@ -20,7 +22,7 @@ import java.io.File
 internal class LocalAudioMetadataReader(
     context: Context,
     private val failureRegistry: MediaFailureRegistry = MediaFailureRegistry(),
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val retrieverAdmission: MediaMetadataRetrieverAdmission = MediaMetadataRetrieverAdmission(),
 ) {
     private val appContext = context.applicationContext
@@ -86,7 +88,7 @@ internal class LocalAudioMetadataReader(
                         ?.takeIf { it > 0L }
                         ?: 0L
                 } finally {
-                    runCatching { retriever.release() }
+                    runBestEffort { retriever.release() }
                     resource.close()
                 }
             }
@@ -151,7 +153,7 @@ internal class LocalAudioMetadataReader(
                         ?.toIntOrNull(),
                     ).also { failureKey?.let(failureRegistry::recordSuccess) }
                 } finally {
-                    runCatching { retriever.release() }
+                    runBestEffort { retriever.release() }
                     resource.close()
                 }
             }
@@ -179,10 +181,7 @@ internal fun platformMetadataGenre(value: String?): String? = value
     ?.takeIf(String::isNotBlank)
 
 internal fun platformMetadataYear(year: String?, date: () -> String?): Int? =
-    year?.trim()?.take(4)?.toIntOrNull()
-        ?: date()?.let { YEAR_REGEX.find(it)?.value?.toIntOrNull()?.takeIf { value -> value in 1..9_999 } }
-
-private val YEAR_REGEX = Regex("\\b\\d{1,4}\\b")
+    year?.let(::parseMetadataYear) ?: date()?.let(::parseMetadataYear)
 
 internal data class LocalAudioMetadata(
     val durationMs: Long? = null,

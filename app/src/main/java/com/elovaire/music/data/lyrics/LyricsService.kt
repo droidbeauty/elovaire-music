@@ -2,7 +2,7 @@ package elovaire.music.droidbeauty.app.data.lyrics
 
 import android.content.Context
 import elovaire.music.droidbeauty.app.core.MemoryPressure
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.mutation.MediaMutationJournal
 import elovaire.music.droidbeauty.app.data.mutation.MediaMutationRuntime
@@ -31,7 +31,7 @@ internal class LyricsService internal constructor(
     mediaMutationRuntime: MediaMutationRuntime? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val onlineLyricsEnabled: () -> Boolean = { true },
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) : LyricsReader, LyricsWriter {
     private val embeddedLyricsWriter = EmbeddedLyricsWriter(
         context.applicationContext,

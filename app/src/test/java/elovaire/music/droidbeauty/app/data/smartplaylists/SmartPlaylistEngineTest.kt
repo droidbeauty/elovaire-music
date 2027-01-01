@@ -10,6 +10,68 @@ class SmartPlaylistEngineTest {
     private val engine = SmartPlaylistEngine
 
     @Test
+    fun previewsAndShorterLimitsKeepTheTotalAndInvalidateOnFavoriteChanges() {
+        val songs = List(7) { song(it.toLong(), "Song $it") }
+        val projection = SmartPlaylistEngine.Projection(songs)
+        val definition = SmartPlaylist(2, "Mix", rules = listOf(SmartPlaylistRule.FavoriteIs(true)),
+            createdAtMs = 0, updatedAtMs = 0, limit = 3)
+        val ids = songs.map(Song::id).toSet()
+        fun evaluate(limit: Int?, favorites: Set<Long> = ids, preview: Boolean = false) =
+            projection.evaluate(listOf(definition.copy(limit = limit)), favorites, emptyMap(), 1, preview)
+        assertEquals(3, evaluate(3).results.single().songs.size)
+        assertEquals(6, evaluate(6, preview = true).previewCount)
+        val reduced = evaluate(2).results.single()
+        assertEquals(7, reduced.totalMatchedBeforeLimit)
+        assertEquals(2, reduced.playlist.limit)
+        assertEquals(songs.take(2), reduced.songs)
+        assertEquals(1, evaluate(2, setOf(6L), true).previewCount)
+        assertEquals(listOf(songs.last()), evaluate(1, setOf(6L)).results.single().songs)
+        assertEquals(songs, evaluate(null).results.single().songs)
+    }
+
+    @Test
+    fun addingFieldsKeepsEarlierNormalizationAndExcludesAudiobooks() {
+        val first = song(1, "A   B", "Rock").copy(libraryPath = "Music/One/1.mp3")
+        val audio = first.copy(mediaKind = elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook)
+        val projection = SmartPlaylistEngine.Projection(listOf(audio, first, song(2, "No")))
+        val base = SmartPlaylist(3, "Mix", createdAtMs = 1, updatedAtMs = 1)
+        val rules = listOf(SmartPlaylistRule.TitleContains("a b"), SmartPlaylistRule.FileFormatIs(".mp3"),
+            SmartPlaylistRule.FolderContains("one"), SmartPlaylistRule.ArtistContains("artist"),
+            SmartPlaylistRule.AlbumContains("album"), SmartPlaylistRule.GenreMatches("Rock", TextRuleMode.Is))
+        for (size in 0..rules.size) {
+            val item = base.copy(rules = rules.take(size))
+            val preview = projection.evaluate(listOf(item), emptySet(), emptyMap(), 0, true)
+            assertEquals(if (size == 0) 2 else 1, preview.previewCount)
+        }
+        val full = projection.evaluate(listOf(base.copy(rules = rules)), emptySet(), emptyMap(), 0, false)
+        assertEquals(listOf(first), full.results.single().songs)
+    }
+
+    @Test
+    fun byteOrderMarkPreservesEveryDefinitionAndDoesNotBypassTheSchema() {
+        val playlists = listOf(1L, 2L).map { SmartPlaylistDefaults.newUserPlaylist(it, 1) }
+        val encoded = serializeSmartPlaylists(playlists)
+        assertEquals(playlists, deserializeSmartPlaylists("\uFEFF$encoded"))
+        assertEquals(emptyList<SmartPlaylist>(), deserializeSmartPlaylists("\uFEFFv9:" + encoded.removePrefix("v1:")))
+    }
+
+    @Test
+    fun normalizedRuleWhitespaceIsConsistentAcrossPlatforms() {
+        assertEquals("new wave", "\u0085New\u00a0\u2003Wave\u0085".normalizeSmartText())
+        assertEquals("音 楽", "音\t  楽".normalizeSmartText())
+        assertEquals("", "\u0085 \t".normalizeSmartText())
+    }
+
+    @Test
+    fun builtInsDoNotCountAgainstTheRecoveryLimit() {
+        val lists = List(MAX_SMART_PLAYLIST_COUNT) { SmartPlaylistDefaults.newUserPlaylist(it + 1L, 1L) }
+        assertEquals(null, createSmartPlaylistEntry(lists, "Overflow", 1, 1))
+        val builtIn = lists.first().copy(builtInType = BuiltInSmartPlaylistType.Favorites)
+        val result = createSmartPlaylistEntry(lists.dropLast(1) + builtIn, "Last", 1, 1)
+        assertEquals(MAX_SMART_PLAYLIST_COUNT, result?.playlists?.size)
+    }
+
+    @Test
     fun unfilteredShuffleMatchesEquivalentRuleWithRepeatedTracksAndAudiobooks() {
         val music = List(48) { song(it % 12 + 1L, "Track $it", "Rock") }
         val songs = music + music.first().copy(mediaKind = elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook)

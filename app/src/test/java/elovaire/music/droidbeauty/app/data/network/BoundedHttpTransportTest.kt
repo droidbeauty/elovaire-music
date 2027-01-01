@@ -19,6 +19,16 @@ import org.junit.Test
 
 class BoundedHttpTransportTest {
     @Test
+    fun notModifiedIsNotARedirectAndMissingStatusIsAnIoFailure() {
+        fun request(status: Int) = BoundedHttpTransport(
+            trafficStatsTagger = NoOpTrafficStatsTagger,
+            openConnection = { TestHttpConnection(it, status) },
+        ).getBlocking("https://images.test/image", maxBytes = 32)
+        assertEquals(304, request(304).statusCode)
+        assertThrows(java.io.IOException::class.java) { request(-1) }
+    }
+
+    @Test
     fun defaultPolicyRejectsEmbeddedCredentialsAndInvalidAuthorities() {
         assertTrue(isHttpsUrl(URL("https://example.test/resource")))
         assertTrue(isHttpsUrl(URL("https://example.test:8443/resource")))

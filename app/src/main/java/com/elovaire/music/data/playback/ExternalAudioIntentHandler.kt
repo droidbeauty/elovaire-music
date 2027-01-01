@@ -19,7 +19,7 @@ import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
 import elovaire.music.droidbeauty.app.data.audio.PlaybackSupport
 import elovaire.music.droidbeauty.app.data.library.queryCancellable
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.io.File
 import java.io.FileOutputStream
@@ -53,10 +53,10 @@ internal object ExternalAudioIntentHandler {
         intent: Intent?,
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         clock: AppClock = AndroidAppClock,
-        resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+        resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     ): Song? = withContext(ioDispatcher) {
         if (!canHandle(intent)) return@withContext null
-        val uri = intent?.data ?: return@withContext null
+        val uri = intent?.data?.normalizeScheme() ?: return@withContext null
         if (uri.scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true) &&
             uri.authority.equals("${context.packageName}.update.fileprovider", ignoreCase = true)
         ) return@withContext null
@@ -90,7 +90,8 @@ internal object ExternalAudioIntentHandler {
         }
 
         val title = ExternalAudioMetadataPolicy.titleFromDisplayName(displayName)
-        val durationMs = detected.durationMs ?: contentResolver.readDurationMs(context, playbackUri, resourceTracker)
+        val durationMs = detected.durationMs?.takeIf(ExternalAudioMetadataPolicy::validDuration)
+            ?: contentResolver.readDurationMs(context, playbackUri, resourceTracker)
         val uriValue = playbackUri.toString()
 
         Song(
@@ -156,26 +157,22 @@ internal object ExternalAudioIntentHandler {
     private fun Uri.isReadableFileAudioInput(context: Context): Boolean {
         val file = path?.let(::File) ?: return false
         if (!file.isFile || !file.canRead()) return false
+        val externalDirectories = context.getExternalFilesDirs(null).filterNotNull()
+        val externalRoots = ArrayList<File>(externalDirectories.size)
         val excludedRoots = buildList {
             add(context.filesDir)
             add(context.cacheDir)
             add(context.noBackupFilesDir)
-            context.getExternalFilesDirs(null).filterNotNull().forEach { directory ->
+            externalDirectories.forEach { directory ->
                 add(directory.parentFile ?: directory)
+                externalAppMediaDirectory(directory, context.packageName)?.let(::add)
                 externalSharedStorageRoot(directory)?.let { root ->
+                    externalRoots.add(root)
                     add(File(root, "Android${File.separator}obb${File.separator}${context.packageName}"))
                 }
             }
             context.externalCacheDirs.filterNotNull().forEach { directory ->
                 add(directory.parentFile ?: directory)
-            }
-            context.getExternalFilesDirs(null).filterNotNull().forEach { directory ->
-                externalAppMediaDirectory(directory, context.packageName)?.let(::add)
-            }
-        }
-        val externalRoots = buildList {
-            context.getExternalFilesDirs(null).filterNotNull().forEach { directory ->
-                externalSharedStorageRoot(directory)?.let(::add)
             }
         }
         if (!isAllowedExternalAudioPath(file, externalRoots, excludedRoots)) return false
@@ -293,13 +290,10 @@ internal object ExternalAudioPrivateCopy {
         displayName: String,
         clock: AppClock,
     ): Uri? {
-        val metadata = queryMetadata(context.contentResolver, sourceUri)
-        val cacheKey = if (metadata.hasReliableRevision) {
-            externalAudioStageKey(sourceUri, metadata)
-        } else {
-            freshExternalAudioStageKey(sourceUri)
-        }
         return withStageLock(sourceUri.toString()) {
+            val metadata = queryMetadata(context.contentResolver, sourceUri)
+            if (metadata.sizeBytes != null && metadata.sizeBytes !in 1L..MAX_COPY_BYTES) return@withStageLock null
+            val cacheKey = externalAudioStageKey(sourceUri, metadata)
             ExternalAudioStageUsage.registerDirectory(context.noBackupFilesDir.resolve(DIRECTORY_NAME))
             materializeLocked(context, sourceUri, displayName, metadata, cacheKey, clock)
         }
@@ -323,31 +317,33 @@ internal object ExternalAudioPrivateCopy {
         if (target.exists() && !target.isFile) return null
 
         val declaredSize = metadata.sizeBytes
-        if (declaredSize != null && declaredSize > MAX_COPY_BYTES) return null
         prune(directory, target, clock)
         if (!hasFreeSpaceForCopy(directory, declaredSize)) return null
 
         val temporary = runCatching {
             File.createTempFile(".${target.name}.", ".tmp", directory)
         }.getOrNull() ?: return null
+        var committed = false
         return try {
             copyToTemporary(context, sourceUri, temporary, directory, declaredSize)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             commitTemporary(temporary, target)
+            committed = true
             verifyStagedTarget(target, declaredSize)
             prune(directory, target, clock)
             Uri.fromFile(target)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            temporary.delete()
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
-            temporary.delete()
             null
         } catch (_: SecurityException) {
-            temporary.delete()
             null
         } catch (_: IllegalArgumentException) {
-            temporary.delete()
             null
+        } catch (_: IllegalStateException) {
+            null
+        } finally {
+            if (!committed) temporary.delete()
         }
     }
 
@@ -356,16 +352,14 @@ internal object ExternalAudioPrivateCopy {
         metadata: ExternalAudioStageMetadata,
         clock: AppClock,
     ): Boolean {
-        if (!target.isFile || target.length() <= 0L) return false
-        return if (metadata.hasReliableRevision) {
-            target.length() == metadata.sizeBytes
-        } else {
-            isExternalAudioStageFresh(
-                nowMs = clock.wallTimeMs(),
-                modifiedAtMs = target.lastModified(),
-                maxAgeMs = UNKNOWN_REVISION_TTL_MS,
-            )
-        }
+        if (!target.isFile) return false
+        val length = target.length()
+        if (length !in 1L..MAX_COPY_BYTES || metadata.sizeBytes != null && length != metadata.sizeBytes) return false
+        return metadata.hasReliableRevision || isExternalAudioStageFresh(
+            nowMs = clock.wallTimeMs(),
+            modifiedAtMs = target.lastModified(),
+            maxAgeMs = UNKNOWN_REVISION_TTL_MS,
+        )
     }
 
     private fun hasFreeSpaceForCopy(directory: File, declaredSize: Long?): Boolean {
@@ -399,7 +393,7 @@ internal object ExternalAudioPrivateCopy {
     ) {
         val buffer = ByteArray(COPY_BUFFER_SIZE)
         var total = 0L
-        var nextStorageCheck = 0L
+        var uncheckedBytes = 0L
         while (true) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             var read = input.read(buffer)
@@ -414,12 +408,17 @@ internal object ExternalAudioPrivateCopy {
                 throw IOException("External audio source exceeds the private copy limit.")
             }
             total += read
-            if (total >= nextStorageCheck) {
-                if (!hasExternalAudioCopySpace(availableBytes(), read)) {
+            if (declaredSize != null && total > declaredSize) {
+                throw IOException("External audio source grew during copying.")
+            }
+            if (uncheckedBytes < read) {
+                val free = availableBytes()
+                if (!hasExternalAudioCopySpace(free, read)) {
                     throw IOException("Insufficient private storage for external audio.")
                 }
-                nextStorageCheck = total + (1L * 1024L * 1024L)
+                uncheckedBytes = minOf(free - MIN_EXTERNAL_AUDIO_REMAINING_BYTES, 1024L * 1024L)
             }
+            uncheckedBytes -= read
             output.write(buffer, 0, read)
         }
         if (total == 0L) throw IOException("External audio source is empty.")
@@ -506,16 +505,6 @@ internal object ExternalAudioPrivateCopy {
         }
     }
 
-    private fun freshExternalAudioStageKey(sourceUri: Uri): String {
-        return externalAudioStageKey(
-            sourceUri = sourceUri,
-            metadata = ExternalAudioStageMetadata(
-                sizeBytes = null,
-                modifiedAtMs = null,
-            ),
-        )
-    }
-
     private fun extension(displayName: String): String {
         val suffix = displayName.substringAfterLast('.', "")
             .lowercase(Locale.ROOT)
@@ -534,12 +523,13 @@ internal object ExternalAudioPrivateCopy {
         val candidates = ArrayList<CacheEntry>()
         var totalBytes = 0L
         for (file in directory.listFiles() ?: return) {
+            if (!file.isFile) continue
             val temporary = file.name.endsWith(".tmp")
             val isProtected = file == keep || ExternalAudioStageUsage.isActive(file)
             val modified = file.lastModified()
             val maxAge = if (temporary) MAX_TEMP_FILE_AGE_MS else MAX_CACHE_AGE_MS
             if (!isProtected && now - modified > maxAge && file.delete()) continue
-            if (temporary || !file.isFile) continue
+            if (temporary) continue
             val size = file.length()
             totalBytes += size
             if (!isProtected) candidates.add(CacheEntry(file, modified, size))
@@ -601,7 +591,7 @@ internal data class ExternalAudioStageMetadata(
     val modifiedAtMs: Long? = null,
 ) {
     val hasReliableRevision: Boolean
-        get() = sizeBytes != null && modifiedAtMs != null
+        get() = sizeBytes != null && sizeBytes > 0L && modifiedAtMs != null && modifiedAtMs > 0L
 }
 
 internal fun externalAudioStageKey(
@@ -615,7 +605,7 @@ internal fun externalAudioStageKey(
     ).joinToString("|")
     return MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString(separator = "") { byte -> "%02x".format(Locale.ROOT, byte) }
+        .toHexString()
 }
 
 internal fun stableExternalId(
@@ -643,6 +633,6 @@ internal fun isExternalAudioStageFresh(
     nowMs: Long,
     modifiedAtMs: Long,
     maxAgeMs: Long,
-): Boolean = nowMs >= modifiedAtMs && nowMs - modifiedAtMs <= maxAgeMs
+): Boolean = modifiedAtMs > 0L && nowMs >= modifiedAtMs && nowMs - modifiedAtMs <= maxAgeMs
 
 private const val MIN_EXTERNAL_AUDIO_REMAINING_BYTES = 4L * 1024L * 1024L

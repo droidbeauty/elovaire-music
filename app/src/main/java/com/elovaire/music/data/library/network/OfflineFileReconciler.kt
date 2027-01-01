@@ -4,7 +4,6 @@ import elovaire.music.droidbeauty.app.data.library.db.OfflineDownloadDao
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.util.UUID
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -15,7 +14,7 @@ internal class OfflineFileReconciler(
     private val files: OfflineMediaFileStore = OfflineMediaFileStore(directory),
 ) {
     suspend fun reconcile(): Boolean {
-        if (!Files.exists(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return true
+        if (Files.notExists(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return true
         check(Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) { "Offline storage directory is unavailable" }
         var retry = false
         val batch = mutableListOf<Pair<String, String>>()
@@ -48,8 +47,8 @@ internal class OfflineFileReconciler(
                     name.endsWith(".media") -> ".media"
                     else -> continue
                 }
+                if (!isOfflineFileName(name, suffix)) continue
                 val id = name.removeSuffix(suffix)
-                if (runCatching { UUID.fromString(id).toString() != id }.getOrDefault(true)) continue
                 if (!Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) continue
                 batch += id to suffix
                 if (batch.size == 64) reconcileBatch()

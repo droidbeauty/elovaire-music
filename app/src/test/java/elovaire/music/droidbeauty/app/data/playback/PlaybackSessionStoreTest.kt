@@ -7,6 +7,26 @@ import org.junit.Test
 
 class PlaybackSessionStoreTest {
     @Test
+    fun invalidEntriesDoNotShiftPlaybackToAnotherCopyOfTheTrack() {
+        val original = session(listOf(7L, 0L, 9L, 7L, 7L), 7L).copy(currentIndex = 3, positionMs = 321L)
+        val preparation = PlaybackSessionPreparation()
+        for (input in listOf(original, preparation.prepare(original))) {
+            val result = normalizePersistedPlaybackSession(input)
+            assertEquals(2, result.currentIndex)
+            assertEquals(321L, result.positionMs)
+        }
+        assertEquals(3, preparation.prepare(original.copy(currentIndex = 4)).currentIndex)
+    }
+
+    @Test
+    fun excessiveScopeRecordsCannotHideAConflictingSource() {
+        val first = "a".repeat(64)
+        val boundary = "-1:$first" + ",0".repeat(9_999)
+        assertEquals(first, parsePlaybackSourceScopes(boundary, listOf(-1L))[-1L])
+        assertTrue(parsePlaybackSourceScopes(boundary + ",-1:" + "b".repeat(64), listOf(-1L)).isEmpty())
+    }
+
+    @Test
     fun sessionEncodingPreservesBoundariesDuplicatesAndScopeOrder() {
         val ids = listOf(Long.MIN_VALUE, 42L, 42L, -2L, Long.MAX_VALUE)
         val scopes = linkedMapOf(-2L to "a".repeat(64), Long.MIN_VALUE to "3".repeat(64))

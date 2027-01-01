@@ -21,6 +21,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,7 +31,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +96,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -537,8 +538,7 @@ private fun LastPlayedAlbumModule(
     val screenWidthPx = screenSizePx.width.toFloat()
     val screenHeightPx = screenSizePx.height.toFloat()
     var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val sharedSourceToken = remember { AlbumSharedTransitionToken.next() }
-    val sharedTransitionController = LocalAlbumSharedTransitionController.current
+    val sharedSourceToken = rememberAlbumArtworkToken(album.id)
     val albumArtworkUri = rememberAlbumArtworkUri(album)
     val language = LocalAppLanguage.current
     val artist = localizedArtistName(album.artist, language)
@@ -553,8 +553,7 @@ private fun LastPlayedAlbumModule(
         hasCover = albumArtworkUri != null,
         artworkModifier = Modifier.albumSharedArtwork(albumId = album.id, sourceToken = sharedSourceToken),
         onOpen = {
-            sharedTransitionController?.select(album.id, sharedSourceToken)
-            onOpen(bounds.toExpandOrigin(screenWidthPx, screenHeightPx))
+            onOpen(bounds.toExpandOrigin(screenWidthPx, screenHeightPx, sharedSourceToken))
         },
         playDescription = rootUiCopy(language).playAlbum,
         onPlay = onPlay,
@@ -753,21 +752,23 @@ private fun RecentAlbumShelf(
 
 @Composable
 internal fun Modifier.libraryRemovalAnimation(isRemoving: Boolean): Modifier {
+    // Most rows never leave. Keep the layer only through removal and a possible undo.
+    var fullyVisible by remember { mutableStateOf(!isRemoving) }
+    if (!isRemoving && fullyVisible) return this
+    val opacity = remember { Animatable(if (fullyVisible) 1f else 0f) }
     val motionSpecs = rememberMotionSpecs()
-    val alpha by animateFloatAsState(
-        targetValue = if (isRemoving) 0f else 1f,
-        animationSpec = motionSpecs.tween(if (isRemoving) MotionDuration.Standard else MotionDuration.Fast),
-        label = "library_item_removal_alpha",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isRemoving) 0.96f else 1f,
-        animationSpec = motionSpecs.tween(if (isRemoving) MotionDuration.Standard else MotionDuration.Fast),
-        label = "library_item_removal_scale",
-    )
+    LaunchedEffect(isRemoving, motionSpecs) {
+        fullyVisible = false
+        opacity.animateTo(
+            targetValue = if (isRemoving) 0f else 1f,
+            animationSpec = motionSpecs.tween(if (isRemoving) MotionDuration.Standard else MotionDuration.Fast),
+        )
+        fullyVisible = !isRemoving
+    }
     return graphicsLayer {
-        this.alpha = alpha
-        scaleX = scale
-        scaleY = scale
+        alpha = opacity.value
+        scaleX = 0.96f + 0.04f * opacity.value
+        scaleY = scaleX
     }
 }
 
@@ -1479,6 +1480,7 @@ private fun AlbumSortControl(
 @Composable
 internal fun LibraryHubScreen(
     libraryState: LibraryUiState,
+    favoriteAlbums: List<Album>,
     progressForBook: (String) -> elovaire.music.droidbeauty.app.data.playback.AudiobookProgress? = { null },
     currentSongId: Long? = null,
     topPadding: Dp,
@@ -1526,7 +1528,7 @@ internal fun LibraryHubScreen(
                 end = ElovaireSpacing.screenHorizontalPadding,
                 bottom = bottomPadding + 12.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.sectionVerticalGap),
         ) {
             item {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1554,8 +1556,18 @@ internal fun LibraryHubScreen(
                 }
             }
 
+            if (favoriteAlbums.isNotEmpty()) {
+                item(key = "library_favorite_albums") {
+                    FavoriteAlbumsModule(
+                        albums = favoriteAlbums,
+                        title = homeCopy(language).favoriteAlbumsTitle,
+                        onAlbumSelected = onAlbumSelected,
+                    )
+                }
+            }
+
             if (recentlyAddedAlbums.isNotEmpty()) {
-                item {
+                item(key = "library_recently_added") {
                     RecentAlbumShelf(recentlyAddedAlbums, onOpenRecentlyAdded, onAlbumSelected)
                 }
             }
@@ -2748,33 +2760,30 @@ internal fun ArtistAlbumGallery(
     searchLayout: Boolean = false,
     onAlbumSelected: (Album, ExpandOrigin) -> Unit,
 ) {
-    val scrollState = rememberScrollState()
+    val scrollState = rememberLazyListState()
     val itemWidth = 136.dp
     val itemGap = ElovaireSpacing.itemGap
     val selection = LocalSearchSelection.current
-    val itemStep = with(LocalDensity.current) { (itemWidth + itemGap).roundToPx() }
+    val itemStep = with(LocalDensity.current) { itemWidth.roundToPx() + itemGap.roundToPx() }
     LaunchedEffect(selection, albums, itemStep) {
         if (selection == null) return@LaunchedEffect
         val index = albums.indexOfFirst { Routes.album(it.id) == selection }
-        if (index >= 0) scrollState.scrollTo(index * itemStep)
+        if (index >= 0) scrollState.scrollToItem(index)
     }
-    val contentWidth = remember(albums.size) {
-        if (albums.isEmpty()) {
-            0.dp
-        } else {
-            (itemWidth * albums.size) + (itemGap * (albums.size - 1).coerceAtLeast(0))
-        }
+    val contentWidth = with(LocalDensity.current) {
+        (itemStep * albums.size - itemGap.roundToPx()).coerceAtLeast(0).toDp()
     }
     Column(verticalArrangement = Arrangement.spacedBy(if (searchLayout) 0.dp else 6.dp)) {
-        Row(
+        LazyRow(
+            state = scrollState,
+            overscrollEffect = null,
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalGestureSafe()
-                .ensureHorizontalRubberBand(scrollState)
-                .horizontalScroll(scrollState, overscrollEffect = null),
+                .ensureHorizontalRubberBand(scrollState),
             horizontalArrangement = Arrangement.spacedBy(itemGap),
         ) {
-            albums.forEach { album ->
+            items(albums, key = { it.id }) { album ->
                 AlbumGridCard(
                     album = album,
                     modifier = Modifier.width(itemWidth),
@@ -2784,7 +2793,12 @@ internal fun ArtistAlbumGallery(
             }
         }
         if (scrollState.canScrollForward || scrollState.canScrollBackward) {
-            EqHorizontalScrollbar(scrollState = scrollState, contentWidth = contentWidth)
+            HorizontalContentScrollbar(
+                scrollState = scrollState,
+                contentWidth = contentWidth,
+                position = { scrollState.firstVisibleItemIndex * itemStep + scrollState.firstVisibleItemScrollOffset },
+                scrollTo = { offset -> scrollState.scrollToItem(offset / itemStep, offset % itemStep) },
+            )
         } else if (searchLayout) {
             Spacer(Modifier.height(ElovaireSpacing.mediaRowInset))
         }
@@ -2851,16 +2865,14 @@ private fun AlbumShortcut(
 ) {
     val size = screenContainerSizePx()
     var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val token = remember { AlbumSharedTransitionToken.next() }
-    val transition = LocalAlbumSharedTransitionController.current
+    val token = rememberAlbumArtworkToken(album.id)
     val language = LocalAppLanguage.current
     val title = localizedAlbumTitle(album.title, language)
     Row(
         modifier = modifier
             .onGloballyPositioned { bounds = it.boundsInWindow() }
             .elovaireClickable {
-                transition?.select(album.id, token)
-                onOpen(bounds.toExpandOrigin(size.width.toFloat(), size.height.toFloat()))
+                onOpen(bounds.toExpandOrigin(size.width.toFloat(), size.height.toFloat(), token))
             }
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -3231,22 +3243,20 @@ private fun AlbumGridCard(
     val screenWidthPx = screenSizePx.width.toFloat()
     val screenHeightPx = screenSizePx.height.toFloat()
     val language = LocalAppLanguage.current
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val sharedSourceToken = remember { AlbumSharedTransitionToken.next() }
-    val sharedTransitionController = LocalAlbumSharedTransitionController.current
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val sharedSourceToken = rememberAlbumArtworkToken(album.id)
 
     Column(
         modifier = modifier
             .then(if (opened) Modifier.semantics { this.selected = true } else Modifier)
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .onGloballyPositioned { coordinates = it }
             .mediaContextClick(onLongPress != null) { onLongPress?.invoke() }
             .elovaireCombinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
-                    if (enableSharedTransition) {
-                        sharedTransitionController?.select(album.id, sharedSourceToken)
-                    }
-                    onOpen(bounds.toExpandOrigin(screenWidthPx, screenHeightPx))
+                    val token = sharedSourceToken.takeIf { enableSharedTransition }
+                    val bounds = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
+                    onOpen(bounds.toExpandOrigin(screenWidthPx, screenHeightPx, token))
                 },
                 onLongClick = { onLongPress?.invoke() },
             ),
@@ -3323,10 +3333,8 @@ internal fun CompactAlbumRow(
     onLongPress: (() -> Unit)? = null,
 ) {
     val screenSizePx = screenContainerSizePx()
-    val motionSpecs = rememberMotionSpecs()
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val sharedSourceToken = remember { AlbumSharedTransitionToken.next() }
-    val sharedTransitionController = LocalAlbumSharedTransitionController.current
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val sharedSourceToken = rememberAlbumArtworkToken(album.id)
     val canOpenMenu = !selectionMode && showFavoriteButton && onToggleFavorite != null &&
         onAddToQueue != null && onAddToPlaylist != null && onDeleteAlbum != null
     val menu = remember(album.id, canOpenMenu) { mutableStateOf(false) }
@@ -3334,15 +3342,16 @@ internal fun CompactAlbumRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .onGloballyPositioned { coordinates = it }
             .mediaContextClick(canOpenMenu || onLongPress != null) {
                 if (canOpenMenu) menu.value = true else onLongPress?.invoke()
             }
             .elovaireCombinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
-                    sharedTransitionController?.takeIf { !selectionMode }?.select(album.id, sharedSourceToken)
-                    onOpen(bounds.toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat()))
+                    val token = sharedSourceToken.takeUnless { selectionMode }
+                    val bounds = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
+                    onOpen(bounds.toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat(), token))
                 },
                 onLongClick = { onLongPress?.invoke() },
             ),
@@ -3416,33 +3425,27 @@ internal fun CompactAlbumRow(
                     SelectionIndicatorIcon(selected = selected)
                 }
             } else if (showFavoriteButton && onToggleFavorite != null) {
-                AnimatedVisibility(
-                    visible = !selectionMode,
-                    enter = fadeIn(animationSpec = motionSpecs.fadeIn()),
-                    exit = fadeOut(animationSpec = motionSpecs.fadeOut()),
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        InlineFavoriteSongButton(
-                            isFavorite = isFavorite,
+                    InlineFavoriteSongButton(
+                        isFavorite = isFavorite,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        onClick = onToggleFavorite,
+                    )
+                    if (onAddToQueue != null && onAddToPlaylist != null && onDeleteAlbum != null) {
+                        AlbumOverflowMenuButton(
+                            menuOpen = menu,
+                            album = album,
+                            playlists = playlists,
+                            playlistSongsById = playlistSongsById,
                             tint = MaterialTheme.colorScheme.onSurface,
-                            onClick = onToggleFavorite,
+                            onAddToQueue = onAddToQueue,
+                            onAddToPlaylist = onAddToPlaylist,
+                            onCreatePlaylist = onCreatePlaylist,
+                            onDeleteAlbum = onDeleteAlbum,
                         )
-                        if (onAddToQueue != null && onAddToPlaylist != null && onDeleteAlbum != null) {
-                            AlbumOverflowMenuButton(
-                                menuOpen = menu,
-                                album = album,
-                                playlists = playlists,
-                                playlistSongsById = playlistSongsById,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                onAddToQueue = onAddToQueue,
-                                onAddToPlaylist = onAddToPlaylist,
-                                onCreatePlaylist = onCreatePlaylist,
-                                onDeleteAlbum = onDeleteAlbum,
-                            )
-                        }
                     }
                 }
             }

@@ -1,7 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
-import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** A bounded sequential window for playback handles; seeking opens a fresh handle. */
 internal class NetworkPlaybackReadAhead(
@@ -14,11 +14,12 @@ internal class NetworkPlaybackReadAhead(
     private var cursor = 0
     private var limit = 0
     private var fetched = 0L
-    @Volatile private var closed = false
+    private val closed = AtomicBoolean()
+    private var invalidation: NetworkRemoteIoException? = null
 
     override fun read(): Int {
-        val single = ByteArray(1)
-        return if (read(single, 0, 1) == -1) -1 else single[0].toInt() and 0xff
+        if (!ensureBuffered()) return -1
+        return buffer[cursor++].toInt() and 0xff
     }
 
     override fun read(destination: ByteArray, offset: Int, length: Int): Int {
@@ -26,39 +27,39 @@ internal class NetworkPlaybackReadAhead(
             throw IndexOutOfBoundsException()
         }
         if (length == 0) return 0
-        checkCurrent()
-        if (cursor == limit) {
-            if (fetched >= this.length) return -1
-            if (limit == buffer.size && buffer.size < MAX_WINDOW) {
-                buffer = ByteArray(minOf(buffer.size * 2, MAX_WINDOW))
-            }
-            val requested = minOf(buffer.size.toLong(), this.length - fetched).toInt()
-            val count = upstream.read(buffer, 0, requested)
-            if (count < 0) return -1
-            if (count == 0 || count > requested) throw IOException("Invalid network read length")
-            // Keep the exhausted window empty until a refill succeeds.
-            cursor = 0
-            limit = count
-            fetched += count
-        }
-        checkCurrent()
+        if (!ensureBuffered()) return -1
         val count = minOf(length, limit - cursor)
         buffer.copyInto(destination, offset, cursor, cursor + count)
         cursor += count
         return count
     }
 
-    private fun checkCurrent() {
-        if (closed || !isCurrent()) {
-            throw if (closed) networkSourceChangedFailure() else failure()
+    private fun ensureBuffered(): Boolean {
+        checkCurrent()
+        if (cursor < limit) return true
+        if (fetched >= length) return false
+        if (limit == buffer.size && buffer.size < MAX_WINDOW) {
+            buffer = ByteArray(minOf(buffer.size * 2, MAX_WINDOW))
         }
+        val requested = minOf(buffer.size.toLong(), length - fetched).toInt()
+        val count = upstream.read(buffer, 0, requested)
+        checkCurrent()
+        if (count == -1) throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "SMB media ended early")
+        if (count !in 1..requested) throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Invalid SMB read length")
+        cursor = 0
+        limit = count
+        fetched += count
+        return true
+    }
+
+    private fun checkCurrent() {
+        if (closed.get()) throw networkSourceChangedFailure()
+        invalidation?.let { throw it }
+        if (!isCurrent()) throw failure().also { invalidation = it }
     }
 
     override fun close() {
-        if (!closed) {
-            closed = true
-            upstream.close()
-        }
+        if (closed.compareAndSet(false, true)) upstream.close()
     }
 
     private companion object {

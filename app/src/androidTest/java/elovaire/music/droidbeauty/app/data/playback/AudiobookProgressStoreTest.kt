@@ -26,6 +26,18 @@ class AudiobookProgressStoreTest {
     }
 
     @Test
+    fun malformedNewerPositionsCannotDisplaceValidResumePoints() {
+        val store = AudiobookProgressStore(context)
+        for (bad in listOf("null", "1.5", "-1", "9223372036854775808")) {
+            store.save("old", 1L, 500L, 1000L, nowMs = 10L)
+            val raw = """{"songId":2,"positionMs":$bad,"updatedAtMs":20}"""
+            preferences.edit().putString(hashedKey("new"), raw).commit()
+            store.remapBookKey("old", "new")
+            assertEquals(500L, store.load("new", Long.MAX_VALUE)?.positionMs)
+        }
+    }
+
+    @Test
     fun remapIgnoresNewerCheckpointWithNoValidSong() {
         val store = AudiobookProgressStore(context)
         store.save("old", 1L, 100L, 1_000L, nowMs = 10L)

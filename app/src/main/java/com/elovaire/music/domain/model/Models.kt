@@ -31,8 +31,12 @@ data class Song(
 )
 
 internal fun Iterable<Song>.sumDurationMs(): Long = fold(0L) { total, song ->
-    val duration = song.durationMs.coerceAtLeast(0L)
-    if (total > Long.MAX_VALUE - duration) Long.MAX_VALUE else total + duration
+    total.addDurationMs(song.durationMs)
+}
+
+internal fun Long.addDurationMs(durationMs: Long): Long {
+    val duration = durationMs.coerceAtLeast(0L)
+    return if (this > Long.MAX_VALUE - duration) Long.MAX_VALUE else this + duration
 }
 
 data class Album(
@@ -204,7 +208,10 @@ data class EqCustomPreset(
     }
 }
 
-internal fun normalizeEqPresetName(value: String): String = value.trim()
+internal fun normalizeEqPresetName(value: String): String {
+    val name = value.trim().take(EqCustomPreset.MAX_NAME_LENGTH)
+    return if (name.lastOrNull()?.isHighSurrogate() == true) name.dropLast(1).trimEnd() else name.trimEnd()
+}
 
 internal fun stableEqPresetId(name: String): String {
     val normalized = normalizeEqPresetName(name).lowercase(java.util.Locale.ROOT)

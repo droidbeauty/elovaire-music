@@ -7,6 +7,22 @@ import org.junit.Test
 
 class AudioFormatPolicyTest {
     @Test
+    fun mimeParametersAndOggCodecEvidenceSurviveGenericFileNames() {
+        with(AudioFormatPolicy) {
+            assertEquals(AudioContainerFormat.Mp3, capabilityForMimeType(" AUDIO/MPEG ; x=1")?.format)
+            assertEquals(AudioContainerFormat.OggOpus, resolveContainer("", "audio/ogg", "audio/opus"))
+            assertEquals(AudioContainerFormat.OggFlac, resolveContainer("bin", "application/ogg", "audio/flac"))
+            assertTrue(isLossless(AudioContainerFormat.MatroskaAudio, "audio/flac"))
+            assertFalse(isLossless(AudioContainerFormat.MatroskaAudio, "audio/opus"))
+            for (file in listOf("file.mp3", "file.flac")) {
+                val wrong = detected(requireNotNull(capabilityForFileName(file)).format, "audio/opus")
+                assertEquals(TagWriteSupport.Unsupported, tagWriteSupport(wrong, file))
+                assertFalse(canEmbedArtwork(wrong, file))
+            }
+        }
+    }
+
+    @Test
     fun bitrateLabelsKeepLegacyRoundingAtTenthsAndWholeNumbers() {
         for (base in listOf(8_000, 127_000, 320_000, 9_999_000)) {
             for (offset in 0..999) {

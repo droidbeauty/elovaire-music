@@ -35,21 +35,12 @@ internal class EmbeddedTagMetadataReader(context: Context) {
     }
 
     fun read(uri: Uri, filePath: String?, fileName: String): EmbeddedTagMetadata? {
-        filePath?.let(::File)?.takeIf { it.isFile && it.canRead() }?.let(::readFile)?.let { return it }
+        read(filePath)?.let { return it }
         val extension = fileName.substringAfterLast('.', "")
             .takeIf { it.length in 1..12 && it.all(Char::isLetterOrDigit) } ?: "tmp"
         return try {
             appContext.contentResolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
-                if (descriptor.length > MAX_EMBEDDED_TAG_COPY_BYTES) return null
-                val temp = File.createTempFile("tag-read-", ".$extension", appContext.cacheDir)
-                try {
-                    descriptor.createInputStream().use { input ->
-                        if (!input.copyTagSource(temp)) return null
-                    }
-                    readFile(temp)
-                } finally {
-                    temp.delete()
-                }
+                readDescriptor(descriptor, extension)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -60,23 +51,26 @@ internal class EmbeddedTagMetadataReader(context: Context) {
         }
     }
 
-    private fun InputStream.copyTagSource(temp: File): Boolean {
-        temp.outputStream().use { output ->
-            val buffer = ByteArray(COPY_BUFFER_BYTES)
-            var total = 0L
-            while (true) {
-                val read = readWithProgress(buffer)
-                if (read < 0) return true
-                total += read
-                if (total > MAX_EMBEDDED_TAG_COPY_BYTES) return false
-                output.write(buffer, 0, read)
+    private fun readDescriptor(
+        descriptor: android.content.res.AssetFileDescriptor,
+        extension: String,
+    ): EmbeddedTagMetadata? {
+        val length = descriptor.length
+        if (length == 0L || length > MAX_EMBEDDED_TAG_COPY_BYTES) return null
+        val temp = File.createTempFile("tag-read-", ".$extension", appContext.cacheDir)
+        return try {
+            descriptor.createInputStream().use { input ->
+                if (!input.copyTagSource(temp, length)) return null
             }
+            readFile(temp)
+        } finally {
+            temp.delete()
         }
     }
 
     private fun readFile(file: File): EmbeddedTagMetadata? {
-        return runCatching {
-            val tag = AudioTagIO.read(file) ?: return@runCatching null
+        return readTagValue {
+            val tag = AudioTagIO.read(file) ?: return@readTagValue null
             EmbeddedTagMetadata(
                 title = tag.text(FieldKey.TITLE),
                 artist = tag.text(FieldKey.ARTIST),
@@ -85,19 +79,18 @@ internal class EmbeddedTagMetadataReader(context: Context) {
                 description = EmbeddedDescriptionMetadata.read(tag),
                 releaseYear = sequenceOf(FieldKey.YEAR, FieldKey.ORIGINAL_YEAR)
                     .mapNotNull { field -> tag.text(field) }
-                    .mapNotNull(::parseReleaseYear)
+                    .mapNotNull(::parseMetadataYear)
                     .firstOrNull(),
                 genre = tag.text(FieldKey.GENRE),
                 trackNumber = tag.text(FieldKey.TRACK)?.parsePositiveNumber(),
                 discNumber = tag.text(FieldKey.DISC_NO)?.parsePositiveNumber(),
                 volumeNormalization = tag.volumeNormalizationMetadata(),
             )
-        }.getOrNull()
+        }
     }
 
     private fun org.jaudiotagger.tag.Tag.text(field: FieldKey): String? {
-        return runCatching { getFirst(field) }
-            .getOrNull()
+        return readTagValue { getFirst(field) }
             ?.trim()
             ?.takeIf(String::isNotBlank)
     }
@@ -108,12 +101,12 @@ internal class EmbeddedTagMetadataReader(context: Context) {
         val values = java.util.EnumMap<GainTag, String>(GainTag::class.java)
         for (tag in GainTag.entries) {
             val value = tag.aliases.firstNotNullOfOrNull { name ->
-                runCatching { getFirst(name) }.getOrNull()?.trim()?.takeIf(String::isNotBlank)
+                readTagValue { getFirst(name) }?.trim()?.takeIf(String::isNotBlank)
             }
             if (value != null) values[tag] = value
         }
         if (values.size < GainTag.entries.size) {
-            val fields = runCatching { getFields() }.getOrNull()
+            val fields = readTagValue { getFields() }
             while (fields != null && fields.hasNext()) {
                 val field = fields.next()
                 val name = field.id.trim().uppercase()
@@ -139,17 +132,11 @@ internal class EmbeddedTagMetadataReader(context: Context) {
         ).takeIf { it.hasUsableGain || it.trackPeak != null || it.albumPeak != null }
     }
 
-    private fun parseReleaseYear(value: String): Int? {
-        return YEAR_REGEX.find(value)?.value?.toIntOrNull()?.takeIf { it in 1..9999 }
-    }
-
     private fun String.parsePositiveNumber(): Int? {
         return substringBefore('/').trim().toIntOrNull()?.takeIf { it > 0 }
     }
 
     private companion object {
-        const val COPY_BUFFER_BYTES = 64 * 1024
-        val YEAR_REGEX = Regex("""\b\d{1,4}\b""")
         val TAG_SEPARATOR = Regex("""[\s-]+""")
         val TAG_VALUE_SEPARATORS = charArrayOf('=', ':')
         val GAIN_INDEX = GainTag.entries.associateBy { it.aliases.first() }
@@ -169,4 +156,43 @@ internal class EmbeddedTagMetadataReader(context: Context) {
     }
 }
 
+private val fourDigitYear = Regex("""\b[0-9]{4}\b""")
+
+internal fun parseMetadataYear(value: String): Int? {
+    val text = value.trim()
+    val year = when {
+        text.length <= 4 -> text
+        // Some platform providers use compact dates, optionally followed by an ISO time.
+        (text.length == 8 || text.getOrNull(8) == 'T') && (0..7).all { text[it] in '0'..'9' } ->
+            text.substring(0, 4)
+        else -> fourDigitYear.find(text)?.value ?: return null
+    }
+    return year.toIntOrNull()?.takeIf { it in 1..9999 }
+}
+
 internal const val MAX_EMBEDDED_TAG_COPY_BYTES = 512L * 1024L * 1024L
+
+private inline fun <T> readTagValue(read: () -> T): T? = try {
+    read()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    // Third-party tag readers throw format-specific checked and runtime exceptions.
+    null
+}
+
+private const val COPY_BUFFER_BYTES = 64 * 1024
+
+internal fun InputStream.copyTagSource(temp: File, expectedLength: Long): Boolean {
+    temp.outputStream().use { output ->
+        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        var total = 0L
+        while (true) {
+            val read = readWithProgress(buffer)
+            if (read < 0) return total > 0L && (expectedLength < 0L || total == expectedLength)
+            total += read
+            if (total > MAX_EMBEDDED_TAG_COPY_BYTES || (expectedLength >= 0L && total > expectedLength)) return false
+            output.write(buffer, 0, read)
+        }
+    }
+}

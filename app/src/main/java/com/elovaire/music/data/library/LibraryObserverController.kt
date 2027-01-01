@@ -10,7 +10,7 @@ import android.provider.MediaStore
 import android.util.Log
 import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
@@ -35,7 +35,7 @@ internal class LibraryObserverController(
     private val onObservedRefresh: (LibraryObservedChange) -> Unit,
     private val clock: AppClock = AndroidAppClock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     private val appContext = appContext
     private val contentResolver = appContext.contentResolver
@@ -529,10 +529,7 @@ internal fun trimRecentObservedPaths(
 ) {
     require(maxEntries > 0)
     while (paths.size > maxEntries) {
-        val iterator = paths.entries.iterator()
-        if (!iterator.hasNext()) return
-        iterator.next()
-        iterator.remove()
+        paths.remove(paths.keys.first())
     }
 }
 

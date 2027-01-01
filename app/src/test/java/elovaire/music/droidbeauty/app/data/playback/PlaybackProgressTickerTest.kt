@@ -10,6 +10,25 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackProgressTickerTest {
     @Test
+    fun firstImmediateTickCanStopItself() = runTest {
+        var ticks = 0
+        lateinit var ticker: PlaybackProgressTicker
+        ticker = PlaybackProgressTicker(
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)),
+            intervalMs = { 100L },
+            elapsedTimeMs = { testScheduler.currentTime },
+            onTick = {
+                ticks++
+                ticker.stop()
+                ticks < 2
+            },
+        )
+        ticker.start()
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, ticks)
+    }
+
+    @Test
     fun slowTickWaitsBeforePollingAgain() = runTest {
         val ticks = mutableListOf<Long>()
         var simulatedWorkMs = 0L

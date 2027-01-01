@@ -24,6 +24,70 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OfflineMediaFileStoreInstrumentedTest {
     @Test
+    fun storesShareStageOwnershipAndRefuseUnexpectedTargets() {
+        val directory = testDirectory()
+        val store = OfflineMediaFileStore(directory)
+        val other = OfflineMediaFileStore(directory.resolve("."))
+        try {
+            val stage = store.createStage()
+            store.append(stage, 0, 3, byteArrayOf(1, 2, 3).inputStream()) {
+                assertThrows(IOException::class.java) { other.discardStage(stage) }
+            }
+            assertEquals(3L, other.stageSize(stage))
+            val invalid = "${UUID.randomUUID()}.partial"
+            assertTrue(directory.resolve(invalid).mkdir())
+            assertThrows(IOException::class.java) { other.discardStage(invalid) }
+            assertTrue(directory.resolve(invalid).isDirectory)
+            assertThrows(IllegalArgumentException::class.java) { other.stageSize("0-0-0-0-0.partial") }
+            assertThrows(IllegalArgumentException::class.java) { other.stageSize("x".repeat(36) + ".partial") }
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test
+    fun verificationStopsAtRecordedLengthAndPreservesTransientErrors() {
+        val directory = testDirectory()
+        val store = OfflineMediaFileStore(directory)
+        try {
+            val stage = store.createStage()
+            store.append(stage, 0, 4, byteArrayOf(1, 2, 3, 4).inputStream())
+            val stored = store.commit(stage, 4)
+            val failure = IOException("storage unavailable")
+            assertSame(failure, assertThrows(IOException::class.java) {
+                store.verify(stored.name, 4, stored.sha256) { throw failure }
+            })
+            var checks = 0
+            assertFalse(store.verify(stored.name, 4, stored.sha256) {
+                if (++checks == 1) directory.resolve(stored.name).appendBytes(ByteArray(200_000))
+                check(checks <= 2)
+            })
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test
+    fun skippingCannotEscapeTheVerifiedWindowOrIgnoreRevocation() {
+        val directory = testDirectory()
+        val store = OfflineMediaFileStore(directory)
+        try {
+            val stage = store.createStage()
+            store.append(stage, 0, 5, byteArrayOf(1, 2, 3, 4, 5).inputStream())
+            val stored = store.commit(stage, 5)
+            var current = true
+            store.openVerified(stored.name, 5, stored.sha256, 1, 3, checkCurrent = {
+                if (!current) throw networkSourceChangedFailure()
+            }).use { handle ->
+                assertEquals(0L, handle.input.skip(-1))
+                assertEquals(1L, handle.input.skip(1))
+                assertEquals(3, handle.input.read())
+                current = false
+                assertThrows(NetworkRemoteIoException::class.java) { handle.input.skip(1) }
+                current = true
+                assertEquals(1L, handle.input.skip(Long.MAX_VALUE))
+                assertEquals(-1, handle.input.read())
+            }
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test
     fun sourceFailurePreservesItsIdentityAndPartialBytesForResume() {
         val directory = testDirectory()
         val store = OfflineMediaFileStore(directory)

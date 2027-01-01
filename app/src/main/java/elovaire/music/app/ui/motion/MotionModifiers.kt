@@ -25,7 +25,9 @@ fun Modifier.elovaireContentChangeMotion(contentKey: Any?): Modifier {
             alpha.snapTo(minOf(alpha.value, 0.74f))
         }
         previousKey = contentKey
-        alpha.animateTo(1f, specs.refinedEnter(MotionDuration.Component))
+        if (alpha.value != 1f) {
+            alpha.animateTo(1f, specs.refinedEnter(MotionDuration.Component))
+        }
     }
     return graphicsLayer {
         this.alpha = alpha.value

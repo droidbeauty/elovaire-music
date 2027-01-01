@@ -10,14 +10,38 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SmartProjectionInstrumentedTest {
+    private val track = Song(
+        id = 1, title = " Track  One ", isExplicit = false, artist = "artist", album = "album",
+        releaseYear = null, genre = "pop", audioFormat = "MP3", audioQuality = null, fileName = "1.mp3",
+        albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
+        uri = Uri.parse("content://fixture/1"), artUri = null, libraryPath = "Music/Pop",
+    )
+
+    @Test
+    fun folderFormatWhitespaceAndShuffleDirectionChangeMembership() {
+        val list = SmartPlaylistDefaults.newUserPlaylist(42, 1)
+        val song = track.copy(title = "\u0085New\u00a0 Wave", libraryPath = "Music\\Pop\\live.wav",
+            audioFormat = " .MP3 ", fileName = "live.wav")
+        fun matches(rule: SmartPlaylistRule) =
+            SmartPlaylistEngine.resolve(list.copy(rules = listOf(rule)), listOf(song), emptySet(), emptyMap()).songs
+        assertEquals(emptyList<Song>(), matches(SmartPlaylistRule.FolderContains("live")))
+        assertEquals(listOf(song), matches(SmartPlaylistRule.FolderContains("Music/Pop")))
+        assertEquals(listOf(song), matches(SmartPlaylistRule.FileFormatIs("MP3")))
+        assertEquals("new wave", song.title.normalizeSmartText())
+        val songs = List(12) { song.copy(id = it + 1L) }
+        for (rules in listOf(emptyList(), listOf(SmartPlaylistRule.TitleContains("new wave")))) {
+            fun order(direction: SortDirection) = SmartPlaylistEngine.resolve(
+                list.copy(sort = SmartPlaylistSort(SmartPlaylistSortField.Random, direction), rules = rules, limit = null),
+                songs, emptySet(), emptyMap(),
+            ).songs
+            val ascending = order(SortDirection.Ascending)
+            assertEquals(songs.size, ascending.size)
+            assertEquals(ascending.reversed(), order(SortDirection.Descending))
+        }
+    }
+
     @Test
     fun previewAndOrderingRespectRulesDuplicatesAndTime() {
-        val track = Song(
-            id = 1, title = " Track  One ", isExplicit = false, artist = "artist", album = "album",
-            releaseYear = null, genre = "pop", audioFormat = "MP3", audioQuality = null, fileName = "1.mp3",
-            albumId = 1, durationMs = 1000, trackNumber = 1, discNumber = 1, dateAddedSeconds = 1,
-            uri = Uri.parse("content://fixture/1"), artUri = null, libraryPath = "Music/Pop",
-        )
         val songs = listOf(track, track.copy(mediaKind = AudioMediaKind.Audiobook), track, track.copy(id = 2))
         val rules = listOf(
             SmartPlaylistRule.TitleContains("track\tone"), SmartPlaylistRule.ArtistContains("Artist"),

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import elovaire.music.droidbeauty.app.BuildConfig
@@ -51,8 +52,6 @@ internal class RootNavigationState(
         guardBackForNavigation?.invoke()
     }
 
-    var detailExpandOrigin by mutableStateOf(ExpandOrigin())
-    var detailRouteTransitionMode by mutableStateOf(DetailRouteTransitionMode.TileExpand)
     var homeScrollRequestVersion by homeScrollRequestVersionState
     var libraryScrollRequestVersion by libraryScrollRequestVersionState
     var playlistsScrollRequestVersion by playlistsScrollRequestVersionState
@@ -254,7 +253,7 @@ internal class RootNavigationState(
         navigateTo(route, replaceAbove = SEARCH_ROUTE)
     }
 
-    private fun navigateTo(route: String, replaceAbove: String?) {
+    private fun navigateTo(route: String, replaceAbove: String?, origin: ExpandOrigin? = null) {
         if (route in TopLevelRoutes) {
             navigateBottomTab(
                 route = route,
@@ -276,7 +275,17 @@ internal class RootNavigationState(
             if (replaceAbove != null) popUpTo(replaceAbove) { inclusive = false }
             launchSingleTop = true
         }
+        if (route.isExpandFromTileRoute()) {
+            navController.currentBackStackEntry?.savedStateHandle?.apply {
+                this[DETAIL_POSITION] = origin?.let { floatArrayOf(it.xFraction, it.yFraction) }
+                this[DETAIL_ARTWORK] = origin?.artworkToken
+            }
+        }
         RootInteractionState.begin("navigation")
+    }
+
+    fun openTile(route: String, origin: ExpandOrigin) {
+        navigateTo(route, replaceAbove = null, origin = origin)
     }
 
     fun navigateUp() {
@@ -304,9 +313,7 @@ internal class RootNavigationState(
         if (BuildConfig.DEBUG) {
             Log.d("ElovaireMotion", "Album transition ${source.name} -> AlbumDetail")
         }
-        detailExpandOrigin = origin
-        detailRouteTransitionMode = DetailRouteTransitionMode.TileExpand
-        navigateTo(Routes.album(album.id))
+        openTile(Routes.album(album.id), origin)
     }
 }
 
@@ -381,6 +388,16 @@ internal fun clearTopLevelScrollPositionMemory(route: String) {
     lazyGridPositionCache.removeIf(::belongsToTab)
 }
 
+private const val DETAIL_POSITION = "detailPosition"
+private const val DETAIL_ARTWORK = "detailArtwork"
+
+// A nested detail must return to its own source even after another tile has opened.
+internal fun NavBackStackEntry.detailOrigin(): ExpandOrigin {
+    if (!destination.route.isExpandFromTileRoute()) return ExpandOrigin()
+    val position = savedStateHandle.get<FloatArray>(DETAIL_POSITION) ?: return ExpandOrigin()
+    return ExpandOrigin(position[0], position[1], savedStateHandle[DETAIL_ARTWORK])
+}
+
 internal fun String?.isAlbumDetailRoute(): Boolean = this == "$ALBUM_ROUTE/{albumId}"
 
 internal fun resolveForwardEnterTransition(
@@ -390,9 +407,9 @@ internal fun resolveForwardEnterTransition(
 ): EnterTransition = when {
     transition.targetRoute == PLAYER_ROUTE -> EnterTransition.None
     transition.targetUsesTileExpand -> motionTransitions.albumDetailForwardEnter(expandOrigin.toTransformOrigin())
-    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter(transition.topLevelTransition.isForward)
     transition.targetRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailForwardEnter(expandOrigin.toTransformOrigin())
     transition.targetUsesDetailTransition -> motionTransitions.detailForwardEnter()
+    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter(transition.topLevelTransition.isForward)
     else -> motionTransitions.fullScreenForwardEnter()
 }
 
@@ -402,9 +419,9 @@ internal fun resolveForwardExitTransition(
 ): ExitTransition = when {
     transition.targetRoute == PLAYER_ROUTE -> ExitTransition.None
     transition.targetUsesTileExpand -> motionTransitions.albumDetailForwardExit()
-    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelExit()
     transition.targetRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailForwardExit()
     transition.targetUsesDetailTransition -> motionTransitions.detailForwardExit()
+    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelExit()
     else -> motionTransitions.fullScreenForwardExit()
 }
 
@@ -414,9 +431,9 @@ internal fun resolvePopEnterTransition(
 ): EnterTransition = when {
     transition.initialRoute == PLAYER_ROUTE -> EnterTransition.None
     transition.initialUsesTileExpand -> motionTransitions.albumDetailBackEnter()
+    transition.initialRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailBackEnter()
+    transition.initialUsesDetailTransition -> motionTransitions.detailBackEnter()
     transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelEnter(transition.topLevelTransition.isForward)
-    transition.targetRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailBackEnter()
-    transition.targetUsesDetailTransition -> motionTransitions.detailBackEnter()
     else -> motionTransitions.fullScreenBackEnter()
 }
 
@@ -427,8 +444,8 @@ internal fun resolvePopExitTransition(
 ): ExitTransition = when {
     transition.initialRoute == PLAYER_ROUTE -> ExitTransition.None
     transition.initialUsesTileExpand -> motionTransitions.albumDetailBackExit(expandOrigin.toTransformOrigin())
-    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelExit()
     transition.initialRoute.isAlbumDetailRoute() -> motionTransitions.albumDetailBackExit(expandOrigin.toTransformOrigin())
     transition.initialUsesDetailTransition -> motionTransitions.detailBackExit()
+    transition.topLevelTransition.isTopLevelTransition -> motionTransitions.topLevelExit()
     else -> motionTransitions.fullScreenBackExit()
 }

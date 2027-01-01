@@ -179,11 +179,13 @@ internal class PortableSettingsBackup(
     }
 
     private fun writeBootSnapshot(values: Map<String, Any?>) {
+        val existing = bootSnapshot.all
+        if ((existing[BOOT_FORMAT_VERSION_KEY] as? Int ?: 0) > BOOT_FORMAT_VERSION) return
         val normalizedValues = values
             .filterKeys { it in settingsPreferenceKeys }
             .filterValues { it != null }
         val editor = bootSnapshot.edit()
-        bootSnapshot.all.keys
+        existing.keys
             .filterNot { it == BOOT_FORMAT_VERSION_KEY || it == BOOT_CHECKSUM_KEY }
             .forEach(editor::remove)
         normalizedValues.forEach { (key, value) -> editor.putPreferenceValue(key, value) }
@@ -194,11 +196,13 @@ internal class PortableSettingsBackup(
 
     private fun syncAll(settings: Preferences) {
         ElovaireTrace.section("settings_backup_checkpoint") {
+            val stored = backup.all
+            val currentVersion = stored[BACKUP_FORMAT_VERSION_KEY]
+            if (currentVersion is Int && currentVersion > BACKUP_FORMAT_VERSION) return@section
             val desired = settings.portableValues()
-            val current = backup.all.filterKeys(::isPortableSettingKey)
+            val current = stored.filterKeys(::isPortableSettingKey)
             val checksum = portableSettingsBackupChecksum(desired)
-            val currentVersion = runCatching { backup.getInt(BACKUP_FORMAT_VERSION_KEY, 0) }.getOrDefault(0)
-            val currentChecksum = runCatching { backup.getString(BACKUP_CHECKSUM_KEY, null) }.getOrNull()
+            val currentChecksum = stored[BACKUP_CHECKSUM_KEY]
             if (
                 desired == current &&
                 currentVersion == BACKUP_FORMAT_VERSION &&
@@ -217,8 +221,8 @@ internal class PortableSettingsBackup(
     private suspend fun restoreDataStoreIfEmpty() {
         val current = settingsDataStore.data.first().asMap()
         if (current.isNotEmpty()) return
-        val values = readBootSnapshot() ?: backup.all.filterKeys(::isPortableSettingKey)
-            .takeIf { it.isNotEmpty() && isValidBackup(it) } ?: return
+        val values = readBootSnapshot() ?: readPortableBackup() ?: return
+        if (values.isEmpty()) return
         settingsDataStore.edit { target ->
             // A user edit may have committed while reading the fallback.
             if (target.asMap().isNotEmpty()) return@edit
@@ -228,22 +232,23 @@ internal class PortableSettingsBackup(
 
     private fun readBootSnapshot(): Map<String, Any?>? {
         return allowStrictModeDiskReads {
-            val values = bootSnapshot.all
-                .filterKeys { it in settingsPreferenceKeys }
-            if (values.isEmpty()) return@allowStrictModeDiskReads null
-            val version = runCatching { bootSnapshot.getInt(BOOT_FORMAT_VERSION_KEY, 0) }.getOrDefault(0)
-            val checksum = runCatching { bootSnapshot.getString(BOOT_CHECKSUM_KEY, null) }.getOrNull()
-            if (version != BOOT_FORMAT_VERSION || checksum != settingsBootSnapshotChecksum(values)) return@allowStrictModeDiskReads null
-            values
+            val stored = bootSnapshot.all
+            if (stored[BOOT_FORMAT_VERSION_KEY] != BOOT_FORMAT_VERSION) return@allowStrictModeDiskReads null
+            val values = stored.filterKeys { it in settingsPreferenceKeys }
+            values.takeIf { stored[BOOT_CHECKSUM_KEY] == settingsBootSnapshotChecksum(it) }
         }
     }
 
-    private fun isValidBackup(values: Map<String, *>): Boolean {
-        val storedVersion = runCatching { backup.getInt(BACKUP_FORMAT_VERSION_KEY, 0) }.getOrDefault(0)
-        val storedChecksum = runCatching { backup.getString(BACKUP_CHECKSUM_KEY, null) }.getOrNull()
-        if (storedVersion == 0 && storedChecksum == null) return true
-        return storedVersion == BACKUP_FORMAT_VERSION &&
-            storedChecksum == portableSettingsBackupChecksum(values)
+    private fun readPortableBackup(): Map<String, *>? {
+        val stored = backup.all
+        val values = stored.filterKeys(::isPortableSettingKey)
+        if (BACKUP_FORMAT_VERSION_KEY !in stored && BACKUP_CHECKSUM_KEY !in stored &&
+            BACKUP_CREATED_AT_KEY !in stored
+        ) return values
+        return values.takeIf {
+            stored[BACKUP_FORMAT_VERSION_KEY] == BACKUP_FORMAT_VERSION &&
+                stored[BACKUP_CHECKSUM_KEY] == portableSettingsBackupChecksum(it)
+        }
     }
 
     private fun android.content.SharedPreferences.Editor.putPreferenceValue(key: String, value: Any?): android.content.SharedPreferences.Editor {
@@ -339,6 +344,8 @@ private val portableSettingKeys = setOf(
             "network_playback_cache_size_mib",
             "album_collection_grid_enabled",
             "album_collection_layout_mode",
+            "album_collection_layout_mode_user_selected",
+            "now_playing_bar_style",
             "song_collection_grid_enabled",
             "album_collection_sort_mode",
             "song_collection_sort_mode",

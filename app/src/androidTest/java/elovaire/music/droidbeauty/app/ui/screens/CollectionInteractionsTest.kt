@@ -105,6 +105,49 @@ class CollectionInteractionsTest {
     }
 
     @Test
+    fun interruptedEditRestoresSongClickAndRemovesHandle() {
+        val editing = mutableStateOf(false)
+        var plays = 0
+        setContent {
+            PlaylistSongRow(
+                song = songs.first(),
+                isFavorite = false,
+                editMode = editing.value,
+                onClick = { plays++ },
+                onToggleFavorite = {},
+            )
+        }
+        val handle = rule.onNodeWithContentDescription("Reorder song")
+        handle.assertDoesNotExist()
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { editing.value = true }
+        rule.mainClock.advanceTimeBy(48)
+        rule.runOnIdle { editing.value = false }
+        rule.mainClock.advanceTimeBy(16)
+        rule.runOnIdle { editing.value = true }
+        rule.mainClock.autoAdvance = true
+        handle.assertIsDisplayed()
+        rule.runOnIdle { editing.value = false }
+        handle.assertDoesNotExist()
+        rule.onNodeWithText(songs.first().title).performClick()
+        rule.runOnIdle { assertEquals(1, plays) }
+    }
+
+    @Test
+    fun artistGalleryOpensCorrectAlbumAfterScrollingToEitherEnd() {
+        val albums = songs.map(::album)
+        val opened = mutableListOf<Long>()
+        setContent {
+            ArtistAlbumGallery(albums, onAlbumSelected = { album, _ -> opened.add(album.id) })
+        }
+        for (index in listOf(albums.lastIndex, 0)) {
+            rule.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+            rule.onNodeWithText(albums[index].title).assertIsDisplayed().performClick()
+        }
+        rule.runOnIdle { assertEquals(listOf(albums.last().id, albums.first().id), opened) }
+    }
+
+    @Test
     fun hiddenPickerSkipsSongLookupsAndOnlyBuildsEditablePreviewsWhenOpened() {
         val visible = mutableStateOf(false)
         val catalog = songs.associateBy(Song::id)

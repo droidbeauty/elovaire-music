@@ -408,10 +408,6 @@ class MediaFileMutationRecoveryTest {
 
     private fun read(uri: Uri): ByteArray = resolver.openInputStream(uri)!!.use { it.readBytes() }
 
-    private fun operation(song: Song) = MediaMutationOperation(
-        type = MediaMutationType.TagEdit, songId = song.id, uri = song.uri,
-    )
-
     private fun fixtureSong(): Song {
         val name = "elovaire-recovery-${System.nanoTime()}.mp3"
         val uri = checkNotNull(resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
@@ -451,3 +447,7 @@ class AtomicMediaFileReplacementTest {
         }
     }
 }
+
+private fun operation(song: Song) = MediaMutationOperation(
+    type = MediaMutationType.TagEdit, songId = song.id, uri = song.uri,
+)

@@ -29,8 +29,6 @@ internal fun rememberOpenCurrentPlayingAlbum(
                 albumsById[albumId]?.let { album ->
                     openAlbum(album, ExpandOrigin(), AlbumOpenSource.Player)
                 } ?: run {
-                    navigationState.detailExpandOrigin = ExpandOrigin()
-                    navigationState.detailRouteTransitionMode = DetailRouteTransitionMode.TileExpand
                     navigationState.navigateTo(Routes.album(albumId))
                 }
             }

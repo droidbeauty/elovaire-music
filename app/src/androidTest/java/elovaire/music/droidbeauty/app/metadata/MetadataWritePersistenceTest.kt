@@ -72,6 +72,22 @@ class MetadataWritePersistenceTest {
     }
 
     @Test
+    fun shortYearPersistsAndClearingItRemovesTheFallbackYear() {
+        val song = insertFixtureSong("write-fixture.flac", id = 710L).copy(albumArtist = null)
+        val editor = AlbumTagEditorService(context)
+        val edit = editRequest(song).copy(albumArtist = TagFieldEdit.Unchanged, releaseYear = TagFieldEdit.Value(987))
+        val result = runBlocking { editor.applyEdits(edit) }
+        assertTrue(result.failures.toString(), result.failures.isEmpty())
+        assertEquals(null, result.editedSongs.single().albumArtist)
+        assertEquals(987, persistedTag(song).getFirst(FieldKey.YEAR).toInt())
+        val cleared = runBlocking { editor.applyEdits(edit.copy(releaseYear = TagFieldEdit.Cleared)) }
+        assertTrue(cleared.failures.toString(), cleared.failures.isEmpty())
+        val tag = persistedTag(song)
+        assertTrue(tag.getFirst(FieldKey.YEAR).isNullOrBlank())
+        assertTrue(tag.getFirst(FieldKey.ORIGINAL_YEAR).isNullOrBlank())
+    }
+
+    @Test
     fun newMp3TagsPersistLyricsAndTextWithoutChangingAudio() {
         val song = insertFixtureSong("write-fixture.mp3", id = 100L)
         val file = copyPersistedToTemp(song)

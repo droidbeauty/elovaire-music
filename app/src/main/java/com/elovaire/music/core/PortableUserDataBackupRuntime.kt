@@ -8,7 +8,7 @@ import elovaire.music.droidbeauty.app.data.settings.RoomUserDataStore
 import elovaire.music.droidbeauty.app.data.settings.UserDataReadiness
 import elovaire.music.droidbeauty.app.data.settings.UserDataSnapshot
 import elovaire.music.droidbeauty.app.data.settings.decodePortableUserData
-import elovaire.music.droidbeauty.app.data.settings.mergeInto
+import elovaire.music.droidbeauty.app.data.settings.completeRestore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -97,11 +97,10 @@ internal class PortableUserDataBackupRuntime(
                                 backupRevision = portable?.userDataRevision,
                             )
                         ) {
-                            val canRestore = withContext(ioDispatcher) {
-                                portableRestoreHasNoUnresolvedReferences(requireNotNull(portable), state.snapshot, state.songs)
-                            }
-                            if (!canRestore) return@collect
-                            when (userDataStore.restorePortableUserData(encoded, state.songs).await()) {
+                            val prepared = withContext(ioDispatcher) {
+                                requireNotNull(portable).completeRestore(state.snapshot, state.songs)
+                            } ?: return@collect
+                            when (userDataStore.restorePreparedUserData(state.revisionedSnapshot, prepared).await()) {
                                 is PlaylistMutationResult.Success -> {
                                     restoreChecked = true
                                     return@collect
@@ -158,12 +157,6 @@ internal fun shouldRestorePortableUserData(
     currentHasPortableData: Boolean,
     backupRevision: Long?,
 ): Boolean = localRevision == 0L && !currentHasPortableData && backupRevision != null && backupRevision >= 0L
-
-internal fun portableRestoreHasNoUnresolvedReferences(
-    backup: PortableUserData,
-    current: UserDataSnapshot,
-    songs: List<elovaire.music.droidbeauty.app.domain.model.Song>,
-): Boolean = backup.mergeInto(current, songs).unresolvedReferenceCount == 0
 
 private fun UserDataSnapshot.hasPortableUserData(): Boolean {
     return playlists.isNotEmpty() || smartPlaylists.isNotEmpty() || hasPortableSongReferences()

@@ -438,19 +438,7 @@ class PlayerBackdropInstrumentedTest {
             fileName = "$id.flac", albumId = 1L, durationMs = 180_000L, trackNumber = id.toInt(),
             discNumber = 1, dateAddedSeconds = 1L, uri = Uri.parse("content://backdrop-test/$id"), artUri = null,
         ) }
-        val progress = MutableStateFlow(PlaybackProgressState(positionMs = 90_000, displayPositionMs = 90_000,
-            durationMs = 180_000, currentMediaId = 1L))
-        val playback = Proxy.newProxyInstance(NowPlayingPlayback::class.java.classLoader,
-            arrayOf(NowPlayingPlayback::class.java)) { proxy, method, args ->
-            when (method.name) {
-                "equals" -> proxy === args?.firstOrNull()
-                "hashCode" -> System.identityHashCode(proxy)
-                "toString" -> "Backdrop fixture playback"
-                "getProgressState" -> progress
-                "setProgressConsumerActive", "cancelScrub" -> Unit
-                else -> error("Unexpected playback call: ${method.name}")
-            }
-        } as NowPlayingPlayback
+        val playback = backdropPlayback()
         val chapters = object : AudiobookChapterReader {
             override suspend fun chapters(song: Song): List<AudiobookChapter> = emptyList()
         }
@@ -497,6 +485,9 @@ class PlayerBackdropInstrumentedTest {
         val shuffle = composeRule.onNodeWithContentDescription("Random order")
         shuffle.assertIsNotSelected().performClick()
         shuffle.assertIsSelected()
+        queue.performScrollToIndex(8)
+        capture("player-queue-scrolled.png")
+        queue.performScrollToIndex(0)
         assertEquals(bounds, queue.getUnclippedBoundsInRoot())
         shuffle.performClick()
         shuffle.assertIsNotSelected()
@@ -538,6 +529,22 @@ class PlayerBackdropInstrumentedTest {
         composeRule.onNodeWithContentDescription("Hide lyrics").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Queue").assertIsDisplayed()
+    }
+
+    private fun backdropPlayback(): NowPlayingPlayback {
+        val progress = MutableStateFlow(PlaybackProgressState(positionMs = 90_000, displayPositionMs = 90_000,
+            durationMs = 180_000, currentMediaId = 1L))
+        return Proxy.newProxyInstance(NowPlayingPlayback::class.java.classLoader,
+            arrayOf(NowPlayingPlayback::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.firstOrNull()
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "Backdrop fixture playback"
+                "getProgressState" -> progress
+                "setProgressConsumerActive", "cancelScrub" -> Unit
+                else -> error("Unexpected playback call: ${method.name}")
+            }
+        } as NowPlayingPlayback
     }
 
     private fun capture(name: String) {

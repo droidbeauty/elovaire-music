@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.playback
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import elovaire.music.droidbeauty.app.domain.model.UpscalerSettings
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -35,7 +36,7 @@ import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
 import elovaire.music.droidbeauty.app.data.audio.PlaybackFailureClassifier
@@ -221,7 +222,7 @@ internal class PlaybackManager internal constructor(
         lastPlayedCollectionId: Long?,
     ) -> Unit = { _, _, _, _ -> },
     private val clock: AppClock = AndroidAppClock,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : NowPlayingPlayback, PlaybackIntegrationPort, PlaybackQueueMutationPort {
     private val scope = scope
@@ -495,14 +496,10 @@ internal class PlaybackManager internal constructor(
             reason: Int,
         ) {
             if (released.get()) return
-            val retainedUris = buildSet {
-                mediaItem?.localConfiguration?.uri?.let(::add)
-                val nextIndex = player.nextMediaItemIndex
-                if (nextIndex in 0 until player.mediaItemCount) {
-                    player.getMediaItemAt(nextIndex).localConfiguration?.uri?.let(::add)
-                }
-            }
-            (dataSourceFactory as? NetworkDataSourceFactory)?.retainSnapshots(retainedUris)
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                crossfadeController.finishOnAutomaticTransition(player)
+            ) return
+            retainPlaybackSnapshots(mediaItem)
             progressMediaItemOccurrence += 1L
             crossfadeController.cancel()
             updateSignalProcessingRequirements()
@@ -585,6 +582,11 @@ internal class PlaybackManager internal constructor(
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (released.get() || player !== this@PlaybackManager.player) return
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
+                events.contains(Player.EVENT_REPEAT_MODE_CHANGED) ||
+                events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED) ||
+                events.contains(Player.EVENT_POSITION_DISCONTINUITY)
+            ) prepareCrossfadeIfPossible()
             if (events.contains(Player.EVENT_TRACKS_CHANGED)) handleUnplayableAudioTracks(player.currentTracks)
             if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                 updateSignalProcessingRequirements()
@@ -732,10 +734,14 @@ internal class PlaybackManager internal constructor(
                 get() = released.get()
 
             override fun publishState(state: PlaybackUiState) {
+                if (state.queue !== _state.value.queue) crossfadeController.cancel()
                 publishPlaybackState(state)
             }
 
-            override fun updateState() = this@PlaybackManager.updateState()
+            override fun updateState() {
+                this@PlaybackManager.updateState()
+                prepareCrossfadeIfPossible()
+            }
             override fun requestAudioFocus(): Boolean = this@PlaybackManager.requestAudioFocus()
             override fun effectivePlayerGain(): Float = this@PlaybackManager.effectivePlayerGain()
             override fun cancelPauseFade(resetVolume: Boolean) = this@PlaybackManager.cancelPauseFade(resetVolume)
@@ -1139,7 +1145,7 @@ internal class PlaybackManager internal constructor(
         resources.upscaler?.onEffectiveFactorChanged = null
         resources.monitor.close()
         resources.lease.close()
-        runCatching { target.release() }
+        runBestEffort { target.release() }
     }
 
     private fun currentOffloadPolicy(): PlaybackOffloadPolicy {
@@ -1259,6 +1265,7 @@ internal class PlaybackManager internal constructor(
             nowMs = clock.wallTimeMs(),
             bookElapsedMs = bookElapsedMs,
             bookDurationMs = context.bookDurationMs,
+            isFinalSong = song.id == context.normalizedSongIds.lastOrNull(),
         )
         audiobookProgressRepository.save(
             bookKey = context.bookKey,
@@ -1424,7 +1431,7 @@ internal class PlaybackManager internal constructor(
     }
 
     override fun setVolume(volume: Float) {
-        if (released.get()) return
+        if (!volume.isFinite() || released.get()) return
         val requestedVolume = volume.quantizedVolume()
         if (shouldBypassSystemStreamVolume()) {
             userVolume = requestedVolume
@@ -1495,6 +1502,7 @@ internal class PlaybackManager internal constructor(
         if (released.get() || !integrityAllowsAccess() || index !in _state.value.queue.indices) return
         resetUnexpectedIdleRecoveryGuard()
         beginPlaybackOperation()
+        crossfadeController.cancel()
         queueController.playQueueIndex(index)
     }
 
@@ -1581,10 +1589,14 @@ internal class PlaybackManager internal constructor(
 
     override fun setSleepTimer(option: SleepTimerOption) {
         if (released.get()) return
+        val wasEndOfSong = sleepTimerState.value.option == SleepTimerOption.EndOfSong
+        val stopAtEnd = option == SleepTimerOption.EndOfSong
+        if (!wasEndOfSong && stopAtEnd) crossfadeController.cancel()
         sleepTimerController.setTimer(
             option = option,
             currentSongId = currentSong()?.id,
         )
+        if (wasEndOfSong && !stopAtEnd) prepareCrossfadeIfPossible()
     }
 
     fun release() {
@@ -2025,8 +2037,8 @@ internal class PlaybackManager internal constructor(
     }
 
     private fun prepareCrossfadeIfPossible() {
+        if (!crossfadeEnabled || released.get() || crossfadeController.state != CrossfadeState.Idle) return
         if (
-            !crossfadeEnabled ||
             isDirectPlaybackActive ||
             !player.isPlaying ||
             player.repeatMode == Player.REPEAT_MODE_ONE ||
@@ -2034,17 +2046,18 @@ internal class PlaybackManager internal constructor(
         ) return
         val queue = _state.value.queue
         val nextIndex = player.nextMediaItemIndex
-        if (nextIndex !in queue.indices) return
-        if (currentSong()?.mediaKind == elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook ||
-            queue[nextIndex].mediaKind == elovaire.music.droidbeauty.app.domain.model.AudioMediaKind.Audiobook
+        if (nextIndex !in queue.indices || player.mediaItemCount != queue.size) return
+        val current = currentSong() ?: return
+        if (current.mediaKind == AudioMediaKind.Audiobook ||
+            queue[nextIndex].mediaKind == AudioMediaKind.Audiobook
         ) return
         crossfadeController.prepare(
             primary = player,
             queue = queue,
             nextQueueIndex = nextIndex,
-            outgoingSong = currentSong() ?: return,
+            outgoingSong = current,
             incomingSong = queue[nextIndex],
-            outgoingGain = effectivePlayerGain(currentSong()),
+            outgoingGain = effectivePlayerGain(current),
             incomingGain = effectivePlayerGain(queue[nextIndex]),
             fadeDurationMs = crossfadeDurationMs,
             silenceLevelDb = crossfadeSilenceThresholdDb,
@@ -2055,6 +2068,18 @@ internal class PlaybackManager internal constructor(
         player.playbackParameters = PlaybackParameters(
             if (currentSong()?.mediaKind == AudioMediaKind.Audiobook) audiobookPlaybackSpeed else 1f,
         )
+    }
+
+    private fun retainPlaybackSnapshots(mediaItem: MediaItem?) {
+        val network = dataSourceFactory as? NetworkDataSourceFactory ?: return
+        val retainedUris = buildSet {
+            mediaItem?.localConfiguration?.uri?.let(::add)
+            val nextIndex = player.nextMediaItemIndex
+            if (nextIndex in 0 until player.mediaItemCount) {
+                player.getMediaItemAt(nextIndex).localConfiguration?.uri?.let(::add)
+            }
+        }
+        network.retainSnapshots(retainedUris)
     }
 
     private fun promoteCrossfadePlayer(
@@ -2070,9 +2095,13 @@ internal class PlaybackManager internal constructor(
         attachPlayerObservers(incoming)
         publishCommandGateway(incoming)
         releasePlayer(outgoing)
+        retainPlaybackSnapshots(incoming.currentMediaItem)
+        progressMediaItemOccurrence += 1L
         sleepTimerController.updateEndOfSongTarget(currentSong()?.id)
         updateState()
         incoming.volume = targetPlayerOutputGain()
+        // The incoming player was already playing before its observers were attached.
+        prepareCrossfadeIfPossible()
     }
 
     private fun resumePlayback() {
@@ -2753,7 +2782,7 @@ internal class PlaybackManager internal constructor(
             manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         }.getOrDefault(1).coerceAtLeast(1)
         val targetSystemStep = (targetVolume * maxStep.toFloat()).roundToInt().coerceIn(0, maxStep)
-        runCatching { manager.setStreamVolume(AudioManager.STREAM_MUSIC, targetSystemStep, 0) }
+        runBestEffort { manager.setStreamVolume(AudioManager.STREAM_MUSIC, targetSystemStep, 0) }
         volumeFineGain = 1f
         userVolume = audioOutputController.currentSystemVolumeFraction().quantizedVolume()
     }

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.core.performance
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import elovaire.music.droidbeauty.app.BuildConfig
 import androidx.tracing.Trace
 import java.util.concurrent.atomic.AtomicInteger
@@ -26,7 +27,7 @@ internal object ElovaireTrace {
             block()
         } finally {
             if (tracingStarted) {
-                runCatching { Trace.endSection() }
+                runBestEffort { Trace.endSection() }
             }
         }
     }

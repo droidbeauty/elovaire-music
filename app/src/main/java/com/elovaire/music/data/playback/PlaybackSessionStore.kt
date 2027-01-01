@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.playback
 
 import android.content.Context
+import android.content.SharedPreferences
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
@@ -54,6 +55,7 @@ internal class PlaybackSessionStore(
     private var nextGeneration = 0L
     private var legacyPreferencesCleared = false
     private var clearStateKnown = false
+    private var pendingClear: SharedPreferences? = null
 
     @Synchronized
     override fun load(): PersistedPlaybackSession? {
@@ -81,19 +83,32 @@ internal class PlaybackSessionStore(
     }
 
     private fun load(
-        structure: android.content.SharedPreferences,
-        recovery: android.content.SharedPreferences,
+        structure: SharedPreferences,
+        recovery: SharedPreferences,
     ): PersistedPlaybackSession? {
-        val structureGeneration = structure.getLong(KEY_GENERATION, 0L)
-        val recoveryGeneration = recovery.getLong(KEY_GENERATION, 0L)
+        // A single malformed preference must not prevent restoring the other fields.
+        val fields = structure.all
+        val checkpoint = if (structure === recovery) fields else recovery.all
+        val structureGeneration = fields[KEY_GENERATION] as? Long ?: 0L
+        val recoveryGeneration = checkpoint[KEY_GENERATION] as? Long ?: 0L
         nextGeneration = maxOf(nextGeneration, structureGeneration, recoveryGeneration)
-        val generationsCoherent = structureGeneration == recoveryGeneration
-        val savedAtMs = if (generationsCoherent) recovery.getLong(KEY_SAVED_AT, 0L) else clock.wallTimeMs()
+        val generationsCoherent = structure === recovery || (
+            structureGeneration == recoveryGeneration &&
+                (KEY_GENERATION !in fields || fields[KEY_GENERATION] is Long) &&
+                (KEY_GENERATION !in checkpoint || checkpoint[KEY_GENERATION] is Long)
+            )
+        val savedAtMs = if (generationsCoherent) checkpoint[KEY_SAVED_AT] as? Long ?: 0L else clock.wallTimeMs()
         if (!isPlaybackSessionFresh(clock.wallTimeMs(), savedAtMs)) {
             clear()
             return null
         }
-        val ids = parsePersistedPlaybackQueue(structure.getString(KEY_QUEUE_IDS, null), MAX_QUEUE_SIZE)
+        val index = if (generationsCoherent) checkpoint[KEY_CURRENT_INDEX] as? Int ?: -1 else 0
+        var restoredIndex = index
+        var rewriteQueue = structure !== committedPreferences
+        val ids = parseQueue(fields[KEY_QUEUE_IDS] as? String, MAX_QUEUE_SIZE) { invalidIndex ->
+            rewriteQueue = true
+            if (invalidIndex < index) restoredIndex--
+        }
         if (ids.isEmpty()) {
             clear()
             return null
@@ -101,25 +116,25 @@ internal class PlaybackSessionStore(
         return normalizePersistedPlaybackSession(
             PersistedPlaybackSession(
                 queueSongIds = ids,
-                currentSongId = recovery.getLong(KEY_CURRENT_SONG_ID, 0L)
-                    .takeIf { generationsCoherent && isValidMediaId(it) },
-                currentIndex = recovery.getInt(KEY_CURRENT_INDEX, -1).takeIf { generationsCoherent } ?: 0,
-                positionMs = recovery.getLong(KEY_POSITION_MS, 0L).takeIf { generationsCoherent } ?: 0L,
-                repeatMode = structure.getString(KEY_REPEAT_MODE, null)
-                    ?.let { stored -> PlaybackRepeatMode.entries.firstOrNull { it.name == stored } }
+                currentSongId = (checkpoint[KEY_CURRENT_SONG_ID] as? Long)
+                    ?.takeIf { generationsCoherent && isValidMediaId(it) },
+                currentIndex = restoredIndex,
+                positionMs = if (generationsCoherent) checkpoint[KEY_POSITION_MS] as? Long ?: 0L else 0L,
+                repeatMode = PlaybackRepeatMode.entries.firstOrNull { it.name == fields[KEY_REPEAT_MODE] }
                     ?: PlaybackRepeatMode.Off,
-                shuffleEnabled = structure.getBoolean(KEY_SHUFFLE, false),
-                sourcePlaylistId = if (structure.contains(KEY_SOURCE_PLAYLIST_PRESENT)) {
-                    structure.getLong(KEY_SOURCE_PLAYLIST_ID, 0L)
-                        .takeIf { structure.getBoolean(KEY_SOURCE_PLAYLIST_PRESENT, false) && it != 0L }
-                } else {
-                    structure.getLong(KEY_SOURCE_PLAYLIST_ID, -1L).takeIf { it > 0L }
+                shuffleEnabled = fields[KEY_SHUFFLE] == true,
+                sourcePlaylistId = (fields[KEY_SOURCE_PLAYLIST_ID] as? Long)?.takeIf { id ->
+                    if (KEY_SOURCE_PLAYLIST_PRESENT in fields) fields[KEY_SOURCE_PLAYLIST_PRESENT] == true && id != 0L
+                    else id > 0L
                 },
-                wasPlaying = recovery.getBoolean(KEY_WAS_PLAYING, false) && generationsCoherent,
+                wasPlaying = checkpoint[KEY_WAS_PLAYING] == true && generationsCoherent,
                 savedAtWallTimeMs = savedAtMs,
-                networkSourceScopes = parsePlaybackSourceScopes(structure.getString(KEY_NETWORK_SOURCE_SCOPES, null), ids),
+                networkSourceScopes = parsePlaybackSourceScopes(fields[KEY_NETWORK_SOURCE_SCOPES] as? String, ids),
             ),
-        ).also { lastSavedSession = it.withoutSavedAt() }
+        ).also {
+            // Never checkpoint a corrected index against the old, unfiltered queue.
+            lastSavedSession = if (rewriteQueue) null else it.withoutSavedAt()
+        }
     }
 
     @Synchronized
@@ -132,13 +147,21 @@ internal class PlaybackSessionStore(
         }
         val comparable = normalized.withoutSavedAt()
         val plan = playbackSessionSavePlan(lastSavedSession, comparable)
-        if (plan == PlaybackSessionSavePlan.None) return
+        if (plan == PlaybackSessionSavePlan.None) {
+            clearObsoletePreferencesIfNeeded()
+            return
+        }
         clearStateKnown = false
-        val structureNeedsGeneration = committedPreferences.getLong(KEY_GENERATION, 0L) <= 0L
+        val generation = try {
+            committedPreferences.getLong(KEY_GENERATION, 0L)
+        } catch (_: ClassCastException) {
+            0L
+        }
+        val structureNeedsGeneration = generation <= 0L
         val saveStructure = plan.saveStructure || structureNeedsGeneration
         nextGeneration = maxOf(
             nextGeneration + 1L,
-            committedPreferences.getLong(KEY_GENERATION, 0L) + 1L,
+            generation + 1L,
             1L,
         )
         // A failed commit can still replace the in-memory preferences. The next save
@@ -164,18 +187,18 @@ internal class PlaybackSessionStore(
             }
         }
         check(persisted) { "Unable to persist playback session." }
+        if (pendingClear === committedPreferences) pendingClear = null
         lastSavedSession = comparable
         clearObsoletePreferencesIfNeeded()
     }
 
-    private fun hasUnsupportedSession(): Boolean {
-        if (committedPreferences.contains(KEY_FORMAT_VERSION) &&
-            committedPreferences.getInt(KEY_FORMAT_VERSION, LEGACY_FORMAT_VERSION) != CURRENT_FORMAT_VERSION
-        ) return true
-        return listOf(structurePreferences, legacyPreferences).any { preferences ->
-            preferences.contains(KEY_FORMAT_VERSION) &&
-                preferences.getInt(KEY_FORMAT_VERSION, LEGACY_FORMAT_VERSION) > CURRENT_FORMAT_VERSION
-        }
+    private fun hasUnsupportedSession(): Boolean = try {
+        committedPreferences.getInt(KEY_FORMAT_VERSION, CURRENT_FORMAT_VERSION) != CURRENT_FORMAT_VERSION ||
+            structurePreferences.getInt(KEY_FORMAT_VERSION, LEGACY_FORMAT_VERSION) > CURRENT_FORMAT_VERSION ||
+            legacyPreferences.getInt(KEY_FORMAT_VERSION, LEGACY_FORMAT_VERSION) > CURRENT_FORMAT_VERSION
+    } catch (_: ClassCastException) {
+        // An unreadable format marker cannot safely be downgraded or deleted.
+        true
     }
 
     @Synchronized
@@ -183,27 +206,26 @@ internal class PlaybackSessionStore(
         if (hasUnsupportedSession()) return
         lastSavedSession = null
         if (clearStateKnown) return
-        listOf(committedPreferences, structurePreferences, recoveryPreferences)
-            .filter { it.all.isNotEmpty() }
-            .forEach { preferences ->
-                check(preferences.edit().commitChanges { clear() }) {
-                    "Unable to clear playback session state."
-                }
-            }
+        // Remove fallback files first so a partial clear cannot resurrect an older queue.
         clearObsoletePreferencesIfNeeded()
+        clearPreferences(committedPreferences)
         clearStateKnown = true
     }
 
     private fun clearObsoletePreferencesIfNeeded() {
         if (legacyPreferencesCleared) return
-        listOf(structurePreferences, recoveryPreferences, legacyPreferences)
-            .filter { it.all.isNotEmpty() }
-            .forEach { preferences ->
-                check(preferences.edit().commitChanges { clear() }) {
-                    "Unable to clear obsolete playback session state."
-                }
-            }
+        clearPreferences(legacyPreferences)
+        clearPreferences(recoveryPreferences)
+        clearPreferences(structurePreferences)
         legacyPreferencesCleared = true
+    }
+
+    private fun clearPreferences(preferences: SharedPreferences) {
+        // A failed commit may already have emptied the in-memory map.
+        if (pendingClear !== preferences && preferences.all.isEmpty()) return
+        pendingClear = preferences
+        check(preferences.edit().commitChanges { clear() }) { "Unable to clear playback session state." }
+        pendingClear = null
     }
 
     private companion object {
@@ -262,10 +284,11 @@ internal fun parsePlaybackSourceScopes(serialized: String?, queueIds: List<Long>
     return buildMap {
         var entriesRead = 0
         serialized.forEachPlaybackEntry { start, end ->
-            if (++entriesRead > MAX_QUEUE_SIZE) return@buildMap
+            // An unexamined suffix could contradict a source already accepted.
+            if (++entriesRead > MAX_QUEUE_SIZE) return emptyMap()
             // A valid record ends with a colon and exactly 64 lowercase hex characters.
             val separator = end - 65
-            if (separator <= start || serialized[separator] != ':') return@forEachPlaybackEntry
+            if (separator - start !in 1..20 || serialized[separator] != ':') return@forEachPlaybackEntry
             val id = serialized.substring(start, separator).toLongOrNull() ?: return@forEachPlaybackEntry
             if (id !in validIds || id in ambiguousIds) return@forEachPlaybackEntry
             val scope = serialized.substring(separator + 1, end)
@@ -279,13 +302,22 @@ internal fun parsePlaybackSourceScopes(serialized: String?, queueIds: List<Long>
     }
 }
 
-internal fun parsePersistedPlaybackQueue(serialized: String?, maxQueueSize: Int): List<Long> {
+internal fun parsePersistedPlaybackQueue(serialized: String?, maxQueueSize: Int): List<Long> =
+    parseQueue(serialized, maxQueueSize) {}
+
+private inline fun parseQueue(
+    serialized: String?,
+    maxQueueSize: Int,
+    onInvalidEntry: (Int) -> Unit,
+): List<Long> {
     require(maxQueueSize > 0)
     if (serialized.isNullOrEmpty()) return emptyList()
+    var rawIndex = 0
     val ids = ArrayList<Long>()
     serialized.forEachPlaybackEntry { start, end ->
-        val id = serialized.substring(start, end).toLongOrNull()
-        if (id != null && isValidMediaId(id)) ids.add(id)
+        val id = if (end - start in 1..20) serialized.substring(start, end).toLongOrNull() else null
+        if (id != null && isValidMediaId(id)) ids.add(id) else onInvalidEntry(rawIndex)
+        rawIndex++
         if (ids.size == maxQueueSize) return ids
     }
     return ids
@@ -372,7 +404,7 @@ internal class PlaybackSessionPreparation {
         return session.copy(
             queueSongIds = prepared,
             networkSourceScopes = prepared.networkScopes,
-            currentIndex = session.currentIndex - start,
+            currentIndex = prepared.filteredIndex(session, start),
         )
     }
 }
@@ -385,7 +417,26 @@ private fun PersistedPlaybackSession.queueWindowStart(): Int {
 
 /** Only this privately copied list may bypass validation on a later scalar checkpoint. */
 private class ValidatedQueue(ids: List<Long>, scopes: Map<Long, String>, start: Int) : AbstractList<Long>() {
-    private val occurrences = ids.subList(start, ids.size).asSequence().filter(::isValidMediaId).take(MAX_QUEUE_SIZE).toList()
+    private val occurrences = ArrayList<Long>(minOf(MAX_QUEUE_SIZE, ids.size - start))
+    private var filtered = false
+
+    init {
+        for (id in ids.subList(start, ids.size)) {
+            if (isValidMediaId(id)) {
+                occurrences.add(id)
+                if (occurrences.size == MAX_QUEUE_SIZE) break
+            } else {
+                filtered = true
+            }
+        }
+    }
+
+    fun filteredIndex(session: PersistedPlaybackSession, start: Int): Int {
+        val index = session.currentIndex
+        if (!filtered || index !in session.queueSongIds.indices) return index - start
+        return session.queueSongIds.subList(start, index).count(::isValidMediaId)
+    }
+
     override val size: Int get() = occurrences.size
     override fun get(index: Int): Long = occurrences[index]
 
@@ -399,11 +450,11 @@ private class ValidatedQueue(ids: List<Long>, scopes: Map<Long, String>, start: 
 
 internal fun normalizePersistedPlaybackSession(session: PersistedPlaybackSession): PersistedPlaybackSession {
     val start = session.queueWindowStart()
-    val index = session.currentIndex - start
     val existing = session.queueSongIds as? ValidatedQueue
     val ids = existing?.takeIf { it.networkScopes === session.networkSourceScopes }
         ?: ValidatedQueue(session.queueSongIds, session.networkSourceScopes, start)
     if (ids.isEmpty()) return session.copy(queueSongIds = emptyList(), currentSongId = null, currentIndex = -1, positionMs = 0L)
+    val index = if (existing == null) ids.filteredIndex(session, start) else session.currentIndex
     val resolvedIndex = index
         .takeIf { it in ids.indices && ids[it] == session.currentSongId }
         ?: session.currentSongId?.let(ids::indexOf)?.takeIf { it >= 0 }

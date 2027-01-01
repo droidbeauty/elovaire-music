@@ -13,6 +13,7 @@ internal object CrossfadeSilencePolicy {
     const val BASE_AMPLITUDE_THRESHOLD = 0.0001f
 
     fun sanitizeLevelDb(value: Float): Float {
+        if (!value.isFinite()) return BASE_LEVEL_DB
         val bounded = value.coerceIn(MIN_LEVEL_DB, MAX_LEVEL_DB)
         return ((bounded - MIN_LEVEL_DB) / LEVEL_STEP_DB).roundToInt() * LEVEL_STEP_DB + MIN_LEVEL_DB
     }

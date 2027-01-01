@@ -6,6 +6,14 @@ import org.junit.Test
 
 class MediaLibraryRequestPolicyTest {
     @Test
+    fun invalidControllerIndexesDoNotSelectTheFirstItem() {
+        assertTrue(MediaLibraryRequestPolicy.acceptsStartIndex(-1, 2))
+        assertTrue(MediaLibraryRequestPolicy.acceptsStartIndex(0, 0))
+        assertFalse(MediaLibraryRequestPolicy.acceptsStartIndex(-2, 2))
+        assertFalse(MediaLibraryRequestPolicy.acceptsStartIndex(2, 2))
+    }
+
+    @Test
     fun onlyTrustedControllersCanOpenTheMediaLibrarySession() {
         assertTrue(MediaLibraryControllerPolicy.allows(isTrusted = true))
         assertFalse(MediaLibraryControllerPolicy.allows(isTrusted = false))

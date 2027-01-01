@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.lyrics
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import android.util.AtomicFile
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
@@ -118,10 +119,14 @@ internal class LyricsCache(
             val root = JSONObject(serialized)
             if (root.optInt("version") != CACHE_VERSION) return@runCatching false
             val entries = root.optJSONArray("entries") ?: JSONArray()
+            val now = clock.wallTimeMs()
             repeat(entries.length()) { index ->
                 val entryJson = entries.optJSONObject(index) ?: return@repeat
-                val key = entryJson.optString("key")
+                val key = entryJson.opt("key") as? String ?: return@repeat
                 if (key.isBlank()) return@repeat
+                val online = entryJson.opt("online") as? Boolean ?: return@repeat
+                val expiry = entryJson.optLong("expiresAtMillis", 0L)
+                if (expiry <= now) return@repeat
                 val result = when (entryJson.optString("result")) {
                     RESULT_FOUND -> {
                         val payloadJson = entryJson.optJSONObject("payload") ?: return@repeat
@@ -132,17 +137,15 @@ internal class LyricsCache(
                     RESULT_TIMEOUT -> LyricsResult.Timeout
                     else -> return@repeat
                 }
-                cacheEntries[key] = LyricsCacheEntry(
-                    result = result,
-                    expiresAtMillis = entryJson.optLong("expiresAtMillis", 0L),
-                    online = entryJson.optBoolean("online", false),
-                )
+                val entry = LyricsCacheEntry(result, expiry, online)
+                if (!entry.isExpired(now)) cacheEntries[key] = entry
             }
+            trimLocked()
             true
         }.getOrDefault(false)
         if (!loaded) {
             cacheEntries.clear()
-            runCatching { atomicFile.delete() }
+            runBestEffort { atomicFile.delete() }
         }
     }
 
@@ -150,6 +153,8 @@ internal class LyricsCache(
         synchronized(persistLock) {
             val snapshot = synchronized(cacheLock) {
                 if (persistedGeneration == cacheGeneration) return
+                val now = clock.wallTimeMs()
+                cacheEntries.values.removeIf { it.isExpired(now) }
                 cacheGeneration to cacheEntries.toMap()
             }
             val generation = snapshot.first
@@ -215,7 +220,11 @@ internal class LyricsCache(
     }
 
     private fun trimLocked(): Boolean {
-        return trimLyricsCacheEntries(cacheEntries, MAX_ENTRIES)
+        if (cacheEntries.size <= MAX_ENTRIES) return false
+        val now = clock.wallTimeMs()
+        cacheEntries.values.removeIf { it.isExpired(now) }
+        trimLyricsCacheEntries(cacheEntries, MAX_ENTRIES)
+        return true
     }
 
     private fun LyricsPayload.toJson(): JSONObject {
@@ -243,33 +252,34 @@ internal class LyricsCache(
         }
     }
 
+    private fun JSONObject.timestamp(key: String): Long? = when (val value = opt(key)) {
+        is Long -> value
+        is Int -> value.toLong()
+        else -> null
+    }
+
     private fun JSONObject.toLyricsPayload(): LyricsPayload? {
-        val linesArray = optJSONArray("lines") ?: JSONArray()
-        val lines = buildList {
+        val linesArray = optJSONArray("lines") ?: return null
+        if (linesArray.length() !in 1..MAX_LYRICS_LINES) return null
+        val synced = opt("isSynced") as? Boolean ?: return null
+        val scale = if (has("timingScale")) (opt("timingScale") as? Number)?.toFloat() ?: return null else 1f
+        val lines = buildList(linesArray.length()) {
             repeat(linesArray.length()) { index ->
-                val lineJson = linesArray.optJSONObject(index) ?: return@repeat
-                add(
-                    LyricsLine(
-                        text = lineJson.opt("text")
-                            ?.takeUnless { it == JSONObject.NULL }
-                            ?.toString()
-                            .orEmpty(),
-                        startTimeMs = lineJson.opt("startTimeMs")?.takeUnless { it == JSONObject.NULL }?.toString()?.toLongOrNull(),
-                        endTimeMs = lineJson.opt("endTimeMs")?.takeUnless { it == JSONObject.NULL }?.toString()?.toLongOrNull(),
-                        index = lineJson.optInt("index", index),
-                    ),
-                )
+                val row = linesArray.optJSONObject(index) ?: return null
+                val start = if (row.isNull("startTimeMs")) null else row.timestamp("startTimeMs") ?: return null
+                val end = if (row.isNull("endTimeMs")) null else row.timestamp("endTimeMs") ?: return null
+                add(LyricsLine(row.opt("text") as? String ?: return null, start, end, row.optInt("index", index)))
             }
         }
         return LyricsPayload(
             lines = lines,
-            isSynced = optBoolean("isSynced"),
+            isSynced = synced,
             displayTimingOffsetMs = optLong("displayTimingOffsetMs", 0L),
-            timingScale = optDouble("timingScale", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f,
+            timingScale = scale,
             timingProfile = runCatching {
                 SyncedLyricsTimingProfile.valueOf(optString("timingProfile", SyncedLyricsTimingProfile.ExactIntervals.name))
             }.getOrDefault(SyncedLyricsTimingProfile.ExactIntervals),
-            sourceTextForEmbedding = optString("sourceTextForEmbedding").takeIf { it.isNotBlank() },
+            sourceTextForEmbedding = (opt("sourceTextForEmbedding") as? String)?.takeIf { it.isNotBlank() },
         )
     }
 

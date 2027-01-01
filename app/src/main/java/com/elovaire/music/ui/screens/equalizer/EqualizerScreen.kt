@@ -267,9 +267,11 @@ internal fun EqualizerScreen(
                             )
                         }
                     }
-                    EqHorizontalScrollbar(
+                    HorizontalContentScrollbar(
                         scrollState = graphScrollState,
                         contentWidth = graphContentWidth,
+                        position = { graphScrollState.value },
+                        scrollTo = { graphScrollState.scrollTo(it) },
                     )
                     Box(
                         modifier = Modifier
@@ -570,6 +572,20 @@ private fun EqMacroSliderRow(
     }
 }
 
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMacroKnobTicks(radius: Float, ink: Color) {
+    repeat(31) { index ->
+        val angle = Math.toRadians((135f + 9f * index).toDouble())
+        val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+        val major = index % 5 == 0
+        drawLine(
+            ink.copy(alpha = if (major) 0.55f else 0.23f),
+            center + direction * (radius + 4.dp.toPx()),
+            center + direction * (radius + (if (major) 8.dp else 6.dp).toPx()),
+            1.dp.toPx(),
+        )
+    }
+}
+
 @Composable
 private fun EqMacroKnob(
     title: String,
@@ -653,17 +669,7 @@ private fun EqMacroKnob(
                 val radius = size.minDimension / 2f - 9.dp.toPx()
                 drawCircle(face, radius, center)
                 drawCircle(ink.copy(alpha = 0.12f), radius, style = Stroke(1.dp.toPx()))
-                repeat(31) { index ->
-                    val angle = Math.toRadians((135f + 9f * index).toDouble())
-                    val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-                    val major = index % 5 == 0
-                    drawLine(
-                        ink.copy(alpha = if (major) 0.55f else 0.23f),
-                        center + direction * (radius + 4.dp.toPx()),
-                        center + direction * (radius + (if (major) 8.dp else 6.dp).toPx()),
-                        1.dp.toPx(),
-                    )
-                }
+                drawMacroKnobTicks(radius, ink)
                 drawArc(
                     accent, 135f + zero * 270f, (normalized - zero) * 270f, false,
                     topLeft = center - Offset(radius, radius), size = Size(radius * 2, radius * 2),
@@ -1143,9 +1149,9 @@ private fun SaveEqPresetDialog(
             singleLine = true,
             enabled = !submitted,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
-                if (replacing) defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) else save()
-            }),
+            onKeyboardAction = { performDefaultAction ->
+                if (replacing) performDefaultAction() else save()
+            },
         )
         when {
             conflict -> Text(
@@ -1488,18 +1494,17 @@ private fun EqMiniResponseGraph(
                 val zeroDbFraction = ((0f - eqGraphConfig.minBandGainDb) / (eqGraphConfig.maxBandGainDb - eqGraphConfig.minBandGainDb))
                     .coerceIn(0f, 1f)
                 val midY = topPadding + (graphHeight * (1f - zeroDbFraction))
-                val pointX = FloatArray(graphPointCount)
+                val pointX = FloatArray(graphPointCount) { horizontalPadding + graphWidth * bandFractions[it] }
                 val pointY = FloatArray(graphPointCount)
                 val strokePath = Path()
                 val fillPath = Path()
-                val lineWidth = 2.4.dp.toPx()
+                val lineStyle = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                 onDrawBehind {
                     repeat(graphPointCount) { index ->
                         val band = animatedBandValues[index].value.coerceIn(-1f, 1f)
-                        pointX[index] = horizontalPadding + graphWidth * bandFractions[index]
                         pointY[index] = topPadding + (graphHeight * (1f - EqualizerDspModel.bandGraphFraction(band, eqGraphConfig)))
                     }
-                    strokePath.reset()
+                    strokePath.rewind()
                     strokePath.moveTo(pointX[0], pointY[0])
                     for (index in 1 until graphPointCount) {
                         val previousX = pointX[index - 1]
@@ -1514,7 +1519,7 @@ private fun EqMiniResponseGraph(
                         )
                     }
                     strokePath.lineTo(pointX[graphPointCount - 1], pointY[graphPointCount - 1])
-                    fillPath.reset()
+                    fillPath.rewind()
                     fillPath.addPath(strokePath)
                     fillPath.lineTo(pointX[graphPointCount - 1], midY)
                     fillPath.lineTo(pointX[0], midY)
@@ -1523,7 +1528,7 @@ private fun EqMiniResponseGraph(
                     drawPath(
                         path = strokePath,
                         color = accentColor,
-                        style = Stroke(width = lineWidth, cap = StrokeCap.Round),
+                        style = lineStyle,
                     )
                 }
             }
@@ -1631,9 +1636,11 @@ private fun EqBandFrequencyLabels(
 }
 
 @Composable
-internal fun EqHorizontalScrollbar(
-    scrollState: androidx.compose.foundation.ScrollState,
+internal fun HorizontalContentScrollbar(
+    scrollState: androidx.compose.foundation.gestures.ScrollableState,
     contentWidth: Dp,
+    position: () -> Int,
+    scrollTo: suspend (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -1658,32 +1665,21 @@ internal fun EqHorizontalScrollbar(
         val density = LocalDensity.current
         val viewportWidthPx = with(density) { maxWidth.toPx() }
         val contentWidthPx = with(density) { contentWidth.toPx() }.coerceAtLeast(viewportWidthPx)
-        val maxScrollPx = scrollState.maxValue.toFloat().coerceAtLeast(0f)
-        val scrollPosition by remember(scrollState) {
-            derivedStateOf { scrollState.value }
-        }
+        val maxScrollPx = contentWidthPx - viewportWidthPx
+        val currentScrollTo by rememberUpdatedState(scrollTo)
         val viewportFraction = (viewportWidthPx / contentWidthPx).coerceIn(0.08f, 1f)
         val thumbWidthPx = (viewportWidthPx * viewportFraction).coerceAtLeast(with(density) { 46.dp.toPx() })
         val thumbTravelPx = (viewportWidthPx - thumbWidthPx).coerceAtLeast(0f)
-        val thumbOffsetFraction = if (maxScrollPx <= 0f) 0f else (scrollPosition / maxScrollPx).coerceIn(0f, 1f)
-        val thumbOffsetPx = thumbTravelPx * thumbOffsetFraction
-        val trackColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-            InkText.copy(alpha = 0.12f)
-        } else {
-            Color.White.copy(alpha = 0.14f)
-        }
-        val thumbColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-            InkText.copy(alpha = 0.58f)
-        } else {
-            Color.White.copy(alpha = 0.62f)
-        }
+        val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        val trackColor = if (lightBackground) InkText.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.14f)
+        val thumbColor = if (lightBackground) InkText.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.62f)
         val updateScrollFromX: (Float) -> Unit = { xPosition ->
             if (maxScrollPx > 0f && viewportWidthPx > 0f) {
                 val fraction = ((xPosition - (thumbWidthPx / 2f)) / thumbTravelPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
                 val targetScroll = (maxScrollPx * fraction).roundToInt()
                 scrollJob?.cancel()
                 scrollJob = scope.launch {
-                    scrollState.scrollTo(targetScroll)
+                    currentScrollTo(targetScroll)
                 }
             }
         }
@@ -1729,7 +1725,10 @@ internal fun EqHorizontalScrollbar(
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .offset { IntOffset(x = thumbOffsetPx.roundToInt(), y = 0) }
+                        .offset {
+                            val fraction = if (maxScrollPx > 0f) (position() / maxScrollPx).coerceIn(0f, 1f) else 0f
+                            IntOffset(x = (thumbTravelPx * fraction).roundToInt(), y = 0)
+                        }
                         .width(with(density) { thumbWidthPx.toDp() })
                         .height(4.dp)
                         .clip(RoundedCornerShape(ElovaireRadii.pill))
@@ -1772,6 +1771,7 @@ internal fun ThinContinuousSlider(
         animationSpec = if (dragging) snap() else motionSpecs.tween(80),
         label = "eq_slider_position",
     )
+    val track = remember { Path() }
     Canvas(
         modifier = modifier.fillMaxWidth().height(48.dp).horizontalGestureSafe()
             .semantics {
@@ -1833,12 +1833,11 @@ internal fun ThinContinuousSlider(
         val x = inset + width * fraction.coerceIn(0f, 1f)
         val alpha = if (enabled) 1f else 0.38f
         val lineWidth = lineThickness.toPx()
-        val track = Path().apply {
-            addRoundRect(androidx.compose.ui.geometry.RoundRect(
-                0f, y - lineWidth / 2f, size.width,
-                y + lineWidth / 2f, androidx.compose.ui.geometry.CornerRadius(lineWidth / 2f),
-            ))
-        }
+        track.rewind()
+        track.addRoundRect(androidx.compose.ui.geometry.RoundRect(
+            0f, y - lineWidth / 2f, size.width,
+            y + lineWidth / 2f, androidx.compose.ui.geometry.CornerRadius(lineWidth / 2f),
+        ))
         if (visualStepCount > 0) repeat(visualStepCount + 1) { index ->
             val stepX = inset + width * index / visualStepCount
             if (abs(stepX - x) > inset) {

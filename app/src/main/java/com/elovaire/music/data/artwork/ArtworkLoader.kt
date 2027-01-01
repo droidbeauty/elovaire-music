@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.artwork
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
@@ -23,7 +24,7 @@ import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.MemoryPressure
 import elovaire.music.droidbeauty.app.core.memoryPressureForTrimLevel
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import java.io.ByteArrayOutputStream
@@ -125,7 +126,7 @@ internal fun loadArtworkBitmap(
     uri: Uri?,
     targetPx: Int,
     purpose: ArtworkPurpose = if (targetPx <= 256) ArtworkPurpose.UiGrid else ArtworkPurpose.UiLarge,
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = ArtworkBitmapCache.resources,
     onAdmissionRejected: () -> Unit = {},
 ): Bitmap? {
     val original = uri ?: return null
@@ -147,7 +148,7 @@ internal suspend fun loadArtworkBitmapAwaitingAdmission(
     uri: Uri?,
     targetPx: Int,
     purpose: ArtworkPurpose = if (targetPx <= 256) ArtworkPurpose.UiGrid else ArtworkPurpose.UiLarge,
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = ArtworkBitmapCache.resources,
 ): Bitmap? = withContext(Dispatchers.IO) {
     val original = uri ?: return@withContext null
     val serverArtwork = ServerArtworkUri.isServerArtwork(original)
@@ -166,13 +167,13 @@ internal suspend fun loadArtworkBitmapAwaitingAdmission(
 internal suspend fun loadArtworkBitmapAwaitingAdmission(
     context: Context,
     key: ArtworkRequestKey,
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = ArtworkBitmapCache.resources,
 ): Bitmap? = loadArtworkBitmapAwaitingAdmission(context, key.uri, key.targetPx, key.purpose, resourceTracker)
 
 internal fun loadArtworkBitmap(
     context: Context,
     key: ArtworkRequestKey,
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = ArtworkBitmapCache.resources,
 ): Bitmap? {
     return loadArtworkBitmap(context, key.uri, key.targetPx, key.purpose, resourceTracker)
 }
@@ -423,7 +424,7 @@ private fun decodeEmbeddedArtwork(
                     ?: return@runCatching null
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, sampledOptions)
             } finally {
-                runCatching { retriever.release() }
+                runBestEffort { retriever.release() }
                 resource.close()
             }
         }.getOrNull()
@@ -503,6 +504,7 @@ internal fun bitmapConfigForPurpose(purpose: ArtworkPurpose): Bitmap.Config {
 
 /** One bounded decoded-bitmap cache shared by UI and notification artwork consumers. */
 internal object ArtworkBitmapCache {
+    val resources = BackendResourceRuntime()
     private val maxCacheBytes = (Runtime.getRuntime().maxMemory() / 16L)
         .coerceAtMost(8L * 1024L * 1024L)
         .coerceAtLeast(2L * 1024L * 1024L)
@@ -576,7 +578,7 @@ internal object ArtworkBitmapCache {
     @Synchronized
     fun ensureRegistered(
         appContext: Context,
-        resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+        resourceTracker: BackendResourceTracker = resources,
     ) {
         if (callbacksRegistered) return
         appContext.registerComponentCallbacks(object : ComponentCallbacks2 {
@@ -719,8 +721,10 @@ internal object ArtworkBitmapCache {
             inFlight.remove(key)
             _completedDecodes.value += 1L
         }
-        outcome.fold(pending.future::complete, pending.future::completeExceptionally)
-        return outcome.getOrThrow()
+        return outcome
+            .onSuccess(pending.future::complete)
+            .onFailure(pending.future::completeExceptionally)
+            .getOrThrow()
     }
 
     @Synchronized

@@ -642,7 +642,7 @@ private fun NowPlayingBar(
             }
             PlaybackRingButton(
                 playing = isPlaying,
-                contentColor = controlIconTint,
+                contentColor = dockFallbackContentColor(MaterialTheme.colorScheme.surface).copy(alpha = 1f),
                 onClick = onTogglePlayback,
                 enabled = visible,
                 label = "MiniPlayerPlayButtonScale",

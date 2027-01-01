@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -128,7 +129,7 @@ internal class NetworkSourceCoordinator(
                     }
                 }.isSuccess
                 if (rollbackComplete) {
-                    runCatching { mutationJournal.clear(normalized.id) }
+                    runBestEffort { mutationJournal.clear(normalized.id) }
                 }
                 throw failure
             }

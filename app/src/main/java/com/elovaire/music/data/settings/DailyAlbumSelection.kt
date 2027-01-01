@@ -19,13 +19,15 @@ internal suspend fun DataStore<Preferences>.albumOfDayId(
     if (albumIds.isEmpty()) return null
     val day = date.toEpochDay()
     val saved = data.first()
-    if (saved[albumOfDayDateKey] == day) {
-        saved[albumOfDayIdKey]?.takeIf { it in albumIds }?.let { return it }
+    val stored = saved.asMap()
+    if (stored[albumOfDayDateKey] == day) {
+        (stored[albumOfDayIdKey] as? Long)?.takeIf { it in albumIds }?.let { return it }
     }
     // Another collector may already have selected today's album while we waited.
     val preferences = edit { values ->
-        val previousId = values[albumOfDayIdKey]
-        if (values[albumOfDayDateKey] != day || previousId !in albumIds) {
+        val current = values.asMap()
+        val previousId = current[albumOfDayIdKey] as? Long
+        if (current[albumOfDayDateKey] != day || previousId !in albumIds) {
             val ids = albumIds.distinct()
             val candidates = if (ids.size > 1) ids.filterNot { it == previousId } else ids
             values[albumOfDayIdKey] = candidates.random(random)

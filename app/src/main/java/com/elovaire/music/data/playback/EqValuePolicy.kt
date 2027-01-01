@@ -49,7 +49,7 @@ internal object EqValuePolicy {
 
     fun sanitize(settings: EqSettings): EqSettings {
         val spaciousness = clampPositiveMacro(settings.spaciousness)
-        val spaciousnessMode = if (spaciousness <= EFFECT_BYPASS_EPSILON) {
+        val spaciousnessMode = if (spaciousness < EFFECT_BYPASS_EPSILON) {
             SpaciousnessMode.Off
         } else {
             settings.spaciousnessMode
@@ -72,15 +72,17 @@ internal object EqValuePolicy {
     private fun Float.finiteOr(fallback: Float): Float = takeIf(Float::isFinite) ?: fallback
 
     fun hasSignalAlteringEffects(settings: EqSettings): Boolean {
-        val sanitized = sanitize(settings)
-        return sanitized.bands.any { abs(it) >= EFFECT_BYPASS_EPSILON } ||
-            sanitized.preampDb != 0f ||
-            abs(sanitized.bass) >= EFFECT_BYPASS_EPSILON ||
-            abs(sanitized.midrange) >= EFFECT_BYPASS_EPSILON ||
-            abs(sanitized.treble) >= EFFECT_BYPASS_EPSILON ||
-            sanitized.reverbDurationMs > 0 ||
-            (sanitized.harmonicEnabled && sanitized.harmonicAmount >= EFFECT_BYPASS_EPSILON) ||
-            (sanitized.spaciousnessMode != SpaciousnessMode.Off &&
-                abs(sanitized.spaciousness) >= EFFECT_BYPASS_EPSILON)
+        for (index in 0 until minOf(settings.bands.size, EqualizerDspModel.BAND_COUNT)) {
+            val band = settings.bands[index]
+            if (band != 0f && abs(clampBandNormalized(band)) >= EFFECT_BYPASS_EPSILON) return true
+        }
+        return clampPreamp(settings.preampDb) != 0f ||
+            clampPositiveMacro(settings.bass) >= EFFECT_BYPASS_EPSILON ||
+            abs(clampMacro(settings.midrange)) >= EFFECT_BYPASS_EPSILON ||
+            abs(clampMacro(settings.treble)) >= EFFECT_BYPASS_EPSILON ||
+            normalizeReverbDurationMs(settings.reverbDurationMs) > 0 ||
+            (settings.harmonicEnabled && clampPositiveMacro(settings.harmonicAmount) >= EFFECT_BYPASS_EPSILON) ||
+            (settings.spaciousnessMode != SpaciousnessMode.Off &&
+                clampPositiveMacro(settings.spaciousness) >= EFFECT_BYPASS_EPSILON)
     }
 }

@@ -27,6 +27,12 @@ internal object AppUpdateIntegrity {
         )
     }
 
+    fun matchesStagedSize(file: File, expectedSize: Long?): Boolean {
+        if (!file.isFile) return false
+        val bytes = file.length()
+        return bytes in 1..MAX_APK_BYTES && (expectedSize == null || expectedSize == bytes)
+    }
+
     fun shouldDeleteStagedFile(
         file: File,
         keepPath: String?,
@@ -74,13 +80,24 @@ internal object AppUpdateIntegrity {
 
     fun expectedSha256(checksumText: String, apkFileName: String): String? {
         val normalizedName = apkFileName.trim()
-        val entries = checksumText.lineSequence().mapNotNull(::parseChecksumLine).toList()
-        val namedDigests = entries
-            .filter { entry -> entry.fileName?.substringAfterLast('/')?.trim() == normalizedName }
-            .map(ChecksumEntry::digest)
-            .distinct()
-        if (namedDigests.size == 1) return namedDigests.single()
-        return entries.singleOrNull { it.fileName == null }?.digest.takeIf { entries.size == 1 }
+        var named: String? = null
+        var bare: String? = null
+        var count = 0
+        for (raw in checksumText.lineSequence()) {
+            val line = raw.trim()
+            if (line.length < 64 || (line.length > 64 && !line[64].isWhitespace())) continue
+            if ((0 until 64).any { line[it] !in '0'..'9' && line[it] !in 'a'..'f' && line[it] !in 'A'..'F' }) continue
+            val digest = line.substring(0, 64)
+            count++
+            val name = line.substring(64).trimStart().removePrefix("*")
+            if (name.isEmpty()) {
+                bare = digest.lowercase(Locale.ROOT)
+            } else if (name.substringAfterLast('/') == normalizedName) {
+                if (named != null && !named.equals(digest, ignoreCase = true)) return null
+                named = digest.lowercase(Locale.ROOT)
+            }
+        }
+        return named ?: bare.takeIf { count == 1 }
     }
 
     fun sha256(file: File): String {
@@ -101,24 +118,9 @@ internal object AppUpdateIntegrity {
         return SHA_256_REGEX.matches(normalized) && sha256(file).equals(normalized, ignoreCase = true)
     }
 
-    private fun parseChecksumLine(rawLine: String): ChecksumEntry? {
-        val line = rawLine.substringBefore('#').trim()
-        val match = CHECKSUM_LINE_REGEX.matchEntire(line) ?: return null
-        return ChecksumEntry(
-            digest = match.groupValues[1].lowercase(Locale.ROOT),
-            fileName = match.groupValues[2].trim().trimStart('*').takeIf(String::isNotBlank),
-        )
-    }
-
     private val SHA_256_REGEX = Regex("""(?i)\b[a-f0-9]{64}\b""")
-    private val CHECKSUM_LINE_REGEX = Regex("""(?i)^([a-f0-9]{64})(?:\s+(.+))?$""")
     private const val MAX_FILE_NAME_LENGTH = 255
     private val STAGED_FILE_EXTENSIONS = setOf("apk", "part")
-
-    private data class ChecksumEntry(
-        val digest: String,
-        val fileName: String?,
-    )
 }
 
 internal fun isUpdateSignerTrusted(

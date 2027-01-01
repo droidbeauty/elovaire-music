@@ -6,10 +6,37 @@ import org.junit.Test
 
 class MediaStoreDeltaMergeTest {
     @Test
+    fun fileNameChecksAgreeWithTheScannerPolicy() {
+        for (extension in listOf("flac", "FLAC", "FlAc", "Mp3", "mp3", "mka", "Opus", "m4b", "mp3 ", "txt", "")) {
+            assertEquals(isSupportedAudioExtension(extension), isSupportedAudioFileName("album.track.$extension"))
+        }
+        assertEquals(false, isSupportedAudioFileName("mp3"))
+    }
+
+    @Test
+    fun albumOrderMatchesReferenceForMissingNumbersAndLateInversions() {
+        val numbered = List(48) { i ->
+            testSong(i.toLong() + 1).copy(discNumber = i / 12 + 1, trackNumber = i % 12 + 1)
+        }
+        val byName = numbered.mapIndexed { i, song ->
+            song.copy(trackNumber = 0, fileName = (i / 2).toString().padStart(3, '0') + if (i % 2 == 0) ".FLAC" else ".flac")
+        }
+        for (songs in listOf(numbered, byName)) {
+            for (input in listOf(songs, songs.reversed(), songs.dropLast(2) + songs.takeLast(2).reversed())) {
+                val expected = if (songs === byName) input.sortedBy { it.fileName.lowercase() }
+                    else input.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
+                assertEquals(expected, sortAlbumSongs(input))
+            }
+        }
+    }
+
+    @Test
     fun qualityValidationRetainsFormatAndPrecisionRulesAcrossRepeatedValues() {
         val track = testSong(1L).copy(audioFormat = "FLAC", audioQuality = "16/44.1kHz")
         repeat(2) {
             assertEquals(false, track.qualityNeedsEnrichment())
+            assertEquals(false, track.copy(audioFormat = "flac").qualityNeedsEnrichment())
+            assertEquals(true, track.copy(audioFormat = "mp3", audioQuality = "128kbps").qualityNeedsEnrichment())
             assertEquals(true, track.copy(audioQuality = "16/44.1234kHz").qualityNeedsEnrichment())
             assertEquals(false, track.copy(audioFormat = "WAV", audioQuality = "24/96kHz").qualityNeedsEnrichment())
             assertEquals(true, track.copy(audioFormat = "MP3", audioQuality = "320kbps").qualityNeedsEnrichment())

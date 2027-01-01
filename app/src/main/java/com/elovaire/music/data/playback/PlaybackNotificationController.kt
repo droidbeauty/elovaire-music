@@ -11,7 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerNotificationManager
 import elovaire.music.droidbeauty.app.MainActivity
 import elovaire.music.droidbeauty.app.R
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -51,7 +51,7 @@ internal class PlaybackNotificationController(
     private val playbackManager: PlaybackManager,
     private val scope: CoroutineScope,
     private val language: StateFlow<AppLanguage>,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     private val notificationJobs = mutableListOf<Job>()
     private val artworkLoader = NotificationArtworkLoader(context, scope, resourceTracker)

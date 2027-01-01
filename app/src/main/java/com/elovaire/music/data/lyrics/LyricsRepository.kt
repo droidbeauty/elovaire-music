@@ -117,12 +117,7 @@ internal class LyricsRepository(
         val now = clock.wallTimeMs()
         memoryPositiveCache.entries.removeIf { (_, entry) -> entry.value.isExpired(now) }
         while (memoryPositiveCache.size > maxEntries) {
-            memoryPositiveCache.entries.iterator().apply {
-                if (hasNext()) {
-                    next()
-                    remove()
-                }
-            }
+            memoryPositiveCache.remove(memoryPositiveCache.keys.first())
         }
     }
 

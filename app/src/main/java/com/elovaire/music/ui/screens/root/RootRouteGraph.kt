@@ -170,7 +170,7 @@ internal fun RootRouteGraph(
             route = RootRouteRegistry.ALBUM,
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
         ) { backStackEntry ->
-            AlbumTransitionContent(this) {
+            AlbumTransitionContent(this, backStackEntry.detailOrigin().artworkToken) {
                 val albumId = backStackEntry.albumRouteId()
                 val fromAlbums = remember(backStackEntry) {
                     val previous = navState.navController.previousBackStackEntry

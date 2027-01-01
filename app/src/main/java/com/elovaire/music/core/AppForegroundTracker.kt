@@ -4,7 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.io.Closeable
 import java.util.Collections
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal class AppForegroundTracker(
     application: Application,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) : Application.ActivityLifecycleCallbacks, Closeable {
     private val application = application
     private val _isForeground = MutableStateFlow(false)

@@ -8,6 +8,16 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun editsStayRecoverableAndIdsRoundTripAtNumericBoundaries() {
+        val lists = List(MAX_PLAYLIST_COUNT) { Playlist(it + 1L, "List") }
+        assertNull(createPlaylistEntries(lists, "One more", 1L))
+        assertNull(renamePlaylistEntry(lists, 1L, "x".repeat(MAX_PLAYLIST_NAME_CHARS + 1)))
+        val ids = listOf(Long.MIN_VALUE, Long.MAX_VALUE, 999999999999999999L, -5L, 42L, 42L)
+        val playlist = Playlist(1L, "At limit", ids)
+        assertEquals(playlist, deserializePlaylists(serializePlaylists(listOf(playlist))).single())
+    }
+
+    @Test
     fun restoreCountsInvalidFieldsAndDistinguishesLegacyRepetitions() {
         val fields = "-3,,invalid,+1,0,-3,"
         val current = deserializePlaylists("v2:1\u001FQQ\u001F$fields\u001Ffalse")
@@ -201,7 +211,9 @@ class PlaylistHelpersTest {
         requireNotNull(result)
         assertEquals(listOf(1L, 3L), result.single().songIds)
     }
+}
 
+class PlaylistSerializationTest {
     @Test
     fun deserializePlaylists_readsLegacyEntries() {
         val legacy = listOf(

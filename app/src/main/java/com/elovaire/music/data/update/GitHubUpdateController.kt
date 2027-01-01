@@ -17,7 +17,7 @@ import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppBackgroundWorkPolicy
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.AppWorkKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
@@ -54,7 +54,7 @@ internal class GitHubUpdateController(
     private val preferences: UpdatePreferencesStore,
     private val backgroundWorkPolicy: AppBackgroundWorkPolicy,
     private val clock: AppClock = AndroidAppClock,
-    resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) : UpdateController {
     private val appContext = context.applicationContext
     private val boundedHttpTransport = BoundedHttpTransport(
@@ -477,14 +477,16 @@ internal class GitHubUpdateController(
     }
 
     private fun restoreInstallHandoff() {
-        val fileName = handoffPreferences.getString(KEY_HANDOFF_FILE_NAME, null)
-        val expectedVersion = handoffPreferences.getString(KEY_HANDOFF_VERSION, null)
-        val timestampMs = handoffPreferences.getLong(KEY_HANDOFF_TIMESTAMP, 0L)
+        val saved = handoffPreferences.all
+        if (saved.isEmpty()) return
+        val fileName = saved[KEY_HANDOFF_FILE_NAME] as? String
+        val expectedVersion = saved[KEY_HANDOFF_VERSION] as? String
+        val timestampMs = saved[KEY_HANDOFF_TIMESTAMP] as? Long ?: 0L
         val handoff = InstallHandoff(
             fileName = fileName.orEmpty(),
             expectedVersion = expectedVersion.orEmpty(),
-            expectedSizeBytes = handoffPreferences.getLong(KEY_HANDOFF_SIZE, -1L)
-                .takeIf { it > 0L },
+            expectedSizeBytes = (saved[KEY_HANDOFF_SIZE] as? Long)
+                ?.takeIf { it > 0L },
             timestampMs = timestampMs,
         )
         val file = File(updatesDirectory(), handoff.fileName)
@@ -509,13 +511,13 @@ internal class GitHubUpdateController(
             AppUpdateIntegrity.isSafeApkFileName(handoff.fileName) &&
             handoff.timestampMs > 0L &&
             nowMs - handoff.timestampMs in 0..INSTALL_HANDOFF_MAX_AGE_MS &&
-            file.isFile
+            AppUpdateIntegrity.matchesStagedSize(file, handoff.expectedSizeBytes)
     }
 
     private fun reconcileInstallHandoff(): Boolean {
         val handoff = installHandoff ?: return false
         val file = pendingInstallApk ?: File(updatesDirectory(), handoff.fileName)
-        if (!file.isFile) {
+        if (!AppUpdateIntegrity.matchesStagedSize(file, handoff.expectedSizeBytes)) {
             clearPersistedHandoff()
             pendingInstallApk = null
             _uiState.update {
@@ -538,7 +540,6 @@ internal class GitHubUpdateController(
             )
             )
         clearPersistedHandoff()
-        installHandoff = null
         if (installed) {
             pendingInstallApk = null
             file.delete()
@@ -567,6 +568,7 @@ internal class GitHubUpdateController(
     }
 
     private fun clearPersistedHandoff() {
+        installHandoff = null
         handoffPreferences.edit {
             remove(KEY_HANDOFF_FILE_NAME)
             remove(KEY_HANDOFF_VERSION)
@@ -706,15 +708,9 @@ private object GitHubReleaseClient {
         val downloadUrl = asset.optString("browser_download_url")
             .takeIf { isReleaseAssetUrl(it, tag, assetName) }
             ?: return null
-        val checksumAsset = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+        val checksumAsset = (0 until assets.length()).asSequence().mapNotNull { assets.optJSONObject(it) }
             .firstOrNull { item ->
-                val itemName = item.optString("name").lowercase(Locale.ROOT)
-                (itemName.endsWith(".sha256") || itemName.endsWith(".sha256sum")) && itemName.contains(assetName.lowercase(Locale.ROOT))
-            }
-            ?.takeIf { item ->
-                val checksumName = item.optString("name")
-                (checksumName == "$assetName.sha256" || checksumName == "$assetName.sha256sum") &&
-                    isReleaseAssetUrl(item.optString("browser_download_url"), tag, checksumName)
+                isUpdateChecksumAsset(assetName, item.optString("name"), tag, item.optString("browser_download_url"))
             }
         val digest = asset.optString("digest").removePrefix("sha256:").takeIf { AppUpdateIntegrity.verifyDigestShape(it) }
         val pageUrl = json.optString("html_url").takeIf { isTrustedReleasePageUrl(it, tag) } ?: return null
@@ -807,6 +803,9 @@ private suspend fun <T> withTrustedConnection(
         TrafficStats.clearThreadStatsTag()
     }
 }
+
+internal fun isUpdateChecksumAsset(apk: String, name: String, tag: String, url: String): Boolean =
+    (name == "$apk.sha256" || name == "$apk.sha256sum") && isReleaseAssetUrl(url, tag, name)
 
 internal fun isTrustedUpdateMetadataUrl(url: URL): Boolean {
     if (!isStrictGitHubUrl(url)) return false

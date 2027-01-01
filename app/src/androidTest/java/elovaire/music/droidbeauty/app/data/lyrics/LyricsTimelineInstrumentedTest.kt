@@ -22,6 +22,12 @@ class LyricsTimelineInstrumentedTest {
     )
 
     @Test
+    fun malformedBreaksKeepTheFollowingTextAndValidBreaks() {
+        val raw = "Example<br" + " ".repeat(1200) + "X<br />Next"
+        assertEquals(listOf("Example<br X", "Next"), parseLrcOrPlain(raw)?.lines?.map { it.text })
+    }
+
+    @Test
     fun supplementaryTimestampDigitsUseDecimalPrecision() {
         val lines = requireNotNull(parseLrcOrPlain("[𝟙:0𝟚.𝟛]A\n[01:03.𝟜𝟝𝟞]B")).lines
         assertEquals(listOf(62_300L, 63_456L), lines.map { it.startTimeMs })
@@ -49,6 +55,9 @@ class LyricsTimelineInstrumentedTest {
         val plain = frame("USLT", "\u0000eng\u0000Example".toByteArray())
         checkFile(".mp3", tag(3, 64, byteArrayOf(0, 0, 0, 6, 0, 0, 0, 0, 0, 0) + plain), "Example")
         checkFile(".mp3", tag(4, 64, byteArrayOf(0, 0, 0, 6, 1, 0) + plain), "Example")
+        val grouped = frame("USLT", "\u0007\u0000eng\u0000Grouped".toByteArray(), 32)
+        val compressed = frame("USLT", "\u0000eng\u0000Invalid".toByteArray(), -128)
+        checkFile(".mp3", tag(3, 0, compressed + grouped), "Grouped")
         val image = frame("APIC", byteArrayOf(-1, 0, -32), 2)
         checkFile(".mp3", tag(4, 128, image + plain), "Example")
         val stuffed = frame("USLT", "\u0000eng\u0000".toByteArray() + byteArrayOf(-1, 0, -32), 2)
@@ -58,6 +67,47 @@ class LyricsTimelineInstrumentedTest {
         val block = java.nio.ByteBuffer.allocate(16 + comment.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             .putInt(0).putInt(2).putInt(0).putInt(comment.size).put(comment).array()
         checkFile(".flac", "fLaC".toByteArray() + byteArrayOf(-124, 0, 0, block.size.toByte()) + block, "Example")
+    }
+
+    @Test
+    fun timestampsAreUnsignedAndTruncatedTimelinesFallBackToPlainText() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = LocalLyricsResolver(context)
+        val file = java.io.File.createTempFile("unsigned", ".mp3", context.cacheDir)
+        fun frame(id: String, data: ByteArray) = id.toByteArray() +
+            java.nio.ByteBuffer.allocate(6).putInt(data.size).array() + data
+        val plain = frame("USLT", "\u0003eng\u0000Plain".toByteArray())
+        val header = "\u0003eng\u0002\u0001\u0000".toByteArray()
+        val line = "Timed\u0000".toByteArray() + byteArrayOf(-1, -1, -1, -1)
+        suspend fun read(extra: ByteArray): LyricsLine {
+            val body = plain + frame("SYLT", header + line + extra)
+            val size = ByteArray(4) { ((body.size ushr (7 * (3 - it))) and 127).toByte() }
+            file.writeBytes("ID3".toByteArray() + byteArrayOf(3, 0, 0) + size + body)
+            return requireNotNull(resolver.resolve(fixture(file))).payload.lines.single()
+        }
+        try {
+            assertEquals(4294967295L, read(byteArrayOf()).startTimeMs)
+            assertEquals("Plain", read("unfinished".toByteArray()).text)
+            assertEquals("Plain", read("x".repeat(17_000).toByteArray() + ByteArray(5)).text)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun excessiveFlacBlocksAllowSidecarRecovery() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("blocks", ".flac", context.cacheDir)
+        val sidecar = file.resolveSibling(file.nameWithoutExtension + ".lrc")
+        try {
+            file.writeBytes("fLaC".toByteArray() + ByteArray(4 * 5000))
+            sidecar.writeText("[00:01]Fallback")
+            val result = LocalLyricsResolver(context).resolve(fixture(file))
+            assertEquals("Fallback", result?.payload?.lines?.single()?.text)
+        } finally {
+            sidecar.delete()
+            file.delete()
+        }
     }
 
     @Test

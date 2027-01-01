@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.ui.i18n.*
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
@@ -748,13 +749,7 @@ private fun AboutEntryBlock(
                             useCardAccent = useCardAccentButtons,
                             useRoseAccent = useRoseAccentButtons,
                             onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, link.url.toUri()).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        },
-                                    )
-                                }
+                                context.openAboutLink(link.url)
                             },
                         )
                     }
@@ -771,13 +766,7 @@ private fun AboutEntryBlock(
                                 useCardAccent = useCardAccentButtons,
                                 useRoseAccent = useRoseAccentButtons,
                                 onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, link.url.toUri()).apply {
-                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            },
-                                        )
-                                    }
+                                    context.openAboutLink(link.url)
                                 },
                             )
                         }
@@ -1043,7 +1032,7 @@ private fun AboutPlayStoreCard(
 }
 
 private fun Context.openAboutLink(url: String) {
-    runCatching {
+    runBestEffort {
         startActivity(
             Intent(Intent.ACTION_VIEW, url.toUri()).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

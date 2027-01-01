@@ -118,6 +118,8 @@ class CrossfadePreparationInstrumentedTest {
             }
             assertTrue(entered.await(10, TimeUnit.SECONDS))
             instrumentation.runOnMainSync {
+                assertEquals(CrossfadeState.BuildingQueue, controller.state)
+                assertTrue(!controller.hasSecondaryPlayer)
                 if (changeDuration) {
                     controller.updateSettings(primary, 5_000L, CrossfadeSilencePolicy.BASE_LEVEL_DB)
                     if (cancel) controller.updateSettings(primary, 5_000L, -70f)

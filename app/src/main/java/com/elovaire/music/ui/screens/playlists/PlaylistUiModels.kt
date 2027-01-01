@@ -5,7 +5,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.*
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
+import elovaire.music.droidbeauty.app.domain.model.addDurationMs
 
 internal data class PlaylistRowModel(
     val playlist: Playlist,
@@ -90,10 +90,12 @@ internal fun buildPlaylistDetailState(
 
     val songs = ArrayList<Song>(playlist.songIds.size)
     val missingSongIds = ArrayList<Long>()
+    var durationMs = 0L
     playlist.songIds.forEach { songId ->
         val song = songsById[songId]
         if (song != null) {
             songs += song
+            durationMs = durationMs.addDurationMs(song.durationMs)
         } else {
             missingSongIds += songId
         }
@@ -102,7 +104,7 @@ internal fun buildPlaylistDetailState(
         playlist = playlist,
         songs = songs,
         missingSongIds = missingSongIds,
-        durationMs = songs.sumDurationMs(),
+        durationMs = durationMs,
     )
 }
 

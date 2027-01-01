@@ -1,6 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.FilterInputStream
@@ -20,11 +21,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 
 internal class WebDavNetworkFileSystem(
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val propFindClient: OkHttpClient = OkHttpClient.Builder()
         .followRedirects(false)
         .followSslRedirects(false)
@@ -348,7 +349,8 @@ internal class WebDavNetworkFileSystem(
         cancellation: NetworkOpenCancellation?,
     ): HttpURLConnection {
         checkNotReleased()
-        var url = NetworkPathPolicy.webDavResourceUrl(source.server, path)
+        val relative = NetworkPathPolicy.requireWebDavFile(source, path)
+        var url = NetworkPathPolicy.webDavResourceUrl(source.server, relative)
             ?: throw IOException("WebDAV requires an HTTPS server URL")
         val visited = hashSetOf(url.toString())
         var redirects = 0
@@ -426,7 +428,7 @@ internal class WebDavNetworkFileSystem(
 
     private fun parsePropFindResponse(response: Response, source: NetworkLibrarySource, path: String): List<NetworkFileEntry> {
         if (response.code !in 200..299) throw WebDavHttpException(response.code)
-        val body = response.body ?: throw IOException("WebDAV response has no body")
+        val body = response.body
         return parseMultiStatus(body.byteStream(), source, path)
     }
 
@@ -465,7 +467,7 @@ internal class WebDavNetworkFileSystem(
     private fun disconnect(connection: HttpURLConnection?) {
         if (connection == null) return
         activeConnections.remove(connection)
-        runCatching { connection.disconnect() }
+        runBestEffort { connection.disconnect() }
     }
 
     private fun resolveRedirect(current: URL, location: String, source: NetworkLibrarySource): URL? {
@@ -482,9 +484,9 @@ internal class WebDavNetworkFileSystem(
         val originPort = origin.port.takeIf { it >= 0 } ?: 443
         if (!resolved.host.equals(origin.host, ignoreCase = true) || resolvedPort != originPort) return null
         val decodedPath = NetworkPathPolicy.decodeUriPath(resolved.rawPath ?: return null) ?: return null
-        val configuredRoot = NetworkPathPolicy.webDavConfiguredRoot(source).orEmpty().trimEnd('/')
+        val configuredRoot = NetworkPathPolicy.webDavConfiguredRoot(source) ?: return null
         if (
-            configuredRoot.isNotBlank() &&
+            configuredRoot.isNotEmpty() &&
             decodedPath != configuredRoot &&
             !decodedPath.startsWith("$configuredRoot/")
         ) return null
@@ -498,43 +500,39 @@ internal class WebDavNetworkFileSystem(
         input: InputStream,
         source: NetworkLibrarySource,
         requestedPath: String,
-    ): List<NetworkFileEntry> = WebDavMultistatusReader(requestedPath) { href ->
-        hrefToPath(href, source, requestedPath)
-    }.read(WebDavBoundedInputStream(input, MAX_PROPFIND_BYTES))
+    ): List<NetworkFileEntry> = WebDavMultistatusReader(requestedPath, listingResolver(source, requestedPath))
+        .read(WebDavBoundedInputStream(input, MAX_PROPFIND_BYTES))
 
-    internal fun hrefToPath(href: String, source: NetworkLibrarySource, requestedPath: String): String? {
-        val requestUrl = NetworkPathPolicy.webDavResourceUrl(source.server, requestedPath) ?: return null
+    internal fun hrefToPath(href: String, source: NetworkLibrarySource, requestedPath: String): String? =
+        listingResolver(source, requestedPath)(href)
+
+    private fun listingResolver(source: NetworkLibrarySource, requestedPath: String): (String) -> String? {
+        val requestUrl = NetworkPathPolicy.webDavResourceUrl(source.server, requestedPath) ?: return { null }
         val base = URL("${requestUrl.toString().trimEnd('/')}/")
-        val resolved = runCatching { URL(base, href) }.getOrNull() ?: return null
         val baseOrigin = URL(source.server)
-        if (
-            !resolved.protocol.equals("https", true) ||
-            resolved.userInfo != null || resolved.query != null || resolved.ref != null
-        ) return null
-        if (!resolved.host.equals(baseOrigin.host, true) || effectivePort(resolved) != effectivePort(baseOrigin)) return null
-        val basePath = java.net.URI(source.server).rawPath.orEmpty()
-            .let(NetworkPathPolicy::decodeUriPath)
-            ?.trimEnd('/')
-            .orEmpty()
-        val resolvedPath = runCatching { java.net.URI(resolved.toString()).rawPath }
-            .getOrNull()
-            ?.let(NetworkPathPolicy::decodeUriPath)
-            ?.trimEnd('/')
-            ?: return null
-        val configuredRoot = NetworkPathPolicy.webDavConfiguredRoot(source).orEmpty().trimEnd('/')
-        if (
-            configuredRoot.isNotBlank() &&
-            resolvedPath != configuredRoot &&
-            !resolvedPath.startsWith("$configuredRoot/")
-        ) return null
-        val relative = when {
-            basePath.isBlank() -> resolvedPath
-            resolvedPath == basePath -> ""
-            resolvedPath.startsWith("$basePath/") -> resolvedPath.removePrefix(basePath).trim('/')
-            else -> return null
+        val basePath = NetworkPathPolicy.decodeUriPath(java.net.URI(source.server).rawPath.orEmpty()).orEmpty()
+        val configuredRoot = NetworkPathPolicy.webDavConfiguredRoot(source) ?: return { null }
+        val rootPrefix = "$configuredRoot/"
+        val basePrefix = "$basePath/"
+        return fun(href: String): String? {
+            val resolved = runCatching { URL(base, href) }.getOrNull() ?: return null
+            if (
+                !resolved.protocol.equals("https", true) ||
+                resolved.userInfo != null || resolved.query != null || resolved.ref != null
+            ) return null
+            if (!resolved.host.equals(baseOrigin.host, true) || effectivePort(resolved) != effectivePort(baseOrigin)) return null
+            val resolvedPath = runCatching { java.net.URI(resolved.toString()).rawPath }
+                .getOrNull()?.let(NetworkPathPolicy::decodeUriPath) ?: return null
+            if (configuredRoot.isNotEmpty() && resolvedPath != configuredRoot && !resolvedPath.startsWith(rootPrefix)) {
+                return null
+            }
+            return when {
+                basePath.isEmpty() -> resolvedPath
+                resolvedPath == basePath -> ""
+                resolvedPath.startsWith(basePrefix) -> resolvedPath.substring(basePrefix.length)
+                else -> null
+            }
         }
-        val path = NetworkPathPolicy.normalizeRelativePath(relative)
-        return path
     }
 
     private fun effectivePort(url: URL): Int = url.port.takeIf { it >= 0 } ?: 443

@@ -155,6 +155,9 @@ class ScannerMetadataCacheTest {
 
         assertEquals("320/44.1kHz", stored.metadata.quality)
         assertEquals("320/44.1kHz", cache[key]?.metadata?.quality)
+        assertNull(cache.put(key, lightweight.copy(dateModifiedSeconds = 3L)).metadata.quality)
+        cache.put(key, enriched)
+        assertNull(cache.put(key, lightweight.copy(songId = 8L)).metadata.quality)
     }
 
     private fun song(

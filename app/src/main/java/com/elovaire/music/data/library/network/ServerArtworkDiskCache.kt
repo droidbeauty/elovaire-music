@@ -8,6 +8,15 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 import java.util.concurrent.locks.ReentrantLock
 
 /** Bounded, account-scoped artwork snapshots; these are not pinned audio downloads. */
@@ -17,18 +26,41 @@ internal class ServerArtworkDiskCache(context: Context, private val clock: AppCl
     fun read(reference: ServerArtworkReference): ByteArray? = synchronized(diskLock) {
         prepareLocked()
         val file = target(reference)
-        if (!file.isFile || file.length() !in 1..MAX_FILE_BYTES) return@synchronized null
+        if (file.hasLinkedParent() || !Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return@synchronized null
         try {
-            file.readBytes().takeIf { it.size.toLong() in 1..MAX_FILE_BYTES }?.also { file.setLastModified(clock.wallTimeMs()) }
+            FileChannel.open(file.toPath(), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
+                val size = channel.size()
+                if (size !in 1..MAX_FILE_BYTES) return@synchronized null
+                val buffer = ByteBuffer.allocate(size.toInt())
+                while (buffer.hasRemaining()) {
+                    if (channel.read(buffer) <= 0) return@synchronized null
+                }
+                if (channel.size() != size) return@synchronized null
+                file.setLastModified(clock.wallTimeMs())
+                buffer.array()
+            }
         } catch (_: IOException) { null }
     }
 
-    fun remove(reference: ServerArtworkReference) = synchronized(diskLock) { target(reference).delete(); Unit }
+    private fun File.hasLinkedParent(): Boolean {
+        val scope = parentFile ?: return true
+        val source = scope.parentFile ?: return true
+        return Files.isSymbolicLink(root.toPath()) || Files.isSymbolicLink(source.toPath()) ||
+            Files.isSymbolicLink(scope.toPath())
+    }
+
+    fun remove(reference: ServerArtworkReference) {
+        synchronized(diskLock) {
+            val file = target(reference)
+            if (!file.hasLinkedParent()) file.delete()
+        }
+    }
 
     fun store(reference: ServerArtworkReference, bytes: ByteArray, isCurrent: () -> Boolean) = synchronized(diskLock) {
         prepareLocked()
         if (bytes.isEmpty() || bytes.size > MAX_FILE_BYTES || !isCurrent()) return@synchronized
         val target = target(reference)
+        if (target.hasLinkedParent()) throw IOException("Invalid server artwork directory")
         val directory = target.parentFile ?: throw IOException("Invalid server artwork cache path")
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Unable to create server artwork cache")
         val temporary = File.createTempFile("art-", ".tmp", directory)
@@ -44,8 +76,23 @@ internal class ServerArtworkDiskCache(context: Context, private val clock: AppCl
     }
 
     fun purgeSource(sourceId: String) = synchronized(diskLock) {
+        if (Files.isSymbolicLink(root.toPath())) throw IOException("Invalid server artwork root")
         val directory = root.resolve(networkFingerprint(sourceId))
-        if (directory.exists() && !directory.deleteRecursively()) throw IOException("Unable to remove server artwork")
+        if (Files.notExists(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return@synchronized
+        // Never follow a stale link into another account's cache.
+        Files.walkFileTree(directory.toPath(), object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.deleteIfExists(file)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                if (exc != null) throw exc
+                Files.deleteIfExists(dir)
+                return FileVisitResult.CONTINUE
+            }
+        })
+        Unit
     }
 
     fun <T> withArtworkLock(reference: ServerArtworkReference, block: () -> T): T {
@@ -57,13 +104,17 @@ internal class ServerArtworkDiskCache(context: Context, private val clock: AppCl
         return try { block() } finally { lock.unlock() }
     }
 
-    private fun target(reference: ServerArtworkReference): File = root.resolve(networkFingerprint(reference.sourceId))
-        .resolve(networkFingerprint(reference.sourceScope)).resolve(key(reference))
+    // A single request takes a lock, reads and may replace the same file.
+    @Volatile private var lastTarget: Pair<ServerArtworkReference, File>? = null
 
-    private fun key(reference: ServerArtworkReference): String = networkFingerprint(
-        listOf("server-artwork-v1", reference.artworkId, reference.inventoryGeneration.toString())
-            .joinToString("") { "${it.length}:$it" },
-    )
+    private fun target(reference: ServerArtworkReference): File {
+        lastTarget?.let { if (it.first === reference) return it.second }
+        val key = networkFieldFingerprint("server-artwork-v1", reference.artworkId, reference.inventoryGeneration.toString())
+        val file = root.resolve(networkFingerprint(reference.sourceId))
+            .resolve(networkFingerprint(reference.sourceScope)).resolve(key)
+        lastTarget = reference to file
+        return file
+    }
 
     private fun prepareLocked() {
         if (root.absolutePath !in initializedRoots) {
@@ -73,9 +124,11 @@ internal class ServerArtworkDiskCache(context: Context, private val clock: AppCl
     }
 
     private fun trimLocked() {
-        val files = root.listFiles().orEmpty().filter(File::isDirectory)
-            .flatMap { it.listFiles().orEmpty().filter(File::isDirectory) }
-            .flatMap { it.listFiles().orEmpty().filter(File::isFile) }
+        if (Files.isSymbolicLink(root.toPath())) return
+        fun File.directories() = listFiles().orEmpty().filter { Files.isDirectory(it.toPath(), LinkOption.NOFOLLOW_LINKS) }
+        val files = root.directories()
+            .flatMap { it.directories() }
+            .flatMap { it.listFiles().orEmpty().filter { file -> Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) } }
         val valid = files.mapNotNull { file ->
             val size = file.length()
             if (file.name.endsWith(".tmp") || size !in 1..MAX_FILE_BYTES) {

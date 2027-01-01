@@ -45,20 +45,20 @@ internal data class LibrarySongPatch(
 internal object LibraryChangeSetCalculator {
     fun fromPatches(patches: List<LibrarySongPatch>): LibraryChangeSet {
         if (patches.isEmpty()) return LibraryChangeSet.Empty
-        val relocated = patches.mapNotNull { (before, after) ->
-            if (locatorChanged(before, after) && sameLogicalContent(before, after)) {
-                LibrarySongRelocation(before, after)
-            } else {
-                null
+        val relocated = ArrayList<LibrarySongRelocation>()
+        val updated = ArrayList<LibrarySongUpdate>()
+        for ((before, after) in patches) {
+            when {
+                before === after -> continue
+                locatorChanged(before, after) && sameLogicalContent(before, after) ->
+                    relocated += LibrarySongRelocation(before, after)
+                !sameSong(before, after) -> updated += LibrarySongUpdate(before, after)
             }
         }
-        val relocatedBeforeKeys = relocated.mapTo(hashSetOf()) { MediaIdentityResolver.stableKey(it.before) }
-        val updated = patches.mapNotNull { (before, after) ->
-            when {
-                sameSong(before, after) -> null
-                relocatedBeforeKeys.isNotEmpty() && MediaIdentityResolver.stableKey(before) in relocatedBeforeKeys -> null
-                else -> LibrarySongUpdate(before, after)
-            }
+        // A relocation supersedes edits of the same original row, but not edits of the moved row.
+        if (relocated.isNotEmpty() && updated.isNotEmpty()) {
+            val originals = relocated.mapTo(hashSetOf()) { it.before }
+            updated.removeAll { it.before in originals }
         }
         return buildChangeSet(
             added = emptyList(),
@@ -105,15 +105,21 @@ internal object LibraryChangeSetCalculator {
         if (unmatched.isEmpty() || remaining.isEmpty()) {
             return buildChangeSet(unmatched, updated, relocated, remaining.values.toList())
         }
-        val byPath = HashMap<String, IndexedLibrarySong>()
+        val byPath = HashMap<String, IndexedLibrarySong?>()
         remaining.forEach { (key, song) ->
-            LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let { path ->
-                byPath[path] = IndexedLibrarySong(song, key)
+            LibrarySongDuplicateResolver.realPath(song)?.let { path ->
+                byPath[path] = if (byPath.containsKey(path)) null else IndexedLibrarySong(song, key)
+            }
+        }
+        val paths = HashSet<String>()
+        val unmatchedPaths = unmatched.map { song ->
+            LibrarySongDuplicateResolver.realPath(song)?.also { path ->
+                if (!paths.add(path)) byPath.remove(path)
             }
         }
         val added = ArrayList<Song>()
-        for (after in unmatched) {
-            val before = LibrarySongDuplicateResolver.normalizedRealPath(after.libraryPath)?.let(byPath::get)
+        for ((index, after) in unmatched.withIndex()) {
+            val before = unmatchedPaths[index]?.let(byPath::get)
             if (before != null && sameLogicalContent(before.song, after)) {
                 relocated += LibrarySongRelocation(before.song, after)
                 remaining.remove(before.stableKey)
@@ -202,7 +208,8 @@ internal object LibraryChangeSetCalculator {
     }
 
     private fun locatorChanged(first: Song, second: Song): Boolean {
-        return first.fileName != second.fileName ||
+        return first.id != second.id ||
+            first.fileName != second.fileName ||
             first.libraryPath != second.libraryPath ||
             first.uri.toString() != second.uri.toString()
     }

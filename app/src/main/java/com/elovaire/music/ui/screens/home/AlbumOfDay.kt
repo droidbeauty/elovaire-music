@@ -114,7 +114,8 @@ internal fun AlbumOfDayModule(
     val language = LocalAppLanguage.current
     val screenSize = screenContainerSizePx()
     var bounds by remember { mutableStateOf<Rect?>(null) }
-    val open = { onOpen(bounds.toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat())) }
+    val token = rememberAlbumArtworkToken(album.id)
+    val open = { onOpen(bounds.toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat(), token)) }
     val albumArtworkUri = rememberAlbumArtworkUri(album)
     val title = localizedAlbumTitle(album.title, language)
     val copy = remember(language) { rootUiCopy(language) }
@@ -143,7 +144,7 @@ internal fun AlbumOfDayModule(
                     uri = albumArtworkUri,
                     title = title,
                     requestedSizePx = 512,
-                    modifier = Modifier.size(coverSize),
+                    modifier = Modifier.size(coverSize).albumSharedArtwork(album.id, token),
                     cornerRadius = ElovaireRadii.artworkSmall,
                 )
                 Column(

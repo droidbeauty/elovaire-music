@@ -8,6 +8,20 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class WebDavRangeIsolationTest {
+    @Test
+    fun directReadsCannotLeaveTheConfiguredDirectory() {
+        val fs = WebDavNetworkFileSystem(connectionFactory = { error("Unexpected connection") })
+        try {
+            for (path in listOf("outside/song", "music2/song", "music/../song")) {
+                assertThrows(IOException::class.java) {
+                    fs.openBlocking(source.copy(shareOrPath = "music"), credentials, path, 0, -1)
+                }
+            }
+        } finally {
+            fs.release()
+        }
+    }
+
     private val source = NetworkLibrarySource("id", "NAS", NetworkLibraryProtocol.WebDav,
         "https://nas.example", "", "user", "key")
     private val credentials = NetworkCredentials("user", "pass")

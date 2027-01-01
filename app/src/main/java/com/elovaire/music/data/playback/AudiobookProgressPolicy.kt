@@ -106,10 +106,10 @@ internal fun resolveAudiobookProgress(
         savedPartIndex != null -> savedProgress?.songId
         else -> null
     }
-    val positionMs = if (activeSongId != null && activeSongId == currentSongId) {
-        currentPositionMs
-    } else {
-        savedProgress?.positionMs ?: 0L
+    val positionMs = when {
+        currentPartIndex != null -> currentPositionMs
+        savedPartIndex != null -> savedProgress?.positionMs ?: 0L
+        else -> 0L
     }
     val partIndex = currentPartIndex ?: savedPartIndex
     val part = partIndex?.let(book.parts::get)
@@ -119,7 +119,7 @@ internal fun resolveAudiobookProgress(
         val previousMs = partPrefixDurations?.getOrNull(index) ?: book.parts.subList(0, index)
             .fold(0L) { total, previous -> total.saturatedDurationPlus(previous.durationMs.coerceAtLeast(0L)) }
         previousMs.saturatedDurationPlus(offsetMs)
-    } ?: activeSongId?.let { savedProgress?.bookElapsedMs?.coerceAtLeast(0L) } ?: 0L
+    } ?: 0L
     val durationMs = book.durationMs.coerceAtLeast(0L)
     return ResolvedAudiobookProgress(
         songId = activeSongId,
@@ -127,8 +127,8 @@ internal fun resolveAudiobookProgress(
         partIndex = partIndex,
         bookElapsedMs = elapsedMs.coerceIn(0L, durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE),
         bookDurationMs = durationMs,
-        completed = isAudiobookComplete(durationMs, elapsedMs),
-        updatedAtMs = savedProgress?.updatedAtMs,
+        completed = partIndex == book.parts.lastIndex && isAudiobookComplete(durationMs, elapsedMs),
+        updatedAtMs = savedProgress?.takeIf { it.songId == activeSongId }?.updatedAtMs,
     )
 }
 
@@ -140,20 +140,30 @@ internal fun resolveAudiobookBookElapsed(
 ): Long {
     val currentIndex = context.normalizedSongIds.indexOf(songId)
     if (currentIndex < 0) return 0L
-    val songsById = if (context.durationAt(currentIndex) == null) queue.associateBy(Song::id) else emptyMap()
-    val previousDurationMs = context.elapsedBefore(currentIndex)
-        ?: context.normalizedSongIds.take(currentIndex)
-            .fold(0L) { total, id ->
-                total.saturatedDurationPlus(songsById[id]?.durationMs?.coerceAtLeast(0L) ?: 0L)
+    var previousDurationMs = context.elapsedBefore(currentIndex)
+    var currentDurationMs = context.durationAt(currentIndex)
+    if (previousDurationMs == null || currentDurationMs == null) {
+        // Restored queues usually follow book order. Index only shuffled or partial queues.
+        var total = 0L
+        var byId: Map<Long, Song>? = null
+        for (index in 0..currentIndex) {
+            val id = context.normalizedSongIds[index]
+            if (byId == null && queue.getOrNull(index)?.id != id) {
+                byId = buildMap { for (song in queue) putIfAbsent(song.id, song) }
             }
-    val currentDurationMs = context.durationAt(currentIndex)
-        ?: songsById[songId]?.durationMs?.coerceAtLeast(0L)
-        ?: 0L
-    return previousDurationMs.saturatedDurationPlus(
-        positionMs.coerceAtLeast(0L).coerceAtMost(currentDurationMs),
-    )
-        .coerceAtMost(context.bookDurationMs.coerceAtLeast(0L).takeIf { it > 0L } ?: Long.MAX_VALUE)
+            val song = if (byId == null) queue[index] else byId[id]
+            val duration = song?.durationMs.orZero()
+            if (index == currentIndex) currentDurationMs = duration
+            else total = total.saturatedDurationPlus(duration)
+        }
+        previousDurationMs = total
+    }
+    return previousDurationMs.saturatedDurationPlus(positionMs.boundedPosition(currentDurationMs))
+        .coerceAtMost(context.bookDurationMs.takeIf { it > 0L } ?: Long.MAX_VALUE)
 }
+
+private fun Long.boundedPosition(durationMs: Long?): Long =
+    coerceIn(0L, durationMs?.takeIf { it > 0L } ?: Long.MAX_VALUE)
 
 private fun Long?.orZero(): Long = this?.coerceAtLeast(0L) ?: 0L
 
@@ -162,28 +172,29 @@ private fun Long.saturatedDurationPlus(durationMs: Long): Long =
 
 private fun List<AudiobookPart>.indexOfActivePart(songId: Long?, positionMs: Long): Int? {
     if (songId == null) return null
-    return indexOfFirst { part ->
-        if (part.song.id != songId) return@indexOfFirst false
-        val startMs = part.startMs
-        val endMs = part.endMs
-        if (startMs != null && endMs != null) {
-            positionMs.coerceAtLeast(0L) in startMs..<(endMs.coerceAtLeast(startMs))
-        } else {
-            true
+    val position = positionMs.coerceAtLeast(0L)
+    var first: Int? = null
+    var preceding: Int? = null
+    forEachIndexed { index, part ->
+        if (part.song.id != songId) return@forEachIndexed
+        if (first == null) first = index
+        val start = part.startMs ?: return index
+        val end = part.endMs ?: return index
+        if (start <= position) {
+            if (position < end) return index
+            preceding = index
         }
-    }.takeIf { it >= 0 }
-        ?: indexOfLast { it.song.id == songId && (it.startMs ?: 0L) <= positionMs.coerceAtLeast(0L) }
-            .takeIf { it >= 0 }
-        ?: indexOfFirst { it.song.id == songId }.takeIf { it >= 0 }
+    }
+    return preceding ?: first
 }
 
 private fun partOffsetMs(part: AudiobookPart, positionMs: Long): Long {
-    val startMs = part.startMs ?: 0L
-    return (positionMs - startMs).coerceAtLeast(0L).coerceAtMost(part.durationMs.coerceAtLeast(0L))
+    val startMs = part.startMs.orZero()
+    return (positionMs - startMs).boundedPosition(part.durationMs)
 }
 
 private fun partPositionMs(part: AudiobookPart, positionMs: Long): Long {
-    return positionMs.coerceAtLeast(0L).coerceAtMost(part.song.durationMs.coerceAtLeast(0L))
+    return positionMs.boundedPosition(part.song.durationMs)
 }
 
 private const val COMPLETION_THRESHOLD_MS = 10_000L

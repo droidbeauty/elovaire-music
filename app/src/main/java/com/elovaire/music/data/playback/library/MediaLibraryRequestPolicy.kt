@@ -9,6 +9,9 @@ internal object MediaLibraryRequestPolicy {
         return query.length <= MAX_SEARCH_QUERY_LENGTH && query.none { it.isISOControl() && !it.isWhitespace() }
     }
 
+    fun acceptsStartIndex(index: Int, size: Int): Boolean =
+        index == androidx.media3.common.C.INDEX_UNSET || index in 0 until size || (size == 0 && index == 0)
+
     fun acceptsStartPositionMs(positionMs: Long): Boolean {
         return positionMs == androidx.media3.common.C.TIME_UNSET ||
             positionMs in 0L..MAX_START_POSITION_MS

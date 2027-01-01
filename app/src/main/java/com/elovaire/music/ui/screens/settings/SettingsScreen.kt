@@ -1209,7 +1209,7 @@ internal fun ThemeModeSegmentedPicker(
                         if (showIcons) Icon(
                             painter = painterResource(id = iconResId),
                             contentDescription = null,
-                            tint = contentTint,
+                            tint = { contentTint },
                             modifier = Modifier.size(14.dp),
                         )
                         Text(

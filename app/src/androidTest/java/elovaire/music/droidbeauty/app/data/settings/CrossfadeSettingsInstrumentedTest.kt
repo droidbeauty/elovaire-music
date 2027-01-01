@@ -12,6 +12,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CrossfadeSettingsInstrumentedTest {
     @Test
+    fun nonFinitePlaybackVolumeCannotReachThePlayer() {
+        for (invalid in listOf(Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)) {
+            assertEquals(1f, SettingsSnapshot(mapOf("playback_volume" to invalid)).loadPlaybackVolume(), 0f)
+        }
+        assertEquals(0f, SettingsSnapshot(mapOf("playback_volume" to 0f)).loadPlaybackVolume(), 0f)
+    }
+
+
+    @Test
     fun crossfadeChangesPersistWhenTheStoreIsReleased(): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dataStore = context.elovaireSettingsDataStore()

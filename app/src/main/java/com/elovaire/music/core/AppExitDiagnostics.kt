@@ -8,7 +8,7 @@ import androidx.core.content.edit
 import elovaire.music.droidbeauty.app.BuildConfig
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnostics
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticContext
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.backend.BackendDiagnosticsRuntime
 import org.json.JSONArray
@@ -56,7 +56,7 @@ internal class AppExitDiagnostics(
     context: Context,
     private val clock: AppClock = AndroidAppClock,
     private val diagnostics: BackendDiagnosticsRuntime? = null,
-    private val resources: BackendResourceTracker = diagnostics?.resources ?: BackendResourceRegistry,
+    private val resources: BackendResourceTracker = diagnostics?.resources ?: BackendResourceRuntime(),
 ) {
     private val appContext = context.applicationContext
     private val preferences = allowStrictModeDiskReads {
@@ -135,7 +135,7 @@ internal class AppExitDiagnostics(
         if (!force && payload == lastBreadcrumbPayload) return
         if (!lastBreadcrumbWriteMs.compareAndSet(previous, now)) return
         lastBreadcrumbPayload = payload
-        runCatching { preferences.edit { putString(KEY_BREADCRUMB, payload) } }
+        runBestEffort { preferences.edit { putString(KEY_BREADCRUMB, payload) } }
     }
 
     fun release() {

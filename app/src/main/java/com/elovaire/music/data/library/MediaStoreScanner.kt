@@ -8,7 +8,7 @@ import android.os.ext.SdkExtensions
 import androidx.annotation.RequiresApi
 import elovaire.music.droidbeauty.app.core.performance.ElovaireTrace
 import elovaire.music.droidbeauty.app.core.MemoryPressure
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatDetector
 import elovaire.music.droidbeauty.app.data.audio.AudioFormatPolicy
@@ -32,7 +32,7 @@ internal class MediaStoreScanner(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val failureRegistry: MediaFailureRegistry = MediaFailureRegistry(),
     private val retrieverAdmission: MediaMetadataRetrieverAdmission = MediaMetadataRetrieverAdmission(),
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
 ) {
     private val metadataCache = ScannerMetadataCache()
     private val audioFormatDetector = AudioFormatDetector(context, failureRegistry)
@@ -543,9 +543,32 @@ internal fun mediaStoreGenreVolumes(preferredVolumeName: String?): List<String> 
 internal fun sortAlbumSongs(albumSongs: List<Song>): List<Song> {
     if (albumSongs.size < 2) return albumSongs
     if (albumSongs.none { it.trackNumber > 0 }) {
-        return albumSongs.map { it to it.fileName.lowercase(Locale.ROOT) }
-            .sortedBy { it.second }.map { it.first }
+        var previous = ""
+        for (song in albumSongs) {
+            val name = song.fileName.lowercase(Locale.ROOT)
+            if (previous > name) {
+                val keyed = albumSongs.mapTo(ArrayList(albumSongs.size)) { it to it.fileName.lowercase(Locale.ROOT) }
+                keyed.sortBy { it.second }
+                return keyed.map { it.first }
+            }
+            previous = name
+        }
+        return albumSongs
     }
+    // A strict track sequence needs neither filename tie breaking nor a sorted copy.
+    var disc = 0
+    var track = 0
+    var ordered = true
+    for (song in albumSongs) {
+        val nextDisc = song.discNumber.coerceAtLeast(1)
+        if (song.trackNumber <= 0 || nextDisc < disc || nextDisc == disc && song.trackNumber <= track) {
+            ordered = false
+            break
+        }
+        disc = nextDisc
+        track = song.trackNumber
+    }
+    if (ordered) return albumSongs
     var fileNames: MutableMap<String, String>? = null
     return albumSongs.sortedWith { a, b ->
         var order = a.discNumber.coerceAtLeast(1).compareTo(b.discNumber.coerceAtLeast(1))
@@ -562,20 +585,13 @@ internal fun sortAlbumSongs(albumSongs: List<Song>): List<Song> {
 
 internal fun Song.qualityNeedsEnrichment(): Boolean {
     if (audioQuality.isNullOrBlank()) return true
-    val normalizedFormat = audioFormat.uppercase()
-    return when {
-        isLossyFormat(normalizedFormat) -> !audioQuality.contains("/")
-        isLosslessFormat(normalizedFormat) -> !audioQuality.hasLosslessQuality()
+    if (audioFormat in LOSSLESS_AUDIO_FORMATS) return !audioQuality.hasLosslessQuality()
+    if (audioFormat in LOSSY_AUDIO_FORMATS) return '/' !in audioQuality
+    return when (audioFormat.uppercase(Locale.ROOT)) {
+        in LOSSLESS_AUDIO_FORMATS -> !audioQuality.hasLosslessQuality()
+        in LOSSY_AUDIO_FORMATS -> '/' !in audioQuality
         else -> false
     }
-}
-
-private fun isLossyFormat(format: String): Boolean {
-    return format in LOSSY_AUDIO_FORMATS
-}
-
-private fun isLosslessFormat(format: String): Boolean {
-    return format in LOSSLESS_AUDIO_FORMATS
 }
 
 internal fun isSupportedAudioExtension(extension: String): Boolean {
@@ -583,7 +599,10 @@ internal fun isSupportedAudioExtension(extension: String): Boolean {
 }
 
 internal fun isSupportedAudioFileName(fileName: String): Boolean {
-    return fileName.substringAfterLast('.', "").let(::isSupportedAudioExtension)
+    // Avoid allocating an extension and a lowercase copy for common library formats.
+    if (fileName.endsWith(".mp3", ignoreCase = true)) return "mp3" in AudioFormatPolicy.scannerExtensions
+    if (fileName.endsWith(".flac", ignoreCase = true)) return "flac" in AudioFormatPolicy.scannerExtensions
+    return isSupportedAudioExtension(fileName.substringAfterLast('.', ""))
 }
 
 internal fun isSupportedLibrarySong(song: Song): Boolean {
@@ -610,7 +629,7 @@ private val SUPPORTED_DETECTED_FORMAT_NAMES = setOf(
     "MKA",
 )
 
-private const val FILTER_FINGERPRINT_VERSION = 4
+private const val FILTER_FINGERPRINT_VERSION = 5
 
 private val LOSSY_AUDIO_FORMATS = setOf(
     "MP3",
@@ -629,12 +648,14 @@ private val LOSSY_AUDIO_FORMATS = setOf(
 private val LOSSLESS_AUDIO_FORMATS = setOf("FLAC", "WAV")
 private val LOSSLESS_QUALITY_REGEX = Regex("""\d{1,2}/\d{1,3}(?:\.\d{1,3})?kHz""")
 
-// A scan typically sees the same bit depth and sample rate on consecutive tracks.
+// Adjacent albums and mixed-quality compilations often alternate between two rates.
 @Volatile private var lastValidLosslessQuality: String? = null
+@Volatile private var previousValidLosslessQuality: String? = null
 
 private fun String.hasLosslessQuality(): Boolean {
-    if (this == lastValidLosslessQuality) return true
+    if (this == lastValidLosslessQuality || this == previousValidLosslessQuality) return true
     if (!LOSSLESS_QUALITY_REGEX.matches(this)) return false
+    previousValidLosslessQuality = lastValidLosslessQuality
     lastValidLosslessQuality = this
     return true
 }

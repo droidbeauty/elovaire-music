@@ -54,23 +54,23 @@ internal object MediaFilePathResolver {
         displayName: String?,
         roots: List<File>,
     ): String? {
+        if (relativePath.isNullOrBlank()) return null
         val normalizedName = displayName?.trim()?.ifBlank { null } ?: return null
         if (normalizedName == "." || normalizedName == ".." || '/' in normalizedName || '\\' in normalizedName) {
             return null
         }
-        val normalizedRelativePath = relativePath
-            ?.trim()
-            ?.replace('\\', '/')
-            ?.trim('/')
-            ?.ifBlank { null }
-        roots.forEach { root ->
-            val childPath = normalizedRelativePath
-                ?.let { "$it/$normalizedName" }
-                ?: normalizedName
-            val candidate = root.resolveContainedChild(childPath) ?: return@forEach
-            if (candidate.isFile) return candidate.absolutePath
+        val folder = relativePath.trim().replace('\\', '/').trim('/')
+        if (folder.hasUnsafeMediaSegments()) return null
+        val child = if (folder.isEmpty()) normalizedName else "$folder/$normalizedName"
+        var match: String? = null
+        for (root in roots) {
+            val candidate = root.resolveContainedChild(child) ?: continue
+            if (!candidate.isFile) continue
+            // Without a volume, identical paths on two devices cannot identify a file.
+            if (match != null && match != candidate.absolutePath) return null
+            match = candidate.absolutePath
         }
-        return null
+        return match
     }
 
     private fun ContentResolver.queryMediaStoreFilePath(
@@ -125,6 +125,9 @@ internal object MediaFilePathResolver {
     }
 }
 
+internal fun String.hasUnsafeMediaSegments(): Boolean =
+    '\u0000' in this || this == ".." || startsWith("../") || endsWith("/..") || "/../" in this
+
 internal fun mediaStoreRootsForVolume(
     roots: List<File>,
     primaryRoot: File,
@@ -174,6 +177,7 @@ internal class MediaStoreScanPathResolver(
         displayName: String?,
         volumeName: String?,
     ): String? {
+        if (relativePath.isNullOrBlank()) return null
         val roots = lastRoots?.takeIf { lastVolumeName == volumeName } ?: run {
             val cacheKey = volumeName?.trim()?.lowercase(Locale.ROOT).orEmpty()
             cachedRootsForVolume(rootsByVolume, cacheKey) {

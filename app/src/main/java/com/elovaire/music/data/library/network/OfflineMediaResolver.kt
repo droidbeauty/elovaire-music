@@ -70,6 +70,8 @@ internal class OfflineMediaResolver(
                                 handleTransferred = true
                                 null
                             } else {
+                                context.ensureActive()
+                                checkCurrent()
                                 OfflineResolvedRead(handle, metadata.revisionKey, lease).also {
                                     handoff.set(it)
                                     handedOff = true
@@ -121,7 +123,7 @@ internal class OfflineMediaResolver(
             return null
         }
         val name = media.fileName ?: return null
-        val revisionKey = media.revisionKey ?: return null
+        val revisionKey = media.revisionKey?.takeIf(String::isNotBlank) ?: return null
         if (expectedRevisionKey != null && revisionKey != expectedRevisionKey) return null
         return OfflineSnapshotMetadata(hash, size, name, revisionKey)
     }

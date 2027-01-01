@@ -45,10 +45,12 @@ internal class MediaStoreRowProcessor(
         }
         decisionMap.recordPreflightPassed()
 
-        val effectiveDurationMs = effectiveDuration(row)
         val mediaStoreIdentityKey = MediaIdentityResolver.mediaStore(row.volumeName, row.id)?.stableKey
         val uriKey = mediaStoreIdentityKey ?: row.uri.toString()
         val revisionKey = sourceRevisionKey(row)
+        val detectedFormat = detectFormat(row, revisionKey, mediaStoreIdentityKey, preflight?.candidate?.detectedFormat)
+        val effectiveDurationMs = effectiveDuration(row).takeIf { it > 0L }
+            ?: detectedFormat.durationMs?.takeIf { it > 0L } ?: 0L
         val cachedMetadata = metadataCache[uriKey]
             ?.takeIf { cached ->
                 cached.matches(
@@ -61,7 +63,6 @@ internal class MediaStoreRowProcessor(
                     requireEnriched = enrichMetadata,
                 )
             }
-        val detectedFormat = detectFormat(row, revisionKey, mediaStoreIdentityKey, preflight?.candidate?.detectedFormat)
         val candidate = AudioScanCandidateMapper
             .toCandidate(row, detectedFormat)
             .copy(durationMs = effectiveDurationMs)
@@ -269,7 +270,7 @@ internal class MediaStoreRowProcessor(
                     val nameIndex = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Genres.NAME)
                     var resolved: String? = null
                     while (cursor.moveToNext()) {
-                        val candidate = cursor.getString(nameIndex).trim()
+                        val candidate = cursor.getString(nameIndex)?.trim() ?: continue
                         if (candidate.isNotBlank()) {
                             resolved = candidate
                             break

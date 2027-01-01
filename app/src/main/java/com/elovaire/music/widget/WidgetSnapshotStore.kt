@@ -44,7 +44,7 @@ internal class AtomicWidgetSnapshotStore private constructor(
     @Suppress("TooGenericExceptionCaught")
     override suspend fun writeIfChanged(snapshot: WidgetPlaybackSnapshot): Boolean = withContext(ioDispatcher) {
         mutex.withLock {
-            require(snapshot.schemaVersion == WidgetPlaybackSnapshot.CURRENT_SCHEMA_VERSION)
+            require(snapshot.isValid()) { "Invalid widget snapshot" }
             val current = loadLocked()
             if (current?.hasSameWidgetContent(snapshot) == true) return@withLock false
             require(snapshot.contentRevision > (current?.contentRevision ?: 0L) ||
@@ -93,12 +93,21 @@ internal class AtomicWidgetSnapshotStore private constructor(
     }
 }
 
+private fun WidgetPlaybackSnapshot.isValid(): Boolean {
+    val limit = WidgetPlaybackSnapshot.MAX_TEXT_LENGTH
+    return schemaVersion == WidgetPlaybackSnapshot.CURRENT_SCHEMA_VERSION &&
+        contentRevision > 0 && currentSongId != 0L && capturedAtElapsedRealtimeMs >= 0 &&
+        (durationMs ?: 0L) >= 0 && (artworkIdentity == null || artworkIdentity.songId == currentSongId) &&
+        title.length <= limit && artist.length <= limit && (album?.length ?: 0) <= limit &&
+        (artworkUri?.length ?: 0) <= limit && (mediaUri?.length ?: 0) <= limit
+}
+
 internal object WidgetPlaybackSnapshotCodec {
     const val MAX_FILE_BYTES = 64 * 1024
     private const val MAGIC = 0x454C5753
 
     fun encode(snapshot: WidgetPlaybackSnapshot): ByteArray {
-        val bytes = ByteArrayOutputStream()
+        val bytes = ByteArrayOutputStream(128 + snapshot.title.length + snapshot.artist.length)
         DataOutputStream(bytes).use { output ->
             output.writeInt(MAGIC)
             output.writeInt(snapshot.schemaVersion)
@@ -129,6 +138,12 @@ internal object WidgetPlaybackSnapshotCodec {
         return bytes.toByteArray()
     }
 
+    private fun DataInputStream.readFlag(): Boolean = when (readUnsignedByte()) {
+        0 -> false
+        1 -> true
+        else -> throw IOException("Invalid widget state flag")
+    }
+
     fun decode(bytes: ByteArray?): WidgetPlaybackSnapshot? {
         if (bytes == null || bytes.size > MAX_FILE_BYTES) return null
         return try {
@@ -137,28 +152,24 @@ internal object WidgetPlaybackSnapshotCodec {
                 val schemaVersion = input.readInt()
                 if (schemaVersion != WidgetPlaybackSnapshot.CURRENT_SCHEMA_VERSION) return null
                 val revision = input.readLong()
-                val songId = if (input.readBoolean()) input.readLong() else null
+                val songId = if (input.readFlag()) input.readLong() else null
                 val title = input.readUTF()
                 val artist = input.readUTF()
-                val album = if (input.readBoolean()) input.readUTF() else null
-                val artwork = if (input.readBoolean()) {
+                val album = if (input.readFlag()) input.readUTF() else null
+                val artwork = if (input.readFlag()) {
                     WidgetArtworkIdentity(input.readLong(), input.readLong())
                 } else {
                     null
                 }
-                val isPlaying = input.readBoolean()
-                val transportShowsPause = input.readBoolean()
+                val isPlaying = input.readFlag()
+                val transportShowsPause = input.readFlag()
                 val repeatMode = WidgetRepeatMode.entries.getOrNull(input.readUnsignedByte()) ?: return null
-                val shuffleEnabled = input.readBoolean()
-                val durationMs = if (input.readBoolean()) input.readLong() else null
+                val shuffleEnabled = input.readFlag()
+                val durationMs = if (input.readFlag()) input.readLong() else null
                 val capturedAt = input.readLong()
-                val artworkUri = if (input.readBoolean()) input.readUTF() else null
-                val mediaUri = if (input.readBoolean()) input.readUTF() else null
+                val artworkUri = if (input.readFlag()) input.readUTF() else null
+                val mediaUri = if (input.readFlag()) input.readUTF() else null
                 if (input.available() != 0) return null
-                if (revision < 0L || capturedAt < 0L) return null
-                if (durationMs?.let { it < 0L } == true) return null
-                if (artwork?.songId?.let { it != songId } == true) return null
-                if (listOf(title, artist, album.orEmpty(), artworkUri.orEmpty(), mediaUri.orEmpty()).any { it.length > WidgetPlaybackSnapshot.MAX_TEXT_LENGTH }) return null
                 WidgetPlaybackSnapshot(
                     schemaVersion = schemaVersion,
                     contentRevision = revision,
@@ -175,7 +186,7 @@ internal object WidgetPlaybackSnapshotCodec {
                     capturedAtElapsedRealtimeMs = capturedAt,
                     artworkUri = artworkUri,
                     mediaUri = mediaUri,
-                )
+                ).takeIf { it.isValid() }
             }
         } catch (_: IOException) {
             null

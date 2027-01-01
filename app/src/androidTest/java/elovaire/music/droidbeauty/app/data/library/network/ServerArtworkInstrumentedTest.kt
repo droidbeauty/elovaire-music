@@ -39,6 +39,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ServerArtworkInstrumentedTest {
     @Test
+    fun embeddedArtworkPreservesEscapingAndOptionalSize() {
+        val source = NetworkLibrarySource("dav", "Library", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "music", "user", "key")
+        val path = "Artist + Album/01 & #?%=🎵.flac"
+        for (size in listOf(null, 0L, 1024L)) {
+            val uri = ServerArtworkUri.createEmbedded(source, 1, 2, path, size, 3)
+            val parsed = requireNotNull(ServerArtworkUri.parse(uri))
+            assertEquals(path, parsed.artworkId)
+            assertEquals(size?.takeIf { it > 0 }, parsed.embeddedSize)
+            assertEquals(serverInventoryScope(source), parsed.sourceScope)
+        }
+    }
+
+    @Test
     fun artworkQueryRequiresEveryFieldExactlyOnce() {
         val source = NetworkLibrarySource("server", "NAS", NetworkLibraryProtocol.Jellyfin,
             "https://nas.example", "", "user", "key")
@@ -94,6 +108,38 @@ class ServerArtworkInstrumentedTest {
         val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200)
             .message("fixture").body(body).build()
         assertThrows(IOException::class.java) { readServerArtwork(response) }
+    }
+
+    @Test
+    fun artworkReadAndPurgeDoNotFollowSymbolicLinks() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = UUID.randomUUID().toString()
+        val cache = ServerArtworkDiskCache(context)
+        val ref = ServerArtworkReference(id, "scope", 1, 1, "cover", 2)
+        val source = context.filesDir.resolve("server_artwork_v1").resolve(networkFingerprint(id))
+        val fixture = context.cacheDir.resolve("art-$id").apply { mkdirs() }
+        val original = fixture.resolve("original").apply { writeBytes(byteArrayOf(1, 2)) }
+        try {
+            cache.store(ref, byteArrayOf(3)) { true }
+            val cached = source.resolve(networkFingerprint(ref.sourceScope)).listFiles()!!.single()
+            assertTrue(cached.delete())
+            java.nio.file.Files.createSymbolicLink(cached.toPath(), original.toPath())
+            assertNull(cache.read(ref))
+            java.nio.file.Files.delete(cached.toPath())
+            val scope = checkNotNull(cached.parentFile)
+            java.nio.file.Files.delete(scope.toPath())
+            java.nio.file.Files.createSymbolicLink(scope.toPath(), fixture.toPath())
+            val linkedFile = fixture.resolve(cached.name).apply { writeBytes(byteArrayOf(7)) }
+            assertNull(cache.read(ref))
+            assertThrows(IOException::class.java) { cache.store(ref, byteArrayOf(4)) { true } }
+            cache.remove(ref)
+            assertArrayEquals(byteArrayOf(7), linkedFile.readBytes())
+            cache.purgeSource(id)
+            assertArrayEquals(byteArrayOf(1, 2), original.readBytes())
+        } finally {
+            cache.purgeSource(id)
+            fixture.deleteRecursively()
+        }
     }
 
     @Test

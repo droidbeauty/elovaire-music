@@ -480,6 +480,7 @@ internal fun shouldShowHomeEmptyLibraryState(
 internal data class ExpandOrigin(
     val xFraction: Float = 0.5f,
     val yFraction: Float = 0.5f,
+    val artworkToken: Long? = null,
 )
 
 internal enum class AlbumOpenSource {
@@ -598,7 +599,7 @@ internal fun String?.normalizedNavigationRoute(): String? {
 }
 
 internal fun String?.isExpandFromTileRoute(): Boolean = when (normalizedNavigationRoute()) {
-    RootRouteRegistry.ALBUM, RootRouteRegistry.PLAYLIST -> true
+    RootRouteRegistry.ALBUM, RootRouteRegistry.PLAYLIST, RootRouteRegistry.SMART_PLAYLIST -> true
     else -> false
 }
 
@@ -683,9 +684,10 @@ internal fun Rect.coerceWithin(bounds: Rect): Rect {
 internal fun Rect?.toExpandOrigin(
     screenWidthPx: Float,
     screenHeightPx: Float,
+    artworkToken: Long? = null,
 ): ExpandOrigin {
     if (this == null || screenWidthPx <= 0f || screenHeightPx <= 0f) {
-        return ExpandOrigin()
+        return ExpandOrigin(artworkToken = artworkToken)
     }
 
     val centerX = (left + right) / 2f
@@ -693,5 +695,6 @@ internal fun Rect?.toExpandOrigin(
     return ExpandOrigin(
         xFraction = (centerX / screenWidthPx).coerceIn(0.1f, 0.9f),
         yFraction = (centerY / screenHeightPx).coerceIn(0.1f, 0.9f),
+        artworkToken = artworkToken,
     )
 }

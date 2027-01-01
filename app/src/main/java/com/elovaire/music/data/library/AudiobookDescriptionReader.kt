@@ -59,7 +59,7 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
         readTimeoutMs = 8_000,
     ), onlineServicesEnabled: () -> Boolean = { true }) : this(
         googleBooks = GoogleBooksDescriptionProvider(transport),
-        openLibrary = OpenLibraryDescriptionProvider(transport),
+        openLibrary = OpenLibraryDescriptionProvider(transport, onlineServicesEnabled),
         onlineServicesEnabled = onlineServicesEnabled,
     )
 
@@ -89,9 +89,9 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
             ?.takeIf(String::isNotBlank)
             ?.let { return it }
 
+        if (!onlineServicesEnabled()) return null
         val metadata = book.lookupMetadata()
         if (metadata.title.isBlank()) return null
-        if (!onlineServicesEnabled()) return null
         val key = descriptionKey(metadata)
         val claim = synchronized(cacheLock) {
             descriptionCache[key]?.let { entry ->
@@ -104,12 +104,12 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
         }
         when (claim) {
             is DescriptionClaim.Cached -> return claim.value
-            is DescriptionClaim.Await -> return claim.deferred.await()
+            is DescriptionClaim.Await -> return claim.deferred.await().takeIf { onlineServicesEnabled() }
             is DescriptionClaim.Owner -> Unit
         }
 
         val deferred = claim.deferred
-        val value = try {
+        val result = runCatching {
             val fetched = fetchDescription(metadata)
             currentCoroutineContext().ensureActive()
             if (fetched.cacheable && onlineServicesEnabled()) {
@@ -124,16 +124,14 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
                     }
                 }
             }
-            fetched.value
-        } catch (failure: Throwable) {
-            // A resumed waiter can retry immediately, even on this same thread.
-            synchronized(cacheLock) { inFlight.remove(key, deferred) }
-            deferred.completeExceptionally(failure)
-            throw failure
+            fetched.value.takeIf { onlineServicesEnabled() }
         }
+        // Remove the claim before a resumed waiter can retry on this same thread.
         synchronized(cacheLock) { inFlight.remove(key, deferred) }
-        deferred.complete(value)
-        return value
+        return result
+            .onSuccess(deferred::complete)
+            .onFailure(deferred::completeExceptionally)
+            .getOrThrow()
     }
 
     private suspend fun fetchDescription(metadata: AudiobookLookupMetadata): FetchResult {
@@ -237,8 +235,10 @@ internal class GoogleBooksDescriptionProvider(
 
 internal class OpenLibraryDescriptionProvider(
     private val transport: BoundedHttpTransport,
+    private val onlineServicesEnabled: () -> Boolean = { true },
 ) : AudiobookDescriptionProvider {
     override suspend fun lookup(metadata: AudiobookLookupMetadata): AudiobookDescriptionProviderResult {
+        if (!onlineServicesEnabled()) return AudiobookDescriptionProviderResult.TemporaryFailure
         val queryParameters = buildList {
             val isbn = metadata.identifiers.firstNotNullOfOrNull(::normalizeIsbn)
             if (isbn != null) {
@@ -262,8 +262,9 @@ internal class OpenLibraryDescriptionProvider(
                 metadata,
                 parseOpenLibraryCandidates(String(search.body, StandardCharsets.UTF_8)),
             ) ?: return AudiobookDescriptionProviderResult.NoMatch
-            val workKey = candidate.providerKey?.takeIf { it.matches(WORK_KEY_REGEX) }
+            val workKey = candidate.providerKey
                 ?: return AudiobookDescriptionProviderResult.NoMatch
+            if (!onlineServicesEnabled()) return AudiobookDescriptionProviderResult.TemporaryFailure
             val work = transport.get(
                 rawUrl = "https://openlibrary.org$workKey.json",
                 headers = mapOf("Accept" to "application/json", "User-Agent" to "Elovaire/1.0"),
@@ -292,7 +293,6 @@ internal class OpenLibraryDescriptionProvider(
     private companion object {
         const val SEARCH_RESPONSE_BYTES = 256 * 1024
         const val WORK_RESPONSE_BYTES = 256 * 1024
-        val WORK_KEY_REGEX = Regex("^/works/[A-Za-z0-9_-]+$")
     }
 }
 
@@ -343,11 +343,17 @@ internal object AudiobookDescriptionMatcher {
         val requestedTitle = metadata.title
         val candidateTitle = normalizeAudiobookMetadataText(candidate.title)
         if (requestedTitle.isBlank() || candidateTitle.isBlank()) return null
+        if (metadata.author == null && requestedTitle != candidateTitle) return null
         val editionText = if (candidate.subtitle.isNullOrEmpty()) candidateTitle
             else normalizeAudiobookMetadataText("${candidate.title} ${candidate.subtitle}")
         if (EDITION_WORDS.any { it in editionText && it !in requestedTitle }) return null
 
         val titleScore = titleScore(requestedTitle, candidateTitle, candidate) ?: return null
+        val authorScore = scoreAuthorAndYear(metadata, candidate) ?: return null
+        return titleScore + authorScore
+    }
+
+    private fun scoreAuthorAndYear(metadata: Request, candidate: AudiobookDescriptionCandidate): Int? {
         val requestedAuthor = metadata.author
         val candidateAuthors = candidate.authors.filter(String::isMeaningfulBookAuthor)
         val authorScore = when {
@@ -358,10 +364,10 @@ internal object AudiobookDescriptionMatcher {
         }
         if (requestedAuthor != null && authorScore < MIN_AUTHOR_SCORE) return null
         if (metadata.releaseYear != null && candidate.releaseYear != null &&
-            kotlin.math.abs(metadata.releaseYear - candidate.releaseYear) > MAX_YEAR_DISTANCE
+            kotlin.math.abs(metadata.releaseYear.toLong() - candidate.releaseYear) > MAX_YEAR_DISTANCE
         ) return null
         if (requestedAuthor == null && candidateAuthors.isNotEmpty() && metadata.releaseYear == null) return null
-        return titleScore + authorScore
+        return authorScore
     }
 
     private fun titleScore(requested: String, candidate: String, book: AudiobookDescriptionCandidate): Int? {
@@ -372,7 +378,9 @@ internal object AudiobookDescriptionMatcher {
         if (candidateBase != book.title && normalizeAudiobookMetadataText(candidateBase) == requested) {
             return if (book.subtitle.isNullOrBlank()) 95 else 98
         }
-        if (requested.split(' ').toSet() == candidate.split(' ').toSet()) return 96
+        if (requested.length == candidate.length && ' ' in requested &&
+            requested.split(' ').sorted() == candidate.split(' ').sorted()
+        ) return 96
         if (' ' in requested && candidate.startsWith("$requested ")) return 88
         return null
     }
@@ -380,10 +388,17 @@ internal object AudiobookDescriptionMatcher {
     private fun authorScore(first: String, candidate: String): Int {
         val second = normalizeAudiobookMetadataText(candidate)
         if (first == second) return 100
-        if (first.split(' ').toSet() == second.split(' ').toSet()) return 94
-        val requestedInitials = first.split(' ').mapNotNull { it.firstOrNull() }.joinToString("")
-        val candidateInitials = second.split(' ').mapNotNull { it.firstOrNull() }.joinToString("")
-        return if (requestedInitials == candidateInitials) 88 else 0
+        val requested = first.split(' ')
+        val actual = second.split(' ')
+        if (requested.size != actual.size || requested.size < 2) return 0
+        if (requested.sorted() == actual.sorted()) return 94
+        if (requested.last() != actual.last()) return 0
+        for (index in 0 until requested.lastIndex) {
+            val left = requested[index]
+            val right = actual[index]
+            if (left != right && (left.firstOrNull() != right.firstOrNull() || minOf(left.length, right.length) != 1)) return 0
+        }
+        return 88
     }
 
     private const val MIN_AUTHOR_SCORE = 88
@@ -402,49 +417,61 @@ internal object AudiobookDescriptionMatcher {
     )
 }
 
-private fun Audiobook.uniqueReleaseYear(): Int? = parts.asSequence()
-    .mapNotNull { it.song.releaseYear }
-    .distinct()
-    .take(2)
-    .singleOrNull()
+private fun Audiobook.uniqueReleaseYear(): Int? {
+    var year: Int? = null
+    for (part in parts) {
+        val known = part.song.releaseYear?.takeIf { it in 1..9999 } ?: continue
+        if (year != null && year != known) return null
+        year = known
+    }
+    return year
+}
 
 internal fun parseGoogleBooksCandidates(body: String): List<AudiobookDescriptionCandidate> {
-    val items = JSONObject(body).optJSONArray("items") ?: return emptyList()
-    return (0 until items.length()).mapNotNull { index ->
+    val root = JSONObject(body)
+    if (!root.has("items") && root.optString("totalItems") == "0") return emptyList()
+    val items = root.getJSONArray("items")
+    val candidates = (0 until items.length()).mapNotNull { index ->
         val volumeInfo = items.optJSONObject(index)?.optJSONObject("volumeInfo") ?: return@mapNotNull null
         AudiobookDescriptionCandidate(
-            title = volumeInfo.optString("title"),
-            subtitle = volumeInfo.optString("subtitle").takeIf(String::isNotBlank),
+            title = (volumeInfo.opt("title") as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null,
+            subtitle = (volumeInfo.opt("subtitle") as? String)?.takeIf(String::isNotBlank),
             authors = volumeInfo.optStringArray("authors"),
             releaseYear = volumeInfo.optString("publishedDate").firstYear(),
-            description = normalizeBookDescription(volumeInfo.optString("description")),
+            description = (volumeInfo.opt("description") as? String)?.let(::normalizeBookDescription),
             identifier = volumeInfo.optJSONArray("industryIdentifiers")
                 ?.optJSONObject(0)
                 ?.optString("identifier")
                 ?.takeIf(String::isNotBlank),
         )
     }
+    if (candidates.isEmpty() && (items.length() > 0 || (root.optLong("totalItems", 0) > 0))) {
+        throw JSONException("Invalid Google Books results")
+    }
+    return candidates
 }
 
 private fun parseOpenLibraryCandidates(body: String): List<AudiobookDescriptionCandidate> {
-    val docs = JSONObject(body).optJSONArray("docs") ?: return emptyList()
-    return (0 until docs.length()).mapNotNull { index ->
+    val docs = JSONObject(body).getJSONArray("docs")
+    val candidates = (0 until docs.length()).mapNotNull { index ->
         val doc = docs.optJSONObject(index) ?: return@mapNotNull null
         AudiobookDescriptionCandidate(
-            title = doc.optString("title"),
-            subtitle = doc.optString("subtitle").takeIf(String::isNotBlank),
+            title = (doc.opt("title") as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null,
+            subtitle = (doc.opt("subtitle") as? String)?.takeIf(String::isNotBlank),
             authors = doc.optStringArray("author_name"),
-            releaseYear = doc.optInt("first_publish_year").takeIf { it > 0 },
-            providerKey = doc.optString("key").takeIf(String::isNotBlank),
+            releaseYear = doc.optString("first_publish_year").toIntOrNull()?.takeIf { it in 1..9999 },
+            providerKey = (doc.opt("key") as? String)?.takeIf(WORK_KEY_REGEX::matches) ?: return@mapNotNull null,
         )
     }
+    if (docs.length() > 0 && candidates.isEmpty()) throw JSONException("Invalid Open Library results")
+    return candidates
 }
 
 private fun parseOpenLibraryDescription(body: String): String? {
     val value = JSONObject(body).opt("description")
     val description = when (value) {
         is String -> value
-        is JSONObject -> value.optString("value")
+        is JSONObject -> value.opt("value") as? String ?: return null
         null -> ""
         else -> ""
     }
@@ -453,9 +480,10 @@ private fun parseOpenLibraryDescription(body: String): String? {
 
 private fun org.json.JSONObject.optStringArray(name: String): List<String> {
     val array = optJSONArray(name) ?: return emptyList()
-    return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+    return (0 until array.length()).mapNotNull { (array.opt(it) as? String)?.takeIf(String::isNotBlank) }
 }
 
+private val WORK_KEY_REGEX = Regex("^/works/[A-Za-z0-9_-]+$")
 private val PUBLICATION_YEAR = Regex("\\b\\d{4}\\b")
 private val COMBINING_MARKS = Regex("\\p{M}+")
 private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{Nd}]+")
@@ -463,37 +491,44 @@ private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{Nd}]+")
 private fun String.firstYear(): Int? = PUBLICATION_YEAR.find(this)?.value?.toIntOrNull()
 
 internal fun normalizeAudiobookMetadataText(value: String): String {
+    if (value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == ' ' } && "  " !in value) {
+        return value.trim().lowercase(Locale.ROOT)
+    }
     val unaccented = if (value.all { it.code < 128 }) value else {
         Normalizer.normalize(value, Normalizer.Form.NFKD).replace(COMBINING_MARKS, "")
     }
     return unaccented.lowercase(Locale.ROOT).replace(WORD_SEPARATORS, " ").trim()
 }
 
+private val DESCRIPTION_BREAK = Regex("""<br\s*/?>|</(?:p|div|li)>""", RegexOption.IGNORE_CASE)
+private val DESCRIPTION_TAG = Regex("<[^<>]*>")
+private val DESCRIPTION_ENTITY = Regex("""&(?:nbsp|amp|lt|gt|quot|apos|#(?:x[0-9a-f]+|[0-9]+));""", RegexOption.IGNORE_CASE)
+private val DESCRIPTION_SPACES = Regex("""[ \t\x0B\f\r]+""")
+private val DESCRIPTION_LINES = Regex("""\n{3,}""")
+
 private fun normalizeBookDescription(value: String): String? {
-    val normalized = value
-        .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\\n")
-        .replace(Regex("</(p|div|li)>", RegexOption.IGNORE_CASE), "\\n")
-        .replace(Regex("<[^>]*>"), " ")
-        .replace("&nbsp;", " ", ignoreCase = true)
-        .replace("&amp;", "&", ignoreCase = true)
-        .replace("&lt;", "<", ignoreCase = true)
-        .replace("&gt;", ">", ignoreCase = true)
-        .replace("&quot;", "\"", ignoreCase = true)
-        .replace("&apos;", "'", ignoreCase = true)
-        .replace("&#39;", "'", ignoreCase = true)
-        .replace(Regex("&#(x[0-9a-fA-F]+|[0-9]+);")) { match ->
-            match.groupValues[1]
-                .removePrefix("x")
-                .toIntOrNull(if (match.groupValues[1].startsWith("x")) 16 else 10)
-                ?.let { codePoint -> String(Character.toChars(codePoint)) }
-                ?: match.value
+    val plain = if ('<' in value) value.replace(DESCRIPTION_BREAK, "\n").replace(DESCRIPTION_TAG, " ") else value
+    val decoded = if ('&' !in plain) plain else DESCRIPTION_ENTITY.replace(plain) { match ->
+        when (val entity = match.value.lowercase(Locale.ROOT)) {
+            "&nbsp;" -> " "
+            "&amp;" -> "&"
+            "&lt;" -> "<"
+            "&gt;" -> ">"
+            "&quot;" -> "\""
+            "&apos;" -> "'"
+            else -> {
+                val hex = entity[2] == 'x'
+                val point = entity.substring(if (hex) 3 else 2, entity.lastIndex).toIntOrNull(if (hex) 16 else 10)
+                if (point == null || !Character.isValidCodePoint(point) || point in 0xD800..0xDFFF || point == 0) {
+                    match.value
+                } else String(Character.toChars(point))
+            }
         }
-        .replace(Regex("[ \\t\\x0B\\f\\r]+"), " ")
-        .replace(Regex("\\n{3,}"), "\\n\\n")
-        .trim()
-        .take(EmbeddedDescriptionMetadata.MAX_CHARACTERS)
-        .trim()
-    return normalized.takeIf(String::isNotBlank)
+    }
+    val normalized = decoded.replace(DESCRIPTION_SPACES, " ").replace(DESCRIPTION_LINES, "\n\n").trim()
+    val max = EmbeddedDescriptionMetadata.MAX_CHARACTERS
+    val end = if (normalized.length > max && normalized[max - 1].isHighSurrogate()) max - 1 else max
+    return normalized.take(end).trimEnd().takeIf(String::isNotBlank)
 }
 
 private fun String.encodeQuery(): String = URLEncoder.encode(this, StandardCharsets.UTF_8.name())

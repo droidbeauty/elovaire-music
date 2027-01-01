@@ -8,6 +8,15 @@ import org.junit.Test
 
 class ArtistDiscographyRepositoryTest {
     @Test
+    fun impossibleReleaseDatesCannotSortAheadOfKnownDates() {
+        val dates = listOf("2023-02-29", "2024-02-29", "2024-13", "2024-06", "0000", "2022")
+        val albums = selectMusicBrainzArtistDiscography("Artist", dates.map {
+            MusicBrainzReleaseGroup(it, "Album", it, listOf("Artist"))
+        })
+        assertEquals(listOf("2024-06", "2024-02-29", "2022", null, null, null), albums.map { it.firstReleaseDate })
+    }
+
+    @Test
     fun exactAndNormalizedCreditsKeepTheFirstEquivalentRelease() {
         val first = MusicBrainzReleaseGroup("One Album", "Album", "2020", listOf("Example Artist"))
         val duplicate = first.copy(title = "one  album", artistNames = listOf("example\tartist"))

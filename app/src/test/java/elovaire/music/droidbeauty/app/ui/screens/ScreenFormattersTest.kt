@@ -15,6 +15,52 @@ import java.time.ZoneOffset
 
 class ScreenFormattersTest {
     @Test
+    fun albumProjectionReadsSongsOnceAndKeepsFirstValidYearAndNewestDate() {
+        val tracks = listOf(0, -1, 2020, 2021).mapIndexed { i, year ->
+            song(i.toLong(), 1L, 10L).copy(releaseYear = year, dateAddedSeconds = i.toLong())
+        }
+        var reads = 0
+        val counted = object : AbstractList<Song>() {
+            override val size = tracks.size
+            override fun get(index: Int): Song = tracks[index].also { reads++ }
+        }
+        val collection = album(1, 0).copy(songs = counted)
+        val entry = albumCollectionSortEntries(listOf(collection)).single()
+        assertEquals(tracks.size, reads)
+        assertEquals(2020, entry.releaseYear)
+        assertEquals(3L, entry.dateAddedSeconds)
+        assertEquals(AlbumCollectionSortEntry(collection), entry)
+    }
+
+    @Test
+    fun adjacentAndReturningArtistsKeepAllArtworkAndDistinctAlbums() {
+        val first = song(1, 1, 1000).copy(genre = "Jazz")
+        val cover = TestUri("content://covers/1")
+        val other = TestUri("content://covers/2")
+        val rows = listOf(first, first.copy(artUri = cover), first.copy(artUri = cover),
+            first.copy(artist = "Guest", artUri = cover), first.copy(albumId = 2L, artUri = other), first)
+        val artists = artistEntriesFor(rows)
+        assertEquals(2, artists.size)
+        assertEquals(5, artists.first().songCount)
+        assertEquals(2, artists.first().albumCount)
+        assertEquals(cover, artists.first().artUri)
+        assertEquals(listOf(cover, other), artists.first().artworkCandidates)
+        assertEquals(2, genreEntriesFor(rows).single().albumCount)
+        assertEquals(1, artists.last().albumCount)
+    }
+
+    @Test
+    fun playlistTotalsPreserveMissingRowsDuplicatesAndOverflowRules() {
+        val tracks = listOf(song(1, 1, 12), song(2, 1, -8), song(3, 1, Long.MAX_VALUE)).associateBy(Song::id)
+        val list = elovaire.music.droidbeauty.app.domain.model.Playlist(1, "Mix", listOf(1, 7, 1, 2, 7))
+        val detail = buildPlaylistDetailState(list, tracks)
+        assertEquals(listOf(1L, 1L, 2L), detail.songs.map(Song::id))
+        assertEquals(listOf(7L, 7L), detail.missingSongIds)
+        assertEquals(24L, detail.durationMs)
+        assertEquals(Long.MAX_VALUE, buildPlaylistDetailState(list.copy(songIds = list.songIds + 3L), tracks).durationMs)
+    }
+
+    @Test
     fun songSortKeysKeepWhitespaceAndFallBackFromBlankAlbumArtists() {
         val song = song(1L, 1L, 1000L).copy(artist = "Été", albumArtist = "  ", album = "A  B")
         val entries = songCollectionSortEntries(listOf(song, song.copy(id = 2L, albumArtist = "A  B")))

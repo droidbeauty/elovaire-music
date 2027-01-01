@@ -12,6 +12,26 @@ import android.net.TestUri
 
 class AudiobookDescriptionMatchingTest {
     @Test
+    fun matchingDoesNotTreatUnrelatedAuthorsWithSharedInitialsAsTheSamePerson() {
+        val candidate = AudiobookDescriptionCandidate("Book", authors = listOf("Jane Smith"), description = "A")
+        fun match(author: String) = AudiobookDescriptionMatcher.select(
+            AudiobookLookupMetadata("Book", author, null), listOf(candidate),
+        )
+        assertNull(match("John Smith"))
+        assertNull(match("Jane Stone"))
+        assertEquals(candidate, match("J. Smith"))
+        assertEquals(candidate, match("Smith Jane"))
+    }
+
+    @Test
+    fun missingAuthorCannotSelectASequelByPrefix() {
+        val metadata = AudiobookLookupMetadata("The Book", null, 2019)
+        assertNull(AudiobookDescriptionMatcher.select(metadata, listOf(
+            AudiobookDescriptionCandidate("The Book Two", releaseYear = 2019, description = "Sequel"),
+        )))
+    }
+
+    @Test
     fun matchingKeepsEditionExclusionsIdentifierPriorityAndTieOrder() {
         val request = AudiobookLookupMetadata("Café & Sea", "A. Morgan", 2024, setOf("9781234567897"))
         val first = AudiobookDescriptionCandidate("Cafe Sea", authors = listOf("A Morgan"), description = "First")

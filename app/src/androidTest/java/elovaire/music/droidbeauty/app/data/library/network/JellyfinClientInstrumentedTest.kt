@@ -8,6 +8,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
@@ -20,6 +21,74 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JellyfinClientInstrumentedTest {
+    @Test
+    fun rejectsAmbiguousAndIncompleteRangesAndPartialArtwork() {
+        val session = JellyfinSession("user", "token")
+        for (code in listOf(200, 206)) {
+            for (duplicate in listOf(false, true)) {
+                val http = fixture { chain ->
+                    Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
+                        .apply { if (duplicate) addHeader("Content-Range", "bytes 3-5/6") }
+                        .addHeader("Content-Range", if (duplicate) "bytes 0-2/3" else "bytes 0-2/6")
+                        .body("abc".toResponseBody("application/octet-stream".toMediaType())).build()
+                }
+                JellyfinClient("https://nas.example", "device", http).use { client ->
+                    assertThrows(IOException::class.java) { client.openOriginal(session, "id", 0, -1) }
+                    assertThrows(IOException::class.java) { client.artwork(session, "id", 256) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun enforcesChunkedByteLimitsAndDetectsShortReads() {
+        val session = JellyfinSession("user", "token")
+        for (code in listOf(200, 206)) {
+            val http = fixture { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
+                    .apply { if (code == 206) header("Content-Range", "bytes 0-5/6") }
+                    .body(Buffer().writeUtf8("abcd").asResponseBody(null, -1L)).build()
+            }
+            JellyfinClient("https://nas.example", "device", http).use { client ->
+                client.openOriginal(session, "id", 0, if (code == 200) 3L else 6L).use { read ->
+                    if (code == 206) assertThrows(IOException::class.java) { read.input.readBytes() }
+                    else {
+                        assertEquals('a'.code, read.input.read())
+                        assertEquals("bc", read.input.readBytes().decodeToString())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun rejectsNonStringSessionCredentials() {
+        for (body in listOf(
+            """{"AccessToken":null,"User":{"Id":"user"}}""",
+            """{"AccessToken":"token","User":{"Id":null}}""",
+        )) {
+            JellyfinClient("https://nas.example", "device", fixture { response(it, body) }).use { client ->
+                assertThrows(IOException::class.java) { client.authenticate("user", "secret") }
+            }
+        }
+    }
+
+    @Test
+    fun skipsInvalidMetadataWithoutInventingTags() {
+        val http = fixture { response(it, """{"TotalRecordCount":1,"Items":[{"Id":"id","Name":null,
+            "Artists":[null," ",5,"Artist"],"Genres":["Jazz",null],"IndexNumber":4294967297,
+            "ParentIndexNumber":"2","ProductionYear":4294969296}]}""") }
+        JellyfinClient("https://nas.example", "device", http).use { client ->
+            val item = client.listTracks(JellyfinSession("user", "token"), 0, 1).items.single()
+            assertEquals("", item.title)
+            assertEquals(listOf("Artist"), item.artists)
+            assertEquals("Jazz", item.genre)
+            assertEquals(null, item.trackNumber)
+            assertEquals(null, item.releaseYear)
+            assertEquals(2, item.discNumber)
+        }
+    }
+
     @Test
     fun rejectsMisdirectedPagesAndLossyRecordCounts() {
         val session = JellyfinSession("user", "token")

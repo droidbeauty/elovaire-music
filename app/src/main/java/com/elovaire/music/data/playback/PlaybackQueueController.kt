@@ -411,27 +411,28 @@ private fun prepareQueuedMetadataLookup(
     updatedSongs: List<Song>,
     checkCancellation: () -> Unit,
 ): QueuedMetadataLookup {
-    val remainingIds = hashSetOf<Long>()
+    val queuedIds = hashSetOf<Long>()
     val queuedIdentities = hashSetOf<String>()
     val queuedPaths = hashSetOf<String>()
     queue.forEachIndexed { index, song ->
         if (index and 127 == 0) checkCancellation()
-        remainingIds += song.id
+        queuedIds += song.id
         queuedIdentities += MediaIdentityResolver.stableKey(song)
-        LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)?.let(queuedPaths::add)
+        LibrarySongDuplicateResolver.realPath(song)?.let(queuedPaths::add)
     }
-    val songsById = LinkedHashMap<Long, Song>(remainingIds.size)
+    val songsById = LinkedHashMap<Long, Song>(queuedIds.size)
+    val ambiguousIds = hashSetOf<Long>()
     val songsByIdentity = LinkedHashMap<String, Song>()
     val songsByPath = LinkedHashMap<String, Song>()
     val ambiguousIdentities = hashSetOf<String>()
     val ambiguousPaths = hashSetOf<String>()
     updatedSongs.forEachIndexed { index, song ->
         if (index and 127 == 0) checkCancellation()
-        if (remainingIds.remove(song.id)) songsById[song.id] = song
+        if (song.id in queuedIds) songsById.putUnique(song.id, song, ambiguousIds)
         val identity = MediaIdentityResolver.stableKey(song)
         if (identity in queuedIdentities) songsByIdentity.putUnique(identity, song, ambiguousIdentities)
         if (queuedPaths.isNotEmpty()) {
-            val path = LibrarySongDuplicateResolver.normalizedRealPath(song.libraryPath)
+            val path = LibrarySongDuplicateResolver.realPath(song)
             if (path != null && path in queuedPaths) songsByPath.putUnique(path, song, ambiguousPaths)
         }
     }

@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.motion
 
+import elovaire.music.droidbeauty.app.core.runBestEffort
 import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
@@ -57,7 +58,7 @@ fun rememberMotionRuntime(): MotionRuntime {
             }
             awaitCancellation()
         } finally {
-            runCatching { resolver.unregisterContentObserver(observer) }
+            runBestEffort { resolver.unregisterContentObserver(observer) }
         }
     }
     return MotionRuntime(durationScale = durationScale)

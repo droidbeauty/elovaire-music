@@ -156,19 +156,7 @@ internal class LocalLyricsResolver(
             if (synced && syncedLines == null) continue
             if (!synced && frameId != "USLT" && frameId != "ULT") continue
 
-            var payloadStart = nextPosition
-            var end = position
-            if (majorVersion == 4) {
-                val format = tagData[nextPosition - 1].toInt()
-                if (format and 0x0C != 0) continue // Compressed or encrypted.
-                if (unsynchronized || format and 0x02 != 0) {
-                    end = removeId3Unsynchronization(tagData, nextPosition, position)
-                }
-                if (format and 0x40 != 0) payloadStart++ // Group identifier.
-                if (format and 0x01 != 0) payloadStart += 4 // Data length indicator.
-                if (payloadStart >= end) continue
-            }
-            val payload = tagData.copyOfRange(payloadStart, end)
+            val payload = id3LyricsPayload(tagData, majorVersion, nextPosition, position, unsynchronized) ?: continue
             if (synced) {
                 val lines = syncedLines ?: continue
                 val frame = parseSyltFrame(payload)
@@ -187,6 +175,32 @@ internal class LocalLyricsResolver(
             return LocalLyricsMatch(payload)
         }
         return null
+    }
+
+    private fun id3LyricsPayload(
+        tagData: ByteArray,
+        majorVersion: Int,
+        nextPosition: Int,
+        position: Int,
+        unsynchronized: Boolean,
+    ): ByteArray? {
+        var payloadStart = nextPosition
+        var end = position
+        if (majorVersion == 3) {
+            val format = tagData[nextPosition - 1].toInt()
+            if (format and 0xC0 != 0) return null // Compressed or encrypted.
+            if (format and 0x20 != 0) payloadStart++ // Group identifier.
+        } else if (majorVersion == 4) {
+            val format = tagData[nextPosition - 1].toInt()
+            if (format and 0x0C != 0) return null // Compressed or encrypted.
+            if (unsynchronized || format and 0x02 != 0) {
+                end = removeId3Unsynchronization(tagData, nextPosition, position)
+            }
+            if (format and 0x40 != 0) payloadStart++ // Group identifier.
+            if (format and 0x01 != 0) payloadStart += 4 // Data length indicator.
+        }
+        if (payloadStart >= end) return null
+        return tagData.copyOfRange(payloadStart, end)
     }
 
     private fun parseId3FrameHeader(
@@ -258,17 +272,22 @@ internal class LocalLyricsResolver(
     ): List<LyricsLine> {
         var position = start
         val lines = mutableListOf<LyricsLine>()
+        val timestamps = ByteBuffer.wrap(frameData)
         while (position < frameData.size) {
-            val textEnd = findEncodedTerminator(frameData, position, encoding).coerceAtMost(frameData.size)
-            val text = decodeTextPayload(frameData.copyOfRange(position, textEnd), encoding)?.let(::sanitizeLyricLine)
+            val textEnd = findEncodedTerminator(frameData, position, encoding)
             val timestampStart = textEnd + terminatorLengthForEncoding(encoding)
-            if (timestampStart + 4 > frameData.size) break
-            val timestamp = ByteBuffer.wrap(frameData, timestampStart, 4).order(ByteOrder.BIG_ENDIAN).int.toLong()
+            if (timestampStart + 4 > frameData.size) return emptyList()
+            // Reject oversized input before copying it or invoking the markup parser.
+            if (textEnd - position > MAX_LYRIC_LINE_CHARACTERS * 4) return emptyList()
+            val raw = decodeTextPayload(frameData.copyOfRange(position, textEnd), encoding)
+            if (raw != null && raw.length > MAX_LYRIC_LINE_CHARACTERS) return emptyList()
+            val text = raw?.let(::sanitizeLyricLine)
+            val timestamp = timestamps.getInt(timestampStart).toLong() and UInt.MAX_VALUE.toLong()
             if (text != null) {
                 // One excess line signals overflow without building the rest of the frame.
                 lines += LyricsLine(
                     text = text,
-                    startTimeMs = timestamp.coerceAtLeast(0L),
+                    startTimeMs = timestamp,
                 )
                 if (lines.size > MAX_LYRICS_LINES) break
             }
@@ -287,20 +306,31 @@ internal class LocalLyricsResolver(
         return -1
     }
 
-    private fun readFlacLyrics(input: BufferedInputStream): LocalLyricsMatch? {
+    private suspend fun readFlacLyrics(input: BufferedInputStream): LocalLyricsMatch? {
         val magic = input.readBytesCompat(4)
         if (magic.size < 4 || !magic.startsWithAscii("fLaC")) return null
 
         val discardBuffer = ByteArray(8 * 1024)
+        val header = ByteArray(4)
         var isLastBlock = false
+        var blocks = 0
+        var remainingBytes = MAX_TEMP_COPY_BYTES
         while (!isLastBlock) {
-            val header = input.readBytesCompat(4)
-            if (header.size < 4) break
+            currentCoroutineContext().ensureActive()
+            if (++blocks > MAX_FLAC_METADATA_BLOCKS) throw IOException("Too many FLAC metadata blocks")
+            var offset = 0
+            while (offset < header.size) {
+                val read = input.readWithProgress(header, offset, header.size - offset)
+                if (read < 0) return null
+                offset += read
+            }
             isLastBlock = (header[0].toInt() and 0x80) != 0
             val blockType = header[0].toInt() and 0x7F
             val blockSize = ((header[1].toInt() and 0xFF) shl 16) or
                 ((header[2].toInt() and 0xFF) shl 8) or
                 (header[3].toInt() and 0xFF)
+            remainingBytes -= header.size + blockSize
+            if (remainingBytes < 0L) throw IOException("FLAC metadata exceeds the audio read budget")
             if (blockType != FLAC_BLOCK_VORBIS_COMMENT || blockSize > MAX_VORBIS_COMMENT_BYTES) {
                 if (!input.discardExactly(blockSize, discardBuffer)) break
                 continue
@@ -517,9 +547,11 @@ internal class LocalLyricsResolver(
     }
 
     // Content providers can return pipes that cannot seek past image or padding blocks.
-    private fun java.io.InputStream.discardExactly(byteCount: Int, buffer: ByteArray): Boolean {
+    private suspend fun java.io.InputStream.discardExactly(byteCount: Int, buffer: ByteArray): Boolean {
         var remaining = byteCount
+        val context = currentCoroutineContext()
         while (remaining > 0) {
+            context.ensureActive()
             val read = readWithProgress(buffer, 0, minOf(buffer.size, remaining))
             if (read < 0) return false
             remaining -= read
@@ -536,6 +568,7 @@ internal class LocalLyricsResolver(
         const val MAX_VORBIS_COMMENT_BYTES = 1_000_000
         const val MAX_TEMP_COPY_BYTES = 512L * 1024L * 1024L
         const val COPY_BUFFER_BYTES = 64 * 1024
+        const val MAX_FLAC_METADATA_BLOCKS = 4096
         const val FLAC_BLOCK_VORBIS_COMMENT = 4
         const val ID3_EXTENDED_HEADER_FLAG = 0x40
         const val ID3_UNSYNCHRONIZATION_FLAG = 0x80

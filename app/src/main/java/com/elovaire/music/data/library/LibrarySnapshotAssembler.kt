@@ -40,8 +40,15 @@ internal object LibrarySnapshotAssembler {
         if (songs.size < 2 || hasSingleMediaStoreVolume(songs)) return songs
         val firstGroupByOriginalId = HashMap<Long, AlbumGroupKey>(songs.size)
         val collidingOriginalIds = HashSet<Long>()
+        val namespaces = HashMap<String, String>()
         val albumGroups = songs.map { song ->
-            val group = albumGroupKey(song)
+            val volume = if (song.albumId >= 0L) MediaIdentityResolver.mediaStoreVolume(song.uri) else null
+            val group = if (volume == null) albumGroupKey(song) else {
+                val existing = firstGroupByOriginalId[song.albumId]
+                val namespace = namespaces.getOrPut(volume) { "mediastore:$volume" }
+                if (existing?.sourceNamespace == namespace) return@map existing
+                AlbumGroupKey(song.albumId, namespace, "")
+            }
             val first = firstGroupByOriginalId.putIfAbsent(group.originalId, group)
             when {
                 first == null -> group
@@ -110,7 +117,12 @@ internal object LibrarySnapshotAssembler {
         changedPositions: List<Int>,
     ): List<Song> {
         if (changedPositions.none { position ->
-                albumGroupKey(previousSongs[position]) != albumGroupKey(updatedSongs[position])
+                val before = previousSongs[position]
+                val after = updatedSongs[position]
+                // Nonnegative album IDs on content providers depend only on the provider URI and ID.
+                val unchanged = before.albumId >= 0L && before.albumId == after.albumId &&
+                    before.uri == after.uri && before.uri.scheme.equals("content", ignoreCase = true)
+                !unchanged && albumGroupKey(before) != albumGroupKey(after)
             }
         ) {
             return updatedSongs

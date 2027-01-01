@@ -17,6 +17,18 @@ import java.util.Locale
 
 class SearchIndexTest {
     @Test
+    fun literalTitlesAndBracketedTagsRemainSearchableAcrossUnicodeSeparators() {
+        val plain = song(1, "Clean Slate", "Singer", null)
+        val tagged = song(2, "Signal (Official Audio)", "Singer", null)
+        val songs = listOf(plain, tagged)
+        assertEquals("clean slate", plain.toSearchableSong().normalizedTitle)
+        assertEquals("signal", tagged.toSearchableSong().normalizedTitle)
+        assertEquals(listOf(plain), searchSongsForPicker(songs, "Clean—Slate"))
+        assertEquals(listOf(tagged), searchSongsForPicker(songs, "Signal\u00a0Official Audio"))
+        assertEquals("कु", normalizeSearchName("कु"))
+    }
+
+    @Test
     fun unicodeNormalizationPreservesNoiseBoundariesAndPunctuationRuns() {
         assertEquals("ete anna", normalizeSearchText("Été (feat. Anna)"))
         assertEquals("official audio", normalizeSearchText("Official - Audio"))

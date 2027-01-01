@@ -97,20 +97,19 @@ internal class LibrarySnapshotPublisher(
             changedPositions.forEach { position -> add(canonicalUpdatedSongs[position].albumId) }
         }
         // Preserve the original album traversal order when songs move between albums.
-        val albumSongPositions = HashMap<Long, MutableList<Int>>()
-        current.songs.forEachIndexed { index, song ->
-            if (song.albumId in affectedAlbumIds) {
-                albumSongPositions.getOrPut(song.albumId) { mutableListOf() }.add(index)
+        val groups = HashMap<Long, MutableList<Song>>()
+        var hasAudiobooks = false
+        current.songs.forEachIndexed { index, original ->
+            val updated = canonicalUpdatedSongs[index]
+            if (updated.mediaKind == AudioMediaKind.Audiobook) hasAudiobooks = true
+            else if (original.albumId in affectedAlbumIds) {
+                groups.getOrPut(original.albumId) { ArrayList() }.add(updated)
             }
         }
-        val affectedSongsByAlbum = affectedAlbumIds.asSequence()
-            .flatMap { albumSongPositions[it].orEmpty() }
-            .map(canonicalUpdatedSongs::get)
-            .filter { it.mediaKind == AudioMediaKind.Music }
-            .groupBy(Song::albumId)
-        val rebuiltAlbums = affectedAlbumIds.flatMap { albumId ->
-            buildAlbumsFromSongs(affectedSongsByAlbum[albumId].orEmpty())
-        }
+        val affectedSongsByAlbum = if (patches.any { it.before.albumId != it.after.albumId }) {
+            affectedAlbumIds.asSequence().flatMap { groups[it].orEmpty() }.groupBy(Song::albumId)
+        } else groups
+        val rebuiltAlbums = affectedAlbumIds.mapNotNull { affectedSongsByAlbum[it]?.let(::buildAlbum) }
         val updatedAlbums = current.albums.filterNotTo(ArrayList(current.albums.size)) { it.id in affectedAlbumIds }
         rebuiltAlbums.sortedWith(ALBUM_COMPARATOR).forEach { album ->
             val insertionPoint = updatedAlbums.binarySearch(album, ALBUM_COMPARATOR).let { index ->
@@ -125,7 +124,7 @@ internal class LibrarySnapshotPublisher(
                     changedPositions = changedPositions,
                     globalCanonicalization = canonicalUpdatedSongs !== updatedSongs,
                 ) ||
-                (current.audiobooks.isEmpty() && canonicalUpdatedSongs.any { it.mediaKind == AudioMediaKind.Audiobook })
+                (current.audiobooks.isEmpty() && hasAudiobooks)
         ) {
             AudiobookCatalog.build(canonicalUpdatedSongs)
         } else {
@@ -160,7 +159,12 @@ internal class LibrarySnapshotPublisher(
         val keys = editedSongs.map { MediaIdentityResolver.stableKey(it) }
         val missing = keys.toHashSet()
         val byKey = HashMap<String, Int>()
+        // The numeric URI segment is a cheap rejection filter, never the source identity.
+        val mediaIds = if (keys.size < currentSongs.size / 2 && keys.all { it.startsWith("mediastore:") }) {
+            keys.mapTo(HashSet()) { it.substringAfterLast(':').toLong() }
+        } else null
         for ((index, song) in currentSongs.withIndex()) {
+            if (mediaIds != null && song.uri.lastPathSegment?.toLongOrNull() !in mediaIds) continue
             val key = MediaIdentityResolver.stableKey(song)
             if (missing.remove(key)) byKey[key] = index
             if (missing.isEmpty()) break

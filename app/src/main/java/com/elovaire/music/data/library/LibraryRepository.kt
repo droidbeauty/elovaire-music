@@ -13,7 +13,7 @@ import elovaire.music.droidbeauty.app.core.backend.BackendEventSink
 import elovaire.music.droidbeauty.app.core.backend.BackendOperationContext
 import elovaire.music.droidbeauty.app.core.backend.BackendOperationMetrics
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceKind
-import elovaire.music.droidbeauty.app.core.backend.BackendResourceRegistry
+import elovaire.music.droidbeauty.app.core.backend.BackendResourceRuntime
 import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import elovaire.music.droidbeauty.app.core.backend.BackendSubsystem
 import elovaire.music.droidbeauty.app.core.backend.LogcatBackendEventSink
@@ -148,7 +148,7 @@ internal class LibraryRepository internal constructor(
     },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val resourceTracker: BackendResourceTracker = BackendResourceRegistry,
+    private val resourceTracker: BackendResourceTracker = BackendResourceRuntime(),
     private val snapshotStore: LibrarySnapshotStore = LibrarySnapshotStore(appContext),
 ) : LibraryStartupController, LibraryNetworkController, LibraryTagUpdateWriter, LibraryDeletePort {
     private val _contentState = MutableStateFlow(LibraryContentState())
@@ -1257,10 +1257,8 @@ internal class LibraryRepository internal constructor(
         scope.launch {
             if (released.get() || !_scanState.value.permissionGranted) return@launch
             refreshRequests.enqueue(request)
-            if (backgroundWorkPolicy.shouldDeferLibraryRefresh(
-                    freshnessCritical = request.priority == LibraryRefreshPriority.FreshnessCritical,
-                )
-            ) {
+            val freshnessCritical = request.priority == LibraryRefreshPriority.FreshnessCritical
+            if (backgroundWorkPolicy.shouldDeferLibraryRefresh(freshnessCritical)) {
                 val pending = refreshRequests.takePendingAfterScan() ?: return@launch
                 holdDeferredRefresh(pending)
                 return@launch
@@ -1269,11 +1267,11 @@ internal class LibraryRepository internal constructor(
             refreshDebounceJob = scope.launch {
                 delay(AUTO_REFRESH_DEBOUNCE_MS)
                 refreshDebounceJob = null
-                refresh(
-                    forceMediaIndex = false,
-                    enrichMetadata = false,
-                    showLoadingIndicator = false,
-                )
+                if (backgroundWorkPolicy.shouldDeferLibraryRefresh(freshnessCritical)) {
+                    refreshRequests.takePendingAfterScan()?.let(::holdDeferredRefresh)
+                } else {
+                    refresh(showLoadingIndicator = false)
+                }
             }
         }
     }
@@ -1301,17 +1299,18 @@ internal class LibraryRepository internal constructor(
             }
             return
         }
-        if (backgroundWorkPolicy.shouldDeferLibraryRefresh(
-                freshnessCritical = pending.priority == LibraryRefreshPriority.FreshnessCritical,
-            )
-        ) {
+        val freshnessCritical = pending.priority == LibraryRefreshPriority.FreshnessCritical
+        if (backgroundWorkPolicy.shouldDeferLibraryRefresh(freshnessCritical)) {
             holdDeferredRefresh(pending)
         } else if (pending.safProviderRetryAttempt > 0) {
             refreshDebounceJob?.cancel()
             refreshDebounceJob = scope.launch {
                 delay(SAF_PROVIDER_RETRY_DELAY_MS)
                 refreshDebounceJob = null
-                if (!released.get() && scanJob == null && _scanState.value.permissionGranted) {
+                if (released.get() || scanJob != null || !_scanState.value.permissionGranted) return@launch
+                if (backgroundWorkPolicy.shouldDeferLibraryRefresh(freshnessCritical)) {
+                    holdDeferredRefresh(pending)
+                } else {
                     startRefresh(pending, showLoadingIndicator = false)
                 }
             }

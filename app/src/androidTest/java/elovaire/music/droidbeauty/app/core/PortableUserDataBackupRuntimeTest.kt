@@ -16,6 +16,9 @@ import elovaire.music.droidbeauty.app.data.settings.UserDataSnapshot
 import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.data.settings.encodePortableUserData
 import elovaire.music.droidbeauty.app.domain.model.Song
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +33,51 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PortableUserDataBackupRuntimeTest {
+    @Test
+    fun explicitRestoreDoesNotCommitAPartialLibrary() = runBlocking {
+        withRuntime { _, store, _, _ ->
+            val songs = listOf(song(1, "First"), song(2, "Second"))
+            val bytes = encodePortableUserData(UserDataSnapshot(favoriteSongIds = listOf(1, 2)), songs, 100, "test")
+            val before = store.revisionedUserDataSnapshot.value
+            assertEquals(PlaylistMutationResult.InvalidInput, store.restorePortableUserData(bytes, songs.take(1)).await())
+            assertEquals(before, store.revisionedUserDataSnapshot.value)
+            assertEquals(true, store.restorePortableUserData(bytes, songs).await() is PlaylistMutationResult.Success)
+            assertEquals(listOf(1L, 2L), store.favoriteSongIds.value)
+        }
+    }
+
+    @Test
+    fun delayedAutomaticRestoreCannotUndoANewerLocalDeletion() = runBlocking {
+        val firstRead = CompletableDeferred<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (!firstRead.complete(block)) Dispatchers.IO.dispatch(context, block)
+            }
+        }
+        withRuntime(dispatcher) { runtime, store, library, file ->
+            val songs = listOf(song(1, "First"))
+            val original = encodePortableUserData(UserDataSnapshot(favoriteSongIds = listOf(1)), songs, 100, "test")
+            file.writeBytes(original)
+            library.contentState.value = LibraryContentState(songs = songs, portableMediaIdentityRevision = "one")
+            runtime.start()
+            val read = withTimeout(10_000) { firstRead.await() }
+            try {
+                for (active in listOf(true, false)) {
+                    assertEquals(true, store.setFavoriteSongs(listOf(1L), active).await() is PlaylistMutationResult.Success)
+                }
+            } finally {
+                read.run()
+            }
+            withTimeout(10_000) {
+                while (file.readBytes().contentEquals(original)) delay(50)
+            }
+            assertEquals(emptyList<Long>(), store.favoriteSongIds.value)
+            val saved = requireNotNull(elovaire.music.droidbeauty.app.data.settings.decodePortableUserData(file.readBytes()))
+            assertEquals(0, saved.favoriteSongs.size)
+        }
+    }
+
+
     @Test
     fun automaticBackupWaitsUntilAllLocallyReferencedSongsCanBeEncoded() = runBlocking {
         withRuntime { runtime, store, library, file ->
@@ -82,7 +130,7 @@ class PortableUserDataBackupRuntimeTest {
         }
     }
 
-    private suspend fun withRuntime(block: suspend (PortableUserDataBackupRuntime, RoomUserDataStore, FakeLibrary, java.io.File) -> Unit) {
+    private suspend fun withRuntime(io: CoroutineDispatcher = Dispatchers.IO, block: suspend (PortableUserDataBackupRuntime, RoomUserDataStore, FakeLibrary, java.io.File) -> Unit) {
         val target = ApplicationProvider.getApplicationContext<Context>()
         val prefix = "portable-runtime-${System.nanoTime()}-"
         val context = object : ContextWrapper(target) {
@@ -95,7 +143,7 @@ class PortableUserDataBackupRuntimeTest {
         val backup = PortableUserDataBackup(context, fileName = file.name)
         val library = FakeLibrary()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val runtime = PortableUserDataBackupRuntime(scope, backup, store, library, Dispatchers.IO)
+        val runtime = PortableUserDataBackupRuntime(scope, backup, store, library, io)
         try {
             withTimeout(10_000) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
             block(runtime, store, library, file)
