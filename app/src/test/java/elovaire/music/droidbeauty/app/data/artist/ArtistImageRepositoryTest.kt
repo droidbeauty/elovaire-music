@@ -292,14 +292,6 @@ class ArtistImageRepositoryTest {
     }
 
     @Test
-    fun artistCacheKeyPreservesUtf8DiskNames() {
-        assertEquals(
-            "bca757a930e0595640ca28032ac88ecbf150cbd703e8180ff854a84c3ec742dc",
-            "Björk".artistCacheKey(),
-        )
-    }
-
-    @Test
     fun diskCacheTrimProtectsCurrentImageAndEvictsOldestOtherImage() {
         val directory = temporaryFolder.newFolder("full-cache")
         val keep = File(directory, "keep.img").apply { writeBytes(byteArrayOf(1)) }
@@ -338,13 +330,6 @@ class ArtistImageRepositoryTest {
         file.delete()
         assertFalse(isCachedArtistArtworkAvailable(cachedUri))
         assertFalse(isCachedArtistArtworkAvailable(TestUri("https://yt3.ggpht.com/artist.jpg")))
-    }
-
-    @Test
-    fun secureArtistImageSchemeIsCaseInsensitive() {
-        assertTrue(isSecureArtistImageUri(TestUri("HTTPS://yt3.ggpht.com/artist.jpg")))
-        assertFalse(isSecureArtistImageUri(TestUri("https://example.test/artist.jpg")))
-        assertFalse(isSecureArtistImageUri(TestUri("http://example.test/artist.jpg")))
     }
 
     private fun newRepository(
@@ -401,3 +386,20 @@ private fun song(artUri: android.net.Uri?) = Song(
     uri = TestUri("content://media/1"),
     artUri = artUri,
 )
+
+class ArtistImageIdentityTest {
+    @Test
+    fun artistCacheKeyPreservesUtf8DiskNames() {
+        assertEquals(
+            "bca757a930e0595640ca28032ac88ecbf150cbd703e8180ff854a84c3ec742dc",
+            "Björk".artistCacheKey(),
+        )
+    }
+
+    @Test
+    fun secureArtistImageSchemeIsCaseInsensitive() {
+        assertTrue(isSecureArtistImageUri(TestUri("HTTPS://yt3.ggpht.com/artist.jpg")))
+        assertFalse(isSecureArtistImageUri(TestUri("https://example.test/artist.jpg")))
+        assertFalse(isSecureArtistImageUri(TestUri("http://example.test/artist.jpg")))
+    }
+}

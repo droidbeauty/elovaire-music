@@ -7,6 +7,20 @@ import org.junit.Test
 
 class PublicServiceUrlPolicyTest {
     @Test
+    fun albumArtAllowsArchiveThumbnailRedirectsOnly() {
+        val id = "11111111-1111-1111-1111-111111111111"
+        val thumbnail = "mbid-$id/mbid-$id-123_thumb250.jpg"
+        fun allowed(url: String) = PublicServiceUrlPolicy.albumCover(URL(url))
+        assertTrue(allowed("https://coverartarchive.org/release-group/$id/front-250"))
+        assertTrue(allowed("https://archive.org/download/$thumbnail"))
+        assertTrue(allowed("https://dn721608.ca.archive.org/0/items/$thumbnail"))
+        assertFalse(allowed("https://archive.org.example/download/$thumbnail"))
+        assertFalse(allowed("http://archive.org/download/$thumbnail"))
+        assertFalse(allowed("https://archive.org/download/$thumbnail?other=1"))
+        assertFalse(allowed("https://archive.org/download/mbid-$id/unrelated.jpg"))
+    }
+
+    @Test
     fun providerPoliciesAllowOnlyExpectedHostsAndPaths() {
         assertTrue(PublicServiceUrlPolicy.lyrics(URL("https://lrclib.net/api/get?track_name=demo")))
         assertTrue(PublicServiceUrlPolicy.youtubeMusicSearch(URL("https://music.youtube.com/youtubei/v1/search")))

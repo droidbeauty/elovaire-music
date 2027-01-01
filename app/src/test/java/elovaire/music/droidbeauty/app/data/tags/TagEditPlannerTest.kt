@@ -11,6 +11,22 @@ class TagEditPlannerTest {
     private val planner = TagEditPlanner
 
     @Test
+    fun consentUrisMatchMutationOrderAndScope() {
+        val edits = listOf(track(2, "Second"), track(1, "First"))
+        val book = AudiobookTagEditRequest(
+            "book", album().songs, TagFieldEdit.Unchanged, TagFieldEdit.Unchanged,
+            description = TagFieldEdit.Cleared, releaseYear = TagFieldEdit.Unchanged,
+            genre = TagFieldEdit.Unchanged, coverArtUri = null, tracks = emptyList(),
+        )
+        listOf(
+            request(), request(tracks = edits), request(tracks = edits.take(1)),
+            request(coverArtBytes = byteArrayOf(1)), request(albumTitle = TagFieldEdit.Cleared), book,
+        ).forEach { edit ->
+            assertEquals(planner.plansFor(edit).map { it.song.uri }, edit.mutatedUris())
+        }
+    }
+
+    @Test
     fun rejectsMissingIdentityWhileAcceptingSignedSources() {
         val edit = request(albumTitle = TagFieldEdit.Value("New"))
         fun validate(id: Long) = planner.validationFailure(edit.copy(album = edit.album.copy(songs = listOf(song(id)))))

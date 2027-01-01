@@ -7,6 +7,20 @@ import org.junit.Test
 
 class MediaLibraryInvalidationParentsTest {
     @Test
+    fun changedPlaylistsFollowPreviousOrderAndSkipAdditionsAndRemovals() {
+        val previous = MediaLibraryCommittedState(
+            "one", true, emptyList(), listOf(Playlist(3L, "A"), Playlist(2L, "B"), Playlist(1L, "C")),
+        )
+        val current = previous.copy(
+            playlists = listOf(Playlist(1L, "C", listOf(1L)), Playlist(4L, "D"), Playlist(3L, "Renamed")),
+        )
+        assertEquals(
+            listOf(ElovaireMediaId.Playlists.value, ElovaireMediaIds.playlist(3L), ElovaireMediaIds.playlist(1L)),
+            MediaLibraryInvalidationParents.changedParents(previous, current),
+        )
+    }
+
+    @Test
     fun languageChangeInvalidatesLocalizedBrowsableCategories() {
         val previous = MediaLibraryCommittedState("one", true, emptyList(), listOf(Playlist(7L, "Mix", listOf(1L))))
         val changed = MediaLibraryInvalidationParents.changedParents(previous, previous.copy(language = AppLanguage.Polish))

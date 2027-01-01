@@ -229,7 +229,7 @@ internal class MediaStoreScanner(
             reportProgress: Boolean,
         ): MediaStoreQueryRead {
             val songs = mutableListOf<Song>()
-            val scannedMetadataUris = mutableSetOf<String>()
+            val scannedMetadataUris = LinkedHashSet<String>(queryPlan.deltaIdentityKeys?.size ?: 16)
             val rowIdentityKeys = mutableSetOf<String>()
             var totalRows = 0
             ElovaireTrace.section("library_mediastore_rows") {
@@ -303,7 +303,6 @@ internal class MediaStoreScanner(
         val songs = queryRead.songs
         val scannedMetadataUris = queryRead.scannedMetadataUris
         val deltaIdentityKeys = queryPlan.deltaIdentityKeys
-        val usingDelta = deltaIdentityKeys != null
 
         if (totalRows == 0) {
             progressEmitter.emit(1, 1)
@@ -312,15 +311,14 @@ internal class MediaStoreScanner(
         }
 
         currentCoroutineContext().ensureActive()
-        val mergedSongs = if (usingDelta) {
-            val merged = mergeMediaStoreDelta(
+        val mergedSongs = if (deltaIdentityKeys != null) {
+            mergeMediaStoreDelta(
                 baseSongs = baseMediaStoreSongs,
                 changedSongs = songs,
                 changedRowIdentityKeys = queryRead.rowIdentityKeys,
-                currentIdentityKeys = requireNotNull(deltaIdentityKeys),
-            )
-            scannedMetadataUris.addAll(merged.retainedIdentityKeys)
-            merged.songs
+                currentIdentityKeys = deltaIdentityKeys,
+                retainedIdentityKeys = scannedMetadataUris,
+            ).songs
         } else {
             songs
         }
@@ -491,33 +489,27 @@ internal fun mergeMediaStoreDelta(
     changedSongs: List<Song>,
     changedRowIdentityKeys: Set<String>,
     currentIdentityKeys: Set<String>,
+    retainedIdentityKeys: MutableSet<String> = linkedSetOf(),
 ): MediaStoreDeltaMergeResult {
     val changedByKey = LinkedHashMap<String, Song>(changedSongs.size)
     changedSongs.forEach { changedSong ->
         val key = MediaIdentityResolver.stableKey(changedSong)
         changedByKey[key] = changedSong
     }
-    val baseKeys = HashSet<String>(baseSongs.size)
-    val retainedIdentityKeys = changedByKey.keys.toMutableSet()
+    val additions = changedByKey.keys.toMutableSet()
+    retainedIdentityKeys.addAll(changedByKey.keys)
     val mergedSongs = buildList(baseSongs.size + changedSongs.size) {
         baseSongs.forEach { baseSong ->
             val key = MediaIdentityResolver.stableKey(baseSong)
-            baseKeys += key
+            if (additions.isNotEmpty()) additions.remove(key)
             if (key in changedRowIdentityKeys) {
-                changedByKey[key]?.let { changedSong ->
-                    add(changedSong)
-                    retainedIdentityKeys += key
-                }
+                changedByKey[key]?.let { add(it) }
             } else if (key in currentIdentityKeys) {
                 add(baseSong)
                 retainedIdentityKeys += key
             }
         }
-        changedByKey.forEach { (key, changedSong) ->
-            if (key !in baseKeys) {
-                add(changedSong)
-            }
-        }
+        for (key in additions) add(changedByKey.getValue(key))
     }
     return MediaStoreDeltaMergeResult(mergedSongs, retainedIdentityKeys)
 }

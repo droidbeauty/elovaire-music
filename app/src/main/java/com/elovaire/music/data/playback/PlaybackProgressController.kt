@@ -51,7 +51,8 @@ internal class PlaybackProgressController(
             clearScrubState()
             pendingSeek = null
         }
-        if (pendingSeek == null && !isUserScrubbing && lastSnapshot.generation == generation &&
+        val canReuseSnapshot = pendingSeek == null && !isUserScrubbing && lastSnapshot.generation == generation
+        if (canReuseSnapshot &&
             positionMs == this.positionMs && durationMs == this.durationMs &&
             bufferedPositionMs == this.bufferedPositionMs && isPlaying == this.isPlaying
         ) return lastSnapshot

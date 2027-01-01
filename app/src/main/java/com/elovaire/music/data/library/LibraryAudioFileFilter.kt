@@ -174,11 +174,27 @@ internal class LibraryAudioFileFilter(
         return ExcludedName.containsMatchIn(name)
     }
 
-    private fun hasExcludedPath(relative: String?, absolute: String?): Boolean =
-        relative?.containsExcludedDirectory() == true || absolute?.containsExcludedDirectory() == true
+    @Volatile private var lastAllowedRelative: String? = null
+    @Volatile private var lastAllowedParent: String? = null
 
-    private fun String.containsExcludedDirectory(): Boolean {
-        var start = 0
+    private fun hasExcludedPath(relative: String?, absolute: String?): Boolean {
+        if (relative != null && relative != lastAllowedRelative) {
+            if (relative.containsExcludedDirectory()) return true
+            lastAllowedRelative = relative
+        }
+        absolute ?: return false
+        val leafStart = absolute.lastIndexOf('/') + 1
+        val parent = lastAllowedParent
+        if (parent != null && parent.length == leafStart && absolute.startsWith(parent)) {
+            return absolute.containsExcludedDirectory(leafStart)
+        }
+        if (absolute.containsExcludedDirectory()) return true
+        lastAllowedParent = absolute.substring(0, leafStart)
+        return false
+    }
+
+    private fun String.containsExcludedDirectory(startIndex: Int = 0): Boolean {
+        var start = startIndex
         while (start < length) {
             val end = indexOf('/', start).let { if (it == -1) length else it }
             if (end > start && substring(start, end).lowercase(Locale.ROOT) in ExcludedDirectories) return true

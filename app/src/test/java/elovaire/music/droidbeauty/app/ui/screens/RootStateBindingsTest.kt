@@ -66,6 +66,17 @@ class RootStateBindingsTest {
     }
 
     @Test
+    fun searchPlaylistArtworkUsesLastSongForEachIdAndSkipsMissingTracks() {
+        val replaced = song(1L, 10L)
+        val current = song(1L, 20L)
+        val sameAlbum = song(2L, 20L)
+        val other = song(3L, 30L)
+        val indexes = buildRootSongIndexes(listOf(replaced, sameAlbum, current, other))
+        val preview = playlistArtworkPreviewSongs(listOf(9L, 1L, 2L, 3L), indexes.songsById)
+        assertEquals(listOf(current, other), preview)
+    }
+
+    @Test
     fun buildRootSongIndexesPreservesSongLookupAndLazilyFindsAlbumSongsInSourceOrder() {
         val first = song(1L, 42L)
         val second = song(2L, 42L)

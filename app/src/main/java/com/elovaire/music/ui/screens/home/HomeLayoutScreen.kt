@@ -256,12 +256,7 @@ internal fun HomeLayoutScreen(
             contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding, top = topInset + ElovaireSpacing.detailListTopGap, bottom = bottomPadding + 20.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            item(key = "hint") {
-                SettingsSectionHeader(common.home, R.drawable.ic_lucide_house, first = true)
-                Text(copy.hint, style = MaterialTheme.typography.bodySmall,
-                    color = readableSecondaryTextColor(), textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth().padding(top = ElovaireSpacing.sectionHeaderGap, bottom = 4.dp))
-            }
+            item(key = "hint") { HomeLayoutHint(common.home, copy.hint) }
             items(order, key = { it.name }) { module ->
                 val movable = module != HomeModule.LastPlayed
                 val active = dragged == module
@@ -324,28 +319,41 @@ internal fun HomeLayoutScreen(
                 SettingsSectionHeader(common.library, R.drawable.ic_lucide_library)
                 CollectionLayoutRow(common.albums, albumMode, onAlbumModeChanged)
                 CollectionLayoutRow(common.playlists, playlistMode) { mode ->
-                    scope.launch {
-                        try {
-                            context.elovaireSettingsDataStore().edit { it[playlistLayoutKey] = mode.name }
-                        } catch (failure: IOException) {
-                            Log.w("PlaylistLayout", safePrivacyFailureMessage("Unable to save playlist layout", failure))
-                        }
-                    }
+                    scope.launch { savePlaylistLayout(context, mode) }
                 }
             }
-            item(key = "player_layout") {
-                val style = nowPlayingBarStyleCopy(language)
-                SettingsSectionHeader(style.title, R.drawable.ic_lucide_circle_play)
-                SettingNavigationRow(
-                    title = if (barStyle == NowPlayingBarStyle.Floating) style.floating else style.compact,
-                    subtitle = "",
-                    onClick = onOpenBarStyle,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            item(key = "player_layout") { PlayerLayoutSetting(language, barStyle, onOpenBarStyle) }
         }
         PinnedBackTopBar(compactTitleLineHeight = true, title = homeLayoutTitle(language), onBack = onBack, modifier = Modifier.align(Alignment.TopCenter))
     }
+}
+
+@Composable
+private fun HomeLayoutHint(title: String, hint: String) {
+    SettingsSectionHeader(title, R.drawable.ic_lucide_house, first = true)
+    Text(hint, style = MaterialTheme.typography.bodySmall,
+        color = readableSecondaryTextColor(), textAlign = TextAlign.Start,
+        modifier = Modifier.fillMaxWidth().padding(top = ElovaireSpacing.sectionHeaderGap, bottom = 4.dp))
+}
+
+private suspend fun savePlaylistLayout(context: android.content.Context, mode: AlbumLayoutMode) {
+    try {
+        context.elovaireSettingsDataStore().edit { it[playlistLayoutKey] = mode.name }
+    } catch (failure: IOException) {
+        Log.w("PlaylistLayout", safePrivacyFailureMessage("Unable to save playlist layout", failure))
+    }
+}
+
+@Composable
+private fun PlayerLayoutSetting(language: AppLanguage, barStyle: NowPlayingBarStyle, onOpenBarStyle: () -> Unit) {
+    val style = nowPlayingBarStyleCopy(language)
+    SettingsSectionHeader(style.title, R.drawable.ic_lucide_circle_play)
+    SettingNavigationRow(
+        title = if (barStyle == NowPlayingBarStyle.Floating) style.floating else style.compact,
+        subtitle = "",
+        onClick = onOpenBarStyle,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

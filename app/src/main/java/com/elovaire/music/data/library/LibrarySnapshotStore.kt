@@ -638,11 +638,20 @@ internal fun buildAlbumsFromSongs(
     songs: List<Song>,
 ): List<Album> {
     if (songs.isEmpty()) return emptyList()
-    val groups = songs.groupBy(Song::albumId)
+    val groups = linkedMapOf<Long, MutableList<Song>>()
+    var lastId = 0L
+    var group: MutableList<Song>? = null
+    for (song in songs) {
+        if (group == null || song.albumId != lastId) {
+            lastId = song.albumId
+            group = groups.getOrPut(lastId) { ArrayList() }
+        }
+        group.add(song)
+    }
     if (groups.size == 1) return listOf(buildAlbum(groups.values.first()))
     val entries = ArrayList<AlbumSortEntry>(groups.size)
-    for (group in groups.values) {
-        val album = buildAlbum(group)
+    for (tracks in groups.values) {
+        val album = buildAlbum(tracks)
         entries.add(AlbumSortEntry(album, album.artist.lowercase(Locale.ROOT), album.title.lowercase(Locale.ROOT)))
     }
     entries.sortWith(compareBy(AlbumSortEntry::artistKey, AlbumSortEntry::titleKey))

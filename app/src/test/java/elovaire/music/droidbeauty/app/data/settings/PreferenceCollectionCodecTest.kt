@@ -9,6 +9,13 @@ import org.junit.Test
 
 class PreferenceCollectionCodecTest {
     @Test
+    fun playCountLimitIncludesSkippedMalformedEntries() {
+        val invalid = ",".repeat(PreferenceCollectionCodec.MAX_PLAY_COUNT_ENTRIES - 1)
+        assertEquals(mapOf(7L to 1), PreferenceCollectionCodec.deserializePlayCounts(invalid + "7:1"))
+        assertTrue(PreferenceCollectionCodec.deserializePlayCounts(invalid + ",7:1").isEmpty())
+    }
+
+    @Test
     fun countsRetainSignedAndUnicodeParsingAndRejectOverflow() {
         val counts = PreferenceCollectionCodec.deserializePlayCounts(
             "-9223372036854775808:+4,２:３,4:-2147483648,5:2147483648,6:-2147483649,7:999999999999999999",

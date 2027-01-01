@@ -7,7 +7,8 @@ private val LRC_TIME_REGEX = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
 private val LRC_METADATA_REGEX = Regex("""^\s*\[([a-zA-Z]+):(.*)]\s*$""")
 private val METADATA_ONLY_LINE_REGEX = Regex("""^\s*\[?\s*(by|ar|ti|al|offset|length)\s*[:：].*\]?\s*$""", RegexOption.IGNORE_CASE)
 private val SECTION_HEADER_REGEX = Regex("""^\s*\[[^\]]+]\s*$""")
-private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
+private val WORD_TIME_REGEX = Regex("""<\d{1,3}:[0-5]\d(?:[.:]\d{1,3})?>""")
+private val HTML_TAG_REGEX = Regex("""</?[a-zA-Z][^<>]*>|<!--[^<>]*-->""")
 private val HTML_AMP_REGEX = Regex("""&amp;""", RegexOption.IGNORE_CASE)
 private val HTML_QUOTE_REGEX = Regex("""&quot;""", RegexOption.IGNORE_CASE)
 private val HTML_APOSTROPHE_REGEX = Regex("""&#39;|&apos;""", RegexOption.IGNORE_CASE)
@@ -107,7 +108,11 @@ internal fun indexTimedLines(timed: MutableList<LyricsLine>): List<LyricsLine> {
 }
 
 internal fun sanitizeLyricLine(line: String): String? {
-    val withoutTags = if ('<' in line) line.replaceClosedTags(HTML_TAG_REGEX, " ") else line
+    // Enhanced LRC timestamps can split a word. Only markup creates a word boundary.
+    val withoutTags = if ('<' in line && '>' in line) {
+        val text = if (':' in line) line.replace(WORD_TIME_REGEX, "") else line
+        text.replaceClosedTags(HTML_TAG_REGEX, " ")
+    } else line
     val decoded = if ('&' in withoutTags) {
         withoutTags.replace(HTML_AMP_REGEX, "&")
             .replace(HTML_QUOTE_REGEX, "\"")

@@ -8,6 +8,15 @@ import org.junit.Test
 
 class LibrarySongDuplicateResolverTest {
     @Test
+    fun loadedDocumentsKeepFirstOccurrenceAndYieldToLaterPreferredRows() {
+        val document = song(-1L).copy(uri = TestUri("content://documents/document/music%3A1"))
+        val other = song(0L, path = null).copy(uri = TestUri("content://documents/document/music%3A2"))
+        val preferred = song(10L)
+        val rows = listOf(document, other, other.copy(id = -3L), preferred)
+        assertEquals(listOf(preferred, other), LibrarySongDuplicateResolver.dedupeLoadedSnapshotSongs(rows))
+    }
+
+    @Test
     fun safDuplicateStillReservesItsUriWhenMediaStoreWinsByPath() {
         val media = song(1L)
         val first = song(-1L)

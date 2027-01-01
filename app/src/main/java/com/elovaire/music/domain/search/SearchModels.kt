@@ -434,6 +434,8 @@ internal fun scoreMatch(
         normalizedAlbumArtist.isEmpty() && normalizedAlbum.isEmpty() && !query.hasEmptyToken
     ) return scoreName(query, normalizedTitle)
     val singleToken = query.isSingleToken
+    val sharedArtist = normalizedArtist === normalizedAlbumArtist
+    val trackArtistWeights = if (sharedArtist) combinedArtistWeights else artistWeights
     var score = 0
     for (index in tokens.indices) {
         val token = tokens[index]
@@ -441,15 +443,15 @@ internal fun scoreMatch(
         if (bonus < 0) return null
         score += bonus
         score += titleWeights.tokenScore(normalizedTitle, token, singleToken)
-        score += artistWeights.tokenScore(normalizedArtist, token, singleToken)
-        score += albumArtistWeights.tokenScore(normalizedAlbumArtist, token, singleToken)
+        score += trackArtistWeights.tokenScore(normalizedArtist, token, singleToken)
+        if (!sharedArtist) score += albumArtistWeights.tokenScore(normalizedAlbumArtist, token, singleToken)
         score += albumWeights.tokenScore(normalizedAlbum, token, singleToken)
     }
 
     if (!singleToken) {
         score += titleWeights.queryScore(normalizedTitle, normalizedQuery)
-        score += artistWeights.queryScore(normalizedArtist, normalizedQuery)
-        score += albumArtistWeights.queryScore(normalizedAlbumArtist, normalizedQuery)
+        score += trackArtistWeights.queryScore(normalizedArtist, normalizedQuery)
+        if (!sharedArtist) score += albumArtistWeights.queryScore(normalizedAlbumArtist, normalizedQuery)
         score += albumWeights.queryScore(normalizedAlbum, normalizedQuery)
     }
     return score - min(composite.length / 80, 10)
@@ -480,6 +482,7 @@ private fun scoreName(query: NormalizedSearchQuery, name: String): Int? {
 private val titleWeights = FieldWeights(12, 10, 120, 70, 35)
 private val artistWeights = FieldWeights(8, 7, 90, 55, 25)
 private val albumArtistWeights = FieldWeights(7, 6, 65, 40, 18)
+private val combinedArtistWeights = artistWeights + albumArtistWeights
 private val albumWeights = FieldWeights(6, 5, 75, 45, 20)
 
 private class FieldWeights(
@@ -489,6 +492,14 @@ private class FieldWeights(
     val prefix: Int,
     val contains: Int,
 ) {
+    operator fun plus(other: FieldWeights) = FieldWeights(
+        tokenPrefix + other.tokenPrefix,
+        wordPrefix + other.wordPrefix,
+        exact + other.exact,
+        prefix + other.prefix,
+        contains + other.contains,
+    )
+
     fun tokenScore(field: String, token: String, singleToken: Boolean, match: Int = -1): Int {
         if (field.length < token.length) return 0
         if (field == token) return tokenPrefix + wordPrefix + if (singleToken) exact + prefix + contains else 0
@@ -524,7 +535,11 @@ private fun tokenBonus(
     val compositeContains = exactTitle || normalizedComposite.contains(token)
     val titleAcronymStartsWith = !compositeContains && acronymStartsWith(normalizedTitle, token)
     val artistAcronymStartsWith = acronymStartsWith(normalizedArtist, token)
-    val albumArtistAcronymStartsWith = acronymStartsWith(normalizedAlbumArtist, token)
+    val albumArtistAcronymStartsWith = if (normalizedArtist === normalizedAlbumArtist) {
+        artistAcronymStartsWith
+    } else {
+        acronymStartsWith(normalizedAlbumArtist, token)
+    }
     val albumAcronymStartsWith = acronymStartsWith(normalizedAlbum, token)
     val hasAcronymMatch = titleAcronymStartsWith ||
         artistAcronymStartsWith ||

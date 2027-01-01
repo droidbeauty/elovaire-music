@@ -138,7 +138,10 @@ internal class JellyfinClient(
                 val id = item.opt("Id") as? String ?: throw IOException("Invalid Jellyfin ID")
                 if (!validJellyfinId(id)) throw IOException("Invalid Jellyfin item ID")
                 val artists = item.optJSONArray("Artists")
-                val ticks = item.optLong("RunTimeTicks", -1L)
+                if (!item.isNull("Type") && !item.optionalString("Type").equals("Audio", ignoreCase = true)) {
+                    throw IOException("Unexpected Jellyfin item type")
+                }
+                val ticks = item.nonNegativeLong("RunTimeTicks")
                 val number = item.trackNumberField("IndexNumber")
                 val genres = item.optJSONArray("Genres")
                 val albumId = item.optionalString("AlbumId")?.takeIf(::validJellyfinId)
@@ -149,7 +152,7 @@ internal class JellyfinClient(
                     title = (item.opt("Name") as? String).orEmpty(),
                     album = item.optionalString("Album"),
                     artists = artists.metadataStrings(),
-                    durationMs = if (ticks >= 0L) ticks / 10_000L else null,
+                    durationMs = ticks?.div(10_000L),
                     trackNumber = number,
                     albumId = albumId,
                     releaseYear = item.trackNumberField("ProductionYear")?.takeIf { it <= 9999 },
@@ -213,12 +216,7 @@ internal class JellyfinClient(
         val response = client.newCall(request).execute()
         return activeReads.trackResource(response).use {
             if (!response.isSuccessful) throw serverHttpFailure(response.code)
-            val body = response.body
-            if (body.contentLength() > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
-            val source = body.source()
-            sanitizedServerRead { source.request(MAX_JSON_BYTES + 1) }
-            if (source.buffer.size > MAX_JSON_BYTES) throw IOException("Jellyfin response is too large")
-            parseJson { JSONObject(sanitizedServerRead { source.readUtf8() }) }
+            parseJson { response.serverDocument() }
         }
     }
 
@@ -228,12 +226,8 @@ internal class JellyfinClient(
         throw IOException("Invalid Jellyfin response")
     }
 
-    private fun JSONObject.optionalString(name: String): String? =
-        if (isNull(name)) null else optString(name).takeIf { it.isNotBlank() }
-
     private companion object {
         const val MAX_PAGE_SIZE = 500
-        const val MAX_JSON_BYTES = 4L * 1024 * 1024
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

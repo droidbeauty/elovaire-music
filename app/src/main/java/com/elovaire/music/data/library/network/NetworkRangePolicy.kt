@@ -1,6 +1,8 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class NetworkRangeResolution(
     val availableBytes: Long,
@@ -30,6 +32,20 @@ internal class NetworkRangeInputStream(
     private val readAt: (Long, ByteArray, Int, Int) -> Int,
 ) : InputStream() {
     private val single = ByteArray(1)
+    private val closed = AtomicBoolean()
+
+    private fun checkOpen() {
+        if (closed.get()) throw IOException("Network file is closed")
+    }
+
+    // Both SMB and SFTP read at an absolute position. Never fetch discarded bytes.
+    override fun skip(n: Long): Long {
+        checkOpen()
+        val count = n.coerceIn(0L, remaining)
+        position += count
+        remaining -= count
+        return count
+    }
 
     override fun read(): Int =
         if (read(single, 0, 1) < 0) -1 else single[0].toInt() and 0xff
@@ -37,6 +53,7 @@ internal class NetworkRangeInputStream(
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (offset < 0 || length < 0 || length > buffer.size - offset) throw IndexOutOfBoundsException()
         if (length == 0) return 0
+        checkOpen()
         if (remaining == 0L) return -1
         val requested = minOf(length.toLong(), remaining).toInt()
         val count = readAt(position, buffer, offset, requested)
@@ -46,10 +63,13 @@ internal class NetworkRangeInputStream(
         if (count !in 1..requested) {
             throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Invalid network file read length")
         }
+        checkOpen()
         position += count
         remaining -= count
         return count
     }
 
-    override fun close() = closeFile()
+    override fun close() {
+        if (closed.compareAndSet(false, true)) closeFile()
+    }
 }

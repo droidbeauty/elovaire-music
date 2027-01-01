@@ -9,8 +9,10 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import java.text.DecimalFormatSymbols
 import java.time.DateTimeException
 import java.time.Instant
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 import java.util.PriorityQueue
 import kotlin.math.roundToLong
@@ -286,12 +288,13 @@ internal fun albumCollectionDisplayItems(
 ): List<AlbumCollectionDisplayItem> = buildList(entries.size + 12) {
     var previousMonth: YearMonth? = null
     var previousTimestamp = 0L
+    var monthInterior = LongRange.EMPTY
     entries.forEachIndexed { index, entry ->
         val album = entry.album
         val timestamp = entry.dateAddedSeconds
         val month = when {
             sortMode != AlbumSortMode.DateAdded || timestamp <= 0L -> null
-            timestamp == previousTimestamp -> previousMonth
+            timestamp == previousTimestamp || timestamp in monthInterior -> previousMonth
             else -> try {
                 YearMonth.from(Instant.ofEpochSecond(entry.dateAddedSeconds).atZone(zoneId))
             } catch (_: DateTimeException) {
@@ -299,10 +302,19 @@ internal fun albumCollectionDisplayItems(
             }
         }
         previousTimestamp = timestamp
-        if (month != null && month != previousMonth) add(AlbumCollectionDisplayItem.MonthHeader(month))
+        if (month != previousMonth) {
+            monthInterior = month?.interiorEpochSeconds() ?: LongRange.EMPTY
+            if (month != null) add(AlbumCollectionDisplayItem.MonthHeader(month))
+        }
         add(AlbumCollectionDisplayItem.AlbumItem(album, index))
         previousMonth = month
     }
+}
+
+private fun YearMonth.interiorEpochSeconds(): LongRange {
+    val latestStart = atDay(1).atStartOfDay().toEpochSecond(ZoneOffset.MIN)
+    val earliestEnd = atEndOfMonth().atTime(LocalTime.MAX).toEpochSecond(ZoneOffset.MAX)
+    return latestStart..earliestEnd
 }
 
 internal data class SongCollectionSortEntry(

@@ -95,6 +95,22 @@ internal data class TagEditFailureUi(
     val cause: TagEditFailureCause? = null,
 )
 
+internal fun Album.withEditedSongs(editedSongs: List<Song>): Album {
+    val first = editedSongs.firstOrNull() ?: return this
+    val merged = if (songs.size == editedSongs.size && songs.indices.all { songs[it].id == editedSongs[it].id }) {
+        editedSongs.toList()
+    } else {
+        val edits = HashMap<Long, Song>(editedSongs.size)
+        for (song in editedSongs) edits.putIfAbsent(song.id, song)
+        songs.map { edits[it.id] ?: it }
+    }
+    return copy(
+        title = first.album,
+        artist = first.albumArtist ?: first.artist,
+        songs = merged,
+    )
+}
+
 internal fun Album.toTagEditorUiState(): AlbumTagEditorUiState {
     val releaseYear = songs.firstNotNullOfOrNull { it.releaseYear }?.toString().orEmpty()
     val genre = songs.firstOrNull { it.genre.isNotBlank() }?.genre.orEmpty()

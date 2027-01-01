@@ -220,15 +220,7 @@ internal class AlbumTagEditorViewModel(
             _uiState.value = _uiState.value.copy(
                 originalAlbum = result.editedSongs.takeIf {
                     it.isNotEmpty() && result.failures.isEmpty() && result.permissionRequest == null
-                }?.let { editedSongs ->
-                    request.album.copy(
-                        title = editedSongs.firstOrNull()?.album ?: request.album.title,
-                        artist = editedSongs.firstOrNull()?.albumArtist ?: editedSongs.firstOrNull()?.artist ?: request.album.artist,
-                        songs = request.album.songs.map { song ->
-                            editedSongs.firstOrNull { it.id == song.id } ?: song
-                        },
-                    )
-                } ?: _uiState.value.originalAlbum,
+                }?.let { request.album.withEditedSongs(it) } ?: _uiState.value.originalAlbum,
                 isSaving = false,
                 saveFailures = failures,
                 statusMessage = when {

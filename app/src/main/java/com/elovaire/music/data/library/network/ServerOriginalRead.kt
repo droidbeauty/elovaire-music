@@ -136,8 +136,7 @@ private fun serverOriginalFromResponse(
     if (response.code != 200 && response.code != 206) {
         throw serverHttpFailure(response.code)
     }
-    val encoding = response.header("Content-Encoding")
-    if (encoding != null && !encoding.equals("identity", ignoreCase = true)) {
+    if (response.headers("Content-Encoding").any { !it.equals("identity", ignoreCase = true) }) {
         throw IOException("Server returned encoded media")
     }
     val body = response.body
@@ -146,13 +145,14 @@ private fun serverOriginalFromResponse(
     val bodyLength = body.contentLength().takeIf { it >= 0L }
     val range = validatedServerRange(response, position, end, bodyLength)
     val total = if (response.code == 206) range?.totalLength else bodyLength
-    val etag = response.header("ETag")?.trim()?.takeIf(STRONG_ETAG::matches)
+    val tags = response.headers("ETag")
+    if (tags.size > 1) throw IOException("Ambiguous server media revision")
+    val etag = tags.singleOrNull()?.trim()?.takeIf(STRONG_ETAG::matches)
     val revision = if (etag != null && total != null) ServerOriginalRevision(etag, total) else null
     if (expected != null && revision != expected) throw IOException("Server media revision changed")
     val available = if (response.code == 206) range?.length else bodyLength
     if (length > 0L && available != null && available > length) throw IOException("Server ignored the byte range")
-    val bound = if (bodyLength == null) available ?: length else -1L
-    val input = serverOriginalInput(body, position, bound, exact = range != null)
+    val input = serverOriginalInput(body, position, available ?: length, exact = available != null)
     return ServerOriginalRead(input, available, revision, response)
 }
 

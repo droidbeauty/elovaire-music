@@ -8,9 +8,10 @@
     -->
     <release version="3.4.4">
         <item>UI tweaks in the Artist, EQ and NAS configuration screens</item>
-        <item>Improved scrolled into blur effect for text and list elements in lyrics UI and queue menu</item>
-        <item>General reliability improvements</item>
-        <item>Significant efficiency improvements</item>
+        <item>EQ processing loads reduced up to 21% and overall efficiency increases by up to 98%</item>
+        <item>Improved media tag reading speeds upon initial media scanning on device</item>
+        <item>Significant reliability improvements within NAS support features</item>
+        <item>Significant efficiency improvements in UI rendering</item>
         <item>Bug fixes</item>
     </release>
 </changelog>

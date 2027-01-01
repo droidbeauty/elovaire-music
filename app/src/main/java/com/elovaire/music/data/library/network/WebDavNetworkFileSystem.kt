@@ -159,6 +159,9 @@ internal class WebDavNetworkFileSystem(
                     if (position > 0L) {
                         throw NetworkRangeUnsupportedException("WebDAV server did not honor the requested byte range")
                     }
+                    if (connection.getHeaderField("Content-Range") != null) {
+                        throw IOException("WebDAV returned a partial file as a full response")
+                    }
                     totalLength = responseLength
                     val boundedLength = if (length >= 0L) {
                         minOf(length, responseLength ?: length)
@@ -167,7 +170,7 @@ internal class WebDavNetworkFileSystem(
                     }
                     val stream = connection.openInputStreamOrDisconnect()
                     input = stream
-                    if (boundedLength != null) input = limitWebDavRead(stream, boundedLength)
+                    if (boundedLength != null) input = limitWebDavRead(stream, boundedLength, exact = responseLength != null)
                     handleLength = boundedLength
                 }
                 else -> throw IOException("WebDAV media request returned unsupported HTTP $status")
@@ -586,25 +589,34 @@ internal data class WebDavContentRange(
 internal fun parseWebDavContentRange(value: String?): WebDavContentRange? {
     val normalized = value?.trim() ?: return null
     if (!normalized.startsWith("bytes ", ignoreCase = true)) return null
-    val parts = normalized.substring(6).split('/', limit = 2)
-    if (parts.size != 2) return null
-    val bounds = parts[0].split('-', limit = 2)
-    if (bounds.size != 2) return null
-    val start = bounds[0].toLongOrNull() ?: return null
-    val end = bounds[1].toLongOrNull() ?: return null
-    if (start < 0L || end < start || end - start == Long.MAX_VALUE) return null
-    val total = parts[1].takeUnless { it == "*" }?.toLongOrNull() ?:
-        if (parts[1] == "*") null else return null
-    if (total != null && (total <= 0L || end >= total)) return null
+    val dash = normalized.indexOf('-', 6)
+    if (dash < 0) return null
+    val slash = normalized.indexOf('/', dash + 1)
+    if (slash < 0) return null
+    val start = normalized.byteCount(6, dash) ?: return null
+    val end = normalized.byteCount(dash + 1, slash) ?: return null
+    if (end < start || end - start == Long.MAX_VALUE) return null
+    val total = if (slash == normalized.length - 2 && normalized.last() == '*') null
+        else normalized.byteCount(slash + 1) ?: return null
+    if (total != null && end >= total) return null
     return WebDavContentRange(start, end, total)
 }
 
 private fun parseUnsatisfiedContentRange(value: String?): Long? {
     val raw = value?.trim() ?: return null
-    if (!raw.startsWith("bytes ", ignoreCase = true)) return null
-    val normalized = raw.substring(6)
-    if (!normalized.startsWith("*/")) return null
-    return normalized.substringAfter('/').takeUnless { it == "*" }?.toLongOrNull()
+    return if (raw.startsWith("bytes */", ignoreCase = true)) raw.byteCount(8) else null
+}
+
+// Byte counts on the wire are unsigned ASCII decimals, including in 416 responses.
+internal fun String.byteCount(start: Int = 0, end: Int = length): Long? {
+    if (start >= end) return null
+    var value = 0L
+    for (index in start until end) {
+        val digit = this[index] - '0'
+        if (digit !in 0..9 || value > (Long.MAX_VALUE - digit) / 10L) return null
+        value = value * 10 + digit
+    }
+    return value
 }
 
 private fun Long.checkedRangeEnd(length: Long): Long {
@@ -663,8 +675,8 @@ private class LimitedInputStream(
     }
 }
 
-internal fun limitWebDavRead(input: InputStream, length: Long): InputStream =
-    if (length >= 0L) LimitedInputStream(input, length) else input
+internal fun limitWebDavRead(input: InputStream, length: Long, exact: Boolean = false): InputStream =
+    if (length >= 0L) LimitedInputStream(input, length, exact) else input
 
 internal fun isWebDavDirectChildOrSelf(requestedPath: String, entryPath: String): Boolean {
     val parent = NetworkPathPolicy.normalizeRelativePath(requestedPath)

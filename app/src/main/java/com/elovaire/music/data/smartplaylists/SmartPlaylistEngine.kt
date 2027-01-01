@@ -104,38 +104,16 @@ internal object SmartPlaylistEngine {
             return Batch(emptyList(), next, minOf(count, limit))
         }
 
-        internal fun evaluate(
-            definitions: List<SmartPlaylist>,
-            favorites: Set<Long>,
-            counts: Map<Long, Int>,
-            nowMs: Long,
+        private fun normalizedRows(
+            prepared: List<PreparedSmartPlaylist>,
             countOnly: Boolean,
-            checkActive: () -> Unit = {},
-        ): Batch {
-            if (definitions.isEmpty()) return Batch(emptyList(), Long.MAX_VALUE)
-            val context = ResolutionContext(favorites, counts, nowMs)
-            val prior = previousContext
-            if (countOnly) {
-                val definition = definitions.single()
-                val cached = previous[definition.id]
-                val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
-                if (cached != null && cached.prepared.source.copy(limit = definition.limit) == definition &&
-                    cached.isCurrent(prior, context, recent)
-                ) {
-                    checkActive()
-                    val limit = definition.limit?.takeIf { it > 0 } ?: Int.MAX_VALUE
-                    return Batch(emptyList(), cached.expires, minOf(limit, cached.result.totalMatchedBeforeLimit))
-                }
-            }
-            val prepared = definitions.map { definition ->
-                previous[definition.id]?.prepared?.takeIf { !countOnly && it.source == definition }
-                    ?: PreparedSmartPlaylist(definition, countOnly = countOnly)
-            }
+            checkActive: () -> Unit,
+        ): List<NormalizedSong>? {
             val required = prepared.fold(needs) { acc, item -> acc + item.normalizationNeeds }
             // Full previews scan every row. Reuse this revision across successive keystrokes,
             // but preserve early termination for previews with a result limit.
             val needsRows = if (countOnly) {
-                definitions.single().limit == null && prepared.single().rules.isNotEmpty()
+                prepared.single().source.limit == null && prepared.single().rules.isNotEmpty()
             } else prepared.any { !it.shuffleAll }
             if (needsRows && (normalized == null || required != needs)) {
                 val existing = normalized
@@ -160,7 +138,43 @@ internal object SmartPlaylistEngine {
                 }
                 needs = required
             }
-            val rows = normalized.takeIf { needs == required }
+            return normalized.takeIf { needs == required }
+        }
+
+        private fun cachedPreview(
+            definition: SmartPlaylist,
+            context: ResolutionContext,
+            checkActive: () -> Unit,
+        ): Batch? {
+            val cached = previous[definition.id] ?: return null
+            val recent = definition.builtInType == BuiltInSmartPlaylistType.RecentlyAdded
+            if (cached.prepared.source.copy(limit = definition.limit) != definition ||
+                !cached.isCurrent(previousContext, context, recent)
+            ) return null
+            checkActive()
+            val limit = definition.limit?.takeIf { it > 0 } ?: Int.MAX_VALUE
+            return Batch(emptyList(), cached.expires, minOf(limit, cached.result.totalMatchedBeforeLimit))
+        }
+
+        internal fun evaluate(
+            definitions: List<SmartPlaylist>,
+            favorites: Set<Long>,
+            counts: Map<Long, Int>,
+            nowMs: Long,
+            countOnly: Boolean,
+            checkActive: () -> Unit = {},
+        ): Batch {
+            if (definitions.isEmpty()) return Batch(emptyList(), Long.MAX_VALUE)
+            val context = ResolutionContext(favorites, counts, nowMs)
+            val prior = previousContext
+            if (countOnly) {
+                cachedPreview(definitions.single(), context, checkActive)?.let { return it }
+            }
+            val prepared = definitions.map { definition ->
+                previous[definition.id]?.prepared?.takeIf { !countOnly && it.source == definition }
+                    ?: PreparedSmartPlaylist(definition, countOnly = countOnly)
+            }
+            val rows = normalizedRows(prepared, countOnly, checkActive)
             if (countOnly) return countMatches(prepared.single(), rows, context, checkActive)
             val resolved = prepared.map { item ->
                 checkActive()

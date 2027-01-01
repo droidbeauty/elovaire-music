@@ -143,15 +143,18 @@ internal class RoomUserDataStore(
         ::enqueueCoalesced,
     )
 
+    // Actor-owned working values. Expose changes only after the revision transaction commits.
+    private var workingPlaylists = emptyList<Playlist>()
+    private var workingSmartPlaylists = emptyList<SmartPlaylist>()
     private val _userPlaylists = MutableStateFlow<List<Playlist>>(emptyList())
     override val playlists: StateFlow<List<Playlist>> = _userPlaylists.asStateFlow()
 
-    private val _userSmartPlaylists = MutableStateFlow<List<SmartPlaylist>>(emptyList())
     private val _smartPlaylists = MutableStateFlow(SmartPlaylistDefaults.builtIns())
     override val smartPlaylists: StateFlow<List<SmartPlaylist>> = _smartPlaylists.asStateFlow()
 
     private val favoriteStore = RoomFavoritesStore(dao, ::enqueueMutation)
-    override val favoriteSongIds: StateFlow<List<Long>> = favoriteStore.favoriteSongIds
+    private val _favoriteSongIds = MutableStateFlow<List<Long>>(emptyList())
+    override val favoriteSongIds: StateFlow<List<Long>> = _favoriteSongIds.asStateFlow()
 
     private val _userDataReadiness = MutableStateFlow(UserDataReadiness.Initializing)
     override val userDataReadiness: StateFlow<UserDataReadiness> = _userDataReadiness.asStateFlow()
@@ -296,10 +299,10 @@ internal class RoomUserDataStore(
     override fun createPlaylist(name: String): Deferred<PlaylistMutationResult> {
         return enqueueMutation("playlist.create") {
             val id = newId()
-            val result = createPlaylistEntries(_userPlaylists.value, name, id)
+            val result = createPlaylistEntries(workingPlaylists, name, id)
                 ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
             dao.insertPlaylistAndVerify(result.createdPlaylist.toEntity())
-            publishPlaylists(result.playlists)
+            workingPlaylists = result.playlists
             PlaylistMutationResult.Success(result.createdPlaylist.id)
         }
     }
@@ -307,28 +310,31 @@ internal class RoomUserDataStore(
     override fun addSongsToPlaylist(
         playlistId: Long,
         songIds: List<Long>,
-    ): Deferred<PlaylistMutationResult> = enqueueMutation("playlist.add_songs") {
-        if (songIds.all { it == 0L }) return@enqueueMutation PlaylistMutationResult.InvalidInput
-        val current = _userPlaylists.value.firstOrNull { it.id == playlistId }
-            ?: return@enqueueMutation PlaylistMutationResult.NotFound
-        if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
-        val updated = addSongsToPlaylistEntries(_userPlaylists.value, playlistId, songIds)
-            ?: return@enqueueMutation PlaylistMutationResult.Success(playlistId, changed = false)
-        val playlist = updated.first { it.id == playlistId }
-        if (playlist.songIds.size > MAX_PLAYLIST_SONG_COUNT) return@enqueueMutation PlaylistMutationResult.InvalidInput
-        dao.replacePlaylistEntriesAndVerify(playlistId, playlist.songIds)
-        publishPlaylists(updated)
-        PlaylistMutationResult.Success(playlistId)
+    ): Deferred<PlaylistMutationResult> {
+        val submitted = songIds.toList()
+        return enqueueMutation("playlist.add_songs") {
+            if (submitted.all { it == 0L }) return@enqueueMutation PlaylistMutationResult.InvalidInput
+            val current = workingPlaylists.firstOrNull { it.id == playlistId }
+                ?: return@enqueueMutation PlaylistMutationResult.NotFound
+            if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
+            val updated = addSongsToPlaylistEntries(workingPlaylists, playlistId, submitted)
+                ?: return@enqueueMutation PlaylistMutationResult.Success(playlistId, changed = false)
+            val playlist = updated.first { it.id == playlistId }
+            if (playlist.songIds.size > MAX_PLAYLIST_SONG_COUNT) return@enqueueMutation PlaylistMutationResult.InvalidInput
+            dao.replacePlaylistEntriesAndVerify(playlistId, playlist.songIds)
+            workingPlaylists = updated
+            PlaylistMutationResult.Success(playlistId)
+        }
     }
 
     override fun renamePlaylist(
         playlistId: Long,
         name: String,
     ): Deferred<PlaylistMutationResult> = enqueueMutation("playlist.rename") {
-        val current = _userPlaylists.value.firstOrNull { it.id == playlistId }
+        val current = workingPlaylists.firstOrNull { it.id == playlistId }
             ?: return@enqueueMutation PlaylistMutationResult.NotFound
         if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
-        val updated = renamePlaylistEntry(_userPlaylists.value, playlistId, name)
+        val updated = renamePlaylistEntry(workingPlaylists, playlistId, name)
         if (updated == null) {
             return@enqueueMutation if (normalizePlaylistName(name).length !in 1..MAX_PLAYLIST_NAME_CHARS) {
                 PlaylistMutationResult.InvalidInput
@@ -338,32 +344,36 @@ internal class RoomUserDataStore(
         }
         val playlist = updated.first { it.id == playlistId }
         dao.renamePlaylistAndVerify(playlistId, playlist.name)
-        publishPlaylists(updated)
+        workingPlaylists = updated
         PlaylistMutationResult.Success(playlistId)
     }
 
     override fun updatePlaylistSongIds(
         playlistId: Long,
         songIds: List<Long>,
-    ): Deferred<PlaylistMutationResult> = enqueueMutation("playlist.update_songs") {
-        val current = _userPlaylists.value.firstOrNull { it.id == playlistId }
-            ?: return@enqueueMutation PlaylistMutationResult.NotFound
-        if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
-        val updated = updatePlaylistSongIdsEntry(_userPlaylists.value, playlistId, songIds)
-            ?: return@enqueueMutation PlaylistMutationResult.Success(playlistId, changed = false)
-        val playlist = updated.first { it.id == playlistId }
-        if (playlist.songIds.size > MAX_PLAYLIST_SONG_COUNT) return@enqueueMutation PlaylistMutationResult.InvalidInput
-        dao.replacePlaylistEntriesAndVerify(playlistId, playlist.songIds)
-        publishPlaylists(updated)
-        PlaylistMutationResult.Success(playlistId)
+    ): Deferred<PlaylistMutationResult> {
+        val submitted = songIds.toList()
+        return enqueueMutation("playlist.update_songs") {
+            val current = workingPlaylists.firstOrNull { it.id == playlistId }
+                ?: return@enqueueMutation PlaylistMutationResult.NotFound
+            if (current.isSystem) return@enqueueMutation PlaylistMutationResult.NotAllowed
+            val updated = updatePlaylistSongIdsEntry(workingPlaylists, playlistId, submitted)
+                ?: return@enqueueMutation PlaylistMutationResult.Success(playlistId, changed = false)
+            val playlist = updated.first { it.id == playlistId }
+            if (playlist.songIds.size > MAX_PLAYLIST_SONG_COUNT) return@enqueueMutation PlaylistMutationResult.InvalidInput
+            dao.replacePlaylistEntriesAndVerify(playlistId, playlist.songIds)
+            workingPlaylists = updated
+            PlaylistMutationResult.Success(playlistId)
+        }
     }
 
-    override fun importPlaylists(playlists: List<Playlist>): Deferred<PlaylistMutationResult> =
-        enqueueMutation("playlist.import") {
-            if (playlists.isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
-            val candidates = distinctImportedPlaylists(_userPlaylists.value, playlists)
+    override fun importPlaylists(playlists: List<Playlist>): Deferred<PlaylistMutationResult> {
+        val submitted = playlists.map { it.copy(songIds = it.songIds.toList()) }
+        return enqueueMutation("playlist.import") {
+            if (submitted.isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
+            val candidates = distinctImportedPlaylists(workingPlaylists, submitted)
             if (candidates.isEmpty()) return@enqueueMutation PlaylistMutationResult.Success(changed = false)
-            if (candidates.size > MAX_PLAYLIST_COUNT - _userPlaylists.value.size ||
+            if (candidates.size > MAX_PLAYLIST_COUNT - workingPlaylists.size ||
                 candidates.any { it.name.length > MAX_PLAYLIST_NAME_CHARS || it.songIds.size > MAX_PLAYLIST_SONG_COUNT }
             ) return@enqueueMutation PlaylistMutationResult.InvalidInput
             val imported = candidates.map { it.copy(id = newId()) }
@@ -371,21 +381,22 @@ internal class RoomUserDataStore(
                 playlists = imported.map(Playlist::toEntity),
                 entries = imported.flatMap(Playlist::toEntryEntities),
             )
-            publishPlaylists(_userPlaylists.value + imported)
+            workingPlaylists = workingPlaylists + imported
             PlaylistMutationResult.Success(changed = true)
         }
+    }
 
     override fun deletePlaylists(playlistIds: Set<Long>): Deferred<PlaylistMutationResult> {
         val requestedIds = playlistIds.toSet()
         return enqueueMutation("playlist.delete") {
             if (requestedIds.isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
-            val selected = _userPlaylists.value.filter { it.id in requestedIds }
+            val selected = workingPlaylists.filter { it.id in requestedIds }
             if (selected.isEmpty()) return@enqueueMutation PlaylistMutationResult.NotFound
             if (selected.any(Playlist::isSystem)) return@enqueueMutation PlaylistMutationResult.NotAllowed
-            val updated = deletePlaylistEntries(_userPlaylists.value, requestedIds)
+            val updated = deletePlaylistEntries(workingPlaylists, requestedIds)
                 ?: return@enqueueMutation PlaylistMutationResult.Success(changed = false)
             dao.deletePlaylistsAndVerify(requestedIds)
-            publishPlaylists(updated)
+            workingPlaylists = updated
             PlaylistMutationResult.Success(changed = true)
         }
     }
@@ -394,14 +405,14 @@ internal class RoomUserDataStore(
         return enqueueMutation("smart_playlist.create") {
             val id = newId()
             val result = createSmartPlaylistEntry(
-                playlists = _userSmartPlaylists.value,
+                playlists = workingSmartPlaylists,
                 name = name,
                 nextSmartPlaylistId = id,
                 nowMs = clock.wallTimeMs(),
             ) ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
             val entity = result.createdPlaylist.validatedEntity() ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
             dao.upsertSmartPlaylistAndVerify(entity)
-            publishSmartPlaylists(result.playlists)
+            workingSmartPlaylists = result.playlists
             PlaylistMutationResult.Success(result.createdPlaylist.id)
         }
     }
@@ -412,7 +423,7 @@ internal class RoomUserDataStore(
             val id = newId()
             val nowMs = clock.wallTimeMs()
             val result = createSmartPlaylistEntry(
-                playlists = _userSmartPlaylists.value,
+                playlists = workingSmartPlaylists,
                 name = playlist.name,
                 nextSmartPlaylistId = id,
                 nowMs = nowMs,
@@ -430,7 +441,7 @@ internal class RoomUserDataStore(
             }
             val entity = created.validatedEntity() ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
             dao.upsertSmartPlaylistAndVerify(entity)
-            publishSmartPlaylists(updatedPlaylists)
+            workingSmartPlaylists = updatedPlaylists
             PlaylistMutationResult.Success(created.id)
         }
     }
@@ -438,11 +449,14 @@ internal class RoomUserDataStore(
     override fun updateSmartPlaylist(playlist: SmartPlaylist): Deferred<PlaylistMutationResult> {
         val draft = playlist.copy(rules = playlist.rules.toList())
         return enqueueMutation("smart_playlist.update") {
-            val current = _userSmartPlaylists.value.firstOrNull { it.id == playlist.id }
+            val current = workingSmartPlaylists.firstOrNull { it.id == playlist.id }
                 ?: return@enqueueMutation PlaylistMutationResult.NotFound
             if (current.isBuiltIn) return@enqueueMutation PlaylistMutationResult.NotAllowed
+            if (draft.copy(name = normalizePlaylistName(draft.name), updatedAtMs = current.updatedAtMs) == current) {
+                return@enqueueMutation PlaylistMutationResult.Success(current.id, changed = false)
+            }
             val updated = updateSmartPlaylistEntry(
-                playlists = _userSmartPlaylists.value,
+                playlists = workingSmartPlaylists,
                 playlist = draft,
                 nowMs = clock.wallTimeMs(),
             ) ?: return@enqueueMutation if (playlist.name.trim().isBlank()) {
@@ -453,7 +467,7 @@ internal class RoomUserDataStore(
             val persisted = updated.first { it.id == playlist.id }
             val entity = persisted.validatedEntity() ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
             dao.upsertSmartPlaylistAndVerify(entity)
-            publishSmartPlaylists(updated)
+            workingSmartPlaylists = updated
             PlaylistMutationResult.Success(playlist.id)
         }
     }
@@ -462,13 +476,13 @@ internal class RoomUserDataStore(
         val requestedIds = playlistIds.toSet()
         return enqueueMutation("smart_playlist.delete") {
             if (requestedIds.isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
-            if (_userSmartPlaylists.value.any { it.id in requestedIds && it.isBuiltIn }) {
+            if (workingSmartPlaylists.any { it.id in requestedIds && it.isBuiltIn }) {
                 return@enqueueMutation PlaylistMutationResult.NotAllowed
             }
-            val updated = deleteSmartPlaylistEntries(_userSmartPlaylists.value, requestedIds)
+            val updated = deleteSmartPlaylistEntries(workingSmartPlaylists, requestedIds)
                 ?: return@enqueueMutation PlaylistMutationResult.NotFound
             dao.deleteSmartPlaylistsAndVerify(requestedIds)
-            publishSmartPlaylists(updated)
+            workingSmartPlaylists = updated
             PlaylistMutationResult.Success(changed = true)
         }
     }
@@ -485,13 +499,13 @@ internal class RoomUserDataStore(
         val requestedIds = songIds.toSet()
         return enqueueMutation("playlist.remove_song_references") {
             if (requestedIds.isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
-            run {
-                dao.removeSongReferences(requestedIds)
-                val playlists = removeSongReferencesFromPlaylists(_userPlaylists.value, requestedIds)
-                    ?: _userPlaylists.value
-                publishPlaylists(playlists)
-                favoriteStore.removeSongIds(requestedIds)
+            val updated = removeSongReferencesFromPlaylists(workingPlaylists, requestedIds)
+            if (updated == null && favoriteStore.songIds.none(requestedIds::contains)) {
+                return@enqueueMutation PlaylistMutationResult.Success(changed = false)
             }
+            dao.removeSongReferences(requestedIds)
+            if (updated != null) workingPlaylists = updated
+            favoriteStore.removeSongIds(requestedIds)
             PlaylistMutationResult.Success(changed = true)
         }
     }
@@ -500,23 +514,29 @@ internal class RoomUserDataStore(
     fun relocateSongReferences(
         commitId: String,
         replacements: Map<Long, Long>,
-    ): Deferred<PlaylistMutationResult> = run {
-        val relocatedSongIds = AtomicReference<Map<Long, Long>?>(null)
-        enqueueMutation(
+    ): Deferred<PlaylistMutationResult> {
+        val normalized = canonicalizeMediaIdRelocations(replacements)
+        if (commitId.isBlank() || normalized.isNullOrEmpty()) return CompletableDeferred(PlaylistMutationResult.InvalidInput)
+        var applied = false
+        return enqueueMutation(
             name = "library.relocate_song_references",
             advancesUserDataRevision = true,
             onCommitted = {
-                relocatedSongIds.get()?.let { replacementsBySongId ->
+                if (applied) {
                     // Pending history writes cannot be rolled back by republishing a snapshot.
                     // Apply the already flattened mapping only after the Room commit succeeds.
-                    publishPlaylists(_userPlaylists.value.map { playlist ->
-                        playlist.copy(songIds = playlist.songIds.map { replacementsBySongId[it] ?: it })
-                    })
-                    favoriteStore.relocate(replacementsBySongId)
-                    playbackHistoryStore.relocateSongIds(replacementsBySongId)
+                    var updated: MutableList<Playlist>? = null
+                    workingPlaylists.forEachIndexed { index, playlist ->
+                        if (playlist.songIds.none(normalized::containsKey)) return@forEachIndexed
+                        val result = updated ?: workingPlaylists.toMutableList().also { updated = it }
+                        result[index] = playlist.copy(songIds = playlist.songIds.map { normalized[it] ?: it })
+                    }
+                    updated?.let { workingPlaylists = it }
+                    favoriteStore.relocate(normalized)
+                    playbackHistoryStore.relocateSongIds(normalized)
                     var progressChanged = false
                     audiobookProgressByBookKey.forEach { (bookKey, progress) ->
-                        val replacementSongId = replacementsBySongId[progress.songId]
+                        val replacementSongId = normalized[progress.songId]
                         if (replacementSongId != null && replacementSongId != progress.songId) {
                             audiobookProgressByBookKey[bookKey] = progress.copy(songId = replacementSongId)
                             progressChanged = true
@@ -526,11 +546,6 @@ internal class RoomUserDataStore(
                 }
             },
         ) {
-            if (commitId.isBlank()) return@enqueueMutation PlaylistMutationResult.InvalidInput
-            val normalized = canonicalizeMediaIdRelocations(replacements)
-                ?: return@enqueueMutation PlaylistMutationResult.InvalidInput
-            if (normalized.isEmpty()) return@enqueueMutation PlaylistMutationResult.InvalidInput
-
             if (dao.libraryCommitRelocationApplied(commitId)) {
                 return@enqueueMutation PlaylistMutationResult.Success(changed = false)
             }
@@ -542,7 +557,7 @@ internal class RoomUserDataStore(
 
             dao.relocateSongReferences(normalized)
             dao.relocateAudiobookProgress(normalized)
-            relocatedSongIds.set(normalized)
+            applied = true
             PlaylistMutationResult.Success(changed = true)
         }
     }
@@ -551,8 +566,13 @@ internal class RoomUserDataStore(
     fun restorePortableUserData(
         bytes: ByteArray,
         songs: List<Song>,
-    ): Deferred<PlaylistMutationResult> = enqueuePortableRestore { current ->
-        decodePortableUserData(bytes)?.completeRestore(current, songs)
+    ): Deferred<PlaylistMutationResult> {
+        if (!bytes.hasValidBackupSize()) return CompletableDeferred(PlaylistMutationResult.InvalidInput)
+        val submitted = bytes.copyOf()
+        val library = songs.toList()
+        return enqueuePortableRestore { current ->
+            decodePortableUserData(submitted)?.completeRestore(current, library)
+        }
     }
 
     fun restorePreparedUserData(
@@ -805,8 +825,8 @@ internal class RoomUserDataStore(
     }
 
     private fun publishDomainState(snapshot: UserDataSnapshot) {
-        publishPlaylists(snapshot.playlists)
-        publishSmartPlaylists(snapshot.smartPlaylists)
+        workingPlaylists = snapshot.playlists
+        workingSmartPlaylists = snapshot.smartPlaylists
         favoriteStore.publish(snapshot.favoriteSongIds)
         playbackHistoryStore.publish(
             songCounts = snapshot.songPlayCounts,
@@ -826,6 +846,11 @@ internal class RoomUserDataStore(
         _revisionedUserDataSnapshot.value = RevisionedUserDataSnapshot(revision, snapshot)
         if (!changed) return
         _userDataSnapshot.value = snapshot
+        if (previous.snapshot.playlists !== snapshot.playlists) _userPlaylists.value = snapshot.playlists
+        if (previous.snapshot.favoriteSongIds !== snapshot.favoriteSongIds) _favoriteSongIds.value = favoriteStore.songIds
+        if (previous.snapshot.smartPlaylists != snapshot.smartPlaylists) {
+            _smartPlaylists.value = SmartPlaylistDefaults.builtIns() + snapshot.smartPlaylists
+        }
         if (previous.snapshot.playlists === snapshot.playlists &&
             previous.snapshot.smartPlaylists === snapshot.smartPlaylists
         ) return
@@ -921,18 +946,6 @@ internal class RoomUserDataStore(
             }
         }
     }
-
-    private fun publishPlaylists(playlists: List<Playlist>) {
-        if (_userPlaylists.value == playlists) return
-        _userPlaylists.value = playlists
-    }
-
-    private fun publishSmartPlaylists(playlists: List<SmartPlaylist>) {
-        if (_userSmartPlaylists.value == playlists) return
-        _userSmartPlaylists.value = playlists
-        _smartPlaylists.value = SmartPlaylistDefaults.builtIns() + playlists
-    }
-
 
     private fun enqueueCoalesced(name: String, operation: suspend () -> Boolean) {
         enqueueCoalescedOperation(name, operation = operation)
@@ -1106,9 +1119,9 @@ internal class RoomUserDataStore(
     }
 
     private fun currentSnapshot(): UserDataSnapshot = UserDataSnapshot(
-        playlists = _userPlaylists.value,
-        smartPlaylists = _userSmartPlaylists.value,
-        favoriteSongIds = favoriteStore.favoriteSongIds.value,
+        playlists = workingPlaylists,
+        smartPlaylists = workingSmartPlaylists,
+        favoriteSongIds = favoriteStore.songIds,
         songPlayCounts = playbackHistoryStore.songPlayCounts.value,
         albumPlayCounts = playbackHistoryStore.albumPlayCounts.value,
         recentSongIds = playbackHistoryStore.recentSongIds.value,
@@ -1159,8 +1172,8 @@ internal class RoomUserDataStore(
         if (nextId.get() != Long.MAX_VALUE) return nextId.getAndUpdate(::nextPersistentUserDataId)
         // Restored IDs may exhaust the high end. The single writer also reserves each gap
         // for the remainder of an import, before the batch is visible in the flows.
-        val used = _userPlaylists.value.mapTo(hashSetOf(), Playlist::id)
-        _userSmartPlaylists.value.mapTo(used, SmartPlaylist::id)
+        val used = workingPlaylists.mapTo(hashSetOf(), Playlist::id)
+        workingSmartPlaylists.mapTo(used, SmartPlaylist::id)
         val id = generatePlaylistId(used, nextGap)
         nextGap = if (id == Long.MAX_VALUE) 1L else id + 1L
         return id

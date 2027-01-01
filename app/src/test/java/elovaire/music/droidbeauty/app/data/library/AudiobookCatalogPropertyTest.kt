@@ -11,6 +11,19 @@ import org.junit.Test
 
 class AudiobookCatalogPropertyTest {
     @Test
+    fun consecutiveAlbumPartsKeepVolumeAndAuthorBoundaries() {
+        val first = song(1, "Book", "Author", "/a/1.mp3", 1)
+            .copy(albumId = 9L, uri = TestUri("content://media/ext/audio/media/1"))
+        val next = first.copy(id = 2L, trackNumber = 2, uri = TestUri("content://media/ext/audio/media/2"))
+        val other = next.copy(uri = TestUri("content://media/external/audio/media/2"))
+        val author = other.copy(albumArtist = "Other")
+        val books = AudiobookCatalog.build(listOf(first, next, other, author))
+        assertEquals(3, books.size)
+        assertEquals(listOf(first, next), books.single { it.parts.size == 2 }.parts.map { it.song })
+    }
+
+
+    @Test
     fun singleFileAndDuplicatePartsKeepTheSameKeyAndMetadata() {
         val single = song(1, "Title", "Author", "/a/1.mp3", 1).copy(durationMs = -1, description = "  Notes  ")
         val book = AudiobookCatalog.build(listOf(single)).single()

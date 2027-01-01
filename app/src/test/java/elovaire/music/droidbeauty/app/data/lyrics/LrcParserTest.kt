@@ -8,6 +8,15 @@ import org.junit.Test
 
 class LrcParserTest {
     @Test
+    fun enhancedCuesDoNotSplitWordsOrEraseLiteralComparisons() {
+        val raw = "[00:01]some<00:01.50>thing\n[00:02]1 < 2 > 0 <b>today</b>"
+        val payload = requireNotNull(parseLrcOrPlain(raw))
+        assertEquals(listOf("something", "1 < 2 > 0 today"), payload.lines.map { it.text })
+        assertEquals(raw, payload.toEmbeddedLyricsText())
+        assertEquals(payload, payload.toDisplayPayload())
+    }
+
+    @Test
     fun byteOrderMarksAndLateOffsetsPreserveTextAndTiming() {
         for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
             val text = "[00:01.00]Café\n[OFFSET:+200]"

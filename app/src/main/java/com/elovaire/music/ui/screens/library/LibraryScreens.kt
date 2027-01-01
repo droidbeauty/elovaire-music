@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -185,7 +186,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.uiPhrase
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
-import elovaire.music.droidbeauty.app.ui.theme.elovaireScaledSp
 import elovaire.music.droidbeauty.app.ui.theme.RoseAccent
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -2282,10 +2282,11 @@ internal fun ArtistDetailScreen(
 }
 
 @Composable
-private fun ArtistSources(info: ArtistDiscographyResult.Found) {
+private fun ArtistSources(info: ArtistDiscographyResult.Found, showReleases: Boolean) {
     val handler = LocalUriHandler.current
-    val link = info.descriptionSourceUrl
+    val link = info.descriptionSourceUrl.takeUnless { showReleases }
     val label = when {
+        showReleases && info.albums.any { it.releaseGroupId != null } -> "MusicBrainz · Cover Art Archive"
         link == null -> "MusicBrainz"
         info.albums.isNotEmpty() || info.genres.isNotEmpty() -> "Wikipedia · MusicBrainz"
         else -> "Wikipedia"
@@ -2298,6 +2299,56 @@ private fun ArtistSources(info: ArtistDiscographyResult.Found) {
         color = readableSecondaryTextColor(),
         textAlign = TextAlign.Center,
     )
+}
+
+@Composable
+private fun ArtistDiscographyTabs(
+    about: String,
+    discography: String,
+    showReleases: Boolean,
+    motionSpecs: MotionSpecs,
+    onSelect: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = ElovaireSpacing.itemGap)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(ElovaireRadii.card))
+            .padding(3.dp),
+    ) {
+        listOf(about, discography).forEachIndexed { index, label ->
+            val active = showReleases == (index == 1)
+            val source = remember { MutableInteractionSource() }
+            val fill by androidx.compose.animation.animateColorAsState(
+                if (active) MaterialTheme.colorScheme.background else Color.Transparent,
+                motionSpecs.tween(MotionDuration.Quick), label = "artist_tab",
+            )
+            Box(
+                modifier = Modifier.weight(1f)
+                    .elovaireActionBump(interactionSource = source, label = "artist_tab_press")
+                    .background(fill, RoundedCornerShape(ElovaireRadii.button))
+                    .semantics { selected = active }
+                    .elovaireClickable(interactionSource = source, role = Role.Tab) {
+                        onSelect(index == 1)
+                    }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (active) MaterialTheme.colorScheme.onSurface else readableSecondaryTextColor(),
+                    textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+private fun discographyContent(
+    result: ArtistDiscographyResult?,
+    releases: List<ArtistRelease>?,
+): ArtistDiscographyResult? = when {
+    releases == null -> null
+    result == null || result is ArtistDiscographyResult.Found || releases.isEmpty() -> result
+    else -> ArtistDiscographyResult.Found(emptyList())
 }
 
 @Composable
@@ -2329,7 +2380,10 @@ internal fun ArtistDiscographyPopup(
         val loadedReleases by androidx.compose.runtime.produceState<List<ArtistRelease>?>(
             null, displayedArtist, libraryAlbums, result,
         ) {
-            val loaded = result ?: return@produceState
+            val loaded = result ?: run {
+                value = null
+                return@produceState
+            }
             val albums = (loaded as? ArtistDiscographyResult.Found)?.albums.orEmpty()
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 artistReleases(displayedArtist, libraryAlbums, albums)
@@ -2339,11 +2393,7 @@ internal fun ArtistDiscographyPopup(
             androidx.compose.runtime.mutableStateMapOf<String, elovaire.music.droidbeauty.app.data.artist.AlbumDetails>()
         }
         val releases = loadedReleases.orEmpty()
-        val content = when {
-            loadedReleases == null -> null
-            result == null || result is ArtistDiscographyResult.Found || releases.isEmpty() -> result
-            else -> ArtistDiscographyResult.Found(emptyList())
-        }
+        val content = discographyContent(result, loadedReleases)
         val popupPlacement = rememberFoldSafePopupPlacement(maxWidth = 560.dp)
         Box(modifier = Modifier.fillMaxSize().then(popupPlacement.containerModifier)) {
             if (popupPlacement.ready) PopupCardMotionHost(
@@ -2379,7 +2429,8 @@ internal fun ArtistDiscographyPopup(
                             Text(
                                 text = localizedArtistName(displayedArtist, LocalAppLanguage.current),
                                 modifier = Modifier.weight(1f).padding(end = ElovaireSpacing.itemGap),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -2390,36 +2441,8 @@ internal fun ArtistDiscographyPopup(
                             )
                         }
                         if (content is ArtistDiscographyResult.Found) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(vertical = ElovaireSpacing.itemGap)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(ElovaireRadii.card))
-                                    .padding(3.dp),
-                            ) {
-                                listOf(copy.about, copy.discography).forEachIndexed { index, label ->
-                                    val active = showReleases == (index == 1)
-                                    val source = remember { MutableInteractionSource() }
-                                    val fill by androidx.compose.animation.animateColorAsState(
-                                        if (active) MaterialTheme.colorScheme.background else Color.Transparent,
-                                        motionSpecs.tween(MotionDuration.Quick), label = "artist_tab",
-                                    )
-                                    Box(
-                                        modifier = Modifier.weight(1f)
-                                            .elovaireActionBump(interactionSource = source, label = "artist_tab_press")
-                                            .background(fill, RoundedCornerShape(ElovaireRadii.button))
-                                            .semantics { selected = active }
-                                            .elovaireClickable(interactionSource = source, role = Role.Tab) {
-                                                showReleases = index == 1
-                                            }
-                                            .heightIn(min = 48.dp)
-                                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(label, style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (active) MaterialTheme.colorScheme.onSurface else readableSecondaryTextColor(),
-                                            textAlign = TextAlign.Center)
-                                    }
-                                }
+                            ArtistDiscographyTabs(copy.about, copy.discography, showReleases, motionSpecs) {
+                                showReleases = it
                             }
                         }
                         Box(
@@ -2440,9 +2463,7 @@ internal fun ArtistDiscographyPopup(
                                                 Text(
                                                     text = discography.description,
                                                     modifier = Modifier.padding(bottom = 18.dp),
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        lineHeight = elovaireScaledSp(22f),
-                                                    ),
+                                                    style = artistBodyStyle(),
                                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                                 )
                                             }
@@ -2455,7 +2476,7 @@ internal fun ArtistDiscographyPopup(
                                                 ) {
                                                     SectionHeading(commonCopy.genres, R.drawable.ic_lucide_guitar)
                                                     Text(
-                                                        text = discography.genres.joinToString(" · "),
+                                                        text = discography.genres.joinToString(" · ", transform = ::displayGenre),
                                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                                         color = MaterialTheme.colorScheme.onSurface,
                                                     )
@@ -2498,12 +2519,13 @@ internal fun ArtistDiscographyPopup(
                                                 placementSpec = motionSpecs.listPlacement(),
                                                 fadeOutSpec = motionSpecs.fadeOut(),
                                             )) {
-                                                ArtistReleaseRow(release, displayedArtist, reader, details, visible)
+                                                ArtistReleaseRow(release, reader, details, visible)
                                             }
                                         }
                                     }
                                     FastScrollbar(
                                         state = listState,
+                                        modifier = Modifier.offset(x = 12.dp),
                                         topInset = 0.dp,
                                         bottomInset = 0.dp,
                                         trackGesturesEnabled = false,
@@ -2537,7 +2559,7 @@ internal fun ArtistDiscographyPopup(
                                 }
                             }
                         }
-                        (result as? ArtistDiscographyResult.Found)?.let { ArtistSources(it) }
+                        (result as? ArtistDiscographyResult.Found)?.let { ArtistSources(it, showReleases) }
                     }
                 }
             }

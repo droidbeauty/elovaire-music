@@ -6,6 +6,30 @@ import org.junit.Test
 
 class MediaStoreDeltaMergeTest {
     @Test
+    fun deltaKeepsMetadataKeysFromTheScanAndUnchangedSongs() {
+        val existing = testSong(1L)
+        val current = MediaIdentityResolver.stableKey(existing)
+        val scanned = linkedSetOf("other-source")
+        val merged = mergeMediaStoreDelta(listOf(existing), emptyList(), emptySet(), setOf(current), scanned)
+        assertEquals(setOf("other-source", current), scanned)
+        assertEquals(scanned, merged.retainedIdentityKeys)
+    }
+
+    @Test
+    fun repeatedBaseRowsReuseTheLastEditAndAppendOnlyNewSources() {
+        val first = testSong(1L)
+        val updated = first.copy(title = "Updated")
+        val second = testSong(2L)
+        val third = testSong(3L)
+        val changedKeys = listOf(first, second, third).map { MediaIdentityResolver.stableKey(it) }
+        val merged = mergeMediaStoreDelta(
+            listOf(first, first), listOf(second, first, third, updated), changedKeys.toSet(), emptySet(),
+        )
+        assertEquals(listOf(updated, updated, second, third), merged.songs)
+        assertEquals(changedKeys.toSet(), merged.retainedIdentityKeys)
+    }
+
+    @Test
     fun fileNameChecksAgreeWithTheScannerPolicy() {
         for (extension in listOf("flac", "FLAC", "FlAc", "Mp3", "mp3", "mka", "Opus", "m4b", "mp3 ", "txt", "")) {
             assertEquals(isSupportedAudioExtension(extension), isSupportedAudioFileName("album.track.$extension"))

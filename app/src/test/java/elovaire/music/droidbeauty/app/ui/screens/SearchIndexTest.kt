@@ -17,6 +17,20 @@ import java.util.Locale
 
 class SearchIndexTest {
     @Test
+    fun sharedTrackAndAlbumArtistPreservesBothScoringContributions() {
+        val artist = "river hills city players"
+        val separate = String(artist.toCharArray())
+        for (raw in listOf("river", "hills", "players", "ill", "rhcp", "river hills", artist, "plaers", "missing")) {
+            val query = NormalizedSearchQuery.from(raw)
+            assertEquals(
+                raw,
+                scoreMatch(query, "song", artist, normalizedAlbumArtist = separate),
+                scoreMatch(query, "song", artist, normalizedAlbumArtist = artist),
+            )
+        }
+    }
+
+    @Test
     fun nameOnlyScoringPreservesFuzzyAcronymAndPhraseWeights() {
         for (name in listOf("my playlist", "abc", "new wave", "playlist playlist", "music " + "x".repeat(90))) {
             for (raw in listOf("playlist", "playlst", "mp", "new wave", "ab", "missing", "my play")) {

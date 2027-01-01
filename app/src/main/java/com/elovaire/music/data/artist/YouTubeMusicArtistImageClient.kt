@@ -9,6 +9,7 @@ import elovaire.music.droidbeauty.app.core.backend.BackendResourceTracker
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 internal sealed interface ArtistImageLookup {
@@ -66,9 +67,9 @@ internal class YouTubeMusicArtistImageClient(
         } catch (_: Exception) {
             return ArtistImageLookup.Failed
         }
-        if (response.statusCode !in 200..299 || response.body.isEmpty()) return ArtistImageLookup.Failed
+        if (response.statusCode != 200 || response.body.isEmpty()) return ArtistImageLookup.Failed
         return runCatching {
-            findArtistThumbnail(JSONObject(response.body.toString(Charsets.UTF_8)), query)
+            findArtistThumbnail(JSONObject(response.body.decodeToString(throwOnInvalidSequence = true)), query)
         }.fold(
             onSuccess = { image ->
                 image?.let { ArtistImageLookup.Found(it.toUri()) } ?: ArtistImageLookup.NotFound
@@ -91,40 +92,25 @@ internal class YouTubeMusicArtistImageClient(
                 ?.optJSONObject("tabbedSearchResultsRenderer")
                 ?.optJSONArray("tabs")
                 ?.let(::firstSearchSections)
-                ?: return null
+                ?: throw JSONException("Missing artist search results")
             val normalizedQuery = normalize(query)
-            var firstArtistImage: String? = null
-            var exactArtistImage: String? = null
 
-            fun considerArtist(
-                node: JSONObject,
-                title: String,
-                subtitle: String,
-            ) {
-                if (
-                    !subtitle.contains("artist", ignoreCase = true) &&
-                    !hasArtistPageType(node)
-                ) {
-                    return
-                }
-                val exact = normalize(title) == normalizedQuery
-                if (!exact && firstArtistImage != null) return
-                val image = thumbnailUrl(node) ?: return
-                if (firstArtistImage == null) firstArtistImage = image
-                if (exact) exactArtistImage = image
+            fun artistImage(node: JSONObject, title: String, subtitle: String): String? {
+                if (normalize(title) != normalizedQuery) return null
+                val category = subtitle.substringBefore('•').substringBefore('·').trim()
+                if (!category.equals("Artist", ignoreCase = true) && !hasArtistPageType(node)) return null
+                return thumbnailUrl(node)?.replace(THUMBNAIL_SIZE, "=w544-h544")
+            }
+
+            fun cardImage(item: JSONObject): String? {
+                val card = item.optJSONObject("musicCardShelfRenderer") ?: return null
+                return artistImage(card, textOf(card.optJSONObject("title")), textOf(card.optJSONObject("subtitle")))
             }
 
             for (sectionIndex in 0 until sections.length()) {
                 val section = sections.optJSONObject(sectionIndex) ?: continue
 
-                section.optJSONObject("musicCardShelfRenderer")?.let { card ->
-                    considerArtist(
-                        node = card,
-                        title = textOf(card.optJSONObject("title")),
-                        subtitle = textOf(card.optJSONObject("subtitle")),
-                    )
-                }
-
+                cardImage(section)?.let { return it }
                 val contents = section
                     .optJSONObject("itemSectionRenderer")
                     ?.optJSONArray("contents")
@@ -134,23 +120,12 @@ internal class YouTubeMusicArtistImageClient(
                     ?: continue
                 for (itemIndex in 0 until contents.length()) {
                     val item = contents.optJSONObject(itemIndex) ?: continue
-                    item.optJSONObject("musicCardShelfRenderer")?.let { card ->
-                        considerArtist(
-                            node = card,
-                            title = textOf(card.optJSONObject("title")),
-                            subtitle = textOf(card.optJSONObject("subtitle")),
-                        )
-                    }
-                    item.optJSONObject("musicResponsiveListItemRenderer")?.let { renderer ->
-                        considerArtist(
-                            node = renderer,
-                            title = responsiveItemText(renderer, 0),
-                            subtitle = responsiveItemText(renderer, 1),
-                        )
-                    }
+                    cardImage(item)?.let { return it }
+                    val row = item.optJSONObject("musicResponsiveListItemRenderer") ?: continue
+                    artistImage(row, responsiveItemText(row, 0), responsiveItemText(row, 1))?.let { return it }
                 }
             }
-            return (exactArtistImage ?: firstArtistImage)?.replace(THUMBNAIL_SIZE, "=w544-h544")
+            return null
         }
 
         private fun responsiveItemText(
@@ -176,10 +151,11 @@ internal class YouTubeMusicArtistImageClient(
                 ?.optJSONObject("browseEndpointContextMusicConfig")
                 ?.optString("pageType")
                 .orEmpty()
-            return pageType.contains("ARTIST", ignoreCase = true)
+            return pageType.equals("MUSIC_PAGE_TYPE_ARTIST", ignoreCase = true)
         }
 
         fun firstSearchSections(tabs: JSONArray): JSONArray? {
+            var empty: JSONArray? = null
             for (index in 0 until tabs.length()) {
                 val tab = tabs.optJSONObject(index)
                     ?.optJSONObject("tabRenderer")
@@ -188,9 +164,11 @@ internal class YouTubeMusicArtistImageClient(
                     .optJSONObject("content")
                     ?.optJSONObject("sectionListRenderer")
                     ?.optJSONArray("contents")
-                if (sections != null) return sections
+                    ?: continue
+                if (sections.length() > 0) return sections
+                empty = sections
             }
-            return null
+            return empty
         }
 
         fun thumbnailUrl(card: JSONObject): String? {

@@ -72,7 +72,7 @@ internal data class EditableAudiobookPartState(
 
 internal fun Audiobook.toTagEditorUiState(): AudiobookTagEditorUiState {
     val songs = canonicalSongs()
-    return AudiobookTagEditorUiState(
+    val state = AudiobookTagEditorUiState(
         bookKey = stableKey,
         originalBook = this,
         bookTitle = title,
@@ -98,7 +98,8 @@ internal fun Audiobook.toTagEditorUiState(): AudiobookTagEditorUiState {
         },
         selectedArtworkUri = artUri,
         isLoading = false,
-    ).recalculateFlags()
+    )
+    return state.copy(validationErrors = state.validationIssues(draft = null))
 }
 
 internal fun AudiobookTagEditorUiState.toAudiobookTagEditRequest(): AudiobookTagEditRequest? {
@@ -181,9 +182,14 @@ private fun String.toTextEdit(original: String): TagFieldEdit<String> {
     }
 }
 
-private fun Audiobook.canonicalSongs(): List<Song> = parts
-    .map { it.song }
-    .distinctBy { song -> song.uri.toString().ifBlank { "id:${song.id}" } }
+private fun Audiobook.canonicalSongs(): List<Song> {
+    val seen = HashSet<String>(parts.size)
+    return parts.mapNotNull { part ->
+        val song = part.song
+        val key = song.uri.toString().ifBlank { "id:${song.id}" }
+        song.takeIf { seen.add(key) }
+    }
+}
 
 private fun AudiobookTagEditorUiState.validationIssues(
     draft: TagDraftRows<EditableAudiobookPartState>?,

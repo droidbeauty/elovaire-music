@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
+import androidx.collection.MutableLongSet
 import androidx.core.content.edit
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -1462,7 +1463,9 @@ internal fun incrementPlayCount(current: Int?, increment: Int = 1): Int {
 }
 
 internal fun normalizeFavoriteSongIds(songIds: Iterable<Long>): List<Long> {
-    return songIds.asSequence().filter { it != 0L }.distinct().toList()
+    val size = (songIds as? Collection<*>)?.size ?: 0
+    val seen = MutableLongSet(size)
+    return songIds.filterTo(ArrayList(size)) { it != 0L && seen.add(it) }
 }
 
 private val EQ_SETTING_KEYS = listOf(

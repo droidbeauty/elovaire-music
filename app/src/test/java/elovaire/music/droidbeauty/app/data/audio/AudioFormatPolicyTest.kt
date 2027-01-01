@@ -49,6 +49,10 @@ class AudioFormatPolicyTest {
         val flac = detected(AudioContainerFormat.Flac, "audio/flac")
         assertEquals(TagWriteSupport.Unsupported, AudioFormatPolicy.tagWriteSupport(flac, "song.mp3"))
         assertEquals(TagWriteSupport.Safe, AudioFormatPolicy.tagWriteSupport(flac, "song.flac"))
+        assertTrue(AudioFormatPolicy.canEmbedArtwork(flac, "song.FLAC"))
+        assertFalse(AudioFormatPolicy.canEmbedArtwork(flac, "song.mp3"))
+        assertFalse(AudioFormatPolicy.canEmbedArtwork(flac, "unknown"))
+        assertFalse(AudioFormatPolicy.canEmbedArtwork(flac.copy(hasVideoTrack = true), "song.flac"))
     }
 
     @Test

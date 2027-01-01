@@ -220,7 +220,9 @@ class PortableUserDataBackupTest {
         assertEquals(emptyList<Long>(), imported.snapshot.favoriteSongIds)
         assertEquals(1, imported.unresolvedReferenceCount)
     }
+}
 
+class PortableUserDataImportTest {
     @Test
     fun corruptedBackupIsRejected() {
         val bytes = encodePortableUserData(UserDataSnapshot(), emptyList(), 100L, "test")
@@ -417,34 +419,34 @@ class PortableUserDataBackupTest {
             encodePortableUserData(snapshot, listOf(song(1)), 1, "test")
         }
     }
-
-    private fun smartPlaylist(id: Long, name: String) = SmartPlaylist(
-        id = id,
-        name = name,
-        createdAtMs = 1L,
-        updatedAtMs = 1L,
-    )
-
-    private fun song(id: Long): Song = Song(
-        id = id,
-        title = "Title",
-        isExplicit = false,
-        artist = "Artist",
-        album = "Album",
-        releaseYear = null,
-        genre = "",
-        audioFormat = "MP3",
-        audioQuality = null,
-        fileName = "song.mp3",
-        albumId = 1L,
-        durationMs = 1_000L,
-        trackNumber = 1,
-        discNumber = 1,
-        dateAddedSeconds = 1L,
-        dateModifiedSeconds = 10L,
-        libraryPath = "/storage/emulated/0/Music/song.mp3",
-        uri = Uri.parse("content://media/external/audio/media/$id"),
-        artUri = null,
-        metadataResolved = true,
-    )
 }
+
+private fun smartPlaylist(id: Long, name: String) = SmartPlaylist(
+    id = id,
+    name = name,
+    createdAtMs = 1L,
+    updatedAtMs = 1L,
+)
+
+private fun song(id: Long): Song = Song(
+    id = id,
+    title = "Title",
+    isExplicit = false,
+    artist = "Artist",
+    album = "Album",
+    releaseYear = null,
+    genre = "",
+    audioFormat = "MP3",
+    audioQuality = null,
+    fileName = "song.mp3",
+    albumId = 1L,
+    durationMs = 1_000L,
+    trackNumber = 1,
+    discNumber = 1,
+    dateAddedSeconds = 1L,
+    dateModifiedSeconds = 10L,
+    libraryPath = "/storage/emulated/0/Music/song.mp3",
+    uri = Uri.parse("content://media/external/audio/media/$id"),
+    artUri = null,
+    metadataResolved = true,
+)

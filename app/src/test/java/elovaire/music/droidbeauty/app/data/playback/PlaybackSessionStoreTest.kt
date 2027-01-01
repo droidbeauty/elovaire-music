@@ -7,6 +7,15 @@ import org.junit.Test
 
 class PlaybackSessionStoreTest {
     @Test
+    fun restoredQueuePreservesSignedAndUnicodeIdsWithoutAcceptingOversizedEntries() {
+        val raw = "123456789012345678,+42,-42,٤٢,000000000000000000001,42,0,9x,${Long.MIN_VALUE},${Long.MAX_VALUE}"
+        assertEquals(
+            listOf(123456789012345678L, 42L, -42L, 42L, 42L, Long.MIN_VALUE, Long.MAX_VALUE),
+            parsePersistedPlaybackQueue(raw, 10),
+        )
+    }
+
+    @Test
     fun invalidEntriesDoNotShiftPlaybackToAnotherCopyOfTheTrack() {
         val original = session(listOf(7L, 0L, 9L, 7L, 7L), 7L).copy(currentIndex = 3, positionMs = 321L)
         val preparation = PlaybackSessionPreparation()

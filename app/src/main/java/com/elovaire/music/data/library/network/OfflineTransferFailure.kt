@@ -11,10 +11,7 @@ internal data class OfflineTransferFailure(val state: OfflineDownloadState, val 
 /** Persist only a bounded failure category; exception messages may contain private server details. */
 internal fun classifyOfflineTransferFailure(failure: Throwable): OfflineTransferFailure {
     if (failure is OfflineRevisionUnavailableException) return OfflineTransferFailure(OfflineDownloadState.Failed, "RevisionUnavailable")
-    if (failure is OfflineStorageReserveException || failure is android.database.sqlite.SQLiteFullException ||
-        failure is android.system.ErrnoException && failure.errno == android.system.OsConstants.ENOSPC ||
-        failure is IOException && (failure.cause as? android.system.ErrnoException)?.errno == android.system.OsConstants.ENOSPC
-    ) return OfflineTransferFailure(OfflineDownloadState.WaitingForStorage, "StorageReserve")
+    if (failure.isStorageFull()) return OfflineTransferFailure(OfflineDownloadState.WaitingForStorage, "StorageReserve")
     if (failure is SecurityException) return OfflineTransferFailure(OfflineDownloadState.WaitingForPermission, "Permission")
     val kind = failure.remoteIoFailureKind()
     val state = when (kind) {
@@ -28,4 +25,11 @@ internal fun classifyOfflineTransferFailure(failure: Throwable): OfflineTransfer
         RemoteIoFailureKind.Unknown -> OfflineDownloadState.Failed
     }
     return OfflineTransferFailure(state, kind.name)
+}
+
+private fun Throwable.isStorageFull(): Boolean = when (this) {
+    is OfflineStorageReserveException, is android.database.sqlite.SQLiteFullException -> true
+    is android.system.ErrnoException -> errno == android.system.OsConstants.ENOSPC
+    is IOException -> (cause as? android.system.ErrnoException)?.errno == android.system.OsConstants.ENOSPC
+    else -> false
 }

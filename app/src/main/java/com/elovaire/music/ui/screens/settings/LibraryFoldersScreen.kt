@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -815,7 +816,7 @@ private fun NetworkSourceEditorScreen(
     val sftpKeyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         sftpKey.loadIfPresent(uri) { password = "" }
     }
-    var discoveryAttempt by remember { mutableStateOf(0) }
+    var discoveryAttempt by remember { mutableIntStateOf(0) }
     val discoveryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         discoveryAttempt++
         showDiscovery = true
@@ -1721,48 +1722,6 @@ private fun NetworkEditorAction(
                 tint = content)
         }
     }
-}
-
-internal fun canContinueNetworkSource(name: String, server: String, path: String, protocol: NetworkLibraryProtocol): Boolean =
-    name.isNotBlank() && server.isNotBlank() && (protocol != NetworkLibraryProtocol.Smb || path.isNotBlank())
-
-internal fun canReuseNetworkCredentials(
-    source: NetworkLibrarySource?, protocol: NetworkLibraryProtocol, server: String, username: String,
-): Boolean = source != null && protocol in setOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic,
-    NetworkLibraryProtocol.Jellyfin) && source.protocol == protocol && source.server == server && source.username == username
-
-internal fun networkSourceForEdit(
-    previous: NetworkLibrarySource?,
-    id: String,
-    name: String,
-    protocol: NetworkLibraryProtocol,
-    server: String,
-    shareOrPath: String,
-    username: String,
-    credentialKey: String,
-): NetworkLibrarySource {
-    val sameEndpoint = previous != null && previous.protocol == protocol && previous.server == server
-    val sameAccount = sameEndpoint && previous.username == username
-    return NetworkLibrarySource(
-        id = id, name = name, protocol = protocol, server = server, shareOrPath = shareOrPath,
-        username = username, credentialKey = credentialKey, enabled = previous?.enabled ?: true,
-        sftpHostKeyFingerprint = previous?.sftpHostKeyFingerprint.takeIf { sameEndpoint && protocol == NetworkLibraryProtocol.Sftp },
-        sftpTrustEndpoint = previous?.sftpTrustEndpoint.takeIf { sameEndpoint && protocol == NetworkLibraryProtocol.Sftp },
-        serverLibraryId = previous?.serverLibraryId.takeIf { sameAccount && protocol == NetworkLibraryProtocol.Jellyfin },
-    )
-}
-
-internal fun canConfirmNetworkSource(canContinue: Boolean, hasPassword: Boolean, isChecking: Boolean, saveRequested: Boolean): Boolean =
-    canContinue && hasPassword && !isChecking && !saveRequested
-
-internal fun visibleNetworkProbeResult(
-    result: NetworkProbeResult?,
-    isPasswordStep: Boolean,
-    attemptedSave: Boolean,
-    observedCheckingAfterSubmit: Boolean,
-    saveRequested: Boolean,
-): NetworkProbeResult? = result.takeIf {
-    isPasswordStep && attemptedSave && (observedCheckingAfterSubmit || !saveRequested)
 }
 
 private data class ApiKeyEditorUi(

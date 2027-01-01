@@ -28,6 +28,19 @@ class AlbumTagEditorViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
+    fun repeatedTrackIdsKeepStableDraftKeysAndEditOnlyMatchingRows() {
+        val songs = listOf(-7L, 2L, -7L, 4L, -7L).map { testSong(id = it) }
+        val tracks = testAlbum(songs = songs).toTagEditorUiState().tracks
+        val draft = TagDraftRows(tracks, "", "")
+        draft.initialize(tracks)
+        assertEquals(listOf("-7:0", "2", "-7:1", "4", "-7:2"), tracks.indices.map(draft::key))
+        val edited = draft.edit(tracks, -7L) { it.copy(title = "Edited") }
+        val single = draft.edit(edited, 4L) { it.copy(title = "Other") }
+        assertEquals(listOf("Edited", "Song 2", "Edited", "Other", "Edited"), single.map { it.title })
+        assertEquals(single, draft.edit(single, 1L) { it.copy(title = "Missing") })
+    }
+
+    @Test
     fun largeDraftValidatesOnlyChangedRowsAndRestoresUndo() = runTest(mainDispatcherRule.scheduler) {
         val songs = (1L..1000L).map { testSong(id = it) }
         val library = FakeLibraryReader(LibraryContentState(songs = songs, albums = listOf(testAlbum(songs = songs))))

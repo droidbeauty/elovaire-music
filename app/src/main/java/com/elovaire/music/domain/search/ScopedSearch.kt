@@ -98,26 +98,8 @@ internal fun searchIndexedAlbumsForPicker(
     )
 }
 
-internal fun searchPlaylists(
-    playlists: List<Playlist>,
-    rawQuery: String,
-): List<Playlist> {
-    return searchPlaylists(
-        playlists = playlists,
-        query = NormalizedSearchQuery.from(rawQuery),
-    )
-}
-
-internal fun searchPlaylists(
-    playlists: List<Playlist>,
-    query: NormalizedSearchQuery,
-): List<Playlist> {
-    if (query.value.isBlank()) return playlists
-    return searchIndexedPlaylists(
-        playlists = playlists.map { SearchablePlaylist(it) },
-        query = query,
-    )
-}
+internal fun buildUserPlaylistSearchIndex(playlists: List<Playlist>): List<SearchablePlaylist> =
+    playlists.mapNotNull { if (it.isSystem) null else SearchablePlaylist(it) }
 
 internal fun searchIndexedPlaylists(
     playlists: List<SearchablePlaylist>,

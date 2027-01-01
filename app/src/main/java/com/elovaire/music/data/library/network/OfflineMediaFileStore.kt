@@ -24,10 +24,10 @@ internal class OfflineMediaFileStore(private val directory: File) {
 
     /** All methods perform blocking file I/O and must run on an I/O dispatcher. */
     fun createStage(): String {
-        ensureDirectory()
+        ensureDirectory(directory)
         val name = "${UUID.randomUUID()}$STAGING_SUFFIX"
         Files.createFile(resolve(name, STAGING_SUFFIX).toPath())
-        syncDirectory()
+        syncDirectory(directory)
         return name
     }
 
@@ -71,7 +71,7 @@ internal class OfflineMediaFileStore(private val directory: File) {
         } catch (_: java.nio.file.NoSuchFileException) {
             return
         }
-        if (Files.deleteIfExists(path)) syncDirectory()
+        if (Files.deleteIfExists(path)) syncDirectory(directory)
     }
 
     fun mediaNameForStage(stageName: String): String {
@@ -148,7 +148,7 @@ internal class OfflineMediaFileStore(private val directory: File) {
                 throw IOException("Offline destination already exists")
             }
             Files.move(stage.toPath(), completed.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            syncDirectory()
+            syncDirectory(directory)
             OfflineStoredFile(name, expectedTotal, digest)
         }
 
@@ -254,22 +254,9 @@ internal class OfflineMediaFileStore(private val directory: File) {
         return try { operation(stage) } finally { activeStages.remove(stage) }
     }
 
-    private fun ensureDirectory() {
-        val created = !directory.exists() && directory.mkdirs()
-        if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-            throw IOException("Offline storage directory is unavailable")
-        }
-        if (created) syncDirectory(checkNotNull(directory.parentFile))
-    }
-
     private fun resolve(name: String, suffix: String): File {
         require(isOfflineFileName(name, suffix)) { "Invalid offline storage name" }
         return File(storageRoot, name)
-    }
-
-    private fun syncDirectory(target: File = directory) {
-        val descriptor = Os.open(target.path, OsConstants.O_RDONLY, 0)
-        try { Os.fsync(descriptor) } finally { Os.close(descriptor) }
     }
 
     private companion object {
@@ -279,6 +266,19 @@ internal class OfflineMediaFileStore(private val directory: File) {
         const val BUFFER_SIZE = 64 * 1024
         const val DIGEST_SIZE = 32
     }
+}
+
+private fun ensureDirectory(directory: File) {
+    val created = !directory.exists() && directory.mkdirs()
+    if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+        throw IOException("Offline storage directory is unavailable")
+    }
+    if (created) syncDirectory(checkNotNull(directory.parentFile))
+}
+
+private fun syncDirectory(target: File) {
+    val descriptor = Os.open(target.path, OsConstants.O_RDONLY, 0)
+    try { Os.fsync(descriptor) } finally { Os.close(descriptor) }
 }
 
 internal fun isOfflineFileName(name: String, suffix: String): Boolean =

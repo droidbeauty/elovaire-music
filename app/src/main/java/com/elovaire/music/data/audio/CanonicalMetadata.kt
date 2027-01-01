@@ -37,10 +37,16 @@ internal object CanonicalMetadataResolver {
         platform: MetadataSourceValues? = null,
         indexed: MetadataSourceValues? = null,
     ): CanonicalMetadataValues {
+        var rawArtist: String? = null
+        val artist = firstValue(embedded, platform, indexed) { source ->
+            source.artist.canonicalText()?.also { rawArtist = source.artist }
+        }
         return CanonicalMetadataValues(
             title = firstText(embedded, platform, indexed) { it.title },
-            artist = firstText(embedded, platform, indexed) { it.artist },
-            albumArtist = firstText(embedded, platform, indexed) { it.albumArtist },
+            artist = artist,
+            albumArtist = firstValue(embedded, platform, indexed) { source ->
+                if (source.albumArtist == rawArtist) artist else source.albumArtist.canonicalText()
+            },
             album = firstText(embedded, platform, indexed) { it.album },
             description = firstValue(embedded, platform, indexed) {
                 it.description.canonicalText(EmbeddedDescriptionMetadata.MAX_CHARACTERS)

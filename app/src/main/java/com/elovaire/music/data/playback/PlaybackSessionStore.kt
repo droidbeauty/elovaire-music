@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
 import elovaire.music.droidbeauty.app.core.allowStrictModeDiskReads
+import elovaire.music.droidbeauty.app.data.library.decimalAt
 import elovaire.music.droidbeauty.app.data.library.isValidMediaId
 import elovaire.music.droidbeauty.app.data.settings.commitChanges
 
@@ -315,7 +316,7 @@ private inline fun parseQueue(
     var rawIndex = 0
     val ids = ArrayList<Long>()
     serialized.forEachPlaybackEntry { start, end ->
-        val id = if (end - start in 1..20) serialized.substring(start, end).toLongOrNull() else null
+        val id = if (end - start in 1..20) serialized.decimalAt(start, end) else null
         if (id != null && isValidMediaId(id)) ids.add(id) else onInvalidEntry(rawIndex)
         rawIndex++
         if (ids.size == maxQueueSize) return ids

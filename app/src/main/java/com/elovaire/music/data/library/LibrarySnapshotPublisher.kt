@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.data.library
 
+import androidx.collection.MutableLongSet
 import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
@@ -96,13 +97,15 @@ internal class LibrarySnapshotPublisher(
             changedPositions.forEach { position -> add(current.songs[position].albumId) }
             changedPositions.forEach { position -> add(canonicalUpdatedSongs[position].albumId) }
         }
+        val singleAlbum = affectedAlbumIds.singleOrNull()
+        fun affected(id: Long) = if (singleAlbum != null) id == singleAlbum else id in affectedAlbumIds
         // Preserve the original album traversal order when songs move between albums.
         val groups = HashMap<Long, MutableList<Song>>()
         var hasAudiobooks = false
         current.songs.forEachIndexed { index, original ->
             val updated = canonicalUpdatedSongs[index]
             if (updated.mediaKind == AudioMediaKind.Audiobook) hasAudiobooks = true
-            else if (original.albumId in affectedAlbumIds) {
+            else if (affected(original.albumId)) {
                 groups.getOrPut(original.albumId) { ArrayList() }.add(updated)
             }
         }
@@ -110,7 +113,7 @@ internal class LibrarySnapshotPublisher(
             affectedAlbumIds.asSequence().flatMap { groups[it].orEmpty() }.groupBy(Song::albumId)
         } else groups
         val rebuiltAlbums = affectedAlbumIds.mapNotNull { affectedSongsByAlbum[it]?.let(::buildAlbum) }
-        val updatedAlbums = current.albums.filterNotTo(ArrayList(current.albums.size)) { it.id in affectedAlbumIds }
+        val updatedAlbums = current.albums.filterNotTo(ArrayList(current.albums.size)) { affected(it.id) }
         rebuiltAlbums.sortedWith(ALBUM_COMPARATOR).forEach { album ->
             val insertionPoint = updatedAlbums.binarySearch(album, ALBUM_COMPARATOR).let { index ->
                 if (index >= 0) index else -index - 1
@@ -161,10 +164,15 @@ internal class LibrarySnapshotPublisher(
         val byKey = HashMap<String, Int>()
         // The numeric URI segment is a cheap rejection filter, never the source identity.
         val mediaIds = if (keys.size < currentSongs.size / 2 && keys.all { it.startsWith("mediastore:") }) {
-            keys.mapTo(HashSet()) { it.substringAfterLast(':').toLong() }
+            MutableLongSet(keys.size).apply {
+                keys.forEach { add(it.substringAfterLast(':').toLong()) }
+            }
         } else null
         for ((index, song) in currentSongs.withIndex()) {
-            if (mediaIds != null && song.uri.lastPathSegment?.toLongOrNull() !in mediaIds) continue
+            if (mediaIds != null) {
+                val id = song.uri.lastPathSegment?.toLongOrNull() ?: continue
+                if (id !in mediaIds) continue
+            }
             val key = MediaIdentityResolver.stableKey(song)
             if (missing.remove(key)) byKey[key] = index
             if (missing.isEmpty()) break

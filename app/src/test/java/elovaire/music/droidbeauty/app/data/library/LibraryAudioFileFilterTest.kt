@@ -11,6 +11,20 @@ import org.junit.Test
 
 class LibraryAudioFileFilterTest {
     @Test
+    fun siblingRowsStillCheckLeavesAndChangesToEitherFolder() {
+        val filter = LibraryAudioFileFilter(setOf("Music"), setOf("/root/Music"))
+        val row = candidate("/root/Music/Albums/one.mp3", "Music/Albums/")
+        assertEquals(AudioFileFilterDecision.Include.Music, filter.evaluate(row))
+        val sibling = row.copy(absolutePath = "/root/Music/Albums/two.mp3")
+        assertEquals(AudioFileFilterDecision.Include.Music, filter.evaluate(sibling))
+        val excluded = AudioFileFilterDecision.Exclude("Excluded path")
+        assertEquals(excluded, filter.evaluate(row.copy(absolutePath = "/root/Music/Albums/Recorder")))
+        assertEquals(excluded, filter.evaluate(row.copy(absolutePath = "/root/Music/Albums/Recorder/one.mp3")))
+        assertEquals(excluded, filter.evaluate(row.copy(relativePath = "Music/Podcasts/")))
+        assertEquals(AudioFileFilterDecision.Include.Music, filter.evaluate(row))
+    }
+
+    @Test
     fun explicitRelativeRootWinsButTraversalAndDisguisedVoiceFilesStayExcluded() {
         val filter = LibraryAudioFileFilter(setOf("Music"), setOf("/root/Music"),
             explicitCustomRelativeRoots = setOf("Music/Podcasts"))

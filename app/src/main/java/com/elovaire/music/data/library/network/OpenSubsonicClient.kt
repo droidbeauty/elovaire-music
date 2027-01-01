@@ -110,10 +110,10 @@ internal class OpenSubsonicClient(
                 (0 until values.length()).map { index ->
                     val entry = values.getJSONObject(index)
                     val itemId = entry.serverId()
-                    val type = entry.optionalString("type")
-                    val mediaType = entry.optionalString("mediaType")
+                    val type = entry.mediaTypeField("type")
+                    val mediaType = entry.mediaTypeField("mediaType")
                     val title = entry.optionalString("title")?.takeIf { it.length <= 4096 && it.none(Char::isISOControl) }
-                    RemotePlaylistEntry(itemId, !entry.optBoolean("isDir", false) && !entry.optBoolean("isVideo", false) &&
+                    RemotePlaylistEntry(itemId, !entry.mediaFlag("isDir") && !entry.mediaFlag("isVideo") &&
                         (type == null || type.equals("music", ignoreCase = true)) &&
                         (mediaType == null || mediaType.equals("song", ignoreCase = true)), title)
                 }
@@ -124,10 +124,7 @@ internal class OpenSubsonicClient(
     }
 
     private fun JSONObject.serverId(): String {
-        val id = when (val value = opt("id")) {
-            is String, is Int, is Long -> value.toString()
-            else -> throw IOException("Invalid OpenSubsonic ID")
-        }
+        val id = optionalIdentifier("id") ?: throw IOException("Invalid OpenSubsonic ID")
         if (!validOpenSubsonicId(id)) throw IOException("Invalid OpenSubsonic ID")
         return id
     }
@@ -154,21 +151,47 @@ internal class OpenSubsonicClient(
         }
     }
 
+    private fun JSONObject.mediaTypeField(name: String): String? {
+        if (isNull(name)) return null
+        val type = opt(name) as? String ?: throw IOException("Invalid OpenSubsonic media type")
+        return type.takeIf(String::isNotBlank)
+    }
+
+    private fun JSONObject.mediaFlag(name: String): Boolean {
+        if (isNull(name)) return false
+        return when (val flag = opt(name)) {
+            is Boolean -> flag
+            0, "0" -> false
+            1, "1" -> true
+            is String -> flag.lowercase().toBooleanStrictOrNull()
+            else -> null
+        } ?: throw IOException("Invalid OpenSubsonic media flag")
+    }
+
+    private fun JSONObject.songDurationMs(): Long? {
+        val raw = opt("duration")
+        if (raw is Double || (raw is String && '.' in raw)) {
+            val seconds = if (raw is Double) raw else (raw as String).toDoubleOrNull() ?: return null
+            val millis = seconds * 1000.0
+            return if (millis >= 0.0 && millis < Long.MAX_VALUE.toDouble()) Math.round(millis) else null
+        }
+        return nonNegativeLong("duration")?.takeIf { it <= Long.MAX_VALUE / 1000 }?.times(1000)
+    }
+
     private fun parseTrack(song: JSONObject): OpenSubsonicTrack {
         val id = song.serverId()
-        val mediaType = song.optionalString("mediaType")
-        if (song.optBoolean("isDir", false) || (mediaType != null && !mediaType.equals("song", ignoreCase = true))) {
+        val mediaType = song.mediaTypeField("mediaType")
+        if (song.mediaFlag("isDir") || (mediaType != null && !mediaType.equals("song", ignoreCase = true))) {
             throw IOException("Invalid OpenSubsonic track type")
         }
-        val seconds = song.optLong("duration", -1L)
         val number = song.trackNumberField("track")
         val genres = song.optJSONArray("genres").metadataStrings("name")
             .takeIf { it.isNotEmpty() }?.joinToString(", ")
         return OpenSubsonicTrack(id, (song.opt("title") as? String).orEmpty(), song.optionalString("album"),
-            song.optionalString("displayArtist") ?: song.optionalString("artist"), seconds.takeIf { it in 0..Long.MAX_VALUE / 1000 }?.times(1000),
-            number, song.optionalString("coverArt")?.takeIf(::validOpenSubsonicId),
-            song.optionalString("albumId")?.takeIf(::validOpenSubsonicId),
-            song.optBoolean("isVideo", false) || song.optString("type").equals("video", ignoreCase = true),
+            song.optionalString("displayArtist") ?: song.optionalString("artist"), song.songDurationMs(),
+            number, song.optionalIdentifier("coverArt")?.takeIf(::validOpenSubsonicId),
+            song.optionalIdentifier("albumId")?.takeIf(::validOpenSubsonicId),
+            song.mediaFlag("isVideo") || song.mediaTypeField("type").equals("video", ignoreCase = true),
             song.trackNumberField("year")?.takeIf { it <= 9999 }, genres ?: song.optionalString("genre"),
             song.trackNumberField("discNumber"), song.optionalString("suffix"),
             song.optionalString("displayAlbumArtist") ?: (song.opt("albumArtist") as? String)?.takeIf(String::isNotBlank))
@@ -276,12 +299,7 @@ internal class OpenSubsonicClient(
     }
 
     private fun readEnvelope(response: Response): JSONObject {
-        val body = response.body
-        if (body.contentLength() > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
-        val source = body.source()
-        sanitizedServerRead { source.request(MAX_JSON_BYTES + 1) }
-        if (source.buffer.size > MAX_JSON_BYTES) throw IOException("OpenSubsonic response is too large")
-        return parseJson { JSONObject(sanitizedServerRead { source.readUtf8() }).getJSONObject("subsonic-response") }
+        return parseJson { response.serverDocument().getJSONObject("subsonic-response") }
     }
 
     private inline fun <T> parseJson(block: () -> T): T = try {
@@ -290,11 +308,7 @@ internal class OpenSubsonicClient(
         throw IOException("Invalid OpenSubsonic response")
     }
 
-    private fun JSONObject.optionalString(name: String): String? =
-        if (isNull(name)) null else optString(name).takeIf { it.isNotBlank() }
-
     private companion object {
-        const val MAX_JSON_BYTES = 4L * 1024 * 1024
         const val MAX_PLAYLISTS = 10_000
         const val MAX_PLAYLIST_ENTRIES = 100_000
     }

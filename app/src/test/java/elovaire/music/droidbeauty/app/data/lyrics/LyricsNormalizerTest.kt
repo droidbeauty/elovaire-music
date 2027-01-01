@@ -1,9 +1,18 @@
 package elovaire.music.droidbeauty.app.data.lyrics
 
+import elovaire.music.droidbeauty.app.testing.testSong
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LyricsNormalizerTest {
+    @Test
+    fun lyricsKeysKeepAllFieldsForSinglesAndSelfTitledAlbums() {
+        val song = testSong(title = "Björk [Live]", artist = "Múm", album = "Björk [Live]")
+        assertEquals("mum::bjork::180::bjork", song.toLyricsIdentity().normalizedLookupKey)
+        assertEquals("mum::bjork::180::mum", song.copy(album = song.artist).toLyricsIdentity().normalizedLookupKey)
+        assertEquals("mum::bjork::180::other", song.copy(album = "Other").toLyricsIdentity().normalizedLookupKey)
+    }
+
     @Test
     fun plainKeysStillRemoveEveryNoiseAndFeaturePrefix() {
         for (noise in listOf("official audio", "official video", "lyric video", "lyrics video", "visualizer",

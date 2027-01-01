@@ -25,6 +25,17 @@ class PlaylistEditDraftTest {
     private val playlist = Playlist(id = 7L, name = "Interaction Test", songIds = listOf(1L, 2L, 3L))
 
     @Test
+    fun addPreservesMarkedPositionsAndFirstSelectionOrder() {
+        val marked = PlaylistEditDraft.fromPersisted(playlist).toggleRemoval(1)
+        assertEquals(marked, marked.addSongs(emptyList()))
+        assertEquals(marked, marked.addSongs(listOf(2L)))
+        assertEquals(marked, marked.addSongs(listOf(3L, 1L, 2L)))
+        val added = marked.addSongs(listOf(7L, 2L, -5L, 7L, 4L))
+        assertEquals(listOf(1L, 2L, 3L, 7L, -5L, 4L), added.songIds)
+        assertEquals(listOf(1L, 3L, 7L, -5L, 4L), added.finalSongIds)
+    }
+
+    @Test
     fun addRemoveAndReorderProduceOneFinalOrderedList() {
         val draft = PlaylistEditDraft.fromPersisted(playlist)
             .addSongs(listOf(3L, 4L, 5L))

@@ -2,14 +2,13 @@ package elovaire.music.droidbeauty.app.domain.search
 
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Song
-import java.util.HashMap
-import java.util.PriorityQueue
 
-private data class IndexedSuggestedAlbumCandidate(
+private const val SUGGESTION_LIMIT = 6
+
+private class SuggestedAlbumCandidate(
     val searchableAlbum: SearchableAlbum,
-    val playCount: Int,
+    val playRank: Long,
     val isRecent: Boolean,
-    val index: Int,
 )
 
 internal fun buildSuggestedAlbums(
@@ -18,106 +17,46 @@ internal fun buildSuggestedAlbums(
     recentAlbumIds: List<Long>,
 ): List<Album> {
     val recentAlbumIdSet = recentAlbumIds.toHashSet()
-    val seen = HashSet<Long>(6)
-    val output = ArrayList<Album>(6)
-
-    if (albumPlayCounts.isNotEmpty() && collectSuggestedAlbums(
-            albums = albums,
-            albumPlayCounts = albumPlayCounts,
-            recentAlbumIdSet = recentAlbumIdSet,
-            matches = { it > 0 },
-            comparePlayCount = true,
-            comparator = compareBy<IndexedSuggestedAlbumCandidate> { it.playCount }
-                .thenBy { if (it.isRecent) 1 else 0 }
-                .thenBy { it.searchableAlbum.normalizedArtist }
-                .thenBy { it.searchableAlbum.normalizedTitle }
-                .thenBy { it.index },
-            seen = seen,
-            output = output,
-        )
-    ) return output
-
-    collectSuggestedAlbums(
-        albums = albums,
-        albumPlayCounts = albumPlayCounts,
-        recentAlbumIdSet = recentAlbumIdSet,
-        matches = { it == 0 },
-        comparePlayCount = false,
-        comparator = compareBy<IndexedSuggestedAlbumCandidate> { if (it.isRecent) 1 else 0 }
-            .thenBy { it.searchableAlbum.normalizedArtist }
-            .thenBy { it.searchableAlbum.normalizedTitle }
-            .thenBy { it.index },
-        seen = seen,
-        output = output,
-    )
-
-    return output
-}
-
-private fun collectSuggestedAlbums(
-    albums: List<SearchableAlbum>,
-    albumPlayCounts: Map<Long, Int>,
-    recentAlbumIdSet: Set<Long>,
-    matches: (Int) -> Boolean,
-    comparePlayCount: Boolean,
-    comparator: Comparator<IndexedSuggestedAlbumCandidate>,
-    seen: MutableSet<Long>,
-    output: MutableList<Album>,
-): Boolean {
-    val remaining = 6 - output.size
-    if (remaining <= 0) return true
-    val heap = PriorityQueue<IndexedSuggestedAlbumCandidate>(remaining, comparator.reversed())
-    val heapByAlbumId = HashMap<Long, IndexedSuggestedAlbumCandidate>(remaining)
     val hasCounts = albumPlayCounts.isNotEmpty()
     val hasRecents = recentAlbumIdSet.isNotEmpty()
-    albums.forEachIndexed { index, searchableAlbum ->
-        val album = searchableAlbum.album
-        val playCount = if (hasCounts) albumPlayCounts[album.id] ?: 0 else 0
-        if (!matches(playCount)) return@forEachIndexed
-        val isRecent = hasRecents && album.id in recentAlbumIdSet
-        val existing = heapByAlbumId[album.id]
-        val worst = if (existing == null && heap.size == remaining) requireNotNull(heap.peek()) else null
-        val threshold = existing ?: worst
-        if (threshold != null && compareSuggestedAlbum(
-                searchableAlbum, playCount, isRecent, index, threshold, comparePlayCount,
-            ) >= 0
-        ) return@forEachIndexed
-        val candidate = IndexedSuggestedAlbumCandidate(searchableAlbum, playCount, isRecent, index)
-        if (existing != null) {
-            heap.remove(existing)
-        } else if (worst != null) {
-            heap.poll()
-            heapByAlbumId.remove(worst.searchableAlbum.album.id)
+    val best = ArrayList<SuggestedAlbumCandidate>(SUGGESTION_LIMIT)
+    albums.forEach { album ->
+        val id = album.album.id
+        val count = if (hasCounts) albumPlayCounts[id] ?: 0 else 0
+        if (count < 0) return@forEach
+        val rank = if (count == 0) Long.MAX_VALUE else count.toLong()
+        if (best.size == SUGGESTION_LIMIT && rank > best.last().playRank) return@forEach
+        val recent = hasRecents && id in recentAlbumIdSet
+        var position = best.size
+        while (position > 0 && compareSuggestedAlbum(album, rank, recent, best[position - 1]) < 0) {
+            position--
         }
-        heapByAlbumId[album.id] = candidate
-        heap += candidate
-    }
-    heap.sortedWith(comparator).forEach { candidate ->
-        if (seen.add(candidate.searchableAlbum.album.id)) {
-            output += candidate.searchableAlbum.album
+        if (position == SUGGESTION_LIMIT) return@forEach
+        val existing = best.indexOfFirst { it.searchableAlbum.album.id == id }
+        if (existing >= 0) {
+            if (existing < position) return@forEach
+            best.removeAt(existing)
+        } else if (best.size == SUGGESTION_LIMIT) {
+            best.removeAt(best.lastIndex)
         }
+        best.add(position, SuggestedAlbumCandidate(album, rank, recent))
     }
-    return output.size == 6
+    return best.map { it.searchableAlbum.album }
 }
 
 private fun compareSuggestedAlbum(
     album: SearchableAlbum,
-    playCount: Int,
+    playRank: Long,
     isRecent: Boolean,
-    index: Int,
-    other: IndexedSuggestedAlbumCandidate,
-    comparePlayCount: Boolean,
+    other: SuggestedAlbumCandidate,
 ): Int {
-    if (comparePlayCount) {
-        val byPlayCount = playCount.compareTo(other.playCount)
-        if (byPlayCount != 0) return byPlayCount
-    }
+    val byPlayCount = playRank.compareTo(other.playRank)
+    if (byPlayCount != 0) return byPlayCount
     val byRecent = isRecent.compareTo(other.isRecent)
     if (byRecent != 0) return byRecent
     val byArtist = album.normalizedArtist.compareTo(other.searchableAlbum.normalizedArtist)
     if (byArtist != 0) return byArtist
-    val byTitle = album.normalizedTitle.compareTo(other.searchableAlbum.normalizedTitle)
-    return if (byTitle != 0) byTitle else index.compareTo(other.index)
+    return album.normalizedTitle.compareTo(other.searchableAlbum.normalizedTitle)
 }
 
 internal fun List<Song>.playbackSourceLabel(fallbackAlbum: String): String {

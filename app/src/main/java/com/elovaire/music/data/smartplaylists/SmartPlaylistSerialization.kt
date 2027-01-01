@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.data.smartplaylists
 
 import java.nio.charset.CharacterCodingException
 import java.util.Base64
+import kotlin.enums.enumEntries
 
 private const val Prefix = "v1:"
 private const val RecordSeparator = "\u001E"
@@ -17,7 +18,13 @@ internal fun serializeSmartPlaylists(playlists: List<SmartPlaylist>): String {
             append(playlist.id).append(FieldSeparator)
             append(playlist.name.smartEncode()).append(FieldSeparator)
             append(playlist.matchMode.name).append(FieldSeparator)
-            append(playlist.rules.joinToString(ListSeparator) { it.serializeRule() }.smartEncode()).append(FieldSeparator)
+            val rules = buildString {
+                playlist.rules.forEachIndexed { index, rule ->
+                    if (index > 0) append(ListSeparator)
+                    appendRule(rule)
+                }
+            }
+            append(rules.smartEncode()).append(FieldSeparator)
             append(playlist.sort.field.name).append(FieldSeparator)
             append(playlist.sort.direction.name).append(FieldSeparator)
             playlist.limit?.let { append(it) }
@@ -80,93 +87,71 @@ private fun deserializeSmartPlaylist(entry: String, allowLegacySort: Boolean): S
     )
 }
 
-private fun SmartPlaylistRule.serializeRule(): String {
-    return when (this) {
-        is SmartPlaylistRule.TitleContains -> listOf("title", query.smartEncode(), negate.toString())
-        is SmartPlaylistRule.ArtistContains -> listOf("artist", query.smartEncode(), negate.toString())
-        is SmartPlaylistRule.AlbumContains -> listOf("album", query.smartEncode(), negate.toString())
-        is SmartPlaylistRule.GenreMatches -> listOf("genre", query.smartEncode(), mode.name)
-        is SmartPlaylistRule.FavoriteIs -> listOf("favorite", favorite.toString())
-        is SmartPlaylistRule.DurationBetween -> listOf("duration", minMs?.toString().orEmpty(), maxMs?.toString().orEmpty())
-        is SmartPlaylistRule.PlayCount -> listOf("play_count", operator.name, value.toString())
-        is SmartPlaylistRule.FileFormatIs -> listOf("format", extension.smartEncode())
-        is SmartPlaylistRule.FolderContains -> listOf("folder", query.smartEncode())
-    }.joinToString(":")
+private fun StringBuilder.appendRule(rule: SmartPlaylistRule) {
+    when (rule) {
+        is SmartPlaylistRule.TitleContains -> append("title:").append(rule.query.smartEncode()).append(':').append(rule.negate)
+        is SmartPlaylistRule.ArtistContains -> append("artist:").append(rule.query.smartEncode()).append(':').append(rule.negate)
+        is SmartPlaylistRule.AlbumContains -> append("album:").append(rule.query.smartEncode()).append(':').append(rule.negate)
+        is SmartPlaylistRule.GenreMatches -> append("genre:").append(rule.query.smartEncode()).append(':').append(rule.mode.name)
+        is SmartPlaylistRule.FavoriteIs -> append("favorite:").append(rule.favorite)
+        is SmartPlaylistRule.DurationBetween -> {
+            append("duration:")
+            rule.minMs?.let { append(it) }
+            append(':')
+            rule.maxMs?.let { append(it) }
+        }
+        is SmartPlaylistRule.PlayCount -> append("play_count:").append(rule.operator.name).append(':').append(rule.value)
+        is SmartPlaylistRule.FileFormatIs -> append("format:").append(rule.extension.smartEncode())
+        is SmartPlaylistRule.FolderContains -> append("folder:").append(rule.query.smartEncode())
+    }
 }
 
 private fun deserializeRule(value: String): SmartPlaylistRule? {
-    val parts = value.split(":", limit = 4)
-    return when (parts.firstOrNull()) {
-        "title" -> deserializeContainsRule(parts) { query, negate ->
-            SmartPlaylistRule.TitleContains(query, negate)
+    val first = value.indexOf(':')
+    if (first <= 0) return null
+    val kind = value.substring(0, first)
+    val second = value.indexOf(':', first + 1)
+    if (second < 0) return singleArgumentRule(kind, value.substring(first + 1))
+    if (value.indexOf(':', second + 1) >= 0) return null
+    val argument = value.substring(first + 1, second)
+    val option = value.substring(second + 1)
+    return when (kind) {
+        "title", "artist", "album" -> {
+            val query = argument.smartDecode() ?: return null
+            val negate = option.toBooleanStrictOrNull() ?: return null
+            when (kind) {
+                "title" -> SmartPlaylistRule.TitleContains(query, negate)
+                "artist" -> SmartPlaylistRule.ArtistContains(query, negate)
+                else -> SmartPlaylistRule.AlbumContains(query, negate)
+            }
         }
-        "artist" -> deserializeContainsRule(parts) { query, negate ->
-            SmartPlaylistRule.ArtistContains(query, negate)
+        "genre" -> {
+            val query = argument.smartDecode()?.takeIf(String::isNotBlank) ?: return null
+            val mode = option.enumValueOrNull<TextRuleMode>() ?: return null
+            SmartPlaylistRule.GenreMatches(query, mode)
         }
-        "album" -> deserializeContainsRule(parts) { query, negate ->
-            SmartPlaylistRule.AlbumContains(query, negate)
-        }
-        "genre" -> deserializeGenreRule(parts)
-        "favorite" -> deserializeFavoriteRule(parts)
-        "duration" -> deserializeDurationRule(parts)
-        "play_count" -> deserializePlayCountRule(parts)
-        "format" -> deserializeSingleTextRule(parts) { value ->
-            SmartPlaylistRule.FileFormatIs(value)
-        }
-        "folder" -> deserializeSingleTextRule(parts) { value ->
-            SmartPlaylistRule.FolderContains(value)
+        "duration" -> deserializeDurationRule(argument, option)
+        "play_count" -> {
+            val operator = argument.enumValueOrNull<NumericOperator>() ?: return null
+            val count = option.toIntOrNull()?.takeIf { it in 0..MAX_SMART_PLAYLIST_PLAY_COUNT } ?: return null
+            SmartPlaylistRule.PlayCount(operator, count)
         }
         else -> null
     }
 }
 
-private fun deserializeContainsRule(
-    parts: List<String>,
-    create: (query: String, negate: Boolean) -> SmartPlaylistRule,
-): SmartPlaylistRule? {
-    if (parts.size != 3) return null
-    val query = parts[1].smartDecode() ?: return null
-    val negate = parts[2].toBooleanStrictOrNull() ?: return null
-    return create(query, negate)
+private fun singleArgumentRule(kind: String, argument: String): SmartPlaylistRule? = when (kind) {
+    "favorite" -> argument.toBooleanStrictOrNull()?.let { SmartPlaylistRule.FavoriteIs(it) }
+    "format" -> argument.smartDecode()?.takeIf(String::isNotBlank)?.let { SmartPlaylistRule.FileFormatIs(it) }
+    "folder" -> argument.smartDecode()?.takeIf(String::isNotBlank)?.let { SmartPlaylistRule.FolderContains(it) }
+    else -> null
 }
 
-private fun deserializeGenreRule(parts: List<String>): SmartPlaylistRule? {
-    if (parts.size != 3) return null
-    val query = parts[1].smartDecode()?.takeIf(String::isNotBlank) ?: return null
-    val mode = parts[2].enumValueOrNull<TextRuleMode>() ?: return null
-    return SmartPlaylistRule.GenreMatches(query, mode)
-}
-
-private fun deserializeFavoriteRule(parts: List<String>): SmartPlaylistRule? {
-    if (parts.size != 2) return null
-    val favorite = parts[1].toBooleanStrictOrNull() ?: return null
-    return SmartPlaylistRule.FavoriteIs(favorite)
-}
-
-private fun deserializeDurationRule(parts: List<String>): SmartPlaylistRule? {
-    if (parts.size != 3) return null
-    val minText = parts[1]
-    val maxText = parts[2]
+private fun deserializeDurationRule(minText: String, maxText: String): SmartPlaylistRule? {
     val min = minText.toNonNegativeLongOrNull() ?: if (minText.isBlank()) null else return null
     val max = maxText.toNonNegativeLongOrNull() ?: if (maxText.isBlank()) null else return null
     if (min != null && max != null && min > max) return null
     return SmartPlaylistRule.DurationBetween(min, max)
-}
-
-private fun deserializePlayCountRule(parts: List<String>): SmartPlaylistRule? {
-    if (parts.size != 3) return null
-    val operator = parts[1].enumValueOrNull<NumericOperator>() ?: return null
-    val value = parts[2].toIntOrNull()?.takeIf { it in 0..MAX_SMART_PLAYLIST_PLAY_COUNT } ?: return null
-    return SmartPlaylistRule.PlayCount(operator, value)
-}
-
-private fun deserializeSingleTextRule(
-    parts: List<String>,
-    create: (value: String) -> SmartPlaylistRule,
-): SmartPlaylistRule? {
-    if (parts.size != 2) return null
-    val value = parts[1].smartDecode()?.takeIf(String::isNotBlank) ?: return null
-    return create(value)
 }
 
 private val smartEncoder = Base64.getUrlEncoder().withoutPadding()
@@ -190,7 +175,7 @@ private fun String.smartDecode(maxChars: Int = MAX_SMART_PLAYLIST_TEXT_CHARS): S
 private fun String.toNonNegativeLongOrNull(): Long? = toLongOrNull()?.takeIf { it >= 0L }
 
 private inline fun <reified T : Enum<T>> String?.enumValueOrNull(): T? {
-    return this?.let { value -> enumValues<T>().firstOrNull { it.name == value } }
+    return this?.let { value -> enumEntries<T>().firstOrNull { it.name == value } }
 }
 
 private fun legacySortField(value: String?): SmartPlaylistSortField? {

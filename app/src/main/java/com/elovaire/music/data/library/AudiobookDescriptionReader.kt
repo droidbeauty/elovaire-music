@@ -104,7 +104,13 @@ internal class GoogleBooksAudiobookDescriptionReader internal constructor(
         }
         when (claim) {
             is DescriptionClaim.Cached -> return claim.value
-            is DescriptionClaim.Await -> return claim.deferred.await().takeIf { onlineServicesEnabled() }
+            is DescriptionClaim.Await -> return try {
+                claim.deferred.await().takeIf { onlineServicesEnabled() }
+            } catch (_: CancellationException) {
+                // A cancelled owner releases its claim before waking independent readers.
+                currentCoroutineContext().ensureActive()
+                description(book)
+            }
             is DescriptionClaim.Owner -> Unit
         }
 
@@ -272,7 +278,7 @@ internal class OpenLibraryDescriptionProvider(
                 urlPolicy = PublicServiceUrlPolicy::audiobookMetadata,
             )
             if (work.statusCode !in 200..299) return AudiobookDescriptionProviderResult.TemporaryFailure
-            parseOpenLibraryDescription(String(work.body, StandardCharsets.UTF_8))
+            parseOpenLibraryDescription(String(work.body, StandardCharsets.UTF_8), workKey)
                 ?.let(AudiobookDescriptionProviderResult::Found)
                 ?: AudiobookDescriptionProviderResult.NoMatch
         } catch (cancelled: CancellationException) {
@@ -366,7 +372,9 @@ internal object AudiobookDescriptionMatcher {
         if (metadata.releaseYear != null && candidate.releaseYear != null &&
             kotlin.math.abs(metadata.releaseYear.toLong() - candidate.releaseYear) > MAX_YEAR_DISTANCE
         ) return null
-        if (requestedAuthor == null && candidateAuthors.isNotEmpty() && metadata.releaseYear == null) return null
+        if (requestedAuthor == null && candidateAuthors.isNotEmpty() &&
+            (metadata.releaseYear == null || candidate.releaseYear == null)
+        ) return null
         return authorScore
     }
 
@@ -381,7 +389,6 @@ internal object AudiobookDescriptionMatcher {
         if (requested.length == candidate.length && ' ' in requested &&
             requested.split(' ').sorted() == candidate.split(' ').sorted()
         ) return 96
-        if (' ' in requested && candidate.startsWith("$requested ")) return 88
         return null
     }
 
@@ -433,6 +440,7 @@ internal fun parseGoogleBooksCandidates(body: String): List<AudiobookDescription
     val items = root.getJSONArray("items")
     val candidates = (0 until items.length()).mapNotNull { index ->
         val volumeInfo = items.optJSONObject(index)?.optJSONObject("volumeInfo") ?: return@mapNotNull null
+        if (!volumeInfo.isNull("description") && volumeInfo.opt("description") !is String) return@mapNotNull null
         AudiobookDescriptionCandidate(
             title = (volumeInfo.opt("title") as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null,
             subtitle = (volumeInfo.opt("subtitle") as? String)?.takeIf(String::isNotBlank),
@@ -452,7 +460,9 @@ internal fun parseGoogleBooksCandidates(body: String): List<AudiobookDescription
 }
 
 private fun parseOpenLibraryCandidates(body: String): List<AudiobookDescriptionCandidate> {
-    val docs = JSONObject(body).getJSONArray("docs")
+    val root = JSONObject(body)
+    val docs = root.getJSONArray("docs")
+    if (docs.length() == 0 && root.optLong("numFound", 0L) > 0) throw JSONException("Incomplete Open Library page")
     val candidates = (0 until docs.length()).mapNotNull { index ->
         val doc = docs.optJSONObject(index) ?: return@mapNotNull null
         AudiobookDescriptionCandidate(
@@ -467,14 +477,13 @@ private fun parseOpenLibraryCandidates(body: String): List<AudiobookDescriptionC
     return candidates
 }
 
-private fun parseOpenLibraryDescription(body: String): String? {
-    val value = JSONObject(body).opt("description")
-    val description = when (value) {
-        is String -> value
-        is JSONObject -> value.opt("value") as? String ?: return null
-        null -> ""
-        else -> ""
-    }
+private fun parseOpenLibraryDescription(body: String, workKey: String): String? {
+    val root = JSONObject(body)
+    if (root.has("key") && root.opt("key") != workKey) throw JSONException("Unexpected Open Library work")
+    if (root.isNull("description")) return null
+    val value = root.opt("description")
+    val description = (if (value is JSONObject) value.opt("value") else value) as? String
+        ?: throw JSONException("Invalid Open Library description")
     return normalizeBookDescription(description)
 }
 

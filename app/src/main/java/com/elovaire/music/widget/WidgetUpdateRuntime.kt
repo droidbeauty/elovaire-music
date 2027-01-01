@@ -34,17 +34,20 @@ internal interface WidgetProviderUpdater {
     suspend fun updateAll()
 }
 
+// Isolate provider and storage failures without consuming cancellation or fatal errors.
+private inline fun <T> BackendDiagnosticRecorder.widgetOperation(owner: String, operation: () -> T): Result<T> =
+    runCatching(operation).onFailure { failure ->
+        if (failure is CancellationException || failure !is Exception) throw failure
+        recordWorkerFailure(owner, failure)
+    }
+
 internal suspend fun updateWidgetProviders(
     providers: List<WidgetProviderUpdater>,
     diagnostics: BackendDiagnosticRecorder,
     owner: String,
 ) {
     providers.forEach { provider ->
-        val failure = runCatching { provider.updateAll() }.exceptionOrNull()
-        if (failure != null) {
-            if (failure is CancellationException || failure !is Exception) throw failure
-            diagnostics.recordWorkerFailure(owner, failure)
-        }
+        diagnostics.widgetOperation(owner) { provider.updateAll() }
     }
 }
 
@@ -64,12 +67,8 @@ internal class GlanceWidgetProviderUpdater(
 
     override suspend fun updateAll() {
         for (glanceId in glanceIds()) {
-            try {
+            BackendDiagnostics.widgetOperation("widget-instance-update") {
                 widget.update(applicationContext, glanceId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                BackendDiagnostics.recordWorkerFailure("widget-instance-update", failure)
             }
         }
     }
@@ -111,7 +110,6 @@ internal class WidgetUpdateRuntime(
     private var observationJob: Job? = null
     private var observedProviders: List<WidgetProviderUpdater> = emptyList()
 
-    @Suppress("TooGenericExceptionCaught")
     fun onProviderLifecycleChanged() {
         if (providers.isEmpty()) return
         synchronized(lock) {
@@ -122,14 +120,12 @@ internal class WidgetUpdateRuntime(
             }
             val currentJob = scope.launch(start = CoroutineStart.LAZY) {
                 try {
-                    do {
-                        synchronized(lock) { reconciliationPending = false }
-                        reconcileInstances()
-                    } while (synchronized(lock) { reconciliationPending && !closed })
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    diagnostics.recordWorkerFailure("widget-provider-lifecycle", failure)
+                    diagnostics.widgetOperation("widget-provider-lifecycle") {
+                        do {
+                            synchronized(lock) { reconciliationPending = false }
+                            reconcileInstances()
+                        } while (synchronized(lock) { reconciliationPending && !closed })
+                    }
                 } finally {
                     val completedJob = currentCoroutineContext()[Job]
                     val retry = synchronized(lock) {
@@ -157,17 +153,11 @@ internal class WidgetUpdateRuntime(
         jobs.forEach { job -> job.cancel() }
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun reconcileInstances() {
         val activeProviders = providers.filter { provider ->
-            try {
+            diagnostics.widgetOperation("widget-instance-query") {
                 provider.activeInstanceCount() > 0
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                diagnostics.recordWorkerFailure("widget-instance-query", failure)
-                synchronized(lock) { provider in observedProviders }
-            }
+            }.getOrElse { synchronized(lock) { provider in observedProviders } }
         }
         synchronized(lock) {
             if (closed) return
@@ -187,17 +177,10 @@ internal class WidgetUpdateRuntime(
         }
     }
 
-    private suspend fun readSnapshot(): WidgetPlaybackSnapshot? = try {
-        snapshotStore.readLatest()
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (failure: Exception) {
-        diagnostics.recordWorkerFailure("widget-snapshot-read", failure)
-        null
-    }
+    private suspend fun readSnapshot(): WidgetPlaybackSnapshot? =
+        diagnostics.widgetOperation("widget-snapshot-read") { snapshotStore.readLatest() }.getOrNull()
 
     @OptIn(FlowPreview::class)
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun observePlayback(activeProviders: List<WidgetProviderUpdater>) {
         var previous = readSnapshot()
         var previousLanguage: AppLanguage? = null
@@ -218,18 +201,14 @@ internal class WidgetUpdateRuntime(
                     elapsedRealtimeMs = clock.elapsedTimeMs(),
                 )
                 if (snapshot === previous) break
-                try {
+                val write = diagnostics.widgetOperation("widget-snapshot-write") {
                     changed = snapshotStore.writeIfChanged(snapshot)
                     previous = if (changed) snapshot else readSnapshot()
-                    break
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    diagnostics.recordWorkerFailure("widget-snapshot-write", failure)
-                    if (attempt == 0) {
-                        delay(UPDATE_COALESCE_MS)
-                        previous = readSnapshot()
-                    }
+                }
+                if (write.isSuccess) break
+                if (attempt == 0) {
+                    delay(UPDATE_COALESCE_MS)
+                    previous = readSnapshot()
                 }
             }
             val languageChanged = previousLanguage != sample.language

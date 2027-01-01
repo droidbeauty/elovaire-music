@@ -8,7 +8,6 @@ import elovaire.music.droidbeauty.app.data.settings.MediaLibraryUserDataReader
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
-import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
@@ -638,6 +637,9 @@ internal class ElovaireMediaTree(
                     if (date != 0) date else displayOrder(a.title, b.title, a.id, b.id)
                 }
             ) return@lazy songs
+            if (titleIndex.isInitialized()) {
+                return@lazy titleIndex.value.sortedWith { a, b -> b.dateAddedSeconds.compareTo(a.dateAddedSeconds) }
+            }
             val orderByDate = Comparator<SongSortRow> { a, b ->
                 var order = b.song.dateAddedSeconds.compareTo(a.song.dateAddedSeconds)
                 if (order == 0) order = a.titleKey().compareTo(b.titleKey())
@@ -653,7 +655,11 @@ internal class ElovaireMediaTree(
             sortedDistinctNames(songs, Song::libraryArtistName)
         }
         private val songsByBucket by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            displayNameBuckets(songs, Song::title, Song::id)
+            if (titleIndex.isInitialized()) {
+                titleIndex.value.groupBy { bucketKey(it.title) }.mapValues { lazyOf(it.value) }
+            } else {
+                displayNameBuckets(songs, Song::title, Song::id)
+            }
         }
         private val albumsByBucket by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             displayNameBuckets(albums, Album::title, Album::id)
@@ -677,20 +683,21 @@ internal class ElovaireMediaTree(
             songs.any { it.genre.isNotBlank() && it.genre != UNKNOWN_GENRE }
         }
         private val songsById by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { songs.associateBy(Song::id) }
-        private val audiobookSongsById by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            audiobooks.asSequence()
-                .flatMap { it.parts.asSequence().map(AudiobookPart::song) }
-                .associateBy(Song::id)
-        }
         private val audiobooksByStableKey by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             buildMap<String, Audiobook> {
                 audiobooks.forEach { book -> putIfAbsent(book.stableKey, book) }
             }
         }
-        private val audiobooksBySongId by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            buildMap<Long, Audiobook> {
-                audiobooks.forEach { book ->
-                    book.parts.forEach { part -> putIfAbsent(part.song.id, book) }
+        private class ChapterLookup(val book: Audiobook, val song: Song)
+
+        private val chaptersBySongId by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            buildMap<Long, ChapterLookup> {
+                for (book in audiobooks) {
+                    for (part in book.parts) {
+                        val song = part.song
+                        val owner = get(song.id)?.book ?: book
+                        put(song.id, ChapterLookup(owner, song))
+                    }
                 }
             }
         }
@@ -802,10 +809,10 @@ internal class ElovaireMediaTree(
         fun artistSearchRows(): List<SearchablePickerArtist<String>> = artistSearchRows
         fun genreSearchRows(): List<SearchablePickerArtist<String>> = genreSearchRows
         fun song(id: Long): Song? = songsById[id]
-        fun playableSong(id: Long): Song? = songsById[id] ?: audiobookSongsById[id]
+        fun playableSong(id: Long): Song? = songsById[id] ?: chaptersBySongId[id]?.song
         fun album(id: Long): Album? = albumsById[id]
         fun audiobook(stableKey: String): Audiobook? = audiobooksByStableKey[stableKey]
-        fun audiobookContainingSong(songId: Long): Audiobook? = audiobooksBySongId[songId]
+        fun audiobookContainingSong(songId: Long): Audiobook? = chaptersBySongId[songId]?.book
         fun playlist(id: Long): Playlist? = playlistsById[id]
         fun mediaItem(song: Song, language: AppLanguage): MediaItem = if (song.mediaKind == AudioMediaKind.Audiobook) {
             ElovaireMediaItems.audiobookPart(song, language)

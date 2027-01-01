@@ -184,14 +184,16 @@ private inline fun <T> readTagValue(read: () -> T): T? = try {
 private const val COPY_BUFFER_BYTES = 64 * 1024
 
 internal fun InputStream.copyTagSource(temp: File, expectedLength: Long): Boolean {
+    if (expectedLength == 0L || expectedLength > MAX_EMBEDDED_TAG_COPY_BYTES) return false
+    val limit = if (expectedLength < 0L) MAX_EMBEDDED_TAG_COPY_BYTES else expectedLength
     temp.outputStream().use { output ->
-        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        val buffer = ByteArray(minOf(COPY_BUFFER_BYTES.toLong(), limit + 1).toInt())
         var total = 0L
         while (true) {
-            val read = readWithProgress(buffer)
+            val read = readWithProgress(buffer, length = minOf(buffer.size.toLong(), limit - total + 1).toInt())
             if (read < 0) return total > 0L && (expectedLength < 0L || total == expectedLength)
             total += read
-            if (total > MAX_EMBEDDED_TAG_COPY_BYTES || (expectedLength >= 0L && total > expectedLength)) return false
+            if (total > limit) return false
             output.write(buffer, 0, read)
         }
     }

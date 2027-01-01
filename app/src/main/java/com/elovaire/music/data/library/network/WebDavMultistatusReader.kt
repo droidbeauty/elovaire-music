@@ -59,12 +59,18 @@ internal class WebDavMultistatusReader(
     private fun insideScalar(): Boolean = when (stack.size) {
         3 -> response != null && (stack.last() == "href" || stack.last() == "status")
         4 -> propstat != null && stack.last() == "status"
-        5 -> propstat != null && stack[3] == "prop" && (stack.last() == "getetag" || stack.last() == "getcontentlength")
+        5 -> propstat != null && stack[3] == "prop" && when (stack.last()) {
+            "getetag", "getcontentlength", "getlastmodified", "getcontenttype" -> true
+            else -> false
+        }
         else -> false
     }
 
     override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes?) {
-        val name = (localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty().substringAfterLast(':')).lowercase(Locale.ROOT)
+        // Preserve unqualified legacy responses, but extensions cannot supply DAV fields.
+        val name = if (uri.isNullOrEmpty() || uri == "DAV:") {
+            (localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty().substringAfterLast(':')).lowercase(Locale.ROOT)
+        } else ""
         if (insideScalar()) throw SAXException("Nested WebDAV response field")
         stack.add(name)
         if (stack.size > MAX_DEPTH) throw SAXException("WebDAV XML nesting is too deep")
@@ -123,6 +129,7 @@ internal class WebDavMultistatusReader(
             }
             "propstat" -> {
                 propstat?.let { fields ->
+                    if (!fields.hasStatus) item.invalid = true
                     if (fields.status in 200..299) item.accept(fields)
                 }
                 propstat = null
@@ -132,21 +139,31 @@ internal class WebDavMultistatusReader(
     }
 
     private fun finishProperty(name: String, property: Propstat) {
-        val value = text.toString().trim()
         when (name) {
             "getcontentlength" -> {
-                if (property.size != null) throw SAXException("Duplicate WebDAV content length")
-                property.size = value.toLongOrNull()?.takeIf { it >= 0 }
+                if (property.hasSize) property.invalid = true
+                property.hasSize = true
+                val value = text.toString().trim()
+                property.size = value.byteCount()
+                if (value.isNotEmpty() && property.size == null) property.invalid = true
             }
-            "getlastmodified" -> property.modified = runCatching {
-                ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
-            }.getOrNull()
-            "getcontenttype" -> property.contentType = value.takeIf(String::isNotBlank)
+            "getlastmodified" -> {
+                if (property.hasModified) property.invalid = true
+                property.hasModified = true
+                property.modified = try {
+                    ZonedDateTime.parse(text.toString().trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+                } catch (_: java.time.DateTimeException) {
+                    null
+                } catch (_: ArithmeticException) {
+                    null
+                }
+            }
+            "getcontenttype" -> property.contentType = text.toString().trim().takeIf(String::isNotBlank)
             "getetag" -> {
-                if (property.etag != null) throw SAXException("Duplicate WebDAV entity tag")
-                property.etag = value.takeIf(String::isNotBlank)
+                if (property.hasEtag) property.invalid = true
+                property.hasEtag = true
+                property.etag = text.toString().trim().takeIf(String::isNotBlank)
             }
-            else -> Unit
         }
     }
 
@@ -174,6 +191,7 @@ internal class WebDavMultistatusReader(
             private set
 
         fun accept(part: Propstat) {
+            if (part.invalid) invalid = true
             val fields = this.fields
             if (fields == null) {
                 this.fields = part
@@ -186,6 +204,7 @@ internal class WebDavMultistatusReader(
             }
             if (part.size != null && fields.size != null && fields.size != part.size) invalid = true
             if (part.etag != null && fields.etag != null && fields.etag != part.etag) invalid = true
+            if (part.modified != null && fields.modified != null && fields.modified != part.modified) invalid = true
             fields.size = part.size ?: fields.size
             fields.modified = part.modified ?: fields.modified
             fields.contentType = part.contentType ?: fields.contentType
@@ -194,7 +213,13 @@ internal class WebDavMultistatusReader(
     }
 
     private class Propstat(var status: Int? = null, var hasStatus: Boolean = false, var hasType: Boolean = false, var directory: Boolean = false,
-        var size: Long? = null, var modified: Long? = null, var contentType: String? = null, var etag: String? = null)
+        var size: Long? = null, var modified: Long? = null, var contentType: String? = null, var etag: String? = null) {
+        var invalid = false
+        var hasSize = false
+        var hasModified = false
+        var hasEtag = false
+    }
+
     private companion object {
         const val MAX_DEPTH = 32
         const val MAX_TEXT = 16 * 1024

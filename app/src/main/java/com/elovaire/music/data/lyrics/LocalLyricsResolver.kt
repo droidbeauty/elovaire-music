@@ -166,6 +166,10 @@ internal class LocalLyricsResolver(
             }
         }
 
+        return selectId3Lyrics(syncedLines, plainLyrics)
+    }
+
+    private fun selectId3Lyrics(syncedLines: MutableList<LyricsLine>?, plainLyrics: List<String>): LocalLyricsMatch? {
         syncedLines?.takeIf { lines -> lines.any { it.text.isNotBlank() } }
             ?.let { LyricsPayload(indexTimedLines(it), isSynced = true) }
             ?.validatedForPlayback()?.let { return LocalLyricsMatch(it) }

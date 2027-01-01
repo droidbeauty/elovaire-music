@@ -36,9 +36,6 @@ internal class AudiobookTagEditorService(
     ): TagEditApplyResult = tagMutationEditor.applyEdits(request, writeConsentGranted)
 }
 
-internal fun AudiobookTagEditRequest.mutatedUris(): List<Uri> =
-    TagEditPlanner.plansFor(this).map { it.song.uri }
-
 internal fun AudiobookTagEditRequest.retryForFailures(
     failedSongIds: Set<Long>,
 ): AudiobookTagEditRequest = copy(

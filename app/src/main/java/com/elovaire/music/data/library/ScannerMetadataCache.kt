@@ -86,6 +86,11 @@ internal class ScannerMetadataCache {
 
     @Synchronized
     fun invalidate(songIds: Collection<Long>, paths: Collection<String>) {
+        if (paths.isEmpty() && songIds.size == 1) {
+            val id = songIds.first()
+            metadata.values.removeAll { it.songId == id }
+            return
+        }
         val normalizedPaths = if (paths.isEmpty()) emptySet() else paths.asSequence()
             .map(String::trim)
             .filter(String::isNotBlank)

@@ -24,6 +24,20 @@ class PlaybackResumptionGatewayTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
+    fun headsetResumeRejectsMissingTracksAndKeepsRepeatedLocalPositions() {
+        val session = PersistedPlaybackSession(
+            listOf(2L, 1L, 2L), 2L, 2, 300L, PlaybackRepeatMode.Off, false, null, false, 1L,
+        )
+        val first = testSong(1L)
+        val second = testSong(2L)
+        assertNull(resolveMediaButtonResumption(session, listOf(second)))
+        val latest = second.copy(title = "Updated")
+        val restored = resolveMediaButtonResumption(session, listOf(first, second, testSong(3L), latest))
+        assertEquals(listOf(latest, first, latest), restored?.queue?.queue)
+        assertEquals(2, restored?.persisted?.currentIndex)
+    }
+
+    @Test
     fun resumptionRequiresAnUnambiguousTrackAndTheOriginalNetworkAccount() {
         val song = testSong(-7L).copy(uri = TestUri("elovaire-network://nas?path=a"))
         val scope = "a".repeat(64)

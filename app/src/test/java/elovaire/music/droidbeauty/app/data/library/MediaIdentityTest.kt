@@ -8,6 +8,21 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+class MediaIdRelocationTest {
+    @Test
+    fun relocationPreservesInputOrderWithAndWithoutChains() {
+        val direct = linkedMapOf(5L to 3L, -2L to 3L, 1L to -4L)
+        assertEquals(direct.toList(), canonicalizeMediaIdRelocations(direct)?.toList())
+        val chained = direct + (3L to 8L)
+        assertEquals(
+            listOf(5L to 8L, -2L to 8L, 1L to -4L, 3L to 8L),
+            canonicalizeMediaIdRelocations(chained)?.toList(),
+        )
+        assertNull(canonicalizeMediaIdRelocations(direct + (3L to 0L)))
+        assertNull(canonicalizeMediaIdRelocations(direct + (3L to 5L)))
+    }
+}
+
 class MediaIdentityTest {
     @Test
     fun canonicalIdentityPreservesOpaquePathsQueriesAndFragments() {

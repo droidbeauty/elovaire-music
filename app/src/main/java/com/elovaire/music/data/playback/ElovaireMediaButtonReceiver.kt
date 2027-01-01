@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.collection.MutableLongObjectMap
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaButtonReceiver
 import elovaire.music.droidbeauty.app.ElovaireApp
@@ -100,11 +101,11 @@ internal fun resolveMediaButtonResumption(
 ): MediaButtonPlaybackResumption? {
     persisted ?: return null
     if (songs.isEmpty() || persisted.queueSongIds.isEmpty() || persisted.currentSongId == null) return null
-    val requestedIds = persisted.queueSongIds.toHashSet()
-    val songsById = HashMap<Long, Song>(requestedIds.size)
+    val songsById = MutableLongObjectMap<Song?>(persisted.queueSongIds.size)
+    for (id in persisted.queueSongIds) songsById[id] = null
     val scopes by lazy(LazyThreadSafetyMode.NONE, networkScopes)
     for (song in songs) {
-        if (song.id !in requestedIds) continue
+        if (song.id !in songsById) continue
         val previous = songsById.put(song.id, song)
         if (previous != null && previous.uri != song.uri) return null
         val savedScope = persisted.networkSourceScopes[song.id]

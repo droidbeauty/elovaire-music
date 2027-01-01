@@ -17,11 +17,23 @@ internal class LibraryDeletionMarkers {
     }
 
     fun clearSongs(ids: Collection<Long>) {
-        if (ids.isNotEmpty()) pendingSongIds.update { it - ids.toSet() }
+        pendingSongIds.clearPending(ids)
     }
 
     fun clearAlbums(ids: Collection<Long>) {
-        if (ids.isNotEmpty()) pendingAlbumIds.update { it - ids.toSet() }
+        pendingAlbumIds.clearPending(ids)
+    }
+
+    private fun MutableStateFlow<Set<Long>>.clearPending(ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        val removed = if (ids is Set<Long>) ids else ids.toSet()
+        update { pending ->
+            when {
+                pending.isEmpty() -> pending
+                pending.size <= removed.size && removed.containsAll(pending) -> emptySet()
+                else -> pending - removed
+            }
+        }
     }
 
     fun suppressingSongIds(): Set<Long> {

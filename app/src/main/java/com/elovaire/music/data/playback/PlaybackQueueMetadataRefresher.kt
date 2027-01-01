@@ -53,21 +53,36 @@ internal class PlaybackQueueMetadataRefresher {
         return refreshedQueue
     }
 
-    // A MediaStore ID is only a prefilter. The full key still checks volume and ambiguity.
-    private fun mediaIdPrefilter(
-        queue: List<Song>,
-        librarySize: Int,
-        checkCancellation: () -> Unit,
-    ): Set<Long>? {
-        if (queue.size >= librarySize / 2) return null
-        val ids = hashSetOf<Long>()
-        for ((index, song) in queue.withIndex()) {
+    private class QueueSources(size: Int) {
+        val ordered = ArrayList<String>(size)
+        val wanted = HashSet<String>(size)
+        var mediaIds: MutableSet<Long>? = HashSet(size)
+    }
+
+    private fun queueSources(queue: List<Song>, checkCancellation: () -> Unit): QueueSources {
+        val keys = QueueSources(queue.size)
+        queue.forEachIndexed { index, song ->
             if (index and 127 == 0) checkCancellation()
-            val source = MediaIdentityResolver.resolve(song) as? MediaSourceIdentity.MediaStoreItem
-                ?: return null
-            ids.add(source.mediaId)
+            val source = MediaIdentityResolver.resolve(song)
+            val key = MediaIdentityResolver.stableKey(song, source)
+            keys.ordered.add(key)
+            keys.wanted.add(key)
+            if (source is MediaSourceIdentity.MediaStoreItem) {
+                keys.mediaIds?.add(source.mediaId)
+            } else {
+                keys.mediaIds = null
+            }
         }
-        return ids
+        return keys
+    }
+
+    private fun queuePaths(queue: List<Song>, checkCancellation: () -> Unit): Set<String> {
+        val paths = HashSet<String>()
+        queue.forEachIndexed { index, song ->
+            if (index and 127 == 0) checkCancellation()
+            LibrarySongDuplicateResolver.realPath(song)?.let(paths::add)
+        }
+        return paths
     }
 
     /**
@@ -82,15 +97,11 @@ internal class PlaybackQueueMetadataRefresher {
     ): PlaybackQueueReconciliation? {
         if (queue.isEmpty()) return null
 
-        fun uniqueSongsBy(ambiguous: MutableSet<String>, key: (Song) -> String?): Map<String, Song> {
-            val wanted = if (queue.size < librarySongs.size / 2) {
-                val keys = HashSet<String>()
-                queue.forEachIndexed { index, song ->
-                    if (index and 127 == 0) checkCancellation()
-                    key(song)?.let(keys::add)
-                }
-                keys
-            } else null
+        fun uniqueSongsBy(
+            ambiguous: MutableSet<String>,
+            wanted: Set<String>?,
+            key: (Song) -> String?,
+        ): Map<String, Song> {
             if (wanted != null && wanted.isEmpty()) return emptyMap()
             val matches = HashMap<String, Song>(minOf(queue.size, librarySongs.size))
             librarySongs.forEachIndexed { index, song ->
@@ -101,15 +112,17 @@ internal class PlaybackQueueMetadataRefresher {
             return matches
         }
 
-        val mediaIds = mediaIdPrefilter(queue, librarySongs.size, checkCancellation)
+        val sources = if (queue.size < librarySongs.size / 2) queueSources(queue, checkCancellation) else null
+        val mediaIds = sources?.mediaIds
         val ambiguousSources = HashSet<String>()
-        val songsByIdentity = uniqueSongsBy(ambiguousSources) { song ->
+        val songsByIdentity = uniqueSongsBy(ambiguousSources, sources?.wanted) { song ->
             if (mediaIds != null && song.uri.pathSegments.lastOrNull()?.toLongOrNull() !in mediaIds) null
             else MediaIdentityResolver.stableKey(song)
         }
         if (queue === librarySongs && ambiguousSources.isEmpty()) return null
         val songsByPath by lazy(LazyThreadSafetyMode.NONE) {
-            uniqueSongsBy(HashSet()) { LibrarySongDuplicateResolver.realPath(it) }
+            val paths = if (sources == null) null else queuePaths(queue, checkCancellation)
+            uniqueSongsBy(HashSet(), paths) { LibrarySongDuplicateResolver.realPath(it) }
         }
         // The exact source pass above already handled all source identities.
         val trackMatcher by lazy(LazyThreadSafetyMode.NONE) {
@@ -122,7 +135,7 @@ internal class PlaybackQueueMetadataRefresher {
         val unresolvedOriginalIndices = ArrayList<Int>()
         queue.forEachIndexed { index, queuedSong ->
             if (index and 127 == 0) checkCancellation()
-            val key = MediaIdentityResolver.stableKey(queuedSong)
+            val key = sources?.ordered?.get(index) ?: MediaIdentityResolver.stableKey(queuedSong)
             val match = songsByIdentity[key] ?: if (key in ambiguousSources || !queuedSong.uri.isLocalLocator()) {
                 null
             } else {

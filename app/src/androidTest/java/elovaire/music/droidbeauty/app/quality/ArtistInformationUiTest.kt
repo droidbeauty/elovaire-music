@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +19,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import elovaire.music.droidbeauty.app.data.artist.AlbumTrack
 import elovaire.music.droidbeauty.app.data.artist.AlbumDetails
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyAlbum
 import elovaire.music.droidbeauty.app.data.artist.ArtistDiscographyReader
@@ -153,7 +156,11 @@ class ArtistInformationUiTest {
         val reader = object : ArtistDiscographyReader {
             override suspend fun albumDetails(releaseGroupId: String): AlbumDetails {
                 requests++
-                return AlbumDetails(12, listOf("Folk"), "A debut recorded live", null)
+                return AlbumDetails(
+                    12, listOf("alternative r&b", "folk"), "A debut recorded live", null,
+                    tracks = List(12) { AlbumTrack("Track ${it + 1}", 183_000L + it * 1000L) },
+                    composers = listOf("Example writer"), producers = listOf("Example producer"),
+                )
             }
 
             override suspend fun discography(artistName: String): ArtistDiscographyResult =
@@ -196,7 +203,17 @@ class ArtistInformationUiTest {
         rule.onNodeWithText("Example album").performClick()
         rule.onNodeWithText("A debut recorded live").assertExists()
         rule.runOnIdle { assertEquals(1, requests) }
+        rule.onNodeWithText("Alternative R&B", substring = true).assertExists()
+        rule.onNodeWithText("Example writer").assertExists()
+        rule.onNodeWithText("Example producer").assertExists()
+        rule.onNodeWithText("Track 1").assertIsDisplayed()
+        rule.onNodeWithText("3:03").assertIsDisplayed()
+        rule.onNodeWithText("Track 5").assertIsDisplayed()
         capture("artist-discography.png")
+        rule.onNodeWithTag("album_tracks").performTouchInput { swipeLeft() }
+        rule.onNodeWithText("Track 6").assertIsDisplayed()
+        rule.onNodeWithTag("album_tracks").performTouchInput { swipeLeft() }
+        rule.onNodeWithText("Track 12").assertIsDisplayed()
         rule.onNodeWithText("About the artist").performClick()
         rule.onNodeWithText("An example artist biography with a clear description").assertIsDisplayed()
         rule.onNodeWithText("Example album").assertDoesNotExist()

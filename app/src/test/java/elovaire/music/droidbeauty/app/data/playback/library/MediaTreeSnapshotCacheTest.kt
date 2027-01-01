@@ -4,12 +4,58 @@ import android.net.TestUri
 import elovaire.music.droidbeauty.app.data.playback.PlaybackCollectionKind
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
+import elovaire.music.droidbeauty.app.domain.model.Audiobook
+import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
+import elovaire.music.droidbeauty.app.testing.testSong
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertEquals
 import org.junit.Test
+
+class MediaTreePlaybackIndexTest {
+    @Test
+    fun recentlyAddedPreservesTitleTieBreakersAfterPlayback() {
+        val songs = listOf(
+            testSong(3).copy(title = "Zoo", dateAddedSeconds = 4L),
+            testSong(2).copy(title = "A", dateAddedSeconds = 3L),
+            testSong(4).copy(title = "alpha", dateAddedSeconds = 4L),
+            testSong(1).copy(title = "Alpha", dateAddedSeconds = 4L),
+        )
+        val tree = MediaTreeSnapshotCache().snapshot(true, songs, emptyList(), emptyList(), emptyList(), emptyList(), null, null)
+        assertEquals(listOf(2L, 1L, 4L, 3L), tree.songsByTitle().map(Song::id))
+        assertEquals(listOf(1L, 4L, 3L, 2L), tree.recentlyAddedSongs().map(Song::id))
+    }
+
+    @Test
+    fun songBucketsPreserveSymbolAndCaseOrderingAfterPlayback() {
+        val songs = listOf(" apple", "Beta", "Apple", "1", "apple", "!", "Apple").mapIndexed { index, title ->
+            testSong(10L - index).copy(title = title)
+        }
+        val tree = MediaTreeSnapshotCache().snapshot(true, songs, emptyList(), emptyList(), emptyList(), emptyList(), null, null)
+        tree.songsByTitle()
+        assertEquals(listOf("A", "B", "#"), tree.songBucketKeys())
+        assertEquals(listOf(10L, 4L, 8L, 6L), tree.songsForBucket("A").map(Song::id))
+        assertEquals(listOf(5L, 7L), tree.songsForBucket("#").map(Song::id))
+    }
+
+    @Test
+    fun repeatedChapterIdsResolveLastSongAndFirstOwnerWithMusicTakingPriority() {
+        val music = testSong(2L)
+        val chapter = testSong(1L).copy(mediaKind = AudioMediaKind.Audiobook)
+        val last = chapter.copy(title = "Last")
+        val first = Audiobook("first", "First", "Author", null, 1L, listOf(AudiobookPart(chapter, 1)))
+        val second = first.copy(stableKey = "second", parts = listOf(AudiobookPart(last, 1), AudiobookPart(chapter.copy(id = 2L), 2)))
+        val tree = MediaTreeSnapshotCache().snapshot(
+            true, listOf(music), emptyList(), emptyList(), emptyList(), emptyList(), null, null, audiobooks = listOf(first, second),
+        )
+        assertSame(first, tree.audiobookContainingSong(1L))
+        assertSame(last, tree.playableSong(1L))
+        assertSame(music, tree.playableSong(2L))
+        assertSame(second, tree.audiobookContainingSong(2L))
+    }
+}
 
 class MediaTreeSnapshotCacheTest {
     @Test

@@ -10,6 +10,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlbumTagEditorUiStateTest {
+    @Test
+    fun mergeKeepsOriginalOrderAndFirstEditPerSong() {
+        val album = testAlbum()
+        val second = album.songs.last().copy(album = "New", albumArtist = null)
+        val merged = album.withEditedSongs(listOf(second, second.copy(title = "Duplicate")))
+        assertEquals(listOf(album.songs.first(), second), merged.songs)
+        assertEquals("New", merged.title)
+        assertEquals(second.artist, merged.artist)
+        assertEquals(album, album.withEditedSongs(emptyList()))
+    }
+
+    @Test
+    fun fullAlbumEditKeepsTrackOrderRegardlessOfResultOrder() {
+        val album = testAlbum()
+        val updates = album.songs.map { it.copy(album = "New") }
+        assertEquals(updates, album.withEditedSongs(updates).songs)
+        assertEquals(updates, album.withEditedSongs(updates.reversed()).songs)
+    }
+
     @org.junit.Test
     fun additionalTagIssuesUseEnglishSingularAndPlural() {
         org.junit.Assert.assertEquals("+1 more validation issue", additionalTagIssueCount(1, "validation"))

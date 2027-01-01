@@ -211,9 +211,10 @@ internal class PlaybackQueueController(
         if (songIds.isEmpty()) return
         val state = runtime.state
         val existingQueue = state.queue
-        val indicesToRemove = existingQueue.indices.filter { existingQueue[it].id in songIds }
-        if (indicesToRemove.isEmpty()) return
-        if (indicesToRemove.size == existingQueue.size) {
+        val removal = planQueueRemoval(existingQueue, songIds) ?: return
+        val indicesToRemove = removal.indices
+        val updatedQueue = removal.remaining
+        if (updatedQueue.isEmpty()) {
             runtime.stopAndClearQueue()
             return
         }
@@ -222,12 +223,11 @@ internal class PlaybackQueueController(
         runtime.cancelPauseFade(true)
         runtime.clearInterruptionResumeState()
         val currentIndex = player.currentMediaItemIndex
-        if (currentIndex in existingQueue.indices && existingQueue[currentIndex].id !in songIds) {
+        if (currentIndex in existingQueue.indices && indicesToRemove.binarySearch(currentIndex) < 0) {
             player.removeConsecutiveMediaItems(indicesToRemove)
         } else {
             indicesToRemove.asReversed().forEach(player::removeMediaItem)
         }
-        val updatedQueue = existingQueue.filterNot { it.id in songIds }
         runtime.publishState(
             state.copy(
                 queue = updatedQueue,
@@ -437,6 +437,22 @@ private fun prepareQueuedMetadataLookup(
         }
     }
     return QueuedMetadataLookup(songsById, songsByIdentity, songsByPath)
+}
+
+internal class QueueRemoval(val indices: List<Int>, val remaining: List<Song>)
+
+internal fun planQueueRemoval(queue: List<Song>, songIds: Set<Long>): QueueRemoval? {
+    val indices = queue.indices.filter { queue[it].id in songIds }
+    if (indices.isEmpty()) return null
+    if (indices.size == queue.size) return QueueRemoval(indices, emptyList())
+    val remaining = ArrayList<Song>(queue.size - indices.size)
+    var next = 0
+    for (removed in indices) {
+        while (next < removed) remaining.add(queue[next++])
+        next++
+    }
+    while (next < queue.size) remaining.add(queue[next++])
+    return QueueRemoval(indices, remaining)
 }
 
 private fun Player.removeConsecutiveMediaItems(indices: List<Int>) {

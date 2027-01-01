@@ -1,5 +1,8 @@
 package elovaire.music.droidbeauty.app.data.audio
 
+import elovaire.music.droidbeauty.app.platform.readWithProgress
+import java.io.InputStream
+
 internal enum class AudioContainerSignature {
     Mp3,
     Mp4,
@@ -15,6 +18,27 @@ internal enum class AudioContainerSignature {
 }
 
 internal object AudioContainerSignatureDetector {
+    fun read(input: InputStream): AudioContainerSignature? {
+        // STREAMINFO is the largest fixed header. Only tagged files and Ogg need a deeper probe.
+        var bytes = ByteArray(FLAC_STREAMINFO_BYTES)
+        var total = 0
+        while (total < bytes.size) {
+            val count = input.readWithProgress(bytes, total)
+            if (count < 0) break
+            total += count
+            if (total == FLAC_STREAMINFO_BYTES) {
+                bytes = when {
+                    bytes.matches(0, total, "ID3") && bytes.hasValidId3Header(0, total) -> bytes.copyOf(64 * 1024)
+                    bytes.matches(0, total, "OggS") -> bytes.copyOf(
+                        OGG_FIXED_HEADER_BYTES + 255 + MAX_OGG_IDENTIFICATION_PACKET_BYTES,
+                    )
+                    else -> break
+                }
+            }
+        }
+        return detect(bytes, total)
+    }
+
     fun detect(bytes: ByteArray, length: Int = bytes.size): AudioContainerSignature? {
         val size = length.coerceIn(0, bytes.size)
         var start = 0

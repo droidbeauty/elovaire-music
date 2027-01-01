@@ -8,6 +8,30 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun versionedRecordsKeepTrackIdsInsideTheirOwnField() {
+        val valid = "1\u001fQQ\u001f-2,3,3\u001ftrue"
+        val invalid = "$valid\u001fextra"
+        val other = "2\u001fQg\u001f\u001ffalse,8"
+        assertEquals(
+            listOf(Playlist(1, "A", listOf(-2L, 3L, 3L), isSystem = true), Playlist(2, "B")),
+            deserializePlaylists("v2:$invalid\u001e$valid\u001e$other"),
+        )
+    }
+
+    @Test
+    fun cleanupPreservesPrefixAndRepeatedSurvivorsAcrossPlaylists() {
+        val lists = listOf(
+            Playlist(1L, "Mixed", listOf(1L, 1L, 2L, -4L, 3L, -4L, 3L)),
+            Playlist(2L, "All", listOf(-4L, -4L)),
+            Playlist(3L, "Last", listOf(1L, 2L, -4L)),
+        )
+        val result = requireNotNull(removeSongReferencesFromPlaylists(lists, setOf(0L, -4L)))
+        assertEquals(listOf(1L, 1L, 2L, 3L, 3L), result[0].songIds)
+        assertTrue(result[1].songIds.isEmpty())
+        assertEquals(listOf(1L, 2L), result[2].songIds)
+    }
+
+    @Test
     fun firstValidRecordWinsAndImportsOwnTheirTrackLists() {
         val ids = mutableListOf(4L, 0L, 4L)
         val imported = distinctImportedPlaylists(emptyList(), listOf(Playlist(1, "Música", ids)))

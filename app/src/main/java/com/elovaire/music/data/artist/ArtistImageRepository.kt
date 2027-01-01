@@ -36,6 +36,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 sealed interface ArtistBackdropState {
     data object Loading : ArtistBackdropState
@@ -84,6 +87,11 @@ internal class ArtistImageRepository(
     private val clock: AppClock = AndroidAppClock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val onlineServicesEnabled: () -> Boolean = { true },
+    private val artworkTransport: BoundedHttpTransport = BoundedHttpTransport(
+        connectTimeoutMs = REMOTE_ARTWORK_CONNECT_TIMEOUT_MS,
+        readTimeoutMs = REMOTE_ARTWORK_READ_TIMEOUT_MS,
+        resourceTracker = resourceTracker,
+    ),
     private val onUnexpectedFailure: (RuntimeException) -> Unit = {
         Log.w(TAG, safePrivacyFailureMessage("Artist artwork request failed", it))
     },
@@ -96,12 +104,8 @@ internal class ArtistImageRepository(
     private var released = false
     private val cacheLock = Any()
     private val remoteArtworkCache = LinkedHashMap<String, CachedImage>(CACHE_CAPACITY, 0.75f, true)
+    private val coverSlots = Semaphore(3)
     private val inFlight = LinkedHashMap<String, Deferred<Uri?>>()
-    private val artworkTransport = BoundedHttpTransport(
-        connectTimeoutMs = REMOTE_ARTWORK_CONNECT_TIMEOUT_MS,
-        readTimeoutMs = REMOTE_ARTWORK_READ_TIMEOUT_MS,
-        resourceTracker = resourceTracker,
-    )
     private val artistDiscographyReader = CachedArtistDiscographyReader(
         context = appContext,
         transport = artworkTransport,
@@ -149,6 +153,15 @@ internal class ArtistImageRepository(
         return imageState(artistName, localArtworkUri)
     }
 
+    override suspend fun albumArtwork(releaseGroupId: String): Uri? {
+        if (!MUSICBRAINZ_ID_REGEX.matches(releaseGroupId) || !onlineServicesEnabled()) return null
+        return withContext(ioDispatcher) {
+            coverSlots.withPermit {
+                resolveRemoteArtwork(releaseGroupId, "release-group:$releaseGroupId", album = true)
+            }
+        }
+    }
+
     override suspend fun albumDetails(releaseGroupId: String): AlbumDetails? =
         artistDiscographyReader.albumDetails(releaseGroupId)
 
@@ -173,7 +186,7 @@ internal class ArtistImageRepository(
         requests.forEach { it.cancel() }
     }
 
-    private suspend fun resolveRemoteArtwork(artistName: String, artistKey: String): Uri? {
+    private suspend fun resolveRemoteArtwork(artistName: String, artistKey: String, album: Boolean = false): Uri? {
         if (!onlineServicesEnabled() || artistKey.isBlank() || artistKey == UNKNOWN_ARTIST_KEY) return null
         val cached = synchronized(cacheLock) { remoteArtworkCache[artistKey] }
         if (cached != null) {
@@ -192,7 +205,7 @@ internal class ArtistImageRepository(
             // The repository owns the request. Cancelling one collector cannot cancel other waiters.
             val task = scope.async(ioDispatcher, start = CoroutineStart.LAZY) {
                 cleanup.join()
-                lookupArtwork(artistName, artistKey)
+                lookupArtwork(artistName, artistKey, album)
             }
             inFlight[artistKey] = task
             task.invokeOnCompletion { synchronized(cacheLock) { inFlight.remove(artistKey, task) } }
@@ -202,10 +215,13 @@ internal class ArtistImageRepository(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun lookupArtwork(artistName: String, artistKey: String): Uri? {
+    private suspend fun lookupArtwork(artistName: String, artistKey: String, album: Boolean): Uri? {
         if (!onlineServicesEnabled()) return null
         val uri = try {
-            cachedArtworkFile(artistKey)?.let(Uri::fromFile) ?: when (val lookup = client.findArtistImage(artistName)) {
+            cachedArtworkFile(artistKey)?.let(Uri::fromFile) ?: if (album) {
+                val url = Uri.parse("https://coverartarchive.org/release-group/$artistName/front-250")
+                persistArtwork(url, artistKey, PublicServiceUrlPolicy::albumCover)
+            } else when (val lookup = client.findArtistImage(artistName)) {
                 is ArtistImageLookup.Found -> {
                     if (!isSecureArtistImageUri(lookup.uri)) return null
                     persistArtwork(lookup.uri, artistKey)
@@ -239,17 +255,23 @@ internal class ArtistImageRepository(
         val key = artistKey.artistCacheKey()
         directory.resolve("$key.tmp").delete()
         val file = directory.resolve("$key.img")
-        if (!file.isFile || file.length() <= 0L) return null
+        if (!file.isFile) return null
         val ageMs = clock.wallTimeMs() - file.lastModified()
-        if (ageMs < 0L || ageMs > POSITIVE_CACHE_TTL_MS) {
+        if (ageMs !in 0L..POSITIVE_CACHE_TTL_MS || file.length() !in 1L..MAX_REMOTE_ARTWORK_BYTES.toLong() ||
+            !isArtworkFileDecodable(file)
+        ) {
             file.delete()
             return null
         }
         return file
     }
 
-    private suspend fun persistArtwork(uri: Uri, artistKey: String): Uri? {
-        if (!onlineServicesEnabled() || !isSecureArtistImageUri(uri)) return null
+    private suspend fun persistArtwork(
+        uri: Uri,
+        artistKey: String,
+        policy: (URL) -> Boolean = PublicServiceUrlPolicy::artistImage,
+    ): Uri? {
+        if (!onlineServicesEnabled()) return null
         val context = appContext ?: return null
         val directory = context.cacheDir.resolve(ARTIST_IMAGE_CACHE_DIRECTORY)
         if (!directory.exists() && !directory.mkdirs()) return null
@@ -261,13 +283,15 @@ internal class ArtistImageRepository(
             val response = artworkTransport.getToFile(
                 rawUrl = uri.toString(),
                 target = temporaryFile,
-                headers = mapOf("Accept" to "image/*"),
+                headers = mapOf("Accept" to "image/*", "User-Agent" to "Elovaire/1.0 (https://github.com/droidbeauty/elovaire-music)"),
                 maxBytes = MAX_REMOTE_ARTWORK_BYTES,
                 allowCrossOriginRedirect = true,
-                urlPolicy = PublicServiceUrlPolicy::artistImage,
+                urlPolicy = { onlineServicesEnabled() && policy(it) },
             )
-            if (!onlineServicesEnabled() || response.statusCode !in 200..299 || response.bytesWritten <= 0L) return null
-            if (!isArtworkFileDecodable(temporaryFile)) return null
+            if (!onlineServicesEnabled() || response.statusCode == 404) return null
+            if (response.statusCode !in 200..299 || response.bytesWritten <= 0L || !isArtworkFileDecodable(temporaryFile)) {
+                throw IOException("Artwork unavailable")
+            }
             try {
                 Files.move(
                     temporaryFile.toPath(),
@@ -282,7 +306,7 @@ internal class ArtistImageRepository(
                     StandardCopyOption.REPLACE_EXISTING,
                 )
             }
-            if (!cachedFile.isFile || cachedFile.length() <= 0L || !isArtworkFileDecodable(cachedFile)) {
+            if (!cachedFile.isFile || cachedFile.length() <= 0L) {
                 cachedFile.delete()
                 return null
             }

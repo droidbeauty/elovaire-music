@@ -6,6 +6,24 @@ import org.junit.Test
 
 class SearchSuggestionsTest {
     @Test
+    fun latePlayedAlbumsDisplaceUnplayedSuggestionsWhileKeepingBestStableDuplicate() {
+        val albums = (1L..8L).map { id ->
+            Album(id, "Album $id", "Artist", null, 0, 0L, emptyList())
+        }
+        val better = albums[5].copy(title = "A")
+        val tied = better.copy(songCount = 1)
+        val input = albums + better + tied + albums[5]
+        assertEquals(
+            listOf(albums[6], albums[7], better, albums[1], albums[2], albums[3]),
+            buildSuggestedAlbums(
+                albums = input.map(Album::toSearchableAlbum),
+                albumPlayCounts = mapOf(7L to 1, 8L to Int.MAX_VALUE),
+                recentAlbumIds = listOf(1L, 8L),
+            ),
+        )
+    }
+
+    @Test
     fun buildSuggestedAlbums_prefersLowestPlayCountsThenFillsWithUnplayedAlbums() {
         val albums = (1L..8L).map { id ->
             Album(

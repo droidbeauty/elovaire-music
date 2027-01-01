@@ -18,7 +18,8 @@ internal object PublicServiceUrlPolicy {
         ) return false
         val path = url.path
         return when (canonicalHost(url.host)) {
-            "musicbrainz.org" -> path.startsWith("/ws/2/artist/") || path.startsWith("/ws/2/release-group/")
+            "musicbrainz.org" -> path.startsWith("/ws/2/artist/") || path.startsWith("/ws/2/release-group/") ||
+                RELEASE_PATH.matches(path)
             "www.wikidata.org" -> path == "/w/api.php"
             else -> path.startsWith("/api/rest_v1/page/summary/") ||
                 path == "/w/rest.php/v1/search/page"
@@ -31,6 +32,16 @@ internal object PublicServiceUrlPolicy {
             "www.googleapis.com" -> url.path == "/books/v1/volumes"
             "openlibrary.org" -> url.path == "/search.json" ||
                 OPEN_LIBRARY_WORK_PATH.matches(url.path)
+            else -> false
+        }
+    }
+
+    fun albumCover(url: URL): Boolean {
+        if (!isAllowedHttpsUrl(url) || url.query != null) return false
+        val host = canonicalHost(url.host) ?: return false
+        return when {
+            host == "coverartarchive.org" -> COVER_PATH.matches(url.path)
+            host == "archive.org" || host.endsWith(".archive.org") -> ARCHIVE_THUMBNAIL.matches(url.path)
             else -> false
         }
     }
@@ -74,6 +85,10 @@ internal object PublicServiceUrlPolicy {
             ?.takeIf(String::isNotBlank)
     }
 
+    private const val MBID = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+    private val RELEASE_PATH = Regex("/ws/2/release/$MBID")
+    private val COVER_PATH = Regex("/release-group/$MBID/front-250")
+    private val ARCHIVE_THUMBNAIL = Regex("/(?:download|[0-9]+/items)/mbid-($MBID)/mbid-\\1-[0-9]+_thumb250[.]jpg")
     private val IMAGE_CDN_SUFFIXES = setOf("ggpht.com", "googleusercontent.com", "ytimg.com")
     private val WIKIPEDIA_LANGUAGE_LABEL = Regex("[a-z0-9-]+")
     private val OPEN_LIBRARY_WORK_PATH = Regex("/works/[A-Za-z0-9_-]+\\.json")

@@ -94,25 +94,9 @@ internal object MediaIdentityResolver {
     fun mediaStore(volumeName: String?, mediaId: Long?): MediaSourceIdentity.MediaStoreItem? =
         withMediaStoreIdentity(volumeName, mediaId, MediaSourceIdentity::MediaStoreItem)
 
-    private inline fun <T> withMediaStoreIdentity(
-        volumeName: String?,
-        mediaId: Long?,
-        result: (String, Long) -> T,
-    ): T? {
-        val volume = volumeName.normalizedIdentityPart() ?: return null
-        val id = mediaId?.takeIf { it > 0L } ?: return null
-        return result(volume, id)
-    }
-
     fun mediaStoreVolume(uri: Uri): String? {
         if (!uri.scheme.equals("content", ignoreCase = true) || !uri.authority.equals("media", ignoreCase = true)) return null
         return audioIdentity(uri) { volume, _ -> volume }
-    }
-
-    private inline fun <T> audioIdentity(uri: Uri, result: (String, Long) -> T): T? {
-        val segments = uri.pathSegments
-        if (segments.size != 4 || segments[1] != "audio" || segments[2] != "media") return null
-        return withMediaStoreIdentity(segments[0], segments[3].toLongOrNull(), result)
     }
 
     fun safDocument(
@@ -345,6 +329,22 @@ internal object MediaIdentityResolver {
             else -> null
         }
     }
+}
+
+private inline fun <T> withMediaStoreIdentity(
+    volumeName: String?,
+    mediaId: Long?,
+    result: (String, Long) -> T,
+): T? {
+    val volume = volumeName.normalizedIdentityPart() ?: return null
+    val id = mediaId?.takeIf { it > 0L } ?: return null
+    return result(volume, id)
+}
+
+private inline fun <T> audioIdentity(uri: Uri, result: (String, Long) -> T): T? {
+    val segments = uri.pathSegments
+    if (segments.size != 4 || segments[1] != "audio" || segments[2] != "media") return null
+    return withMediaStoreIdentity(segments[0], segments[3].toLongOrNull(), result)
 }
 
 internal class PreparedTrackMatcher(

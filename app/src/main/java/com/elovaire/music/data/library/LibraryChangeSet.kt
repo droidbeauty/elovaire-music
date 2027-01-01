@@ -83,7 +83,7 @@ internal object LibraryChangeSetCalculator {
             val before = if (prior.hasNext()) prior.next() else null
             val key = MediaIdentityResolver.stableKey(after)
             if (before != null) {
-                remaining[if (before === after) key else MediaIdentityResolver.stableKey(before)] = before
+                remaining[if (sameSource(before, after)) key else MediaIdentityResolver.stableKey(before)] = before
             }
             current[key] = after
         }
@@ -174,6 +174,9 @@ internal object LibraryChangeSetCalculator {
             artworkInvalidatedUris = artworkInvalidatedUris,
         )
     }
+
+    private fun sameSource(first: Song, second: Song): Boolean =
+        first === second || (first.uri == second.uri && first.libraryPath == second.libraryPath)
 
     private fun sameSong(first: Song, second: Song): Boolean {
         return sameLogicalContent(first, second) &&

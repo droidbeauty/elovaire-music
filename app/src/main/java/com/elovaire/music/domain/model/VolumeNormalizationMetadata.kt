@@ -71,6 +71,8 @@ internal object VolumeNormalizationPolicy {
         return validPeak(peak)
     }
 
+    private fun Char.isNumericSign(): Boolean = this == '+' || this == '-' || this == '−'
+
     private fun parseFirstNumber(rawValue: String?): Float? {
         val value = rawValue ?: return null
         // Numeric tags are short. Never pass an entire damaged text frame to the float parser.
@@ -78,7 +80,7 @@ internal object VolumeNormalizationPolicy {
         var start = 0
         while (start < value.length) {
             var index = start
-            if (value[index] == '+' || value[index] == '-' || value[index] == '−') index++
+            if (value[index].isNumericSign()) index++
             val digits = index
             while (index < value.length && value[index] in '0'..'9') index++
             if (index + 1 < value.length && (value[index] == '.' || value[index] == ',') && value[index + 1] in '0'..'9') {
@@ -91,7 +93,7 @@ internal object VolumeNormalizationPolicy {
             }
             if (index < value.length && (value[index] == 'e' || value[index] == 'E')) {
                 index++
-                if (index < value.length && (value[index] == '+' || value[index] == '-' || value[index] == '−')) index++
+                if (index < value.length && value[index].isNumericSign()) index++
                 val exponent = index
                 while (index < value.length && value[index] in '0'..'9') index++
                 if (index == exponent) return null

@@ -30,6 +30,38 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 class OfflineMediaResolverInstrumentedTest {
+    private class NetworkTrafficCounter : TransferListener {
+        var networkBytes = 0
+            private set
+
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+            if (isNetwork) networkBytes += bytesTransferred
+        }
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+    }
+
+    private suspend fun assertSourceChangeRejectsOpen(
+        dao: OfflineDownloadDao,
+        sources: NetworkLibrarySourceStore,
+        credentials: NetworkCredentialStore,
+        files: OfflineMediaFileStore,
+        source: NetworkLibrarySource,
+    ) {
+        val changingDao = object : OfflineDownloadDao by dao {
+            var reads = 0
+            override suspend fun playableMedia(itemKey: String): OfflineMediaEntity? {
+                val result = dao.playableMedia(itemKey)
+                if (++reads == 2) sources.upsert(source.copy(name = "Changed during lookup"))
+                return result
+            }
+        }
+        val changingResolver = OfflineMediaResolver(sources, credentials, changingDao, files)
+        assertTrue(runCatching { changingResolver.open(source.id, "song.flac", 0, -1)?.close() }
+            .exceptionOrNull() is NetworkRemoteIoException)
+    }
+
     @Test
     fun pinnedSnapshotReadsWithoutNetworkAndStopsAfterSourceChange(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -61,17 +93,7 @@ class OfflineMediaResolverInstrumentedTest {
             check(dao.publish(key, "request", stage, "revision", stored.name, stored.sizeBytes, hash).published)
             val resolver = OfflineMediaResolver(sources, credentials, dao, files, { unavailable++ })
 
-            val changingDao = object : OfflineDownloadDao by dao {
-                var reads = 0
-                override suspend fun playableMedia(itemKey: String): OfflineMediaEntity? {
-                    val result = dao.playableMedia(itemKey)
-                    if (++reads == 2) sources.upsert(source.copy(name = "Changed during lookup"))
-                    return result
-                }
-            }
-            val changingResolver = OfflineMediaResolver(sources, credentials, changingDao, files)
-            assertTrue(runCatching { changingResolver.open(id, "song.flac", 0, -1)?.close() }
-                .exceptionOrNull() is NetworkRemoteIoException)
+            assertSourceChangeRejectsOpen(dao, sources, credentials, files, source)
             checkNotNull(files.deleteLease(stored.name)).close()
             sources.upsert(source)
             val blankRevision = object : OfflineDownloadDao by dao {
@@ -89,27 +111,20 @@ class OfflineMediaResolverInstrumentedTest {
             assertNull(OfflineMediaResolver(sources, credentials, revokingDao, files).open(id, "song.flac", 0, -1))
             dao.enqueue(media, pin, "request-repin")
 
-            var networkBytes = 0
+            val traffic = NetworkTrafficCounter()
             val dataSource = NetworkDataSourceFactory(
                 DefaultDataSource.Factory(context),
                 offlineResolverProvider = { resolver },
                 registryProvider = { error("Offline playback must not contact the server") },
             ).createDataSource()
-            dataSource.addTransferListener(object : TransferListener {
-                override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
-                override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
-                override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-                    if (isNetwork) networkBytes += bytesTransferred
-                }
-                override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
-            })
+            dataSource.addTransferListener(traffic)
             val uri = NetworkResourceUri.create(id, "song.flac")
             assertEquals(7L, dataSource.open(DataSpec.Builder().setUri(uri).setPosition(9).setLength(7).build()))
             val slice = ByteArray(7)
             assertEquals(7, dataSource.read(slice, 0, slice.size))
             assertArrayEquals(data.copyOfRange(9, 16), slice)
             dataSource.close()
-            assertEquals(0, networkBytes)
+            assertEquals(0, traffic.networkBytes)
 
             checkNotNull(resolver.open(id, "song.flac", 9, 7)).use { handle ->
                 assertEquals(7L, handle.length)

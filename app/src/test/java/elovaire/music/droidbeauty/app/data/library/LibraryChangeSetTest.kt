@@ -10,6 +10,19 @@ import org.junit.Test
 
 class LibraryChangeSetTest {
     @Test
+    fun refreshedRowsRespectTheFallbackPathWhenUrisAreEqual() {
+        val old = song(uri = "file:///")
+        val edited = old.copy(title = "Edited", uri = TestUri("file:///"))
+        val updated = LibraryChangeSetCalculator.between(listOf(old), listOf(edited))
+        assertEquals(listOf(LibrarySongUpdate(old, edited)), updated.updated)
+
+        val moved = edited.copy(libraryPath = "/music/new.flac")
+        val changed = LibraryChangeSetCalculator.between(listOf(old), listOf(moved))
+        assertEquals(listOf(old), changed.removed)
+        assertEquals(listOf(moved), changed.added)
+    }
+
+    @Test
     fun idOnlyReindexRelocatesUserData() {
         val old = song()
         val new = old.copy(id = old.id + 1)

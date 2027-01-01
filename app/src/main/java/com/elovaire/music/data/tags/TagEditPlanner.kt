@@ -66,8 +66,11 @@ internal enum class TagEditValidationFailure {
     ArtworkTooLarge,
 }
 
-internal fun AlbumTagEditRequest.mutatedUris(): List<Uri> {
-    return TagEditPlanner.plansFor(this).map { it.song.uri }
+internal fun TagMutationRequest.mutatedUris(): List<Uri> {
+    if (hasAlbumLevelChanges() || coverArtUri != null || coverArtBytes != null) return songs.map(Song::uri)
+    if (tracks.isEmpty()) return emptyList()
+    val editedIds = tracks.mapTo(HashSet(tracks.size), EditableAlbumTrack::songId)
+    return songs.mapNotNull { song -> if (song.id in editedIds) song.uri else null }
 }
 
 internal fun AlbumTagEditRequest.retryForFailures(

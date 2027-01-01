@@ -23,7 +23,10 @@ internal object LibrarySongDuplicateResolver {
         val safSongs = ArrayList<Song>()
         for (song in songs) {
             // Only a MediaStore URI can promote a nonpositive ID to the preferred pass.
-            if (song.id <= 0L && !song.uri.scheme.equals("content", ignoreCase = true)) {
+            if (song.id <= 0L &&
+                (!song.uri.scheme.equals("content", ignoreCase = true) ||
+                    !song.uri.authority.equals("media", ignoreCase = true))
+            ) {
                 safSongs += song
                 continue
             }

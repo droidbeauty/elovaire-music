@@ -60,12 +60,21 @@ internal class OfflineTransferEngine(
         }
     }
 
+    private fun requireMatchingSource(
+        source: NetworkLibrarySource,
+        media: OfflineMediaEntity,
+        resource: NetworkResourceReference,
+        itemKey: String,
+    ) {
+        if (!source.enabled || OfflineMediaIdentity.sourceScope(source) != media.sourceScope ||
+            OfflineMediaIdentity.itemKey(source, resource) != itemKey) throw networkSourceChangedFailure()
+    }
+
     private suspend fun transferClaimed(itemKey: String, requestId: String): OfflineTransferResult {
         val media = dao.media(itemKey) ?: return OfflineTransferResult.Superseded
         val resource = OfflineMediaIdentity.resource(media)
         val source = registry.source(media.sourceId) ?: throw networkSourceChangedFailure()
-        if (!source.enabled || OfflineMediaIdentity.sourceScope(source) != media.sourceScope ||
-            OfflineMediaIdentity.itemKey(source, resource) != itemKey) throw networkSourceChangedFailure()
+        requireMatchingSource(source, media, resource, itemKey)
         val job = dao.download(itemKey)?.takeIf { it.requestId == requestId }
             ?: return OfflineTransferResult.Superseded
         val initial = openMedia(media, 0, -1, null)
@@ -79,8 +88,7 @@ internal class OfflineTransferEngine(
         var revisionKey = ""
         initial.use {
             val current = initial.readIdentity ?: throw OfflineRevisionUnavailableException()
-            if (!current.source.enabled || OfflineMediaIdentity.sourceScope(current.source) != media.sourceScope ||
-                OfflineMediaIdentity.itemKey(current.source, resource) != itemKey) throw networkSourceChangedFailure()
+            requireMatchingSource(current.source, media, resource, itemKey)
             identity = current
             total = when (val revision = current.revision) {
                 is NetworkWebDavRevision -> revision.totalLength

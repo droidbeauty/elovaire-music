@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens.tags
 
+import androidx.collection.MutableLongIntMap
 import androidx.lifecycle.SavedStateHandle
 
 internal sealed interface TagDraftRow {
@@ -29,13 +30,25 @@ internal class TagDraftRows<T : TagDraftRow>(
     val year: String,
     val genre: String,
 ) {
-    private val positions = originals.indices.groupBy { originals[it].songId }
-    // Only repeated IDs need an occurrence suffix in the saved draft.
-    private val occurrences = if (positions.size == originals.size) null else IntArray(originals.size) { -1 }.also { ordinals ->
-        for (indices in positions.values) {
-            if (indices.size > 1) indices.forEachIndexed { ordinal, index -> ordinals[index] = ordinal }
+    private val firstPositions = MutableLongIntMap(originals.size)
+    private val repeats = mutableMapOf<Long, MutableList<Int>>()
+    private val occurrences: IntArray?
+
+    init {
+        var ordinals: IntArray? = null
+        originals.forEachIndexed { index, row ->
+            val first = firstPositions.getOrPut(row.songId) { index }
+            if (first != index) {
+                val indices = repeats.getOrPut(row.songId) { arrayListOf(first) }
+                val suffixes = ordinals ?: IntArray(originals.size) { -1 }.also { ordinals = it }
+                suffixes[first] = 0
+                suffixes[index] = indices.size
+                indices.add(index)
+            }
         }
+        occurrences = ordinals
     }
+
     private val edits = hashMapOf<String, ArrayList<String>>()
     private val dirty = mutableSetOf<Int>()
     private val invalid = sortedMapOf<Int, List<TagValidationIssue>>()
@@ -76,13 +89,16 @@ internal class TagDraftRows<T : TagDraftRow>(
     }
 
     fun edit(rows: List<T>, id: Long, transform: (T) -> T): List<T> {
-        val indices = positions[id] ?: return rows
+        val first = firstPositions.getOrDefault(id, -1)
+        if (first < 0) return rows
         val next = rows.toMutableList()
-        for (index in indices) {
+        fun applyEdit(index: Int) {
             val row = transform(rows[index])
             next[index] = if (row == originals[index]) originals[index] else row
             record(index, row)
         }
+        if (occurrences == null) applyEdit(first)
+        else repeats[id]?.forEach(::applyEdit) ?: applyEdit(first)
         return next
     }
 

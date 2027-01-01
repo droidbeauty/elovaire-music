@@ -359,6 +359,10 @@ internal object AudioFormatPolicy {
         fileName: String,
     ): TagWriteSupport {
         val base = capabilityForFileName(fileName) ?: return TagWriteSupport.Unsupported
+        return tagWriteSupport(detected, base)
+    }
+
+    private fun tagWriteSupport(detected: DetectedAudioFormat?, base: AudioFormatCapability): TagWriteSupport {
         if (base.tagWriteSupport != TagWriteSupport.Safe) return base.tagWriteSupport
         if (detected == null) return base.tagWriteSupport
         if (detected.container != base.format) return TagWriteSupport.Unsupported
@@ -410,8 +414,8 @@ internal object AudioFormatPolicy {
         detected: DetectedAudioFormat?,
         fileName: String,
     ): Boolean {
-        return capabilityForFileName(fileName)?.canEmbedArtwork == true &&
-            tagWriteSupport(detected, fileName) == TagWriteSupport.Safe
+        val capability = capabilityForFileName(fileName) ?: return false
+        return capability.canEmbedArtwork && tagWriteSupport(detected, capability) == TagWriteSupport.Safe
     }
 
     private fun isCodecAllowed(container: AudioContainerFormat, codecMimeType: String?): Boolean {

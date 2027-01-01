@@ -11,10 +11,22 @@ import java.util.Locale
 
 internal object AudiobookCatalog {
     fun build(songs: List<Song>): List<Audiobook> {
-        val groups = songs
-            .asSequence()
-            .filter { it.mediaKind == AudioMediaKind.Audiobook }
-            .groupBy(::groupKey)
+        val groups = linkedMapOf<BookGroup, MutableList<Song>>()
+        var previous: Song? = null
+        var mediaPrefix: String? = null
+        var parts: MutableList<Song>? = null
+        for (song in songs) {
+            if (song.mediaKind != AudioMediaKind.Audiobook) continue
+            if (parts == null || mediaPrefix == null || previous == null ||
+                !song.sameMediaBook(previous, mediaPrefix)
+            ) {
+                val key = groupKey(song)
+                parts = groups.getOrPut(key, ::mutableListOf)
+                previous = song
+                mediaPrefix = if (key.albumId != null) "content://media/${key.source}/" else null
+            }
+            parts.add(song)
+        }
         if (groups.isEmpty()) return emptyList()
         val digest = MessageDigest.getInstance("SHA-256")
         return sortAudiobooks(groups.values.map { buildBook(it, digest) })
@@ -69,6 +81,10 @@ internal object AudiobookCatalog {
         val folder: String? = null,
         val title: String? = null,
     )
+
+    private fun Song.sameMediaBook(previous: Song, prefix: String): Boolean =
+        albumId == previous.albumId && albumArtist == previous.albumArtist &&
+            artist == previous.artist && uri.toString().startsWith(prefix)
 
     private fun groupKey(song: Song): BookGroup {
         val uri = song.uri.toString()

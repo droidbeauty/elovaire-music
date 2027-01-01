@@ -244,6 +244,101 @@ class SmartPlaylistEngineTest {
     }
 
     @Test
+    fun recentlyAddedRejectsOverflowingOrWildlyFutureTimestamps() {
+        val playlist = SmartPlaylistDefaults.builtIns()
+            .first { it.builtInType == BuiltInSmartPlaylistType.RecentlyAdded }
+        val nowMs = 1_000_000L
+        val result = engine.resolve(
+            definition = playlist,
+            songs = listOf(
+                song(1L, "Valid").copy(dateAddedSeconds = (nowMs / 1_000L) - 1L),
+                song(2L, "Future").copy(dateAddedSeconds = Long.MAX_VALUE),
+                song(3L, "Unknown date").copy(dateAddedSeconds = 0L),
+            ),
+            favoriteSongIds = emptySet(),
+            playCounts = emptyMap(),
+            nowMs = nowMs,
+        )
+
+        assertEquals(listOf(1L), result.songs.map(Song::id))
+    }
+
+    @Test
+    fun folderAndFormatRulesUseTheSameNormalizedValuesAsTheirDirectFields() {
+        val playlist = SmartPlaylist(
+            id = 5L,
+            name = "Scoped",
+            rules = listOf(
+                SmartPlaylistRule.FolderContains("music/live"),
+                SmartPlaylistRule.FileFormatIs(".MP3"),
+            ),
+            createdAtMs = 1L,
+            updatedAtMs = 1L,
+        )
+
+        val result = engine.resolve(
+            definition = playlist,
+            songs = listOf(
+                song(1L, "Match").copy(
+                    audioFormat = "MP3",
+                    fileName = "recording.flac",
+                    libraryPath = "/storage/emulated/0/Music/Live/recording.flac",
+                ),
+                song(2L, "Wrong format").copy(
+                    audioFormat = "OGG",
+                    fileName = "recording.ogg",
+                    libraryPath = "/storage/emulated/0/Music/Live/recording.ogg",
+                ),
+            ),
+            favoriteSongIds = emptySet(),
+            playCounts = emptyMap(),
+        )
+
+        assertEquals(listOf(1L), result.songs.map(Song::id))
+    }
+
+    @Test
+    fun playCountsUseTitleThenIdAndKeepExactTiesStableAcrossLimits() {
+        val songs = listOf(song(1, "b"), song(2, "A"), song(3, "a"), song(3, "A"), song(4, "z"))
+        val playlist = SmartPlaylist(
+            id = 1L, name = "Counts", createdAtMs = 0L, updatedAtMs = 0L,
+            sort = SmartPlaylistSort(SmartPlaylistSortField.PlayCount, SortDirection.Descending),
+        )
+        val counts = mapOf(1L to 1, 2L to 1, 3L to 1)
+        val expected = listOf(songs[0], songs[2], songs[3], songs[1], songs[4])
+        assertEquals(expected, engine.resolve(playlist, songs, emptySet(), counts).songs)
+        assertEquals(expected.take(2), engine.resolve(playlist.copy(limit = 2), songs, emptySet(), counts).songs)
+    }
+
+    private fun song(
+        id: Long,
+        title: String,
+        genre: String = "",
+    ): Song {
+        return Song(
+            id = id,
+            title = title,
+            isExplicit = false,
+            artist = "Artist",
+            album = "Album",
+            releaseYear = null,
+            genre = genre,
+            audioFormat = "MP3",
+            audioQuality = null,
+            fileName = "$id.mp3",
+            albumId = 1L,
+            durationMs = 180_000L,
+            trackNumber = 1,
+            discNumber = 1,
+            dateAddedSeconds = id,
+            uri = TestUri(),
+            artUri = null,
+        )
+    }
+}
+
+class SmartPlaylistCodecTest {
+    @Test
     fun serialize_roundTripsUserDefinitionsAndIgnoresBuiltIns() {
         val playlist = SmartPlaylist(
             id = 12L,
@@ -344,98 +439,5 @@ class SmartPlaylistEngineTest {
             )
 
         assertEquals(emptyList<SmartPlaylist>(), deserializeSmartPlaylists(serialized))
-    }
-
-    @Test
-    fun recentlyAddedRejectsOverflowingOrWildlyFutureTimestamps() {
-        val playlist = SmartPlaylistDefaults.builtIns()
-            .first { it.builtInType == BuiltInSmartPlaylistType.RecentlyAdded }
-        val nowMs = 1_000_000L
-        val result = engine.resolve(
-            definition = playlist,
-            songs = listOf(
-                song(1L, "Valid").copy(dateAddedSeconds = (nowMs / 1_000L) - 1L),
-                song(2L, "Future").copy(dateAddedSeconds = Long.MAX_VALUE),
-                song(3L, "Unknown date").copy(dateAddedSeconds = 0L),
-            ),
-            favoriteSongIds = emptySet(),
-            playCounts = emptyMap(),
-            nowMs = nowMs,
-        )
-
-        assertEquals(listOf(1L), result.songs.map(Song::id))
-    }
-
-    @Test
-    fun folderAndFormatRulesUseTheSameNormalizedValuesAsTheirDirectFields() {
-        val playlist = SmartPlaylist(
-            id = 5L,
-            name = "Scoped",
-            rules = listOf(
-                SmartPlaylistRule.FolderContains("music/live"),
-                SmartPlaylistRule.FileFormatIs(".MP3"),
-            ),
-            createdAtMs = 1L,
-            updatedAtMs = 1L,
-        )
-
-        val result = engine.resolve(
-            definition = playlist,
-            songs = listOf(
-                song(1L, "Match").copy(
-                    audioFormat = "MP3",
-                    fileName = "recording.flac",
-                    libraryPath = "/storage/emulated/0/Music/Live/recording.flac",
-                ),
-                song(2L, "Wrong format").copy(
-                    audioFormat = "OGG",
-                    fileName = "recording.ogg",
-                    libraryPath = "/storage/emulated/0/Music/Live/recording.ogg",
-                ),
-            ),
-            favoriteSongIds = emptySet(),
-            playCounts = emptyMap(),
-        )
-
-        assertEquals(listOf(1L), result.songs.map(Song::id))
-    }
-
-    @Test
-    fun playCountsUseTitleThenIdAndKeepExactTiesStableAcrossLimits() {
-        val songs = listOf(song(1, "b"), song(2, "A"), song(3, "a"), song(3, "A"), song(4, "z"))
-        val playlist = SmartPlaylist(
-            id = 1L, name = "Counts", createdAtMs = 0L, updatedAtMs = 0L,
-            sort = SmartPlaylistSort(SmartPlaylistSortField.PlayCount, SortDirection.Descending),
-        )
-        val counts = mapOf(1L to 1, 2L to 1, 3L to 1)
-        val expected = listOf(songs[0], songs[2], songs[3], songs[1], songs[4])
-        assertEquals(expected, engine.resolve(playlist, songs, emptySet(), counts).songs)
-        assertEquals(expected.take(2), engine.resolve(playlist.copy(limit = 2), songs, emptySet(), counts).songs)
-    }
-
-    private fun song(
-        id: Long,
-        title: String,
-        genre: String = "",
-    ): Song {
-        return Song(
-            id = id,
-            title = title,
-            isExplicit = false,
-            artist = "Artist",
-            album = "Album",
-            releaseYear = null,
-            genre = genre,
-            audioFormat = "MP3",
-            audioQuality = null,
-            fileName = "$id.mp3",
-            albumId = 1L,
-            durationMs = 180_000L,
-            trackNumber = 1,
-            discNumber = 1,
-            dateAddedSeconds = id,
-            uri = TestUri(),
-            artUri = null,
-        )
     }
 }

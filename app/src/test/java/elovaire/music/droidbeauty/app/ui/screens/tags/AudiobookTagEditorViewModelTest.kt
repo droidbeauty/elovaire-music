@@ -28,6 +28,19 @@ class AudiobookTagEditorViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
+    fun openingValidatesOriginalRowsWithoutTreatingThemAsChanges() {
+        val first = song().copy(title = "", trackNumber = 0)
+        val repeated = first.copy(id = 2L, title = "Other")
+        val parts = listOf(AudiobookPart(first, 1), AudiobookPart(repeated, 2))
+        val state = Audiobook("book", "Book", "Author", null, first.durationMs, parts).toTagEditorUiState()
+        assertEquals(listOf(first.id), state.parts.map { it.songId })
+        assertTrue(state.validationErrors.isNotEmpty())
+        assertFalse(state.canSave)
+        assertFalse(state.hasUnsavedChanges)
+        assertEquals(state.recalculateFlags(), state)
+    }
+
+    @Test
     fun saveUsesPhysicalSongsAndPublishesVerifiedChanges() = runTest(mainDispatcherRule.scheduler) {
         val song = song()
         val book = Audiobook("book", "Book", "Author", null, song.durationMs, listOf(AudiobookPart(song, 1)))

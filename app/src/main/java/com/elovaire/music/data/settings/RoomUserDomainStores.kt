@@ -23,13 +23,13 @@ internal class RoomFavoritesStore(
     private val dao: UserDataDao,
     private val enqueue: (String, suspend () -> PlaylistMutationResult) -> Deferred<PlaylistMutationResult>,
 ) : FavoritesStore {
-    private val _favoriteSongIds = MutableStateFlow<List<Long>>(emptyList())
-    val favoriteSongIds: StateFlow<List<Long>> = _favoriteSongIds.asStateFlow()
+    var songIds: List<Long> = emptyList()
+        private set
 
     override fun toggleFavoriteSong(songId: Long): Deferred<PlaylistMutationResult> {
         if (songId == 0L) return CompletableDeferred(PlaylistMutationResult.InvalidInput)
         return enqueue("favorite.toggle") {
-            setFavorites(listOf(songId), songId !in _favoriteSongIds.value)
+            setFavorites(listOf(songId), songId !in songIds)
         }
     }
 
@@ -40,7 +40,7 @@ internal class RoomFavoritesStore(
     }
 
     private suspend fun setFavorites(ids: List<Long>, favorite: Boolean): PlaylistMutationResult.Success {
-        val current = _favoriteSongIds.value
+        val current = songIds
         val updated = if (favorite) {
             val additions = if (ids.size == 1) ids.filterNot(current::contains) else ids.filterNot(current.toHashSet()::contains)
             if (additions.isEmpty()) return PlaylistMutationResult.Success(changed = false)
@@ -55,23 +55,23 @@ internal class RoomFavoritesStore(
             dao.removeFavorites(removed)
             remaining
         }
-        _favoriteSongIds.value = updated
+        songIds = updated
         return PlaylistMutationResult.Success(changed = true)
     }
 
     fun publish(songIds: List<Long>) {
         val normalized = normalizeFavoriteSongIds(songIds)
-        if (_favoriteSongIds.value != normalized) _favoriteSongIds.value = normalized
+        if (this.songIds != normalized) this.songIds = normalized
     }
 
     fun removeSongIds(songIds: Set<Long>) {
         if (songIds.isEmpty()) return
-        publish(_favoriteSongIds.value.filterNot(songIds::contains))
+        this.songIds = this.songIds.filterNot(songIds::contains)
     }
 
     fun relocate(replacements: Map<Long, Long>) {
         if (replacements.isEmpty()) return
-        publish(_favoriteSongIds.value.map { replacements[it] ?: it })
+        publish(songIds.map { replacements[it] ?: it })
     }
 }
 

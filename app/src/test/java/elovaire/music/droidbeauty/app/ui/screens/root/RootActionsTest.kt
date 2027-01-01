@@ -14,11 +14,13 @@ import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
 import elovaire.music.droidbeauty.app.data.smartplaylists.BuiltInSmartPlaylistType
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
+import elovaire.music.droidbeauty.app.domain.model.AudiobookPart
 import elovaire.music.droidbeauty.app.domain.model.AudiobookSettings
 import elovaire.music.droidbeauty.app.domain.model.EqSettings
 import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.ThemeMode
+import elovaire.music.droidbeauty.app.testing.testSong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -26,6 +28,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RootActionsTest {
+    @Test
+    fun playbackKeepsTheFirstSongForEachChapterSourceInBookOrder() {
+        val first = testSong(-2L)
+        val second = testSong(1L)
+        val chapters = listOf(first, second, first.copy(title = "Duplicate"), second)
+            .mapIndexed { index, song -> AudiobookPart(song, index + 1) }
+        assertEquals(listOf(first, second), audiobookPlaybackSongs(chapters))
+    }
+
     @Test
     fun playlistActions_delegateThroughNarrowDependencies() = runBlocking {
         val store = FakePlaylistStore()

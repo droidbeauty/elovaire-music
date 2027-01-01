@@ -254,21 +254,7 @@ internal fun encodePortableUserData(
 }
 
 internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
-    if (bytes.isEmpty() || bytes.size > MAX_FILE_BYTES) return null
-    val root = try {
-        val text = bytes.decodeToString(throwOnInvalidSequence = true)
-        if ('\u0000' in text) return null
-        val parser = org.json.JSONTokener(text)
-        val value = parser.nextValue() as? JSONObject ?: return null
-        while (parser.more()) if (!parser.next().isWhitespace()) return null
-        value
-    } catch (_: org.json.JSONException) {
-        return null
-    } catch (_: java.nio.charset.CharacterCodingException) {
-        return null
-    } catch (_: StackOverflowError) {
-        return null
-    }
+    val root = parseBackupRoot(bytes) ?: return null
     val schemaVersion = root.opt(KEY_SCHEMA_VERSION) as? Int ?: return null
     val checksumKeys = when (schemaVersion) {
         LEGACY_FORMAT_VERSION -> CHECKSUM_KEYS_V1
@@ -277,16 +263,7 @@ internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
     }
     if (root.optString(KEY_CHECKSUM) != portableUserDataChecksum(root, checksumKeys)) return null
     val appVersion = (root.opt(KEY_APP_VERSION) as? String)?.takeIf { it.length <= MAX_APP_VERSION_CHARS } ?: return null
-    val rows = root.optJSONArray(KEY_PLAYLISTS) ?: return null
-    if (rows.length() > MAX_PLAYLIST_COUNT) return null
-    val ids = HashSet<Long>()
-    val playlists = List(rows.length()) { index ->
-        val item = rows.optJSONObject(index) ?: return null
-        val id = item.exactLong(KEY_ID)?.takeIf { it > 0L && ids.add(it) } ?: return null
-        val name = normalizePlaylistName(item.opt(KEY_NAME) as? String ?: return null)
-        if (name.isBlank() || name.length > MAX_PLAYLIST_NAME_CHARS) return null
-        PortablePlaylist(id, name, decodeIdentityArray(item.optJSONArray(KEY_SONGS)) ?: return null)
-    }
+    val playlists = decodePortablePlaylists(root) ?: return null
     val encodedSmart = root.opt(KEY_SMART_PLAYLISTS) as? String ?: return null
     val smartPlaylists = deserializeSmartPlaylists(encodedSmart)
     if (encodedSmart.isNotEmpty() && encodedSmart != "v1:" &&
@@ -317,6 +294,39 @@ internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
         songPlayCounts = songPlayCounts,
         recentSongs = recentSongs,
     )
+}
+
+internal fun ByteArray.hasValidBackupSize(): Boolean = isNotEmpty() && size <= MAX_FILE_BYTES
+
+private fun parseBackupRoot(bytes: ByteArray): JSONObject? {
+    if (!bytes.hasValidBackupSize()) return null
+    return try {
+        val text = bytes.decodeToString(throwOnInvalidSequence = true)
+        if ('\u0000' in text) return null
+        val parser = org.json.JSONTokener(text)
+        val value = parser.nextValue() as? JSONObject ?: return null
+        while (parser.more()) if (!parser.next().isWhitespace()) return null
+        value
+    } catch (_: org.json.JSONException) {
+        return null
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        return null
+    } catch (_: StackOverflowError) {
+        return null
+    }
+}
+
+private fun decodePortablePlaylists(root: JSONObject): List<PortablePlaylist>? {
+    val rows = root.optJSONArray(KEY_PLAYLISTS) ?: return null
+    if (rows.length() > MAX_PLAYLIST_COUNT) return null
+    val ids = HashSet<Long>()
+    return List(rows.length()) { index ->
+        val item = rows.optJSONObject(index) ?: return null
+        val id = item.exactLong(KEY_ID)?.takeIf { it > 0L && ids.add(it) } ?: return null
+        val name = normalizePlaylistName(item.opt(KEY_NAME) as? String ?: return null)
+        if (name.isBlank() || name.length > MAX_PLAYLIST_NAME_CHARS) return null
+        PortablePlaylist(id, name, decodeIdentityArray(item.optJSONArray(KEY_SONGS)) ?: return null)
+    }
 }
 
 internal fun PortableUserData.completeRestore(current: UserDataSnapshot, songs: List<Song>): UserDataSnapshot? =

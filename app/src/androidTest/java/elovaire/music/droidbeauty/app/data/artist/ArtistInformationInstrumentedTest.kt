@@ -22,6 +22,154 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ArtistInformationInstrumentedTest {
     @Test
+    fun albumUsesOfficialEditionInDiscOrderAndRejectsMismatchedCredits() = runBlocking {
+        val group = "11111111-1111-1111-1111-111111111111"
+        val edition = "22222222-2222-2222-2222-222222222222"
+        var returnedGroup = group
+        val client = MusicBrainzArtistDiscographyClient(fixture { url ->
+            when (url.path) {
+                "/ws/2/release-group/$group" -> """{"id":"$group","releases":[
+                    {"status":"Bootleg","date":"1990","id":"$group"},
+                    {"status":"Official","date":"2001","id":"$edition"}]}"""
+                "/ws/2/release/$edition" -> """{"id":"$edition","release-group":{"id":"$returnedGroup"},
+                    "relations":[{"type":"producer","artist":{"name":"Studio"}}],
+                    "media":[{"position":2,"tracks":[{"title":"Outro","length":-1}]},
+                    {"position":1,"tracks":[{"position":2,"title":"Middle","length":100000},
+                    {"position":1,"recording":{"title":"Intro","length":60000,"relations":[
+                    {"type":"producer","artist":{"name":"Studio"}},
+                    {"type":"performance","work":{"relations":[{"type":"composer","artist":{"name":"Writer"}}]}}]}}]}]}"""
+                else -> error("Unexpected lookup $url")
+            }
+        }) {}
+        val details = requireNotNull(client.albumDetails(group))
+        assertEquals(listOf(AlbumTrack("Intro", 60000), AlbumTrack("Middle", 100000), AlbumTrack("Outro", null)), details.tracks)
+        assertEquals(listOf("Writer"), details.composers)
+        assertEquals(listOf("Studio"), details.producers)
+        returnedGroup = edition
+        val mismatch = requireNotNull(client.albumDetails(group))
+        assertTrue(mismatch.tracks.isEmpty() && mismatch.producers.isEmpty())
+    }
+
+    @Test
+    fun albumSearchFallbackChecksArtistBeforeUsingDescription() = runBlocking {
+        val group = "11111111-1111-1111-1111-111111111111"
+        var artist = "Example"
+        val client = MusicBrainzArtistDiscographyClient(fixture { url ->
+            when (url.path) {
+                "/ws/2/release-group/$group" -> """{"title":"Debut","artist-credit":[{"name":"Example"}]}"""
+                "/w/rest.php/v1/search/page" -> """{"pages":[{"title":"Debut (album)","key":"Debut_(album)"}]}"""
+                else -> """{"extract":"Debut is an album by $artist."}"""
+            }
+        }) {}
+        assertEquals("Debut is an album by Example.", client.albumDetails(group)?.description)
+        artist = "Someone Else"
+        assertEquals(null, client.albumDetails(group)?.description)
+    }
+
+    @Test
+    fun partialBiographyRetriesOnlyTheMissingAlbums() = runBlocking {
+        var summaries = 0
+        var searches = 0
+        val reader = CachedArtistDiscographyReader(null, fixture { url ->
+            when {
+                url.path.contains("summary") -> {
+                    summaries++
+                    """{"extract":"Biography"}"""
+                }
+                url.host == "en.wikipedia.org" -> """{"pages":[{"title":"Example","key":"Example"}]}"""
+                url.path.contains("release-group") -> if (++searches == 1) "{}" else
+                    """{"release-groups":[{"title":"Album","primary-type":"Album","first-release-date":"2020","artist-credit":[{"name":"Example"}]}]}"""
+                else -> """{"artists":[]}"""
+            }
+        })
+        assertEquals("Biography", (reader.discography("Example") as ArtistDiscographyResult.Found).description)
+        assertEquals(1, (reader.discography("Example") as ArtistDiscographyResult.Found).albums.size)
+        assertEquals(1, summaries)
+        assertEquals(2, searches)
+    }
+
+    private fun imageResponse(title: String, subtitle: String, firstTab: String = "") = """
+        {"contents":{"tabbedSearchResultsRenderer":{"tabs":[$firstTab{"tabRenderer":{"content":{
+            "sectionListRenderer":{"contents":[{"musicCardShelfRenderer":{
+                "title":{"simpleText":"$title"},"subtitle":{"simpleText":"$subtitle"},
+                "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[
+                    {"width":200,"height":200,"url":"https://lh3.googleusercontent.com/cover"}]}}}
+            }}]}}}}]}}}
+    """.trimIndent()
+
+    @Test
+    fun onlyAnActualMatchingArtistCanReplaceLocalArt() = runBlocking {
+        for (body in listOf(imageResponse("Other", "Artist"), imageResponse("Example", "Song • Another Artist"))) {
+            val client = YouTubeMusicArtistImageClient(transport = fixture { body })
+            assertEquals(ArtistImageLookup.NotFound, client.findArtistImage("Example"))
+        }
+        val emptyTab = """{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[]}}}},"""
+        val client = YouTubeMusicArtistImageClient(transport = fixture { imageResponse("Example", "Artist", emptyTab) })
+        assertTrue(client.findArtistImage("Example") is ArtistImageLookup.Found)
+    }
+
+    @Test
+    fun missingImageSearchResultsAreRetryable() = runBlocking {
+        val client = YouTubeMusicArtistImageClient(transport = fixture { """{"error":{"code":503}}""" })
+        assertEquals(ArtistImageLookup.Failed, client.findArtistImage("Example"))
+    }
+
+    @Test
+    fun corruptDiskArtworkIsNeverReturnedAsAValidImage() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = java.nio.file.Files.createTempDirectory(app.cacheDir.toPath(), "image-retry").toFile()
+        val context = object : ContextWrapper(app) { override fun getCacheDir() = root }
+        var lookups = 0
+        val repository = ArtistImageRepository(scope = this, appContext = context, client = ArtistImageClient {
+            lookups++
+            ArtistImageLookup.NotFound
+        })
+        try {
+            val file = File(root, "artist-images/${"example".artistCacheKey()}.img")
+            file.parentFile!!.mkdirs()
+            file.writeText("not an image")
+            val state = repository.imageState("Example", null).last() as ArtistBackdropState.Fallback
+            assertEquals(null, state.remoteArtworkUri)
+            assertEquals(1, lookups)
+        } finally {
+            repository.release()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun artistAndReleaseResponsesMustMatchTheRequestedId() = runBlocking {
+        val id = "12345678-1234-1234-1234-123456789abc"
+        val client = MusicBrainzArtistDiscographyClient(fixture { url ->
+            when {
+                url.path.endsWith("/artist/") -> """{"artists":[{"name":"Example","id":"$id"}]}"""
+                url.path.endsWith(id) -> """{"id":"other","genres":[{"name":"Wrong"}]}"""
+                url.path.contains("release-group") -> """{"release-groups":[]}"""
+                else -> """{"pages":[]}"""
+            }
+        }) {}
+        assertEquals(null, client.albumDetails(id))
+        assertEquals(ArtistDiscographyResult.NotFound, client.lookup("Example"))
+    }
+
+    @Test
+    fun biographyCannotBeADisambiguationPageOrEndInHalfAnEmoji() = runBlocking {
+        var summary = """{"type":"disambiguation","extract":"This may refer to several people"}"""
+        val client = MusicBrainzArtistDiscographyClient(fixture { url ->
+            when {
+                url.path.contains("summary") -> summary
+                url.host == "en.wikipedia.org" -> """{"pages":[{"title":"Example","key":"Example"}]}"""
+                url.path.contains("release-group") -> """{"release-groups":[]}"""
+                else -> """{"artists":[]}"""
+            }
+        }) {}
+        assertEquals(ArtistDiscographyResult.NotFound, client.lookup("Example"))
+        val prefix = "A".repeat(1999)
+        summary = """{"extract":"${prefix}🎵more"}"""
+        assertEquals(prefix, (client.lookup("Example") as ArtistDiscographyResult.Found).description)
+    }
+
+    @Test
     fun shutdownCancelsArtworkAndKeepsLocalFallbackForLaterCollectors() = runBlocking {
         val calls = AtomicInteger()
         val started = CompletableDeferred<Unit>()
@@ -64,6 +212,50 @@ class ArtistInformationInstrumentedTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun albumCoverFollowsArchiveRedirectAndReusesDecodedFileOnlyWithConsent() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(target.cacheDir, "cover-${System.nanoTime()}")
+        val context = object : ContextWrapper(target) {
+            override fun getCacheDir(): File = root
+        }
+        val id = "11111111-1111-1111-1111-111111111111"
+        val bytes = java.io.ByteArrayOutputStream().apply {
+            android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, this)
+        }.toByteArray()
+        var enabled = true
+        val requests = AtomicInteger()
+        val transport = BoundedHttpTransport(openConnection = { url ->
+            requests.incrementAndGet()
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun usingProxy() = false
+                override fun disconnect() = Unit
+                override fun getResponseCode() = if (url.host == "archive.org") 200 else 307
+                override fun getHeaderField(name: String?) = if (name == "Location") {
+                    "https://archive.org/download/mbid-$id/mbid-$id-123_thumb250.jpg"
+                } else null
+                override fun getInputStream() = ByteArrayInputStream(bytes)
+            }
+        })
+        val repository = ArtistImageRepository(
+            scope = this, appContext = context, onlineServicesEnabled = { enabled }, artworkTransport = transport,
+        )
+        try {
+            val cover = requireNotNull(repository.albumArtwork(id))
+            assertTrue(File(requireNotNull(cover.path)).readBytes().contentEquals(bytes))
+            assertEquals(cover, repository.albumArtwork(id))
+            enabled = false
+            assertEquals(null, repository.albumArtwork(id))
+            assertEquals(2, requests.get())
+        } finally {
+            repository.release()
+            root.deleteRecursively()
+        }
+        Unit
     }
 
     private fun fixture(body: (java.net.URL) -> String) = BoundedHttpTransport(openConnection = { url ->

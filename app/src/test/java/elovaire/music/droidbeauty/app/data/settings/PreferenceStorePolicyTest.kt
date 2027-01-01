@@ -7,6 +7,15 @@ import org.junit.Test
 
 class PreferenceStorePolicyTest {
     @Test
+    fun normalizeFavoriteSongIds_preservesFirstOccurrenceAcrossSignedExtremes() {
+        val ids = sequenceOf(Long.MIN_VALUE, 0L, Long.MAX_VALUE, Long.MIN_VALUE, -1L, -1L)
+        assertEquals(
+            listOf(Long.MIN_VALUE, Long.MAX_VALUE, -1L),
+            normalizeFavoriteSongIds(ids.constrainOnce().asIterable()),
+        )
+    }
+
+    @Test
     fun removedLanguageFallsBackToDeviceLanguageWithoutChangingValidSelections() {
         assertFalse(AppLanguage.entries.any { it.name == "Latin" })
         assertEquals(AppLanguage.Polish, resolveSavedAppLanguage("Latin") { AppLanguage.Polish })

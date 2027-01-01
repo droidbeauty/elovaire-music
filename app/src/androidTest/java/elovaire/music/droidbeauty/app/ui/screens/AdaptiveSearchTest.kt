@@ -26,7 +26,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import elovaire.music.droidbeauty.app.data.library.LibraryUiState
 import elovaire.music.droidbeauty.app.domain.model.AppLanguage
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.TextSizePreset
@@ -59,7 +58,8 @@ class AdaptiveSearchTest {
                         }
                         CompositionLocalProvider(LocalSearchSelection provides selection) {
                             SearchRoute(
-                                libraryState = LibraryUiState(permissionGranted = true),
+                                libraryAlbums = emptyList(),
+                                songsById = emptyMap(),
                                 onCloseDetail = if (selection != null) nav::navigateUp else null,
                                 playlists = listOf(Playlist(7, "Blue nights", listOf(1L))),
                                 state = SearchUiState(

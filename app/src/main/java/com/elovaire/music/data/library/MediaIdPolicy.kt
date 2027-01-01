@@ -22,17 +22,16 @@ internal fun canonicalizeMediaIdRelocations(
     replacements: Map<Long, Long>,
 ): Map<Long, Long>? {
     if (replacements.isEmpty()) return emptyMap()
-    if (replacements.any { (before, after) -> !isValidMediaId(before) || !isValidMediaId(after) }) {
-        return null
-    }
+    var hasChains = false
     val canonical = LinkedHashMap<Long, Long>(replacements.size)
-    replacements.keys.forEach { source ->
+    replacements.forEach { (source, directTarget) ->
+        if (!isValidMediaId(source) || !isValidMediaId(directTarget)) return null
         if (source in canonical) return@forEach
-        val directTarget = replacements.getValue(source)
         if (directTarget !in replacements) {
             canonical[source] = directTarget
             return@forEach
         }
+        hasChains = true
         val visited = HashSet<Long>()
         val path = ArrayList<Long>()
         var current = source
@@ -49,5 +48,6 @@ internal fun canonicalizeMediaIdRelocations(
         }
         path.forEach { canonical[it] = current }
     }
+    if (!hasChains) return canonical
     return replacements.keys.associateWithTo(LinkedHashMap(replacements.size)) { canonical.getValue(it) }
 }

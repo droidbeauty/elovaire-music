@@ -10,6 +10,13 @@ import org.junit.Test
 
 class ArtistProjectionTest {
     @Test
+    fun genreNamesPreserveMusicInitials() {
+        assertEquals("Alternative R&B", displayGenre(" alternative r&b "))
+        assertEquals("Hip-Hop", displayGenre("HIP-HOP"))
+        assertEquals("EDM", displayGenre("edm"))
+    }
+
+    @Test
     fun duplicateReleaseTitlesStillRequireAYearMatchAndLocalRemainderIsSorted() {
         fun local(id: Long, name: String, year: Int) = Album(id, name, "Artist", null, 1, 1000L,
             listOf(song(id, "Track").copy(releaseYear = year)))

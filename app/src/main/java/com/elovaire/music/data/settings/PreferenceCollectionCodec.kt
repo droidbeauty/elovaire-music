@@ -88,11 +88,11 @@ internal object PreferenceCollectionCodec {
 
     fun deserializePlayCounts(value: String): Map<Long, Int> {
         if (value.length > MAX_PLAY_COUNT_SERIALIZED_CHARS) return emptyMap()
-        val entryCount = value.count { it == ',' } + 1
-        if (entryCount > MAX_PLAY_COUNT_ENTRIES) return emptyMap()
-        val decoded = LinkedHashMap<Long, Int>(entryCount)
+        val decoded = LinkedHashMap<Long, Int>(minOf(value.length / 8, MAX_PLAY_COUNT_ENTRIES))
         var start = 0
+        var entries = 0
         while (start <= value.length) {
+            if (++entries > MAX_PLAY_COUNT_ENTRIES) return emptyMap()
             val comma = value.indexOf(',', start)
             val end = if (comma < 0) value.length else comma
             var separator = start

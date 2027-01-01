@@ -77,6 +77,123 @@ abstract class RoomUserDataFixture {
 @RunWith(AndroidJUnit4::class)
 class RoomUserDataStoreTest : RoomUserDataFixture() {
     @Test
+    fun queuedPlaylistOperationsUseSubmittedTrackListsAndRelocations() = runBlocking {
+        val dao = database.userDataDao()
+        dao.insertPlaylist(UserPlaylistEntity(1L, "Add", false))
+        dao.insertPlaylist(UserPlaylistEntity(2L, "Replace", false))
+        val gate = CompletableDeferred<Unit>()
+        val delayed = object : UserDataDao by dao {
+            override suspend fun playlistEntries(): List<UserPlaylistEntryEntity> {
+                gate.await()
+                return dao.playlistEntries()
+            }
+        }
+        val store = RoomUserDataStore(context, delayed, FixedClock, database = database)
+        try {
+            val tracks = mutableListOf(11L, 12L, 11L)
+            val incoming = mutableListOf(Playlist(9L, "Import", tracks))
+            val moves = mutableMapOf(12L to -42L)
+            val add = store.addSongsToPlaylist(1L, tracks)
+            val edit = store.updatePlaylistSongIds(2L, tracks)
+            val insert = store.importPlaylists(incoming)
+            val relocate = store.relocateSongReferences("queued-move", moves)
+            tracks[0] = 900L
+            incoming.clear()
+            moves[12L] = 900L
+            gate.complete(Unit)
+            for (write in listOf(add, edit, insert, relocate)) {
+                assertTrue(write.await() is PlaylistMutationResult.Success)
+            }
+            assertEquals(listOf(11L, -42L), dao.songIdsForPlaylist(1L))
+            assertEquals(listOf(11L, -42L, 11L), dao.songIdsForPlaylist(2L))
+            val imported = store.playlists.value.single { it.name == "Import" }
+            assertEquals(listOf(11L, -42L, 11L), imported.songIds)
+            assertEquals(imported.songIds, dao.songIdsForPlaylist(imported.id))
+        } finally {
+            gate.complete(Unit)
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun queuedPortableRestoreOwnsItsInputBuffer() = runBlocking {
+        val dao = database.userDataDao()
+        val gate = CompletableDeferred<Unit>()
+        val delayed = object : UserDataDao by dao {
+            override suspend fun playlistEntries(): List<UserPlaylistEntryEntity> {
+                gate.await()
+                return dao.playlistEntries()
+            }
+        }
+        val store = RoomUserDataStore(context, delayed, FixedClock, database = database)
+        try {
+            val original = UserDataSnapshot(playlists = listOf(Playlist(12L, "Saved")))
+            val bytes = encodePortableUserData(original, emptyList(), 100, "test")
+            val restore = store.restorePortableUserData(bytes, emptyList())
+            bytes.fill(0)
+            gate.complete(Unit)
+            assertTrue(restore.await() is PlaylistMutationResult.Success)
+            assertEquals(original.playlists, store.playlists.value)
+        } finally {
+            gate.complete(Unit)
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun rolledBackWritesNeverReachIndividualCollectors() = runBlocking {
+        val store = RoomUserDataStore(context, database.userDataDao(), FixedClock, database = database)
+        val seen = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val observers = listOf(
+            launch(Dispatchers.Unconfined) { store.playlists.collect { if (it.isNotEmpty()) seen.add("ordinary") } },
+            launch(Dispatchers.Unconfined) {
+                store.smartPlaylists.collect { if (it.any { list -> !list.isBuiltIn }) seen.add("smart") }
+            },
+            launch(Dispatchers.Unconfined) { store.favoriteSongIds.collect { if (it.isNotEmpty()) seen.add("favorite") } },
+        )
+        try {
+            withTimeout(10_000) { store.userDataReadiness.first { it == UserDataReadiness.Ready } }
+            val db = database.openHelper.writableDatabase
+            db.execSQL("CREATE TRIGGER reject_revision BEFORE INSERT ON user_data_revision " +
+                "BEGIN SELECT RAISE(ABORT, 'rollback'); END")
+            assertTrue(store.createPlaylist("Test").await() is PlaylistMutationResult.Failure)
+            assertTrue(store.createSmartPlaylist("Dynamic").await() is PlaylistMutationResult.Failure)
+            assertTrue(store.toggleFavoriteSong(-1L).await() is PlaylistMutationResult.Failure)
+            assertEquals(emptyList<String>(), seen.toList())
+            db.execSQL("DROP TRIGGER reject_revision")
+            assertTrue(store.createPlaylist("Test").await() is PlaylistMutationResult.Success)
+            assertTrue(store.createSmartPlaylist("Dynamic").await() is PlaylistMutationResult.Success)
+            assertTrue(store.toggleFavoriteSong(-1L).await() is PlaylistMutationResult.Success)
+            assertEquals(listOf("ordinary", "smart", "favorite"), seen.toList())
+        } finally {
+            observers.forEach { it.cancel() }
+            store.release().await()
+        }
+    }
+
+    @Test
+    fun redundantSmartSavesAndRepeatedCleanupKeepTheCommittedRevision() = runBlocking {
+        val dao = database.userDataDao()
+        val store = RoomUserDataStore(context, dao, FixedClock, database = database)
+        try {
+            assertTrue(store.createSmartPlaylist("Dynamic").await() is PlaylistMutationResult.Success)
+            val smart = store.userDataSnapshot.value.smartPlaylists.single()
+            assertTrue(store.toggleFavoriteSong(-2L).await() is PlaylistMutationResult.Success)
+            assertEquals(PlaylistMutationResult.Success(changed = true), store.removeSongReferences(setOf(-2L)).await())
+            val revision = dao.userDataRevision()
+            assertEquals(PlaylistMutationResult.Success(changed = false), store.removeSongReferences(setOf(-2L)).await())
+            assertEquals(PlaylistMutationResult.Success(smart.id, changed = false),
+                store.updateSmartPlaylist(smart.copy(name = " Dynamic ", updatedAtMs = 99L)).await())
+            assertEquals(revision, dao.userDataRevision())
+            assertTrue(store.favoriteSongIds.value.isEmpty())
+            assertTrue(store.updateSmartPlaylist(smart.copy(name = "Edited")).await() is PlaylistMutationResult.Success)
+            assertEquals("Edited", store.userDataSnapshot.value.smartPlaylists.single().name)
+        } finally {
+            store.release().await()
+        }
+    }
+
+    @Test
     fun restoredMaximumIdDoesNotBlockNewPlaylistsOrReuseOccupiedIds() = runBlocking {
         val dao = database.userDataDao()
         val store = RoomUserDataStore(context, dao, FixedClock, database = database)

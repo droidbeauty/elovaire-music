@@ -18,6 +18,31 @@ import org.junit.Test
 
 class PlaybackQueueControllerTest {
     @Test
+    fun removalPlanPreservesOccurrencesAndOriginalPlayerIndices() {
+        val queue = listOf(9L, 3L, 3L, 4L, 9L, 4L, 5L).map(::song)
+        val plan = requireNotNull(planQueueRemoval(queue, setOf(9L, 5L)))
+        assertEquals(listOf(0, 4, 6), plan.indices)
+        assertEquals(listOf(3L, 3L, 4L, 4L), plan.remaining.map { it.id })
+        assertEquals(null, planQueueRemoval(queue, setOf(8L)))
+        assertTrue(requireNotNull(planQueueRemoval(queue, setOf(9L, 3L, 4L, 5L))).remaining.isEmpty())
+    }
+
+
+    @Test
+    fun smallQueueRetainsRepeatedSourcesInOrderAndRejectsAmbiguousOnes() {
+        val first = song(1L)
+        val second = song(2L)
+        val updated = second.copy(title = "Updated")
+        val library = listOf(first, first.copy(id = 100L), updated) + (3L..12L).map(::song)
+        val result = requireNotNull(
+            PlaybackQueueMetadataRefresher().reconcileQueue(listOf(second, first, second), library),
+        )
+        assertEquals(listOf(updated, updated), result.queue)
+        assertEquals(listOf(0, 2), result.retainedOriginalIndices)
+        assertEquals(listOf(1), result.removedOriginalIndices)
+    }
+
+    @Test
     fun reconciliationUsesUniquePathOnlyWhenIdentityIsMissing() {
         val first = song(1L).copy(libraryPath = "/music/first.mp3")
         val second = song(2L).copy(libraryPath = "/music/second.mp3")

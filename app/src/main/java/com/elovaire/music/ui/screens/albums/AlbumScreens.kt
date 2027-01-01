@@ -93,7 +93,7 @@ import elovaire.music.droidbeauty.app.data.settings.PlaylistMutationResult
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Playlist
 import elovaire.music.droidbeauty.app.domain.model.Song
-import elovaire.music.droidbeauty.app.domain.model.sumDurationMs
+import elovaire.music.droidbeauty.app.domain.model.addDurationMs
 import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedAlbumsForPicker
 import elovaire.music.droidbeauty.app.domain.search.searchIndexedSongsForPicker
@@ -826,6 +826,38 @@ private fun AlbumSongRow(
     }
 }
 
+private val pickerTrackOrder = Comparator<Song> { left, right ->
+    var order = left.discNumber.positiveOrLast().compareTo(right.discNumber.positiveOrLast())
+    if (order == 0) order = left.trackNumber.positiveOrLast().compareTo(right.trackNumber.positiveOrLast())
+    if (order == 0) order = left.dateAddedSeconds.compareTo(right.dateAddedSeconds)
+    if (order == 0) order = left.id.compareTo(right.id)
+    order
+}
+
+private fun Int.positiveOrLast(): Int = if (this > 0) this else Int.MAX_VALUE
+
+internal fun playlistPickerAlbums(candidateSongs: List<Song>): List<Album> {
+    val groups = candidateSongs.groupByTo(linkedMapOf<Long, MutableList<Song>>(), Song::albumId)
+    val entries = groups.values.map { tracks ->
+        val first = tracks.first()
+        tracks.sortWith(pickerTrackOrder)
+        var duration = 0L
+        var year: Int? = null
+        var latest = 0L
+        for (track in tracks) {
+            duration = duration.addDurationMs(track.durationMs)
+            if (year == null) year = track.releaseYear?.takeIf { it > 0 }
+            latest = maxOf(latest, track.dateAddedSeconds)
+        }
+        AlbumCollectionSortEntry(
+            album = Album(first.albumId, first.album, first.artist, first.artUri, tracks.size, duration, tracks),
+            releaseYear = year,
+            dateAddedSeconds = latest,
+        )
+    }
+    return sortAlbumCollection(entries, AlbumSortMode.Artist)
+}
+
 @Composable
 internal fun AddSongsToPlaylistOverlay(
     availableSongs: List<Song>,
@@ -859,30 +891,7 @@ internal fun AddSongsToPlaylistOverlay(
     }
     val albumGroups = remember(candidateSongs) {
         lazy(LazyThreadSafetyMode.NONE) {
-            candidateSongs.groupBy { it.albumId }
-                .values
-                .mapNotNull { songs ->
-                    songs.firstOrNull()?.let { first ->
-                        val orderedSongs = songs.sortedWith(
-                            compareBy<Song> { it.discNumber.takeIf { disc -> disc > 0 } ?: Int.MAX_VALUE }
-                                .thenBy { it.trackNumber.takeIf { track -> track > 0 } ?: Int.MAX_VALUE }
-                                .thenBy { it.dateAddedSeconds }
-                                .thenBy { it.id },
-                        )
-                        AlbumCollectionSortEntry(
-                            Album(
-                                id = first.albumId,
-                                title = first.album,
-                                artist = first.artist,
-                                artUri = first.artUri,
-                                songCount = orderedSongs.size,
-                                durationMs = orderedSongs.sumDurationMs(),
-                                songs = orderedSongs,
-                            ),
-                        )
-                    }
-                }
-                .let { sortAlbumCollection(it, AlbumSortMode.Artist) }
+            playlistPickerAlbums(candidateSongs)
         }
     }
     val artistGroups = remember(candidateSongs) {

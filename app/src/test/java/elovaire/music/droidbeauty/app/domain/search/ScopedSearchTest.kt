@@ -118,7 +118,9 @@ class ScopedSearchTest {
             Playlist(id = 2L, name = "Late Night"),
         )
 
-        val result = searchPlaylists(playlists, "aurora favorites")
+        val index = buildUserPlaylistSearchIndex(playlists + playlists.first().copy(id = 3L, isSystem = true))
+        assertEquals(listOf(2L), searchIndexedPlaylists(index, NormalizedSearchQuery.from("night")).map(Playlist::id))
+        val result = searchIndexedPlaylists(index, NormalizedSearchQuery.from("aurora favorites"))
 
         assertEquals(listOf(1L), result.map(Playlist::id))
     }

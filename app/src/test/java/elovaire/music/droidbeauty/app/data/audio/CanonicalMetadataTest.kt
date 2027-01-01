@@ -7,6 +7,19 @@ import org.junit.Test
 
 class CanonicalMetadataTest {
     @Test
+    fun artistAndAlbumArtistRetainIndependentSourcePrecedence() {
+        val raw = "  Cafe\u0301  "
+        val platform = MetadataSourceValues(artist = raw, albumArtist = raw)
+        val same = CanonicalMetadataResolver.resolve(MetadataSourceValues(artist = " "), platform)
+        assertEquals("Café", same.artist)
+        assertEquals("Café", same.albumArtist)
+        val different = CanonicalMetadataResolver.resolve(MetadataSourceValues(albumArtist = "Band"), platform)
+        assertEquals("Café", different.artist)
+        assertEquals("Band", different.albumArtist)
+        assertNull(CanonicalMetadataResolver.resolve(MetadataSourceValues(artist = raw)).albumArtist)
+    }
+
+    @Test
     fun outOfRangeEmbeddedNormalizationAllowsPlatformFallback() {
         val fallback = VolumeNormalizationMetadata(trackGainDb = -3f)
         val resolved = CanonicalMetadataResolver.resolve(

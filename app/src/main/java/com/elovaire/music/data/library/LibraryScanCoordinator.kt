@@ -14,7 +14,6 @@ import elovaire.music.droidbeauty.app.data.library.network.OfflineMediaIdentity
 import elovaire.music.droidbeauty.app.domain.model.LibrarySnapshot
 import elovaire.music.droidbeauty.app.domain.model.Song
 import java.io.File
-import java.util.IdentityHashMap
 import java.util.Locale
 
 /** Composes independent source scanners without making any one source the merge authority. */
@@ -426,12 +425,22 @@ private fun assembleFinalLibrarySnapshot(
 
 internal fun sortLibrarySongsInPlace(songs: MutableList<Song>) {
     if (songs.size < 2) return
-    // Resolve only tied rows. A batch import can share a timestamp across thousands of tracks.
-    val keys = IdentityHashMap<Song, String>()
-    fun key(song: Song) = keys.getOrPut(song) { MediaIdentityResolver.stableKey(song) }
-    songs.sortWith { left, right ->
-        val order = right.dateAddedSeconds.compareTo(left.dateAddedSeconds)
-        if (order != 0) order else key(left).compareTo(key(right))
+    songs.sortWith { left, right -> right.dateAddedSeconds.compareTo(left.dateAddedSeconds) }
+    var start = 0
+    while (start < songs.size) {
+        val date = songs[start].dateAddedSeconds
+        var end = start + 1
+        while (end < songs.size && songs[end].dateAddedSeconds == date) end++
+        if (end - start > 1) {
+            val keyed = ArrayList<Pair<String, Song>>(end - start)
+            for (index in start until end) {
+                val song = songs[index]
+                keyed.add(MediaIdentityResolver.stableKey(song) to song)
+            }
+            keyed.sortBy { it.first }
+            keyed.forEachIndexed { index, entry -> songs[start + index] = entry.second }
+        }
+        start = end
     }
 }
 

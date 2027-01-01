@@ -1,7 +1,6 @@
 package elovaire.music.droidbeauty.app.data.audio
 
 import elovaire.music.droidbeauty.app.core.runBestEffort
-import elovaire.music.droidbeauty.app.platform.readWithProgress
 
 import android.content.Context
 import android.media.MediaCodecList
@@ -17,6 +16,7 @@ import elovaire.music.droidbeauty.app.data.library.MediaFailureDomain
 import elovaire.music.droidbeauty.app.data.library.MediaFailureRegistry
 import elovaire.music.droidbeauty.app.data.library.MediaFailureKey
 import elovaire.music.droidbeauty.app.data.library.mediaFailureCategory
+import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
@@ -52,11 +52,16 @@ internal data class DeviceCodecProbeKey(
     val sampleRate: Int?,
     val channelCount: Int?,
     val profile: Int?,
+    val bitrate: Int?,
+    val maxBitrate: Int?,
+    val level: Int?,
 )
 
 internal data class AudioProbeCacheKey(
     val identityKey: String,
     val revisionKey: String,
+    val extension: String,
+    val providerMime: String?,
 )
 
 internal class AudioFormatDetector(
@@ -88,11 +93,11 @@ internal class AudioFormatDetector(
         revisionKey: String? = null,
         identityKey: String? = null,
     ): DetectedAudioFormat {
+        val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val cacheKey = revisionKey?.let {
-            AudioProbeCacheKey(identityKey ?: uri.toString(), it)
+            AudioProbeCacheKey(identityKey ?: uri.toString(), it, extension, mediaStoreMimeType)
         }
         cacheKey?.let { key -> synchronized(detectedFormatCache) { detectedFormatCache[key] } }?.let { return it }
-        val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val failureKey = revisionKey?.let {
             MediaFailureKey(
                 identity = identityKey ?: uri.toString(),
@@ -102,7 +107,7 @@ internal class AudioFormatDetector(
         }
         if (failureKey != null && failureRegistry.shouldSuppress(failureKey)) {
             val failedFormat = cacheKey?.let { key -> synchronized(failedFormatCache) { failedFormatCache[key] } }
-            return failedFormat ?: fallbackFormat(extension, mediaStoreMimeType, signature = readSignature(uri))
+            return failedFormat ?: fallbackFormat(extension, mediaStoreMimeType, signature = null)
         }
         val signature = readSignature(uri)
         val extractor = MediaExtractor()
@@ -150,27 +155,7 @@ internal class AudioFormatDetector(
             throw cancelled
         } catch (failure: Exception) {
             failureKey?.let { failureRegistry.recordFailure(it, mediaFailureCategory(failure)) }
-            val container = signature?.toContainer()
-                ?: AudioFormatPolicy.resolveContainer(extension, mediaStoreMimeType, null)
-            DetectedAudioFormat(
-                container = container,
-                displayName = AudioFormatPolicy.displayName(container, extension),
-                mimeType = mediaStoreMimeType,
-                codecMimeType = null,
-                detectionSucceeded = false,
-                hasAudioTrack = false,
-                hasVideoTrack = false,
-                decoderAvailable = null,
-                sampleRate = null,
-                channelCount = null,
-                bitrate = null,
-                bitDepth = null,
-                evidence = when {
-                    signature != null -> DetectionEvidence.Signature
-                    !mediaStoreMimeType.isNullOrBlank() -> DetectionEvidence.ProviderMime
-                    else -> DetectionEvidence.ExtensionFallback
-                },
-            )
+            fallbackFormat(extension, mediaStoreMimeType, signature)
         } finally {
             runBestEffort { extractor.release() }
         }
@@ -222,21 +207,23 @@ internal class AudioFormatDetector(
             sampleRate = format.integerOrNull(MediaFormat.KEY_SAMPLE_RATE),
             channelCount = format.integerOrNull(MediaFormat.KEY_CHANNEL_COUNT),
             profile = format.codecProfile(),
+            bitrate = format.integerOrNull(MediaFormat.KEY_BIT_RATE),
+            // CodecCapabilities considers this extractor field alongside KEY_BIT_RATE.
+            maxBitrate = format.integerOrNull("max-bitrate"),
+            level = format.integerOrNull(MediaFormat.KEY_LEVEL),
         )
         return decoderAvailabilityCache.getOrPut(key) {
-            runCatching {
-                val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS)
-                val alternativeMimeType = if (mimeType.equals("audio/eac3-joc", ignoreCase = true)) {
-                    MediaCodecUtil.getAlternativeCodecMimeType(Format.Builder().setSampleMimeType(mimeType).build())
-                } else {
-                    null
-                }
-                codecs.findDecoderForFormat(format) != null ||
-                    (alternativeMimeType != null &&
-                        codecs.findDecoderForFormat(MediaFormat(format).apply {
-                            setString(MediaFormat.KEY_MIME, alternativeMimeType)
-                        }) != null)
-            }.getOrDefault(false)
+            val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+            val alternativeMimeType = if (mimeType.equals("audio/eac3-joc", ignoreCase = true)) {
+                MediaCodecUtil.getAlternativeCodecMimeType(Format.Builder().setSampleMimeType(mimeType).build())
+            } else {
+                null
+            }
+            codecs.findDecoderForFormat(format) != null ||
+                (alternativeMimeType != null &&
+                    codecs.findDecoderForFormat(MediaFormat(format).apply {
+                        setString(MediaFormat.KEY_MIME, alternativeMimeType)
+                    }) != null)
         }
     }
 
@@ -253,19 +240,14 @@ internal class AudioFormatDetector(
 
     private fun MediaFormat.mimeType(): String? = getString(MediaFormat.KEY_MIME)
 
-    private fun readSignature(uri: Uri): AudioContainerSignature? {
-        return runCatching {
-            appContext.contentResolver.openInputStream(uri)?.use { input ->
-                val bytes = ByteArray(MAX_SIGNATURE_BYTES)
-                var total = 0
-                while (total < bytes.size) {
-                    val read = input.readWithProgress(bytes, total, bytes.size - total)
-                    if (read < 0) break
-                    total += read
-                }
-                AudioContainerSignatureDetector.detect(bytes, total)
-            }
-        }.getOrNull()
+    private fun readSignature(uri: Uri): AudioContainerSignature? = try {
+        appContext.contentResolver.openInputStream(uri)?.use { AudioContainerSignatureDetector.read(it) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
+        null
     }
 
     private fun AudioContainerSignature.toContainer(): AudioContainerFormat = when (this) {
@@ -294,7 +276,6 @@ internal class AudioFormatDetector(
     private companion object {
         const val MAX_DECODER_CACHE_ENTRIES = 64
         const val MAX_PROBE_CACHE_ENTRIES = 128
-        const val MAX_SIGNATURE_BYTES = 64 * 1024
     }
 }
 

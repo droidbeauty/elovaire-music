@@ -1,5 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
+import androidx.collection.MutableLongSet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import elovaire.music.droidbeauty.app.data.playback.NowPlayingPlayback
@@ -14,6 +15,11 @@ import elovaire.music.droidbeauty.app.domain.model.Song
 import elovaire.music.droidbeauty.app.data.settings.FavoritesStore
 import elovaire.music.droidbeauty.app.data.settings.PlaylistStore
 import elovaire.music.droidbeauty.app.domain.model.ALL_SONGS_PLAYBACK_SOURCE
+
+internal fun audiobookPlaybackSongs(parts: List<AudiobookPart>): List<Song> {
+    val seen = MutableLongSet(parts.size)
+    return parts.mapNotNull { part -> part.song.takeIf { seen.add(it.id) } }
+}
 
 internal fun audiobookResumeTarget(
     songs: List<Song>,
@@ -136,15 +142,16 @@ internal class RootPlaybackActions internal constructor(
         val requestedPart = part ?: book.parts.firstOrNull() ?: return
         val savedProgress = if (resume) playbackManager.audiobookProgress(book.stableKey) else null
         val selectedPart = book.parts.firstOrNull { it.song.id == savedProgress?.songId } ?: requestedPart
-        val orderedSongs = book.parts.map(AudiobookPart::song).distinctBy(Song::id)
-        if (orderedSongs.isEmpty() || orderedSongs.none { it.id == selectedPart.song.id }) return
+        val orderedSongs = audiobookPlaybackSongs(book.parts)
+        val selectedIndex = orderedSongs.indexOfFirst { it.id == selectedPart.song.id }
+        if (selectedIndex < 0) return
         val resumePosition = when {
             savedProgress?.songId == selectedPart.song.id -> savedProgress.positionMs
             resume && savedProgress == null -> selectedPart.song.bookmarkMs
             else -> null
         }
         val (targetSong, targetPosition) = if (resumePosition != null) {
-            audiobookResumeTarget(orderedSongs, orderedSongs.indexOfFirst { it.id == selectedPart.song.id }, resumePosition, rewindOnResumeSeconds)
+            audiobookResumeTarget(orderedSongs, selectedIndex, resumePosition, rewindOnResumeSeconds)
         } else {
             selectedPart.song to (selectedPart.startMs?.coerceAtLeast(0L) ?: 0L)
         }

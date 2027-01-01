@@ -70,10 +70,9 @@ internal object MediaLibraryInvalidationParents {
             val previousPlaylists = previous.playlists.associateBy(Playlist::id)
             val currentPlaylists = current.playlists.associateBy(Playlist::id)
             changed += ElovaireMediaId.Playlists.value
-            previousPlaylists.keys.intersect(currentPlaylists.keys).forEach { playlistId ->
-                if (previousPlaylists[playlistId] != currentPlaylists[playlistId]) {
-                    changed += ElovaireMediaIds.playlist(playlistId)
-                }
+            for ((playlistId, before) in previousPlaylists) {
+                val after = currentPlaylists[playlistId] ?: continue
+                if (before != after) changed += ElovaireMediaIds.playlist(playlistId)
             }
         }
         return changed.toList()

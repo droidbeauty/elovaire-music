@@ -10,6 +10,16 @@ import org.junit.Test
 
 class LibrarySnapshotAssemblerTest {
     @Test
+    fun albumRunsPreserveInterleavedTracksAndStableAlbumTies() {
+        val songs = listOf(0L, 0L, -5L, 9L, -5L, 0L).mapIndexed { index, albumId ->
+            song(index + 1L, "content://media/external/audio/media/$index").copy(albumId = albumId)
+        }
+        val albums = buildAlbumsFromSongs(songs)
+        assertEquals(listOf(0L, -5L, 9L), albums.map { it.id })
+        assertEquals(listOf(listOf(1L, 2L, 6L), listOf(3L, 5L), listOf(4L)), albums.map { it.songs.map(Song::id) })
+    }
+
+    @Test
     fun libraryUiStateEqualityIncludesEveryFieldAndFloatSemantics() {
         val track = song(1L, "content://media/external/audio/media/1")
         val snapshot = LibrarySnapshotAssembler.assemble(listOf(track))
@@ -243,6 +253,19 @@ class LibrarySnapshotAssemblerTest {
 }
 
 class LibrarySnapshotPatchTest {
+    @Test
+    fun smallPatchFiltersByUriWithoutConfusingEqualIdsOnOtherVolumes() {
+        val primary = song(300L, "content://media/external_primary/audio/media/300")
+        val card = song(300L, "content://media/card/audio/media/300").copy(albumId = 3L)
+        val rows = listOf(primary, card) + (301L..304L).map { song(it, "content://media/card/audio/media/$it") }
+        val state = LibraryContentState(rows, buildAlbumsFromSongs(rows))
+        val publisher = LibrarySnapshotPublisher({}, { state })
+        val result = publisher.patchSongs(listOf(card.copy(genre = "Jazz")), emptySet(), emptySet())
+        assertEquals(primary, result.state.songs.first())
+        assertEquals("Jazz", result.state.songs[1].genre)
+        assertEquals("Jazz", result.state.albums.single { it.id == 3L }.songs.single().genre)
+    }
+
     @Test
     fun patchSongs_rebuildsOnlyAffectedAlbum() {
         val first = song(1L, "content://media/external/audio/media/1")

@@ -14,9 +14,16 @@ internal data class PlaylistEditDraft(
     val finalSongIds: List<Long>
         get() = songIds.filterIndexed { index, _ -> index !in markedForRemoval }
 
-    fun addSongs(ids: List<Long>): PlaylistEditDraft = copy(
-        songIds = songIds + ids.distinct().filterNot(songIds.toSet()::contains),
-    )
+    fun addSongs(ids: List<Long>): PlaylistEditDraft {
+        if (ids.isEmpty()) return this
+        if (ids.size == 1) return if (ids.first() in songIds) this else copy(songIds = songIds + ids)
+        val pending = ids.toMutableSet()
+        for (id in songIds) {
+            pending.remove(id)
+            if (pending.isEmpty()) return this
+        }
+        return copy(songIds = songIds + pending)
+    }
 
     fun toggleRemoval(index: Int): PlaylistEditDraft = copy(
         markedForRemoval = if (index in markedForRemoval) {

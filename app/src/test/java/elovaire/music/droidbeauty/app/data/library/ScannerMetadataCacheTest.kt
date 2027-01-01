@@ -13,6 +13,18 @@ import kotlin.concurrent.thread
 
 class ScannerMetadataCacheTest {
     @Test
+    fun singleSignedIdInvalidationKeepsOtherCachedTracks() {
+        val cache = ScannerMetadataCache()
+        val first = song("content://documents/document/a", "First").copy(id = -42L)
+        val second = song("content://documents/document/b", "Second").copy(id = 42L)
+        cache.prime(listOf(first, second))
+        cache.invalidateSongIds(listOf(-42L))
+        assertNull(cache[MediaIdentityResolver.sourceKey(first)])
+        assertEquals(42L, cache[MediaIdentityResolver.sourceKey(second)]?.songId)
+    }
+
+
+    @Test
     fun combinedInvalidationRemovesAllMatchingIdsPathsAndFileNames() {
         val first = song("content://media/external/audio/media/7", "First")
         val sameId = song("content://media/secondary/audio/media/7", "Second")

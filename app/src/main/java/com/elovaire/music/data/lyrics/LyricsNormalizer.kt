@@ -9,14 +9,13 @@ import java.util.Locale
 internal fun Song.toLyricsIdentity(): LyricsIdentity {
     val normalizedTitle = normalizeForLyricsMatch(title)
     val normalizedArtist = normalizeForLyricsMatch(artist)
-    val normalizedAlbum = normalizeForLyricsMatch(album)
+    val normalizedAlbum = when (album) {
+        title -> normalizedTitle
+        artist -> normalizedArtist
+        else -> normalizeForLyricsMatch(album)
+    }
     val durationBucketSeconds = (durationMs / 1000L).coerceAtLeast(0L)
-    val normalizedLookupKey = listOf(
-        normalizedArtist,
-        normalizedTitle,
-        durationBucketSeconds.toString(),
-        normalizedAlbum,
-    ).joinToString("::")
+    val normalizedLookupKey = "$normalizedArtist::$normalizedTitle::$durationBucketSeconds::$normalizedAlbum"
 
     val sourceRevision = MediaIdentityResolver.revision(this)
     val cacheKeys = listOf(

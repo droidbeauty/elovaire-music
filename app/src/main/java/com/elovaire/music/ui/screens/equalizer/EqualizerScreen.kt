@@ -143,11 +143,9 @@ import elovaire.music.droidbeauty.app.ui.theme.InkText
 import elovaire.music.droidbeauty.app.ui.theme.LocalTextScale
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -575,20 +573,6 @@ private fun EqMacroSliderRow(
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMacroKnobTicks(radius: Float, ink: Color) {
-    repeat(31) { index ->
-        val angle = Math.toRadians((135f + 9f * index).toDouble())
-        val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-        val major = index % 5 == 0
-        drawLine(
-            ink.copy(alpha = if (major) 0.55f else 0.23f),
-            center + direction * (radius + 4.dp.toPx()),
-            center + direction * (radius + (if (major) 8.dp else 6.dp).toPx()),
-            1.dp.toPx(),
-        )
-    }
-}
-
 private fun Modifier.eqAdjustmentKeys(enabled: Boolean, adjust: (Int) -> Boolean): Modifier =
     onKeyEvent { event ->
         if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -691,26 +675,8 @@ private fun EqMacroKnob(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            val face = readableCardSurfaceColor()
             val ink = MaterialTheme.colorScheme.onSurface
-            val zero = -valueRange.start / range
-            Canvas(Modifier.fillMaxSize()) {
-                val radius = size.minDimension / 2f - 9.dp.toPx()
-                val position = displayed.value.coerceIn(0f, 1f)
-                val intensity = emphasis.value.coerceIn(0f, 1f)
-                drawCircle(face, radius, center)
-                drawCircle(ink.copy(alpha = 0.12f), radius, style = Stroke(1.dp.toPx()))
-                drawMacroKnobTicks(radius, ink)
-                drawArc(
-                    accent, 135f + zero * 270f, (position - zero) * 270f, false,
-                    topLeft = center - Offset(radius, radius), size = Size(radius * 2, radius * 2),
-                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
-                )
-                val angle = Math.toRadians((135f + 270f * position).toDouble())
-                val marker = center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * radius
-                drawCircle(accent.copy(alpha = 0.18f * intensity), 8.dp.toPx(), marker)
-                drawCircle(accent, (3f + intensity).dp.toPx(), marker)
-            }
+            MacroKnobFace(ink, accent, -valueRange.start / range, displayed, emphasis)
             if (!separateValue) Text(valueText, style = valueStyle, color = ink, maxLines = 1)
         }
         if (separateValue) Text(valueText, style = valueStyle, color = MaterialTheme.colorScheme.onSurface)
@@ -765,6 +731,18 @@ private fun matchingCustomPreset(
         ?: presets.firstOrNull { EqValuePolicy.sanitize(it.settings) == sanitized }
 }
 
+private fun presetListIndex(
+    selectedCustom: EqCustomPreset?,
+    activeBuiltIn: String?,
+    customPresets: List<EqCustomPreset>,
+    presets: List<EqPresetDefinition>,
+): Int = when {
+    selectedCustom != null -> customPresets.indexOf(selectedCustom) + 1
+    activeBuiltIn != null -> presets.indexOfFirst { it.name == activeBuiltIn } +
+        if (customPresets.isEmpty()) 0 else customPresets.size + 2
+    else -> 0
+}
+
 private enum class PresetPage { List, Edit, Remove }
 
 @Composable
@@ -798,12 +776,7 @@ private fun EqPresetSelector(
     LaunchedEffect(expanded) {
         if (!expanded) return@LaunchedEffect
         mounted = true
-        val index = when {
-            selectedCustom != null -> customPresets.indexOf(selectedCustom) + 1
-            activeBuiltIn != null -> presets.indexOfFirst { it.name == activeBuiltIn } +
-                if (customPresets.isEmpty()) 0 else customPresets.size + 2
-            else -> 0
-        }
+        val index = presetListIndex(selectedCustom, activeBuiltIn, customPresets, presets)
         presetListState.scrollToItem((index - 1).coerceAtLeast(0))
     }
     if (!mounted) return
@@ -1897,23 +1870,7 @@ internal fun ThinContinuousSlider(
         val x = inset + width * fraction.coerceIn(0f, 1f)
         val alpha = if (enabled) 1f else 0.38f
         val lineWidth = lineThickness.toPx()
-        track.rewind()
-        track.addRoundRect(androidx.compose.ui.geometry.RoundRect(
-            0f, y - lineWidth / 2f, size.width,
-            y + lineWidth / 2f, androidx.compose.ui.geometry.CornerRadius(lineWidth / 2f),
-        ))
-        if (visualStepCount > 0) repeat(visualStepCount + 1) { index ->
-            val stepX = inset + width * index / visualStepCount
-            if (abs(stepX - x) > inset) {
-                val tickWidth = 2.dp.toPx()
-                val tickHeight = 8.dp.toPx()
-                track.addRoundRect(androidx.compose.ui.geometry.RoundRect(
-                    stepX - tickWidth / 2f, y - tickHeight / 2f, stepX + tickWidth / 2f,
-                    y + tickHeight / 2f, androidx.compose.ui.geometry.CornerRadius(tickWidth / 2f),
-                ))
-            }
-        }
-        drawPath(track, knobColor.copy(alpha = 0.2f * alpha))
+        drawSliderTrack(track, lineWidth, inset, x, visualStepCount, knobColor.copy(alpha = 0.2f * alpha))
         val origin = if (centerFraction == 0f) lineWidth / 2f else inset + width * centerFraction
         drawLine(knobColor.copy(alpha = alpha), Offset(origin, y), Offset(x, y),
             strokeWidth = lineWidth, cap = StrokeCap.Round)

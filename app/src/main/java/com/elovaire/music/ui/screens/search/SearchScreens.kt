@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import elovaire.music.droidbeauty.app.R
-import elovaire.music.droidbeauty.app.data.library.LibraryUiState
 import elovaire.music.droidbeauty.app.domain.model.Album
 import elovaire.music.droidbeauty.app.domain.model.Audiobook
 import elovaire.music.droidbeauty.app.domain.model.Playlist
@@ -89,7 +88,9 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.delete
 import elovaire.music.droidbeauty.app.domain.search.MAX_SEARCH_QUERY_CODE_POINTS
 import elovaire.music.droidbeauty.app.domain.search.limitSearchQueryInput
-import elovaire.music.droidbeauty.app.domain.search.searchPlaylists
+import elovaire.music.droidbeauty.app.domain.search.NormalizedSearchQuery
+import elovaire.music.droidbeauty.app.domain.search.buildUserPlaylistSearchIndex
+import elovaire.music.droidbeauty.app.domain.search.searchIndexedPlaylists
 import elovaire.music.droidbeauty.app.ui.components.SmallArtworkPlaceholderIconSize
 import elovaire.music.droidbeauty.app.ui.components.ArtworkImage
 import elovaire.music.droidbeauty.app.ui.components.rememberAudiobookArtworkUri
@@ -140,7 +141,8 @@ internal fun SearchRoute(
     rememberArtistSearch: (Song) -> Unit,
     rememberAlbumSearch: (Album) -> Unit,
     onCloseDetail: (() -> Unit)?,
-    libraryState: LibraryUiState,
+    libraryAlbums: List<Album>,
+    songsById: Map<Long, Song>,
     playlists: List<Playlist>,
     favoriteSongIds: Set<Long>,
     topPadding: Dp,
@@ -155,7 +157,8 @@ internal fun SearchRoute(
     onToggleFavorite: (Long) -> Unit,
 ) {
     SearchScreen(
-        libraryState = libraryState,
+        libraryAlbums = libraryAlbums,
+        songsById = songsById,
         onFocusRequest = onFocusRequest,
         onCloseDetail = onCloseDetail,
         playlists = playlists,
@@ -191,7 +194,8 @@ internal fun SearchRoute(
 
 @Composable
 private fun SearchScreen(
-    libraryState: LibraryUiState,
+    libraryAlbums: List<Album>,
+    songsById: Map<Long, Song>,
     onFocusRequest: (() -> Unit)?,
     onCloseDetail: (() -> Unit)?,
     playlists: List<Playlist>,
@@ -298,14 +302,12 @@ private fun SearchScreen(
     LaunchedEffect(isSearchUiActive) {
         onSearchActiveChanged(isSearchUiActive)
     }
-    val matchingPlaylists = remember(playlists, state.resultQuery) {
-        if (state.resultQuery.trim().isBlank()) {
-            emptyList()
-        } else {
-            searchPlaylists(
-                playlists = playlists.filterNot(Playlist::isSystem),
-                rawQuery = state.resultQuery,
-            ).take(6)
+    val matchingPlaylists = if (state.resultQuery.isBlank()) {
+        emptyList()
+    } else {
+        val index = remember(playlists) { buildUserPlaylistSearchIndex(playlists) }
+        remember(index, state.resultQuery) {
+            searchIndexedPlaylists(index, NormalizedSearchQuery.from(state.resultQuery)).take(6)
         }
     }
     val matchingArtists = remember(state.matchingArtists, language) {
@@ -527,7 +529,7 @@ private fun SearchScreen(
                                     SearchHistoryList(
                                         entries = state.recentSearches.take(6),
                                         onAlbumSelected = { albumId ->
-                                            libraryState.albums.firstOrNull { it.id == albumId }?.let { album ->
+                                            libraryAlbums.firstOrNull { it.id == albumId }?.let { album ->
                                                 selectAlbum(album, ExpandOrigin(), false)
                                             }
                                         },
@@ -589,7 +591,7 @@ private fun SearchScreen(
                                     SearchHistoryList(
                                         entries = matchingArtists,
                                         onAlbumSelected = { albumId ->
-                                            libraryState.albums.firstOrNull { it.id == albumId }?.let { album ->
+                                            libraryAlbums.firstOrNull { it.id == albumId }?.let { album ->
                                                 selectAlbum(album, ExpandOrigin(), false)
                                             }
                                         },
@@ -693,7 +695,7 @@ private fun SearchScreen(
                                     )
                                     SearchPlaylistList(
                                         playlists = matchingPlaylists,
-                                        songs = libraryState.songs,
+                                        songsById = songsById,
                                         onPlaylistSelected = selectPlaylist,
                                     )
                                 }
@@ -1032,10 +1034,9 @@ private fun SearchSongsResultsHeader(
 @Composable
 private fun SearchPlaylistList(
     playlists: List<Playlist>,
-    songs: List<Song>,
+    songsById: Map<Long, Song>,
     onPlaylistSelected: (Playlist) -> Unit,
 ) {
-    val songsById = remember(songs) { songs.associateBy(Song::id) }
     Column {
         playlists.forEachIndexed { index, playlist ->
             SearchPlaylistListRow(

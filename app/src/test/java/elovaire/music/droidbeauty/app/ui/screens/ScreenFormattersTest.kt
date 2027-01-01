@@ -11,9 +11,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 class ScreenFormattersTest {
+    @Test
+    fun dateHeadersRespectLocalMonthEdgesAndInvalidDates() {
+        val march = Instant.parse("2024-03-01T00:00:00Z").epochSecond
+        val dates = listOf(172800L, 64800L, 64799L, 0L, -64800L, -64801L, -86400L, -172800L)
+            .map { march + it } + listOf(0L, march, Long.MAX_VALUE, march)
+        val entries = dates.mapIndexed { i, date -> AlbumCollectionSortEntry(album(i.toLong(), date)) }
+        for (zone in listOf(ZoneOffset.MIN, ZoneOffset.MAX, ZoneId.of("Europe/Warsaw"))) {
+            val months = dates.map { timestamp ->
+                if (timestamp <= 0L || timestamp == Long.MAX_VALUE) null
+                else YearMonth.from(Instant.ofEpochSecond(timestamp).atZone(zone))
+            }
+            val expected = months.filterIndexed { i, month -> month != months.getOrNull(i - 1) }.filterNotNull()
+            val rows = albumCollectionDisplayItems(entries, AlbumSortMode.DateAdded, zone)
+            assertEquals(expected, rows.filterIsInstance<AlbumCollectionDisplayItem.MonthHeader>().map { it.month })
+        }
+    }
+
     @Test
     fun hubCountsOnlyMusicAndAlbumSelectionPreservesFirstOccurrences() {
         val a = song(1, 1, 20L).copy(genre = "Jazz")

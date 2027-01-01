@@ -184,36 +184,7 @@ internal fun PlaylistsScreen(
                         },
                     )
                 }
-                if (smartPlaylists.isNotEmpty()) {
-                    item(
-                        key = "smart_mix_header",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = "playlist_section_header",
-                    ) {
-                        SectionHeading(
-                            title = playlistMainCopy(LocalAppLanguage.current).smartMixes,
-                            iconResId = R.drawable.ic_lucide_list_music,
-                            modifier = Modifier.padding(
-                                top = if (playlistRows.isEmpty()) 4.dp else if (compact) 18.dp else ElovaireSpacing.itemGap,
-                                bottom = if (compact) ElovaireSpacing.sectionHeaderGap else 0.dp,
-                            ),
-                        )
-                    }
-                    item(
-                        key = "smart_mix_rows",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = "smart_mix_rows",
-                    ) {
-                        Column(Modifier.fillMaxWidth().groupedSurface()) {
-                            smartPlaylists.forEach { row ->
-                                SmartPlaylistListRow(
-                                    result = row,
-                                    onClick = { origin -> onOpenSmartPlaylist(row, origin) },
-                                )
-                            }
-                        }
-                    }
-                }
+                smartPlaylistSection(smartPlaylists, playlistRows.isEmpty(), compact, onOpenSmartPlaylist)
             }
             FastScrollbar(
                 state = gridState,
@@ -503,4 +474,41 @@ internal fun EmptyPlaylistState(
         message = miscPhrase(language, MiscPhrase.TapPlusToCreatePlaylist),
         modifier = modifier,
     )
+}
+
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.smartPlaylistSection(
+    smartPlaylists: List<SmartPlaylistResult>,
+    firstSection: Boolean,
+    compact: Boolean,
+    onOpenSmartPlaylist: (SmartPlaylistResult, ExpandOrigin) -> Unit,
+) {
+    if (smartPlaylists.isEmpty()) return
+    item(
+        key = "smart_mix_header",
+        span = { GridItemSpan(maxLineSpan) },
+        contentType = "playlist_section_header",
+    ) {
+        SectionHeading(
+            title = playlistMainCopy(LocalAppLanguage.current).smartMixes,
+            iconResId = R.drawable.ic_lucide_list_music,
+            modifier = Modifier.padding(
+                top = if (firstSection) 4.dp else if (compact) 18.dp else ElovaireSpacing.itemGap,
+                bottom = if (compact) ElovaireSpacing.sectionHeaderGap else 0.dp,
+            ),
+        )
+    }
+    item(
+        key = "smart_mix_rows",
+        span = { GridItemSpan(maxLineSpan) },
+        contentType = "smart_mix_rows",
+    ) {
+        Column(Modifier.fillMaxWidth().groupedSurface()) {
+            smartPlaylists.forEach { row ->
+                SmartPlaylistListRow(
+                    result = row,
+                    onClick = { origin -> onOpenSmartPlaylist(row, origin) },
+                )
+            }
+        }
+    }
 }
