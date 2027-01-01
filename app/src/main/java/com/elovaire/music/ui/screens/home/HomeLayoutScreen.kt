@@ -3,10 +3,19 @@ package elovaire.music.droidbeauty.app.ui.screens
 import elovaire.music.droidbeauty.app.ui.i18n.*
 
 import android.util.Log
+import elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle
 import elovaire.music.droidbeauty.app.core.safePrivacyFailureMessage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireActionBump
+import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
+import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
+import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -188,8 +197,32 @@ internal fun rememberHomeLayout(): List<HomeModule> {
     return flow.collectAsStateWithLifecycle(initialValue = defaultHomeLayout).value
 }
 
+private val playlistLayoutKey = stringPreferencesKey("playlist_layout_mode")
+
 @Composable
-internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
+internal fun rememberPlaylistLayout(): AlbumLayoutMode {
+    val context = LocalContext.current.applicationContext
+    val modes = remember(context) {
+        context.elovaireSettingsDataStore().data.catch { failure ->
+            if (failure !is IOException) throw failure
+            Log.w("PlaylistLayout", safePrivacyFailureMessage("Unable to load playlist layout", failure))
+            emit(androidx.datastore.preferences.core.emptyPreferences())
+        }.map { it[playlistLayoutKey].orEmpty().toAlbumLayoutMode() }
+    }
+    return modes.collectAsStateWithLifecycle(initialValue = AlbumLayoutMode.Grid).value
+}
+
+@Composable
+internal fun HomeLayoutScreen(
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    albumMode: AlbumLayoutMode,
+    onAlbumModeChanged: (AlbumLayoutMode) -> Unit,
+    barStyle: NowPlayingBarStyle,
+    onOpenBarStyle: () -> Unit,
+) {
+    val playlistMode = rememberPlaylistLayout()
+    val common = commonUiCopy(LocalAppLanguage.current)
     val language = LocalAppLanguage.current
     val copy = remember(language) { homeLayoutEditorCopy(language) }
     val persisted = rememberHomeLayout()
@@ -224,9 +257,10 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "hint") {
+                SettingsSectionHeader(common.home, R.drawable.ic_lucide_house, first = true)
                 Text(copy.hint, style = MaterialTheme.typography.bodySmall,
                     color = readableSecondaryTextColor(), textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = ElovaireSpacing.itemGap))
+                    modifier = Modifier.fillMaxWidth().padding(top = ElovaireSpacing.sectionHeaderGap, bottom = 4.dp))
             }
             items(order, key = { it.name }) { module ->
                 val movable = module != HomeModule.LastPlayed
@@ -251,7 +285,7 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { dragged = module; distance = 0f },
                             onDragEnd = { val next = order; dragged = null; distance = 0f; save(next) },
-                            onDragCancel = { val next = order; dragged = null; distance = 0f; save(next) },
+                            onDragCancel = { dragged = null; distance = 0f },
                         ) { change, delta ->
                             change.consume()
                             distance += delta.y
@@ -286,8 +320,77 @@ internal fun HomeLayoutScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     HomeModuleRow(module, language, copy, movable, active, specs, module != order.last())
                 }
             }
+            item(key = "collection_layouts") {
+                SettingsSectionHeader(common.library, R.drawable.ic_lucide_library)
+                CollectionLayoutRow(common.albums, albumMode, onAlbumModeChanged)
+                CollectionLayoutRow(common.playlists, playlistMode) { mode ->
+                    scope.launch {
+                        try {
+                            context.elovaireSettingsDataStore().edit { it[playlistLayoutKey] = mode.name }
+                        } catch (failure: IOException) {
+                            Log.w("PlaylistLayout", safePrivacyFailureMessage("Unable to save playlist layout", failure))
+                        }
+                    }
+                }
+            }
+            item(key = "player_layout") {
+                val style = nowPlayingBarStyleCopy(language)
+                SettingsSectionHeader(style.title, R.drawable.ic_lucide_circle_play)
+                SettingNavigationRow(
+                    title = if (barStyle == NowPlayingBarStyle.Floating) style.floating else style.compact,
+                    subtitle = "",
+                    onClick = onOpenBarStyle,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         PinnedBackTopBar(compactTitleLineHeight = true, title = homeLayoutTitle(language), onBack = onBack, modifier = Modifier.align(Alignment.TopCenter))
+    }
+}
+
+@Composable
+private fun CollectionLayoutRow(title: String, mode: AlbumLayoutMode, onChange: (AlbumLayoutMode) -> Unit) {
+    val labels = viewModeAccessibilityCopy(LocalAppLanguage.current)
+    fun label(value: AlbumLayoutMode) = when (value) {
+        AlbumLayoutMode.Compact -> labels.compactList
+        AlbumLayoutMode.Grid -> labels.grid
+        AlbumLayoutMode.DenseGrid -> labels.denseGrid
+    }
+    val motion = rememberMotionSpecs()
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(label(mode), style = MaterialTheme.typography.bodySmall, color = readableSecondaryTextColor())
+        }
+        Row(Modifier.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(ElovaireRadii.card))) {
+            AlbumLayoutMode.entries.forEach { option ->
+                val source = rememberElovaireInteractionSource()
+                val active = option == mode
+                val fill by androidx.compose.animation.animateColorAsState(
+                    if (active) MaterialTheme.colorScheme.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
+                    motion.tween(), label = "layout_choice",
+                )
+                val icon = when (option) {
+                    AlbumLayoutMode.Compact -> R.drawable.ic_lucide_list
+                    AlbumLayoutMode.Grid -> R.drawable.ic_lucide_grid_2x2
+                    AlbumLayoutMode.DenseGrid -> R.drawable.ic_lucide_grid_3x3
+                }
+                Box(
+                    Modifier.size(48.dp)
+                        .elovaireActionBump(interactionSource = source, label = "layout_option")
+                        .semantics { selected = active }
+                        .elovaireClickable(role = Role.RadioButton, interactionSource = source) {
+                            if (!active) onChange(option)
+                        }
+                        .padding(3.dp)
+                        .background(fill, RoundedCornerShape(ElovaireRadii.button)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(icon), "$title · ${label(option)}", Modifier.size(18.dp),
+                        tint = if (active) MaterialTheme.colorScheme.onSurface else readableSecondaryTextColor())
+                }
+            }
+        }
     }
 }
 
@@ -310,7 +413,7 @@ private fun HomeModuleRow(
         HomeModule.AlbumOfDay -> albumOfDayTitle(language)
         HomeModule.FavoriteAlbums -> homeCopy(language).favoriteAlbumsTitle
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 18.dp).graphicsLayer { if (!movable) this.alpha = 0.78f }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp).graphicsLayer { if (!movable) this.alpha = 0.78f }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             if (!movable) Text(copy.fixed, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())

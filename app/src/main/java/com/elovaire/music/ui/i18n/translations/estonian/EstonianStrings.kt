@@ -68,7 +68,7 @@ internal object EstonianTranslations {
     const val equalizer_preampLabel_1 = "Eelvõimendus"
     const val externalAudio_externalAudioLabel_1 = "Väline heli"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Hoia jaotist all ja lohista selle järjestuse muutmiseks", "Viimati esitatud", "Fikseeritud asukoht", "Liiguta üles", "Liiguta alla", "Muuda järjestust")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Avalehe paigutus"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Paigutuse seaded"
     const val home_albumOfDayTitle_1 = "Päeva album"
     const val home_availableReleasesLabel_variant_1 = "väljaanne saadaval"
     const val home_availableReleasesLabel_variant_2 = "väljaannet saadaval"

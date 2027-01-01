@@ -6,11 +6,11 @@
       2. Edit the bullet points inside that release.
       3. Add newer releases above older ones.
     -->
-    <release version="3.4.3">
-        <item>UI tweaks in Library tab, album list view and now playing bar</item>
+    <release version="3.4.4">
+        <item>UI tweaks in the Artist, EQ and NAS configuration screens</item>
         <item>Improved scrolled into blur effect for text and list elements in lyrics UI and queue menu</item>
         <item>General reliability improvements</item>
-        <item>Performance improvements</item>
+        <item>Significant efficiency improvements</item>
         <item>Bug fixes</item>
     </release>
 </changelog>

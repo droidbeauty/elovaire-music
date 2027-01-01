@@ -29,6 +29,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
@@ -86,6 +88,8 @@ internal class Media3AudiobookChapterReader(
     private var cachedRows = 0
     private class Pending(val task: Deferred<List<AudiobookChapter>>, var waiters: Int = 0)
     private val pending = mutableMapOf<ChapterCacheKey, Pending>()
+    // Each probe can hold a provider stream, extractor buffers and a network connection.
+    private val probeSlots = Semaphore(2)
     private var expansion: Expansion? = null
     private var generation = 0L
 
@@ -133,7 +137,10 @@ internal class Media3AudiobookChapterReader(
             pending.getOrPut(cacheKey) {
                 val revision = generation
                 Pending(scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
-                    readChapters(song, cacheKey, revision)
+                    probeSlots.withPermit {
+                        coroutineContext.ensureActive()
+                        if (key(song) == cacheKey) readChapters(song, cacheKey, revision) else emptyList()
+                    }
                 })
             }.also { it.waiters++ }
         }

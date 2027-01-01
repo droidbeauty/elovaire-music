@@ -160,9 +160,10 @@ internal class SpaciousnessProcessor {
             smoothingTimeMs = activeConfig.smoothingTimeMs,
         )
         val maxDelaySamples = ((this.sampleRateHz / 1_000f) * MAX_DELAY_MS).toInt().coerceAtLeast(32)
-        leftDelay = FloatArray(maxDelaySamples)
-        rightDelay = FloatArray(maxDelaySamples)
-        delayWriteIndex = 0
+        if (leftDelay.size != maxDelaySamples) {
+            leftDelay = FloatArray(maxDelaySamples)
+            rightDelay = FloatArray(maxDelaySamples)
+        }
         reset()
     }
 

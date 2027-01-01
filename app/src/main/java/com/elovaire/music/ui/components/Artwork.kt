@@ -154,11 +154,14 @@ internal fun ArtworkImageContent(
     @DrawableRes placeholderIconResId: Int = R.drawable.ic_lucide_music,
     showArtworkGlow: Boolean = false,
     onCard: Boolean = false,
+    clipToShape: Boolean = true,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     // A placeholder has no palette. Let the image request populate the cache first.
     val shadowTint = if (showArtworkGlow && artworkBitmap != null) rememberArtworkPaletteAccent(uri, requestedSizePx).value else null
-    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val clip = if (clipToShape) {
+        Modifier.clip(remember(cornerRadius) { RoundedCornerShape(cornerRadius) })
+    } else Modifier
 
     Box(
         modifier = modifier,
@@ -169,7 +172,7 @@ internal fun ArtworkImageContent(
             blurRadius = 12.dp,
         )
         val surface = if (onCard) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.artworkSurface
-        Box(modifier = Modifier.fillMaxSize().clip(shape).background(surface)) {
+        Box(modifier = Modifier.fillMaxSize().then(clip).background(surface)) {
             if (artworkBitmap != null) {
                 Image(
                     bitmap = artworkBitmap,

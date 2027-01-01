@@ -67,6 +67,7 @@ internal data class NormalizedSearchQuery(
     val tokens: List<String>,
 ) {
     val isBlank = value.isBlank()
+    val hasEmptyToken = tokens.any(String::isEmpty)
     val isSingleToken = tokens.size == 1 && tokens[0] == value
 
     companion object {
@@ -92,7 +93,7 @@ internal data class SearchLibrarySnapshot(
 ) {
     fun signature(): String {
         if (revision.isNotBlank()) return revision
-        val digest = MessageDigest.getInstance("SHA-256")
+        val digest = SearchRevision()
         digest.appendSearchRevisionValue(songs.size)
         digest.appendSearchRevisionValue(albums.size)
         digest.appendSearchRevisionValue(audiobooks.size)
@@ -129,8 +130,8 @@ internal data class SearchLibrarySnapshot(
     }
 }
 
-private fun MessageDigest.appendSearchSong(song: Song) {
-    listOf(
+private fun SearchRevision.appendSearchSong(song: Song) {
+    arrayOf(
         song.id, song.title, song.isExplicit, song.artist, song.album, song.releaseYear,
         song.genre, song.audioFormat, song.audioQuality, song.fileName, song.albumId,
         song.durationMs, song.trackNumber, song.discNumber, song.dateAddedSeconds,
@@ -141,18 +142,41 @@ private fun MessageDigest.appendSearchSong(song: Song) {
     ).forEach(::appendSearchRevisionValue)
 }
 
-private fun MessageDigest.appendSearchRevisionValue(value: Any?) {
-    if (value == null) {
-        update(0xFF.toByte())
-        return
+// Batch the same length-prefixed UTF-8 bytes before crossing into the digest provider.
+private class SearchRevision {
+    private val digest = MessageDigest.getInstance("SHA-256")
+    private val bytes = java.nio.ByteBuffer.allocate(DEFAULT_BUFFER_SIZE)
+
+    fun appendSearchRevisionValue(value: Any?) {
+        if (bytes.remaining() < 5) flush()
+        if (value == null) {
+            bytes.put(0xFF.toByte())
+            return
+        }
+        val raw = value.toString()
+        if (raw.length <= bytes.remaining() - 5 && raw.all { it < '\u0080' }) {
+            bytes.put(0).putInt(raw.length)
+            val buffer = bytes.array()
+            var offset = bytes.position()
+            for (char in raw) buffer[offset++] = char.code.toByte()
+            bytes.position(offset)
+            return
+        }
+        val text = raw.toByteArray(StandardCharsets.UTF_8)
+        bytes.put(0).putInt(text.size)
+        if (text.size > bytes.remaining()) flush()
+        if (text.size > bytes.capacity()) digest.update(text) else bytes.put(text)
     }
-    val bytes = value.toString().toByteArray(StandardCharsets.UTF_8)
-    update(0)
-    update((bytes.size ushr 24).toByte())
-    update((bytes.size ushr 16).toByte())
-    update((bytes.size ushr 8).toByte())
-    update(bytes.size.toByte())
-    update(bytes)
+
+    private fun flush() {
+        digest.update(bytes.array(), 0, bytes.position())
+        bytes.clear()
+    }
+
+    fun digest(): ByteArray {
+        flush()
+        return digest.digest()
+    }
 }
 
 private fun ByteArray.toSearchRevisionHex(): String {
@@ -232,7 +256,7 @@ internal inline fun <T> Iterable<T>.rankMatching(
     crossinline normalizedComposite: (T) -> String,
     crossinline normalizedAlbumArtist: (T) -> String = { "" },
     crossinline cancellationCheck: () -> Unit = {},
-): List<RankedResult<T>> {
+): MutableList<RankedResult<T>> {
     val ranked = ArrayList<RankedResult<T>>()
     for ((index, item) in this.withIndex()) {
         if (index and SEARCH_CANCELLATION_CHECK_MASK == 0) cancellationCheck()
@@ -287,6 +311,7 @@ private fun normalizeSearchText(
     removeMetadataNoise: Boolean,
 ): String {
     if (value.isEmpty()) return ""
+    if (!removeMetadataNoise && value.isSimpleSearchName()) return value.lowercase(Locale.ROOT)
     val printableAscii = value.all { it in ' '..'~' }
     val text = if (printableAscii) value else value.withoutSearchDiacritics()
 
@@ -305,6 +330,17 @@ private fun normalizeSearchText(
         return clean.replace(SEARCH_WHITESPACE_REGEX, " ").trim()
     }
     return clean.collapseSearchSpaces()
+}
+
+private fun String.isSimpleSearchName(): Boolean {
+    for (index in indices) {
+        when (this[index]) {
+            in 'a'..'z', in 'A'..'Z', in '0'..'9' -> Unit
+            ' ' -> if (index == 0 || index == lastIndex || this[index - 1] == ' ') return false
+            else -> return false
+        }
+    }
+    return true
 }
 
 private fun String.collapseSearchSpaces(): String {
@@ -394,6 +430,9 @@ internal fun scoreMatch(
         normalizedAlbumArtist,
         normalizedAlbum,
     )
+    if (normalizedTitle === composite && normalizedArtist.isEmpty() &&
+        normalizedAlbumArtist.isEmpty() && normalizedAlbum.isEmpty() && !query.hasEmptyToken
+    ) return scoreName(query, normalizedTitle)
     val singleToken = query.isSingleToken
     var score = 0
     for (index in tokens.indices) {
@@ -416,6 +455,28 @@ internal fun scoreMatch(
     return score - min(composite.length / 80, 10)
 }
 
+// Artist and playlist names have no secondary fields. Match each token only once.
+private fun scoreName(query: NormalizedSearchQuery, name: String): Int? {
+    // Short single-token prefixes have neither a fuzzy bonus nor secondary fields.
+    if (query.isSingleToken && query.value.length < 4 && name.startsWith(query.value)) {
+        return titleWeights.tokenScore(name, query.value, singleToken = true, match = 0) - min(name.length / 80, 10)
+    }
+    var score = 0
+    for (i in query.tokens.indices) {
+        val token = query.tokens[i]
+        val index = name.indexOf(token)
+        val end = index + token.length
+        val wholeWord = index >= 0 && (index == 0 || name[index - 1] == ' ') &&
+            (end == name.length || name[end] == ' ')
+        val fuzzy = token.length >= 4 && (wholeWord || fuzzyTokenMatches(name, token))
+        if (index < 0 && !fuzzy && !acronymStartsWith(name, token)) return null
+        if (fuzzy) score += 4
+        if (index >= 0) score += titleWeights.tokenScore(name, token, query.isSingleToken, index)
+    }
+    if (!query.isSingleToken) score += titleWeights.queryScore(name, query.value)
+    return score - min(name.length / 80, 10)
+}
+
 private val titleWeights = FieldWeights(12, 10, 120, 70, 35)
 private val artistWeights = FieldWeights(8, 7, 90, 55, 25)
 private val albumArtistWeights = FieldWeights(7, 6, 65, 40, 18)
@@ -428,10 +489,10 @@ private class FieldWeights(
     val prefix: Int,
     val contains: Int,
 ) {
-    fun tokenScore(field: String, token: String, singleToken: Boolean): Int {
+    fun tokenScore(field: String, token: String, singleToken: Boolean, match: Int = -1): Int {
         if (field.length < token.length) return 0
         if (field == token) return tokenPrefix + wordPrefix + if (singleToken) exact + prefix + contains else 0
-        var index = field.indexOf(token)
+        var index = if (match >= 0) match else field.indexOf(token)
         if (index < 0) return 0
         // Reuse the token lookup when it also covers the entire query.
         val bonus = if (singleToken) queryScore(field, token, index) else 0
@@ -482,11 +543,11 @@ private fun tokenBonus(
 }
 
 internal fun sortRankedSongs(
-    ranked: List<RankedResult<SearchableSong>>,
+    ranked: MutableList<RankedResult<SearchableSong>>,
     sortMode: SearchSortMode,
 ): List<Song> {
-    if (ranked.size < 2) return ranked.map { it.value.song }
-    return ranked.sortedWith(rankedSongComparator(sortMode)).map { it.value.song }
+    ranked.sortWith(rankedSongComparator(sortMode))
+    return ranked.map { it.value.song }
 }
 
 internal fun rankedSongComparator(
@@ -503,27 +564,36 @@ private val rankedSongComparators = SearchSortMode.entries.map { sortMode ->
 
 internal fun searchableSongComparator(sortMode: SearchSortMode): Comparator<SearchableSong> {
     fun SearchableSong.libraryArtistKey(): String = normalizedAlbumArtist.ifBlank { normalizedArtist }
-    return when (sortMode) {
-        SearchSortMode.Title -> compareBy<SearchableSong> { it.normalizedTitle }
-            .thenBy { it.libraryArtistKey() }
-            .thenBy { it.normalizedAlbum }
-            .thenBy { it.song.id }
-
-        SearchSortMode.Artist -> compareBy<SearchableSong> { it.libraryArtistKey() }
-            .thenBy { it.normalizedTitle }
-            .thenBy { it.normalizedAlbum }
-            .thenBy { it.song.id }
+    return Comparator { a, b ->
+        var order = if (sortMode == SearchSortMode.Title) {
+            a.normalizedTitle.compareTo(b.normalizedTitle)
+        } else {
+            a.libraryArtistKey().compareTo(b.libraryArtistKey())
+        }
+        if (order == 0) {
+            order = if (sortMode == SearchSortMode.Title) {
+                a.libraryArtistKey().compareTo(b.libraryArtistKey())
+            } else {
+                a.normalizedTitle.compareTo(b.normalizedTitle)
+            }
+        }
+        if (order == 0) order = a.normalizedAlbum.compareTo(b.normalizedAlbum)
+        if (order == 0) order = a.song.id.compareTo(b.song.id)
+        order
     }
 }
 
-internal val rankedAlbumComparator = compareByDescending<RankedResult<SearchableAlbum>> { it.score }
-    .thenBy { it.value.normalizedArtist }
-    .thenBy { it.value.normalizedTitle }
-    .thenBy { it.value.album.id }
+internal val rankedAlbumComparator = Comparator<RankedResult<SearchableAlbum>> { a, b ->
+    var order = b.score.compareTo(a.score)
+    if (order == 0) order = a.value.normalizedArtist.compareTo(b.value.normalizedArtist)
+    if (order == 0) order = a.value.normalizedTitle.compareTo(b.value.normalizedTitle)
+    if (order == 0) order = a.value.album.id.compareTo(b.value.album.id)
+    order
+}
 
-internal fun sortRankedAlbums(ranked: List<RankedResult<SearchableAlbum>>): List<Album> {
-    return ranked.sortedWith(rankedAlbumComparator)
-        .map { it.value.album }
+internal fun sortRankedAlbums(ranked: MutableList<RankedResult<SearchableAlbum>>): List<Album> {
+    ranked.sortWith(rankedAlbumComparator)
+    return ranked.map { it.value.album }
 }
 
 internal fun buildNormalizedComposite(vararg parts: String): String {
@@ -538,9 +608,9 @@ internal fun buildNormalizedComposite(vararg parts: String): String {
 
 internal fun Song.toSearchableSong(): SearchableSong = toSearchableSong(::normalizeSearchName)
 
-internal fun buildPickerSongSearchIndex(songs: List<Song>): List<SearchableSong> {
+internal fun buildPickerSongSearchIndex(songs: List<Song>): MutableList<SearchableSong> {
     val normalizedMetadata = HashMap<String, String>()
-    return songs.map { song ->
+    return songs.mapTo(ArrayList(songs.size)) { song ->
         song.toSearchableSong { value ->
             normalizedMetadata[value] ?: normalizeSearchName(value).also { normalized ->
                 if (normalizedMetadata.size < PICKER_METADATA_CACHE_LIMIT) normalizedMetadata[value] = normalized
@@ -551,11 +621,15 @@ internal fun buildPickerSongSearchIndex(songs: List<Song>): List<SearchableSong>
 
 private const val PICKER_METADATA_CACHE_LIMIT = 4_096
 
-private fun Song.toSearchableSong(normalizeMetadata: (String) -> String): SearchableSong {
+private inline fun Song.toSearchableSong(normalizeMetadata: (String) -> String): SearchableSong {
     val literalTitle = normalizeSearchName(title)
     val normalizedTitle = title.titleForRanking(literalTitle)
     val normalizedArtist = normalizeMetadata(artist)
-    val normalizedAlbumArtist = normalizeMetadata(albumArtist.orEmpty())
+    val normalizedAlbumArtist = when (albumArtist) {
+        null, "" -> ""
+        artist -> normalizedArtist
+        else -> normalizeMetadata(albumArtist)
+    }
     val normalizedAlbum = normalizeMetadata(album)
     return SearchableSong(
         song = this,
@@ -563,28 +637,30 @@ private fun Song.toSearchableSong(normalizeMetadata: (String) -> String): Search
         normalizedArtist = normalizedArtist,
         normalizedAlbumArtist = normalizedAlbumArtist,
         normalizedAlbum = normalizedAlbum,
-        normalizedComposite = buildNormalizedComposite(
-            literalTitle,
-            normalizedArtist,
-            normalizedAlbumArtist,
-            normalizedAlbum,
-        ),
+        normalizedComposite = if (literalTitle.isNotEmpty() && normalizedArtist.isNotEmpty() &&
+            normalizedAlbumArtist.isEmpty() && normalizedAlbum.isNotEmpty()
+        ) {
+            "$literalTitle $normalizedArtist $normalizedAlbum"
+        } else {
+            buildNormalizedComposite(literalTitle, normalizedArtist, normalizedAlbumArtist, normalizedAlbum)
+        },
     )
 }
 
 internal fun Album.toSearchableAlbum(): SearchableAlbum = toSearchableAlbum(::normalizeSearchName)
 
-private fun Album.toSearchableAlbum(normalizeMetadata: (String) -> String): SearchableAlbum {
+private inline fun Album.toSearchableAlbum(normalizeMetadata: (String) -> String): SearchableAlbum {
     val normalizedTitle = normalizeMetadata(title)
     val normalizedArtist = normalizeMetadata(artist)
     return SearchableAlbum(
         album = this,
         normalizedTitle = normalizedTitle,
         normalizedArtist = normalizedArtist,
-        normalizedComposite = buildNormalizedComposite(
-            normalizedTitle,
-            normalizedArtist,
-        ),
+        normalizedComposite = when {
+            normalizedTitle.isEmpty() -> normalizedArtist
+            normalizedArtist.isEmpty() -> normalizedTitle
+            else -> "$normalizedTitle $normalizedArtist"
+        },
     )
 }
 

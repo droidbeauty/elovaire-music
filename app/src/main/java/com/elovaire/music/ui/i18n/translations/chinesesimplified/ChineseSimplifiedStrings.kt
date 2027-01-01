@@ -66,7 +66,7 @@ internal object ChineseSimplifiedTranslations {
     const val equalizer_preampLabel_1 = "前级增益"
     const val externalAudio_externalAudioLabel_1 = "外部音频"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("长按并拖动模块以调整顺序", "上次播放", "固定位置", "上移", "下移", "调整顺序")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "首页布局"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "布局设置"
     const val home_albumOfDayTitle_1 = "每日专辑"
     const val home_firstLaunchPermissionButton_1 = "允许存储访问"
     const val home_firstLaunchPermissionMessage_1 = "应用默认扫描 Music 文件夹，以查找设备上的音乐"

@@ -18,10 +18,14 @@ internal class HarmonicEnhancer {
 
     fun configure(rate: Int, channels: Int) {
         val sampleRate = rate.coerceAtLeast(8_000)
-        lowPass = Array(channels) { FloatArray(4) }
-        highPass = FloatArray(channels)
-        previous = FloatArray(channels)
-        outputDc = FloatArray(channels)
+        if (lowPass.size == channels) {
+            reset()
+        } else {
+            lowPass = Array(channels) { FloatArray(4) }
+            highPass = FloatArray(channels)
+            previous = FloatArray(channels)
+            outputDc = FloatArray(channels)
+        }
         lowAlpha = alpha(min(5_000f, sampleRate / 8f), sampleRate)
         highAlpha = alpha(120f, sampleRate)
         dcAlpha = alpha(25f, sampleRate)

@@ -68,7 +68,7 @@ internal object BengaliTranslations {
     const val equalizer_preampLabel_1 = "প্রিঅ্যাম্প"
     const val externalAudio_externalAudioLabel_1 = "বাহ্যিক অডিও"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("ক্রম বদলাতে একটি অংশ চেপে ধরে টেনে নিন", "সর্বশেষ চালানো", "স্থির অবস্থান", "উপরে সরান", "নিচে সরান", "ক্রম বদলান")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "হোম পৃষ্ঠার বিন্যাস"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "বিন্যাসের সেটিংস"
     const val home_albumOfDayTitle_1 = "আজকের অ্যালবাম"
     const val home_firstLaunchPermissionButton_1 = "স্টোরেজ অ্যাক্সেস দিন"
     const val home_firstLaunchPermissionMessage_1 = "অ্যাপটি ডিভাইসে গান খুঁজতে ডিফল্টভাবে Music ফোল্ডার স্ক্যান করে"

@@ -69,7 +69,7 @@ internal object CatalanTranslations {
     const val equalizer_preampLabel_1 = "Preamplificació"
     const val externalAudio_externalAudioLabel_1 = "Àudio extern"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Mantén premuda una secció i arrossega-la per reordenar-la", "Última reproducció", "Posició fixa", "Mou amunt", "Mou avall", "Reordena")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Disseny de la pàgina inicial"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Configuració de la disposició"
     const val home_albumOfDayTitle_1 = "Àlbum del dia"
     const val home_availableReleasesLabel_variant_1 = "publicació disponible"
     const val home_availableReleasesLabel_variant_2 = "publicacions disponibles"

@@ -63,12 +63,11 @@ internal fun buildPlaylistPreview(
     songsById: Map<Long, Song>,
 ): PlaylistPreview {
     val previewSongs = ArrayList<Song>(PREVIEW_SONG_LIMIT)
-    val usedAlbumIds = HashSet<Long>(PREVIEW_SONG_LIMIT)
     var durationMs = 0L
     songIds.forEach { songId ->
         val song = songsById[songId] ?: return@forEach
         durationMs += song.durationMs
-        if (previewSongs.size < PREVIEW_SONG_LIMIT && usedAlbumIds.add(song.albumId)) {
+        if (previewSongs.size < PREVIEW_SONG_LIMIT && previewSongs.none { it.albumId == song.albumId }) {
             previewSongs += song
         }
     }
@@ -109,10 +108,9 @@ internal fun buildPlaylistDetailState(
 }
 
 internal fun playlistCollageSongs(songs: List<Song>): List<Song> {
-    val usedAlbumIds = HashSet<Long>(PREVIEW_SONG_LIMIT)
-    return buildList(PREVIEW_SONG_LIMIT) {
+    return buildList<Song>(PREVIEW_SONG_LIMIT) {
         for (song in songs) {
-            if (usedAlbumIds.add(song.albumId)) add(song)
+            if (none { it.albumId == song.albumId }) add(song)
             if (size == PREVIEW_SONG_LIMIT) break
         }
     }
@@ -122,11 +120,10 @@ internal fun playlistArtworkPreviewSongs(
     songIds: List<Long>,
     songsById: Map<Long, Song>,
 ): List<Song> {
-    val usedAlbumIds = HashSet<Long>(PREVIEW_SONG_LIMIT)
-    return buildList(PREVIEW_SONG_LIMIT) {
+    return buildList<Song>(PREVIEW_SONG_LIMIT) {
         for (songId in songIds) {
             val song = songsById[songId] ?: continue
-            if (usedAlbumIds.add(song.albumId)) add(song)
+            if (none { it.albumId == song.albumId }) add(song)
             if (size == PREVIEW_SONG_LIMIT) break
         }
     }

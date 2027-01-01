@@ -237,6 +237,17 @@ class ArtistImageRepositoryTest {
     }
 
     @Test
+    fun releasedRepositoryDoesNotRestartRemoteWork() = runBlocking {
+        val repository = newRepository(ArtistImageClient { error("Unexpected remote lookup") },
+            onUnexpectedFailure = { throw AssertionError(it) })
+        repository.release()
+        repository.release()
+        val local = TestUri("file:///cover.jpg")
+        val result = repository.imageState("Artist", local).last() as ArtistBackdropState.Fallback
+        assertEquals(local, result.artworkUri)
+    }
+
+    @Test
     fun releasingRepositoryCancelsOwnedLookup() = runBlocking {
         val requestStarted = CompletableDeferred<Unit>()
         val requestCancelled = CompletableDeferred<Unit>()

@@ -19,6 +19,97 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NetworkReadPolicyInstrumentedTest {
     @Test
+    fun smbAcquisitionReportsAuthenticationForProbeAndRead() = kotlinx.coroutines.runBlocking {
+        val fs = SmbNetworkFileSystem(this)
+        val source = NetworkLibrarySource("id", "NAS", NetworkLibraryProtocol.Smb,
+            "nas.example", "Music", "user", "key")
+        val missing = NetworkCredentials("", "")
+        try {
+            assertEquals(NetworkAvailability.AuthenticationRequired, fs.probeBlocking(source, missing).availability)
+            val failure = assertThrows(NetworkRemoteIoException::class.java) {
+                fs.openBlocking(source, missing, "song.mp3", 0, -1)
+            }
+            assertEquals(RemoteIoFailureKind.Authentication, failure.kind)
+        } finally {
+            fs.release()
+        }
+    }
+
+    @Test
+    fun positionalReadsRespectShortReadsAndRejectInvalidCounts() {
+        val requests = mutableListOf<Pair<Long, Int>>()
+        NetworkRangeInputStream(4, 2) { position, bytes, offset, length ->
+            requests += position to length
+            bytes[offset] = position.toByte()
+            1
+        }.use {
+            assertThrows(IndexOutOfBoundsException::class.java) { it.read(ByteArray(1), 1, 1) }
+            assertArrayEquals(byteArrayOf(4, 5), it.readBytes())
+            assertEquals(listOf(4L to 2, 5L to 1), requests)
+            assertEquals(0, it.read(ByteArray(0)))
+        }
+        for (result in listOf(-1, 0, 2)) {
+            val stream = NetworkRangeInputStream(0, 1) { _, _, _, _ -> result }
+            val failure = assertThrows(NetworkRemoteIoException::class.java) { stream.read() }
+            assertEquals(if (result == -1) RemoteIoFailureKind.ConnectionReset else RemoteIoFailureKind.Protocol, failure.kind)
+        }
+    }
+
+    @Test
+    fun invalidationDuringReadCannotResumeAtAnAdvancedOffset() {
+        var checks = 0
+        NetworkGenerationGuardInputStream(byteArrayOf(1, 2).inputStream()) { ++checks != 2 }.use {
+            val failure = assertThrows(NetworkRemoteIoException::class.java) { it.read() }
+            assertEquals(failure, assertThrows(NetworkRemoteIoException::class.java) { it.read() })
+            assertThrows(NetworkRemoteIoException::class.java) { it.reset() }
+            assertThrows(NetworkRemoteIoException::class.java) { it.skip(1) }
+        }
+    }
+
+    @Test
+    fun brokenConnectionCloseDoesNotPreventValidatedResume() {
+        val revision = NetworkWebDavRevision("v1", 2)
+        val first = NetworkReadHandle(byteArrayOf(1).inputStream(), 2, revision) {
+            throw java.net.SocketException("reset")
+        }
+        NetworkRecoveringInputStream(first, 0, revision, { true },
+            reopen = { offset, remaining, version ->
+                assertEquals(1L, offset)
+                assertEquals(1L, remaining)
+                assertEquals(revision, version)
+                NetworkReadHandle(byteArrayOf(2).inputStream(), remaining, version) {}
+            }, delay = {}).use {
+            assertArrayEquals(byteArrayOf(1, 2), it.readBytes())
+        }
+    }
+
+    @Test
+    fun chunkedWebDavRangeCannotLeakExtraBytesOrEndEarly() {
+        val source = NetworkLibrarySource("id", "NAS", NetworkLibraryProtocol.WebDav,
+            "https://nas.example", "Music", "user", "key")
+        for (body in listOf(byteArrayOf(3, 4, 5), byteArrayOf(3))) {
+            val connection = object : HttpURLConnection(URL("https://nas.example/Music/song.mp3")) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = HTTP_PARTIAL
+                override fun getContentLengthLong() = -1L
+                override fun getHeaderField(name: String?) = if (name == "Content-Range") "bytes 2-3/6" else null
+                override fun getInputStream() = ByteArrayInputStream(body)
+            }
+            val fs = WebDavNetworkFileSystem(connectionFactory = { connection })
+            try {
+                fs.openBlocking(source, NetworkCredentials("user", "pass"), "Music/song.mp3", 2, 2).use {
+                    if (body.size < 2) assertThrows(java.io.EOFException::class.java) { it.input.readBytes() }
+                    else assertArrayEquals(byteArrayOf(3, 4), it.input.readBytes())
+                }
+            } finally {
+                fs.release()
+            }
+        }
+    }
+
+    @Test
     fun playbackAndOfflineReadsAgreeOnPermanentAndTransientErrors() {
         for ((status, expected) in mapOf(
             410 to RemoteIoFailureKind.PathMissing,

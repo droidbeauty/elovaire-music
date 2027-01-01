@@ -35,19 +35,26 @@ import elovaire.music.droidbeauty.app.domain.search.toSearchableAudiobook
 import elovaire.music.droidbeauty.app.domain.search.buildPickerSongSearchIndex
 import java.util.Locale
 
-private fun sortedDistinctNames(names: Sequence<String>): List<String> = names
-    .distinct()
-    .map { name -> name to name.lowercase(Locale.ROOT) }
-    .sortedBy { it.second }
-    .map { it.first }
-    .toList()
+private inline fun sortedDistinctNames(songs: List<Song>, name: (Song) -> String): List<String> {
+    val names = LinkedHashSet<String>()
+    var last: String? = null
+    for (song in songs) {
+        val label = name(song)
+        if (label != last) names.add(label)
+        last = label
+    }
+    val rows = names.mapTo(ArrayList(names.size)) { it to it.lowercase(Locale.ROOT) }
+    rows.sortBy { it.second }
+    return rows.map { it.first }
+}
 
 private const val SYMBOL_BUCKET = "#"
+private val letterBuckets = ('A'..'Z').map(Char::toString)
 private val bucketLabelComparator = compareBy<String> { if (it == SYMBOL_BUCKET) "ZZ" else it }
 
 private fun bucketKey(label: String): String {
-    val first = label.trim().firstOrNull()?.uppercaseChar() ?: return SYMBOL_BUCKET
-    return if (first in 'A'..'Z') first.toString() else SYMBOL_BUCKET
+    val first = label.firstOrNull { !it.isWhitespace() }?.uppercaseChar() ?: return SYMBOL_BUCKET
+    return if (first in 'A'..'Z') letterBuckets[first - 'A'] else SYMBOL_BUCKET
 }
 
 private fun sortedBucketLabels(labels: Collection<String>): List<String> =
@@ -612,7 +619,7 @@ internal class ElovaireMediaTree(
             private set
         private var favoriteSongsCache: List<Song>? = null
         private var favoriteSongsByTitleCache: List<Song>? = null
-        private val songsByTitle by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        private val titleIndex = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             sortedByDisplayName(songs, Song::title, Song::id)
         }
         private val albumsByTitle by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -626,18 +633,24 @@ internal class ElovaireMediaTree(
             )
         }
         private val recentlyAddedSongs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            val rows = songs.mapTo(ArrayList(songs.size)) { SongSortRow(it) }
-            rows.sortWith { a, b ->
+            if (songs.inOrder { a, b ->
+                    val date = b.dateAddedSeconds.compareTo(a.dateAddedSeconds)
+                    if (date != 0) date else displayOrder(a.title, b.title, a.id, b.id)
+                }
+            ) return@lazy songs
+            val orderByDate = Comparator<SongSortRow> { a, b ->
                 var order = b.song.dateAddedSeconds.compareTo(a.song.dateAddedSeconds)
                 if (order == 0) order = a.titleKey().compareTo(b.titleKey())
                 if (order == 0) order = a.song.title.compareTo(b.song.title)
                 if (order == 0) order = a.song.id.compareTo(b.song.id)
                 order
             }
+            val rows = songs.mapTo(ArrayList(songs.size)) { SongSortRow(it) }
+            rows.sortWith(orderByDate)
             rows.map(SongSortRow::song)
         }
         private val artistNames by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            sortedDistinctNames(songs.asSequence().map(Song::libraryArtistName))
+            sortedDistinctNames(songs, Song::libraryArtistName)
         }
         private val songsByBucket by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             displayNameBuckets(songs, Song::title, Song::id)
@@ -658,7 +671,7 @@ internal class ElovaireMediaTree(
             sortedBucketLabels(artistsByBucket.keys)
         }
         private val genreNames by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            sortedDistinctNames(songs.asSequence().map { it.genre.ifBlank { UNKNOWN_GENRE } })
+            sortedDistinctNames(songs) { it.genre.ifBlank { UNKNOWN_GENRE } }
         }
         private val usefulGenres by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
             songs.any { it.genre.isNotBlank() && it.genre != UNKNOWN_GENRE }
@@ -736,12 +749,18 @@ internal class ElovaireMediaTree(
         ).also { favoriteSongsCache = it }
 
         @Synchronized
-        fun favoriteSongsByTitle(): List<Song> = favoriteSongsByTitleCache ?: sortedByDisplayName(
-            favoriteSongs(),
-            Song::title,
-            Song::id,
-        ).also { favoriteSongsByTitleCache = it }
-        fun songsByTitle(): List<Song> = songsByTitle
+        fun favoriteSongsByTitle(): List<Song> {
+            favoriteSongsByTitleCache?.let { return it }
+            val favorites = when {
+                favoriteSongIds.isEmpty() -> emptyList()
+                titleIndex.isInitialized() && favoriteSongsCache == null ->
+                    titleIndex.value.filter { it.id in favoriteSongIds }
+                else -> sortedByDisplayName(favoriteSongs(), Song::title, Song::id)
+            }
+            favoriteSongsByTitleCache = favorites
+            return favorites
+        }
+        fun songsByTitle(): List<Song> = titleIndex.value
         fun albumsByTitle(): List<Album> = albumsByTitle
         fun nonEmptyPlaylistsByName(): List<Playlist> = nonEmptyPlaylistsByName
         fun recentlyAddedSongs(): List<Song> = recentlyAddedSongs
@@ -839,26 +858,73 @@ private fun <T> displayNameBuckets(
     values: List<T>,
     name: (T) -> String,
     id: (T) -> Long,
-): Map<String, Lazy<List<T>>> = values.groupBy { bucketKey(name(it)) }
-    .mapValues { (_, rows) -> lazy { sortedByDisplayName(rows, name, id) } }
+): Map<String, Lazy<List<T>>> {
+    val groups = LinkedHashMap<String, MutableList<T>>()
+    var previous: String? = null
+    var bucket: MutableList<T>? = null
+    for (value in values) {
+        val key = bucketKey(name(value))
+        if (bucket == null || key != previous) {
+            bucket = groups.getOrPut(key) { ArrayList() }
+            previous = key
+        }
+        bucket.add(value)
+    }
+    return groups.mapValues { (_, rows) -> lazy { sortedByDisplayName(rows, name, id) } }
+}
 
 private fun <T> sortedByDisplayName(
     values: List<T>,
     name: (T) -> String,
     id: (T) -> Long,
-): List<T> = values
-    .map { value ->
+): List<T> {
+    if (values.inOrder { a, b -> displayOrder(name(a), name(b), id(a), id(b)) }) return values
+    val rows = values.mapTo(ArrayList(values.size)) { value ->
         val originalName = name(value)
         DisplayNameSortKey(value, originalName.lowercase(Locale.ROOT), originalName, id(value))
     }
-    .sortedWith(
-        compareBy<DisplayNameSortKey<T>>(
-            DisplayNameSortKey<T>::normalizedName,
-            DisplayNameSortKey<T>::originalName,
-            DisplayNameSortKey<T>::id,
-        ),
-    )
-    .map(DisplayNameSortKey<T>::value)
+    val order = Comparator<DisplayNameSortKey<T>> { a, b ->
+        var result = a.normalizedName.compareTo(b.normalizedName)
+        if (result == 0) result = a.originalName.compareTo(b.originalName)
+        if (result == 0) result = a.id.compareTo(b.id)
+        result
+    }
+    rows.sortWith(order)
+    return rows.map(DisplayNameSortKey<T>::value)
+}
+
+private inline fun <T> List<T>.inOrder(compare: (T, T) -> Int): Boolean {
+    if (size < 2) return true
+    val items = iterator()
+    var previous = items.next()
+    while (items.hasNext()) {
+        val current = items.next()
+        if (compare(previous, current) > 0) return false
+        previous = current
+    }
+    return true
+}
+
+// Match Locale.ROOT lexical order without allocating lowercase copies for ordered ASCII rows.
+private fun displayOrder(a: String, b: String, aId: Long, bId: Long): Int {
+    for (i in 0 until minOf(a.length, b.length)) {
+        val left = a[i]
+        val right = b[i]
+        if (left > '~' || right > '~') {
+            val result = a.lowercase(Locale.ROOT).compareTo(b.lowercase(Locale.ROOT))
+            if (result != 0) return result
+            val original = a.compareTo(b)
+            return if (original != 0) original else aId.compareTo(bId)
+        }
+        if (left == right) continue
+        val result = left.lowercaseChar().compareTo(right.lowercaseChar())
+        if (result != 0) return result
+    }
+    val length = a.length.compareTo(b.length)
+    if (length != 0) return length
+    val original = a.compareTo(b)
+    return if (original != 0) original else aId.compareTo(bId)
+}
 
 private inline fun List<Song>.groupByLibraryName(name: (Song) -> String): Map<String, List<Song>> {
     val groups = HashMap<String, MutableList<Song>>()

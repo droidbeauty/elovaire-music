@@ -70,14 +70,17 @@ internal data class RootSongIndexes(
 )
 
 internal fun buildRootSongIndexes(songs: List<Song>): RootSongIndexes {
-    val songsById = LinkedHashMap<Long, Song>(songs.size)
-    songs.forEach { song ->
-        songsById[song.id] = song
+    val songsById = songs.associateBy(Song::id)
+    // Only used when the album is absent from albumsById. Retain just the last fallback queue.
+    val lock = Any()
+    var lastAlbum: Pair<Long, List<Song>>? = null
+    fun membership(albumId: Long): List<Song> = synchronized(lock) {
+        lastAlbum?.let { if (it.first == albumId) return it.second }
+        songs.filter { it.albumId == albumId }.also { lastAlbum = albumId to it }
     }
-    val membership by lazy { songs.groupBy(Song::albumId) }
     return RootSongIndexes(
         songsById = songsById,
-        songsForAlbumId = { albumId -> membership[albumId].orEmpty() },
+        songsForAlbumId = ::membership,
     )
 }
 

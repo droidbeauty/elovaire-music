@@ -41,8 +41,8 @@ import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireSpacing
 import elovaire.music.droidbeauty.app.ui.theme.InkText
 
-private val ActiveTabIconSize = 24.dp
-private val InactiveTabIconSize = 22.dp
+private val ActiveTabIconSize = 22.dp
+private val InactiveTabIconSize = 20.dp
 
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -74,7 +74,8 @@ internal fun BottomNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ElovaireSpacing.bottomNavigationBodyHeight)
-                .padding(horizontal = 16.dp)
+                // Each slot loses 2dp of icon width and 2dp of space between icons.
+                .padding(horizontal = 16.dp + 2.dp * destinations.size)
                 .selectableGroup()
                 .align(Alignment.TopCenter),
             verticalAlignment = Alignment.CenterVertically,

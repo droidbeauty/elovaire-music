@@ -85,7 +85,7 @@ internal fun RecentlyAddedAlbumsScreen(
         if (selectedAlbumIds.isEmpty()) emptyList() else albums.filter { it.id in selectedAlbumIds }
     }
     val selectedSongs = remember(selectedAlbums) {
-        selectedAlbums.flatMap(Album::songs).distinctBy(Song::id)
+        selectedAlbumTracks(selectedAlbums)
     }
     val combinedAlbum = remember(selectedSongs) {
         Album(
@@ -124,13 +124,13 @@ internal fun RecentlyAddedAlbumsScreen(
     val revealRegistry = rememberMotionRevealRegistry()
     val motionSpecs = rememberMotionSpecs()
     val motionTransitions = rememberMotionTransitions()
-    val selectionTopInset by animateDpAsState(
+    val selectionTopInset = animateDpAsState(
         targetValue = if (selectionModeActive) 50.dp else 0.dp,
         animationSpec = motionSpecs.contentSize(),
         label = "recently_added_selection_top_inset",
     )
     val searchBarAreaHeight = 76.dp
-    val contentTopInset = detailTopBarOccupiedHeight() + selectionTopInset + searchBarAreaHeight
+    val contentTopInset = detailTopBarOccupiedHeight() + searchBarAreaHeight
     val searchBarHazeState = rememberHazeState()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -139,8 +139,7 @@ internal fun RecentlyAddedAlbumsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        top = contentTopInset,
-                        bottom = bottomPadding,
+                        PaddingValues(top = contentTopInset, bottom = bottomPadding).withAnimatedTop(selectionTopInset),
                     ),
             )
         } else {
@@ -161,7 +160,7 @@ internal fun RecentlyAddedAlbumsScreen(
                         top = contentTopInset,
                         end = ElovaireSpacing.screenHorizontalPadding,
                         bottom = bottomPadding + 12.dp,
-                    ),
+                    ).withAnimatedTop(selectionTopInset),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     itemsIndexed(
@@ -214,6 +213,7 @@ internal fun RecentlyAddedAlbumsScreen(
                 FastScrollbar(
                     state = listState,
                     topInset = contentTopInset,
+                    animatedTopInset = selectionTopInset,
                     bottomInset = bottomPadding + 16.dp,
                 )
             }
@@ -224,7 +224,7 @@ internal fun RecentlyAddedAlbumsScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(
-                    top = detailTopBarOccupiedHeight() + selectionTopInset,
+                    PaddingValues(top = detailTopBarOccupiedHeight()).withAnimatedTop(selectionTopInset),
                 )
                 .height(searchBarAreaHeight),
             contentAlignment = Alignment.Center,

@@ -81,8 +81,8 @@ data class LyricsPayload(
             ),
             switchGraceMs,
         )
-        if (timingScale == 1f) return delayedPositionMs
-        return (delayedPositionMs / timingScale).toLong()
+        if (delayedPositionMs < 0L || timingScale == 1f) return delayedPositionMs
+        return (delayedPositionMs / timingScale.toDouble()).toLong()
     }
 }
 

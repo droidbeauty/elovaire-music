@@ -530,7 +530,6 @@ internal fun SettingsRouteHost(
         onOpenServerSettings = routeActions::openServerSettings,
         onOpenManagePlaylists = routeActions::openManagePlaylists,
         onOpenSmartPlaylistSettings = routeActions::openSmartPlaylistSettings,
-        onOpenNowPlayingBarStyle = routeActions::openNowPlayingBarStyle,
         onOpenHomeLayout = routeActions::openHomeLayout,
         onOpenPrivacyPolicy = routeActions::openPrivacyPolicy,
         onOpenChangelog = routeActions::openChangelog,
@@ -541,7 +540,8 @@ internal fun SettingsRouteHost(
 
 @Composable
 internal fun ServerSettingsRouteHost(routeActions: RootRouteActions, padding: RootRoutePadding) {
-    ServerSettingsScreen(routeActions.settings.serverSettings, padding.detailBottom, routeActions::navigateUp)
+    ServerSettingsScreen(routeActions.settings.serverSettings, padding.detailBottom,
+        routeActions::navigateUp, routeActions::openLibraryFolders)
 }
 
 @Composable

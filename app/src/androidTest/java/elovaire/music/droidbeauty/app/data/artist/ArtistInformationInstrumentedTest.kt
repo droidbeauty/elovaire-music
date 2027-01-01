@@ -8,7 +8,12 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,6 +21,51 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ArtistInformationInstrumentedTest {
+    @Test
+    fun shutdownCancelsArtworkAndKeepsLocalFallbackForLaterCollectors() = runBlocking {
+        val calls = AtomicInteger()
+        val started = CompletableDeferred<Unit>()
+        val repository = ArtistImageRepository(scope = this, client = ArtistImageClient {
+            calls.incrementAndGet()
+            started.complete(Unit)
+            awaitCancellation()
+        })
+        try {
+            withTimeout(5_000) {
+                val task = async { repository.imageState("Artist", null).last() }
+                started.await()
+                repository.release()
+                task.join()
+                assertTrue(task.isCancelled)
+                val local = android.net.Uri.parse("content://fixture/cover")
+                val result = repository.imageState("Artist", local).last() as ArtistBackdropState.Fallback
+                assertEquals(local, result.artworkUri)
+                assertEquals(1, calls.get())
+            }
+        } finally {
+            repository.release()
+        }
+    }
+
+    @Test
+    fun oversizedCacheCannotSupplyOfflineArtistMetadata() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(target.cacheDir, "bounded-artist-${System.nanoTime()}")
+        val context = object : ContextWrapper(target) {
+            override fun getCacheDir(): File = root
+        }
+        try {
+            val file = File(root, "artist-info-v2/${"artist".artistCacheKey()}.json")
+            file.parentFile!!.mkdirs()
+            file.writeText("""{"artist":"artist","status":"not_found"}""" + " ".repeat(2 * 1024 * 1024))
+            val reader = CachedArtistDiscographyReader(context, fixture { error("Offline") }, onlineServicesEnabled = { false })
+            assertEquals(ArtistDiscographyResult.Unavailable, reader.discography("Artist"))
+            assertTrue(!file.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     private fun fixture(body: (java.net.URL) -> String) = BoundedHttpTransport(openConnection = { url ->
         object : HttpURLConnection(url) {
             override fun connect() = Unit

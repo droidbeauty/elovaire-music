@@ -14,6 +14,91 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
+class EqualizerFilterStateTest {
+    @Test
+    fun neutralFlushPreservesFirstPcm32FrameAfterActiveBands() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_32BIT))
+        processor.updateSettings(EqSettings(bands = List(18) { 0.5f }))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(ByteBuffer.allocateDirect(4096))
+        processor.output
+        processor.updateSettings(EqSettings())
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val frame = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder())
+        frame.putInt(123456789).putInt(-123456789).flip()
+        processor.queueInput(frame)
+        val output = processor.output
+        assertEquals(123456789, output.int)
+        assertEquals(-123456789, output.int)
+        assertTrue(processor.isSettledForBypass)
+    }
+
+    @Test
+    fun diagnosticsCountSimultaneousToneFilters() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.updateSettings(EqSettings(midrange = 0.5f, treble = 0.6f))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(ByteBuffer.allocateDirect(4096))
+        assertEquals(2, processor.debugSnapshot().activeFilterCount)
+    }
+
+    @Test
+    fun reusedEffectsMatchFreshProcessingAcrossSeeksAndFormatChanges() {
+        val settings = EqSettings(
+            bands = List(18) { if (it == 2) 0.6f else 0f },
+            bass = 0.5f,
+            spaciousness = 0.8f,
+            harmonicEnabled = true,
+            reverbDurationMs = 500,
+            reverbProfile = ReverbProfile.Wet,
+        )
+        fun render(processor: EqualizerAudioProcessor, rate: Int, channels: Int): ByteArray {
+            processor.updateSettings(settings)
+            processor.configure(AudioProcessor.AudioFormat(rate, channels, C.ENCODING_PCM_16BIT))
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            val input = ByteBuffer.allocateDirect(8192 * channels).order(ByteOrder.nativeOrder())
+            repeat(input.capacity() / 2) { input.putShort((it * 127).toShort()) }
+            input.flip()
+            processor.queueInput(input)
+            val output = processor.output
+            return ByteArray(output.remaining()).also { output.get(it) }
+        }
+        val reused = EqualizerAudioProcessor()
+        render(reused, 48_000, 2)
+        for ((rate, channels) in listOf(48_000 to 2, 44_100 to 2, 44_100 to 1, 44_100 to 2)) {
+            assertArrayEquals(render(EqualizerAudioProcessor(), rate, channels), render(reused, rate, channels))
+        }
+    }
+
+    @Test
+    fun reenabledBandDoesNotReplayOldFilterHistory() {
+        val processor = EqualizerAudioProcessor()
+        processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val active = EqSettings(preampDb = -1f, bands = List(18) { if (it == 4) 0.9f else 0f })
+        val input = ByteBuffer.allocateDirect(1024).order(ByteOrder.nativeOrder())
+        repeat(256) { input.putFloat(if (it < 128) 0.5f else -0.5f) }
+        fun feed(blocks: Int) {
+            repeat(blocks) {
+                input.rewind()
+                processor.queueInput(input)
+                assertEquals(input.capacity(), processor.output.remaining())
+            }
+        }
+        processor.updateSettings(active)
+        feed(150)
+        processor.updateSettings(EqSettings(preampDb = -1f))
+        feed(200)
+        processor.updateSettings(active)
+        processor.queueInput(ByteBuffer.allocateDirect(1024).order(ByteOrder.nativeOrder()))
+        val output = processor.output
+        assertEquals(1024, output.remaining())
+        while (output.hasRemaining()) assertEquals(0f, output.float, 0f)
+    }
+}
+
 class EqualizerAudioProcessorTest {
     @Test
     fun partialNeutralFramePreventsBypassUntilDrained() {
@@ -83,8 +168,8 @@ class EqualizerAudioProcessorTest {
         val applications = processor.debugSnapshot().coefficientApplications
         val active = process(32)
         assertTrue(active > dynamic)
-        // Only the eight tone filters per channel need updates while the band gains are stable.
-        assertEquals(2L * 8 * (active - dynamic), processor.debugSnapshot().coefficientApplications - applications)
+        // The steady detector sees no new reduction, so even the tone coefficients stay unchanged.
+        assertEquals(applications, processor.debugSnapshot().coefficientApplications)
         processor.configure(AudioProcessor.AudioFormat(96_000, 2, C.ENCODING_PCM_16BIT))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         assertTrue(process(1) > active)

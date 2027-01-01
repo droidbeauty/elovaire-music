@@ -333,6 +333,7 @@ private val portableSettingKeys = setOf(
             "audiobook_resume_playback",
             "audiobook_rewind_on_resume",
             "home_module_order",
+            "playlist_layout_mode",
             "audiobook_playback_speed",
             "smart_playlist_enabled_types",
             "smart_playlist_max_songs",

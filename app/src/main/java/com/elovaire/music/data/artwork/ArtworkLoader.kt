@@ -620,31 +620,32 @@ internal object ArtworkBitmapCache {
         }
     }
 
+    // Cache lookup and admission must be atomic for both blocking and suspending callers.
+    private inline fun claim(
+        key: String,
+        cached: (Bitmap) -> Nothing,
+        onOwner: () -> Unit,
+    ): PendingArtworkLoad? = synchronized(this) {
+        cache.get(key)?.let(cached)
+        inFlight[key]?.let { return it }
+        if (inFlight.size >= MAX_IN_FLIGHT) return null
+        onOwner()
+        PendingArtworkLoad().also { inFlight[key] = it }
+    }
+
     fun getOrLoad(
         key: String,
         onAdmissionRejected: () -> Unit = {},
         decode: () -> Bitmap?,
     ): Bitmap? {
         while (true) {
-            var ownedLoad: PendingArtworkLoad? = null
-            val waitFor: PendingArtworkLoad?
-            synchronized(this) {
-                cache.get(key)?.let { return it }
-                val existing = inFlight[key]
-                if (existing != null) {
-                    waitFor = existing
-                } else if (inFlight.size < MAX_IN_FLIGHT) {
-                    ownedLoad = PendingArtworkLoad().also { inFlight[key] = it }
-                    waitFor = null
-                } else {
-                    // Synchronous callers do not park behind unrelated work. Suspending
-                    // UI callers retry on completion, without holding an IO thread.
-                    onAdmissionRejected()
-                    return null
-                }
+            var owner = false
+            val completed = claim(key, { return it }) { owner = true }
+            if (completed == null) {
+                onAdmissionRejected()
+                return null
             }
-            if (ownedLoad == null) {
-                val completed = waitFor ?: continue
+            if (!owner) {
                 try {
                     val loaded = completed.future.get()
                     if (!completed.invalidated) return loaded
@@ -658,9 +659,8 @@ internal object ArtworkBitmapCache {
                     if (!completed.invalidated && cause !is CancellationException) throw cause
                 }
             } else {
-                val pending = requireNotNull(ownedLoad)
-                val loaded = decodeAndComplete(key, pending, decode)
-                if (!pending.invalidated) return loaded
+                val loaded = decodeAndComplete(key, completed, decode)
+                if (!completed.invalidated) return loaded
             }
         }
     }
@@ -669,40 +669,19 @@ internal object ArtworkBitmapCache {
         while (true) {
             currentCoroutineContext().ensureActive()
             val completedRevision = _completedDecodes.value
-            var cached: Bitmap? = null
-            var sharedLoad: PendingArtworkLoad? = null
-            var ownedLoad: PendingArtworkLoad? = null
-            var waitForAdmission = false
-            synchronized(this) {
-                cached = cache.get(key)
-                if (cached == null) {
-                    val existing = inFlight[key]
-                    if (existing != null) {
-                        sharedLoad = existing
-                    } else if (inFlight.size < MAX_IN_FLIGHT) {
-                        PendingArtworkLoad().also { pending ->
-                            inFlight[key] = pending
-                            ownedLoad = pending
-                        }
-                    } else {
-                        waitForAdmission = true
-                    }
-                }
+            var owner = false
+            val pending = claim(key, { return it }) { owner = true }
+            if (pending == null) {
+                _completedDecodes.first { it != completedRevision }
+                continue
             }
-            cached?.let { return it }
-            sharedLoad?.let { pending ->
+            if (!owner) {
                 val result = awaitArtworkLoad(pending.future)
                 if (!pending.invalidated && result.exceptionOrNull() !is CancellationException) {
                     return result.getOrThrow()
                 }
                 continue
             }
-            if (waitForAdmission) {
-                _completedDecodes.first { it != completedRevision }
-                continue
-            }
-
-            val pending = requireNotNull(ownedLoad)
             val loaded = decodeAndComplete(key, pending, decode)
             if (!pending.invalidated) return loaded
         }

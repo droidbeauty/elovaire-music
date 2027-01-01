@@ -8,6 +8,8 @@ import elovaire.music.droidbeauty.app.ui.theme.mediaTitle
 import elovaire.music.droidbeauty.app.ui.theme.ElovaireRadii
 import elovaire.music.droidbeauty.app.ui.interaction.elovaireCombinedClickable
 import elovaire.music.droidbeauty.app.ui.interaction.mediaContextClick
+import elovaire.music.droidbeauty.app.ui.interaction.elovairePressScale
+import elovaire.music.droidbeauty.app.ui.interaction.rememberElovaireInteractionSource
 import elovaire.music.droidbeauty.app.ui.screens.common.readableSecondaryTextColor
 
 import androidx.activity.compose.BackHandler
@@ -16,7 +18,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import elovaire.music.droidbeauty.app.ui.motion.InlineActionMotionHost
 import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -45,10 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -92,7 +93,10 @@ internal fun PlaylistsScreen(
 ) {
     val motionTransitions = rememberMotionTransitions()
     val motionSpecs = rememberMotionSpecs()
-    val playlistGridCells = playlistGridColumns(LocalRootWindowSizeClass.current.width)
+    val layout = rememberPlaylistLayout()
+    val compact = layout == AlbumLayoutMode.Compact
+    val playlistGridCells = if (compact) GridCells.Fixed(1)
+        else collectionGridCells(LocalRootWindowSizeClass.current.width, dense = layout == AlbumLayoutMode.DenseGrid)
     val scope = rememberCoroutineScope()
     var playlistBeingRenamedId by rememberSaveable { mutableStateOf<Long?>(null) }
     val playlistBeingRenamed = playlists.findUserPlaylist(playlistBeingRenamedId)
@@ -105,7 +109,7 @@ internal fun PlaylistsScreen(
     }
     val gridState = rememberElovaireLazyGridState("playlists_screen", scrollRequestVersion = scrollToTopRequestVersion)
     val editMode = playlistsReady && selectedPlaylistIds.isNotEmpty()
-    val selectionTopInset by animateDpAsState(
+    val selectionTopInset = animateDpAsState(
         targetValue = if (editMode) 50.dp else 0.dp,
         animationSpec = motionSpecs.contentSize(),
         label = "playlist_selection_top_inset",
@@ -148,11 +152,11 @@ internal fun PlaylistsScreen(
                     .ensureSingleItemRubberBand(gridState),
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
-                    top = topPadding + selectionTopInset,
+                    top = topPadding,
                     end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = 16.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                ).withAnimatedTop(selectionTopInset),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else ElovaireSpacing.moduleInset),
                 horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
             ) {
                 items(
@@ -163,6 +167,7 @@ internal fun PlaylistsScreen(
                     PlaylistGridTile(
                         playlist = row.playlist,
                         previewSongs = row.previewSongs,
+                        compact = compact,
                         selected = row.playlist.id in selectedPlaylistIds,
                         selectionMode = editMode,
                         onClick = { origin ->
@@ -180,15 +185,6 @@ internal fun PlaylistsScreen(
                     )
                 }
                 if (smartPlaylists.isNotEmpty()) {
-                    if (playlistRows.isNotEmpty()) {
-                        item(
-                            key = "smart_mix_separator",
-                            span = { GridItemSpan(maxLineSpan) },
-                            contentType = "playlist_section_separator",
-                        ) {
-                            SmartMixSeparator()
-                        }
-                    }
                     item(
                         key = "smart_mix_header",
                         span = { GridItemSpan(maxLineSpan) },
@@ -197,7 +193,10 @@ internal fun PlaylistsScreen(
                         SectionHeading(
                             title = playlistMainCopy(LocalAppLanguage.current).smartMixes,
                             iconResId = R.drawable.ic_lucide_list_music,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                            modifier = Modifier.padding(
+                                top = if (playlistRows.isEmpty()) 4.dp else if (compact) 18.dp else ElovaireSpacing.itemGap,
+                                bottom = if (compact) ElovaireSpacing.sectionHeaderGap else 0.dp,
+                            ),
                         )
                     }
                     item(
@@ -218,7 +217,8 @@ internal fun PlaylistsScreen(
             }
             FastScrollbar(
                 state = gridState,
-                topInset = topPadding + selectionTopInset + 12.dp,
+                topInset = topPadding + 12.dp,
+                animatedTopInset = selectionTopInset,
                 bottomInset = 16.dp,
             )
         }
@@ -288,9 +288,6 @@ internal fun PlaylistsScreen(
     }
 }
 
-private fun playlistGridColumns(width: RootWindowWidthClass): GridCells =
-    if (width == RootWindowWidthClass.Compact) GridCells.Fixed(2) else GridCells.Adaptive(170.dp)
-
 @Composable
 private fun BoxScope.PlaylistEmptyContent(playlistsFailed: Boolean, playlistsReady: Boolean) {
     when {
@@ -308,17 +305,6 @@ private fun BoxScope.PlaylistEmptyContent(playlistsFailed: Boolean, playlistsRea
 }
 
 @Composable
-private fun SmartMixSeparator() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .height(1.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
-    )
-}
-
-@Composable
 private fun SmartPlaylistListRow(
     result: SmartPlaylistResult,
     onClick: (ExpandOrigin) -> Unit,
@@ -326,16 +312,17 @@ private fun SmartPlaylistListRow(
     val language = LocalAppLanguage.current
     val title = result.playlist.builtInType?.let { builtInSmartPlaylistTitle(it, language) } ?: result.playlist.name
     val screenSizePx = screenContainerSizePx()
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
     val songs = result.songs
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .then(placement.modifier)
             .elovaireClickable {
-                onClick(bounds.toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat()))
+                onClick(placement.bounds().toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat()))
             }
-            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = 18.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = ElovaireSpacing.moduleInset, vertical = ElovaireSpacing.mediaRowInset),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -386,6 +373,7 @@ private fun SmartPlaylistListRow(
 internal fun PlaylistGridTile(
     playlist: Playlist,
     previewSongs: List<Song>,
+    compact: Boolean = false,
     selected: Boolean,
     selectionMode: Boolean,
     onClick: (ExpandOrigin) -> Unit,
@@ -395,17 +383,49 @@ internal fun PlaylistGridTile(
     val screenWidthPx = screenSizePx.width.toFloat()
     val screenHeightPx = screenSizePx.height.toFloat()
     val language = LocalAppLanguage.current
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
 
+    val source = rememberElovaireInteractionSource()
+    val interaction = Modifier
+        .then(placement.modifier)
+        .elovairePressScale(interactionSource = source, label = "playlist_press")
+        .mediaContextClick(onOpen = onLongPress)
+        .elovaireCombinedClickable(
+            interactionSource = source,
+            onClick = { onClick(placement.bounds().toExpandOrigin(screenWidthPx, screenHeightPx)) },
+            onLongClick = onLongPress,
+        )
+        .semantics { if (selectionMode && !playlist.isSystem) this.selected = selected }
+    @Composable
+    fun Labels(modifier: Modifier) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
+            Text(
+                text = playlist.name,
+                style = MaterialTheme.typography.mediaTitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = localizedCountLabel(playlist.songIds.size, "song", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = readableSecondaryTextColor(),
+            )
+        }
+    }
+    if (compact) {
+        Row(
+            interaction.fillMaxWidth().padding(vertical = ElovaireSpacing.mediaRowInset),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
+        ) {
+            PlaylistArtworkPreview(previewSongs, playlist.name, Modifier.size(ElovaireSpacing.mediaRowArtwork))
+            Labels(Modifier.weight(1f))
+            if (selectionMode && !playlist.isSystem) PlaylistSelectionIndicator(selected)
+        }
+        return
+    }
     Column(
-        modifier = Modifier
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
-            .mediaContextClick(onOpen = onLongPress)
-            .elovaireCombinedClickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                onClick = { onClick(bounds.toExpandOrigin(screenWidthPx, screenHeightPx)) },
-                onLongClick = onLongPress,
-            ),
+        modifier = interaction,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
@@ -424,19 +444,7 @@ internal fun PlaylistGridTile(
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
-            Text(
-                text = playlist.name,
-                style = MaterialTheme.typography.mediaTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = localizedCountLabel(playlist.songIds.size, "song", language),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Labels(Modifier.fillMaxWidth())
     }
 }
 

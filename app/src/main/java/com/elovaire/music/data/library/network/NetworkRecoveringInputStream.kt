@@ -70,7 +70,8 @@ internal class NetworkRecoveringInputStream(
             handle.close()
         } catch (closeFailure: IOException) {
             if (failure !== closeFailure) failure.addSuppressed(closeFailure)
-            throw failure
+            // A broken socket can also fail on close. Retry only the original read, under the same revision.
+            if (closeFailure is InterruptedIOException && closeFailure !is java.net.SocketTimeoutException) throw failure
         }
         while (true) {
             checkCurrent()

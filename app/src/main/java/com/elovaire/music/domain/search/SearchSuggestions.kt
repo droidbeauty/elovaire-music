@@ -21,7 +21,7 @@ internal fun buildSuggestedAlbums(
     val seen = HashSet<Long>(6)
     val output = ArrayList<Album>(6)
 
-    if (collectSuggestedAlbums(
+    if (albumPlayCounts.isNotEmpty() && collectSuggestedAlbums(
             albums = albums,
             albumPlayCounts = albumPlayCounts,
             recentAlbumIdSet = recentAlbumIdSet,
@@ -68,11 +68,13 @@ private fun collectSuggestedAlbums(
     if (remaining <= 0) return true
     val heap = PriorityQueue<IndexedSuggestedAlbumCandidate>(remaining, comparator.reversed())
     val heapByAlbumId = HashMap<Long, IndexedSuggestedAlbumCandidate>(remaining)
+    val hasCounts = albumPlayCounts.isNotEmpty()
+    val hasRecents = recentAlbumIdSet.isNotEmpty()
     albums.forEachIndexed { index, searchableAlbum ->
         val album = searchableAlbum.album
-        val playCount = albumPlayCounts[album.id] ?: 0
+        val playCount = if (hasCounts) albumPlayCounts[album.id] ?: 0 else 0
         if (!matches(playCount)) return@forEachIndexed
-        val isRecent = album.id in recentAlbumIdSet
+        val isRecent = hasRecents && album.id in recentAlbumIdSet
         val existing = heapByAlbumId[album.id]
         val worst = if (existing == null && heap.size == remaining) requireNotNull(heap.peek()) else null
         val threshold = existing ?: worst

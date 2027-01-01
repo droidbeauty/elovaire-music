@@ -65,7 +65,7 @@ internal object CroatianTranslations {
     const val equalizer_preampLabel_1 = "Pretpojačalo"
     const val externalAudio_externalAudioLabel_1 = "Vanjski zvuk"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Pritisnite i zadržite odjeljak pa ga povucite na novo mjesto", "Posljednje reproducirano", "Fiksni položaj", "Premjesti gore", "Premjesti dolje", "Promijeni redoslijed")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Raspored početne stranice"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Postavke rasporeda"
     const val home_albumOfDayTitle_1 = "Album dana"
     const val home_firstLaunchPermissionButton_1 = "Dopusti pristup pohrani"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacija prema zadanim postavkama skenira mapu Music kako bi pronašla glazbu na uređaju"

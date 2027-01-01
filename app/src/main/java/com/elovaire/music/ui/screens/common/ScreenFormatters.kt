@@ -162,19 +162,54 @@ private const val HOME_FAVORITE_ALBUM_LIMIT = 6
 private const val HOME_RECENT_ALBUM_LIMIT = 6
 private const val HOME_RECENT_SONG_LIMIT = 5
 
-internal fun distinctMusicArtistCount(songs: List<Song>): Int {
+internal data class MusicCounts(val songs: Int, val artists: Int, val genres: Int)
+
+internal fun musicCounts(songs: List<Song>): MusicCounts {
     val artists = HashSet<String>()
-    songs.forEach { song ->
-        artists += song.albumArtist?.takeIf { it.isNotBlank() }
-            ?: song.artist.ifBlank { "Unknown Artist" }
+    val genres = HashSet<String>()
+    var total = 0
+    var lastArtist: String? = null
+    var lastGenre: String? = null
+    for (song in songs) {
+        if (song.mediaKind != AudioMediaKind.Music) continue
+        total++
+        val artist = song.albumArtist?.takeIf(String::isNotBlank) ?: song.artist.ifBlank { "Unknown Artist" }
+        val genre = song.genre.ifBlank { "Unknown Genre" }
+        if (artist != lastArtist) artists.add(artist)
+        if (genre != lastGenre) genres.add(genre)
+        lastArtist = artist
+        lastGenre = genre
     }
-    return artists.size
+    return MusicCounts(total, artists.size, genres.size)
 }
 
-internal fun distinctMusicGenreCount(songs: List<Song>): Int {
-    val genres = HashSet<String>()
-    songs.forEach { song -> genres += song.genre.ifBlank { "Unknown Genre" } }
-    return genres.size
+internal fun selectedAlbumTracks(albums: List<Album>): List<Song> {
+    if (albums.isEmpty()) return emptyList()
+    val count = albums.sumOf { it.songs.size }
+    val tracks = ArrayList<Song>(count)
+    var ids: HashSet<Long>? = null
+    for (album in albums) {
+        for (song in album.songs) {
+            // Increasing IDs are already unique. Materialize membership only at the first inversion.
+            if (ids == null && tracks.isNotEmpty() && song.id <= tracks.last().id) {
+                ids = tracks.mapTo(HashSet(count + count / 3 + 1), Song::id)
+            }
+            if (ids == null || ids.add(song.id)) tracks.add(song)
+        }
+    }
+    return tracks
+}
+
+private fun <T> List<T>.sortedIfNeeded(order: Comparator<T>): List<T> {
+    if (size < 2) return this
+    val iterator = iterator()
+    var previous = iterator.next()
+    while (iterator.hasNext()) {
+        val next = iterator.next()
+        if (order.compare(previous, next) > 0) return sortedWith(order)
+        previous = next
+    }
+    return this
 }
 
 internal data class AlbumCollectionSortEntry(
@@ -217,26 +252,26 @@ internal fun sortedAlbumEntries(
     entries: List<AlbumCollectionSortEntry>,
     sortMode: AlbumSortMode,
 ): List<AlbumCollectionSortEntry> = when (sortMode) {
-    AlbumSortMode.Artist -> entries.sortedWith(
+    AlbumSortMode.Artist -> entries.sortedIfNeeded(
         compareBy<AlbumCollectionSortEntry> { it.artistKey }.thenBy { it.titleKey },
     )
-    AlbumSortMode.Album -> entries.sortedWith(
+    AlbumSortMode.Album -> entries.sortedIfNeeded(
         compareBy<AlbumCollectionSortEntry> { it.titleKey }.thenBy { it.artistKey },
     )
-    AlbumSortMode.ReleaseYear -> entries.sortedWith(
+    AlbumSortMode.ReleaseYear -> entries.sortedIfNeeded(
         compareBy<AlbumCollectionSortEntry> { it.releaseYear == null }
             .thenByDescending { it.releaseYear }
             .thenBy { it.titleKey }
             .thenBy { it.artistKey }
             .thenBy { it.album.id },
     )
-    AlbumSortMode.DateAdded -> entries.sortedWith(
-        compareBy<AlbumCollectionSortEntry> { it.dateAddedSeconds <= 0L }
-            .thenByDescending { it.dateAddedSeconds }
-            .thenBy { it.titleKey }
-            .thenBy { it.artistKey }
-            .thenBy { it.album.id },
-    )
+    AlbumSortMode.DateAdded -> entries.sortedIfNeeded { a, b ->
+        var order = b.dateAddedSeconds.compareTo(a.dateAddedSeconds)
+        if (order == 0) order = a.titleKey.compareTo(b.titleKey)
+        if (order == 0) order = a.artistKey.compareTo(b.artistKey)
+        if (order == 0) order = a.album.id.compareTo(b.album.id)
+        order
+    }
 }
 
 internal sealed interface AlbumCollectionDisplayItem {
@@ -301,17 +336,19 @@ internal fun songCollectionSortEntries(songs: List<Song>): List<SongCollectionSo
 internal fun sortSongCollection(
     entries: List<SongCollectionSortEntry>,
     sortMode: SongSortMode,
-): List<Song> = when (sortMode) {
-    SongSortMode.Title -> entries.sortedWith(
-        compareBy<SongCollectionSortEntry> { it.titleKey }.thenBy { it.artistKey }.thenBy { it.albumKey },
-    )
-    SongSortMode.Artist -> entries.sortedWith(
-        compareBy<SongCollectionSortEntry> { it.artistKey }.thenBy { it.titleKey }.thenBy { it.albumKey },
-    )
-    SongSortMode.Album -> entries.sortedWith(
-        compareBy<SongCollectionSortEntry> { it.albumKey }.thenBy { it.titleKey }.thenBy { it.artistKey },
-    )
-}.map(SongCollectionSortEntry::song)
+): List<Song> {
+    val order = when (sortMode) {
+        SongSortMode.Title -> Comparator<SongCollectionSortEntry> { a, b ->
+            var result = a.titleKey.compareTo(b.titleKey)
+            if (result == 0) result = a.artistKey.compareTo(b.artistKey)
+            if (result == 0) result = a.albumKey.compareTo(b.albumKey)
+            result
+        }
+        SongSortMode.Artist -> compareBy<SongCollectionSortEntry> { it.artistKey }.thenBy { it.titleKey }.thenBy { it.albumKey }
+        SongSortMode.Album -> compareBy<SongCollectionSortEntry> { it.albumKey }.thenBy { it.titleKey }.thenBy { it.artistKey }
+    }
+    return entries.sortedIfNeeded(order).map(SongCollectionSortEntry::song)
+}
 
 internal fun artistEntriesFor(songs: List<Song>): List<ArtistEntry> {
     data class ArtistCounts(
@@ -413,21 +450,26 @@ private fun formatTimestamp(durationMs: Long): String {
     val zero = if (cached != null && cached.first == locale) cached.second else {
         DecimalFormatSymbols.getInstance(locale).zeroDigit.also { timestampDigits = locale to it }
     }
-    return buildString(16) {
-        fun appendNumber(value: Long, padded: Boolean = false) {
-            if (padded && value < 10L) append(zero)
-            value.toString().forEach { digit -> append((zero.code + digit.code - '0'.code).toChar()) }
-        }
-        if (hours > 0L) {
-            appendNumber(hours)
-            append(':')
-            appendNumber((totalSeconds % 3600) / 60, padded = true)
-        } else {
-            appendNumber(minutes)
-        }
-        append(':')
-        appendNumber(seconds, padded = true)
+    val leading = if (hours > 0) hours else minutes
+    val prefix = if (leading >= 100) leading.toString() else null
+    val digits = prefix?.length ?: if (leading >= 10) 2 else 1
+    val text = CharArray(digits + if (hours > 0L) 6 else 3)
+    if (prefix != null) {
+        for (index in prefix.indices) text[index] = zero + (prefix[index] - '0')
+    } else {
+        if (digits == 2) text[0] = zero + (leading / 10).toInt()
+        text[digits - 1] = zero + (leading % 10).toInt()
     }
+    if (hours > 0L) {
+        val minute = (minutes % 60).toInt()
+        text[digits] = ':'
+        text[digits + 1] = zero + minute / 10
+        text[digits + 2] = zero + minute % 10
+    }
+    text[text.size - 3] = ':'
+    text[text.size - 2] = zero + seconds.toInt() / 10
+    text[text.size - 1] = zero + seconds.toInt() % 10
+    return text.concatToString()
 }
 
 @Volatile

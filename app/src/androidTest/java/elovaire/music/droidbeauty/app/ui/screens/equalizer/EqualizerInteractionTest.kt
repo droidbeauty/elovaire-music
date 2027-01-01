@@ -124,6 +124,7 @@ class EqualizerInteractionTest {
 
             node(By.res("eq_save_preset"))
             node(By.desc("Delete Night"))
+            capture("eq-presets.png")
             node(By.desc("Rename Night")).click()
             node(By.clazz("android.widget.EditText")).text = "Evening"
             node(By.res("eq_confirm_save")).click()

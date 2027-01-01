@@ -8,6 +8,18 @@ import org.junit.Test
 
 class PlaylistHelpersTest {
     @Test
+    fun firstValidRecordWinsAndImportsOwnTheirTrackLists() {
+        val ids = mutableListOf(4L, 0L, 4L)
+        val imported = distinctImportedPlaylists(emptyList(), listOf(Playlist(1, "Música", ids)))
+        ids.clear()
+        assertEquals(listOf(4L, 4L), imported.single().songIds)
+        val record = serializePlaylists(imported).removePrefix("v2:")
+        val malformed = "1\u001f!\u001f3\u001ffalse"
+        val other = serializePlaylists(listOf(Playlist(1, "Other"))).removePrefix("v2:")
+        assertEquals(imported, deserializePlaylists("v2:$malformed\u001e$record\u001e$other"))
+    }
+
+    @Test
     fun editsStayRecoverableAndIdsRoundTripAtNumericBoundaries() {
         val lists = List(MAX_PLAYLIST_COUNT) { Playlist(it + 1L, "List") }
         assertNull(createPlaylistEntries(lists, "One more", 1L))

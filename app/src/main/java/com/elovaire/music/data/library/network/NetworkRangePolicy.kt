@@ -1,5 +1,7 @@
 package elovaire.music.droidbeauty.app.data.library.network
 
+import java.io.InputStream
+
 internal data class NetworkRangeResolution(
     val availableBytes: Long,
     val exposedLength: Long,
@@ -19,4 +21,35 @@ internal fun resolveNetworkRange(
         availableBytes = availableBytes,
         exposedLength = if (requestedLength >= 0L) minOf(requestedLength, availableBytes) else availableBytes,
     )
+}
+
+internal class NetworkRangeInputStream(
+    private var position: Long,
+    private var remaining: Long,
+    private val closeFile: () -> Unit = {},
+    private val readAt: (Long, ByteArray, Int, Int) -> Int,
+) : InputStream() {
+    private val single = ByteArray(1)
+
+    override fun read(): Int =
+        if (read(single, 0, 1) < 0) -1 else single[0].toInt() and 0xff
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (offset < 0 || length < 0 || length > buffer.size - offset) throw IndexOutOfBoundsException()
+        if (length == 0) return 0
+        if (remaining == 0L) return -1
+        val requested = minOf(length.toLong(), remaining).toInt()
+        val count = readAt(position, buffer, offset, requested)
+        if (count == -1) {
+            throw NetworkRemoteIoException(RemoteIoFailureKind.ConnectionReset, "Network file ended early")
+        }
+        if (count !in 1..requested) {
+            throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "Invalid network file read length")
+        }
+        position += count
+        remaining -= count
+        return count
+    }
+
+    override fun close() = closeFile()
 }

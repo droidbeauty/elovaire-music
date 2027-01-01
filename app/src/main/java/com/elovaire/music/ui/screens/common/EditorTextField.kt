@@ -55,6 +55,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -159,6 +160,7 @@ internal fun EditorTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
     secure: Boolean = false,
+    compact: Boolean = false,
     @DrawableRes leadingIconResId: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -188,8 +190,9 @@ internal fun EditorTextField(
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth()
-                    .background(accent.copy(alpha = if (focused) 0.11f else 0.065f))
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .background(if (compact) Color.Transparent else accent.copy(alpha = if (focused) 0.11f else 0.065f))
+                    .padding(horizontal = 12.dp)
+                    .padding(top = if (compact) 8.dp else 5.dp, bottom = if (compact) 2.dp else 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (leadingIconResId != null) {
@@ -202,7 +205,8 @@ internal fun EditorTextField(
                 }
                 Text(label, style = MaterialTheme.typography.labelMedium, color = accent)
             }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                .padding(top = if (compact) 0.dp else 13.dp, bottom = if (compact) 9.dp else 13.dp)) {
                 if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
                     Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }

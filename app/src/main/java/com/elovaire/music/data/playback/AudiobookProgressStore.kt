@@ -137,8 +137,13 @@ internal class AudiobookProgressStore(
         val oldRaw = readRaw(oldPreferenceKey) ?: return CompletableDeferred(Unit)
         val newRaw = readRaw(newPreferenceKey)
         val selected = selectNewestCheckpoint(oldRaw, newRaw) ?: return CompletableDeferred(Unit)
-        if (!preferences.edit().commitChanges { putString(newPreferenceKey, selected) }) return CompletableDeferred(Unit)
-        preferences.edit(commit = true) { remove(oldPreferenceKey) }
+        val committed = preferences.edit().commitChanges {
+            putString(newPreferenceKey, selected)
+            remove(oldPreferenceKey)
+        }
+        if (!committed) return CompletableDeferred<Unit>().apply {
+            completeExceptionally(java.io.IOException("Unable to move audiobook checkpoint"))
+        }
         revision.update { it + 1L }
         return CompletableDeferred(Unit)
     }
@@ -147,7 +152,7 @@ internal class AudiobookProgressStore(
 
     private fun decodeProgress(raw: String, nowMs: Long): AudiobookProgress? {
         return JSONObject(raw).let { json ->
-            val bookDurationMs = json.optLong("bookDurationMs").takeIf { it > 0L }
+            val bookDurationMs = json.exactLong("bookDurationMs")?.takeIf { it > 0L }
             val positionMs = json.exactLong("positionMs")?.takeIf { it >= 0L } ?: return@let null
             val updatedAtMs = json.exactLong("updatedAtMs")?.takeIf { it > 0L } ?: return@let null
             if (updatedAtMs - FUTURE_TIMESTAMP_SKEW_MS > nowMs) return@let null
@@ -156,7 +161,7 @@ internal class AudiobookProgressStore(
                 positionMs = bookDurationMs?.let(positionMs::coerceAtMost) ?: positionMs,
                 completed = json.optBoolean("completed"),
                 updatedAtMs = updatedAtMs,
-                bookElapsedMs = json.optLong("bookElapsedMs", -1L).takeIf { it >= 0L }
+                bookElapsedMs = json.exactLong("bookElapsedMs")?.takeIf { it >= 0L }
                     ?.let { elapsed -> bookDurationMs?.let(elapsed::coerceAtMost) ?: elapsed },
                 bookDurationMs = bookDurationMs,
             )
@@ -185,9 +190,11 @@ internal class AudiobookProgressStore(
             val normalizedBookElapsed = bookElapsedMs
                 ?.coerceAtLeast(0L)
                 ?.let { elapsed -> normalizedBookDuration?.let(elapsed::coerceAtMost) ?: elapsed }
-            val completionDuration = normalizedBookDuration ?: durationMs
-            val completionPosition = normalizedBookElapsed ?: position.coerceAtMost(durationMs.coerceAtLeast(0L))
-            val completed = isFinalSong && isAudiobookComplete(completionDuration, completionPosition)
+            val completed = isFinalSong && if (normalizedBookDuration != null && normalizedBookElapsed != null) {
+                isAudiobookComplete(normalizedBookDuration, normalizedBookElapsed)
+            } else {
+                isAudiobookComplete(durationMs, position)
+            }
             return AudiobookProgress(
                 songId = songId,
                 positionMs = position,

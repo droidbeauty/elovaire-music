@@ -13,6 +13,32 @@ import org.junit.Test
 
 class MediaTreeSnapshotCacheTest {
     @Test
+    fun displayOrderingMatchesRootCaseFoldingEvenWhenNamesExpand() {
+        val titles = listOf("Title 1", "TITLE 1", "İ", "i\u0307", "I", "ì", "A", "A2", "A10", "[tag]")
+        val tracks = titles.mapIndexed { i, title -> testSong(i + 1L).copy(title = title, dateAddedSeconds = 1L) }
+        val ordered = tracks.sortedWith(compareBy<Song>({ it.title.lowercase() }, { it.title }, { it.id }))
+        for (input in listOf(tracks, ordered, ordered.reversed())) {
+            val tree = MediaTreeSnapshotCache().snapshot(true, input, emptyList(), emptyList(), emptyList(), emptyList(), null, null)
+            assertEquals(ordered, tree.songsByTitle())
+            assertEquals(ordered, tree.recentlyAddedSongs())
+        }
+    }
+
+    @Test
+    fun titleIndexDoesNotReorderTheOriginalFavoriteQueue() {
+        val tracks = listOf(testSong(1).copy(title = "Zoo"), testSong(2).copy(title = "A"),
+            testSong(3).copy(title = "Beat"))
+        val snapshot = MediaTreeSnapshotCache().snapshot(
+            true, tracks, emptyList(), emptyList(), listOf(1, 3), emptyList(), null, null,
+        )
+        assertEquals(listOf(2L, 3L, 1L), snapshot.songsByTitle().map(Song::id))
+        assertEquals(listOf(3L, 1L), snapshot.favoriteSongsByTitle().map(Song::id))
+        assertEquals(listOf(1L, 3L), snapshot.favoriteSongs().map(Song::id))
+        snapshot.updatePlaybackContext(listOf(2), emptyList(), null, null)
+        assertEquals(listOf(2L), snapshot.favoriteSongsByTitle().map(Song::id))
+    }
+
+    @Test
     fun playlistPagesKeepOccurrencesAndRefreshWhenPlaylistChanges() {
         val cache = MediaTreeSnapshotCache()
         val songs = listOf(testSong(1), testSong(2), testSong(3))

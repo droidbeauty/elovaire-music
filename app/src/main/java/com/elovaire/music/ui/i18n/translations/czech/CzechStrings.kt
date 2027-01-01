@@ -70,7 +70,7 @@ internal object CzechTranslations {
     const val equalizer_preampLabel_1 = "Předzesílení"
     const val externalAudio_externalAudioLabel_1 = "Externí zvuk"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Podržte část a přetažením změňte její pořadí", "Naposledy přehrané", "Pevná pozice", "Přesunout nahoru", "Přesunout dolů", "Změnit pořadí")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Rozložení domovské stránky"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Nastavení rozložení"
     const val home_albumOfDayTitle_1 = "Album dne"
     const val home_availableReleasesLabel_plural_1 = "dostupné vydání"
     const val home_availableReleasesLabel_plural_2 = "dostupná vydání"

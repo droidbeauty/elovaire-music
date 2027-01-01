@@ -15,6 +15,16 @@ import java.time.ZoneOffset
 
 class ScreenFormattersTest {
     @Test
+    fun hubCountsOnlyMusicAndAlbumSelectionPreservesFirstOccurrences() {
+        val a = song(1, 1, 20L).copy(genre = "Jazz")
+        val b = a.copy(id = 2L)
+        val book = a.copy(mediaKind = AudioMediaKind.Audiobook, artist = "Author", genre = "Book")
+        assertEquals(MusicCounts(2, 1, 1), musicCounts(listOf(a, book, b)))
+        val albums = listOf(album(1, 0).copy(songs = listOf(b, a)), album(2, 0).copy(songs = listOf(b)))
+        assertEquals(listOf(b, a), selectedAlbumTracks(albums))
+    }
+
+    @Test
     fun albumProjectionReadsSongsOnceAndKeepsFirstValidYearAndNewestDate() {
         val tracks = listOf(0, -1, 2020, 2021).mapIndexed { i, year ->
             song(i.toLong(), 1L, 10L).copy(releaseYear = year, dateAddedSeconds = i.toLong())
@@ -321,7 +331,7 @@ class ScreenCollectionFormattersTest {
         )
 
         assertEquals(listOf("Library Artist" to 2, "Other" to 1), artistEntriesFor(songs).map { it.name to it.songCount })
-        assertEquals(2, distinctMusicArtistCount(songs))
+        assertEquals(2, musicCounts(songs).artists)
         assertEquals(listOf("Jazz" to 1, "Unknown Genre" to 1), genreEntriesFor(songs).map { it.name to it.albumCount })
     }
 
@@ -354,8 +364,8 @@ class ScreenCollectionFormattersTest {
             song(3L, albumId = 3L, durationMs = 1_000L).copy(artist = "Second", genre = "Jazz"),
         )
 
-        assertEquals(songs.map { it.artist.ifBlank { "Unknown Artist" } }.distinct().size, distinctMusicArtistCount(songs))
-        assertEquals(songs.map { it.genre.ifBlank { "Unknown Genre" } }.distinct().size, distinctMusicGenreCount(songs))
+        assertEquals(songs.map { it.artist.ifBlank { "Unknown Artist" } }.distinct().size, musicCounts(songs).artists)
+        assertEquals(songs.map { it.genre.ifBlank { "Unknown Genre" } }.distinct().size, musicCounts(songs).genres)
     }
 
     @Test

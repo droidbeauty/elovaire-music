@@ -1,6 +1,6 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
-import elovaire.music.droidbeauty.app.ui.interaction.elovaireClickable
+import elovaire.music.droidbeauty.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -156,8 +156,7 @@ private fun ServerPlaylistDialogContent(
     when (state) {
         ServerPlaylistDialogState.Sources -> LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
             items(sources, key = NetworkLibrarySource::id) { source ->
-                Text(source.name, modifier = Modifier.fillMaxWidth().elovaireClickable { onSource(source) }
-                    .padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)
+                NetworkResultRow(source.name, source.server, R.drawable.ic_lucide_server) { onSource(source) }
             }
         }
         ServerPlaylistDialogState.Loading -> CircularProgressIndicator(
@@ -166,11 +165,8 @@ private fun ServerPlaylistDialogContent(
         is ServerPlaylistDialogState.Listing -> {
             if (state.value.playlists.isEmpty()) Text(copy.emptyTitle) else LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                 items(state.value.playlists, key = { it.id }) { playlist ->
-                    Column(modifier = Modifier.fillMaxWidth().elovaireClickable { onPlaylist(state.value, playlist) }
-                        .padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
-                        Text(localizedCountLabel(playlist.songCount, "song", appLanguage), style = MaterialTheme.typography.bodySmall)
-                    }
+                    NetworkResultRow(playlist.name, localizedCountLabel(playlist.songCount, "song", appLanguage),
+                        R.drawable.ic_lucide_list_music) { onPlaylist(state.value, playlist) }
                 }
             }
         }

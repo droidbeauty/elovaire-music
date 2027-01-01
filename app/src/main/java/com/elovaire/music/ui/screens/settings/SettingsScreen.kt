@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +103,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.LocalAppLanguage
 import elovaire.music.droidbeauty.app.ui.i18n.privacyPolicyCopy
 import elovaire.music.droidbeauty.app.ui.i18n.privacyPolicySettingsSubtitle
 import elovaire.music.droidbeauty.app.ui.i18n.settingsCopy
-import elovaire.music.droidbeauty.app.ui.i18n.nowPlayingBarStyleCopy
 import elovaire.music.droidbeauty.app.ui.i18n.audiobookSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.smartPlaylistSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
@@ -153,7 +153,6 @@ internal fun SettingsScreen(
     onOpenServerSettings: () -> Unit,
     onOpenManagePlaylists: () -> Unit,
     onOpenSmartPlaylistSettings: () -> Unit,
-    onOpenNowPlayingBarStyle: () -> Unit,
     onOpenHomeLayout: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenChangelog: () -> Unit,
@@ -162,7 +161,6 @@ internal fun SettingsScreen(
 ) {
     val listState = rememberElovaireLazyListState("settings_screen")
     val copy = remember(appLanguage) { settingsCopy(appLanguage) }
-    val styleCopy = remember(appLanguage) { nowPlayingBarStyleCopy(appLanguage) }
     val upscalerCopy = elovaire.music.droidbeauty.app.ui.i18n.upscalerCopy(appLanguage)
     val upscalerStatusCopy = remember(appLanguage) { upscalerStateCopy(appLanguage) }
     val audiobookCopy = remember(appLanguage) { audiobookSettingsCopy(appLanguage) }
@@ -262,12 +260,6 @@ internal fun SettingsScreen(
                         title = homeLayoutTitle(appLanguage),
                         subtitle = "",
                         onClick = onOpenHomeLayout,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    SettingNavigationRow(
-                        title = styleCopy.title,
-                        subtitle = "",
-                        onClick = onOpenNowPlayingBarStyle,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -1212,12 +1204,12 @@ internal fun ThemeModeSegmentedPicker(
                             tint = { contentTint },
                             modifier = Modifier.size(14.dp),
                         )
-                        Text(
+                        BasicText(
                             text = labels[index],
                             style = labelStyle.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = contentTint,
+                            color = { contentTint },
                         )
                     }
                 }

@@ -21,12 +21,45 @@ import elovaire.music.droidbeauty.app.domain.model.AudioMediaKind
 import elovaire.music.droidbeauty.app.domain.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
 class Media3AudiobookChapterReaderTest {
+    @Test
+    fun simultaneousBooksShareABoundedProbeBudget() = runBlocking {
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val entered = CountDownLatch(2)
+        val reader = Media3AudiobookChapterReader(
+            dataSourceFactory = factory {
+                val count = active.incrementAndGet()
+                peak.updateAndGet { maxOf(it, count) }
+                entered.countDown()
+                try {
+                    check(entered.await(5, TimeUnit.SECONDS))
+                } finally {
+                    active.decrementAndGet()
+                }
+                FailingDataSource()
+            },
+            extractorsFactory = ExtractorsFactory { emptyArray() },
+            backendEventSink = RecordingBackendEventSink(),
+        )
+        val tasks = List(12) { index ->
+            async(Dispatchers.IO) { reader.chapters(song().copy(uri = TestUri("file:///book$index.m4b"))) }
+        }
+        assertTrue(tasks.awaitAll().all { it.isEmpty() })
+        assertEquals(2, peak.get())
+    }
+
     @Test
     fun stalledAndNegativeSeeksStopWithoutCachingFailure() = runBlocking {
         for (seek in listOf(0L, -1L)) {

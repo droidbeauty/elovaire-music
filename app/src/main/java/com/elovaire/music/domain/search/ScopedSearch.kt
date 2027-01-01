@@ -34,10 +34,10 @@ internal fun searchSongsForPicker(
     preserveInputOrderWhenBlank: Boolean = true,
 ): List<Song> {
     if (query.value.isBlank()) {
-        return if (preserveInputOrderWhenBlank) songs else sortRankedSongs(
-            ranked = buildPickerSongSearchIndex(songs).map { RankedResult(it, 0) },
-            sortMode = SearchSortMode.Title,
-        )
+        if (preserveInputOrderWhenBlank) return songs
+        val index = buildPickerSongSearchIndex(songs)
+        index.sortWith(searchableSongComparator(SearchSortMode.Title))
+        return index.map(SearchableSong::song)
     }
 
     return searchIndexedSongsForPicker(buildPickerSongSearchIndex(songs), query)
@@ -125,19 +125,20 @@ internal fun searchIndexedPlaylists(
 ): List<Playlist> {
     if (query.value.isBlank()) return playlists.map(SearchablePlaylist::playlist)
 
-    return playlists
+    val ranked = playlists
         .rankMatching(
             query = query,
             normalizedTitle = SearchablePlaylist::normalizedName,
             normalizedArtist = { "" },
             normalizedComposite = SearchablePlaylist::normalizedName,
         )
-        .sortedWith(
-            compareByDescending<RankedResult<SearchablePlaylist>> { it.score }
-                .thenBy { it.value.normalizedName }
-                .thenBy { it.value.playlist.id },
-        )
-        .map { it.value.playlist }
+    ranked.sortWith { a, b ->
+        var order = b.score.compareTo(a.score)
+        if (order == 0) order = a.value.normalizedName.compareTo(b.value.normalizedName)
+        if (order == 0) order = a.value.playlist.id.compareTo(b.value.playlist.id)
+        order
+    }
+    return ranked.map { it.value.playlist }
 }
 
 internal fun <T> buildPickerArtistSearchIndex(
@@ -149,13 +150,16 @@ internal fun <T> buildPickerArtistSearchIndex(
     val normalizedName = normalizeSearchName(name(artist))
     val normalizedComposite = buildString {
         append(normalizedName)
-        val albums = HashSet<String>()
+        var albums: MutableSet<String>? = null
         var previous: String? = null
         for (song in songs(artist)) {
             val album = song.album
             if (album == previous) continue
+            if (previous != null) {
+                val seen = albums ?: hashSetOf(previous).also { albums = it }
+                if (!seen.add(album)) continue
+            }
             previous = album
-            if (!albums.add(album)) continue
             val title = normalizeSearchName(album)
             if (title.isNotEmpty()) {
                 if (isNotEmpty()) append(' ')
@@ -177,18 +181,19 @@ internal fun <T> searchIndexedArtistsForPicker(
     name: (T) -> String,
 ): List<T> {
     if (query.value.isBlank()) return artists.map(SearchablePickerArtist<T>::value)
-    return artists
+    val ranked = artists
         .rankMatching(
             query = query,
             normalizedTitle = { it.normalizedName },
             normalizedArtist = { "" },
             normalizedComposite = { it.normalizedComposite },
         )
-        .sortedWith(
-            compareByDescending<RankedResult<SearchablePickerArtist<T>>> { it.score }
-                .thenBy { it.value.normalizedName }
-                .thenByDescending { it.value.songCount }
-                .thenBy { name(it.value.value) },
-        )
-        .map { it.value.value }
+    ranked.sortWith { a, b ->
+        var order = b.score.compareTo(a.score)
+        if (order == 0) order = a.value.normalizedName.compareTo(b.value.normalizedName)
+        if (order == 0) order = b.value.songCount.compareTo(a.value.songCount)
+        if (order == 0) order = name(a.value.value).compareTo(name(b.value.value))
+        order
+    }
+    return ranked.map { it.value.value }
 }

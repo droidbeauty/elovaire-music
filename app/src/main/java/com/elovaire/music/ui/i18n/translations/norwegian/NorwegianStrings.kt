@@ -67,7 +67,7 @@ internal object NorwegianTranslations {
     const val equalizer_preampLabel_1 = "Forforsterkning"
     const val externalAudio_externalAudioLabel_1 = "Ekstern lyd"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Hold på en seksjon og dra den for å endre rekkefølgen", "Sist spilt", "Fast plassering", "Flytt opp", "Flytt ned", "Endre rekkefølge")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Oppsett av startsiden"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Innstillinger for oppsett"
     const val home_albumOfDayTitle_1 = "Dagens album"
     const val home_availableReleasesLabel_variant_1 = "utgivelse tilgjengelig"
     const val home_availableReleasesLabel_variant_2 = "utgivelser tilgjengelig"

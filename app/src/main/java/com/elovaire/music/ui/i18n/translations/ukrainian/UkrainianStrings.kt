@@ -68,7 +68,7 @@ internal object UkrainianTranslations {
     const val equalizer_preampLabel_1 = "Попереднє підсилення"
     const val externalAudio_externalAudioLabel_1 = "Зовнішній аудіофайл"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Утримуйте розділ і перетягніть його, щоб змінити порядок", "Востаннє відтворено", "Фіксована позиція", "Перемістити вгору", "Перемістити вниз", "Змінити порядок")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Розташування головного екрана"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Налаштування макета"
     const val home_albumOfDayTitle_1 = "Альбом дня"
     const val home_availableReleasesLabel_plural_1 = "доступний реліз"
     const val home_availableReleasesLabel_plural_2 = "доступні релізи"

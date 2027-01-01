@@ -16,6 +16,22 @@ import org.junit.Test
 
 class SettingsWriteSequencerTest {
     @Test
+    fun timedOutCloseWakesFlushAndRejectsFutureWrites() = runBlocking {
+        val writer = SettingsWriteSequencer(this, Dispatchers.Unconfined, { _, write -> write() },
+            nowMs = { 0L }, closeTimeoutMs = 20L)
+        writer.enqueue("blocked") { kotlinx.coroutines.awaitCancellation() }
+        writer.enqueue("queued") { error("Timed out writer must not run pending writes") }
+        val flushing = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { writer.flush() }
+        withTimeout(3_000) {
+            assertTrue(writer.close().await() is SettingsDrainResult.TimedOut)
+            assertFalse(flushing.await())
+            assertFalse(writer.flush())
+            assertFalse(writer.hasPendingWork())
+            assertEquals(SettingsWriteAdmission.RejectedClosed, writer.enqueue("late") {})
+        }
+    }
+
+    @Test
     fun successiveOrderedWritesCompleteWithoutAnotherWakeup() = runBlocking {
         val ownerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val sequencer = SettingsWriteSequencer(

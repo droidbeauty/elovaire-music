@@ -198,18 +198,15 @@ internal class SmbNetworkFileSystem(
                 throw NetworkRemoteIoException(RemoteIoFailureKind.Protocol, "SMB media revision changed")
             }
             val range = resolveNetworkRange(totalLength, position, length)
-            val start = position
             NetworkReadHandle(
-                input = SmbRangeInputStream(
-                    file = openedFile,
-                    start = start,
-                    requestedLength = range.exposedLength,
-                    totalLength = totalLength,
-                    onReadFailure = { failure ->
+                input = NetworkRangeInputStream(position, range.exposedLength) { at, buffer, offset, count ->
+                    try {
+                        openedFile.read(buffer, at, offset, count)
+                    } catch (failure: Exception) {
                         if (failure.shouldInvalidateSession()) session.invalidate()
-                        failure.asRemoteIoFailure()
-                    },
-                ),
+                        throw failure.asRemoteIoFailure()
+                    }
+                },
                 length = range.exposedLength,
                 smbRevision = revision,
                 closeHandle = {
@@ -398,7 +395,7 @@ internal class SmbNetworkFileSystem(
         val shareName = NetworkPathPolicy.smbShareAndPath(source.shareOrPath)?.first
             ?: throw IOException("SMB share is missing")
         if (!hasSmbAuthenticationCredentials(credentials.username, credentials.password)) {
-            throw IOException("SMB username and password are required")
+            throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "SMB username and password are required")
         }
         val client = SMBClient(SMB_CONFIG)
         var connection: com.hierynomus.smbj.connection.Connection? = null
@@ -418,7 +415,7 @@ internal class SmbNetworkFileSystem(
             }
             session = connection.authenticate(authentication)
             if (!isAcceptedSmbSession(session.isAnonymous, session.isGuest)) {
-                throw IOException("SMB server returned an anonymous or guest session")
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Authentication, "SMB server returned an anonymous or guest session")
             }
             share = session.connectShare(shareName) as? DiskShare
                 ?: throw IOException("SMB share is not a disk share")
@@ -442,6 +439,9 @@ internal class SmbNetworkFileSystem(
         private var invalidated = false
         private var idleCloseJob: Job? = null
 
+        private fun invalidSession() =
+            NetworkRemoteIoException(RemoteIoFailureKind.SessionInvalid, "SMB session is unavailable")
+
         fun isUsable(): Boolean = synchronized(lock) {
             !invalidated && (resources == null || resources?.share?.isConnected == true)
         }
@@ -455,7 +455,7 @@ internal class SmbNetworkFileSystem(
             val connectFuture: CompletableFuture<SessionResources>
             val ownsConnect: Boolean
             synchronized(lock) {
-                check(!invalidated) { "SMB session is invalidated" }
+                if (invalidated) throw invalidSession()
                 val currentResources = resources
                 if (currentResources?.share?.isConnected == true) {
                     idleCloseJob?.cancel()
@@ -481,7 +481,7 @@ internal class SmbNetworkFileSystem(
                     val rejected = synchronized(lock) {
                         if (connecting === connectFuture) connecting = null
                         if (invalidated) {
-                            connectFuture.completeExceptionally(IOException("SMB session was invalidated"))
+                            connectFuture.completeExceptionally(invalidSession())
                             true
                         } else {
                             resources = created
@@ -495,7 +495,7 @@ internal class SmbNetworkFileSystem(
                         if (connecting === connectFuture) connecting = null
                         connectFuture.completeExceptionally(failure)
                     }
-                    throw failure
+                    throw failure.asRemoteIoFailure()
                 }
             }
 
@@ -503,13 +503,13 @@ internal class SmbNetworkFileSystem(
                 connectFuture.get()
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw IOException("SMB session acquisition interrupted", interrupted)
+                throw NetworkRemoteIoException(RemoteIoFailureKind.Interrupted, "SMB session acquisition interrupted", interrupted)
             } catch (failure: ExecutionException) {
-                throw (failure.cause ?: failure)
+                throw (failure.cause ?: failure).asRemoteIoFailure()
             }
             synchronized(lock) {
-                check(!invalidated) { "SMB session is invalidated" }
-                check(resources === resolved && resolved.share.isConnected) { "SMB session is unavailable" }
+                if (invalidated) throw invalidSession()
+                if (resources !== resolved || !resolved.share.isConnected) throw invalidSession()
                 idleCloseJob?.cancel()
                 idleCloseJob = null
                 activeLeases += 1
@@ -521,7 +521,7 @@ internal class SmbNetworkFileSystem(
         fun invalidate() {
             val closing = synchronized(lock) {
                 invalidated = true
-                connecting?.completeExceptionally(IOException("SMB session was invalidated"))
+                connecting?.completeExceptionally(invalidSession())
                 connecting = null
                 if (activeLeases == 0) detachResourcesLocked() else null
             }
@@ -531,7 +531,7 @@ internal class SmbNetworkFileSystem(
         fun release() {
             val closing = synchronized(lock) {
                 invalidated = true
-                connecting?.completeExceptionally(IOException("SMB session was released"))
+                connecting?.completeExceptionally(invalidSession())
                 connecting = null
                 detachResourcesLocked()
             }
@@ -691,46 +691,6 @@ internal class SmbNetworkFileSystem(
 
     private fun FileIdBothDirectoryInformation.isDirectory(): Boolean {
         return fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L
-    }
-
-    private inner class SmbRangeInputStream(
-        private val file: com.hierynomus.smbj.share.File,
-        private val start: Long,
-        private val requestedLength: Long?,
-        private val totalLength: Long,
-        private val onReadFailure: (Throwable) -> Throwable,
-    ) : InputStream() {
-        private var position = 0L
-
-        override fun read(): Int {
-            val one = ByteArray(1)
-            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
-        }
-
-        @Suppress("TooGenericExceptionCaught")
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            if (offset < 0 || length < 0 || length > buffer.size - offset) {
-                throw IndexOutOfBoundsException()
-            }
-            if (length == 0) return 0
-            val remaining = requestedLength?.minus(position)?.coerceAtLeast(0L)
-                ?: (totalLength - start - position).coerceAtLeast(0L)
-            if (remaining == 0L) return -1
-            val count = try {
-                file.read(buffer, start + position, offset, minOf(length.toLong(), remaining).toInt())
-            } catch (failure: IOException) {
-                throw onReadFailure(failure)
-            } catch (failure: RuntimeException) {
-                throw onReadFailure(failure)
-            }
-            if (count == 0) {
-                throw onReadFailure(IOException("SMB read returned no data for a non-empty request"))
-            }
-            if (count > 0) position += count
-            return count
-        }
-
-        override fun close() = Unit
     }
 
     private companion object {

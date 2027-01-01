@@ -22,6 +22,72 @@ class LyricsTimelineInstrumentedTest {
     )
 
     @Test
+    fun slowTimelineDoesNotRoundNegativeTimeUpToTheFirstCue() {
+        val payload = LyricsPayload(listOf(LyricsLine("First", 0)), true, timingScale = 2f)
+        assertNull(payload.currentLineIndexAtFast(119))
+        assertEquals(0, payload.currentLineIndexAtFast(120))
+    }
+
+    private suspend fun readTag(vararg frames: Pair<String, ByteArray>): LyricsPayload? {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("cue", ".mp3", context.cacheDir)
+        try {
+            val body = frames.fold(byteArrayOf()) { bytes, (id, data) ->
+                bytes + id.toByteArray() + java.nio.ByteBuffer.allocate(6).putInt(data.size).array() + data
+            }
+            check(body.size < 128)
+            file.writeBytes("ID3".toByteArray() + byteArrayOf(3, 0, 0, 0, 0, 0, body.size.toByte()) + body)
+            return LocalLyricsResolver(context).resolve(fixture(file))?.payload
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun nonLyricEventsAndUnknownEncodingsDoNotOverridePlainLyrics() = runBlocking {
+        val plain = "USLT" to "\u0000eng\u0000Plain".toByteArray()
+        for ((encoding, kind) in listOf(0 to 4, 9 to 1)) {
+            val event = byteArrayOf(encoding.toByte()) + "eng".toByteArray() +
+                byteArrayOf(2, kind.toByte(), 0) + "Event".toByteArray() + ByteArray(5)
+            assertEquals("Plain", readTag("SYLT" to event, plain)?.lines?.single()?.text)
+        }
+    }
+
+    @Test
+    fun embeddedBlankCueEndsThePreviousLine() = runBlocking {
+        val timed = "\u0000eng\u0002\u0001\u0000First".toByteArray() + ByteArray(5) +
+            byteArrayOf(0, 0, 0, 3, -24)
+        val payload = requireNotNull(readTag("SYLT" to timed))
+        assertEquals(0, payload.currentLineIndexAtFast(200))
+        assertNull(payload.currentLineIndexAtFast(3000))
+    }
+
+    @Test
+    fun utf16DescriptorByteOrderCarriesIntoUntaggedText() = runBlocking {
+        val descriptor = "\u0001eng".toByteArray() + byteArrayOf(-1, -2, 0, 0)
+        val plain = descriptor + "Example".toByteArray(Charsets.UTF_16LE)
+        assertEquals("Example", readTag("USLT" to plain)?.lines?.single()?.text)
+    }
+
+    @Test
+    fun genericFlacTextCannotReplaceDedicatedLyrics() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("vorbis", ".flac", context.cacheDir)
+        try {
+            val data = java.nio.ByteBuffer.allocate(128).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            data.putInt(0).putInt(2)
+            for (field in listOf("LYRICS=First", "TEXT=Notes")) {
+                data.putInt(field.length).put(field.toByteArray())
+            }
+            file.writeBytes("fLaC".toByteArray() + byteArrayOf(-124, 0, 0, data.position().toByte()) +
+                data.array().copyOf(data.position()))
+            assertEquals("First", LocalLyricsResolver(context).resolve(fixture(file))?.payload?.lines?.single()?.text)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun malformedBreaksKeepTheFollowingTextAndValidBreaks() {
         val raw = "Example<br" + " ".repeat(1200) + "X<br />Next"
         assertEquals(listOf("Example<br X", "Next"), parseLrcOrPlain(raw)?.lines?.map { it.text })

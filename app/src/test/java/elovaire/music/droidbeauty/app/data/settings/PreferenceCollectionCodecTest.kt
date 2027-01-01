@@ -9,6 +9,14 @@ import org.junit.Test
 
 class PreferenceCollectionCodecTest {
     @Test
+    fun countsRetainSignedAndUnicodeParsingAndRejectOverflow() {
+        val counts = PreferenceCollectionCodec.deserializePlayCounts(
+            "-9223372036854775808:+4,２:３,4:-2147483648,5:2147483648,6:-2147483649,7:999999999999999999",
+        )
+        assertEquals(mapOf(Long.MIN_VALUE to 4, 2L to 3, 4L to 0), counts)
+    }
+
+    @Test
     fun independentlyBoundedUnicodeFieldsSurviveRoundTrip() {
         val text = "界".repeat(12_000)
         val search = SearchHistoryEntry("key", SearchHistoryKind.Album, text, text, null, null, null)

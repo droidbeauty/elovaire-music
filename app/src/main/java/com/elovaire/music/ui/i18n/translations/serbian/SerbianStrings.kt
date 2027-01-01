@@ -68,7 +68,7 @@ internal object SerbianTranslations {
     const val equalizer_preampLabel_1 = "Предпојачање"
     const val externalAudio_externalAudioLabel_1 = "Спољни аудио"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Притисните и задржите одељак, па га превуците на ново место", "Последње пуштено", "Фиксни положај", "Помери горе", "Помери доле", "Промени редослед")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Распоред почетне странице"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Подешавања распореда"
     const val home_albumOfDayTitle_1 = "Албум дана"
     const val home_availableReleasesLabel_plural_1 = "доступно издање"
     const val home_availableReleasesLabel_plural_2 = "доступна издања"

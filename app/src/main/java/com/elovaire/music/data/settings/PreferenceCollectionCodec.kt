@@ -3,6 +3,7 @@ package elovaire.music.droidbeauty.app.data.settings
 import android.net.Uri
 import androidx.core.net.toUri
 import elovaire.music.droidbeauty.app.data.library.LibraryFolderSelection
+import elovaire.music.droidbeauty.app.data.library.decimalAt
 import elovaire.music.droidbeauty.app.data.library.isValidMediaId
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryEntry
 import elovaire.music.droidbeauty.app.domain.model.SearchHistoryKind
@@ -97,8 +98,9 @@ internal object PreferenceCollectionCodec {
             var separator = start
             while (separator < end && value[separator] != ':') separator++
             if (separator < end) {
-                val id = value.substring(start, separator).toLongOrNull()?.takeIf(::isValidMediaId)
-                val count = value.substring(separator + 1, end).toIntOrNull()?.coerceAtLeast(0)
+                val id = value.decimalAt(start, separator)?.takeIf(::isValidMediaId)
+                val count = value.decimalAt(separator + 1, end)
+                    ?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()?.coerceAtLeast(0)
                 if (id != null && count != null && decoded.put(id, count) != null) return emptyMap()
             }
             if (comma < 0) break

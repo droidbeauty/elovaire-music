@@ -14,10 +14,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -114,6 +119,7 @@ import elovaire.music.droidbeauty.app.ui.i18n.commonUiCopy
 import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
 import elovaire.music.droidbeauty.app.ui.i18n.localizedCountLabel
 import elovaire.music.droidbeauty.app.ui.i18n.NetworkSourcesCopy
+import elovaire.music.droidbeauty.app.ui.i18n.updateActionCopy
 import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
 import elovaire.music.droidbeauty.app.ui.i18n.searchCopy
 import elovaire.music.droidbeauty.app.ui.i18n.playbackNavigationAccessibilityCopy
@@ -188,7 +194,7 @@ internal fun LibraryFoldersScreen(
     var showNetworkEditor by rememberSaveable { mutableStateOf(false) }
     var editingNetworkSourceId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingNetworkSource = networkSources.firstOrNull { it.id == editingNetworkSourceId }
-    var pendingNetworkRemoval by remember { mutableStateOf<NetworkLibrarySource?>(null) }
+    var pendingRemovalId by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = showSourceChooser) {
         showSourceChooser = false
     }
@@ -214,6 +220,7 @@ internal fun LibraryFoldersScreen(
             ) {
             val title = commonUiCopy(appLanguage).library
             val topInset = backTopBarInset(maxWidth, title, actionCount = 2)
+            val listInset = ElovaireSpacing.screenHorizontalPadding + (maxWidth - 600.dp).coerceAtLeast(0.dp) / 2
             LazyColumn(
                 state = listState,
                 overscrollEffect = null,
@@ -222,9 +229,9 @@ internal fun LibraryFoldersScreen(
                     .hazeSource(sourceChooserHazeState, zIndex = -1f)
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
-                    start = ElovaireSpacing.screenHorizontalPadding,
+                    start = listInset,
                     top = topInset + ElovaireSpacing.detailListTopGap,
-                    end = ElovaireSpacing.screenHorizontalPadding,
+                    end = listInset,
                     bottom = bottomPadding + buttonNavigationScrollBoost() + 104.dp,
                 ),
             ) {
@@ -249,7 +256,8 @@ internal fun LibraryFoldersScreen(
                     key = NetworkLibrarySource::id,
                     contentType = { "network-library-source-row" },
                 ) { source ->
-                    val status = networkSourceStatus(networkProbeResults[source.id]?.availability, networkCopy, copy.unavailable)
+                    val availability = networkProbeResults[source.id]?.availability
+                    val status = networkSourceStatus(availability, networkCopy, copy.unavailable)
                     LibraryFolderListRow(
                         title = source.name,
                         subtitle = "${source.protocol.displayName()} • ${source.server}/${source.shareOrPath}".trimEnd('/'),
@@ -259,15 +267,17 @@ internal fun LibraryFoldersScreen(
                             appLanguage,
                         ),
                         trailingLabel = status,
+                        network = true,
+                        availability = availability,
                         showRemove = editMode,
                         removeLabel = networkCopy.remove,
-                        iconResId = R.drawable.ic_lucide_library,
+                        iconResId = R.drawable.ic_lucide_server,
                         onClick = {
                             editingNetworkSourceId = source.id
                             showNetworkEditor = true
                         },
                         onLongClick = { editMode = true },
-                        onRemove = { pendingNetworkRemoval = source },
+                        onRemove = { pendingRemovalId = source.id },
                     )
                 }
             }
@@ -395,13 +405,13 @@ internal fun LibraryFoldersScreen(
                 },
             )
             NetworkSourceRemovalDialog(
-                source = pendingNetworkRemoval,
+                source = networkSources.firstOrNull { it.id == pendingRemovalId },
                 copy = networkCopy,
                 cancelLabel = uiPhrase(appLanguage, UiPhrase.Cancel),
                 offlineNotice = elovaire.music.droidbeauty.app.ui.i18n.offlineSourceRemovalNotice(appLanguage),
-                onDismiss = { pendingNetworkRemoval = null },
+                onDismiss = { pendingRemovalId = null },
                 onConfirm = { source ->
-                    pendingNetworkRemoval = null
+                    pendingRemovalId = null
                     onRemoveNetworkSource(source)
                 },
             )
@@ -539,6 +549,9 @@ private fun NetworkSourceRemovalDialog(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            displayedSource?.let { source ->
+                Text(source.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            }
             Text(
                 text = copy.removeMessage,
                 style = MaterialTheme.typography.bodyMedium,
@@ -599,6 +612,7 @@ private fun LibrarySourceChooserSheet(
             visible = visible,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .widthIn(max = 560.dp)
                 .fillMaxWidth(),
         ) {
         Box(
@@ -627,6 +641,7 @@ private fun LibrarySourceChooserSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
                         .padding(start = ElovaireSpacing.screenHorizontalPadding, top = 18.dp, end = ElovaireSpacing.screenHorizontalPadding, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -636,6 +651,7 @@ private fun LibrarySourceChooserSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -664,7 +680,7 @@ private fun LibrarySourceChooserSheet(
                         onClick = onAddFolder,
                     )
                     LibrarySourceChoice(
-                        iconResId = R.drawable.ic_about_globe,
+                        iconResId = R.drawable.ic_lucide_server,
                         title = copy.editorTitle,
                         subtitle = copy.nasSubtitle,
                         onClick = onAddNetwork,
@@ -674,6 +690,23 @@ private fun LibrarySourceChooserSheet(
         }
         }
     }
+}
+
+@Composable
+private fun networkStatusColor(availability: NetworkAvailability?): Color = when (availability) {
+    NetworkAvailability.Available -> MaterialTheme.colorScheme.primary
+    NetworkAvailability.Checking, null -> readableSecondaryTextColor()
+    else -> MaterialTheme.colorScheme.error
+}
+
+@Composable
+private fun NetworkChevron() {
+    Icon(
+        painter = painterResource(R.drawable.ic_lucide_chevron_left),
+        contentDescription = null,
+        tint = readableSecondaryTextColor(),
+        modifier = Modifier.size(16.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
+    )
 }
 
 @Composable
@@ -712,14 +745,7 @@ private fun LibrarySourceChoice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Icon(
-            painter = painterResource(id = R.drawable.ic_lucide_chevron_left),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
-            modifier = Modifier
-                .size(18.dp)
-                .rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
-        )
+        NetworkChevron()
     }
 }
 
@@ -769,6 +795,7 @@ private fun NetworkSourceEditorScreen(
     var saveRequested by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var observedCheckingAfterSubmit by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var attemptedSave by rememberSaveable(editorSourceId) { mutableStateOf(false) }
+    var needsAccountField by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var passwordStep by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     var showDiscovery by rememberSaveable(editorSourceId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -788,7 +815,9 @@ private fun NetworkSourceEditorScreen(
     val sftpKeyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         sftpKey.loadIfPresent(uri) { password = "" }
     }
+    var discoveryAttempt by remember { mutableStateOf(0) }
     val discoveryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        discoveryAttempt++
         showDiscovery = true
     }
     val focusManager = LocalFocusManager.current
@@ -796,7 +825,7 @@ private fun NetworkSourceEditorScreen(
     val credentialKey = source?.credentialKey ?: "network-credential-$sourceId"
     val protocol = NetworkLibraryProtocol.entries.first { it.name == protocolName }
     val apiKeyAvailable = rememberOpenSubsonicApiKeyAvailable(passwordStep, protocol, server, onCheckOpenSubsonicApiKey)
-    val discoveryState = rememberNetworkDiscoveryState(showDiscovery, protocol, copy)
+    val discoveryState = rememberNetworkDiscoveryState(showDiscovery, protocol, copy, discoveryAttempt)
     val probeResult = probeResults[sourceId]
     val canContinue = canContinueNetworkSource(name, server, path, protocol)
     val isChecking = probeResult?.availability == NetworkAvailability.Checking
@@ -877,12 +906,15 @@ private fun NetworkSourceEditorScreen(
     val advanceToPassword = {
         if (canContinue) {
             focusManager.clearFocus()
+            needsAccountField = username.isBlank() && protocol in setOf(
+                NetworkLibraryProtocol.Jellyfin, NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic,
+            )
             passwordStep = true
         }
     }
 
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val topInset = backTopBarInset(maxWidth, copy.editorTitle)
                 ElovaireAnimatedContent(
@@ -908,22 +940,30 @@ private fun NetworkSourceEditorScreen(
                             end = ElovaireSpacing.screenHorizontalPadding,
                             bottom = ElovaireSpacing.detailListTopGap,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item(key = "step_title") {
-                            Text(
-                                text = if (isPasswordStep) copy.signIn else copy.nasSubtitle,
-                                style = if (isPasswordStep) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
-                                color = if (isPasswordStep) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(if (isPasswordStep) copy.signIn else copy.nasSubtitle,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface)
+                                    if (isPasswordStep) {
+                                        Text("${protocol.displayName()} · ${server.trim()}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = readableSecondaryTextColor())
+                                    }
+                                }
+                                Text(if (isPasswordStep) "2 / 2" else "1 / 2",
+                                    style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
+                            }
                         }
                         networkSourceEditorItems(
                             passwordStep = isPasswordStep,
                             protocol = protocol,
                             copy = copy,
                             readOnlyLabel = serverReadOnlyLabel(appLanguage),
-                            previousLabel = playbackNavigationAccessibilityCopy(appLanguage).previous,
-                            nextLabel = playbackNavigationAccessibilityCopy(appLanguage).next,
+                            needsAccountField = needsAccountField,
                             name = name,
                             onNameChange = {
                                 name = it
@@ -943,6 +983,9 @@ private fun NetworkSourceEditorScreen(
                             onUsernameChange = {
                                 username = it
                                 attemptedSave = false
+                                jellyfinSelection.failure = null
+                                apiKeyResolution.failure = null
+                                hostInspection.failure = null
                             },
                             domain = domain,
                             onDomainChange = {
@@ -982,6 +1025,7 @@ private fun NetworkSourceEditorScreen(
                             },
                             discoveryLabel = commonUiCopy(appLanguage).search,
                             onDiscover = {
+                                focusManager.clearFocus()
                                 requestDiscovery(context, onAllowed = { showDiscovery = true },
                                     onRequest = { discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION) })
                             },
@@ -1011,6 +1055,10 @@ private fun NetworkSourceEditorScreen(
             protocol = protocol,
             showDiscovery = showDiscovery,
             discoveryState = discoveryState,
+            onRetryDiscovery = {
+                requestDiscovery(context, onAllowed = { discoveryAttempt++ },
+                    onRequest = { discoveryPermission.launch(AndroidCapabilities.LOCAL_NETWORK_PERMISSION) })
+            },
             jellyfinSelection = jellyfinSelection,
             hostInspection = hostInspection,
             server = server,
@@ -1185,6 +1233,7 @@ private fun NetworkSourceEditorDialogs(
     protocol: NetworkLibraryProtocol,
     showDiscovery: Boolean,
     discoveryState: NetworkDiscoveryUiState,
+    onRetryDiscovery: () -> Unit,
     jellyfinSelection: JellyfinLibrarySelectionState,
     hostInspection: SftpHostInspectionState,
     server: String,
@@ -1215,6 +1264,8 @@ private fun NetworkSourceEditorDialogs(
             services = discoveryState.services,
             searching = discoveryState.searching,
             failure = discoveryState.failure,
+            retry = updateActionCopy(appLanguage).retry,
+            onRetry = onRetryDiscovery,
             onDismiss = onDismissDiscovery,
             onSelect = onDiscoverySelected,
         )
@@ -1246,6 +1297,7 @@ private fun rememberNetworkDiscoveryState(
     showDiscovery: Boolean,
     protocol: NetworkLibraryProtocol,
     copy: NetworkSourcesCopy,
+    attempt: Int,
 ): NetworkDiscoveryUiState {
     val state = remember { NetworkDiscoveryUiState() }
     val context = LocalContext.current
@@ -1260,7 +1312,7 @@ private fun rememberNetworkDiscoveryState(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(showDiscovery, protocol, foreground) {
+    LaunchedEffect(showDiscovery, protocol, foreground, attempt) {
         if (!showDiscovery || !foreground) return@LaunchedEffect
         state.services = emptyList()
         state.failure = null
@@ -1418,7 +1470,10 @@ private fun SftpHostTrustDialog(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(server, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                     color = readableSecondaryTextColor())
-                androidx.compose.foundation.text.selection.SelectionContainer {
+                androidx.compose.foundation.text.selection.SelectionContainer(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(ElovaireRadii.input)).padding(12.dp),
+                ) {
                     Text(fingerprint, modifier = Modifier.fillMaxWidth().testTag("sftp_host_fingerprint"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
@@ -1531,6 +1586,20 @@ private class JellyfinLibrarySelectionState(private val scope: CoroutineScope) {
 }
 
 @Composable
+internal fun NetworkResultRow(title: String, detail: String? = null, @DrawableRes icon: Int, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp)
+        .elovaireClickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = readableSecondaryTextColor())
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = readableSecondaryTextColor())
+        }
+        NetworkChevron()
+    }
+}
+
+@Composable
 private fun JellyfinLibrarySelectionDialog(
     title: String,
     cancel: String,
@@ -1547,14 +1616,10 @@ private fun JellyfinLibrarySelectionDialog(
             if (libraries.isEmpty()) Text(emptyLabel, color = readableSecondaryTextColor())
             else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                 item(key = "all-libraries") {
-                    Text(allSongsLabel, modifier = Modifier.fillMaxWidth().elovaireClickable { onSelect(null) }
-                        .defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    NetworkResultRow(allSongsLabel, icon = R.drawable.ic_lucide_library) { onSelect(null) }
                 }
                 items(libraries, key = { "library:${it.id}" }) { library ->
-                    Text(library.name.ifBlank { library.id }, modifier = Modifier.fillMaxWidth()
-                        .elovaireClickable { onSelect(library.id) }.defaultMinSize(minHeight = 48.dp).padding(vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    NetworkResultRow(library.name.ifBlank { library.id }, icon = R.drawable.ic_lucide_folder) { onSelect(library.id) }
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1574,6 +1639,8 @@ private fun NetworkDiscoveryDialog(
     services: List<DiscoveredNetworkService>,
     searching: Boolean,
     failure: String?,
+    retry: String,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit,
     onSelect: (DiscoveredNetworkService) -> Unit,
 ) {
@@ -1592,19 +1659,15 @@ private fun NetworkDiscoveryDialog(
             if (services.isNotEmpty()) {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                     items(services, key = { it.server }) { service ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth().elovaireClickable { onSelect(service) }
-                                .defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp),
-                        ) {
-                            Text(service.name, style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface)
-                            Text(service.server, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        NetworkResultRow(service.name, service.server, R.drawable.ic_lucide_server) { onSelect(service) }
                     }
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            PopupActions {
+                if (!searching) TextButton(onClick = onRetry) {
+                    Icon(painterResource(R.drawable.ic_lucide_refresh_cw), null, Modifier.size(16.dp))
+                    Text(retry, modifier = Modifier.padding(start = 8.dp))
+                }
                 TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurface)) { Text(cancel) }
             }
@@ -1625,17 +1688,39 @@ private fun NetworkEditorAction(
     onContinue: () -> Unit,
     bottomPadding: Dp,
 ) {
-    SettingsActionPill(
-        text = if (saveRequested) testingLabel else if (passwordStep) confirmLabel else continueLabel,
-        iconResId = if (passwordStep) R.drawable.ic_lucide_check else R.drawable.ic_lucide_chevron_left,
-        iconRotationDegrees = if (passwordStep) 0f else 180f,
-        enabled = if (passwordStep) canConfirm else canContinue,
-        onClick = if (passwordStep) onConfirm else onContinue,
-        modifier = Modifier
-            .navigationBarsPadding()
-            .padding(top = 8.dp, bottom = bottomPadding + 12.dp)
-            .testTag(if (passwordStep) "network_source_confirm" else "network_source_continue"),
+    val enabled = !saveRequested && if (passwordStep) canConfirm else canContinue
+    val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.1f),
+        animationSpec = rememberMotionSpecs().tween(MotionDuration.Fast), label = "network_action",
     )
+    val content = if (enabled) colors.onPrimary else readableSecondaryTextColor()
+    Row(
+        modifier = Modifier.navigationBarsPadding()
+            .padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
+            .padding(top = 8.dp, bottom = bottomPadding + 12.dp)
+            .fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+            .testTag(if (passwordStep) "network_source_confirm" else "network_source_continue")
+            .clip(RoundedCornerShape(ElovaireRadii.button)).background(background)
+            .elovaireClickable(enabled = enabled, role = Role.Button, onClick = if (passwordStep) onConfirm else onContinue)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (saveRequested) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = content, strokeWidth = 2.dp)
+        } else if (passwordStep) {
+            Icon(painterResource(R.drawable.ic_lucide_check), null, Modifier.size(16.dp), tint = content)
+        }
+        Text(if (saveRequested) testingLabel else if (passwordStep) confirmLabel else continueLabel,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.weight(1f, fill = false), textAlign = TextAlign.Center, color = content)
+        if (!passwordStep) {
+            Icon(painterResource(R.drawable.ic_lucide_chevron_left), null,
+                Modifier.size(16.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
+                tint = content)
+        }
+    }
 }
 
 internal fun canContinueNetworkSource(name: String, server: String, path: String, protocol: NetworkLibraryProtocol): Boolean =
@@ -1699,13 +1784,22 @@ private data class SftpKeyEditorUi(
     val onRemove: () -> Unit,
 )
 
+@Composable
+private fun Modifier.networkFieldMotion(scope: LazyItemScope): Modifier = with(scope) {
+    val motion = rememberMotionSpecs()
+    this@networkFieldMotion.animateItem(
+        fadeInSpec = motion.fadeIn(),
+        placementSpec = motion.listPlacement(),
+        fadeOutSpec = motion.fadeOut(),
+    )
+}
+
 private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorItems(
     passwordStep: Boolean,
     protocol: NetworkLibraryProtocol,
     copy: NetworkSourcesCopy,
     readOnlyLabel: String,
-    previousLabel: String,
-    nextLabel: String,
+    needsAccountField: Boolean,
     name: String,
     onNameChange: (String) -> Unit,
     server: String,
@@ -1734,38 +1828,41 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
         item(key = "protocol") {
             NetworkProtocolSelector(
                 selected = protocol,
-                previousLabel = previousLabel,
-                nextLabel = nextLabel,
                 onSelected = onProtocolSelected,
             )
         }
         if (protocol in setOf(NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.OpenSubsonic, NetworkLibraryProtocol.Jellyfin)) {
             item(key = "read_only") {
-                Text(readOnlyLabel, modifier = Modifier.testTag("network_source_read_only"),
+                Text(readOnlyLabel, modifier = Modifier.networkFieldMotion(this).testTag("network_source_read_only"),
                     style = MaterialTheme.typography.bodyMedium, color = readableSecondaryTextColor())
             }
         }
-        item {
+        item(key = "name") {
             EditorTextField(
+                compact = true,
                 value = name,
                 onValueChange = onNameChange,
-                label = copy.name,
+                label = "${copy.name} *",
                 leadingIconResId = R.drawable.ic_lucide_server,
-                modifier = nameModifier.fillMaxWidth(),
+                modifier = Modifier.networkFieldMotion(this).then(nameModifier).fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
         }
-        item {
+        item(key = "server") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.networkFieldMotion(this).fillMaxWidth().height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 EditorTextField(
+                    compact = true,
                     value = server,
                     onValueChange = onServerChange,
-                    label = if (protocol == NetworkLibraryProtocol.Smb || protocol == NetworkLibraryProtocol.Sftp) copy.server else copy.httpsServer,
+                    label = when (protocol) {
+                        NetworkLibraryProtocol.Smb, NetworkLibraryProtocol.Sftp -> "${copy.server} *"
+                        else -> "${copy.httpsServer} *"
+                    },
                     leadingIconResId = R.drawable.ic_about_globe,
                     placeholder = if (protocol == NetworkLibraryProtocol.Smb || protocol == NetworkLibraryProtocol.Sftp) "192.168.1.20" else "https://nas.example.com/music",
                     modifier = serverModifier.weight(1f),
@@ -1774,7 +1871,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .widthIn(min = 52.dp).fillMaxHeight()
                         .testTag("network_source_discover")
                         .clip(RoundedCornerShape(ElovaireRadii.input))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -1791,49 +1888,54 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
             }
         }
         if (protocol != NetworkLibraryProtocol.OpenSubsonic && protocol != NetworkLibraryProtocol.Jellyfin) {
-            item {
+            item(key = "path") {
                 EditorTextField(
+                    compact = true,
                     value = path,
                     onValueChange = onPathChange,
-                    label = if (protocol == NetworkLibraryProtocol.Smb) copy.sharePath else copy.path,
+                    label = if (protocol == NetworkLibraryProtocol.Smb) "${copy.sharePath} *" else copy.path,
                     leadingIconResId = R.drawable.ic_lucide_folder,
                     placeholder = if (protocol == NetworkLibraryProtocol.Smb) "Music" else null,
-                    modifier = pathModifier.fillMaxWidth(),
+                    modifier = Modifier.networkFieldMotion(this).then(pathModifier).fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     singleLine = true,
                 )
             }
         }
         item(key = "sign_in") {
             Column(
-                modifier = Modifier.padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.moduleInset),
+                modifier = Modifier.networkFieldMotion(this).padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                Text(
-                    text = copy.signIn,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                SectionHeading(title = copy.signIn, iconResId = R.drawable.ic_lucide_user_round)
             }
         }
-        item {
+        item(key = "username") {
             EditorTextField(
+                compact = true,
                 value = username,
                 onValueChange = onUsernameChange,
-                label = copy.username,
+                label = when (protocol) {
+                    NetworkLibraryProtocol.Sftp, NetworkLibraryProtocol.Jellyfin -> "${copy.username} *"
+                    else -> copy.username
+                },
                 leadingIconResId = R.drawable.ic_lucide_user_round,
-                modifier = Modifier.testTag("network_source_username").fillMaxWidth(),
+                modifier = Modifier.networkFieldMotion(this).testTag("network_source_username").fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = if (protocol == NetworkLibraryProtocol.Smb) ImeAction.Next else ImeAction.Done),
                 singleLine = true,
             )
         }
         if (protocol == NetworkLibraryProtocol.Smb) {
-            item {
+            item(key = "domain") {
                 EditorTextField(
+                    compact = true,
                     value = domain,
                     onValueChange = onDomainChange,
                     label = copy.domainOptional,
                     leadingIconResId = R.drawable.ic_lucide_network,
-                    modifier = Modifier.testTag("network_source_domain").fillMaxWidth(),
+                    modifier = Modifier.networkFieldMotion(this).testTag("network_source_domain").fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     singleLine = true,
                 )
             }
@@ -1842,6 +1944,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
         if (apiKeyEditor != null) {
             item(key = "api_key_mode") { ApiKeyEditor(apiKeyEditor, copy.password, passwordEnabled) }
         }
+        if (needsAccountField && apiKeyEditor?.apiKeyMode != true) {
+            item(key = "account") {
+                EditorTextField(
+                    compact = true,
+                    value = username,
+                    onValueChange = onUsernameChange,
+                    label = "${copy.username} *",
+                    leadingIconResId = R.drawable.ic_lucide_user_round,
+                    modifier = Modifier.networkFieldMotion(this).testTag("network_source_account").fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    enabled = passwordEnabled,
+                )
+            }
+        }
         if (sftpKeyEditor != null) {
             item(key = "sftp_key") {
                 SftpKeyEditor(sftpKeyEditor, enabled = passwordEnabled)
@@ -1849,6 +1965,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
         }
         item(key = "password") {
             EditorTextField(
+                compact = true,
                 value = password,
                 onValueChange = onPasswordChange,
                 label = when {
@@ -1857,7 +1974,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
                     else -> copy.password
                 },
                 leadingIconResId = R.drawable.ic_lucide_key_round,
-                modifier = passwordModifier.fillMaxWidth(),
+                modifier = Modifier.networkFieldMotion(this).then(passwordModifier).fillMaxWidth(),
                 enabled = passwordEnabled,
                 singleLine = true,
                 secure = true,
@@ -1866,15 +1983,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkSourceEditorIt
         }
     }
     probeResult?.let { result ->
-        item {
-            val statusColor = when (result.availability) {
-                NetworkAvailability.Available -> MaterialTheme.colorScheme.primary
-                NetworkAvailability.Checking -> MaterialTheme.colorScheme.onSurfaceVariant
-                else -> MaterialTheme.colorScheme.error
-            }
+        item(key = "probe") {
+            val statusColor = networkStatusColor(result.availability)
             Text(
                 text = networkProbeMessage(result.availability, copy),
-                modifier = Modifier
+                modifier = Modifier.networkFieldMotion(this).semantics { liveRegion = LiveRegionMode.Polite }
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(ElovaireRadii.input))
                     .background(statusColor.copy(alpha = 0.1f))
@@ -1895,22 +2008,9 @@ private fun ApiKeyEditor(editor: ApiKeyEditorUi, passwordLabel: String, enabled:
         verticalAlignment = Alignment.CenterVertically,
     ) {
         listOf(false to passwordLabel, true to editor.apiKeyLabel).forEach { (apiKey, label) ->
-            val selected = editor.apiKeyMode == apiKey
-            Box(
-                modifier = Modifier.weight(1f).testTag(if (apiKey) "opensubsonic_api_key" else "opensubsonic_password")
-                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton,
-                        onClick = { editor.onModeChange(apiKey) })
-                    .defaultMinSize(minHeight = 48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().height(40.dp)
-                    .clip(RoundedCornerShape(ElovaireRadii.button))
-                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
-                    contentAlignment = Alignment.Center) {
-                    Text(label, modifier = Modifier.padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                }
+            NetworkChoice(label, editor.apiKeyMode == apiKey, enabled,
+                Modifier.weight(1f).testTag(if (apiKey) "opensubsonic_api_key" else "opensubsonic_password")) {
+                editor.onModeChange(apiKey)
             }
         }
     }
@@ -1919,15 +2019,24 @@ private fun ApiKeyEditor(editor: ApiKeyEditorUi, passwordLabel: String, enabled:
 @Composable
 private fun SftpKeyEditor(editor: SftpKeyEditorUi, enabled: Boolean) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (editor.selected) Text(editor.privateKeyLabel, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = editor.onChoose, enabled = enabled && !editor.loading,
-            modifier = Modifier.testTag("sftp_choose_key")) {
-            Text("${editor.importLabel} · ${editor.privateKeyLabel}")
+        if (editor.selected) Text(editor.privateKeyLabel, style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).testTag("sftp_choose_key").defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(ElovaireRadii.button)).background(MaterialTheme.colorScheme.surfaceVariant)
+                .elovaireClickable(enabled = enabled && !editor.loading, role = Role.Button, onClick = editor.onChoose)
+                .padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (editor.loading) CircularProgressIndicator(modifier = Modifier.size(18.dp)
+                    .semantics { contentDescription = editor.privateKeyLabel }, strokeWidth = 2.dp)
+                else Icon(painterResource(R.drawable.ic_lucide_folder), null, Modifier.size(18.dp), tint = readableSecondaryTextColor())
+                Text("${editor.importLabel} · ${editor.privateKeyLabel}", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface)
+            }
+            if (editor.selected || editor.failed) {
+                TextButton(onClick = editor.onRemove, enabled = enabled,
+                    modifier = Modifier.testTag("sftp_remove_key")) { Text(editor.removeLabel, color = MaterialTheme.colorScheme.error) }
+            }
         }
-        if (editor.selected || editor.failed) TextButton(onClick = editor.onRemove, enabled = enabled,
-            modifier = Modifier.testTag("sftp_remove_key")) { Text(editor.removeLabel) }
-        if (editor.loading) CircularProgressIndicator(modifier = Modifier.size(20.dp)
-            .semantics { contentDescription = editor.privateKeyLabel }, strokeWidth = 2.dp)
         if (editor.failed) Text("${editor.privateKeyLabel} · ${editor.unavailableLabel}",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
@@ -1949,13 +2058,8 @@ private fun networkProbeMessage(
 @Composable
 private fun NetworkProtocolSelector(
     selected: NetworkLibraryProtocol,
-    previousLabel: String,
-    nextLabel: String,
     onSelected: (NetworkLibraryProtocol) -> Unit,
 ) {
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val choices = listOf(
         NetworkLibraryProtocol.Smb to "SMB2/3",
         NetworkLibraryProtocol.WebDav to "WebDAV HTTPS",
@@ -1963,79 +2067,51 @@ private fun NetworkProtocolSelector(
         NetworkLibraryProtocol.Jellyfin to "Jellyfin",
         NetworkLibraryProtocol.OpenSubsonic to "OpenSubsonic",
     )
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (scrollState.canScrollBackward) {
-            NetworkProtocolScrollButton(previousLabel, pointsRight = rtl, tag = "network_protocol_previous") {
-                scope.launch { scrollState.animateScrollBy(-scrollState.viewportSize * 0.75f) }
-            }
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("network_protocol_selector")
+        .clip(RoundedCornerShape(ElovaireRadii.input))
+        .background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)) {
+        val width = maxWidth / LocalDensity.current.fontScale
+        val rows = when {
+            width >= 500.dp -> listOf(choices)
+            width >= 300.dp -> listOf(choices.take(3), choices.drop(3))
+            else -> choices.chunked(2)
         }
-        Row(
-            modifier = Modifier.weight(1f).selectableGroup().horizontalGestureSafe()
-                .ensureHorizontalRubberBand(scrollState).horizontalScroll(scrollState, overscrollEffect = null)
-                .testTag("network_protocol_selector"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            choices.forEach { (protocol, label) ->
-                NetworkProtocolChoice(protocol, label, selected == protocol, onClick = { onSelected(protocol) })
-            }
-        }
-        if (scrollState.canScrollForward) {
-            NetworkProtocolScrollButton(nextLabel, pointsRight = !rtl, tag = "network_protocol_next") {
-                scope.launch { scrollState.animateScrollBy(scrollState.viewportSize * 0.75f) }
+        Column(Modifier.selectableGroup()) {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    row.forEach { (protocol, label) ->
+                        val weight = if (row.size == 3 && protocol == NetworkLibraryProtocol.WebDav) 1.55f else 1f
+                        NetworkChoice(label, selected == protocol, true,
+                            Modifier.weight(weight).fillMaxHeight().testTag("network_protocol_${protocol.name}")) {
+                            onSelected(protocol)
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun NetworkProtocolScrollButton(label: String, pointsRight: Boolean, tag: String, onClick: () -> Unit) {
+private fun NetworkChoice(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val interaction = rememberElovaireInteractionSource()
+    val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        if (selected) colors.onSurface.copy(alpha = 0.1f) else Color.Transparent,
+        animationSpec = rememberMotionSpecs().tween(MotionDuration.Fast), label = "network_choice",
+    )
     Box(
-        modifier = Modifier.size(48.dp).testTag(tag).clickable(onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center) {
-            Icon(painter = painterResource(R.drawable.ic_lucide_chevron_left), contentDescription = null,
-                modifier = Modifier.size(18.dp).rotate(if (pointsRight) 180f else 0f),
-                tint = MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}
-
-@Composable
-private fun NetworkProtocolChoice(
-    protocol: NetworkLibraryProtocol,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val interactionSource = rememberElovaireInteractionSource()
-    val bringIntoView = remember { BringIntoViewRequester() }
-    LaunchedEffect(selected) {
-        if (selected) bringIntoView.bringIntoView()
-    }
-    Box(
-        modifier = Modifier.testTag("network_protocol_${protocol.name}")
-            .bringIntoViewRequester(bringIntoView)
-            .elovaireActionBump(interactionSource = interactionSource, label = "network_protocol_${protocol.name}_bump")
-            .selectable(selected = selected, role = Role.RadioButton, interactionSource = interactionSource,
+        modifier = modifier.heightIn(min = 48.dp)
+            .elovaireActionBump(enabled = enabled, interactionSource = interaction, label = "network_choice_press")
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, interactionSource = interaction,
                 indication = null, onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp),
+            .background(background, RoundedCornerShape(ElovaireRadii.button))
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, textAlign = TextAlign.Center,
-            modifier = Modifier
-                .background(
-                    if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                    RoundedCornerShape(ElovaireRadii.button),
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
+        Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+            color = if (selected) colors.onSurface else readableSecondaryTextColor())
     }
 }
 
@@ -2056,6 +2132,8 @@ private fun LibraryFolderListRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     trailingLabel: String? = null,
+    network: Boolean = false,
+    availability: NetworkAvailability? = null,
     showRemove: Boolean = false,
     removeLabel: String,
     onRemove: () -> Unit = {},
@@ -2099,20 +2177,29 @@ private fun LibraryFolderListRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            songCountLabel?.let { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+            if (network) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
+                    songCountLabel?.let {
+                        Text(it, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
+                    }
+                    trailingLabel?.let {
+                        Text(it, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            color = networkStatusColor(availability),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                }
+            } else {
+                songCountLabel?.let {
+                    Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
-        trailingLabel?.let { label ->
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.error,
-            )
+        if (network && !showRemove) {
+            NetworkChevron()
+        } else if (!network && trailingLabel != null) {
+            Text(trailingLabel, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.error)
         }
         InlineActionMotionHost(
             visible = showRemove,

@@ -66,7 +66,7 @@ internal object PunjabiTranslations {
     const val equalizer_preampLabel_1 = "ਪ੍ਰੀਐਂਪ"
     const val externalAudio_externalAudioLabel_1 = "ਬਾਹਰੀ ਆਡੀਓ"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("ਕ੍ਰਮ ਬਦਲਣ ਲਈ ਭਾਗ ਨੂੰ ਦਬਾਈ ਰੱਖ ਕੇ ਖਿੱਚੋ", "ਪਿਛਲੀ ਵਾਰ ਚਲਾਇਆ", "ਪੱਕੀ ਥਾਂ", "ਉੱਪਰ ਲਿਜਾਓ", "ਹੇਠਾਂ ਲਿਜਾਓ", "ਕ੍ਰਮ ਬਦਲੋ")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "ਮੁੱਖ ਪੰਨੇ ਦਾ ਖਾਕਾ"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "ਲੇਆਉਟ ਸੈਟਿੰਗਾਂ"
     const val home_albumOfDayTitle_1 = "ਅੱਜ ਦੀ ਐਲਬਮ"
     const val home_availableReleasesLabel_variant_1 = "ਉਪਲਬਧ ਰਿਲੀਜ਼"
     const val home_availableReleasesLabel_variant_2 = "ਉਪਲਬਧ ਰਿਲੀਜ਼ਾਂ"

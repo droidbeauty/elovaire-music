@@ -17,8 +17,7 @@ private val CLOSING_PARAGRAPH_REGEX = Regex("""(?i)</\s*p\s*>""")
 private val BLOCK_TAG_REGEX = Regex("""(?i)<\s*+/?\s*+(div|p)\b[^>]*>""")
 private val EXCESS_BREAKS_REGEX = Regex("""\n{3,}""")
 
-private fun lrcOffsetMs(rawLines: List<String>): Long = rawLines
-    .asSequence()
+private fun lrcOffsetMs(rawLines: Sequence<String>): Long = rawLines
     .filter { it.contains("offset", ignoreCase = true) }
     .mapNotNull { line ->
         LRC_METADATA_REGEX.matchEntire(line.trim())
@@ -36,40 +35,44 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
     if (raw.isBlank() || raw.length > MAX_LYRICS_CHARACTERS) return null
 
     val normalizedRaw = raw.normalizeLyricBreaks()
-    if (!normalizedRaw.isLyricsTextWithinBounds()) return null
-    val rawLines = normalizedRaw.lineSequence().take(MAX_LYRICS_LINES + 1).toList()
-    val offsetMs = lrcOffsetMs(rawLines)
+    val offsetMs = if (normalizedRaw.contains("[o") || normalizedRaw.contains("[O")) {
+        lrcOffsetMs(normalizedRaw.lineSequence())
+    } else 0L
     val timed = mutableListOf<LyricsLine>()
-    val plain = mutableListOf<String>()
-
-    val timestamp = LRC_TIME_REGEX.toPattern().matcher("")
+    val plainLines = mutableListOf<LyricsLine>()
     val starts = LongArray(MAX_TIMESTAMPS_PER_LINE)
     val stripped = StringBuilder()
-    for (rawLine in rawLines) {
-        val trimmed = rawLine.trim()
-        if (trimmed.startsWith('[') && trimmed.endsWith(']') && LRC_METADATA_REGEX.matches(trimmed)) continue
-
-        var count = 0
-        var end = 0
-        if ('[' in rawLine) {
-            timestamp.reset(rawLine)
-            stripped.clear()
-            while (timestamp.find()) {
-                stripped.append(rawLine, end, timestamp.start())
-                end = timestamp.end()
-                timestamp.toTimeMs(offsetMs)?.let { starts[count++] = it }
+    var count = 0
+    var end = 0
+    val valid = normalizedRaw.scanLyrics(
+        onTime = { line, timestamp ->
+            stripped.append(line, end, timestamp.start())
+            end = timestamp.end()
+            timestamp.toTimeMs(line, offsetMs)?.let { starts[count++] = it }
+        },
+        onLine = { line ->
+            val trimmed = line.trim()
+            if (!(trimmed.startsWith('[') && trimmed.endsWith(']') && LRC_METADATA_REGEX.matches(trimmed))) {
+                val rawText = when {
+                    end == 0 -> trimmed
+                    stripped.isEmpty() -> line.substring(end).trim()
+                    else -> stripped.append(line, end, line.length).toString().trim()
+                }
+                val text = sanitizeLyricLine(rawText)
+                if (count == 0) {
+                    if (text != null) plainLines.add(LyricsLine(text, startTimeMs = null, index = plainLines.size))
+                } else if (text != null || rawText.isBlank()) {
+                    for (index in 0 until count) timed.add(LyricsLine(text = text.orEmpty(), startTimeMs = starts[index]))
+                }
             }
-        }
-        val rawText = if (end == 0) trimmed else stripped.append(rawLine, end, rawLine.length).toString().trim()
-        val text = sanitizeLyricLine(rawText).orEmpty()
-        if (text.isBlank() && rawText.isNotBlank()) continue
-        for (index in 0 until count) timed += LyricsLine(text = text, startTimeMs = starts[index])
-        if (count == 0 && text.isNotBlank()) plain += text
-    }
+            if (end != 0) stripped.clear()
+            end = 0
+            count = 0
+        },
+    )
+    if (!valid) return null
 
     if (timed.none { it.text.isNotBlank() }) {
-        val plainLines = plain
-            .mapIndexed { index, text -> LyricsLine(text = text, startTimeMs = null, index = index) }
         return plainLines.takeIf { it.isNotEmpty() }?.let { lines ->
             LyricsPayload(
                 lines = lines,
@@ -86,9 +89,9 @@ internal fun parseLrcOrPlain(raw: String): LyricsPayload? {
     )
 }
 
-private fun indexTimedLines(timed: MutableList<LyricsLine>): List<LyricsLine> {
+internal fun indexTimedLines(timed: MutableList<LyricsLine>): List<LyricsLine> {
     timed.sortBy { it.startTimeMs }
-    return buildList {
+    return buildList(timed.size) {
         var first = 0
         while (first < timed.size) {
             var next = first + 1
@@ -117,14 +120,15 @@ internal fun sanitizeLyricLine(line: String): String? {
         decoded.replace('\u00A0', ' ').replace(REPEATED_WHITESPACE_REGEX, " ").trim()
     }
 
-    if (cleaned.isBlank()) return null
-    val normalized = cleaned.lowercase(Locale.US)
-    if (normalized == "null") return null
-    if (normalized == "embed") return null
-    if (normalized.startsWith("translations")) return null
-    if (normalized.startsWith("you might also like")) return null
-    if (normalized.startsWith("submit corrections")) return null
-    if (normalized.startsWith("contributors")) return null
+    if (cleaned.isEmpty()) return null
+    when (cleaned.first().lowercaseChar()) {
+        'n' -> if (cleaned.length == 4 && cleaned.lowercase(Locale.US) == "null") return null
+        'e' -> if (cleaned.length == 5 && cleaned.lowercase(Locale.US) == "embed") return null
+        't' -> if (cleaned.lowercase(Locale.US).startsWith("translations")) return null
+        'y' -> if (cleaned.lowercase(Locale.US).startsWith("you might also like")) return null
+        's' -> if (cleaned.lowercase(Locale.US).startsWith("submit corrections")) return null
+        'c' -> if (cleaned.lowercase(Locale.US).startsWith("contributors")) return null
+    }
     if (cleaned.startsWith('[') && SECTION_HEADER_REGEX.matches(cleaned)) return null
     if ((':' in cleaned || '：' in cleaned) && METADATA_ONLY_LINE_REGEX.matches(cleaned)) return null
     return cleaned
@@ -159,24 +163,33 @@ internal fun LyricsPayload.toEmbeddedLyricsText(): String =
         .canonicalEmbeddedLyricsText()
 
 internal fun LyricsPayload.toDisplayPayload(): LyricsPayload {
-    val displayLines = lines
-        .mapNotNull { line ->
-            val text = if ('[' in line.text) line.text.replace(LRC_TIME_REGEX, "") else line.text
-            sanitizeLyricLine(text.trim())?.let { if (it == line.text) line else line.copy(text = it) }
+    var changed: ArrayList<LyricsLine>? = null
+    lines.forEachIndexed { index, line ->
+        val raw = if ('[' in line.text) line.text.replace(LRC_TIME_REGEX, "") else line.text
+        val text = sanitizeLyricLine(raw.trim())
+        if (text == line.text) {
+            changed?.add(line)
+        } else {
+            val result = changed ?: ArrayList<LyricsLine>(lines.size).also {
+                it.addAll(lines.subList(0, index))
+                changed = it
+            }
+            if (text != null) result.add(line.copy(text = text))
         }
-    return copy(lines = displayLines)
+    }
+    return changed?.let { copy(lines = it) } ?: this
 }
 
 internal fun decodeBestEffortText(bytes: ByteArray): String {
     if (bytes.isEmpty()) return ""
     if (bytes.startsWith(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))) {
-        return bytes.copyOfRange(3, bytes.size).toString(Charsets.UTF_8)
+        return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
     }
     if (bytes.startsWith(byteArrayOf(0xFF.toByte(), 0xFE.toByte()))) {
-        return bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16LE)
+        return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
     }
     if (bytes.startsWith(byteArrayOf(0xFE.toByte(), 0xFF.toByte()))) {
-        return bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16BE)
+        return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
     }
     return try {
         bytes.decodeToString(throwOnInvalidSequence = true)
@@ -186,11 +199,11 @@ internal fun decodeBestEffortText(bytes: ByteArray): String {
 }
 
 // Android's digit matcher accepts supplementary characters spanning two UTF-16 units.
-private fun String.timestampDigits(padTo: Int = 0): Int? {
+private fun String.timestampDigits(start: Int, end: Int, padTo: Int = 0): Int? {
     var value = 0
-    var index = 0
+    var index = start
     var digits = 0
-    while (index < length) {
+    while (index < end) {
         val point = codePointAt(index)
         val digit = Character.digit(point, 10)
         if (digit < 0) return null
@@ -202,11 +215,12 @@ private fun String.timestampDigits(padTo: Int = 0): Int? {
     return value
 }
 
-private fun java.util.regex.Matcher.toTimeMs(offsetMs: Long): Long? {
-    val min = group(1)!!.timestampDigits() ?: return null
-    val sec = group(2)!!.timestampDigits() ?: return null
+private fun java.util.regex.Matcher.toTimeMs(line: String, offsetMs: Long): Long? {
+    val min = line.timestampDigits(start(1), end(1)) ?: return null
+    val sec = line.timestampDigits(start(2), end(2)) ?: return null
     if (sec > 59) return null
-    val ms = group(3)?.let { it.timestampDigits(padTo = 3) ?: return null } ?: 0
+    val fraction = start(3)
+    val ms = if (fraction < 0) 0 else line.timestampDigits(fraction, end(3), padTo = 3) ?: return null
     val baseMs = min * 60_000L + sec * 1_000L + ms
     val adjusted = if (offsetMs >= 0L && baseMs > Long.MAX_VALUE - offsetMs) {
         Long.MAX_VALUE
@@ -225,7 +239,13 @@ private fun ByteArray.startsWith(other: ByteArray): Boolean {
 
 private fun String.removeBom(): String = removePrefix("\uFEFF")
 
-internal fun String.isLyricsTextWithinBounds(): Boolean {
+internal fun String.isLyricsTextWithinBounds(): Boolean = scanLyrics({ _, _ -> }, {})
+
+// Share the exact same expansion limits with the writer and parse each timestamp once.
+private inline fun String.scanLyrics(
+    onTime: (String, java.util.regex.Matcher) -> Unit,
+    onLine: (String) -> Unit,
+): Boolean {
     if (length > MAX_LYRICS_CHARACTERS) return false
     var lineCount = 0
     var expandedLines = 0
@@ -234,18 +254,23 @@ internal fun String.isLyricsTextWithinBounds(): Boolean {
     for (line in lineSequence()) {
         lineCount += 1
         if (lineCount > MAX_LYRICS_LINES || line.length > MAX_LYRIC_LINE_CHARACTERS) return false
-        if ('[' !in line) continue
+        if ('[' !in line) {
+            onLine(line)
+            continue
+        }
         timestamp.reset(line)
         var timestamps = 0
         var textLength = line.length
         while (timestamp.find()) {
             if (++timestamps > MAX_TIMESTAMPS_PER_LINE) return false
             textLength -= timestamp.end() - timestamp.start()
+            onTime(line, timestamp)
         }
         // Each timestamp produces a separate display row and serialized cache entry.
         expandedLines += timestamps
         expandedCharacters += timestamps * textLength
         if (expandedLines > MAX_LYRICS_LINES || expandedCharacters > MAX_LYRICS_CHARACTERS) return false
+        onLine(line)
     }
     return true
 }

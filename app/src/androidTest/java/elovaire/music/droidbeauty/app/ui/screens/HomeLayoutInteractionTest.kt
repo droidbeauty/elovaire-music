@@ -31,6 +31,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -138,6 +140,66 @@ class HomeLayoutInteractionTest {
     }
 
     @Test
+    fun layoutChoicesPersistAndOpenThePlayerStylePicker() {
+        val store = rule.activity.applicationContext.elovaireSettingsDataStore()
+        val playlistKey = stringPreferencesKey("playlist_layout_mode")
+        val original = runBlocking { store.data.first()[playlistKey] }
+        var albumMode by mutableStateOf(AlbumLayoutMode.Grid)
+        var opened = false
+        var showPlaylists by mutableStateOf(false)
+        var selectedPlaylist = 0L
+        try {
+            runBlocking { store.edit { it.remove(playlistKey) } }
+            rule.setContent {
+                CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
+                    ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
+                        if (showPlaylists) {
+                            PlaylistsScreen(
+                                playlists = (1L..6L).map { elovaire.music.droidbeauty.app.domain.model.Playlist(it, "Playlist $it") },
+                                smartPlaylists = emptyList(), songsById = emptyMap(), topPadding = 0.dp,
+                                bottomPadding = 0.dp, scrollToTopRequestVersion = 0L,
+                                onRenamePlaylist = { _, _ -> error("Unexpected rename") },
+                                onDeletePlaylists = { error("Unexpected delete") },
+                                onOpenPlaylist = { playlist, _ -> selectedPlaylist = playlist.id },
+                                onOpenSmartPlaylist = { _, _ -> },
+                            )
+                        } else {
+                            HomeLayoutScreen(
+                                0.dp, {}, albumMode, { albumMode = it },
+                                elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle.Floating, { opened = true },
+                            )
+                        }
+                    }
+                }
+            }
+            rule.onNodeWithText("Layout settings").assertIsDisplayed()
+            rule.onNodeWithContentDescription("Albums · Dense grid").performScrollTo().performClick().assertIsSelected()
+            rule.onNodeWithContentDescription("Playlists · Compact list").performScrollTo().performClick()
+            rule.waitUntil(5_000) { runBlocking { store.data.first()[playlistKey] == "Compact" } }
+            rule.onNodeWithText("Floating").performScrollTo().performClick()
+            rule.runOnIdle { assertTrue(opened) }
+            fun capture(name: String) {
+                val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+                rule.activity.cacheDir.resolve(name).outputStream().use {
+                    assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+            capture("layout-settings.png")
+            rule.runOnIdle { showPlaylists = true }
+            rule.waitUntil(5_000) {
+                val first = rule.onNodeWithText("Playlist 1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                val second = rule.onNodeWithText("Playlist 2", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                second.top > first.bottom && first.left == second.left
+            }
+            rule.onNodeWithText("Playlist 2").performClick()
+            rule.runOnIdle { assertEquals(2L, selectedPlaylist) }
+            capture("playlist-list.png")
+        } finally {
+            runBlocking { store.edit { prefs -> if (original == null) prefs.remove(playlistKey) else prefs[playlistKey] = original } }
+        }
+    }
+
+    @Test
     fun longPressDragPersistsAndLastPlayedRemainsFixed() {
         val store = rule.activity.applicationContext.elovaireSettingsDataStore()
         runBlocking {
@@ -149,7 +211,11 @@ class HomeLayoutInteractionTest {
         rule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
                 ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
-                    if (mounted) HomeLayoutScreen(bottomPadding = 0.dp, onBack = {})
+                    if (mounted) HomeLayoutScreen(
+                        bottomPadding = 0.dp, onBack = {}, albumMode = AlbumLayoutMode.Grid,
+                        onAlbumModeChanged = {}, onOpenBarStyle = {},
+                        barStyle = elovaire.music.droidbeauty.app.domain.model.NowPlayingBarStyle.Floating,
+                    )
                 }
             }
         }

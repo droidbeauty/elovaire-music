@@ -17,6 +17,26 @@ import java.util.Locale
 
 class SearchIndexTest {
     @Test
+    fun nameOnlyScoringPreservesFuzzyAcronymAndPhraseWeights() {
+        for (name in listOf("my playlist", "abc", "new wave", "playlist playlist", "music " + "x".repeat(90))) {
+            for (raw in listOf("playlist", "playlst", "mp", "new wave", "ab", "missing", "my play")) {
+                val query = NormalizedSearchQuery.from(raw)
+                val separate = String(name.toCharArray())
+                assertEquals(scoreMatch(query, name, "", normalizedComposite = separate),
+                    scoreMatch(query, name, "", normalizedComposite = name))
+            }
+        }
+    }
+
+    @Test
+    fun longMetadataIsIncludedAcrossMultipleSignatureBuffers() {
+        val track = song(1, "A", "B", null).copy(description = "音".repeat(9000))
+        val snapshot = SearchLibrarySnapshot(listOf(track), emptyList())
+        val changed = snapshot.copy(songs = listOf(track.copy(description = track.description + "1")))
+        assertTrue(snapshot.signature() != changed.signature())
+    }
+
+    @Test
     fun literalTitlesAndBracketedTagsRemainSearchableAcrossUnicodeSeparators() {
         val plain = song(1, "Clean Slate", "Singer", null)
         val tagged = song(2, "Signal (Official Audio)", "Singer", null)

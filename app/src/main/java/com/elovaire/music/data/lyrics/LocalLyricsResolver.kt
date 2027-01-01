@@ -166,9 +166,9 @@ internal class LocalLyricsResolver(
             }
         }
 
-        syncedLines?.let(::parseTimedPayload)?.validatedForPlayback()?.let { payload ->
-            return LocalLyricsMatch(payload)
-        }
+        syncedLines?.takeIf { lines -> lines.any { it.text.isNotBlank() } }
+            ?.let { LyricsPayload(indexTimedLines(it), isSynced = true) }
+            ?.validatedForPlayback()?.let { return LocalLyricsMatch(it) }
         parseLrcOrPlain(
             raw = plainLyrics.joinToString("\n"),
         )?.let { payload ->
@@ -236,7 +236,7 @@ internal class LocalLyricsResolver(
         val descriptorEnd = findEncodedTerminator(frameData, 4, encoding)
         val lyricsStart = descriptorEnd + terminatorLengthForEncoding(encoding)
         if (lyricsStart !in 0..frameData.size) return null
-        return decodeTextPayload(frameData.copyOfRange(lyricsStart, frameData.size), encoding)
+        return decodeTextPayload(frameData, lyricsStart, frameData.size, encoding, descriptorStart = 4)
             ?.removeBom()
             ?.takeIf { it.isNotBlank() }
     }
@@ -245,7 +245,10 @@ internal class LocalLyricsResolver(
         if (frameData.size < 7) return emptyList()
         val encoding = frameData[0].toInt() and 0xFF
         val timestampFormat = frameData[4].toInt() and 0xFF
-        if (timestampFormat != ID3_TIMESTAMP_MILLISECONDS) return emptyList()
+        // Events, chords and trivia are not lyric text. Retain unspecified legacy tracks.
+        if (timestampFormat != ID3_TIMESTAMP_MILLISECONDS || frameData[5].toInt() !in 0..1 || encoding !in 0..3) {
+            return emptyList()
+        }
 
         val encodedDescriptorEnd = findEncodedTerminator(frameData, 6, encoding)
         val payloadStarts = buildList {
@@ -257,12 +260,11 @@ internal class LocalLyricsResolver(
                     ?.let(::add)
             }
         }.distinct()
-        var bestLines = emptyList<LyricsLine>()
-        payloadStarts.forEach { start ->
+        for (start in payloadStarts) {
             val lines = parseSyltPayload(frameData, start, encoding)
-            if (lines.size > bestLines.size) bestLines = lines
+            if (lines.any { it.text.isNotBlank() }) return lines
         }
-        return bestLines
+        return emptyList()
     }
 
     private fun parseSyltPayload(
@@ -279,14 +281,14 @@ internal class LocalLyricsResolver(
             if (timestampStart + 4 > frameData.size) return emptyList()
             // Reject oversized input before copying it or invoking the markup parser.
             if (textEnd - position > MAX_LYRIC_LINE_CHARACTERS * 4) return emptyList()
-            val raw = decodeTextPayload(frameData.copyOfRange(position, textEnd), encoding)
+            val raw = decodeTextPayload(frameData, position, textEnd, encoding, descriptorStart = 6)
             if (raw != null && raw.length > MAX_LYRIC_LINE_CHARACTERS) return emptyList()
             val text = raw?.let(::sanitizeLyricLine)
             val timestamp = timestamps.getInt(timestampStart).toLong() and UInt.MAX_VALUE.toLong()
-            if (text != null) {
+            if (text != null || raw.isNullOrBlank()) {
                 // One excess line signals overflow without building the rest of the frame.
                 lines += LyricsLine(
-                    text = text,
+                    text = text.orEmpty(),
                     startTimeMs = timestamp,
                 )
                 if (lines.size > MAX_LYRICS_LINES) break
@@ -352,6 +354,7 @@ internal class LocalLyricsResolver(
         val commentCount = buffer.int.coerceAtLeast(0)
         var syncedPayload: LyricsPayload? = null
         var plainPayload: LyricsPayload? = null
+        var genericText: LyricsPayload? = null
 
         val count = boundedVorbisCommentCount(commentCount, buffer.remaining())
         for (index in 0 until count) {
@@ -370,12 +373,16 @@ internal class LocalLyricsResolver(
                 .replace("_", "")
             if (key in FLAC_LYRICS_KEYS) {
                 parseLrcOrPlain(String(blockData, separator + 1, end - separator - 1, Charsets.UTF_8))?.let { payload ->
-                    if (payload.isSynced) syncedPayload = payload else plainPayload = payload
+                    when {
+                        key == "TEXT" -> genericText = payload
+                        payload.isSynced -> syncedPayload = payload
+                        else -> plainPayload = payload
+                    }
                 }
             }
         }
 
-        return syncedPayload?.let(::LocalLyricsMatch) ?: plainPayload?.let(::LocalLyricsMatch)
+        return (syncedPayload ?: plainPayload ?: genericText)?.let(::LocalLyricsMatch)
     }
 
     private fun readSidecarLyrics(song: Song): LocalLyricsMatch? {
@@ -416,35 +423,6 @@ internal class LocalLyricsResolver(
         return resolvedPath?.let(::File)?.takeIf(File::exists)
     }
 
-    private fun parseTimedPayload(lines: List<LyricsLine>): LyricsPayload? {
-        val validLines = lines
-            .filter { !it.text.isBlank() && it.startTimeMs != null }
-            .sortedBy { it.startTimeMs }
-        if (validLines.isEmpty()) return null
-        val nextDistinctStarts = arrayOfNulls<Long>(validLines.size)
-        var nextDistinctStart: Long? = null
-        var currentStart: Long? = null
-        var currentGroupNext: Long? = null
-        for (index in validLines.indices.reversed()) {
-            val start = validLines[index].startTimeMs
-            if (start != currentStart) {
-                currentGroupNext = nextDistinctStart
-                nextDistinctStart = start
-                currentStart = start
-            }
-            nextDistinctStarts[index] = currentGroupNext
-        }
-        return LyricsPayload(
-            lines = validLines.mapIndexed { index, line ->
-                line.copy(
-                    index = index,
-                    endTimeMs = nextDistinctStarts[index],
-                )
-            },
-            isSynced = true,
-        )
-    }
-
     private fun readTextFile(file: File): String? {
         val bytes = try {
             file.takeIf { it.length() in 1..MAX_SIDECAR_FILE_BYTES }?.let { sidecar ->
@@ -460,23 +438,31 @@ internal class LocalLyricsResolver(
         return decodeBestEffortText(bytes)
     }
 
-    private fun decodeTextPayload(bytes: ByteArray, encoding: Int): String? {
-        if (bytes.isEmpty()) return null
-        return when (encoding) {
-            0 -> bytes.toString(Charsets.ISO_8859_1)
-            1 -> decodeUtf16(bytes)
-            2 -> bytes.toString(Charsets.UTF_16BE)
-            3 -> bytes.toString(Charsets.UTF_8)
-            else -> bytes.toString(Charsets.UTF_8)
-        }.removeBom()
-    }
-
-    private fun decodeUtf16(bytes: ByteArray): String {
-        return when {
-            bytes.startsWith(byteArrayOf(0xFF.toByte(), 0xFE.toByte())) -> bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16LE)
-            bytes.startsWith(byteArrayOf(0xFE.toByte(), 0xFF.toByte())) -> bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16BE)
-            else -> bytes.toString(Charsets.UTF_16)
+    private fun decodeTextPayload(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+        encoding: Int,
+        descriptorStart: Int,
+    ): String? {
+        if (start >= end) return null
+        val charset = when (encoding) {
+            0 -> Charsets.ISO_8859_1
+            ID3_UTF16 -> {
+                // A BOM on the text takes precedence over the descriptor's byte order.
+                val hasBom = end - start >= 2 && (
+                    bytes[start] == (-1).toByte() && bytes[start + 1] == (-2).toByte() ||
+                        bytes[start] == (-2).toByte() && bytes[start + 1] == (-1).toByte()
+                    )
+                if (!hasBom && bytes[descriptorStart] == (-1).toByte() && bytes[descriptorStart + 1] == (-2).toByte()) {
+                    Charsets.UTF_16LE
+                } else Charsets.UTF_16
+            }
+            ID3_UTF16_BE -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> return null
         }
+        return String(bytes, start, end - start, charset).removeBom()
     }
 
     private fun findEncodedTerminator(
@@ -522,11 +508,6 @@ internal class LocalLyricsResolver(
             if (current == 0xFF.toByte() && read < end && data[read] == 0.toByte()) read++
         }
         return write
-    }
-
-    private fun ByteArray.startsWith(other: ByteArray): Boolean {
-        if (size < other.size) return false
-        return other.indices.all { index -> this[index] == other[index] }
     }
 
     private fun ByteArray.startsWithAscii(prefix: String): Boolean {

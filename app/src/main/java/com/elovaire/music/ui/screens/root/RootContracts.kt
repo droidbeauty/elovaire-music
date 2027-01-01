@@ -4,7 +4,11 @@ import elovaire.music.droidbeauty.app.ui.i18n.rootUiCopy
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onPlaced
 import elovaire.music.droidbeauty.app.ui.interaction.CompactBarPull
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -679,6 +683,14 @@ internal fun Rect.coerceWithin(bounds: Rect): Rect {
         right = clampedLeft + width,
         bottom = clampedTop + height,
     )
+}
+
+// Resolve window transforms only on open, including any scroll since placement.
+internal class ExpandOriginPlacement {
+    private var coordinates: LayoutCoordinates? = null
+    val modifier = Modifier.onPlaced { coordinates = it }
+
+    fun bounds(): Rect? = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
 }
 
 internal fun Rect?.toExpandOrigin(

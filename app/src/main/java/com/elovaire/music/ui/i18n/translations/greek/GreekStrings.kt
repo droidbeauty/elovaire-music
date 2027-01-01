@@ -67,7 +67,7 @@ internal object GreekTranslations {
     const val equalizer_preampLabel_1 = "Προενίσχυση"
     const val externalAudio_externalAudioLabel_1 = "Εξωτερικός ήχος"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Κρατήστε πατημένη μια ενότητα και σύρετέ την για αλλαγή σειράς", "Τελευταία αναπαραγωγή", "Σταθερή θέση", "Μετακίνηση πάνω", "Μετακίνηση κάτω", "Αλλαγή σειράς")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Διάταξη αρχικής σελίδας"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Ρυθμίσεις διάταξης"
     const val home_albumOfDayTitle_1 = "Άλμπουμ της ημέρας"
     const val home_availableReleasesLabel_variant_1 = "διαθέσιμη κυκλοφορία"
     const val home_availableReleasesLabel_variant_2 = "διαθέσιμες κυκλοφορίες"

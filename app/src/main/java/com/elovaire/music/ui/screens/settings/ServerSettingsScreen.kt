@@ -1,6 +1,19 @@
 package elovaire.music.droidbeauty.app.ui.screens
 
 import android.text.format.Formatter
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
+import elovaire.music.droidbeauty.app.R
+import elovaire.music.droidbeauty.app.ui.i18n.networkSourcesCopy
+import elovaire.music.droidbeauty.app.ui.motion.MotionDuration
+import elovaire.music.droidbeauty.app.ui.motion.rememberMotionSpecs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,9 +75,15 @@ internal fun formatNetworkPlaybackCacheSize(sizeMiB: Int, language: AppLanguage)
 }
 
 @Composable
-internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding: Dp, onBack: () -> Unit) {
+internal fun ServerSettingsScreen(
+    actions: ServerSettingsActions,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onOpenSources: () -> Unit,
+) {
     val language = LocalAppLanguage.current
     val copy = remember(language) { serverSettingsCopy(language) }
+    val sources = remember(language) { networkSourcesCopy(language) }
     val folders = remember(language) { libraryFoldersCopy(language) }
     val enabled by actions.cacheEnabled.collectAsStateWithLifecycle()
     val sizeMiB by actions.cacheSizeMiB.collectAsStateWithLifecycle()
@@ -79,7 +98,7 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
         val topInset = backTopBarInset(maxWidth, copy.title)
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(top = topInset, bottom = navigationInset)
+            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).fillMaxSize().padding(top = topInset, bottom = navigationInset)
                 .ensureSingleItemRubberBand(listState),
             contentPadding = PaddingValues(start = ElovaireSpacing.screenHorizontalPadding,
                 top = ElovaireSpacing.detailListTopGap,
@@ -87,29 +106,40 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
                 bottom = bottomPadding + buttonNavigationScrollBoost() + ElovaireSpacing.scrollTailPadding),
             verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.detailListTopGap),
         ) {
-            item {
+            item(key = "network_sources") {
+                SettingNavigationRow(sources.sectionTitle, sources.nasSubtitle, onOpenSources, Modifier.fillMaxWidth())
+                DividerLine()
+            }
+            item(key = "playback_cache") {
                 SettingsGroup(rowGap = 0.dp) {
                     SettingToggleRow(copy.cache, copy.cacheDescription, enabled, actions::setCacheEnabled,
                         modifier = Modifier.fillMaxWidth())
-                    DividerLine()
                     CacheSizeSlider(copy.size, sizeMiB, actions::setCacheSizeMiB)
                 }
             }
-            item {
+            item(key = "cache_storage") {
                 SettingsGroup(rowGap = 0.dp) {
+                    DividerLine()
                     SettingActionRow(title = copy.used,
                         subtitle = when {
                             cacheState.failed -> copy.unavailable
+                            cacheState.measuring -> updateActionCopy(language).checking
                             cacheState.usageBytes != null -> Formatter.formatShortFileSize(context, cacheState.usageBytes ?: 0L)
                             else -> updateActionCopy(language).checking
                         }, actionLabel = folders.refresh, onAction = model::refresh,
+                        actionIconResId = R.drawable.ic_lucide_refresh_cw,
                         enabled = !cacheState.clearing && !cacheState.measuring,
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
-                    DividerLine()
-                    SettingActionRow(title = copy.clear, subtitle = if (cacheState.clearing) copy.clearing else copy.clearDescription,
-                        actionLabel = copy.clear, onAction = { confirmClear = true },
-                        enabled = !cacheState.clearing && !cacheState.measuring,
-                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+                    cacheState.usageBytes?.let { bytes ->
+                        CacheUsageBar(bytes, sizeMiB)
+                    }
+                    Text(if (cacheState.clearing) copy.clearing else copy.clearDescription,
+                        modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodySmall, color = readableSecondaryTextColor())
+                    SettingActionButton(copy.clear, onAction = { confirmClear = true },
+                        modifier = Modifier.align(Alignment.End),
+                        actionIconResId = R.drawable.ic_lucide_trash_2, filled = false,
+                        enabled = !cacheState.clearing && !cacheState.measuring)
                 }
             }
         }
@@ -144,16 +174,32 @@ internal fun ServerSettingsScreen(actions: ServerSettingsActions, bottomPadding:
 }
 
 @Composable
+private fun CacheUsageBar(bytes: Long, limitMiB: Int) {
+    val fraction = (bytes / (limitMiB.coerceAtLeast(1) * 1_048_576f)).coerceIn(0f, 1f)
+    val progress by animateFloatAsState(fraction, rememberMotionSpecs().tween(MotionDuration.Fast), label = "cache_usage")
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().height(4.dp).background(colors.onSurface.copy(alpha = 0.1f))
+        .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }
+        .drawBehind {
+            val width = size.width * progress
+            val start = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+            drawRect(colors.primary, Offset(start, 0f), Size(width, size.height))
+        })
+}
+
+@Composable
 private fun CacheSizeSlider(label: String, sizeMiB: Int, onSizeChanged: (Int) -> Unit) {
     val language = LocalAppLanguage.current
     val sizes = NetworkPlaybackCacheSizePolicy.sliderValues
     val selectedSizeIndex = remember(sizeMiB) { NetworkPlaybackCacheSizePolicy.sliderIndex(sizeMiB) }
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val formattedSize = remember(sizeMiB, language) { formatNetworkPlaybackCacheSize(sizeMiB, language) }
-        Text(label, style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface)
-        Text(formattedSize, style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(formattedSize, style = MaterialTheme.typography.labelLarge, color = readableSecondaryTextColor())
+        }
         SteppedSlider(selectedIndex = selectedSizeIndex, stepCount = sizes.size,
             onSelectedIndexChanged = { onSizeChanged(sizes[it]) },
             modifier = Modifier.semantics {

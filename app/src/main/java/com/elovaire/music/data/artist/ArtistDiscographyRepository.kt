@@ -3,6 +3,9 @@ package elovaire.music.droidbeauty.app.data.artist
 import android.content.Context
 import elovaire.music.droidbeauty.app.core.AndroidAppClock
 import elovaire.music.droidbeauty.app.core.AppClock
+import elovaire.music.droidbeauty.app.core.isWallTimeDeadlineFresh
+import elovaire.music.droidbeauty.app.platform.ContentIoException
+import elovaire.music.droidbeauty.app.platform.readBytesBounded
 import elovaire.music.droidbeauty.app.data.network.BoundedHttpTransport
 import elovaire.music.droidbeauty.app.data.network.PublicServiceUrlPolicy
 import java.io.File
@@ -77,7 +80,8 @@ internal class CachedArtistDiscographyReader(
 
     private val cacheDirectory by lazy { context?.cacheDir?.resolve(CACHE_DIRECTORY) }
     private val cacheLock = Any()
-    private val memoryCache = mutableMapOf<String, CacheEntry>()
+    private val memoryCache = LinkedHashMap<String, CacheEntry>(MEMORY_CACHE_CAPACITY, 0.75f, true)
+    private val diskMutex = Mutex()
     private val requestMutex = Mutex()
     private val client = MusicBrainzArtistDiscographyClient(
         transport = transport,
@@ -94,7 +98,7 @@ internal class CachedArtistDiscographyReader(
         cachedResult(normalizedArtist)?.takeUnless { it.needsReleaseIds }?.let { return it.result }
 
         return requestMutex.withLock {
-            val cached = cachedResult(normalizedArtist)
+            val cached = memoryResult(normalizedArtist)
             if (cached != null) {
                 val previous = cached.result
                 if (!cached.needsReleaseIds || !onlineServicesEnabled() || previous !is ArtistDiscographyResult.Found) {
@@ -135,33 +139,36 @@ internal class CachedArtistDiscographyReader(
         lastRequestStartedAtMs = clock.elapsedTimeMs()
     }
 
-    private suspend fun cachedResult(artistName: String): CacheEntry? {
-        val now = clock.wallTimeMs()
-        synchronized(cacheLock) {
-            val cached = memoryCache[artistName]
-            if (cached != null && cached.expiresAtMs > now) return cached
-            memoryCache.remove(artistName)
+    private fun ArtistDiscographyResult.ttlMs() =
+        if (this is ArtistDiscographyResult.Found && description != null) POSITIVE_CACHE_TTL_MS else NEGATIVE_CACHE_TTL_MS
+
+    private fun memoryResult(name: String): CacheEntry? = synchronized(cacheLock) {
+        val entry = memoryCache[name] ?: return null
+        if (isWallTimeDeadlineFresh(clock.wallTimeMs(), entry.expiresAtMs, entry.result.ttlMs())) return entry
+        memoryCache.remove(name)
+        null
+    }
+
+    private fun remember(name: String, entry: CacheEntry) = synchronized(cacheLock) {
+        memoryCache[name] = entry
+        if (memoryCache.size > MEMORY_CACHE_CAPACITY) memoryCache.remove(memoryCache.keys.first())
+    }
+
+    private suspend fun cachedResult(name: String): CacheEntry? {
+        memoryResult(name)?.let { return it }
+        // Keep disk access independent of the rate-limited network queue.
+        return diskMutex.withLock {
+            memoryResult(name) ?: withContext(ioDispatcher) {
+                readCacheFile(name, clock.wallTimeMs())
+            }?.also { remember(name, it) }
         }
-        val cachedFromDisk = withContext(ioDispatcher) { readCacheFile(artistName, now) } ?: return null
-        synchronized(cacheLock) {
-            memoryCache[artistName] = cachedFromDisk
-            while (memoryCache.size > MEMORY_CACHE_CAPACITY) {
-                memoryCache.remove(memoryCache.keys.first())
-            }
-        }
-        return cachedFromDisk
     }
 
     private suspend fun cacheResult(artistName: String, result: ArtistDiscographyResult) {
-        val ttlMs = if (result is ArtistDiscographyResult.Found && result.description != null) POSITIVE_CACHE_TTL_MS else NEGATIVE_CACHE_TTL_MS
-        val entry = CacheEntry(result, clock.wallTimeMs() + ttlMs)
-        synchronized(cacheLock) {
-            memoryCache[artistName] = entry
-            while (memoryCache.size > MEMORY_CACHE_CAPACITY) {
-                memoryCache.remove(memoryCache.keys.first())
-            }
+        diskMutex.withLock {
+            remember(artistName, CacheEntry(result, clock.wallTimeMs() + result.ttlMs()))
+            withContext(ioDispatcher) { writeCacheFile(artistName, result) }
         }
-        withContext(ioDispatcher) { writeCacheFile(artistName, result) }
     }
 
     private fun readCacheFile(artistName: String, nowMs: Long): CacheEntry? {
@@ -170,7 +177,8 @@ internal class CachedArtistDiscographyReader(
         val ageMs = nowMs - file.lastModified()
         if (ageMs < 0L || ageMs > POSITIVE_CACHE_TTL_MS) return null
         return try {
-            val payload = JSONObject(file.readText(StandardCharsets.UTF_8))
+            val bytes = file.inputStream().use { it.readBytesBounded(MAX_CACHE_BYTES) }
+            val payload = JSONObject(String(bytes, StandardCharsets.UTF_8))
             if (payload.optString("artist") != artistName) return null
             val (result, ttlMs) = when (payload.optString("status")) {
                 "not_found" -> ArtistDiscographyResult.NotFound to NEGATIVE_CACHE_TTL_MS
@@ -197,6 +205,9 @@ internal class CachedArtistDiscographyReader(
                 needsReleaseIds = !payload.has("releaseIds") && result is ArtistDiscographyResult.Found && result.albums.isNotEmpty(),
             )
         } catch (_: IOException) {
+            null
+        } catch (_: ContentIoException) {
+            file.delete()
             null
         } catch (_: JSONException) {
             file.delete()
@@ -265,6 +276,7 @@ internal class CachedArtistDiscographyReader(
     private companion object {
         const val CACHE_DIRECTORY = "artist-info-v2"
         const val MEMORY_CACHE_CAPACITY = 64
+        const val MAX_CACHE_BYTES = 2 * 1024 * 1024
         const val MIN_REQUEST_INTERVAL_MS = 1_100L
         const val POSITIVE_CACHE_TTL_MS = 30L * 24L * 60L * 60L * 1_000L
         const val NEGATIVE_CACHE_TTL_MS = 24L * 60L * 60L * 1_000L

@@ -67,7 +67,7 @@ internal object SwedishTranslations {
     const val equalizer_preampLabel_1 = "Förförstärkning"
     const val externalAudio_externalAudioLabel_1 = "Externt ljud"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Håll ned en sektion och dra den för att ändra ordningen", "Senast spelat", "Fast position", "Flytta upp", "Flytta ned", "Ändra ordning")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Startsidelayout"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Layoutinställningar"
     const val home_albumOfDayTitle_1 = "Dagens album"
     const val home_availableReleasesLabel_variant_1 = "utgåva tillgänglig"
     const val home_availableReleasesLabel_variant_2 = "utgåvor tillgängliga"

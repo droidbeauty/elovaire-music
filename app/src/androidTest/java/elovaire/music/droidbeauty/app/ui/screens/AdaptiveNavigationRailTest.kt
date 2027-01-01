@@ -74,9 +74,10 @@ class AdaptiveNavigationRailTest {
             DefaultTopLevelDestinations.forEach { destination ->
                 val icon = rule.onNodeWithTag("bottom_nav_${destination.route}", useUnmergedTree = true)
                 val bounds = icon.getBoundsInRoot()
-                val size = if (destination.route == active) 24f else 22f
+                val size = if (destination.route == active) 22f else 20f
                 assertEquals(size, (bounds.right - bounds.left).value, 0.5f)
                 assertEquals(size, (bounds.bottom - bounds.top).value, 0.5f)
+                assertEquals(34f, (bounds.top + bounds.bottom).value / 2f, 0.5f)
             }
         }
         checkSizes(HOME_ROUTE)

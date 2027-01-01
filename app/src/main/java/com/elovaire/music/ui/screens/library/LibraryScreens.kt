@@ -96,7 +96,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -537,7 +536,7 @@ private fun LastPlayedAlbumModule(
     val screenSizePx = screenContainerSizePx()
     val screenWidthPx = screenSizePx.width.toFloat()
     val screenHeightPx = screenSizePx.height.toFloat()
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
     val sharedSourceToken = rememberAlbumArtworkToken(album.id)
     val albumArtworkUri = rememberAlbumArtworkUri(album)
     val language = LocalAppLanguage.current
@@ -546,14 +545,14 @@ private fun LastPlayedAlbumModule(
     ListeningFeature(
         heading = lastPlayedTitles(language).album,
         iconResId = R.drawable.ic_lucide_disc_album,
-        modifier = modifier.onGloballyPositioned { bounds = it.boundsInWindow() },
+        modifier = modifier.then(placement.modifier),
         title = localizedAlbumTitle(album.title, language),
         subtitle = listOfNotNull(artist, year).joinToString("  ·  "),
         artwork = rememberArtworkBitmap(albumArtworkUri, size = 512).value,
         hasCover = albumArtworkUri != null,
         artworkModifier = Modifier.albumSharedArtwork(albumId = album.id, sourceToken = sharedSourceToken),
         onOpen = {
-            onOpen(bounds.toExpandOrigin(screenWidthPx, screenHeightPx, sharedSourceToken))
+            onOpen(placement.bounds().toExpandOrigin(screenWidthPx, screenHeightPx, sharedSourceToken))
         },
         playDescription = rootUiCopy(language).playAlbum,
         onPlay = onPlay,
@@ -834,9 +833,9 @@ internal fun AlbumCollectionContent(
         else sortedEntries.mapNotNull { entry -> entry.album.takeIf { it.id in selectedAlbumIds } }
     }
     val selectedAlbumSongs = remember(selectedAlbums) {
-        selectedAlbums.flatMap { it.songs }.distinctBy { it.id }
+        selectedAlbumTracks(selectedAlbums)
     }
-    val selectionTopInset by animateDpAsState(
+    val selectionTopInset = animateDpAsState(
         targetValue = if (selectionModeActive) 50.dp else 0.dp,
         animationSpec = motionSpecs.contentSize(),
         label = "album_selection_top_inset",
@@ -930,10 +929,10 @@ internal fun AlbumCollectionContent(
                     .ensureSingleItemRubberBand(gridState),
                 contentPadding = PaddingValues(
                     start = if (dense) 6.dp else 20.dp,
-                    top = topPadding + selectionTopInset + 8.dp,
+                    top = topPadding + 8.dp,
                     end = if (dense) 6.dp else 20.dp,
                     bottom = bottomPadding + 12.dp,
-                ),
+                ).withAnimatedTop(selectionTopInset),
                 verticalArrangement = Arrangement.spacedBy(if (dense) 2.dp else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (dense) 2.dp else 16.dp),
             ) {
@@ -977,7 +976,8 @@ internal fun AlbumCollectionContent(
             }
             FastScrollbar(
                 state = gridState,
-                topInset = topPadding + selectionTopInset + 16.dp,
+                topInset = topPadding + 16.dp,
+                animatedTopInset = selectionTopInset,
                 bottomInset = bottomPadding + 16.dp,
             )
         }
@@ -991,10 +991,10 @@ internal fun AlbumCollectionContent(
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
-                    top = topPadding + selectionTopInset + 8.dp,
+                    top = topPadding + 8.dp,
                     end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding + 12.dp,
-                ),
+                ).withAnimatedTop(selectionTopInset),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 item {
@@ -1024,7 +1024,8 @@ internal fun AlbumCollectionContent(
             }
             FastScrollbar(
                 state = listState,
-                topInset = topPadding + selectionTopInset + 16.dp,
+                topInset = topPadding + 16.dp,
+                animatedTopInset = selectionTopInset,
                 bottomInset = bottomPadding + 16.dp,
             )
         }
@@ -1062,7 +1063,7 @@ internal fun AlbumCollectionContent(
         playlistSongsById = playlistSongsById,
         onDismiss = { showPlaylistPicker = false },
         onPlaylistSelected = { playlistId ->
-            val songs = selectedAlbums.flatMap(Album::songs).distinctBy(Song::id)
+            val songs = selectedAlbumTracks(selectedAlbums)
             val combinedAlbum = combinedSelectionAlbum(songs)
             val result = onAddAlbumToPlaylist(playlistId, combinedAlbum).await()
             if (result is PlaylistMutationResult.Success) {
@@ -1494,20 +1495,14 @@ internal fun LibraryHubScreen(
 ) {
     val language = LocalAppLanguage.current
     val common = remember(language) { commonUiCopy(language) }
-    val musicSongs = remember(libraryState.songs) {
-        libraryState.songs.filter { it.mediaKind == AudioMediaKind.Music }
-    }
-    val totalSongs = musicSongs.size
+    val counts = remember(libraryState.songs) { musicCounts(libraryState.songs) }
+    val totalSongs = counts.songs
     val totalAlbums = libraryState.albums.size
     val recentlyAddedAlbums = remember(libraryState.albums) {
         recentlyAddedAlbumsFor(libraryState, limit = 4)
     }
-    val totalArtists = remember(musicSongs) {
-        distinctMusicArtistCount(musicSongs)
-    }
-    val totalGenres = remember(musicSongs) {
-        distinctMusicGenreCount(musicSongs)
-    }
+    val totalArtists = counts.artists
+    val totalGenres = counts.genres
 
     val listState = rememberElovaireLazyListState("library_hub", scrollRequestVersion = scrollToTopRequestVersion)
     LaunchedEffect(scrollToTopRequestVersion) {
@@ -2248,7 +2243,7 @@ internal fun ArtistDetailScreen(
                             painter = painterResource(id = R.drawable.ic_lucide_chevron_left),
                             contentDescription = null,
                             tint = readableMutedIconColor(),
-                            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f },
+                            modifier = Modifier.size(18.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 180f),
                         )
                     }
                 }
@@ -2318,15 +2313,12 @@ internal fun ArtistDiscographyPopup(
         val displayedArtist = rememberSheetData(artistName) ?: return@SheetOverlayHost
         val copy = artistInfoCopy(LocalAppLanguage.current)
         val commonCopy = commonUiCopy(LocalAppLanguage.current)
-        val listState = rememberLazyListState()
+        val aboutState = rememberLazyListState()
+        val releasesState = rememberLazyListState()
         var result by remember(displayedArtist) { mutableStateOf<ArtistDiscographyResult?>(null) }
-        var discographyExpanded by remember(displayedArtist) { mutableStateOf(false) }
+        var showReleases by rememberSaveable(displayedArtist) { mutableStateOf(false) }
+        val listState = if (showReleases) releasesState else aboutState
         val motionSpecs = rememberMotionSpecs()
-        val chevronRotation = animateFloatAsState(
-            targetValue = if (discographyExpanded) 180f else 0f,
-            animationSpec = motionSpecs.mediaRelease(),
-            label = "artist_discography_chevron",
-        )
         LaunchedEffect(visible, displayedArtist, reader) {
             if (!visible) return@LaunchedEffect
             if (result == null || result == ArtistDiscographyResult.Unavailable) {
@@ -2375,7 +2367,7 @@ internal fun ArtistDiscographyPopup(
                             .padding(
                                 start = ElovaireSpacing.screenHorizontalPadding,
                                 top = 18.dp,
-                                end = 16.dp,
+                                end = ElovaireSpacing.screenHorizontalPadding,
                                 bottom = navigationBarInsetDp() + 20.dp,
                             ),
                     ) {
@@ -2384,34 +2376,52 @@ internal fun ArtistDiscographyPopup(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f).padding(end = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
-                            ) {
-                                Text(
-                                    text = localizedArtistName(displayedArtist, LocalAppLanguage.current),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = copy.about,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = readableSecondaryTextColor(),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = localizedArtistName(displayedArtist, LocalAppLanguage.current),
+                                modifier = Modifier.weight(1f).padding(end = ElovaireSpacing.itemGap),
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             PopupIconButton(
                                 iconResId = R.drawable.ic_lucide_x,
                                 contentDescription = closeArtistInfoLabel(LocalAppLanguage.current),
                                 onClick = onDismiss,
                             )
                         }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        DividerLine(modifier = Modifier.padding(horizontal = 0.dp))
-                        Spacer(modifier = Modifier.height(20.dp))
+                        if (content is ArtistDiscographyResult.Found) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = ElovaireSpacing.itemGap)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(ElovaireRadii.card))
+                                    .padding(3.dp),
+                            ) {
+                                listOf(copy.about, copy.discography).forEachIndexed { index, label ->
+                                    val active = showReleases == (index == 1)
+                                    val source = remember { MutableInteractionSource() }
+                                    val fill by androidx.compose.animation.animateColorAsState(
+                                        if (active) MaterialTheme.colorScheme.background else Color.Transparent,
+                                        motionSpecs.tween(MotionDuration.Quick), label = "artist_tab",
+                                    )
+                                    Box(
+                                        modifier = Modifier.weight(1f)
+                                            .elovaireActionBump(interactionSource = source, label = "artist_tab_press")
+                                            .background(fill, RoundedCornerShape(ElovaireRadii.button))
+                                            .semantics { selected = active }
+                                            .elovaireClickable(interactionSource = source, role = Role.Tab) {
+                                                showReleases = index == 1
+                                            }
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(label, style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (active) MaterialTheme.colorScheme.onSurface else readableSecondaryTextColor(),
+                                            textAlign = TextAlign.Center)
+                                    }
+                                }
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -2425,20 +2435,19 @@ internal fun ArtistDiscographyPopup(
                                         modifier = Modifier.fillMaxSize().ensureSingleItemRubberBand(listState),
                                         verticalArrangement = Arrangement.spacedBy(0.dp),
                                     ) {
-                                        if (discography.description != null) {
+                                        if (!showReleases && discography.description != null) {
                                             item(key = "artist_description") {
                                                 Text(
                                                     text = discography.description,
                                                     modifier = Modifier.padding(bottom = 18.dp),
-                                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                                        fontWeight = FontWeight.Medium,
-                                                        lineHeight = elovaireScaledSp(24f),
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        lineHeight = elovaireScaledSp(22f),
                                                     ),
                                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                                 )
                                             }
                                         }
-                                        if (discography.genres.isNotEmpty()) {
+                                        if (!showReleases && discography.genres.isNotEmpty()) {
                                             item(key = "artist_genres") {
                                                 Column(
                                                     modifier = Modifier.padding(bottom = 18.dp),
@@ -2453,37 +2462,13 @@ internal fun ArtistDiscographyPopup(
                                                 }
                                             }
                                         }
-                                        item(key = "artist_discography_toggle") {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(ElovaireRadii.module))
-                                                    .elovaireClickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        onClick = { discographyExpanded = !discographyExpanded },
-                                                    )
-                                                    .padding(vertical = 14.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                SectionHeading(
-                                                    title = copy.discography,
-                                                    iconResId = R.drawable.ic_lucide_library,
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                Icon(
-                                                    painter = painterResource(
-                                                        id = R.drawable.ic_lucide_chevron_down,
-                                                    ),
-                                                    contentDescription = null,
-                                                    tint = readableMutedIconColor(),
-                                                    modifier = Modifier
-                                                        .size(18.dp)
-                                                        .graphicsLayer { rotationZ = chevronRotation.value },
-                                                )
+                                        if (!showReleases && discography.description == null && discography.genres.isEmpty()) {
+                                            item("artist_about_empty") {
+                                                Text(copy.unavailable, style = MaterialTheme.typography.bodyMedium,
+                                                    color = readableSecondaryTextColor())
                                             }
                                         }
-                                        if (discographyExpanded && releases.isEmpty()) {
+                                        if (showReleases && releases.isEmpty()) {
                                             item(key = "artist_discography_unavailable") {
                                                 Text(
                                                     text = copy.unavailable,
@@ -2493,18 +2478,27 @@ internal fun ArtistDiscographyPopup(
                                                 )
                                             }
                                         }
-                                        if (discographyExpanded) itemsIndexed(
+                                        if (showReleases && releases.isNotEmpty()) {
+                                            item("release_count") {
+                                                Text(
+                                                    availableReleasesLabel(releases.size, LocalAppLanguage.current),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = readableSecondaryTextColor(),
+                                                    modifier = Modifier.padding(bottom = 4.dp),
+                                                )
+                                            }
+                                        }
+                                        if (showReleases) itemsIndexed(
                                             items = releases,
                                             key = { _, release -> release.key },
                                             contentType = { _, _ -> "artist_discography_album" },
-                                        ) { index, release ->
+                                        ) { _, release ->
                                             Column(Modifier.animateItem(
                                                 fadeInSpec = motionSpecs.fadeIn(),
                                                 placementSpec = motionSpecs.listPlacement(),
                                                 fadeOutSpec = motionSpecs.fadeOut(),
                                             )) {
                                                 ArtistReleaseRow(release, displayedArtist, reader, details, visible)
-                                                if (index != releases.lastIndex) DividerLine()
                                             }
                                         }
                                     }
@@ -2592,7 +2586,7 @@ private fun ArtistHeroHeader(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 304.dp)
+            .heightIn(min = 276.dp)
             .testTag("artist_detail_hero")
             .clip(
                 RoundedCornerShape(
@@ -2864,15 +2858,15 @@ private fun AlbumShortcut(
     onOpen: (ExpandOrigin) -> Unit,
 ) {
     val size = screenContainerSizePx()
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
     val token = rememberAlbumArtworkToken(album.id)
     val language = LocalAppLanguage.current
     val title = localizedAlbumTitle(album.title, language)
     Row(
         modifier = modifier
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .then(placement.modifier)
             .elovaireClickable {
-                onOpen(bounds.toExpandOrigin(size.width.toFloat(), size.height.toFloat(), token))
+                onOpen(placement.bounds().toExpandOrigin(size.width.toFloat(), size.height.toFloat(), token))
             }
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -3243,20 +3237,19 @@ private fun AlbumGridCard(
     val screenWidthPx = screenSizePx.width.toFloat()
     val screenHeightPx = screenSizePx.height.toFloat()
     val language = LocalAppLanguage.current
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
     val sharedSourceToken = rememberAlbumArtworkToken(album.id)
 
     Column(
         modifier = modifier
             .then(if (opened) Modifier.semantics { this.selected = true } else Modifier)
-            .onGloballyPositioned { coordinates = it }
+            .then(placement.modifier)
             .mediaContextClick(onLongPress != null) { onLongPress?.invoke() }
             .elovaireCombinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
                     val token = sharedSourceToken.takeIf { enableSharedTransition }
-                    val bounds = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
-                    onOpen(bounds.toExpandOrigin(screenWidthPx, screenHeightPx, token))
+                    onOpen(placement.bounds().toExpandOrigin(screenWidthPx, screenHeightPx, token))
                 },
                 onLongClick = { onLongPress?.invoke() },
             ),
@@ -3333,7 +3326,7 @@ internal fun CompactAlbumRow(
     onLongPress: (() -> Unit)? = null,
 ) {
     val screenSizePx = screenContainerSizePx()
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
     val sharedSourceToken = rememberAlbumArtworkToken(album.id)
     val canOpenMenu = !selectionMode && showFavoriteButton && onToggleFavorite != null &&
         onAddToQueue != null && onAddToPlaylist != null && onDeleteAlbum != null
@@ -3342,7 +3335,7 @@ internal fun CompactAlbumRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { coordinates = it }
+            .then(placement.modifier)
             .mediaContextClick(canOpenMenu || onLongPress != null) {
                 if (canOpenMenu) menu.value = true else onLongPress?.invoke()
             }
@@ -3350,8 +3343,7 @@ internal fun CompactAlbumRow(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
                     val token = sharedSourceToken.takeUnless { selectionMode }
-                    val bounds = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
-                    onOpen(bounds.toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat(), token))
+                    onOpen(placement.bounds().toExpandOrigin(screenSizePx.width.toFloat(), screenSizePx.height.toFloat(), token))
                 },
                 onLongClick = { onLongPress?.invoke() },
             ),

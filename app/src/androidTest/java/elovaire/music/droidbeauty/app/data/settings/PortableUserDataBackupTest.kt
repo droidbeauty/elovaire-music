@@ -254,7 +254,7 @@ class PortableUserDataBackupTest {
                     Playlist(8L, "C", listOf(1L)),
                 ),
             ),
-            songs = emptyList(),
+            songs = listOf(song(1L)),
             createdAtMs = 100L,
             appVersion = "test",
         )
@@ -266,6 +266,7 @@ class PortableUserDataBackupTest {
         )
 
         val imported = requireNotNull(decodePortableUserData(backup)).mergeInto(current, emptyList())
+        assertEquals(2, imported.unresolvedReferenceCount)
         val byName = imported.snapshot.playlists.associateBy(Playlist::name)
 
         assertEquals(listOf(100L), byName.getValue("A").songIds)
@@ -315,6 +316,106 @@ class PortableUserDataBackupTest {
         val allIds = imported.snapshot.playlists.map(Playlist::id) +
             imported.snapshot.smartPlaylists.map(SmartPlaylist::id)
         assertEquals(2, allIds.toSet().size)
+    }
+
+    @Test
+    fun replacementLibraryCannotReuseStaleMetadataUnderTheSameRevision() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val backup = PortableUserDataBackup(context)
+        val snapshot = UserDataSnapshot(favoriteSongIds = listOf(1))
+        backup.encode(snapshot, listOf(song(1)), 1, contentRevision = "same")
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            backup.encode(snapshot, listOf(song(1).copy(title = "Different")), 2, contentRevision = "same")
+        }
+    }
+
+    @Test
+    fun invalidOrdinaryPlaylistsCannotDisplaceRestorableData() {
+        for (rows in listOf(listOf(Playlist(0, "Test")), listOf(Playlist(1, " ")),
+            listOf(Playlist(1, "One"), Playlist(1, "Two")))) {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                encodePortableUserData(UserDataSnapshot(playlists = rows), emptyList(), 1, "test")
+            }
+        }
+    }
+
+    @Test
+    fun directExportCannotDropReferencesOrTruncateRecents() {
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            encodePortableUserData(UserDataSnapshot(favoriteSongIds = listOf(1)), emptyList(), 1, "test")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            encodePortableUserData(UserDataSnapshot(recentSongIds = List(25) { 1L }), listOf(song(1)), 1, "test")
+        }
+    }
+
+    @Test
+    fun appendedBackupAndTrailingGarbageAreRejected() {
+        val bytes = encodePortableUserData(UserDataSnapshot(), emptyList(), 1, "test")
+        assertNull(decodePortableUserData(bytes + bytes))
+        assertNull(decodePortableUserData(bytes + byteArrayOf(0)))
+        assertNotNull(decodePortableUserData(bytes + "\n".toByteArray()))
+    }
+
+    @Test
+    fun incompleteRowsCannotMasqueradeAsACompleteRestore() {
+        val original = encodePortableUserData(UserDataSnapshot(
+            playlists = listOf(Playlist(1, "Mix", listOf(1))),
+            favoriteSongIds = listOf(1), songPlayCounts = mapOf(1L to 3),
+            smartPlaylists = listOf(smartPlaylist(2, "Smart")),
+        ), listOf(song(1)), 1, "test")
+        val changes = listOf<(org.json.JSONObject) -> Unit>(
+            { it.getJSONArray("favorites").put(0, org.json.JSONObject.NULL) },
+            { it.getJSONArray("playlists").getJSONObject(0).remove("songs") },
+            { it.getJSONArray("song_counts").getJSONObject(0).put("count", 4294967297L) },
+            { it.getJSONArray("playlists").getJSONObject(0).put("id", 1.5) },
+            { it.put("smart_playlists", it.getString("smart_playlists") + "\u001ebroken") },
+            { it.getJSONArray("favorites").getJSONObject(0).put("title", org.json.JSONObject.NULL) },
+            { it.getJSONArray("favorites").getJSONObject(0).put("track", 4294967297L) },
+            { it.getJSONArray("favorites").getJSONObject(0).put("duration_ms", 1000.5) },
+        )
+        for ((index, edit) in changes.withIndex()) {
+            val root = org.json.JSONObject(original.decodeToString())
+            edit(root)
+            val keys = listOf("schema_version", "created_at_ms", "app_version", "playlists",
+                "smart_playlists", "favorites", "song_counts", "recent_songs", "user_data_revision")
+            val canonical = keys.joinToString("\n") { key ->
+                val value = root.get(key).toString()
+                "$key:${value.length}:$value"
+            }
+            root.put("checksum", java.security.MessageDigest.getInstance("SHA-256")
+                .digest(canonical.toByteArray()).toHexString())
+            assertNull("row $index", decodePortableUserData(root.toString().toByteArray()))
+        }
+    }
+
+    @Test
+    fun importDoesNotConsumeALaterExactContentMatch() {
+        val songs = listOf(song(1).copy(title = "A"), song(2).copy(title = "B"))
+        val source = UserDataSnapshot(playlists = listOf(
+            Playlist(1, "Same", listOf(1)), Playlist(2, "Same", listOf(2)),
+        ))
+        val local = UserDataSnapshot(playlists = listOf(Playlist(9, "Same", listOf(2))))
+        val backup = requireNotNull(decodePortableUserData(encodePortableUserData(source, songs, 1, "test")))
+        val restored = requireNotNull(backup.completeRestore(local, songs))
+        assertEquals(listOf(listOf(2L), listOf(1L)), restored.playlists.map { it.songIds })
+        assertEquals(restored, backup.completeRestore(restored, songs))
+    }
+
+    @Test
+    fun individuallyValidBackupsCannotMergePastRestoreLimits() {
+        val local = UserDataSnapshot(playlists = List(2048) { Playlist(it + 1L, "Local $it") })
+        val incoming = UserDataSnapshot(playlists = listOf(Playlist(1, "New")))
+        val portable = requireNotNull(decodePortableUserData(encodePortableUserData(incoming, emptyList(), 1, "test")))
+        assertTrue(portable.completeRestore(local, emptyList()) == null)
+    }
+
+    @Test
+    fun repeatedLargeReferencesCannotExhaustTheExportBudget() {
+        val snapshot = UserDataSnapshot(playlists = listOf(Playlist(1, "Mix", List(50_000) { 1L })))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            encodePortableUserData(snapshot, listOf(song(1)), 1, "test")
+        }
     }
 
     private fun smartPlaylist(id: Long, name: String) = SmartPlaylist(

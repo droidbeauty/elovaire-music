@@ -21,7 +21,6 @@ import elovaire.music.droidbeauty.app.ui.i18n.commonUiCopy
 import elovaire.music.droidbeauty.app.ui.screens.common.SectionHeading
 import elovaire.music.droidbeauty.app.ui.i18n.audiobookSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.libraryFoldersCopy
-import elovaire.music.droidbeauty.app.ui.i18n.nowPlayingBarStyleCopy
 import elovaire.music.droidbeauty.app.ui.i18n.privacyPolicyCopy
 import elovaire.music.droidbeauty.app.ui.i18n.serverSettingsCopy
 import elovaire.music.droidbeauty.app.ui.i18n.settingsCopy
@@ -60,7 +59,6 @@ private fun SettingsBrowser(selected: String, bottomPadding: Dp, onSelect: (Stri
     val entries = remember(language) {
         listOf(
             HOME_LAYOUT_ROUTE to homeLayoutTitle(language),
-            NOW_PLAYING_BAR_STYLE_ROUTE to nowPlayingBarStyleCopy(language).title,
             EQUALIZER_ROUTE to copy.equalizer,
             CROSSFADE_ROUTE to copy.crossfadeTitle,
             UPSCALER_ROUTE to upscalerCopy(language).title,

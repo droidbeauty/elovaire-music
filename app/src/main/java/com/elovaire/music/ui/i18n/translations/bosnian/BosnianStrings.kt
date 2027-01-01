@@ -65,7 +65,7 @@ internal object BosnianTranslations {
     const val equalizer_preampLabel_1 = "Pretpojačalo"
     const val externalAudio_externalAudioLabel_1 = "Vanjski audio"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Zadržite i povucite odjeljak da mu promijenite položaj", "Zadnje slušano", "Fiksna pozicija", "Pomjeri gore", "Pomjeri dolje", "Promijeni redoslijed")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Raspored početne stranice"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Postavke rasporeda"
     const val home_albumOfDayTitle_1 = "Album dana"
     const val home_firstLaunchPermissionButton_1 = "Dozvoli pristup pohrani"
     const val home_firstLaunchPermissionMessage_1 = "Aplikacija prema zadanim postavkama traži muziku u mapi Music na uređaju"

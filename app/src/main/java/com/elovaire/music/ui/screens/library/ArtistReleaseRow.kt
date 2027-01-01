@@ -124,10 +124,10 @@ internal fun ArtistReleaseRow(
                 uri = local?.let { rememberAlbumArtworkUri(it) },
                 title = album.title,
                 requestedSizePx = 192,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(ElovaireSpacing.mediaRowArtwork),
                 cornerRadius = ElovaireRadii.compactArtwork,
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap)) {
                 Text(album.title, style = type.mediaTitle, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (metadata.isNotBlank()) Text(metadata, style = type.bodySmall, color = readableSecondaryTextColor())
             }
@@ -146,7 +146,7 @@ internal fun ArtistReleaseRow(
                     local?.durationMs?.takeIf { it > 0 }?.let { formatPlaylistDuration(it, language) },
                 ).joinToString(" · ")
             }
-            Text(summary, Modifier.padding(bottom = 10.dp), style = type.bodyMedium, color = colors.onSurface)
+            Text(summary, Modifier.padding(bottom = 8.dp), style = type.labelLarge, color = colors.onSurface)
             details?.description?.let { text ->
                 Text(text, style = type.bodyMedium, color = readableSecondaryTextColor())
             }

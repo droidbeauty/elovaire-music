@@ -67,7 +67,7 @@ internal object DanishTranslations {
     const val equalizer_preampLabel_1 = "Forforstærkning"
     const val externalAudio_externalAudioLabel_1 = "Ekstern lyd"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Hold et afsnit nede, og træk det for at ændre rækkefølgen", "Senest afspillet", "Fast placering", "Flyt op", "Flyt ned", "Omarranger")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Startsidens layout"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Layoutindstillinger"
     const val home_albumOfDayTitle_1 = "Dagens album"
     const val home_availableReleasesLabel_variant_1 = "tilgængelig udgivelse"
     const val home_availableReleasesLabel_variant_2 = "tilgængelige udgivelser"

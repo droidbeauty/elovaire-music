@@ -413,7 +413,7 @@ class AdaptiveAlbumGridTest {
                     Box(Modifier.width(width.value).height(800.dp)) {
                         AudiobookCollectionContent(
                             books = books, progressForBook = { null }, layoutMode = AlbumLayoutMode.Grid,
-                            bottomPadding = 0.dp, selectionTopInset = 0.dp, selectionModeActive = false,
+                            bottomPadding = 0.dp, selectionTopInset = androidx.compose.runtime.rememberUpdatedState(0.dp), selectionModeActive = false,
                             selectedBookKeys = emptySet(), onLayoutModeChanged = {}, sortMode = AudiobookSortMode.Title,
                             sortOptionsExpanded = false, onSortOptionsToggle = {}, onSortModeChanged = {},
                             onBookClick = {}, onBookLongPress = {},
@@ -448,7 +448,7 @@ class AdaptiveAlbumGridTest {
                     Box(Modifier.width(360.dp).height(800.dp)) {
                         AudiobookCollectionContent(
                             books = books, progressForBook = { null }, layoutMode = mode.value,
-                            bottomPadding = 0.dp, selectionTopInset = 0.dp, selectionModeActive = false,
+                            bottomPadding = 0.dp, selectionTopInset = androidx.compose.runtime.rememberUpdatedState(0.dp), selectionModeActive = false,
                             selectedBookKeys = emptySet(), onLayoutModeChanged = {}, sortMode = AudiobookSortMode.Title,
                             sortOptionsExpanded = false, onSortOptionsToggle = {}, onSortModeChanged = {},
                             onBookClick = { clicked = it.stableKey }, onBookLongPress = {},

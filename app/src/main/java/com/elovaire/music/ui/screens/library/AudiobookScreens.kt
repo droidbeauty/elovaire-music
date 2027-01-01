@@ -300,7 +300,7 @@ internal fun AudiobooksScreen(
     }
     val motionTransitions = rememberMotionTransitions()
     val selectionHazeState = rememberHazeState()
-    val selectionTopInset by rememberAudiobookSelectionTopInset(selectionModeActive)
+    val selectionTopInset = rememberAudiobookSelectionTopInset(selectionModeActive)
     val bookKeys = remember(books) { books.map(Audiobook::stableKey) }
     LaunchedEffect(bookKeys) {
         selectedBookKeys = pruneAudiobookSelection(selectedBookKeys, books)
@@ -401,7 +401,7 @@ internal fun AudiobookCollectionContent(
     progressForBook: (String) -> AudiobookProgress?,
     layoutMode: AlbumLayoutMode,
     bottomPadding: Dp,
-    selectionTopInset: Dp,
+    selectionTopInset: androidx.compose.runtime.State<Dp>,
     selectionModeActive: Boolean,
     selectedBookKeys: Set<String>,
     onLayoutModeChanged: (AlbumLayoutMode) -> Unit,
@@ -444,10 +444,10 @@ internal fun AudiobookCollectionContent(
                 overscrollEffect = null,
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
-                    top = detailTopBarOccupiedHeight() + 8.dp + selectionTopInset,
+                    top = detailTopBarOccupiedHeight() + 8.dp,
                     end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding,
-                ),
+                ).withAnimatedTop(selectionTopInset),
             ) {
                 item(key = "audiobooks_view_switcher") {
                     CollectionControls()
@@ -472,7 +472,8 @@ internal fun AudiobookCollectionContent(
             }
             FastScrollbar(
                 state = listState,
-                topInset = detailTopBarOccupiedHeight() + 16.dp + selectionTopInset,
+                topInset = detailTopBarOccupiedHeight() + 16.dp,
+                animatedTopInset = selectionTopInset,
                 bottomInset = bottomPadding + 16.dp,
             )
         }
@@ -486,10 +487,10 @@ internal fun AudiobookCollectionContent(
                 overscrollEffect = null,
                 contentPadding = PaddingValues(
                     start = if (dense) 16.dp else 20.dp,
-                    top = detailTopBarOccupiedHeight() + 8.dp + selectionTopInset,
+                    top = detailTopBarOccupiedHeight() + 8.dp,
                     end = if (dense) 16.dp else 20.dp,
                     bottom = bottomPadding,
-                ),
+                ).withAnimatedTop(selectionTopInset),
                 horizontalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (dense) 12.dp else 16.dp),
             ) {
@@ -514,7 +515,8 @@ internal fun AudiobookCollectionContent(
             }
             FastScrollbar(
                 state = gridState,
-                topInset = detailTopBarOccupiedHeight() + 16.dp + selectionTopInset,
+                topInset = detailTopBarOccupiedHeight() + 16.dp,
+                animatedTopInset = selectionTopInset,
                 bottomInset = bottomPadding + 16.dp,
             )
         }

@@ -132,7 +132,7 @@ class KeepScreenAwakeSettingsTest {
                     onKeepScreenAwakeChanged = onEnabled, onVolumeNormalizationChanged = {}, onOnlineLyricsChanged = {},
                     onOpenEqualizer = {}, onOpenCrossfade = {}, onOpenUpscaler = {}, onOpenAudiobookSettings = {},
                     onOpenLibraryFolders = {}, onOpenServerSettings = {}, onOpenManagePlaylists = {},
-                    onOpenSmartPlaylistSettings = {}, onOpenNowPlayingBarStyle = {}, onOpenHomeLayout = {},
+                    onOpenSmartPlaylistSettings = {}, onOpenHomeLayout = {},
                     onOpenPrivacyPolicy = {}, onOpenChangelog = {}, onScanLibrary = scan, updateController = FakeUpdateController(),
                 )
             }

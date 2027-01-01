@@ -196,6 +196,13 @@ class ArtistInformationUiTest {
         rule.onNodeWithText("Example album").performClick()
         rule.onNodeWithText("A debut recorded live").assertExists()
         rule.runOnIdle { assertEquals(1, requests) }
+        capture("artist-discography.png")
+        rule.onNodeWithText("About the artist").performClick()
+        rule.onNodeWithText("An example artist biography with a clear description").assertIsDisplayed()
+        rule.onNodeWithText("Example album").assertDoesNotExist()
+        rule.onNodeWithText("Discography").performClick()
+        rule.onNodeWithText("Example album").assertIsDisplayed()
+        rule.runOnIdle { assertEquals(1, requests) }
         rule.mainClock.autoAdvance = false
         rule.runOnIdle { visible.value = false }
         rule.mainClock.advanceTimeBy(80)

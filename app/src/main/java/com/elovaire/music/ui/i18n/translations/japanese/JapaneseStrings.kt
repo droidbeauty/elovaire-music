@@ -66,7 +66,7 @@ internal object JapaneseTranslations {
     const val equalizer_preampLabel_1 = "プリアンプ"
     const val externalAudio_externalAudioLabel_1 = "外部オーディオ"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("セクションを長押ししてドラッグすると並べ替えられます", "最後に再生", "固定位置", "上へ移動", "下へ移動", "並べ替え")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "ホーム画面のレイアウト"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "レイアウト設定"
     const val home_albumOfDayTitle_1 = "今日のアルバム"
     const val home_firstLaunchPermissionButton_1 = "ストレージアクセスを許可"
     const val home_firstLaunchPermissionMessage_1 = "アプリは既定で Music フォルダをスキャンし、端末上の音楽を探します"

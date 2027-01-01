@@ -132,7 +132,10 @@ internal object EqualizerDspModel {
         normalized: Float,
         config: EqualizerDspConfig = EqualizerDspConfig(),
     ): Float {
-        val safeConfig = config.sanitized()
+        return normalizedBandToDbForSanitizedConfig(normalized, config.sanitized())
+    }
+
+    fun normalizedBandToDbForSanitizedConfig(normalized: Float, safeConfig: EqualizerDspConfig): Float {
         val clamped = normalized.coerceIn(-1f, 1f)
         val curvedMagnitude = abs(clamped).toDouble().pow(0.86).toFloat()
         return if (clamped >= 0f) {
@@ -147,7 +150,7 @@ internal object EqualizerDspModel {
         config: EqualizerDspConfig = EqualizerDspConfig(),
     ): Float {
         val safeConfig = config.sanitized()
-        val dbValue = normalizedBandToDb(normalized, safeConfig)
+        val dbValue = normalizedBandToDbForSanitizedConfig(normalized, safeConfig)
         return ((dbValue - safeConfig.minBandGainDb) / (safeConfig.maxBandGainDb - safeConfig.minBandGainDb))
             .coerceIn(0f, 1f)
     }
@@ -436,6 +439,9 @@ internal class EqualizerAudioProcessor(
 
     private var manualPreampDb = 0f
     private var targetPreampDb = 0f
+    private var headroomSettings: EqSettings? = null
+    private var headroomRateHz = 0
+    private var cachedHeadroomDb = 0f
     private var appliedSettings: EqSettings? = null
 
     private var channelCount = 0
@@ -461,22 +467,17 @@ internal class EqualizerAudioProcessor(
     private var targetTrebleDb = 0f
     private var currentAutoHeadroomDb = 0f
     private var targetAutoHeadroomDb = 0f
-    private var currentBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
-    private var targetBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
+    private val currentBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
+    private val targetBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
     private var currentBandGainsActive = false
     private var targetBandGainsActive = false
     private var activeBandFrequenciesHz = EqualizerDspModel.BAND_CENTER_FREQUENCIES_HZ.copyOf()
     private var activeBandIndices = IntArray(EqualizerDspModel.BAND_COUNT)
     private var activeBandCount = 0
+    private enum class Tone { HighPass, Detector, Shelf, Body, Accent, Trim, Midrange, Treble }
+
+    private val appliedToneGains = FloatArray(Tone.entries.size)
     private val appliedBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
-    private var bassHighPassCoefficient = BiquadCoefficients.identity()
-    private var bassDetectorCoefficient = BiquadCoefficients.identity()
-    private var bassCoefficient = BiquadCoefficients.identity()
-    private var bassBodyCoefficient = BiquadCoefficients.identity()
-    private var bassAccentCoefficient = BiquadCoefficients.identity()
-    private var bassTrimCoefficient = BiquadCoefficients.identity()
-    private var midrangeCoefficient = BiquadCoefficients.identity()
-    private var trebleCoefficient = BiquadCoefficients.identity()
     private var bandFilters: Array<Array<BiquadFilterState>> = emptyArray()
     private var bassHighPassFilters: Array<BiquadFilterState> = emptyArray()
     private var bassDetectorFilters: Array<BiquadFilterState> = emptyArray()
@@ -617,34 +618,36 @@ internal class EqualizerAudioProcessor(
             val processSpatial = !spaciousnessProcessor.isBypassed()
             val processReverb = !reverbProcessor.isBypassed()
             val processHarmonics = !harmonicEnhancer.isBypassed()
-            repeat(blockFrames) {
-                for (channelIndex in 0 until channelCount) {
-                    val drySample = readSample(inputBuffer, encoding)
-                    scratchDryFrame[channelIndex] = drySample
+            if (channelCount == 2 && !processSpatial && !processReverb && !processHarmonics) {
+                repeat(blockFrames) {
+                    val dryLeft = readSample(inputBuffer, encoding)
+                    val dryRight = readSample(inputBuffer, encoding)
+                    val left = mixDryWet(dryLeft, processChannelSample(0, dryLeft), currentWetMix)
+                    val right = mixDryWet(dryRight, processChannelSample(1, dryRight), currentWetMix)
+                    val gain = frameLimiterGain(max(abs(left), abs(right)))
+                    writeSample(outputBuffer, encoding, limitSample(left, gain))
+                    writeSample(outputBuffer, encoding, limitSample(right, gain))
                 }
-                for (channelIndex in 0 until channelCount) {
-                    scratchWetFrame[channelIndex] = processChannelSample(channelIndex, scratchDryFrame[channelIndex])
-                }
-                if (processSpatial) spaciousnessProcessor.processFrame(scratchWetFrame, channelCount)
-                if (processReverb) reverbProcessor.processFrame(scratchWetFrame, channelCount)
-                if (processHarmonics) harmonicEnhancer.processFrame(scratchWetFrame, channelCount)
-                var peak = 0f
-                for (channelIndex in 0 until channelCount) {
-                    val mixed = mixDryWet(scratchDryFrame[channelIndex], scratchWetFrame[channelIndex], currentWetMix)
-                    scratchWetFrame[channelIndex] = mixed
-                    peak = max(peak, abs(mixed))
-                }
-                // Once the wet path fades out, dry peaks must not keep the limiter engaged.
-                val frameGain = safetyLimiterGain(if (currentWetMix == 0f && targetWetMix == 0f) 0f else peak)
-                for (channelIndex in 0 until channelCount) {
-                    val mixed = scratchWetFrame[channelIndex]
-                    val limited = mixed * frameGain
-                    val reduction = abs(mixed) - abs(limited)
-                    if (reduction > 0.00001f) {
-                        limiterPeakReduction = max(limiterPeakReduction, reduction)
-                        limiterEvents += 1
+            } else {
+                repeat(blockFrames) {
+                    for (channelIndex in 0 until channelCount) {
+                        val drySample = readSample(inputBuffer, encoding)
+                        scratchDryFrame[channelIndex] = drySample
+                        scratchWetFrame[channelIndex] = processChannelSample(channelIndex, drySample)
                     }
-                    writeSample(outputBuffer, encoding, limited)
+                    if (processSpatial) spaciousnessProcessor.processFrame(scratchWetFrame, channelCount)
+                    if (processReverb) reverbProcessor.processFrame(scratchWetFrame, channelCount)
+                    if (processHarmonics) harmonicEnhancer.processFrame(scratchWetFrame, channelCount)
+                    var peak = 0f
+                    for (channelIndex in 0 until channelCount) {
+                        val mixed = mixDryWet(scratchDryFrame[channelIndex], scratchWetFrame[channelIndex], currentWetMix)
+                        scratchWetFrame[channelIndex] = mixed
+                        peak = max(peak, abs(mixed))
+                    }
+                    val gain = frameLimiterGain(peak)
+                    for (channelIndex in 0 until channelCount) {
+                        writeSample(outputBuffer, encoding, limitSample(scratchWetFrame[channelIndex], gain))
+                    }
                 }
             }
             processedFrames += blockFrames
@@ -676,14 +679,15 @@ internal class EqualizerAudioProcessor(
 
     override fun onReset() {
         resetRuntimeStates()
+        resetFilterMemory()
+        spaciousnessProcessor.reset()
+        harmonicEnhancer.reset()
+        reverbProcessor.reset()
+        headroomSettings = null
         settled = true
         configInitialized = false
         channelCount = 0
         sampleRateHz = 48_000
-        currentBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
-        targetBandGainsDb = FloatArray(EqualizerDspModel.BAND_COUNT)
-        currentBandGainsActive = false
-        targetBandGainsActive = false
         activeBandFrequenciesHz = EqualizerDspModel.BAND_CENTER_FREQUENCIES_HZ.copyOf()
         activeBandCount = 0
         coefficientPlanBuilds = 0L
@@ -711,6 +715,22 @@ internal class EqualizerAudioProcessor(
         bassEnvelopeAttackAlpha = envelopeAlpha(sampleRateHz, 0.028)
         bassEnvelopeReleaseAlpha = envelopeAlpha(sampleRateHz, 0.16)
         limiterReleaseAlpha = envelopeAlpha(sampleRateHz, 0.11)
+        if (bandFilters.size != channelCount) {
+            allocateChannels()
+        } else {
+            resetFilterMemory()
+        }
+        spaciousnessProcessor.configure(sampleRateHz = sampleRateHz, channelCount = channelCount)
+        harmonicEnhancer.configure(sampleRateHz, channelCount)
+        reverbProcessor.configure(sampleRateHz = sampleRateHz, channelCount = channelCount)
+        resetRuntimeStates()
+        framesSinceCoefficientUpdate = COEFFICIENT_UPDATE_STRIDE_FRAMES
+        coefficientUpdatePending = true
+        appliedSettings = null
+        configInitialized = true
+    }
+
+    private fun allocateChannels() {
         bandFilters = Array(channelCount) {
             Array(EqualizerDspModel.BAND_COUNT) { BiquadFilterState() }
         }
@@ -725,14 +745,6 @@ internal class EqualizerAudioProcessor(
         bassEnergyEnvelope = FloatArray(channelCount)
         scratchDryFrame = FloatArray(channelCount)
         scratchWetFrame = FloatArray(channelCount)
-        spaciousnessProcessor.configure(sampleRateHz = sampleRateHz, channelCount = channelCount)
-        harmonicEnhancer.configure(sampleRateHz, channelCount)
-        reverbProcessor.configure(sampleRateHz = sampleRateHz, channelCount = channelCount)
-        resetRuntimeStates()
-        framesSinceCoefficientUpdate = COEFFICIENT_UPDATE_STRIDE_FRAMES
-        coefficientUpdatePending = true
-        appliedSettings = null
-        configInitialized = true
     }
 
     private fun resetRuntimeStates() {
@@ -763,11 +775,13 @@ internal class EqualizerAudioProcessor(
         limiterGain = 1f
         limiterGainReductionDb = 0f
         bassEnergyEnvelope.fill(0f)
+        appliedToneGains.fill(Float.NaN)
         appliedBandGainsDb.fill(Float.NaN)
+        currentBandGainsActive = false
+        targetBandGainsActive = false
         currentBandGainsDb.fill(0f)
         targetBandGainsDb.fill(0f)
         activeBandCount = 0
-        resetFilterMemory()
     }
 
     private fun resetFilterMemory() {
@@ -780,9 +794,6 @@ internal class EqualizerAudioProcessor(
         bassTrimFilters.forEach(BiquadFilterState::reset)
         midrangeFilters.forEach(BiquadFilterState::reset)
         trebleFilters.forEach(BiquadFilterState::reset)
-        spaciousnessProcessor.reset()
-        harmonicEnhancer.reset()
-        reverbProcessor.reset()
     }
 
     private fun updateTargets() {
@@ -802,7 +813,7 @@ internal class EqualizerAudioProcessor(
         settingsSnapshot.bands.forEachIndexed { index, normalized ->
             val bandFrequencyHz = activeBandFrequenciesHz.getOrElse(index) { -1f }
             targetBandGainsDb[index] = if (bandFrequencyHz > 0f) {
-                EqualizerDspModel.normalizedBandToDb(normalized, safeConfig)
+                EqualizerDspModel.normalizedBandToDbForSanitizedConfig(normalized, safeConfig)
             } else {
                 0f
             }
@@ -849,24 +860,30 @@ internal class EqualizerAudioProcessor(
                 smoothingTimeMs = safeConfig.smoothingTimeMs,
             ),
         )
-        val reverbHeadroomDb = ReverbProcessorModel.automaticHeadroomDb(
-            profile = settingsSnapshot.reverbProfile,
-            decayMs = reverbDurationMs,
-        )
-        targetAutoHeadroomDb = EqualizerDspModel.automaticHeadroomDb(
-            bandGainsDb = targetBandGainsDb,
-            bassShelfDb = targetBassShelfDb,
-            bassBodyDb = targetBassBodyDb,
-            bassAccentDb = targetBassAccentDb,
-            bassTrimDb = targetBassTrimDb,
-            midrangeToneDb = targetMidrangeDb,
-            bassPregainDb = targetBassPregainDb,
-            trebleBoostDb = targetTrebleDb,
-            spaciousnessAmount = spaciousnessAmount,
-            sampleRateHz = sampleRateHz,
-            reverbHeadroomDb = reverbHeadroomDb,
-            config = safeConfig,
-        )
+        // A seek resets signal history, but the peak response depends only on settings and rate.
+        if (settingsSnapshot != headroomSettings || sampleRateHz != headroomRateHz) {
+            val reverbHeadroomDb = ReverbProcessorModel.automaticHeadroomDb(
+                profile = settingsSnapshot.reverbProfile,
+                decayMs = reverbDurationMs,
+            )
+            cachedHeadroomDb = EqualizerDspModel.automaticHeadroomDb(
+                bandGainsDb = targetBandGainsDb,
+                bassShelfDb = targetBassShelfDb,
+                bassBodyDb = targetBassBodyDb,
+                bassAccentDb = targetBassAccentDb,
+                bassTrimDb = targetBassTrimDb,
+                midrangeToneDb = targetMidrangeDb,
+                bassPregainDb = targetBassPregainDb,
+                trebleBoostDb = targetTrebleDb,
+                spaciousnessAmount = spaciousnessAmount,
+                sampleRateHz = sampleRateHz,
+                reverbHeadroomDb = reverbHeadroomDb,
+                config = safeConfig,
+            )
+            headroomSettings = settingsSnapshot
+            headroomRateHz = sampleRateHz
+        }
+        targetAutoHeadroomDb = cachedHeadroomDb
         coefficientUpdatePending = true
         appliedSettings = settingsSnapshot
     }
@@ -925,7 +942,7 @@ internal class EqualizerAudioProcessor(
             currentInputGainLinear = dbToLinear(inputGainDb)
         }
         var hasActiveCurrentBand = false
-        currentBandGainsDb.indices.forEach { index ->
+        for (index in currentBandGainsDb.indices) {
             currentBandGainsDb[index] = smooth(currentBandGainsDb[index], targetBandGainsDb[index], smoothingAlpha)
             if (abs(currentBandGainsDb[index]) > 0.0001f) hasActiveCurrentBand = true
         }
@@ -934,6 +951,89 @@ internal class EqualizerAudioProcessor(
 
     private fun rebuildCoefficients() {
         coefficientPlanBuilds += 1L
+        updateBandFilters()
+        val bassEnabled = if (currentBassAmount > 0.0005f) 1f else 0f
+        val effectiveShelfDb = (currentBassShelfDb + currentBassDynamicReductionDb).coerceAtLeast(0f)
+        val effectiveBodyDb = (currentBassBodyDb + (currentBassDynamicReductionDb * 0.35f)).coerceAtLeast(0f)
+        val effectivePunchDb = (currentBassAccentDb + (currentBassDynamicReductionDb * 0.5f)).coerceAtLeast(0f)
+        updateTone(Tone.HighPass, bassHighPassFilters, bassEnabled) {
+            if (bassEnabled != 0f) {
+                BiquadCoefficients.highPass(
+                    sampleRateHz = sampleRateHz.toFloat(),
+                    cutoffFrequencyHz = safeConfig.bassConfig.highPassFrequencyHz,
+                    q = 0.707f,
+                )
+            } else BiquadCoefficients.identity()
+        }
+        updateTone(Tone.Detector, bassDetectorFilters, bassEnabled) {
+            if (bassEnabled != 0f) {
+                BiquadCoefficients.lowPass(
+                    sampleRateHz = sampleRateHz.toFloat(),
+                    cutoffFrequencyHz = safeConfig.bassConfig.detectorLowPassFrequencyHz,
+                    q = 0.707f,
+                )
+            } else BiquadCoefficients.identity()
+        }
+        updateTone(Tone.Shelf, bassFilters, effectiveShelfDb) {
+            BiquadCoefficients.lowShelf(
+                sampleRateHz = sampleRateHz.toFloat(),
+                cornerFrequencyHz = safeConfig.bassConfig.shelfFrequencyHz,
+                slope = safeConfig.bassConfig.shelfSlope,
+                gainDb = effectiveShelfDb,
+            )
+        }
+        updateTone(Tone.Body, bassBodyFilters, effectiveBodyDb) {
+            if (abs(effectiveBodyDb) > 0.01f) {
+                BiquadCoefficients.peaking(
+                    sampleRateHz = sampleRateHz.toFloat(),
+                    centerFrequencyHz = safeConfig.bassConfig.bodyCenterHz,
+                    q = safeConfig.bassConfig.bodyQ,
+                    gainDb = effectiveBodyDb,
+                )
+            } else BiquadCoefficients.identity()
+        }
+        updateTone(Tone.Accent, bassAccentFilters, effectivePunchDb) {
+            if (abs(effectivePunchDb) > 0.01f) {
+                BiquadCoefficients.peaking(
+                    sampleRateHz = sampleRateHz.toFloat(),
+                    centerFrequencyHz = safeConfig.bassConfig.punchCenterHz,
+                    q = safeConfig.bassConfig.punchQ,
+                    gainDb = effectivePunchDb,
+                )
+            } else BiquadCoefficients.identity()
+        }
+        updateTone(Tone.Trim, bassTrimFilters, currentBassTrimDb) {
+            if (abs(currentBassTrimDb) > 0.01f) {
+                BiquadCoefficients.peaking(
+                    sampleRateHz = sampleRateHz.toFloat(),
+                    centerFrequencyHz = safeConfig.bassConfig.mudTrimCenterHz,
+                    q = safeConfig.bassConfig.mudTrimQ,
+                    gainDb = currentBassTrimDb,
+                )
+            } else BiquadCoefficients.identity()
+        }
+        updateTone(Tone.Midrange, midrangeFilters, currentMidrangeDb) {
+            if (abs(currentMidrangeDb) > 0.01f) {
+                BiquadCoefficients.peaking(
+                    sampleRateHz = sampleRateHz.toFloat(),
+                    centerFrequencyHz = safeConfig.midrangeCenterFrequencyHz,
+                    q = safeConfig.midrangeQ,
+                    gainDb = currentMidrangeDb,
+                )
+            } else BiquadCoefficients.identity()
+        }
+        updateTone(Tone.Treble, trebleFilters, currentTrebleDb) {
+            BiquadCoefficients.highShelf(
+                sampleRateHz = sampleRateHz.toFloat(),
+                cornerFrequencyHz = safeConfig.trebleShelfFrequencyHz,
+                slope = safeConfig.trebleShelfSlope,
+                gainDb = currentTrebleDb,
+            )
+        }
+        updateSettledState()
+    }
+
+    private fun updateBandFilters() {
         activeBandCount = 0
         for (bandIndex in currentBandGainsDb.indices) {
             val frequencyHz = activeBandFrequenciesHz.getOrElse(bandIndex) { -1f }
@@ -953,87 +1053,31 @@ internal class EqualizerAudioProcessor(
                 BiquadCoefficients.identity()
             }
             for (channel in bandFilters) {
+                if (!bandIsActive) channel[bandIndex].reset()
                 channel[bandIndex].setCoefficients(coefficients)
                 coefficientApplications += 1L
             }
             appliedBandGainsDb[bandIndex] = gainDb
         }
-        bassHighPassCoefficient = if (currentBassAmount > 0.0005f) {
-            BiquadCoefficients.highPass(
-                sampleRateHz = sampleRateHz.toFloat(),
-                cutoffFrequencyHz = safeConfig.bassConfig.highPassFrequencyHz,
-                q = 0.707f,
-            )
-        } else BiquadCoefficients.identity()
-        bassDetectorCoefficient = if (currentBassAmount > 0.0005f) {
-            BiquadCoefficients.lowPass(
-                sampleRateHz = sampleRateHz.toFloat(),
-                cutoffFrequencyHz = safeConfig.bassConfig.detectorLowPassFrequencyHz,
-                q = 0.707f,
-            )
-        } else BiquadCoefficients.identity()
-        val effectiveShelfDb = (currentBassShelfDb + currentBassDynamicReductionDb).coerceAtLeast(0f)
-        val effectiveBodyDb = (currentBassBodyDb + (currentBassDynamicReductionDb * 0.35f)).coerceAtLeast(0f)
-        val effectivePunchDb = (currentBassAccentDb + (currentBassDynamicReductionDb * 0.5f)).coerceAtLeast(0f)
-        bassCoefficient = BiquadCoefficients.lowShelf(
-            sampleRateHz = sampleRateHz.toFloat(),
-            cornerFrequencyHz = safeConfig.bassConfig.shelfFrequencyHz,
-            slope = safeConfig.bassConfig.shelfSlope,
-            gainDb = effectiveShelfDb,
-        )
-        bassBodyCoefficient = if (abs(effectiveBodyDb) > 0.01f) {
-            BiquadCoefficients.peaking(
-                sampleRateHz = sampleRateHz.toFloat(),
-                centerFrequencyHz = safeConfig.bassConfig.bodyCenterHz,
-                q = safeConfig.bassConfig.bodyQ,
-                gainDb = effectiveBodyDb,
-            )
-        } else BiquadCoefficients.identity()
-        bassAccentCoefficient = if (abs(effectivePunchDb) > 0.01f) {
-            BiquadCoefficients.peaking(
-                sampleRateHz = sampleRateHz.toFloat(),
-                centerFrequencyHz = safeConfig.bassConfig.punchCenterHz,
-                q = safeConfig.bassConfig.punchQ,
-                gainDb = effectivePunchDb,
-            )
-        } else BiquadCoefficients.identity()
-        bassTrimCoefficient = if (abs(currentBassTrimDb) > 0.01f) {
-            BiquadCoefficients.peaking(
-                sampleRateHz = sampleRateHz.toFloat(),
-                centerFrequencyHz = safeConfig.bassConfig.mudTrimCenterHz,
-                q = safeConfig.bassConfig.mudTrimQ,
-                gainDb = currentBassTrimDb,
-            )
-        } else BiquadCoefficients.identity()
-        midrangeCoefficient = if (abs(currentMidrangeDb) > 0.01f) {
-            BiquadCoefficients.peaking(
-                sampleRateHz = sampleRateHz.toFloat(),
-                centerFrequencyHz = safeConfig.midrangeCenterFrequencyHz,
-                q = safeConfig.midrangeQ,
-                gainDb = currentMidrangeDb,
-            )
-        } else BiquadCoefficients.identity()
-        trebleCoefficient = BiquadCoefficients.highShelf(
-            sampleRateHz = sampleRateHz.toFloat(),
-            cornerFrequencyHz = safeConfig.trebleShelfFrequencyHz,
-            slope = safeConfig.trebleShelfSlope,
-            gainDb = currentTrebleDb,
-        )
-        applyCoefficientPlan()
     }
 
-    private fun applyCoefficientPlan() {
+    // Rate and filter shape are fixed until flush. Only the effective gain can change within a stream.
+    private inline fun updateTone(
+        tone: Tone,
+        filters: Array<BiquadFilterState>,
+        gain: Float,
+        build: () -> BiquadCoefficients,
+    ) {
+        if (appliedToneGains[tone.ordinal] == gain) return
+        val coefficients = build()
+        appliedToneGains[tone.ordinal] = gain
+        for (filter in filters) filter.setCoefficients(coefficients)
+        coefficientApplications += filters.size
+    }
+
+    private fun updateSettledState() {
         toneFiltersIdle = true
         for (channelIndex in 0 until channelCount) {
-            bassHighPassFilters[channelIndex].setCoefficients(bassHighPassCoefficient)
-            bassDetectorFilters[channelIndex].setCoefficients(bassDetectorCoefficient)
-            bassFilters[channelIndex].setCoefficients(bassCoefficient)
-            bassBodyFilters[channelIndex].setCoefficients(bassBodyCoefficient)
-            bassAccentFilters[channelIndex].setCoefficients(bassAccentCoefficient)
-            bassTrimFilters[channelIndex].setCoefficients(bassTrimCoefficient)
-            midrangeFilters[channelIndex].setCoefficients(midrangeCoefficient)
-            trebleFilters[channelIndex].setCoefficients(trebleCoefficient)
-            coefficientApplications += 8L
             // Identity filters still carry up to two samples of delay after a settings change.
             toneFiltersIdle = toneFiltersIdle && bassHighPassFilters[channelIndex].isIdle &&
                 bassFilters[channelIndex].isIdle && bassBodyFilters[channelIndex].isIdle &&
@@ -1156,8 +1200,25 @@ internal class EqualizerAudioProcessor(
         return 10f.pow(db / 20f)
     }
 
+    private fun frameLimiterGain(peak: Float): Float {
+        // Once the wet path fades out, dry peaks must not keep the limiter engaged.
+        return safetyLimiterGain(if (currentWetMix == 0f && targetWetMix == 0f) 0f else peak)
+    }
+
+    private fun limitSample(mixed: Float, gain: Float): Float {
+        if (gain == 1f) return mixed
+        val limited = mixed * gain
+        val reduction = abs(mixed) - abs(limited)
+        if (reduction > 0.00001f) {
+            limiterPeakReduction = max(limiterPeakReduction, reduction)
+            limiterEvents += 1
+        }
+        return limited
+    }
+
     private fun safetyLimiterGain(sampleAbs: Float): Float {
         val threshold = safeConfig.limiterThreshold
+        if (limiterGain == 1f && sampleAbs <= threshold) return 1f
         val knee = safeConfig.limiterKnee
         val targetGain = if (sampleAbs <= threshold) {
             1f
@@ -1188,15 +1249,15 @@ internal class EqualizerAudioProcessor(
             sampleRateHz = sampleRateHz,
             computedHeadroomDb = currentAutoHeadroomDb,
             activeFilterCount = activeBandCount +
-                if (currentBassAmount > 0.0005f) 1 else 0 +
-                if (abs(currentBassShelfDb) > 0.01f) 1 else 0 +
-                if (abs(currentBassBodyDb) > 0.01f) 1 else 0 +
-                if (abs(currentBassAccentDb) > 0.01f) 1 else 0 +
-                if (abs(currentBassTrimDb) > 0.01f) 1 else 0 +
-                if (abs(currentMidrangeDb) > 0.01f) 1 else 0 +
-                if (abs(currentTrebleDb) > 0.01f) 1 else 0 +
-                if ((appliedSettings?.reverbDurationMs ?: 0) > 0) 1 else 0 +
-                if (!spaciousnessProcessor.isBypassed()) 1 else 0,
+                (if (currentBassAmount > 0.0005f) 1 else 0) +
+                (if (abs(currentBassShelfDb) > 0.01f) 1 else 0) +
+                (if (abs(currentBassBodyDb) > 0.01f) 1 else 0) +
+                (if (abs(currentBassAccentDb) > 0.01f) 1 else 0) +
+                (if (abs(currentBassTrimDb) > 0.01f) 1 else 0) +
+                (if (abs(currentMidrangeDb) > 0.01f) 1 else 0) +
+                (if (abs(currentTrebleDb) > 0.01f) 1 else 0) +
+                (if ((appliedSettings?.reverbDurationMs ?: 0) > 0) 1 else 0) +
+                (if (!spaciousnessProcessor.isBypassed()) 1 else 0),
             bassShelfGainDb = currentBassShelfDb,
             bassBodyGainDb = currentBassBodyDb,
             bassPunchGainDb = currentBassAccentDb,

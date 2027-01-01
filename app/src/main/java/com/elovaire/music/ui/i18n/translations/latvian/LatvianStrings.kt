@@ -70,7 +70,7 @@ internal object LatvianTranslations {
     const val equalizer_preampLabel_1 = "Priekšpastiprinājums"
     const val externalAudio_externalAudioLabel_1 = "Ārējs audio"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Turi sadaļu un velc to, lai mainītu secību", "Pēdējoreiz atskaņotais", "Fiksēta pozīcija", "Pārvietot augšup", "Pārvietot lejup", "Mainīt secību")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Sākumlapas izkārtojums"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Izkārtojuma iestatījumi"
     const val home_albumOfDayTitle_1 = "Dienas albums"
     const val home_availableReleasesLabel_plural_1 = "pieejamu izdevumu"
     const val home_availableReleasesLabel_plural_2 = "pieejams izdevums"

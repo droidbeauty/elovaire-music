@@ -66,7 +66,7 @@ internal object KoreanTranslations {
     const val equalizer_preampLabel_1 = "프리앰프"
     const val externalAudio_externalAudioLabel_1 = "외부 오디오"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("항목을 길게 누른 뒤 드래그하여 순서를 바꾸세요", "최근 재생", "고정 위치", "위로 이동", "아래로 이동", "순서 변경")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "홈 화면 레이아웃"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "레이아웃 설정"
     const val home_albumOfDayTitle_1 = "오늘의 앨범"
     const val home_firstLaunchPermissionButton_1 = "저장소 접근 허용"
     const val home_firstLaunchPermissionMessage_1 = "앱은 기본적으로 기기의 음악을 찾기 위해 Music 폴더를 스캔합니다"

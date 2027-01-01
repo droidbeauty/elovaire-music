@@ -8,6 +8,17 @@ import org.junit.Test
 
 class LrcParserTest {
     @Test
+    fun byteOrderMarksAndLateOffsetsPreserveTextAndTiming() {
+        for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
+            val text = "[00:01.00]Café\n[OFFSET:+200]"
+            val payload = requireNotNull(parseLrcOrPlain(decodeBestEffortText(("\uFEFF" + text).toByteArray(charset))))
+            assertEquals(1200L, payload.lines.single().startTimeMs)
+            assertEquals("Café", payload.lines.single().text)
+            assertEquals(payload, payload.toDisplayPayload())
+        }
+    }
+
+    @Test
     fun inlineSpansKeepTextOnItsTimestampAndLegacyAccentsSurvive() {
         val payload = requireNotNull(parseLrcOrPlain("[00:01]<span>First</span> part\n[00:02]Next"))
         assertEquals(listOf("First part", "Next"), payload.lines.map { it.text })

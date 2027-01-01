@@ -34,6 +34,7 @@ internal class SettingsWriteSequencer(
     private val persist: suspend (String, suspend () -> Unit) -> Unit,
     private val onWriteFailure: (String, Throwable) -> Unit = { _, _ -> },
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val closeTimeoutMs: Long = CLOSE_DRAIN_TIMEOUT_MS,
 ) {
     private data class PendingWrite(
         val key: String,
@@ -64,18 +65,26 @@ internal class SettingsWriteSequencer(
 
     init {
         worker.invokeOnCompletion { cause ->
-            closeWatchdog?.cancel()
-            if (closed) {
-                val result = when {
+            val result = synchronized(lock) {
+                closed = true
+                closeWatchdog?.cancel()
+                if (cause != null) {
+                    // There is no worker left to drain these queues or wake a concurrent flush.
+                    ordered.clear()
+                    latest.clear()
+                    writing = false
+                    lastFailure = cause
+                }
+                val outcome = when {
                     cause is CancellationException -> SettingsDrainResult.TimedOut(cause)
                     cause != null -> SettingsDrainResult.Failed(cause)
-                    else -> synchronized(lock) {
-                        lastFailure?.let(SettingsDrainResult::Failed)
-                            ?: SettingsDrainResult.Drained
-                    }
+                    else -> lastFailure?.let(SettingsDrainResult::Failed) ?: SettingsDrainResult.Drained
                 }
-                closeResult.complete(result)
+                idleWaiter?.complete(Unit)
+                idleWaiter = null
+                outcome
             }
+            closeResult.complete(result)
             workerScope.cancel()
         }
     }
@@ -143,7 +152,7 @@ internal class SettingsWriteSequencer(
     /** Returns false when at least one accepted write failed while draining. */
     suspend fun flush(): Boolean {
         awaitIdle()
-        val failure = synchronized(lock) { lastFailure.also { lastFailure = null } }
+        val failure = synchronized(lock) { lastFailure.also { if (!closed) lastFailure = null } }
         return failure == null
     }
 
@@ -152,11 +161,11 @@ internal class SettingsWriteSequencer(
         synchronized(lock) {
             if (closed) return closeResult
             closed = true
-            signalLocked()
             closeWatchdog = workerScope.launch {
-                delay(CLOSE_DRAIN_TIMEOUT_MS)
+                delay(closeTimeoutMs)
                 if (worker.isActive) worker.cancel(CloseDrainTimeoutException())
             }
+            signalLocked()
         }
         return closeResult
     }

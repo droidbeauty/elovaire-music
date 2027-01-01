@@ -84,6 +84,25 @@ class AudiobookProgressStoreTest {
         assertEquals(-8L, store.load("network2")?.songId)
     }
 
+    @Test
+    fun partialBookMeasurementsCannotMixBookAndTrackClocks() {
+        val early = AudiobookProgressStore.snapshot(1, 200, 1000, 1, bookElapsedMs = 5000)
+        val finished = AudiobookProgressStore.snapshot(1, 1000, 1000, 1, bookDurationMs = 5000)
+        assertEquals(false, early.completed)
+        assertEquals(true, finished.completed)
+    }
+
+    @Test
+    fun invalidOptionalBookTimesCannotCorruptTrackPosition() {
+        val store = AudiobookProgressStore(context)
+        val raw = """{"songId":1,"updatedAtMs":10,"positionMs":600,"bookDurationMs":2.5,"bookElapsedMs":1.5}"""
+        preferences.edit().putString(hashedKey("book"), raw).commit()
+        val progress = requireNotNull(store.load("book"))
+        assertEquals(600L, progress.positionMs)
+        assertNull(progress.bookElapsedMs)
+        assertNull(progress.bookDurationMs)
+    }
+
     private fun hashedKey(bookKey: String): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
             .digest(bookKey.toByteArray(Charsets.UTF_8))

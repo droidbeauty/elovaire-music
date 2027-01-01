@@ -66,7 +66,7 @@ internal object MalayTranslations {
     const val equalizer_preampLabel_1 = "Prapenguat"
     const val externalAudio_externalAudioLabel_1 = "Audio luaran"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Sentuh dan tahan bahagian, kemudian seret untuk mengubah susunan", "Terakhir dimainkan", "Kedudukan tetap", "Alih ke atas", "Alih ke bawah", "Susun semula")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Susun atur halaman utama"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Tetapan susun atur"
     const val home_albumOfDayTitle_1 = "Album hari ini"
     const val home_firstLaunchPermissionButton_1 = "Benarkan akses storan"
     const val home_firstLaunchPermissionMessage_1 = "Aplikasi mengimbas folder Music secara lalai untuk mencari muzik pada peranti"

@@ -247,7 +247,7 @@ internal fun PlaylistDetailScreen(
     val playlistSongs = persisted?.songs ?: remember(playlistRows) { playlistRows.map { it.third } }
     val playlistDurationMs = persisted?.durationMs ?: remember(playlistSongs) { playlistSongs.sumDurationMs() }
     val detailTopPadding = detailTopBarOccupiedHeight()
-    val editMenuTopInset by animateDpAsState(
+    val editMenuTopInset = animateDpAsState(
         targetValue = if (editMode && showEditModeMenu) 50.dp else 0.dp,
         animationSpec = motionSpecs.contentSize(),
         label = "playlist_edit_menu_top_inset",
@@ -348,10 +348,10 @@ internal fun PlaylistDetailScreen(
                     .ensureSingleItemRubberBand(listState),
                 contentPadding = PaddingValues(
                     start = ElovaireSpacing.screenHorizontalPadding,
-                    top = detailTopPadding + ElovaireSpacing.detailListTopGap + editMenuTopInset,
+                    top = detailTopPadding + ElovaireSpacing.detailListTopGap,
                     end = ElovaireSpacing.screenHorizontalPadding,
                     bottom = bottomPadding,
-                ),
+                ).withAnimatedTop(editMenuTopInset),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 if (includeHeader) item(key = "playlist_header") { playlistHeader() }
@@ -501,9 +501,14 @@ internal fun PlaylistDetailScreen(
                         Column(
                             modifier = Modifier.width(paneLayout.summaryWidth).fillMaxHeight()
                                 .verticalScroll(summaryScrollState)
-                                .padding(start = ElovaireSpacing.screenHorizontalPadding, end = ElovaireSpacing.screenHorizontalPadding,
-                                    top = detailTopPadding + ElovaireSpacing.detailListTopGap + editMenuTopInset,
-                                    bottom = bottomPadding),
+                                .padding(
+                                    PaddingValues(
+                                        start = ElovaireSpacing.screenHorizontalPadding,
+                                        end = ElovaireSpacing.screenHorizontalPadding,
+                                        top = detailTopPadding + ElovaireSpacing.detailListTopGap,
+                                        bottom = bottomPadding,
+                                    ).withAnimatedTop(editMenuTopInset),
+                                ),
                         ) { playlistHeader() }
                         Spacer(Modifier.width(paneLayout.gap))
                         Box(Modifier.weight(1f).fillMaxHeight()) { playlistContent(false) }
@@ -669,7 +674,7 @@ internal fun PlaylistSongRow(
                 translationY = if (isDragged) reorderDragAccumulator else 0f
             }
             .then(rowInteractionModifier)
-            .padding(vertical = 9.dp),
+            .padding(vertical = ElovaireSpacing.mediaRowInset),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -770,7 +775,7 @@ internal fun PlaylistSongRow(
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
         ) {
             ExplicitTitleText(
                 title = song.title,

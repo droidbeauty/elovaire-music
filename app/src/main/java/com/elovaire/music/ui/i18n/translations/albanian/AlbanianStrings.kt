@@ -66,7 +66,7 @@ internal object AlbanianTranslations {
     const val equalizer_preampLabel_1 = "Parapërforcimi"
     const val externalAudio_externalAudioLabel_1 = "Audio e jashtme"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Mbaje shtypur një seksion dhe tërhiqe për ta zhvendosur", "Dëgjuar së fundi", "Pozicion i fiksuar", "Zhvendos lart", "Zhvendos poshtë", "Rendit")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Pamja e faqes kryesore"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Cilësimet e paraqitjes"
     const val home_albumOfDayTitle_1 = "Albumi i ditës"
     const val home_availableReleasesLabel_variant_1 = "publikim i disponueshëm"
     const val home_availableReleasesLabel_variant_2 = "publikime të disponueshme"

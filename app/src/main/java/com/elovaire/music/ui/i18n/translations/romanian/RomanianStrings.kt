@@ -70,7 +70,7 @@ internal object RomanianTranslations {
     const val equalizer_preampLabel_1 = "Preamplificare"
     const val externalAudio_externalAudioLabel_1 = "Audio extern"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Ține apăsată o secțiune și trage-o pentru a o muta", "Redat ultima dată", "Poziție fixă", "Mută în sus", "Mută în jos", "Reordonează")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Aspectul paginii principale"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Setări de aspect"
     const val home_albumOfDayTitle_1 = "Albumul zilei"
     const val home_availableReleasesLabel_plural_1 = "lansare disponibilă"
     const val home_availableReleasesLabel_plural_2 = "de lansări disponibile"

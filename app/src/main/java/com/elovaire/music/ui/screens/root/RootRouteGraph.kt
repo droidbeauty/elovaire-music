@@ -288,7 +288,14 @@ internal fun RootRouteGraph(
             NowPlayingBarStyleRouteHost(routeState, routeActions, padding)
         }
         settingsPage(RootRouteRegistry.HOME_LAYOUT, navState, padding.detailBottom) {
-            HomeLayoutScreen(bottomPadding = padding.detailBottom, onBack = routeActions::navigateUp)
+            HomeLayoutScreen(
+                bottomPadding = padding.detailBottom,
+                onBack = routeActions::navigateUp,
+                albumMode = routeState.albumCollectionLayoutMode,
+                onAlbumModeChanged = routeActions::setAlbumCollectionLayoutMode,
+                barStyle = routeState.appState.nowPlayingBarStyle,
+                onOpenBarStyle = routeActions::openNowPlayingBarStyle,
+            )
         }
         settingsPage(RootRouteRegistry.SMART_PLAYLIST_SETTINGS, navState, padding.detailBottom) {
             SmartPlaylistSettingsRouteHost(routeActions, padding)

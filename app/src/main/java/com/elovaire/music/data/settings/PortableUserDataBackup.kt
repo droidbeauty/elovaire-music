@@ -12,6 +12,8 @@ import elovaire.music.droidbeauty.app.data.library.TrackMatchConfidence
 import elovaire.music.droidbeauty.app.data.library.TrackMatchIdentity
 import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_COUNT
 import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_NAME_CHARS
+import elovaire.music.droidbeauty.app.data.playlists.MAX_PLAYLIST_SONG_COUNT
+import elovaire.music.droidbeauty.app.data.smartplaylists.MAX_SMART_PLAYLIST_COUNT
 import elovaire.music.droidbeauty.app.data.playlists.generatePlaylistId
 import elovaire.music.droidbeauty.app.data.playlists.normalizePlaylistName
 import elovaire.music.droidbeauty.app.data.smartplaylists.SmartPlaylist
@@ -98,13 +100,10 @@ internal class PortableUserDataBackup(
                     projectedSongs = WeakReference(songs)
                 }
         }
-        // Reuse the ID index only for the immutable snapshot that produced it. A replacement
-        // list must still pass the availability check, even if it supplies the same revision.
-        val available = if (identityProjection != null && projectedSongs?.get() === songs) {
-            identityProjection.identitiesBySongId.keys
-        } else songs.mapTo(hashSetOf(), Song::id)
-        check(!snapshot.hasMissingPortableSongReferences(available)) {
-            "Some referenced songs are unavailable for portable backup."
+        if (identityProjection != null && projectedSongs?.get() !== songs) {
+            // A replacement snapshot must agree with the revision before we reuse its identities.
+            check(identityProjection == MediaIdentityResolver.portableIdentityProjection(songs, contentRevision))
+            projectedSongs = WeakReference(songs)
         }
         return encodePortableUserData(
             snapshot = snapshot,
@@ -179,21 +178,44 @@ internal fun encodePortableUserData(
 ): ByteArray {
     require(appVersion.length <= MAX_APP_VERSION_CHARS)
     snapshot.requireBackupPlaylistLimits()
+    require(snapshot.recentSongIds.size <= MAX_RECENT_ITEMS)
+    val ids = HashSet<Long>()
+    for (playlist in snapshot.playlists) {
+        if (!playlist.isSystem) require(playlist.id > 0L && ids.add(playlist.id) && playlist.name.isNotBlank())
+    }
+    // Each serialized identity uses more than 100 bytes for field names and delimiters
+    // alone. Also charge repeated metadata before constructing the checksum string.
+    val count = snapshot.playlists.sumOf { if (it.isSystem) 0L else it.songIds.size.toLong() } +
+        snapshot.favoriteSongIds.size + snapshot.songPlayCounts.size + snapshot.recentSongIds.size
+    var remaining = MAX_FILE_BYTES - count * 100L
+    require(remaining >= 0L) { "Portable user-data backup is too large." }
     val songsById = if (preparedSongIdentities == null) songs.associateBy(Song::id) else null
-    fun reference(songId: Long): TrackMatchIdentity? {
+    check(!snapshot.hasMissingPortableSongReferences(preparedSongIdentities?.keys ?: checkNotNull(songsById).keys)) {
+        "Some referenced songs are unavailable for portable backup."
+    }
+    val references = HashMap<Long, JSONObject>()
+    fun encodeReference(songId: Long): JSONObject {
         val identity = if (preparedSongIdentities != null) {
             checkNotNull(preparedSongIdentities[songId]) { "Missing prepared backup identity." }
         } else {
-            val song = songsById?.get(songId) ?: return null
-            MediaIdentityResolver.trackMatchIdentity(song).copy(sourceStableKey = null)
+            val song = checkNotNull(songsById?.get(songId)) { "Missing backup song." }
+            MediaIdentityResolver.trackMatchIdentity(song, includeSourceStableKey = false)
         }
         check(identity.normalizedTitle.isNotBlank()) {
             "A referenced song lacks a restorable backup identity."
         }
-        return identity
+        return identity.toJson()
+    }
+    fun reference(songId: Long): JSONObject {
+        val row = references.getOrPut(songId) { encodeReference(songId) }
+        remaining -= row.getString(KEY_TITLE).length.toLong() + row.getString(KEY_ARTIST).length +
+            row.getString(KEY_ALBUM).length + row.optString(KEY_ALBUM_ARTIST, "").length +
+            row.optString(KEY_FILE_NAME, "").length
+        require(remaining >= 0L) { "Portable user-data backup is too large." }
+        return row
     }
     fun JSONArray.putReferences(songIds: Iterable<Long>) {
-        songIds.forEach { songId -> reference(songId)?.let { put(it.toJson()) } }
+        songIds.forEach { songId -> put(reference(songId)) }
     }
 
     val root = JSONObject()
@@ -220,9 +242,7 @@ internal fun encodePortableUserData(
             KEY_SONG_COUNTS,
             JSONArray().apply {
                 snapshot.songPlayCounts.forEach { (songId, count) ->
-                    reference(songId)?.let { identity ->
-                        put(JSONObject().put(KEY_SONG, identity.toJson()).put(KEY_COUNT, count.coerceAtLeast(0)))
-                    }
+                    put(JSONObject().put(KEY_SONG, reference(songId)).put(KEY_COUNT, count.coerceAtLeast(0)))
                 }
             },
         )
@@ -235,49 +255,61 @@ internal fun encodePortableUserData(
 
 internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
     if (bytes.isEmpty() || bytes.size > MAX_FILE_BYTES) return null
-    val root = runCatching { JSONObject(bytes.toString(StandardCharsets.UTF_8)) }.getOrNull() ?: return null
-    val schemaVersion = root.optInt(KEY_SCHEMA_VERSION, 0)
+    val root = try {
+        val text = bytes.decodeToString(throwOnInvalidSequence = true)
+        if ('\u0000' in text) return null
+        val parser = org.json.JSONTokener(text)
+        val value = parser.nextValue() as? JSONObject ?: return null
+        while (parser.more()) if (!parser.next().isWhitespace()) return null
+        value
+    } catch (_: org.json.JSONException) {
+        return null
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        return null
+    } catch (_: StackOverflowError) {
+        return null
+    }
+    val schemaVersion = root.opt(KEY_SCHEMA_VERSION) as? Int ?: return null
     val checksumKeys = when (schemaVersion) {
         LEGACY_FORMAT_VERSION -> CHECKSUM_KEYS_V1
         FORMAT_VERSION -> CHECKSUM_KEYS_V2
         else -> return null
     }
     if (root.optString(KEY_CHECKSUM) != portableUserDataChecksum(root, checksumKeys)) return null
-    val appVersion = root.optString(KEY_APP_VERSION).takeIf { it.length <= MAX_APP_VERSION_CHARS } ?: return null
-    val playlists = root.optJSONArray(KEY_PLAYLISTS)?.let { array ->
-        buildList {
-            if (array.length() > MAX_PLAYLIST_COUNT) return null
-            repeat(array.length()) { index ->
-                val item = array.optJSONObject(index) ?: return@repeat
-                val id = item.optLong(KEY_ID, Long.MIN_VALUE).takeIf { it > 0L } ?: return@repeat
-                val name = normalizePlaylistName(item.optString(KEY_NAME))
-                    .takeIf { it.isNotBlank() && it.length <= MAX_PLAYLIST_NAME_CHARS }
-                    ?: return@repeat
-                val songs = decodeIdentityArray(item.optJSONArray(KEY_SONGS))
-                add(PortablePlaylist(id, name, songs))
-            }
-        }
-    }.orEmpty()
-    val smartPlaylists = deserializeSmartPlaylists(root.optString(KEY_SMART_PLAYLISTS))
-    val favoriteSongs = decodeIdentityArray(root.optJSONArray(KEY_FAVORITES))
-    val songPlayCounts = root.optJSONArray(KEY_SONG_COUNTS)?.let { array ->
-        buildList {
-            repeat(array.length().coerceAtMost(MAX_REFERENCE_COUNT)) { index ->
-                val item = array.optJSONObject(index) ?: return@repeat
-                val identity = item.optJSONObject(KEY_SONG)?.toTrackMatchIdentity() ?: return@repeat
-                val count = item.optInt(KEY_COUNT, -1).takeIf { it >= 0 } ?: return@repeat
-                add(PortableSongPlayCount(identity, count))
-            }
-        }
-    }.orEmpty()
-    val recentSongs = decodeIdentityArray(root.optJSONArray(KEY_RECENT_SONGS)).take(MAX_RECENT_ITEMS)
+    val appVersion = (root.opt(KEY_APP_VERSION) as? String)?.takeIf { it.length <= MAX_APP_VERSION_CHARS } ?: return null
+    val rows = root.optJSONArray(KEY_PLAYLISTS) ?: return null
+    if (rows.length() > MAX_PLAYLIST_COUNT) return null
+    val ids = HashSet<Long>()
+    val playlists = List(rows.length()) { index ->
+        val item = rows.optJSONObject(index) ?: return null
+        val id = item.exactLong(KEY_ID)?.takeIf { it > 0L && ids.add(it) } ?: return null
+        val name = normalizePlaylistName(item.opt(KEY_NAME) as? String ?: return null)
+        if (name.isBlank() || name.length > MAX_PLAYLIST_NAME_CHARS) return null
+        PortablePlaylist(id, name, decodeIdentityArray(item.optJSONArray(KEY_SONGS)) ?: return null)
+    }
+    val encodedSmart = root.opt(KEY_SMART_PLAYLISTS) as? String ?: return null
+    val smartPlaylists = deserializeSmartPlaylists(encodedSmart)
+    if (encodedSmart.isNotEmpty() && encodedSmart != "v1:" &&
+        smartPlaylists.size != 1 + encodedSmart.count { it == '\u001e' }
+    ) return null
+    val favoriteSongs = decodeIdentityArray(root.optJSONArray(KEY_FAVORITES)) ?: return null
+    val counts = root.optJSONArray(KEY_SONG_COUNTS) ?: return null
+    if (counts.length() > MAX_REFERENCE_COUNT) return null
+    val songPlayCounts = List(counts.length()) { index ->
+        val item = counts.optJSONObject(index) ?: return null
+        val identity = item.optJSONObject(KEY_SONG)?.toTrackMatchIdentity() ?: return null
+        val count = item.opt(KEY_COUNT) as? Int ?: return null
+        if (count < 0) return null
+        PortableSongPlayCount(identity, count)
+    }
+    val recentSongs = decodeIdentityArray(root.optJSONArray(KEY_RECENT_SONGS), MAX_RECENT_ITEMS) ?: return null
     return PortableUserData(
         createdAtMs = root.optLong(KEY_CREATED_AT_MS, 0L).coerceAtLeast(0L),
         appVersion = appVersion,
         userDataRevision = if (schemaVersion == LEGACY_FORMAT_VERSION) {
             0L
         } else {
-            root.optLong(KEY_USER_DATA_REVISION, -1L).takeIf { it >= 0L } ?: return null
+            root.exactLong(KEY_USER_DATA_REVISION)?.takeIf { it >= 0L } ?: return null
         },
         playlists = playlists,
         smartPlaylists = smartPlaylists,
@@ -288,7 +320,12 @@ internal fun decodePortableUserData(bytes: ByteArray): PortableUserData? {
 }
 
 internal fun PortableUserData.completeRestore(current: UserDataSnapshot, songs: List<Song>): UserDataSnapshot? =
-    mergeInto(current, songs).takeIf { it.unresolvedReferenceCount == 0 }?.snapshot
+    mergeInto(current, songs).takeIf { it.unresolvedReferenceCount == 0 }?.snapshot?.takeIf { merged ->
+        merged.playlists.count { !it.isSystem } <= MAX_PLAYLIST_COUNT &&
+            merged.playlists.none { !it.isSystem && it.songIds.size > MAX_PLAYLIST_SONG_COUNT } &&
+            merged.smartPlaylists.count { !it.isBuiltIn } <= MAX_SMART_PLAYLIST_COUNT &&
+            merged.favoriteSongIds.size <= MAX_REFERENCE_COUNT && merged.songPlayCounts.size <= MAX_REFERENCE_COUNT
+    }
 
 internal fun PortableUserData.mergeInto(
     current: UserDataSnapshot,
@@ -314,7 +351,8 @@ internal fun PortableUserData.mergeInto(
     val mergedPlaylists = current.playlists.toMutableList()
     // Reserve ID-and-name matches before falling back to names. Each local playlist
     // can absorb at most one backup row, even when Room returns them in a different order.
-    val incomingKeys = playlists.mapTo(hashSetOf()) { it.id to normalizePlaylistName(it.name) }
+    val names = playlists.map { normalizePlaylistName(it.name) }
+    val incomingKeys = playlists.indices.mapTo(hashSetOf()) { playlists[it].id to names[it] }
     val exactMatches = hashMapOf<Pair<Long, String>, Int>()
     val availableByName = hashMapOf<String, LinkedHashSet<Int>>()
     val occupiedUserDataIds = hashSetOf<Long>()
@@ -328,9 +366,9 @@ internal fun PortableUserData.mergeInto(
         }
     }
     current.smartPlaylists.forEach { occupiedUserDataIds += it.id }
-    val reservedPortableIds = (playlists.asSequence().map(PortablePlaylist::id) + smartPlaylists.asSequence().map(SmartPlaylist::id))
-        .filter { it > 0L }
-        .toMutableSet()
+    val allocatedIds = occupiedUserDataIds.toHashSet()
+    playlists.mapTo(allocatedIds, PortablePlaylist::id)
+    smartPlaylists.mapTo(allocatedIds, SmartPlaylist::id)
     var nextUserDataId = sequenceOf(
         mergedPlaylists.maxOfOrNull(Playlist::id),
         current.smartPlaylists.maxOfOrNull(SmartPlaylist::id),
@@ -339,25 +377,28 @@ internal fun PortableUserData.mergeInto(
     ).filterNotNull().maxOrNull()?.let { if (it == Long.MAX_VALUE) 1L else it + 1L } ?: 1L
     fun allocateUserDataId(preferredId: Long): Long {
         val id = preferredId.takeIf { it > 0L && it !in occupiedUserDataIds }
-            ?: generatePlaylistId(occupiedUserDataIds + reservedPortableIds, nextUserDataId)
+            ?: generatePlaylistId(allocatedIds, nextUserDataId)
         occupiedUserDataIds += id
-        reservedPortableIds -= id
+        allocatedIds += id
         nextUserDataId = if (id == Long.MAX_VALUE) 1L else id + 1L
         return id
     }
-    playlists.forEach { portable ->
-        val resolvedSongs = portable.songs.mapNotNull(::resolve)
-        val name = normalizePlaylistName(portable.name)
-        val existingIndex = exactMatches.remove(portable.id to name)
-            ?: availableByName[name]?.let { candidates ->
-                val match = candidates.firstOrNull { mergedPlaylists[it].songIds == resolvedSongs }
-                    ?: candidates.firstOrNull()
-                if (match != null) candidates.remove(match)
-                match
-            }
+    val resolved = playlists.map { it.songs.mapNotNull(::resolve) }
+    // Reserve identical content first so a different list with the same name cannot consume it.
+    val matches = playlists.mapIndexed { index, portable ->
+        val name = names[index]
+        exactMatches.remove(portable.id to name) ?: availableByName[name]?.let { candidates ->
+            candidates.firstOrNull { mergedPlaylists[it].songIds == resolved[index] }?.also { candidates.remove(it) }
+        }
+    }
+    playlists.forEachIndexed { index, portable ->
+        val resolvedSongs = resolved[index]
+        val existingIndex = matches[index] ?: availableByName[names[index]]?.let { candidates ->
+            candidates.firstOrNull()?.also { candidates.remove(it) }
+        }
         if (existingIndex != null) {
             val existing = mergedPlaylists[existingIndex]
-            if (existing.songIds == resolvedSongs) return@forEach
+            if (existing.songIds == resolvedSongs) return@forEachIndexed
             val remaining = existing.songIds.groupingBy { it }.eachCountTo(hashMapOf())
             val additional = resolvedSongs.filter { id ->
                 val count = remaining[id] ?: 0
@@ -430,15 +471,19 @@ private fun TrackMatchIdentity.toJson(): JSONObject = JSONObject()
     .put(KEY_DISC, discNumber ?: JSONObject.NULL)
 
 private fun JSONObject.toTrackMatchIdentity(): TrackMatchIdentity? {
-    val version = optInt(KEY_VERSION, 0).takeIf { it > 0 } ?: return null
-    val title = optString(KEY_TITLE).takeIf(String::isNotBlank) ?: return null
+    val version = (opt(KEY_VERSION) as? Int)?.takeIf { it > 0 } ?: return null
+    val title = (opt(KEY_TITLE) as? String)?.takeIf(String::isNotBlank) ?: return null
+    if (!isNull(KEY_TRACK) && opt(KEY_TRACK) !is Int || !isNull(KEY_DISC) && opt(KEY_DISC) !is Int) return null
+    if (!isNull(KEY_DURATION_MS) && exactLong(KEY_DURATION_MS) == null ||
+        !isNull(KEY_SIZE_BYTES) && exactLong(KEY_SIZE_BYTES) == null
+    ) return null
     return TrackMatchIdentity(
         version = version,
         sizeBytes = optLong(KEY_SIZE_BYTES, Long.MIN_VALUE).takeIf { it >= 0L },
         durationMs = optLong(KEY_DURATION_MS, Long.MIN_VALUE).takeIf { it > 0L },
         normalizedTitle = title,
-        normalizedArtist = optString(KEY_ARTIST),
-        normalizedAlbum = optString(KEY_ALBUM),
+        normalizedArtist = opt(KEY_ARTIST) as? String ?: return null,
+        normalizedAlbum = opt(KEY_ALBUM) as? String ?: return null,
         normalizedAlbumArtist = optNullableString(KEY_ALBUM_ARTIST),
         normalizedFileName = optNullableString(KEY_FILE_NAME),
         trackNumber = optInt(KEY_TRACK, Int.MIN_VALUE).takeIf { it > 0 },
@@ -446,12 +491,16 @@ private fun JSONObject.toTrackMatchIdentity(): TrackMatchIdentity? {
     )
 }
 
-private fun decodeIdentityArray(array: JSONArray?): List<TrackMatchIdentity> {
-    if (array == null) return emptyList()
-    return buildList {
-        repeat(array.length().coerceAtMost(MAX_REFERENCE_COUNT)) { index ->
-            array.optJSONObject(index)?.toTrackMatchIdentity()?.let(::add)
-        }
+private fun JSONObject.exactLong(key: String): Long? = when (val value = opt(key)) {
+    is Long -> value
+    is Int -> value.toLong()
+    else -> null
+}
+
+private fun decodeIdentityArray(array: JSONArray?, limit: Int = MAX_REFERENCE_COUNT): List<TrackMatchIdentity>? {
+    if (array == null || array.length() > limit) return null
+    return List(array.length()) { index ->
+        array.optJSONObject(index)?.toTrackMatchIdentity() ?: return null
     }
 }
 

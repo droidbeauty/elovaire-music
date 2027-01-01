@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.uiautomator.UiDevice
@@ -67,8 +68,11 @@ class ServerPlaylistImportComposeTest {
         composeRule.onNodeWithText("Missing track").assertIsDisplayed()
         composeRule.onNodeWithText("Import").assertIsNotEnabled()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        // The review and the listing both contain the playlist title.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Missing track").fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithText("Server mix").assertIsDisplayed()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Music server").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Music server").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(0, actions.importCount) }
     }

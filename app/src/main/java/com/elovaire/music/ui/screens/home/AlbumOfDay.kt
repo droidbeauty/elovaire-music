@@ -26,9 +26,6 @@ import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.awaitCancellation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,9 +110,9 @@ internal fun AlbumOfDayModule(
 ) {
     val language = LocalAppLanguage.current
     val screenSize = screenContainerSizePx()
-    var bounds by remember { mutableStateOf<Rect?>(null) }
+    val placement = remember { ExpandOriginPlacement() }
     val token = rememberAlbumArtworkToken(album.id)
-    val open = { onOpen(bounds.toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat(), token)) }
+    val open = { onOpen(placement.bounds().toExpandOrigin(screenSize.width.toFloat(), screenSize.height.toFloat(), token)) }
     val albumArtworkUri = rememberAlbumArtworkUri(album)
     val title = localizedAlbumTitle(album.title, language)
     val copy = remember(language) { rootUiCopy(language) }
@@ -128,7 +125,7 @@ internal fun AlbumOfDayModule(
     Column(
         modifier = modifier
             .elovaireContentChangeMotion(album.id)
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .then(placement.modifier)
             .elovaireClickable(onClick = open),
         verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.itemGap),
     ) {

@@ -11,7 +11,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,8 +23,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import elovaire.music.droidbeauty.app.data.library.network.JellyfinLibrary
@@ -84,25 +86,31 @@ class ServerProtocolSelectionTest {
         rule.onNodeWithTag("network_protocol_OpenSubsonic").assertIsDisplayed().assertIsSelected()
     }
 
-    @Test fun pickerArrowsScrollWithoutChangingTheSelection() {
-        openEditor(narrow = true)
-        rule.onNodeWithTag("network_protocol_previous").assertDoesNotExist()
-        rule.onNodeWithTag("network_protocol_next").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("network_protocol_previous").assertIsDisplayed()
-        rule.onNodeWithTag("network_protocol_OpenSubsonic").assertIsDisplayed()
-        repeat(3) {
-            if (rule.onAllNodesWithTag("network_protocol_previous").fetchSemanticsNodes().isNotEmpty()) {
-                rule.onNodeWithTag("network_protocol_previous").performClick()
-            }
+    private fun capture(name: String) {
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        rule.activity.cacheDir.resolve("$name.png").outputStream().use {
+            assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
-        rule.onNodeWithTag("network_protocol_previous").assertDoesNotExist()
-        rule.onNodeWithTag("network_protocol_Smb").assertIsDisplayed().assertIsSelected()
-        rule.onNodeWithTag("network_protocol_next").assertIsDisplayed()
     }
 
-    @Test fun pickerScrollsToTheRemainingServerTypes() {
+    @Test fun allServerTypesFitWithoutHorizontalScrolling() {
+        openEditor(narrow = true)
+        val picker = rule.onNodeWithTag("network_protocol_selector").getUnclippedBoundsInRoot()
+        NetworkLibraryProtocol.entries.forEach { protocol ->
+            val option = rule.onNodeWithTag("network_protocol_${protocol.name}").assertIsDisplayed()
+            val bounds = option.getUnclippedBoundsInRoot()
+            assertTrue(bounds.left >= picker.left && bounds.right <= picker.right)
+            assertTrue(bounds.bottom - bounds.top >= 47.dp)
+        }
+        rule.onNodeWithTag("network_protocol_Smb").assertIsSelected()
+    }
+
+    @Test fun protocolAndActionsFollowTheEditorWidth() {
         openEditor()
-        rule.onNodeWithTag("network_protocol_selector").performTouchInput { swipeLeft() }
+        val picker = rule.onNodeWithTag("network_protocol_selector").getUnclippedBoundsInRoot()
+        val action = rule.onNodeWithTag("network_source_continue").getUnclippedBoundsInRoot()
+        assertTrue(picker.right - picker.left <= 600.dp && picker.left == action.left && picker.right == action.right)
+        capture("nas-editor")
         rule.onNodeWithTag("network_protocol_OpenSubsonic").assertIsDisplayed().performClick().assertIsSelected()
         rule.onNodeWithTag("network_source_read_only").assertIsDisplayed()
     }
@@ -154,6 +162,7 @@ class ServerProtocolSelectionTest {
         fill("network_source_server", "https://server.example")
         rule.onNodeWithTag("network_source_continue").performClick()
         rule.onNodeWithTag("opensubsonic_api_key").performClick()
+        capture("nas-credentials")
         rule.onNodeWithTag("network_source_password").performTextInput("api-key")
         rule.onNodeWithTag("network_source_confirm").performClick()
         rule.runOnIdle {
@@ -171,6 +180,10 @@ class ServerProtocolSelectionTest {
         fill("network_source_server", "https://server.example")
         rule.onNodeWithTag("network_source_continue").performClick()
         rule.onNodeWithTag("network_source_password").performTextInput("secret")
+        rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
+        rule.onNodeWithTag("network_source_account").assertIsDisplayed().performTextInput("user")
+        rule.onNodeWithTag("network_source_confirm").assertIsEnabled()
+        rule.onNodeWithTag("network_source_account").performTextReplacement("")
         rule.onNodeWithTag("network_source_confirm").assertIsNotEnabled()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         fill("network_source_username", "user")

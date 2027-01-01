@@ -9,6 +9,8 @@ internal class NetworkGenerationGuardInputStream(
     private val failure: () -> NetworkRemoteIoException = { networkSourceChangedFailure() },
     private val isCurrent: () -> Boolean,
 ) : FilterInputStream(input) {
+    private var terminalFailure: NetworkRemoteIoException? = null
+
     override fun read(): Int {
         checkCurrent()
         val result = `in`.read()
@@ -44,8 +46,7 @@ internal class NetworkGenerationGuardInputStream(
     }
 
     private fun checkCurrent() {
-        if (!isCurrent()) {
-            throw failure()
-        }
+        terminalFailure?.let { throw it }
+        if (!isCurrent()) throw failure().also { terminalFailure = it }
     }
 }

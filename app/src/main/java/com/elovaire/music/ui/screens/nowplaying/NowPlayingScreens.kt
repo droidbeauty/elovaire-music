@@ -36,6 +36,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -117,7 +118,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -182,6 +182,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -507,7 +508,7 @@ internal fun NowPlayingScreen(
     var queueTimingBottomInRootPx by remember(currentSong?.id) { mutableFloatStateOf(0f) }
     var queueRegionBottomInRootPx by remember(currentSong?.id) { mutableFloatStateOf(0f) }
     var queueSurfaceTopInRootPx by remember(currentSong?.id) { mutableFloatStateOf(0f) }
-    val queueStartInRootPx = maxOf(
+    fun queueStartInRootPx() = maxOf(
         queueTimingBottomInRootPx + queueGapPx,
         activeTabletopHinge?.let { hinge ->
             queueSurfaceTopInRootPx + hinge.bottom - (playerBoundsInWindow?.top ?: hinge.bottom)
@@ -1109,7 +1110,7 @@ internal fun NowPlayingScreen(
                                 ?: defaultCompactArtworkWidth,
                             expandedArtworkWidth,
                         )
-                        val animatedArtworkWidth by animateDpAsState(
+                        val artworkWidth = animateDpAsState(
                             targetValue = when {
                                 shortColumn -> (48.dp * density.fontScale.coerceAtLeast(1f)).coerceAtMost(90.dp)
                                 compactLandscape -> if (compactQueueLayout) 70.dp else 90.dp
@@ -1119,12 +1120,25 @@ internal fun NowPlayingScreen(
                             animationSpec = if (activeTabletopHinge != null) snap() else motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.SoftOut),
                             label = "queue_artwork_width",
                         )
+                        val animatedArtworkWidth by artworkWidth
                         val pausedArtworkInset by animateDpAsState(
                             targetValue = if (playerUiState.isPlaying || compactArtworkLayout) 0.dp else 10.dp,
                             animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.RefinedDecelerate),
                             label = "paused_artwork_inset",
                         )
-                        val compactContentStart = (if (compactLandscape) animatedArtworkWidth else compactArtworkWidth) + ElovaireSpacing.moduleInset
+                        val compactPadding = remember(compactLandscape, compactQueueLayout, compactArtworkWidth, artworkWidth) {
+                            val end = if (compactLandscape && !compactQueueLayout) 58.dp else 2.dp
+                            object : PaddingValues by PaddingValues() {
+                                private fun start() = (if (compactLandscape) artworkWidth.value else compactArtworkWidth) +
+                                    ElovaireSpacing.moduleInset
+
+                                override fun calculateLeftPadding(layoutDirection: LayoutDirection) =
+                                    if (layoutDirection == LayoutDirection.Ltr) start() else end
+
+                                override fun calculateRightPadding(layoutDirection: LayoutDirection) =
+                                    if (layoutDirection == LayoutDirection.Rtl) start() else end
+                            }
+                        }
                         Column {
                             Box(
                                 modifier = Modifier
@@ -1165,7 +1179,9 @@ internal fun NowPlayingScreen(
                                                 .graphicsLayer { alpha = if (useSharedArtworkOverlay) 0f else 1f },
                                         ),
                                 ) { songId ->
-                                    val animatedSong = playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
+                                    val animatedSong = if (songId == currentSong.id) currentSong else {
+                                        playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
+                                    }
                                     // The outgoing track keeps its own cover while the live track shares the backdrop request.
                                     val cover = if (animatedSong.artUri == currentSong.artUri) {
                                         artwork
@@ -1201,13 +1217,12 @@ internal fun NowPlayingScreen(
                                                 scaleX = scale
                                                 scaleY = scale
                                                 transformOrigin = TransformOrigin(0.5f, 0.5f)
-                                            }
-                                        .shadow(
-                                            elevation = if (compactArtworkLayout) 4.dp else 12.dp,
-                                            shape = RoundedCornerShape(animatedArtworkCornerRadius),
-                                            clip = false,
-                                        ),
-                                        cornerRadius = animatedArtworkCornerRadius,
+                                                // Share one outline for the pause transform, shadow and artwork clip.
+                                                shadowElevation = (if (compactArtworkLayout) 4.dp else 12.dp).toPx()
+                                                shape = RoundedCornerShape(animatedArtworkCornerRadius)
+                                                clip = true
+                                            },
+                                        clipToShape = false,
                                         requestedSizePx = playerArtworkSizePx,
                                     )
                                 }
@@ -1220,7 +1235,7 @@ internal fun NowPlayingScreen(
                                             alpha = if (compactLandscape) 1f else
                                                 ((queueProgressTransition - 0.84f) / 0.16f).coerceIn(0f, 1f)
                                         }
-                                        .padding(start = compactContentStart, end = if (compactLandscape && !compactQueueLayout) 58.dp else 2.dp)
+                                        .padding(compactPadding)
                                         .then(if (compactLandscape && !compactQueueLayout) {
                                             Modifier.elovaireClickable {
                                                 currentSong.takeIf { it.albumId != 0L }?.albumId?.let { albumId ->
@@ -1402,7 +1417,9 @@ internal fun NowPlayingScreen(
                             label = "player_metadata_content",
                             modifier = Modifier.weight(1f),
                         ) { songId ->
-                            val animatedSong = playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
+                            val animatedSong = if (songId == currentSong.id) currentSong else {
+                                playerUiState.queue.firstOrNull { it.id == songId } ?: currentSong
+                            }
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(ElovaireSpacing.mediaTextStackGap),
@@ -1579,8 +1596,8 @@ internal fun NowPlayingScreen(
                                                 iconResId = R.drawable.ic_elovaire_backward_filled,
                                                 contentDescription = playbackNavigation.previous,
                                                 tint = contentColor,
-                                                iconSize = 32.dp,
-                                                iconOffset = (-3).dp,
+                                                iconSize = 34.dp,
+                                                iconOffset = (-4).dp,
                                                 onClick = onSkipPrevious,
                                             )
                                         }
@@ -1610,8 +1627,8 @@ internal fun NowPlayingScreen(
                                                 iconResId = R.drawable.ic_elovaire_forward_filled,
                                                 contentDescription = playbackNavigation.next,
                                                 tint = contentColor,
-                                                iconSize = 32.dp,
-                                                iconOffset = 3.dp,
+                                                iconSize = 34.dp,
+                                                iconOffset = 4.dp,
                                                 onClick = onSkipNext,
                                             )
                                         }
@@ -1792,7 +1809,7 @@ internal fun NowPlayingScreen(
                             .then(if (activeTabletopHinge != null) Modifier.widthIn(max = 600.dp) else Modifier)
                             .fillMaxWidth().padding(horizontal = ElovaireSpacing.screenHorizontalPadding)
                             .align(Alignment.TopCenter)
-                            .offset { IntOffset(0, (queueStartInRootPx - queueSurfaceTopInRootPx).roundToInt()) }
+                            .offset { IntOffset(0, (queueStartInRootPx() - queueSurfaceTopInRootPx).roundToInt()) }
                     })
                         .graphicsLayer { alpha = if (!compactLandscape && hidePlayerContent) 0f else contentReveal() }
                         .semantics {
@@ -1844,7 +1861,7 @@ internal fun NowPlayingScreen(
                             .fillMaxWidth()
                             .then(if (bookPaneWidths != null || compactLandscape) Modifier.fillMaxHeight() else Modifier.layout { measurable, constraints ->
                                 val targetHeight = (
-                                    queueRegionBottomInRootPx - queueStartInRootPx
+                                    queueRegionBottomInRootPx - queueStartInRootPx()
                                 ).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
                                 val placeable = measurable.measure(
                                     constraints.copy(
@@ -5021,7 +5038,7 @@ private fun LyricsReadyContent(
     }
     val topPadding = ElovaireSpacing.detailListTopGap
     val followOffset = with(LocalDensity.current) { (topPadding - topSoftEdgeHeight).roundToPx() }
-    LaunchedEffect(songKey, payload, listState, autoScrollHeld, pendingSeekIndex, followOffset) {
+    LaunchedEffect(songKey, payload, listState, autoScrollHeld, pendingSeekIndex, followOffset, motionSpecs) {
         if (autoScrollHeld || pendingSeekIndex != null || !payload.isSynced) return@LaunchedEffect
         snapshotFlow { latestActiveLineIndex.value }
             .distinctUntilChanged()
@@ -5040,7 +5057,15 @@ private fun LyricsReadyContent(
                     when (action) {
                         LyricsFollowAction.None -> Unit
                         LyricsFollowAction.Jump -> listState.scrollToItem(index, followOffset)
-                        LyricsFollowAction.Animate -> listState.animateScrollToItem(index, followOffset)
+                        LyricsFollowAction.Animate -> {
+                            val line = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                            if (line != null) {
+                                listState.animateScrollBy(
+                                    (line.offset + followOffset).toFloat(),
+                                    animationSpec = motionSpecs.tween(MotionDuration.Emphasized, easing = MotionEasing.SoftOut),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -5095,7 +5120,7 @@ private fun LyricsReadyContent(
             val isActive = payload.isSynced && index == activeLyricLineIndex
             val emphasis = animateFloatAsState(
                 targetValue = if (isActive) 1f else 0f,
-                animationSpec = motionSpecs.tween(MotionDuration.Medium, easing = MotionEasing.RefinedDecelerate),
+                animationSpec = motionSpecs.tween(MotionDuration.Spacious, easing = MotionEasing.SoftOut),
                 label = "lyrics_line_emphasis",
             )
             LyricLineText(
@@ -5151,7 +5176,18 @@ private fun LyricLineText(
             FontWeight(FontWeight.Medium.weight + step * LyricWeightStep)
         }
     }
-    val style = headline.copy(fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Simple)
+    // Lay out at full emphasis once so growing a line never pushes the next one down.
+    val density = LocalDensity.current
+    val style = with(density) {
+        headline.copy(
+            fontSize = (headline.fontSize.toDp() + 4.dp).toSp(),
+            lineHeight = (headline.lineHeight.toDp() + 4.dp).toSp(),
+            fontWeight = FontWeight.SemiBold,
+            lineBreak = LineBreak.Simple,
+        )
+    }
+    val restingScale = with(density) { headline.fontSize.toPx() / style.fontSize.toPx() }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val measurer = rememberTextMeasurer(cacheSize = 1)
     Text(
         text = text,
@@ -5165,7 +5201,13 @@ private fun LyricLineText(
                 val child = measurable.measure(constraints.copy(minHeight = height))
                 layout(child.width, child.height) { child.place(0, 0) }
             }
-            .graphicsLayer { alpha = 0.60f + 0.40f * emphasis.value },
+            .graphicsLayer {
+                val progress = emphasis.value
+                transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
+                scaleX = restingScale + (1f - restingScale) * progress
+                scaleY = scaleX
+                alpha = 0.60f + 0.40f * progress
+            },
     )
 }
 

@@ -66,7 +66,7 @@ internal object HindiTranslations {
     const val equalizer_preampLabel_1 = "प्रीऐम्प"
     const val externalAudio_externalAudioLabel_1 = "बाहरी ऑडियो"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("क्रम बदलने के लिए किसी अनुभाग को दबाकर खींचें", "पिछली बार चलाया गया", "निश्चित स्थान", "ऊपर ले जाएँ", "नीचे ले जाएँ", "क्रम बदलें")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "होम पेज का लेआउट"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "लेआउट सेटिंग"
     const val home_albumOfDayTitle_1 = "आज का एल्बम"
     const val home_firstLaunchPermissionButton_1 = "स्टोरेज एक्सेस दें"
     const val home_firstLaunchPermissionMessage_1 = "ऐप डिवाइस पर संगीत खोजने के लिए डिफ़ॉल्ट रूप से Music फ़ोल्डर स्कैन करता है"

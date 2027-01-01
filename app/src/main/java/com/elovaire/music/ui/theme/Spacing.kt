@@ -23,7 +23,7 @@ object ElovaireSpacing {
     val miniPlayerReservedHeight: Dp = 86.dp
 
     // Visible height of the bottom navigation dock itself.
-    val bottomNavigationBodyHeight: Dp = 66.dp
+    val bottomNavigationBodyHeight: Dp = 68.dp
 
     // Shared extra scroll room below the last list item.
     val scrollTailPadding: Dp = 20.dp

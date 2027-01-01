@@ -16,6 +16,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -64,7 +67,7 @@ class ServerSettingsScreenInstrumentedTest {
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                    ServerSettingsScreen(actions, 0.dp, {})
+                    ServerSettingsScreen(actions, 0.dp, {}, {})
                 }
             }
         }
@@ -91,7 +94,7 @@ class ServerSettingsScreenInstrumentedTest {
         rule.setContent {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                    ServerSettingsScreen(actions, 0.dp, {})
+                    ServerSettingsScreen(actions, 0.dp, {}, {})
                 }
             }
         }
@@ -109,15 +112,22 @@ class ServerSettingsScreenInstrumentedTest {
     @Test
     fun cacheControlsUseTheSuppliedActionsAndConfirmClearing() {
         val actions = FakeServerSettings()
+        var openedSources = false
         var wentBack = false
         rule.setContent {
             ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                    ServerSettingsScreen(actions, 0.dp, { wentBack = true })
+                    ServerSettingsScreen(actions, 0.dp, { wentBack = true }, { openedSources = true })
                 }
             }
         }
         rule.onNodeWithText("Server settings").assertIsDisplayed()
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        rule.activity.cacheDir.resolve("nas-cache.png").outputStream().use {
+            assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.onNodeWithText("Network sources").performClick()
+        assertTrue(openedSources)
         rule.onNodeWithContentDescription("Playback cache").performClick()
         assertEquals(false, actions.cacheEnabled.value)
         rule.onNodeWithContentDescription("Cache size").performSemanticsAction(SemanticsActions.SetProgress) { it(4_096f) }
@@ -142,7 +152,7 @@ class ServerSettingsScreenInstrumentedTest {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Catalan,
                     LocalDensity provides Density(density.density, 2f)) {
-                    Box(Modifier.width(320.dp)) { ServerSettingsScreen(actions, 0.dp, {}) }
+                    Box(Modifier.width(320.dp)) { ServerSettingsScreen(actions, 0.dp, {}, {}) }
                 }
             }
         }
@@ -170,7 +180,7 @@ class ServerSettingsScreenInstrumentedTest {
                     LocalUseSharedTopBarBackdrop provides true,
                     LocalSharedTopBarController provides controller) {
                     Box(Modifier.width(320.dp)) {
-                        ServerSettingsScreen(actions, 0.dp, {})
+                        ServerSettingsScreen(actions, 0.dp, {}, {})
                         controller.registration?.spec?.let { SharedTopBarOverlay(it) }
                     }
                 }
@@ -195,7 +205,7 @@ class ServerSettingsScreenInstrumentedTest {
             ElovaireTheme(ThemeMode.Dark, TextSizePreset.ExtraLarge) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Polish,
                     LocalDensity provides Density(density.density, 1.5f)) {
-                    ServerSettingsScreen(actions, 0.dp, {})
+                    ServerSettingsScreen(actions, 0.dp, {}, {})
                 }
             }
         }
@@ -213,7 +223,7 @@ class ServerSettingsScreenInstrumentedTest {
         rule.setContent {
             ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.English) {
-                    ServerSettingsScreen(actions, 0.dp, {})
+                    ServerSettingsScreen(actions, 0.dp, {}, {})
                 }
             }
         }
@@ -231,7 +241,7 @@ class ServerSettingsScreenInstrumentedTest {
             ElovaireTheme(ThemeMode.Light, TextSizePreset.Default) {
                 CompositionLocalProvider(LocalAppLanguage provides AppLanguage.Urdu,
                     LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    ServerSettingsScreen(actions, 0.dp, {})
+                    ServerSettingsScreen(actions, 0.dp, {}, {})
                 }
             }
         }

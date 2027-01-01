@@ -13,47 +13,49 @@ internal data class PlaylistCreateResult(
 
 internal fun normalizePlaylistName(name: String): String {
     val trimmed = name.trim()
-    if (trimmed.all { it in ' '..'~' } && "  " !in trimmed) return trimmed
+    if ("  " !in trimmed && trimmed.none { it in '\t'..'\r' || it > '~' && !it.isLetterOrDigit() }) return trimmed
     return trimmed.replace(PlaylistWhitespaceRegex, " ")
 }
 
 internal fun normalizePlaylistSongIds(songIds: List<Long>): List<Long> {
-    val seen = LinkedHashSet<Long>(songIds.size)
-    songIds.forEach { id ->
-        if (id != 0L) {
-            seen += id
-        }
-    }
-    return seen.toList()
+    val seen = HashSet<Long>(songIds.size)
+    return songIds.filterTo(ArrayList(songIds.size)) { it != 0L && seen.add(it) }
 }
 
-internal fun validPlaylistSongIds(songIds: List<Long>): List<Long> = if (0L in songIds) songIds.filterNot { it == 0L } else songIds
+internal fun validPlaylistSongIds(songIds: List<Long>): List<Long> = if (0L in songIds) {
+    songIds.filterTo(ArrayList(songIds.size)) { it != 0L }
+} else songIds
 
 internal fun distinctImportedPlaylists(
     existing: List<Playlist>,
     incoming: List<Playlist>,
 ): List<Playlist> {
     if (incoming.isEmpty()) return emptyList()
+    val names = HashSet<String>()
+    val collisions = HashSet<String>()
     val candidates = incoming.mapNotNull { source ->
         val name = normalizePlaylistName(source.name)
-        if (name.isBlank()) null else source.copy(
+        if (name.isBlank()) return@mapNotNull null
+        if (!names.add(name)) collisions.add(name)
+        source.copy(
             name = name,
-            songIds = source.songIds.filterNot { it == 0L },
+            songIds = source.songIds.filterNotTo(ArrayList(source.songIds.size)) { it == 0L },
             isSystem = false,
         )
     }
     if (candidates.isEmpty()) return emptyList()
     // Only a matching name can require hashing a potentially large track list.
-    val names = candidates.mapTo(hashSetOf(), Playlist::name)
     val knownKeys = hashSetOf<Pair<String, List<Long>>>()
     for (playlist in existing) {
         if (playlist.isSystem) continue
         val name = normalizePlaylistName(playlist.name)
         if (name !in names) continue
+        collisions.add(name)
         val ids = playlist.songIds
         knownKeys += name to validPlaylistSongIds(ids)
     }
-    return candidates.filter { knownKeys.add(it.name to it.songIds) }
+    if (collisions.isEmpty()) return candidates
+    return candidates.filter { it.name !in collisions || knownKeys.add(it.name to it.songIds) }
 }
 
 internal fun generatePlaylistId(
@@ -103,6 +105,10 @@ internal fun addSongsToPlaylistEntries(
             if (id == 0L || id in playlist.songIds) return@replacePlaylist playlist
             songIds
         } else {
+            if (playlist.songIds.isEmpty()) {
+                val ids = normalizePlaylistSongIds(songIds)
+                return@replacePlaylist if (ids.isEmpty()) playlist else playlist.copy(songIds = ids)
+            }
             val pending = songIds.filterTo(linkedSetOf()) { it != 0L }
             for (id in playlist.songIds) {
                 pending.remove(id)
@@ -135,12 +141,13 @@ internal fun updatePlaylistSongIdsEntry(
     playlistId: Long,
     songIds: List<Long>,
 ): List<Playlist>? {
-    val normalizedIds = validPlaylistSongIds(songIds)
     return playlists.replacePlaylist(playlistId) { playlist ->
-        if (playlist.isSystem || playlist.songIds == normalizedIds) {
+        if (playlist.isSystem) return@replacePlaylist playlist
+        val normalizedIds = validPlaylistSongIds(songIds)
+        if (playlist.songIds == normalizedIds) {
             playlist
         } else {
-            playlist.copy(songIds = normalizedIds.toList())
+            playlist.copy(songIds = if (normalizedIds === songIds) songIds.toList() else normalizedIds)
         }
     }
 }
@@ -150,28 +157,31 @@ internal fun deletePlaylistEntries(
     playlistIds: Set<Long>,
 ): List<Playlist>? {
     if (playlistIds.isEmpty()) return null
-    val updated = playlists.filterNot { playlist ->
-        playlist.id in playlistIds && !playlist.isSystem
+    val singleId = playlistIds.singleOrNull()
+    fun selected(playlist: Playlist) = !playlist.isSystem &&
+        (if (singleId == null) playlist.id in playlistIds else playlist.id == singleId)
+    val first = playlists.indexOfFirst(::selected)
+    if (first < 0) return null
+    return ArrayList<Playlist>(playlists.size - 1).apply {
+        addAll(playlists.subList(0, first))
+        playlists.subList(first + 1, playlists.size).filterNotTo(this, ::selected)
     }
-    return updated.takeIf { it != playlists }
 }
 
 internal fun removeSongReferencesFromPlaylists(
     playlists: List<Playlist>,
     songIds: Set<Long>,
 ): List<Playlist>? {
-    val validSongIds = songIds.filterTo(hashSetOf()) { it != 0L }
+    val validSongIds = if (0L in songIds) songIds - 0L else songIds
     if (validSongIds.isEmpty()) return null
-    var changed = false
-    val updated = playlists.map { playlist ->
-        if (Collections.disjoint(validSongIds, playlist.songIds)) {
-            playlist
-        } else {
-            changed = true
-            playlist.copy(songIds = playlist.songIds.filterNot { it in validSongIds })
+    var updated: MutableList<Playlist>? = null
+    playlists.forEachIndexed { index, playlist ->
+        if (!Collections.disjoint(validSongIds, playlist.songIds)) {
+            val result = updated ?: playlists.toMutableList().also { updated = it }
+            result[index] = playlist.copy(songIds = playlist.songIds.filterNot { it in validSongIds })
         }
     }
-    return updated.takeIf { changed }
+    return updated
 }
 
 private inline fun List<Playlist>.replacePlaylist(

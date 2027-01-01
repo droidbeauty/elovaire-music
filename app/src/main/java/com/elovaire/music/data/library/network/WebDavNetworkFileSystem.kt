@@ -152,8 +152,8 @@ internal class WebDavNetworkFileSystem(
                     val contentRange = validatedContentRange(connection, position, requestedEnd, responseLength)
                     val rangeLength = checkNotNull(contentRange.length)
                     totalLength = contentRange.totalLength
-                    input = connection.openInputStreamOrDisconnect()
                     handleLength = if (length >= 0L) minOf(length, rangeLength) else rangeLength
+                    input = LimitedInputStream(connection.openInputStreamOrDisconnect(), handleLength, exact = true)
                 }
                 HttpURLConnection.HTTP_OK -> {
                     if (position > 0L) {
@@ -617,6 +617,7 @@ private fun Long.checkedRangeEnd(length: Long): Long {
 private class LimitedInputStream(
     input: InputStream,
     private var remaining: Long,
+    private val exact: Boolean = false,
 ) : FilterInputStream(input) {
     private var markedRemaining = remaining
 
@@ -637,6 +638,7 @@ private class LimitedInputStream(
     override fun read(): Int {
         if (remaining == 0L) return -1
         val value = super.read()
+        if (exact && value < 0) throw java.io.EOFException("Truncated WebDAV range")
         if (value >= 0) remaining -= 1L
         return value
     }
@@ -649,6 +651,7 @@ private class LimitedInputStream(
         if (remaining == 0L) return -1
         val boundedLength = minOf(length.toLong(), remaining).toInt()
         val count = super.read(buffer, offset, boundedLength)
+        if (exact && count < 0) throw java.io.EOFException("Truncated WebDAV range")
         if (count > 0) remaining -= count
         return count
     }

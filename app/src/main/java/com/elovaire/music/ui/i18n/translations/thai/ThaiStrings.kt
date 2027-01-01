@@ -66,7 +66,7 @@ internal object ThaiTranslations {
     const val equalizer_preampLabel_1 = "ปรีแอมป์"
     const val externalAudio_externalAudioLabel_1 = "เสียงภายนอก"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("แตะส่วนค้างไว้แล้วลากเพื่อเปลี่ยนลำดับ", "เล่นล่าสุด", "ตำแหน่งคงที่", "เลื่อนขึ้น", "เลื่อนลง", "จัดลำดับใหม่")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "การจัดวางหน้าหลัก"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "การตั้งค่าเค้าโครง"
     const val home_albumOfDayTitle_1 = "อัลบั้มประจำวัน"
     const val home_firstLaunchPermissionButton_1 = "อนุญาตการเข้าถึงพื้นที่เก็บข้อมูล"
     const val home_firstLaunchPermissionMessage_1 = "แอปจะสแกนโฟลเดอร์ Music เป็นค่าเริ่มต้นเพื่อค้นหาเพลงในอุปกรณ์"

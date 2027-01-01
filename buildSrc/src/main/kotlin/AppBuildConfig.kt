@@ -14,8 +14,8 @@ object AppBuildConfig {
 
     object Application {
         const val packageName = "elovaire.music.droidbeauty.app"
-        const val versionCode = 261001203
-        const val versionName = "3.4.3"
+        const val versionCode = 261001204
+        const val versionName = "3.4.4"
         const val macrobenchmarkNamespace = "elovaire.music.droidbeauty.app.macrobenchmark"
     }
 

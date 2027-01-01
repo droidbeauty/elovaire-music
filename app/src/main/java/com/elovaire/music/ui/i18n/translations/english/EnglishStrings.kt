@@ -62,7 +62,7 @@ internal object EnglishTranslations {
     const val equalizer_preampLabel_1 = "Preamp"
     const val externalAudio_externalAudioLabel_1 = "External audio"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Touch and hold a section, then drag to reorder it", "Last played", "Fixed position", "Move up", "Move down", "Reorder")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Home page layout"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Layout settings"
     const val home_albumOfDayTitle_1 = "Album of the day"
     const val home_availableReleasesLabel_variant_1 = "available release"
     const val home_availableReleasesLabel_variant_2 = "available releases"

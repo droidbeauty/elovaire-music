@@ -3,7 +3,6 @@ package elovaire.music.droidbeauty.app.data.library.network
 import com.hierynomus.sshj.sftp.RemoteResourceSelector
 import java.io.Closeable
 import java.io.IOException
-import java.io.InputStream
 import java.io.StringReader
 import java.io.StringWriter
 import java.io.ByteArrayInputStream
@@ -120,26 +119,8 @@ internal class SftpNetworkFileSystem : NetworkFileSystem {
                 }
                 val size = attrs.size
                 if (size < 0L || position > size) throw NetworkRangeException("SFTP position is outside the file")
-                val available = minOf(size - position, if (length < 0L) Long.MAX_VALUE else length)
-                val input = object : InputStream() {
-                    var offset = position
-                    var remaining = available
-                    override fun read(): Int {
-                        val byte = ByteArray(1)
-                        return if (read(byte, 0, 1) < 0) -1 else byte[0].toInt() and 0xff
-                    }
-                    override fun read(buffer: ByteArray, off: Int, len: Int): Int {
-                        if (len == 0) return 0
-                        if (remaining == 0L) return -1
-                        val count = file.read(offset, buffer, off, minOf(len.toLong(), remaining).toInt())
-                        if (count < 0) throw IOException("SFTP file ended before its advertised size")
-                        if (count == 0) throw IOException("SFTP read made no progress")
-                        offset += count
-                        remaining -= count
-                        return count
-                    }
-                    override fun close() = file.close()
-                }
+                val available = resolveNetworkRange(size, position, length).exposedLength
+                val input = NetworkRangeInputStream(position, available, file::close, file::read)
                 val handle = NetworkReadHandle(input, available, closeHandle = session::close)
                 fileHandedOff = true
                 sessionHandedOff = true

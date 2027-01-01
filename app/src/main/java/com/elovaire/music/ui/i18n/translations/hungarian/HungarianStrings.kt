@@ -66,7 +66,7 @@ internal object HungarianTranslations {
     const val equalizer_preampLabel_1 = "Előerősítés"
     const val externalAudio_externalAudioLabel_1 = "Külső hangfájl"
     val homeLayoutScreen_homeLayoutEditorCopy_1 get() = elovaire.music.droidbeauty.app.ui.screens.HomeLayoutEditorCopy("Tarts lenyomva egy szakaszt, majd húzd a kívánt helyre", "Legutóbb lejátszott", "Rögzített hely", "Mozgatás fel", "Mozgatás le", "Sorrend módosítása")
-    const val homeLayoutScreen_homeLayoutTitle_1 = "Kezdőlap elrendezése"
+    const val homeLayoutScreen_homeLayoutTitle_1 = "Elrendezési beállítások"
     const val home_albumOfDayTitle_1 = "A nap albuma"
     const val home_firstLaunchPermissionButton_1 = "Tárhely-hozzáférés engedélyezése"
     const val home_firstLaunchPermissionMessage_1 = "Az app alapértelmezés szerint a Music mappát olvassa be, hogy zenét találjon az eszközön"

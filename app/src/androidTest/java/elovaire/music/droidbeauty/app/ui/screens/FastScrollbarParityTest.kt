@@ -2,6 +2,7 @@ package elovaire.music.droidbeauty.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +40,39 @@ import org.junit.Test
 
 class FastScrollbarParityTest {
     @get:Rule val rule = createAndroidComposeRule<PlaylistTestActivity>()
+
+    @Test
+    fun selectionInsetMovesContentAndRailTogetherAndScrollProgressStaysLive() {
+        val inset = mutableStateOf(0.dp)
+        lateinit var list: androidx.compose.foundation.lazy.LazyListState
+        rule.setContent {
+            list = rememberLazyListState()
+            Box(Modifier.size(200.dp, 280.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = list,
+                    contentPadding = PaddingValues(top = 8.dp).withAnimatedTop(inset),
+                ) {
+                    items(100) { Box(Modifier.fillMaxWidth().height(40.dp).testTag("row-$it")) }
+                }
+                FastScrollbar(list, 8.dp, 0.dp, animatedTopInset = inset)
+            }
+        }
+        val rail = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        val row = rule.onNodeWithTag("row-0")
+        for (height in listOf(0.dp, 24.dp, 50.dp, 0.dp)) {
+            rule.runOnIdle { inset.value = height }
+            val top = row.fetchSemanticsNode().boundsInRoot.top
+            assertEquals(top, rail.fetchSemanticsNode().boundsInRoot.top, 1f)
+            assertEquals(with(rule.density) { (8.dp + height).toPx() }, top, 1f)
+        }
+        fun progress() = rail.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        assertEquals(0f, progress(), 0f)
+        rule.runOnIdle { list.requestScrollToItem(50) }
+        assertTrue(progress() in 0.5f..0.6f)
+        rule.runOnIdle { list.requestScrollToItem(99) }
+        assertEquals(1f, progress(), 0f)
+    }
 
     @Test
     fun measuredSequenceMatchesSparseReference() {

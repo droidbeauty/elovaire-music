@@ -24,7 +24,11 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,16 +93,10 @@ internal class ArtistImageRepository(
         val expiresAtMs: Long,
     )
 
-    private sealed interface ResolutionClaim {
-        data class Cached(val uri: Uri?) : ResolutionClaim
-        data class Await(val deferred: CompletableDeferred<Uri?>) : ResolutionClaim
-        data class Owner(val deferred: CompletableDeferred<Uri?>) : ResolutionClaim
-        data object Saturated : ResolutionClaim
-    }
-
+    private var released = false
     private val cacheLock = Any()
     private val remoteArtworkCache = LinkedHashMap<String, CachedImage>(CACHE_CAPACITY, 0.75f, true)
-    private val inFlight = LinkedHashMap<String, CompletableDeferred<Uri?>>()
+    private val inFlight = LinkedHashMap<String, Deferred<Uri?>>()
     private val artworkTransport = BoundedHttpTransport(
         connectTimeoutMs = REMOTE_ARTWORK_CONNECT_TIMEOUT_MS,
         readTimeoutMs = REMOTE_ARTWORK_READ_TIMEOUT_MS,
@@ -112,13 +110,11 @@ internal class ArtistImageRepository(
         onlineServicesEnabled = onlineServicesEnabled,
     )
 
-    init {
-        scope.launch(ioDispatcher) {
-            appContext?.cacheDir?.resolve(ARTIST_IMAGE_CACHE_DIRECTORY)
-                ?.listFiles()
-                ?.filter { it.isFile && it.extension == "tmp" }
-                ?.forEach(File::delete)
-        }
+    private val cleanup = scope.launch(ioDispatcher) {
+        appContext?.cacheDir?.resolve(ARTIST_IMAGE_CACHE_DIRECTORY)
+            ?.listFiles()
+            ?.filter { it.isFile && it.extension == "tmp" }
+            ?.forEach(File::delete)
     }
 
     override fun imageState(
@@ -167,174 +163,71 @@ internal class ArtistImageRepository(
     }
 
     fun release() {
-        synchronized(cacheLock) {
-            inFlight.values.forEach { it.cancel() }
-            inFlight.clear()
+        val requests = synchronized(cacheLock) {
+            if (released) return
+            released = true
+            remoteArtworkCache.clear()
+            inFlight.values.toList().also { inFlight.clear() }
         }
+        cleanup.cancel()
+        requests.forEach { it.cancel() }
+    }
+
+    private suspend fun resolveRemoteArtwork(artistName: String, artistKey: String): Uri? {
+        if (!onlineServicesEnabled() || artistKey.isBlank() || artistKey == UNKNOWN_ARTIST_KEY) return null
+        val cached = synchronized(cacheLock) { remoteArtworkCache[artistKey] }
+        if (cached != null) {
+            val ttl = if (cached.uri == null) NEGATIVE_CACHE_TTL_MS else POSITIVE_CACHE_TTL_MS
+            if (isWallTimeDeadlineFresh(clock.wallTimeMs(), cached.expiresAtMs, ttl) &&
+                isCachedArtistArtworkAvailable(cached.uri)
+            ) return cached.uri.takeIf { onlineServicesEnabled() }
+        }
+        val request = synchronized(cacheLock) {
+            if (released) return null
+            val current = remoteArtworkCache[artistKey]
+            if (current !== cached && current != null) return current.uri
+            remoteArtworkCache.remove(artistKey)
+            inFlight[artistKey]?.let { return@synchronized it }
+            if (inFlight.size >= MAX_IN_FLIGHT) return null
+            // The repository owns the request. Cancelling one collector cannot cancel other waiters.
+            val task = scope.async(ioDispatcher, start = CoroutineStart.LAZY) {
+                cleanup.join()
+                lookupArtwork(artistName, artistKey)
+            }
+            inFlight[artistKey] = task
+            task.invokeOnCompletion { synchronized(cacheLock) { inFlight.remove(artistKey, task) } }
+            task
+        }
+        return request.await().takeIf { onlineServicesEnabled() }
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun resolveRemoteArtwork(artistName: String, artistKey: String): Uri? {
-        if (!onlineServicesEnabled() || artistKey.isBlank() || artistKey == UNKNOWN_ARTIST_KEY) return null
-        val claim = synchronized(cacheLock) {
-            val now = clock.wallTimeMs()
-            remoteArtworkCache[artistKey]?.let { cached ->
-                val maxRemainingMs = if (cached.uri == null) NEGATIVE_CACHE_TTL_MS else POSITIVE_CACHE_TTL_MS
-                if (
-                    isWallTimeDeadlineFresh(now, cached.expiresAtMs, maxRemainingMs) &&
-                    isCachedArtistArtworkAvailable(cached.uri)
-                ) {
-                    return@synchronized ResolutionClaim.Cached(cached.uri)
-                }
-                remoteArtworkCache.remove(artistKey)
-            }
-            inFlight[artistKey]?.let { deferred ->
-                return@synchronized ResolutionClaim.Await(deferred)
-            }
-            if (inFlight.size >= MAX_IN_FLIGHT) {
-                return@synchronized ResolutionClaim.Saturated
-            }
-            CompletableDeferred<Uri?>().let { deferred ->
-                inFlight[artistKey] = deferred
-                ResolutionClaim.Owner(deferred)
-            }
-        }
-        val deferred = when (claim) {
-            is ResolutionClaim.Cached -> return claim.uri
-            is ResolutionClaim.Await -> return claim.deferred.await()
-            ResolutionClaim.Saturated -> return null
-            is ResolutionClaim.Owner -> claim.deferred.also { ownerDeferred ->
-                val ownerJob = scope.launch(ioDispatcher) {
-                    try {
-                        resolveOwnedRemoteArtwork(artistName, artistKey, ownerDeferred)
-                    } catch (cancelled: CancellationException) {
-                        failRemoteArtwork(artistKey, ownerDeferred, cancelled)
-                        throw cancelled
-                    } catch (failure: RuntimeException) {
-                        failRemoteArtwork(artistKey, ownerDeferred, failure)
-                        onUnexpectedFailure(failure)
-                    }
-                }
-                ownerJob.invokeOnCompletion { cause ->
-                    if (cause != null && !ownerDeferred.isCompleted) {
-                        failRemoteArtwork(artistKey, ownerDeferred, cause)
-                    }
-                }
-                ownerDeferred.invokeOnCompletion { cause ->
-                    if (cause is CancellationException) ownerJob.cancel(cause)
-                }
-            }
-        }
-        return deferred.await()
-    }
-
-    private suspend fun resolveOwnedRemoteArtwork(
-        artistName: String,
-        artistKey: String,
-        deferred: CompletableDeferred<Uri?>,
-    ) {
-        cachedArtworkFile(artistKey)?.let { file ->
-            completeRemoteArtwork(artistKey, deferred, Uri.fromFile(file), cacheResult = true)
-            return
-        }
-        try {
-            when (val lookup = client.findArtistImage(artistName)) {
+    private suspend fun lookupArtwork(artistName: String, artistKey: String): Uri? {
+        if (!onlineServicesEnabled()) return null
+        val uri = try {
+            cachedArtworkFile(artistKey)?.let(Uri::fromFile) ?: when (val lookup = client.findArtistImage(artistName)) {
                 is ArtistImageLookup.Found -> {
-                    if (!onlineServicesEnabled()) {
-                        completeRemoteArtwork(artistKey, deferred, null, cacheResult = false)
-                        return
-                    }
-                    val uri = lookup.uri
-                    if (!isSecureArtistImageUri(uri)) {
-                        completeRemoteArtwork(artistKey, deferred, null, cacheResult = false)
-                        return
-                    }
-                    val persistedUri = persistArtwork(uri, artistKey)
-                    if (!onlineServicesEnabled()) {
-                        completeRemoteArtwork(artistKey, deferred, null, cacheResult = false)
-                        return
-                    }
-                    completeRemoteArtwork(
-                        artistKey,
-                        deferred,
-                        persistedUri,
-                        cacheResult = true,
-                    )
+                    if (!isSecureArtistImageUri(lookup.uri)) return null
+                    persistArtwork(lookup.uri, artistKey)
                 }
-                ArtistImageLookup.NotFound -> completeRemoteArtwork(
-                    artistKey,
-                    deferred,
-                    null,
-                    cacheResult = onlineServicesEnabled(),
-                )
-                ArtistImageLookup.Failed -> completeRemoteArtwork(
-                    artistKey,
-                    deferred,
-                    null,
-                    cacheResult = false,
-                )
+                ArtistImageLookup.NotFound -> null
+                ArtistImageLookup.Failed -> return null
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
-            completeRemoteArtwork(
-                artistKey,
-                deferred,
-                null,
-                cacheResult = false,
-            )
-        } catch (failure: IllegalArgumentException) {
-            completeRemoteArtwork(
-                artistKey,
-                deferred,
-                null,
-                cacheResult = false,
-            )
-            throw failure
-        } catch (failure: IllegalStateException) {
-            completeRemoteArtwork(
-                artistKey,
-                deferred,
-                null,
-                cacheResult = false,
-            )
-            throw failure
+            return null
+        } catch (failure: RuntimeException) {
+            onUnexpectedFailure(failure)
+            return null
         }
-    }
-
-    private fun failRemoteArtwork(
-        artistKey: String,
-        deferred: CompletableDeferred<Uri?>,
-        failure: Throwable,
-    ) {
+        currentCoroutineContext().ensureActive()
         synchronized(cacheLock) {
-            inFlight.remove(artistKey)
+            if (released || !onlineServicesEnabled()) return null
+            val ttl = if (uri == null) NEGATIVE_CACHE_TTL_MS else POSITIVE_CACHE_TTL_MS
+            remoteArtworkCache[artistKey] = CachedImage(uri, clock.wallTimeMs() + ttl)
+            trimMemoryCacheLocked()
         }
-        if (failure is CancellationException) {
-            deferred.cancel(failure)
-        } else {
-            deferred.complete(null)
-        }
-    }
-
-    private fun completeRemoteArtwork(
-        artistKey: String,
-        deferred: CompletableDeferred<Uri?>,
-        uri: Uri?,
-        cacheResult: Boolean,
-    ): Uri? {
-        synchronized(cacheLock) {
-            if (cacheResult && onlineServicesEnabled()) {
-                remoteArtworkCache[artistKey] = CachedImage(
-                    uri = uri,
-                    expiresAtMs = clock.wallTimeMs() +
-                        if (uri == null) NEGATIVE_CACHE_TTL_MS else POSITIVE_CACHE_TTL_MS,
-                )
-                trimMemoryCacheLocked()
-            }
-            inFlight.remove(artistKey)
-        }
-        deferred.complete(uri)
         return uri
     }
 

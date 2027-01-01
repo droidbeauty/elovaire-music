@@ -101,7 +101,8 @@ internal class LazyItemSizeEstimator {
 
     fun estimatedTotalPx(): Float {
         if (itemCount == 0) return 0f
-        return estimatedPrefixPx(itemCount) - spacingPx
+        val unknownCount = itemCount - measuredCount
+        return measuredSizeTotal + unknownCount * averageSizePx() + itemCount * spacingPx - spacingPx
     }
 
     fun positionForOffset(offsetPx: Float): EstimatedItemPosition {
